@@ -10,8 +10,13 @@ import { UNDATED_PREVIOUS } from '../../packages/health-core/src/lab-extraction'
 import { extractOrClassify, ExtractionStopError, reportExtractionStop } from './anthropic.server';
 import { safeErrorFields } from './safe-error-fields.server';
 
-/** The app route's timeout answer, which its slow-import report reads (US-52 AC7c, AC7d). */
-export const TOO_SLOW = 'The server took too long to read this report. Please try again.';
+export type LabOutcome = 'success' | ExtractionStopError['code'] | 'timeout' | 'failure';
+const TOO_SLOW = 'The server took too long to read this report. Please try again.';
+
+/** The website needs only the HTTP response. */
+export async function extractOneFile(...args: Parameters<typeof extractOneFileResult>): Promise<Response> {
+  return (await extractOneFileResult(...args)).response;
+}
 
 /**
  * One file's extraction and its answer, shared with the iPhone app's route
@@ -19,9 +24,9 @@ export const TOO_SLOW = 'The server took too long to read this report. Please tr
  * passes one 90 s budget with `oneDeadline`: the phone gives up after 120 s
  * idle, so its call never retries a timed-out attempt (US-52 AC7c).
  */
-export async function extractOneFile(
+export async function extractOneFileResult(
   data: LabImportRequest, extra: () => object = () => ({}), opts: { timeoutMs?: number; oneDeadline?: true; onRetry?: () => void } = {},
-): Promise<Response> {
+): Promise<{ outcome: LabOutcome; response: Response }> {
   const { pages } = data;
   try {
     // One deadline for the file's calls: a malformed answer's re-send gets what
@@ -30,18 +35,20 @@ export async function extractOneFile(
     // Not on the app's route (US-52 AC7c). Both routes retry an Anthropic 429
     // once inside the deadline (US-12 AC1a); never our own daily-limit 429.
     const result = await extractOrClassify(pages, { purpose: 'LABS', timeoutMs: 60_000, retryRateLimit: true, ...opts });
-    return Response.json({ success: true, data: forWidget(result, data),...extra() });
+    return { outcome: 'success', response: Response.json({ success: true, data: forWidget(result, data), ...extra() }) };
   } catch (error) {
     // Declined or cut off: its own answer, so the widget does not say "try
     // again" (US-15 AC34). The code and category only, never document text.
     if (error instanceof ExtractionStopError) {
       reportExtractionStop(error.code, error.refusalCategory, 'single');
-      return Response.json({ success: false, error: 'Not read', errorCode: error.code }, { status: 422 });
+      const response = Response.json({ success: false, error: 'Not read', errorCode: error.code }, { status: 422 });
+      return { outcome: error.code, response };
     }
     reportLabImportError(error, { errorName: true });
     // The phone shows `error` verbatim, and offers Try again on a 5xx (US-52 AC7c).
     const tooSlow = opts.oneDeadline && (error as Error)?.name === 'TimeoutError';
-    return Response.json({ success: false, error: tooSlow ? TOO_SLOW : 'Failed to process request' }, { status: 500 });
+    const response = Response.json({ success: false, error: tooSlow ? TOO_SLOW : 'Failed to process request' }, { status: 500 });
+    return { outcome: tooSlow ? 'timeout' : 'failure', response };
   }
 }
 

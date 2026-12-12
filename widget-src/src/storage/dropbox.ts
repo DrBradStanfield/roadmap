@@ -24,6 +24,7 @@ import { getSignIn, logOffId, setSignIn, setSignIns, safeRemoveItem, type LogOff
 import { claimRedirectCancel, claimRedirectCode, deriveCodeChallenge, generateCodeVerifier, generateState, pkceEntry, unsavedSignIn } from './pkce';
 import { heldGrant, refreshOnce } from './token-flight';
 import { classifyTokenReply, type TokenReplyWord } from '@roadmap/health-core/cloud-identity';
+import { ready, transition } from './watch-retry';
 import { isSignedOut, signInEnded } from './sign-in-state';
 
 export const TOKEN_KEY = 'health_roadmap_dropbox_tokens';
@@ -49,9 +50,6 @@ const LONGPOLL_TIMEOUT_S = 30;
  *  (spec: `list_folder/longpoll`), so it is given up only after that and one
  *  ordinary call's 30 s more (US-34 AC1c). */
 const LONGPOLL_DEADLINE_MS = (LONGPOLL_TIMEOUT_S + 90) * 1_000 + TRANSFER_DEADLINE_MS.call;
-/** First retry after a failed poll, doubling to this ceiling. */
-const RETRY_MIN_MS = 1_000;
-const RETRY_MAX_MS = 60_000;
 
 export interface DropboxConfig {
   /** Dropbox app key (client id). No secret — PKCE only. */
@@ -241,7 +239,7 @@ export class DropboxAdapter implements SignInAdapter {
 
   private async watchLoop(onChange: () => void, signal: AbortSignal): Promise<void> {
     let cursor: string | null = null;
-    let retryMs = 0;
+    let retry = ready;
     // A sign-in this page knows has ended stops it until a reload (US-09 AC48).
     while (!signal.aborted && !isSignedOut(this.id)) {
       try {
@@ -249,7 +247,7 @@ export class DropboxAdapter implements SignInAdapter {
         // one Dropbox refused may be expired, and re-listing is cheap.
         if (!cursor) {
           cursor = await this.folderCursor(signal);
-          catchUpAfterFailure(retryMs, signal, onChange);
+          catchUpAfterFailure(retry.ms, signal, onChange);
         }
         const poll = await this.rpc(LONGPOLL_URL, { cursor, timeout: LONGPOLL_TIMEOUT_S }, signal, false, LONGPOLL_DEADLINE_MS);
         const result = (await poll.json()) as { changes?: boolean; backoff?: number };
@@ -261,14 +259,14 @@ export class DropboxAdapter implements SignInAdapter {
           cursor = await this.continueCursor(cursor, signal);
           if (!signal.aborted) onChange();
         }
-        retryMs = 0;
+        retry = transition(retry, 'success');
       } catch {
         // A dropped connection, an expired cursor, a 429: all the same answer
         // — wait longer each time, then start over with a fresh cursor. An
         // abort is not a failure; the loop condition catches it.
         cursor = null;
-        retryMs = Math.min(retryMs ? retryMs * 2 : RETRY_MIN_MS, RETRY_MAX_MS);
-        await sleepUntilAborted(retryMs, signal);
+        retry = transition(retry, { failed: this.id });
+        await sleepUntilAborted(retry.ms, signal);
       }
     }
   }

@@ -9,7 +9,7 @@ import { attestConfig, AttestError, challengeValid, newChallenge, validKeyId, ve
 import { appGate, appLimits, appRoutesOff, supabaseKeyStore, type GateOptions, type KeyStore } from './app-gate.server';
 import { SMALL_BODY_CAP } from './capped-body.server';
 import { captureAllowListedWarning } from './sentry-allow-listed.server';
-import { extractOneFile, TOO_SLOW } from './lab-extract-one.server';
+import { extractOneFileResult, type LabOutcome } from './lab-extract-one.server';
 import { BODY_TOO_LARGE, parseSimpleRequestJson } from './local-first-route.server';
 import { clientKey } from './ip-key.server';
 import { chatDocs } from './chat-system-prompt.server';
@@ -129,9 +129,9 @@ export async function labGate(request: Request, store?: KeyStore, admit?: GateOp
 /** One accepted file's read, on one 90 s budget, and its slow-import report (AC7c, AC7d). */
 export async function labRead({ data, start }: AcceptedLab): Promise<Response> {
   let retried = false;
-  const res = await extractOneFile(data, undefined, { timeoutMs: 90_000, oneDeadline: true, onRetry: () => { retried = true; } });
-  await reportSlowImport(res, Date.now() - start, retried);
-  return res;
+  const { response, outcome } = await extractOneFileResult(data, undefined, { timeoutMs: 90_000, oneDeadline: true, onRetry: () => { retried = true; } });
+  reportSlowImport(outcome, Date.now() - start, retried);
+  return response;
 }
 
 /**
@@ -143,11 +143,10 @@ export async function labRead({ data, start }: AcceptedLab): Promise<Response> {
  * together they hold only the error and a time band. A failure here never changes
  * the answer.
  */
-async function reportSlowImport(res: Response, ms: number, retried: boolean): Promise<void> {
+function reportSlowImport(result: LabOutcome, ms: number, retried: boolean): void {
   try {
-    const timedOut = res.status === 500 && await res.clone().json().then((b) => b?.error === TOO_SLOW, () => false);
-    if (!timedOut && ms <= 60_000) return;
-    const outcome = timedOut ? 'timeout' : res.ok ? 'slow-success' : 'slow-failure';
+    if (result !== 'timeout' && ms <= 60_000) return;
+    const outcome = result === 'timeout' ? 'timeout' : result === 'success' ? 'slow-success' : 'slow-failure';
     const duration = ms <= 60_000 ? '0-60' : ms < 75_000 ? '60-75' : ms < 90_000 ? '75-90' : '90+';
     const tags = { feature: 'app-lab-import', outcome, duration, retry: retried ? 'yes' : 'no' };
     captureAllowListedWarning('App lab import slow', ['app-lab-import', outcome], { tags });

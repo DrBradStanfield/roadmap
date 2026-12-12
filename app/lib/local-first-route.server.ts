@@ -22,6 +22,7 @@ export const ALLOWED_ORIGINS = new Set([
 ]);
 
 import crypto from 'node:crypto';
+import type { ZodType } from '../../packages/health-core/src/zod-classic';
 import { cappedBody, SMALL_BODY_CAP } from './capped-body.server';
 import { countForwardedShape } from './forwarded-shape.server';
 
@@ -208,4 +209,36 @@ export async function parseSimpleRequestJson(request: Request, cap = SMALL_BODY_
   } catch {
     return null;
   }
+}
+
+export function crossOriginPostOnly(request: Request) {
+  return Response.json({ error: 'POST only' }, { status: 405, headers: corsHeaders(request) });
+}
+
+/**
+ * The cross-origin JSON routes' shared front (api.google-token, api.reminders-v2), in this
+ * order: method, origin, the route's own `admit` (its rate limits and configuration), the
+ * capped body, the schema. Every answer carries `corsHeaders`.
+ * `admit` may answer later: its answer is awaited, so a refusal from an async check still refuses.
+ */
+export async function crossOriginJsonRoute<Input, Context extends object & { then?: never }>(
+  request: Request, schema: ZodType<Input>, admit: (error: (status: number, message: string) => Response) => Context | Response | Promise<Context | Response>,
+) {
+  const headers = corsHeaders(request);
+  const json = (body: object, status = 200) => Response.json(body, { status, headers });
+  const error = (status: number, message: string) => json({ error: message }, status);
+  // Keep OPTIONS for servers that forward preflights to the action.
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method !== 'POST') return error(405, 'POST only');
+  // Browsers enforce the CORS answer; this also refuses a spoofed or missing Origin.
+  const origin = request.headers.get('Origin');
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return error(403, 'Origin not allowed');
+
+  const context = await admit(error);
+  if (context instanceof Response) return context;
+  const body = await parseSimpleRequestJson(request);
+  if (body === BODY_TOO_LARGE) return error(413, 'Request too large');
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) return error(400, 'Invalid input');
+  return { json, input: parsed.data, context, error };
 }

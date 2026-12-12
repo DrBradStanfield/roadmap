@@ -1,7 +1,7 @@
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import * as z from '../../packages/health-core/src/zod-classic';
 import { createRateLimiter, DAY_MS } from '../lib/rate-limiter';
-import { ALLOWED_ORIGINS, BODY_TOO_LARGE, corsHeaders, parseSimpleRequestJson } from '../lib/local-first-route.server';
+import { crossOriginJsonRoute, crossOriginPostOnly } from '../lib/local-first-route.server';
 import { clientKey, hashedKey, type IpKey, type PlainKey } from '../lib/ip-key.server';
 import {
   buildUnsubscribeUrl,
@@ -89,45 +89,31 @@ const bodySchema = z.union([
 ]);
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  return Response.json({ error: 'POST only' }, { status: 405, headers: corsHeaders(request) });
+  return crossOriginPostOnly(request);
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  const headers = corsHeaders(request);
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-  if (request.method !== 'POST') return Response.json({ error: 'POST only' }, { status: 405, headers });
-
-  const origin = request.headers.get('Origin');
-  if (!origin || !ALLOWED_ORIGINS.has(origin)) {
-    return Response.json({ error: 'Origin not allowed' }, { status: 403, headers });
-  }
-
-  const ipHash = hashedKey(clientKey(request, 'fly'), hashClientIp);
-  if (!allowRequest(ipHash)) {
-    return Response.json({ error: 'Too many requests' }, { status: 429, headers });
-  }
-
-  const body = await parseSimpleRequestJson(request);
-  if (body === BODY_TOO_LARGE) return Response.json({ error: 'Request too large' }, { status: 413, headers });
-  const parsed = bodySchema.safeParse(body);
-  if (!parsed.success) return Response.json({ error: 'Invalid input' }, { status: 400, headers });
-  const input = parsed.data;
+  const route = await crossOriginJsonRoute(request, bodySchema, error => {
+    const ipHash = hashedKey(clientKey(request, 'fly'), hashClientIp);
+    if (!allowRequest(ipHash)) return error(429, 'Too many requests');
+    return { ipHash };
+  });
+  if (route instanceof Response) return route;
+  const { json, input, error, context: { ipHash } } = route;
 
   if (input.op === 'optin') {
     let email: string;
     let enrolment: Enrolment;
     if (input.provider === 'google-drive') {
       const verified = await verifyGoogleIdToken(input.idToken);
-      if (!verified) {
-        return Response.json({ error: 'Could not verify your email with Google' }, { status: 401, headers });
-      }
+      if (!verified) return error(401, 'Could not verify your email with Google');
       email = verified;
       enrolment = await upsertVerifiedOptin(email, input.schedule);
     } else {
       email = input.email.toLowerCase();
       // IP first, as the capture route: an IP-refused request never reaches the email map (S-22).
       if (!allowOptinIp(ipHash) || !allowOptinEmail(emailLimiterKey(email))) {
-        return Response.json({ error: 'Too many requests' }, { status: 429, headers });
+        return error(429, 'Too many requests');
       }
       enrolment = await enrolByEmail(email, input.provider, input.schedule);
     }
@@ -154,23 +140,23 @@ export async function action({ request }: ActionFunctionArgs) {
     // every Drive user on a second device and every user whose squatted row
     // had just been rotated — no token in their file means schedule pushes
     // never start and toggle-off is a no-op.
-    if (enrolment.token) return Response.json({ token: enrolment.token, email }, { headers });
+    if (enrolment.token) return json({ token: enrolment.token, email });
     // The address lane, already enrolled: the schedule was refreshed (a
     // Google-verified row is left whole, same reply: US-23 AC7) and NO
     // token is returned (AC8 — it would hand the cancel capability to whoever
     // typed the address). This reply is a bounded membership oracle, accepted
     // by Brad 2026-09-10; the limits above bound it.
-    return Response.json({ refreshed: true, email }, { headers });
+    return json({ refreshed: true, email });
   }
 
   if (input.op === 'update') {
     const found = await updateScheduleByToken(input.token, input.schedule);
-    if (!found) return Response.json({ error: 'Unknown token' }, { status: 404, headers });
-    return Response.json({ ok: true }, { headers });
+    if (!found) return error(404, 'Unknown token');
+    return json({ ok: true });
   }
 
   // cancel — idempotent: cancelling an already-gone opt-in succeeds. An ID
   // token that fails to verify degrades to the tombstone, never to an error.
   await cancelByToken(input.token, input.idToken ? await verifyGoogleIdToken(input.idToken) : null);
-  return Response.json({ ok: true }, { headers });
+  return json({ ok: true });
 }

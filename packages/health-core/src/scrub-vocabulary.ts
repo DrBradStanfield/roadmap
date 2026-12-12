@@ -267,3 +267,25 @@ export const FINAL_PASSES: ReadonlyArray<readonly [RegExp, (taken: string, ...pa
   [VALUE_BREAK_NAME_RE, (_, number, gap, name) => asValue(number) + gap + name, '\n'],
   [PAIR_PARTS_RE, (taken) => taken.replace(/\d+(?:[.,]\d+)?/g, asValue), '['],
 ];
+
+// Only feedback needs this view. The generated server scrub reads the lists above.
+export function feedbackVocabulary(
+  definitions: Record<string, { canonical: string; label: { si: string; conventional: string } }>,
+  foldLpa: (text: string) => string,
+) {
+  // Feedback checks printed record units first. The scrub checks doses and aliases later.
+  const recordUnits = Object.values(definitions);
+  const unitPattern = alternation(PLAIN_UNITS.filter(unit => recordUnits.some(
+    ({ canonical, label }) => unit === canonical || unit === label.si || unit === label.conventional,
+  )));
+
+  // Keep decimals together. Read names and reports the same way (US-32 AC9a).
+  const split = (text: string): string[] => text.match(/[a-z0-9]+(?:[.,]\d+)?/g) ?? [];
+  const tokenize = (text: string) => split(foldLpa(text));
+  const extra = EXTRA_METRIC_NAMES.map(tokenize);
+  const words = new Set([...metricNameWords(2), ...extra.filter(name => name.length === 1).flat()]);
+  // Only labels and aliases form phrases. Catalogue keys still contribute single words.
+  const names = LAB_CATALOG.flatMap(entry => [entry.label, ...entry.aliases]).map(foldLpa);
+  const phrases = [...new Set(names)].map(split).concat(extra).filter(name => name.length > 1);
+  return { unitPattern, words, phrases, tokenize };
+}

@@ -22,6 +22,7 @@ vi.mock('./anthropic.server', async (original) => ({
   extractOrClassify: mocks.extract,
 }));
 
+import { ExtractionStopError } from './anthropic.server';
 import { appLabImport } from './app-routes.server';
 import { extractOneFile } from './lab-extract-one.server';
 
@@ -39,7 +40,13 @@ const SENTINELS = [PAGE_TEXT, MODEL_TEXT, KEY_ID, USER_AGENT, USER_ID, CRUMB, LE
 /** Every field the event may carry; anything else the SDK or a scope adds is dropped. */
 const ALLOWED = ['contexts', 'environment', 'event_id', 'fingerprint', 'level', 'message', 'platform', 'sdk', 'tags', 'timestamp'];
 
-type Item = [{ type: string }, Record<string, any>];
+type CapturedEvent = {
+  tags: Record<string, string>;
+  contexts: { trace: { trace_id: string } };
+  extra?: Record<string, unknown>;
+  [key: string]: unknown;
+};
+type Item = [{ type: string }, CapturedEvent];
 const envelopes: Array<[unknown, Item[]]> = [];
 const events = async () => {
   await Sentry.flush(2000);
@@ -82,7 +89,7 @@ function phoneImport() {
   });
 }
 
-function expectOnlyFixedTags(event: Record<string, any>, tags: Record<string, string>) {
+function expectOnlyFixedTags(event: CapturedEvent, tags: Record<string, string>) {
   expect(event.message).toBe('App lab import slow');
   expect(event.level).toBe('warning');
   expect(event.tags).toEqual(tags);
@@ -111,7 +118,7 @@ beforeAll(async () => {
     // Every request sampled, so the event is checked against a live server transaction.
     tracesSampleRate: 1,
     transport: () => ({
-      send: async (envelope) => { envelopes.push(envelope as unknown as [unknown, Item[]]); return { statusCode: 200 }; },
+      send: async (envelope: unknown) => { envelopes.push(envelope as unknown as [unknown, Item[]]); return { statusCode: 200 }; },
       flush: async () => true,
     }),
   });
@@ -128,6 +135,29 @@ beforeEach(async () => {
 afterEach(() => { vi.restoreAllMocks(); mocks.extract.mockReset(); });
 
 describe('US-52 AC7d: one Sentry event for a slow or timed-out phone import, fixed tags only', () => {
+  it.each([
+    [new ExtractionStopError('refused', 'other'), 422, '{"success":false,"error":"Not read","errorCode":"refused"}'],
+    [new ExtractionStopError('too_long'), 422, '{"success":false,"error":"Not read","errorCode":"too_long"}'],
+    [new Error('TimeoutError'), 500, '{"success":false,"error":"Failed to process request"}'],
+  ] as const)('US-52 AC7c/d: %s keeps the failure body and reports a slow failure', async (fail, status, text) => {
+    answersAfter(75_000, { fail });
+    const res = await phoneImport();
+    expect(res.status).toBe(status);
+    expect(await res.text()).toBe(text);
+    expect((await slowEvents()).map(e => e.tags.outcome)).toEqual(['slow-failure']);
+  });
+
+  it('US-52 AC7c/d: a timeout after a retry reports even when the answer cannot be cloned', async () => {
+    vi.spyOn(Response.prototype, 'clone').mockImplementation(() => { throw new Error('unavailable'); });
+    answersAfter(60_000, { retry: true, fail: new DOMException('signal timed out', 'TimeoutError') });
+    const res = await phoneImport();
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe('{"success":false,"error":"The server took too long to read this report. Please try again."}');
+    const slow = await slowEvents();
+    expect(slow).toHaveLength(1);
+    expectOnlyFixedTags(slow[0], { feature: 'app-lab-import', outcome: 'timeout', duration: '0-60', retry: 'yes' });
+  });
+
   it('US-52 AC7d: a 95 s timeout reports one event with exactly the four tags and nothing else', async () => {
     timesOut(95_000);
     const res = await phoneImport();
