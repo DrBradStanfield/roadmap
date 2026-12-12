@@ -121,6 +121,8 @@ export interface BloodTestTimelineProps {
   // fromUnit, date)` so the chatbot can inject a value into the draft/backfill
   // (highlighted, for the user to Save). Mirrors the flushRef seam.
   prefillRef?: MutableRefObject<BloodTestPrefillFn | null>;
+  /** False until the table first shows: only the New column is drawn, the saved days wait (US-62 AC57). */
+  drawSaved?: boolean;
 }
 
 /** Inject a value into the matrix from outside (e.g. the chatbot). `value` is
@@ -138,7 +140,7 @@ export type BloodTestPrefillFn = (
 export const BloodTestTimeline = memo(function BloodTestTimeline({
   bloodTestHistory, unitSystem, unitOverrides, onToggleFieldUnit, startUnitOf, onUnitSwitch,
   onSaveBatch, onCorrectValue, move, isSaving, grading, onUploadClick,
-  hasApiResponse, flushRef, prefillRef, onHoldsText,
+  hasApiResponse, flushRef, prefillRef, onHoldsText, drawSaved = true,
 }: BloodTestTimelineProps) {
   const batches = useMemo(() => groupByBatch(bloodTestHistory), [bloodTestHistory]);
   // Typed values, in the unit they were typed in: a draft, kept on the device.
@@ -220,6 +222,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     ],
     [batches, draft],
   );
+  const drawn = drawSaved ? columns : columns.slice(-1); // the New column alone until the table shows (US-62 AC57)
 
   // Every typed cell with the SI value it saves, in the unit it is read in,
   // or null while it cannot be saved: a number the test does not take, or a
@@ -349,7 +352,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
           {/* Header row */}
           <div className="bt-row bt-header-row">
             <div className="bt-cell-name bt-cell-header">Metric</div>
-            {columns.map((c, i) => {
+            {drawn.map((c, i) => {
               if (c.kind === 'draft') {
                 return <DraftDateCell key="draft" date={c.date} onChange={setDraftDate} label="New" ariaLabel="Choose draft batch date"/>;
               }
@@ -382,7 +385,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     : <UnitChip label={cellLabel(row.metric, display)} onToggle={() => toggleUnit(row.metric, row.field)}/>}
                   {ref && <div className="bt-ref-label">{ref}</div>}
                 </div>
-                {columns.map((c, colIdx) => {
+                {drawn.map((c, colIdx) => {
                   if (c.kind === 'draft') {
                     const typed = draft.values[row.metric] ?? '';
                     const cellId = `draft.${row.metric}`;
@@ -425,11 +428,10 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     );
                   }
                   // c.kind === 'batch' here — the 'draft' branch returned above
-                  const comparator = c.kind === 'batch' ? c.comparators[row.metric] : undefined;
+                  const comparator = c.comparators[row.metric];
                   const status = savedStatus(row.metric, v, comparator, grading);
                   const isPinned = colIdx === columns.length - 2;
                   const cellId = `${c.date}.${row.metric}`;
-                  const rowId = c.kind === 'batch' ? c.ids[row.metric] : undefined;
                   return (
                     <ValueCell
                       key={cellId}
@@ -438,7 +440,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                       grading={grading}
                       value={v}
                       comparator={comparator}
-                      rowId={rowId}
+                      rowId={c.ids[row.metric]}
                       status={status}
                       pinned={isPinned}
                       onActivate={() => {

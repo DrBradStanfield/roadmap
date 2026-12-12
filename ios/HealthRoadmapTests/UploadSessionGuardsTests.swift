@@ -50,7 +50,7 @@ final class UploadSessionGuardsTests: XCTestCase, CloudFixtures {
         UploadSession(engine: engine ?? store.engine, store: store, analytics: analytics, sender: LabReadSender(attest: Kit.client()), frame: .milliseconds(1), save: save)
     }
 
-    private func page(_ session: UploadSession) -> UploadPage? {
+    private func page(_ session: UploadSession) -> UploadView? {
         if case .drawn(let text) = session.model.state { session.page(text) } else { nil }
     }
 
@@ -390,7 +390,7 @@ final class UploadSessionGuardsTests: XCTestCase, CloudFixtures {
     }
 }
 
-extension UploadPage {
+extension UploadView {
     /// An empty page, for a wait that reads a page not drawn yet.
-    static let empty = UploadPage.decoded(#"{"summary":"","sections":[],"files":{"row":"","rows":[]},"notices":[],"save":{"label":"","enabled":false}}"#)!
+    static let empty = UploadView.decoded(#"{"summary":"","sections":[],"files":{"row":"","rows":[]},"notices":[],"save":{"label":"","enabled":false}}"#)!
 }

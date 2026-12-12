@@ -353,6 +353,14 @@ export function withoutLimit(limits: InputLimits | undefined, field: string): { 
   return Object.keys(rest).length ? { limits: rest } : {};
 }
 
+/** Takes each of `fields`' limits off `inputs` in place, and the `limits` key once none is left. */
+export function dropLimits(inputs: Record<string, unknown>, fields: Iterable<string>): void {
+  for (const field of fields) {
+    const { limits } = withoutLimit(inputs.limits as InputLimits | undefined, field);
+    if (limits) inputs.limits = limits; else delete inputs.limits;
+  }
+}
+
 /** The field's limit, if it holds one. */
 export function limitOf(inputs: Pick<Partial<HealthInputs>, 'limits'> | undefined, field: string): InputLimit | undefined {
   return isLimitField(field) ? inputs?.limits?.[field] : undefined;

@@ -6,12 +6,9 @@ import SwiftUI
 /// (record-medicine-rows.ts); Swift draws them. A metformin answer already in the record shows as one recorded line.
 /// No web twin yet: the web keeps its full form (InputPanel.tsx renderMedications).
 struct MedicationsSection: View {
-    let store: RecordStore
     let rows: [MyData.MedicineRow]
-    /// Called after a save, for the success haptic.
-    let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
-
-    @State private var editing: MyData.MedicineRow?
+    /// Opens a class's sheet (`MedicineSheet`, held by MyDataView, US-73 AC17).
+    let show: (MyData.MedicineRow) -> Void
 
     var body: some View {
         if !rows.isEmpty {
@@ -20,7 +17,7 @@ struct MedicationsSection: View {
                 VStack(alignment: .leading, spacing: 0) {
                     CardHeading(category: "medication", title: "Medications") { EmptyView() }
                     CardRows(rows) { row in
-                        Button { editing = row } label: { MedicineRowView(row: row).padding(.horizontal, 16).padding(.vertical, 14) }
+                        Button { show(row) } label: { MedicineRowView(row: row).padding(.horizontal, 16).padding(.vertical, 14) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -31,11 +28,6 @@ struct MedicationsSection: View {
                 .listRowSeparator(.hidden)
             }
             .listSectionSpacing(.compact)
-            // A medicine save closes its sheet, so its close also asks for a due backup offer (S65).
-            .sheet(item: $editing, closeAsksOffer: true) { row in
-                MedicineSheet(row: row) { edit in saved(await store.apply(.form(edit))) }
-                    .presentationDetents([.medium, .large])
-            }
         }
     }
 }

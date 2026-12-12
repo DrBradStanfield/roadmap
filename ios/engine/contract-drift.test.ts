@@ -25,7 +25,8 @@ describe('US-25 AC18c: the generated files match the contract (I-2 step 3)', () 
 
   it('each generated Swift file carries the contract\'s hash, and the app serves it', () => {
     const hash = contractHash();
-    for (const path of ['HealthRoadmap/Engine/Generated/EngineContract.swift', 'HealthRoadmap/Engine/Generated/EngineDoors.swift']) {
+    for (const path of ['HealthRoadmap/Engine/Generated/EngineContract.swift', 'HealthRoadmap/Engine/Generated/EngineDoors.swift',
+      'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift']) {
       expect(read(path).match(/^\/\/ contractHash: (\w+)$/m)?.[1], path).toBe(hash);
     }
     expect(read('HealthRoadmap/Engine/Generated/EngineContract.swift')).toContain(`static let contractHash = "${hash}"`);

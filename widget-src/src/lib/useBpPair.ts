@@ -1,13 +1,15 @@
 // One blood pressure pair's typing rules (US-02 AC4-AC9), shared by the vitals
 // grid's cell (BpInputCell) and the blood pressure widget (US-75 AC2): digits
-// only, each half's range by the grid's own reading, a range error held back
-// while more digits could fix it, a pair the wrong way up as the pair's error,
-// and the systolic -> diastolic auto-advance. Each caller draws its own boxes.
+// only, each half's range by the grid's own reading, a pair the wrong way up as
+// the pair's error, both held back while more digits could still give a pair
+// that saves, and the systolic -> diastolic auto-advance. Each caller draws its
+// own boxes.
 import { useRef } from 'react';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
 import { pressureBoxText } from '@roadmap/health-core/typed-number';
-import { blockNonIntegerKeys, bpDiaAdvance, bpSysAdvance, mayStillFit, refuseTypedPast, validateTypedValue } from './blood-test-cell';
+import { pressureStillSaves } from '@roadmap/health-core/pressure-box-wait';
+import { blockNonIntegerKeys, bpDiaAdvance, bpSysAdvance, refuseTypedPast, validateTypedValue } from './blood-test-cell';
 import { useAutoAdvance } from './useAutoAdvance';
 import { useRangeWait } from './useRangeWait';
 
@@ -31,18 +33,18 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
     blockNonIntegerKeys(e);
     if (e.key === 'Enter') { e.preventDefault(); rangeWait.settle(); onEnter(); }
   };
-  // US-02 AC9: the half being typed keeps back a range error more digits
-  // could still fix ("6" on the way to 65); leaving it or Enter shows it.
+  // US-02 AC9, US-03 AC16: the half being typed keeps back its range error and the
+  // pair's order while more digits could still give a pair that saves, judged
+  // beside the other half as it reads now (health-core's `pressureStillSaves`,
+  // the iPhone's rule): "1" over 80 says nothing; leaving it or Enter shows them.
   const rangeWait = useRangeWait();
   const check = (half: 'sys' | 'dia', text: string) => validateTypedValue(half === 'sys' ? 'systolic_bp' : 'diastolic_bp', text, 'si');
-  const typedHalf = (half: 'sys' | 'dia', text: string) => {
-    const { range } = check(half, text);
-    rangeWait.typed(half, text, mayStillFit(text, range.min, range.max));
-  };
-  const rangeError = (half: 'sys' | 'dia', text: string) => {
-    const { error } = check(half, text);
-    return error && !rangeWait.waits(half, text) ? error : undefined;
-  };
+  const stillSaves = (half: 'sys' | 'dia', text: string) =>
+    pressureStillSaves(text, check(half, text).range, parseLocalisedNumber(half === 'sys' ? dia : sys), half === 'sys');
+  const typedHalf = (half: 'sys' | 'dia', text: string) => rangeWait.typed(half, text, stillSaves(half, text));
+  const waits = (half: 'sys' | 'dia', text: string) => rangeWait.waits(half, text) && stillSaves(half, text);
+  const [sysWaits, diaWaits] = [waits('sys', sys), waits('dia', dia)];
+  const rangeError = (half: 'sys' | 'dia', text: string, waiting: boolean) => (waiting ? undefined : check(half, text).error ?? undefined);
   // Auto-advance systolic → diastolic (US-02 AC6): immediately for an
   // unambiguous 3-digit value, after 800ms for a plausible 2-digit one.
   // A pause moves only if systolic has the focus when it ends (AC6b, the hook's rule: leaving
@@ -63,10 +65,12 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
     const box = next?.();
     if (next) advanceToNext(box && box.value === '' && bpDiaAdvance(v) === 'advance' ? { ambiguous: false, advance: () => box.focus() } : null);
   };
-  // A pair the wrong way up is the pair's error, as a clash is (US-02 AC8).
-  const pairError = clash ?? (pressureInverted(parseLocalisedNumber(sys), parseLocalisedNumber(dia)) ? PRESSURE_ORDER : undefined);
-  const sysError = rangeError('sys', sys) ?? pairError;
-  const diaError = rangeError('dia', dia) ?? pairError;
+  // A pair the wrong way up is the pair's error, as a clash is (US-02 AC8); it waits as a range error does.
+  const inverted = !sysWaits && !diaWaits && pressureInverted(parseLocalisedNumber(sys), parseLocalisedNumber(dia));
+  const pairError = clash ?? (inverted ? PRESSURE_ORDER : undefined);
+  const sysError = rangeError('sys', sys, sysWaits) ?? pairError;
+  const diaError = rangeError('dia', dia, diaWaits) ?? pairError;
   // Each half takes health-core's typed blood pressure: three digits (US-25 AC39).
-  return { diaRef, onKey, onBeforeInput: refuseTypedPast('pressure'), settle: rangeWait.settle, handleSysChange, handleDiaChange, pairError, sysError, diaError };
+  // `waiting`: either half holds its words back, so the pair as typed is not a reading yet (US-03 AC17).
+  return { diaRef, onKey, onBeforeInput: refuseTypedPast('pressure'), settle: rangeWait.settle, handleSysChange, handleDiaChange, pairError, sysError, diaError, waiting: sysWaits || diaWaits };
 }

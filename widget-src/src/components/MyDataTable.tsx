@@ -1,7 +1,7 @@
 // My data's table (US-62 AC11): the vitals and blood-test grids, the move
 // panel and the additional lab rows, kept mounted under the rows. Split from
 // InputPanel.tsx (W1-2, US-64).
-import { useCallback, type Dispatch, type MouseEvent, type SetStateAction } from 'react';
+import { useCallback, useState, type Dispatch, type MouseEvent, type SetStateAction } from 'react';
 import type { FormStage } from '@roadmap/health-core/mappings';
 import type { PanelOnboarding } from '../hooks/useOnboarding';
 import { BloodTestTimeline } from './BloodTestTimeline';
@@ -37,6 +37,11 @@ export function MyDataTable({
   const knownMinor = grading === null;
   // One function while the page lives: with BloodTestTimeline's other props, a keystroke elsewhere leaves the grid as drawn.
   const onUploadClick = useCallback((e: MouseEvent<HTMLButtonElement>) => setShowUploadModal?.({ opener: e.currentTarget }), [setShowUploadModal]);
+  // The grids draw their saved days once the table first shows, then keep them, hidden or not, so an
+  // editor left open in one still saves (US-62 AC57). Until then each draws its New column only.
+  // A once-only latch, plain view state, as AdditionalLabRows' LabGroupSection keeps `opened`.
+  const [drawSaved, setDrawSaved] = useState(tableShown);
+  if (tableShown && !drawSaved) setDrawSaved(true);
   const renderVitalsMatrix = () => (
     <section className="health-section">
       <StartingInfoVitals
@@ -54,6 +59,7 @@ export function MyDataTable({
         onToggleFieldUnit={onToggleFieldUnit} startUnitOf={startUnitOf}
         prefillRef={vitalsPrefillRef}
         flushRef={vitalsFlushRef}
+        drawSaved={drawSaved}
       />
     </section>
   );
@@ -74,6 +80,7 @@ export function MyDataTable({
       hasApiResponse={hasApiResponse}
       flushRef={bloodTestFlushRef}
       prefillRef={bloodTestPrefillRef}
+      drawSaved={drawSaved}
     />
   );
 

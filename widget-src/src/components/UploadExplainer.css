@@ -6,7 +6,8 @@
 .upload-explainer { margin: 0 0 16px; }
 .upload-explainer-drawing { position: relative; height: 130px; max-width: 360px; margin: 0 auto 12px; }
 
-/* Papers centred 74 px from the left, so the tilted letter stays inside a 280 px column; the record 44 px from the right. */
+/* Papers centred 74 px from the left, so the tilted letter stays inside a 280 px column; the record 44 px from the right.
+   The page centres (letter -30, report 38) match LabUploadExplainer.swift's offsets, far enough apart that "Letter" shows. */
 .upload-explainer-pages { position: absolute; left: 74px; top: 65px; }
 .upload-explainer-page,
 .upload-explainer-record {
@@ -18,7 +19,7 @@
 }
 .upload-explainer-page { width: 66px; height: 90px; border-radius: 10px; }
 .upload-explainer-letter { left: -63px; top: -55px; transform: rotate(-12deg); }
-.upload-explainer-report { left: -9px; top: -39px; transform: rotate(6deg); }
+.upload-explainer-report { left: 5px; top: -39px; transform: rotate(6deg); }
 .upload-explainer-line { width: 40px; height: 4px; border-radius: 2px; background: rgba(102, 102, 102, 0.25); }
 .upload-explainer-line--short { width: 26px; }
 .upload-explainer-label { font-size: 11px; line-height: 13px; white-space: nowrap; }
@@ -67,7 +68,7 @@
 
 .upload-explainer-text {
   margin: 0 auto 6px; max-width: 460px;
-  text-align: center; font-size: 13.5px; line-height: 1.5; color: var(--color-gray-medium);
+  text-align: left; font-size: 13.5px; line-height: 1.5; color: var(--color-gray-medium);
 }
 
 @keyframes upload-explainer-scan {

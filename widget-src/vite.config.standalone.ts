@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { gitHash, lazyChunkNames, release, sharedResolve } from './vite.shared';
+import { lazyChunkNames, release, sharedResolve } from './vite.shared';
 
 // Standalone static build for GitHub Pages / self-host (front door B).
 //   index.html → the full Health Roadmap app (Phase 1+), local-first storage
@@ -46,7 +46,6 @@ export default defineConfig(({ command }) => ({
     // 'production' for the static build; 'development' under `vite` serve so
     // React Fast Refresh and dev warnings work while iterating locally.
     'process.env.NODE_ENV': JSON.stringify(command === 'serve' ? 'development' : 'production'),
-    'import.meta.env.VITE_GIT_HASH': JSON.stringify(gitHash),
     '__SENTRY_RELEASE__': JSON.stringify(release),
     // Marks every local-first build: the user's plan lives client-side, so the
     // chat must send it as context rather than expecting it in our DB. The Pages
@@ -62,6 +61,8 @@ export default defineConfig(({ command }) => ({
     sourcemap: true,
     // One stylesheet: the upload window's rules (a lazy chunk, US-12 AC34) stay in it, so no chunk loads its own.
     cssCodeSplit: false,
+    // No chunk preloads another: a lazy chunk's one dependency is the entry, already loaded (vite.config.shopify-prod.ts).
+    modulePreload: { resolveDependencies: () => [] },
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'standalone/index.html'),

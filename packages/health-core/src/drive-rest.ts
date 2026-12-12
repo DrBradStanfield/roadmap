@@ -136,7 +136,10 @@ export class DriveAdapter implements StorageAdapter {
     const version = await driveFileVersion(this.accessToken, fileId, signal);
     if (version == null) return { body: null, version: null }; // deleted between the two calls
     const body = await driveDownloadJson(this.accessToken, fileId, signal);
-    if (body == null) return { body: null, version: null };
+    // Null is a 404 (deleted after the version read) or a file that is empty
+    // or holds `null`. Only a gone file reads with no version; an empty one
+    // keeps it, so a save writes over it as it does the record (US-10 AC4).
+    if (body == null && await driveFileVersion(this.accessToken, fileId, signal) == null) return { body: null, version: null };
     return { body, version };
   }
 

@@ -92,7 +92,3 @@ struct LibraryLink: Decodable, Equatable, Sendable, Hashable {
     let title: String
 }
 
-/// A library page to push, by its id: the one route both navigation stacks register (`libraryPages`).
-struct LibraryRoute: Hashable {
-    let id: String
-}

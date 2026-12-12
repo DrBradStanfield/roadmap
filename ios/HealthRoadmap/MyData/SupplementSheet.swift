@@ -199,7 +199,9 @@ struct AddSupplementSheet: View {
         name.decomposedStringWithCanonicalMapping.lowercased().uppercased().decomposedStringWithCanonicalMapping
     }
 
-    private var matches: [SupplementsView.Choice] {
+    private var matches: [SupplementsView.Choice] { Self.matches(typed, choices: choices) }
+
+    static func matches(_ typed: String, choices: [SupplementsView.Choice]) -> [SupplementsView.Choice] {
         typed.isEmpty ? choices : choices.filter { $0.name.localizedCaseInsensitiveContains(typed) }
     }
 

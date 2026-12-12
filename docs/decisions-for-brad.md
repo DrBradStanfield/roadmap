@@ -70,7 +70,7 @@ issue, and nothing private.
   merged by hand through the session merge gate, and its simulator run comes at the checkpoint (PR 2217, merged,
   US-46 AC20).
 - Cross-model review (2026-11-30, US-40 AC21 and AC22): the wrapper is retired. Neon (`agy`) runs beside every
-  fresh adversary (narrowed 2026-12-11 by US-40 AC23); Codex gpt-6.2-astra (`codex exec`, medium effort) is the further review, only when needed;
+  fresh adversary (narrowed 2026-12-11 by US-40 AC23); Codex Astra (`codex exec`, medium effort; gpt-6.3-astra since 2026-12-12, US-40 AC25) is the further review, only when needed;
   gpt-6.2-sol has left the routine. Both run on Brad's subscriptions only (the codex-review skill has the commands).
 - Reminder opt-ins merge per token, "option B": "just do option B now. that's the proper fix". The reminders control
   shows every active address; one Turn off cancels them all; a schedule change goes only to the newest address; an

@@ -11,6 +11,7 @@ import { renderHook } from '@testing-library/react';
 const data = vi.hoisted(() => ({
   /** Hold lab reads until the test answers them; otherwise each answers `labRows` at once. */
   hold: false,
+  erase: 'original',
   labRows: [] as unknown,
   labReads: [] as Array<{ resolve: (rows: unknown) => void }>,
   latest: null as unknown,
@@ -18,10 +19,10 @@ const data = vi.hoisted(() => ({
   syncHistory: [] as unknown[],
 }));
 vi.mock('../lib/roadmap-data', () => ({
+  getEraseIdentity: () => data.erase,
   loadLabValues: () => (data.hold
     ? new Promise(resolve => { data.labReads.push({ resolve }); })
     : Promise.resolve(data.labRows)),
-  loadAllHistory: async () => data.history,
   loadAllHistorySync: () => data.syncHistory,
   loadLatestMeasurements: async () => data.latest,
   loadLatestMeasurementsSync: () => data.latest,
@@ -44,7 +45,7 @@ function setup() {
 }
 
 beforeEach(() => {
-  data.labReads = []; data.latest = null; data.history = []; data.hold = true; data.labRows = []; data.syncHistory = [];
+  data.erase = 'original'; data.labReads = []; data.latest = null; data.history = []; data.hold = true; data.labRows = []; data.syncHistory = [];
   mirror.saved = []; mirror.cached = null;
 });
 
@@ -96,7 +97,8 @@ describe('US-15 AC10: reloadValues', () => {
     data.hold = false;
     data.labRows = [egfrRow(40)];
     const psa = { id: 'p1', metricType: 'psa', value: 1.2, recordedAt: '2026-10-01T00:00:00Z', status: 'active' };
-    data.syncHistory = [psa];
+    data.history.push(psa);
+    Object.assign(latest, { history: data.history });
     let got: unknown;
     await act(async () => { got = await view.result.current.reloadValues(); });
     expect(got).toBe(latest);
@@ -120,15 +122,13 @@ describe('US-15 AC10: reloadValues', () => {
     let read!: Promise<unknown>;
     act(() => { read = view.result.current.reloadValues(() => shown() as never); });
     await act(async () => { await Promise.resolve(); });
-    await act(async () => { data.labReads[0].resolve([]); await Promise.resolve(); });
-    await act(async () => { data.labReads[1].resolve([]); await read; });
+    await act(async () => { data.labReads[0].resolve([]); await read; });
     expect(mirror.saved.map((args) => args[0])).toEqual([page]);
     // The hold ends while the read is on its way: the mirror takes the record read, not the profile from before.
     act(() => { read = view.result.current.reloadValues(() => shown() as never); });
     await act(async () => { await Promise.resolve(); });
     shown = () => undefined;
-    await act(async () => { data.labReads[2].resolve([]); await Promise.resolve(); });
-    await act(async () => { data.labReads[3].resolve([]); await read; });
+    await act(async () => { data.labReads[1].resolve([]); await read; });
     expect(mirror.saved.map((args) => args[0])).toEqual([page, latest.inputs]);
   });
 
@@ -163,11 +163,50 @@ describe('US-15 AC10: reloadValues', () => {
     await act(async () => { await Promise.resolve(); });
     expect(setters.setPreviousMeasurements).toHaveBeenCalledTimes(1); // written before the store moved
     shown = () => null;
-    await act(async () => { data.labReads[0].resolve([egfrRow(40)]); await Promise.resolve(); });
-    await act(async () => { data.labReads[1].resolve([egfrRow(40)]); await read; });
+    await act(async () => { data.labReads[0].resolve([egfrRow(40)]); await read; });
     expect(mirror.saved).toEqual([]); // nor the lab eGFR's write
     expect(setters.setLabValueHistory).not.toHaveBeenCalled();
     expect(setters.setHistory).not.toHaveBeenCalled();
+  });
+
+  it('US-34 AC14: a save that answers late cannot replace the newer history or mirror', async () => {
+    const { view, setters } = setup();
+    const record = (value: number) => {
+      const history = [{ metricType: 'weight', value }];
+      return { inputs: {}, previousMeasurements: history, history, medications: [], screenings: [] };
+    };
+    data.latest = record(70);
+    const old = view.result.current.reloadValues();
+    await Promise.resolve();
+    const latest = record(72);
+    data.latest = latest;
+    const fresh = view.result.current.reloadValues();
+    await Promise.resolve();
+    data.labReads[1].resolve([egfrRow(50)]);
+    await fresh;
+    data.labReads[0].resolve([egfrRow(40)]);
+    await old;
+    expect(setters.setHistory.mock.calls).toEqual([[latest.history]]);
+    expect(setters.setLabValueHistory.mock.calls).toEqual([[[egfrRow(50)]]]);
+    expect(mirror.saved.map(args => args[1])).toEqual([latest.previousMeasurements]);
+  });
+
+  it.each(['reloadValues', 'refreshLabValues'] as const)('US-34 AC14: an erase drops a pending %s even without a newer read', async method => {
+    const { view, setters } = setup();
+    const history = [{ metricType: 'weight', value: 70 }];
+    data.latest = { inputs: {}, previousMeasurements: history, history, medications: [], screenings: [] };
+    mirror.cached = { labEgfr: null };
+    const read = view.result.current[method]();
+    await Promise.resolve();
+    expect(data.labReads).toHaveLength(1);
+    setters.setPreviousMeasurements.mockClear();
+    data.erase = 'erased';
+    data.labReads[0].resolve([egfrRow(40)]);
+    await read;
+    expect(setters.setPreviousMeasurements).not.toHaveBeenCalled();
+    expect(setters.setHistory).not.toHaveBeenCalled();
+    expect(setters.setLabValueHistory).not.toHaveBeenCalled();
+    expect(mirror.saved).toEqual([]);
   });
 
   it('nothing on record: no values replaced and no mirror written, but labs and history are still read', async () => {

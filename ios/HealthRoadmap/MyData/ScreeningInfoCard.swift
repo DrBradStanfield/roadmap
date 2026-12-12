@@ -10,13 +10,7 @@ struct ScreeningInfoCard: View {
     @State private var load = LibraryLoad<LibraryPage>.loading
 
     var body: some View {
-        Group {
-            switch load {
-            case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .failed: LibraryUnavailable()
-            case .loaded(let page): LibraryReader(page: Self.card(page, view: views.first { $0.screening == screening }))
-            }
-        }
+        load.reading { Self.card($0, view: views.first { $0.screening == screening }) }
         .background(Color(.systemBackground))
         .firmTopEdge()
         .navigationBarTitleDisplayMode(.inline)

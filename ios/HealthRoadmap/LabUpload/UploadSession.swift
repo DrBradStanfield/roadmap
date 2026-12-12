@@ -15,7 +15,7 @@ final class UploadSession {
     /// The last event sent: each waits for the one before, so the engine steps them in tap order.
     @ObservationIgnored private var last: Task<Void, Never>?
     /// The last view decoded, so a redraw with the same text decodes nothing.
-    @ObservationIgnored private var drawn: (text: String, page: UploadPage?)?
+    @ObservationIgnored private var drawn: (text: String, page: UploadView?)?
     /// Every planned letter's Markdown, for the state it was planned from.
     @ObservationIgnored private var letters: (state: String, byFile: [String: String])?
     /// The record is pinned until `end()`; the current pick's usage was told (once a pick).
@@ -173,7 +173,7 @@ final class UploadSession {
     }
 
     /// The page drawn now; nil while none is.
-    private var currentPage: UploadPage? {
+    private var currentPage: UploadView? {
         if case .drawn(let text) = model.state { page(text) } else { nil }
     }
 
@@ -202,12 +202,12 @@ final class UploadSession {
     var choicePending: Bool { sent.number.map { model.drawnThrough < $0 } ?? true }
 
     /// The doors' words for a call that answered nothing, from the last view drawn.
-    var engineError: String? { drawn?.page?.engineError ?? drawn.flatMap { UploadPage.words($0.text) } }
+    var engineError: String? { drawn?.page?.engineError ?? drawn.flatMap { UploadView.words($0.text) } }
 
     /// The page for the model's view text, decoded once per text.
-    func page(_ text: String) -> UploadPage? {
+    func page(_ text: String) -> UploadView? {
         if let drawn, drawn.text == text { return drawn.page }
-        let page = UploadPage.decoded(text)
+        let page = UploadView.decoded(text)
         drawn = (text, page)
         return page
     }
@@ -224,7 +224,7 @@ final class UploadSession {
     }
 
     /// What the save door answered, as the engine's event: `saved` with its outcome, or `saveFailed`.
-    nonisolated static func event(_ saved: Result<UploadSaveAnswer.Outcome, LabRefusal>, run: Int, attempt: Int) -> String {
+    nonisolated static func event(_ saved: Result<UploadSaveOutcome, LabRefusal>, run: Int, attempt: Int) -> String {
         switch saved {
         case .success(let o):
             var outcome: [String: Any] = ["values": o.values, "documents": o.documents, "archived": o.archived]
@@ -245,12 +245,7 @@ extension HealthEngine {
         guard case .answered(let plan)? = try UploadDoors.answer({
             try doorUploadSavePlanJson(stateJson: state, recordJson: record, nowIso: Date.now.formatted(Self.iso), cloudConnected: cloudConnected, deviceId: deviceId)
         }) else { return nil }
-        struct Plan: Decodable {
-            struct Entry: Decodable { let fileId: String; let fields: Fields }
-            struct Fields: Decodable { let contentMd: String }
-            let documents: [Entry]
-        }
-        let documents = try JSONDecoder().decode(Plan.self, from: Data(plan.utf8)).documents
+        let documents = try Self.readUploadSavePlanJson(plan).documents
         return Dictionary(documents.map { ($0.fileId, $0.fields.contentMd) }, uniquingKeysWith: { first, _ in first })
     }
 }

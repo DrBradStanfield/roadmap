@@ -2,7 +2,7 @@
  * The tool's lazy chunks, as each build emits them (US-62 AC53, US-12 AC33, AC34). The entry asks for a chunk by
  * name first and, after a failure, for the same file beside it under `?retry=<n>`; a chunk imports the entry only by
  * its plain relative name, so a retried chunk shares the one entry and its React. The upload window's chunk holds the
- * upload code; its PDF reader is a chunk of its own that imports nothing. The storefront's chunk names are fixed;
+ * upload code; its PDF reader and JSZip are chunks of their own that import nothing (US-12 AC36). The storefront's chunk names are fixed;
  * Pages hashes them, and the retry asks for the hashed name (lazyChunkNames in vite.shared.ts). Builds both in memory.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -51,8 +51,8 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
     const chunk = (file: string) => chunks(out).find((c) => c.fileName === file)!;
     beforeAll(async () => { out = await emitted(shopifyProd); }, 180_000);
 
-    it('emits the entry, the history chunk, the upload chunk and its PDF chunk, and one stylesheet', () => {
-      expect(chunks(out).map((c) => c.fileName).sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js', 'health-plan-v2-pdf-extract.js', 'health-plan-v2.js']);
+    it('emits the entry, the history chunk, the upload chunk with its JSZip and PDF chunks, and one stylesheet', () => {
+      expect(chunks(out).map((c) => c.fileName).sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js', 'health-plan-v2-jszip.js', 'health-plan-v2-pdf-extract.js', 'health-plan-v2.js']);
       expect(out.filter((o) => o.type === 'asset' && o.fileName.endsWith('.css')).map((o) => o.fileName)).toEqual(['health-plan-v2.css']);
     });
 
@@ -79,19 +79,32 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
 
     it('the upload window, its flow and the engine are in the upload chunk, not the entry (US-12 AC34)', () => {
       const entry = chunk('health-plan-v2.js'), upload = chunk('health-plan-v2-UploadModal.js');
-      for (const path of ['components/UploadModal.tsx', 'components/UploadReviewList.tsx', 'hooks/useUploadFlow.ts', 'lib/upload-review-counts.ts', 'src/upload-entry.ts', 'jszip']) {
+      for (const path of ['components/UploadModal.tsx', 'components/UploadReviewList.tsx', 'hooks/useUploadFlow.ts', 'lib/upload-review-counts.ts', 'src/upload-entry.ts']) {
         expect(has(upload, path), path).toBe(true);
         expect(has(entry, path), path).toBe(false);
       }
     });
 
+    it('JSZip is a chunk of its own, asked for by name with no preload list and under ?retry=n; it imports only the entry, by its plain name (US-12 AC36)', () => {
+      const upload = chunk('health-plan-v2-UploadModal.js'), jszip = chunk('health-plan-v2-jszip.js');
+      expect(literal(upload.code, 'health-plan-v2-jszip.js')).toBe(1);
+      expect(upload.code).toContain('import("./health-plan-v2-jszip.js"),[])'); // nothing asked of the store's root
+      expect(upload.code).toContain('"health-plan-v2-jszip.js"');
+      for (const c of [upload, chunk('health-plan-v2.js')]) expect(has(c, 'node_modules/jszip'), c.fileName).toBe(false);
+      expect(has(jszip, 'node_modules/jszip')).toBe(true);
+      // The CommonJS helpers come from the entry, already loaded.
+      expect(jszip.imports).toEqual(['health-plan-v2.js']);
+      expect(jszip.code).toMatch(/^import\s*\{[^}]*\}\s*from\s*"\.\/health-plan-v2\.js";/);
+      expect(jszip.dynamicImports).toEqual([]);
+    });
+
     it('the upload chunk reads a PDF through its own chunk, by name and under ?retry=n; the PDF chunk imports nothing (US-12 AC33)', () => {
       const upload = chunk('health-plan-v2-UploadModal.js'), pdf = chunk('health-plan-v2-pdf-extract.js');
-      expect(upload.dynamicImports).toEqual(['health-plan-v2-pdf-extract.js']);
+      expect(upload.dynamicImports.sort()).toEqual(['health-plan-v2-jszip.js', 'health-plan-v2-pdf-extract.js']);
       expect(literal(upload.code, 'health-plan-v2-pdf-extract.js')).toBe(1);
       expect(upload.code).toContain('"health-plan-v2-pdf-extract.js"');
       // The retry: the entry's retryUrl, beside this chunk's own URL, with a live count.
-      expect(upload.code).toMatch(/import\([\w$]+\(import\.meta\.url,[\w$]+,[\w$]+\)\)/);
+      expect(upload.code.match(/import\([\w$]+\(import\.meta\.url,[\w$]+,[\w$]+\)\)/g)).toHaveLength(2); // the PDF reader's and JSZip's
       expect(has(upload, 'pdfjs-dist')).toBe(false);
       expect(has(pdf, 'pdfjs-dist')).toBe(true);
       expect(pdf.imports).toEqual([]);
@@ -104,18 +117,20 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
     // With source maps on, as the Pages build ships them.
     beforeAll(async () => { out = await emitted(standaloneFactory({ command: 'build', mode: 'production' }), true); }, 180_000);
 
-    it('each retry asks for the chunk\'s real hashed name: the history chunk, the upload chunk and its PDF chunk (US-62 AC53, US-12 AC34)', () => {
+    it('each retry asks for the chunk\'s real hashed name: the history chunk, the upload chunk, its PDF and JSZip chunks (US-62 AC53, US-12 AC34, AC36)', () => {
       const all = chunks(out);
       const lazy = (name: string) => all.find((c) => c.isDynamicEntry && c.name === name)!;
       const entry = all.find((c) => c.isEntry)!;
-      const [history, upload, pdf] = ['HistoryPanel', 'UploadModal', 'pdf-extract'].map(lazy);
-      for (const c of [history, upload, pdf]) expect(base(c.fileName)).toMatch(new RegExp(`^${c.name}-[\\w-]{8}\\.js$`));
+      const [history, upload, pdf, jszip] = ['HistoryPanel', 'UploadModal', 'pdf-extract', 'jszip'].map(lazy);
+      for (const c of [history, upload, pdf, jszip]) expect(base(c.fileName)).toMatch(new RegExp(`^${c.name}-[\\w-]{8}\\.js$`));
       expect(entry.code).toContain(`"${base(history.fileName)}"`);
       expect(entry.code).toContain(`"${base(upload.fileName)}"`);
       expect(upload.code).toContain(`"${base(pdf.fileName)}"`);
-      for (const c of all) expect(c.code, c.fileName).not.toMatch(/"health-plan-v2-(?:HistoryPanel|UploadModal|pdf-extract)\.js"/);
+      expect(upload.code).toContain(`"${base(jszip.fileName)}"`);
+      for (const c of all) expect(c.code, c.fileName).not.toMatch(/"health-plan-v2-(?:HistoryPanel|UploadModal|pdf-extract|jszip)\.js"/);
       expect(upload.imports).toEqual([entry.fileName]);
       expect(pdf.imports).toEqual([]);
+      expect(jszip.imports).toEqual([entry.fileName]);
     });
 
     it('the rewritten names leave the source maps in step: code after a rewritten name still maps to its own source', () => {
