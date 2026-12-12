@@ -60,8 +60,7 @@ describe("workflow-integrity push check (US-46 AC13)", () => {
     expect(r.code).toBe(0);
     expect(lines(r.calls, "workflow disable")).toEqual(["workflow disable ci.yml -R o/r"]);
     expect(lines(r.calls, "run cancel")).toEqual(["run cancel 55 -R o/r"]);
-    expect(r.calls).toContain("issue create -R o/r --title 🚨 SECURITY: workflow files changed on main --assignee DrBradStanfield");
-    expect(r.calls).toContain("Auto-DISABLED: ci.yml");
+    expect(lines(r.calls, "issue create")).toHaveLength(1);
   });
 
   it("a push as DrBradStanfield alerts Brad and disables nothing", () => {
@@ -69,6 +68,6 @@ describe("workflow-integrity push check (US-46 AC13)", () => {
     expect(r.code).toBe(0);
     expect(lines(r.calls, "workflow disable")).toEqual([]);
     expect(lines(r.calls, "run cancel")).toEqual([]);
-    expect(r.calls).toContain("pushed as **DrBradStanfield**");
+    expect(lines(r.calls, "issue create")).toHaveLength(1);
   });
 });

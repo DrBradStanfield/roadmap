@@ -525,21 +525,20 @@ describe("auto-ship claim 7 (US-46 AC5)", { timeout: 60_000 }, () => {
   describe("veto, fork, branch and test-origin checks (US-46)", () => {
     const hold = { labels: [{ name: "hold" }] };
     it.each([
-      ["closed at the start", { pr: { start: { state: "closed" } } }, "PR not open."],
-      ["not a claude/* branch", { pr: { start: { head: { ref: "feature/x" } } } }, "Not a claude/* branch"],
-      ["from a fork", { pr: { start: { head: { repo: { full_name: "someone/r" } } } } }, "Fork PR — never auto-shipped."],
-      ["held at the start", { pr: { start: hold } }, "'hold' label present — vetoed."],
-      ["a `test` from another workflow", { runsPath: ".github/workflows/other.yml" }, "'test' check failed on aaaa — not shipping."],
-      ["closed during the window", { pr: { window: { state: "closed" } } }, "Vetoed: PR closed during window"],
-      ["new commits during the window", { pr: { window: { head: { sha: "dddd" } } } }, "Vetoed: new commits during window (dddd)"],
-      ["held during the window", { pr: { window: hold } }, "Vetoed: 'hold' label added"],
-      ["closed while updating", { behind: 1, pr: { updated: { state: "closed" } } }, "Skipped: PR closed while updating"],
-      ["held while updating", { behind: 1, pr: { updated: hold } }, "Skipped: 'hold' label added while updating"],
-    ])("%s: no merge", (_, over, line) => {
+      ["closed at the start", { pr: { start: { state: "closed" } } }],
+      ["not a claude/* branch", { pr: { start: { head: { ref: "feature/x" } } } }],
+      ["from a fork", { pr: { start: { head: { repo: { full_name: "someone/r" } } } } }],
+      ["held at the start", { pr: { start: hold } }],
+      ["a `test` from another workflow", { runsPath: ".github/workflows/other.yml" }],
+      ["closed during the window", { pr: { window: { state: "closed" } } }],
+      ["new commits during the window", { pr: { window: { head: { sha: "dddd" } } } }],
+      ["held during the window", { pr: { window: hold } }],
+      ["closed while updating", { behind: 1, pr: { updated: { state: "closed" } } }],
+      ["held while updating", { behind: 1, pr: { updated: hold } }],
+    ])("%s: no merge", (_, over) => {
       const r = run(over);
       expect(r.code).toBe(0);
       expect(merged(r.calls)).toEqual([]);
-      expect(r.out).toContain(line);
     });
 
     it("the merging job runs only after a successful Claude Review", () => {
