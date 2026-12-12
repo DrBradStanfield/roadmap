@@ -4,7 +4,7 @@
 // contract-drift.test.ts fails when a checked-in file differs from what this writes.
 import { createHash } from 'node:crypto';
 import { DOORS, EDIT, EVENTS, FAILURE, NATIVES, VALUES, type Door } from './contract';
-import { bridgeContractJson, bridgeOptionalJson, doorWire, metaOf, wireType, type Named, type WireField, type WireType } from './contract-json';
+import { groupedJson, bridgeContractJson, bridgeOptionalJson, doorWire, metaOf, wireType, type Named, type WireField, type WireType } from './contract-json';
 
 /** Every file generated from contract.ts, by its path under ios/. */
 export function generatedFiles(): Record<string, string> {
@@ -13,6 +13,8 @@ export function generatedFiles(): Record<string, string> {
     'engine/bridge-optional.json': bridgeOptionalJson(),
     'engine/contract.schema.json': contractSchemaJson(),
     'HealthRoadmap/Engine/Generated/EngineContract.swift': engineContractSwift(),
+    'HealthRoadmap/Engine/Generated/EngineScreen.swift': answerFile('screen'),
+    'HealthRoadmap/Engine/Generated/EngineAnswers.swift': answerFile('answers'),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
   };
@@ -31,7 +33,7 @@ export function contractSchema() {
   };
 }
 
-export const contractSchemaJson = () => JSON.stringify(contractSchema(), null, 2) + '\n';
+export const contractSchemaJson = () => groupedJson(contractSchema());
 /** The first 16 hex digits of contract.schema.json's SHA-256: the generated files carry it. */
 export const contractHash = () => createHash('sha256').update(contractSchemaJson()).digest('hex').slice(0, 16);
 export const bridgeId = () => createHash('sha256').update(bridgeContractJson()).digest('hex').slice(0, 16);
@@ -52,6 +54,7 @@ function swiftType(type: WireType): string {
     case 'unknown': return 'OpaqueJSON';
     case 'bytes': return 'Data';
     case 'callback': return 'AnyObject';
+    case 'map': return `[String: ${swiftType(type.items!)}]`;
     case 'array': return `[${swiftType(type.items!)}]`;
     case 'ref': return type.ref!;
   }
@@ -71,15 +74,14 @@ export function engineContractSwift(): string {
     '    /// Every door the engine must have (the contract\'s doors), checked by the self-test.',
     '    static let doors = [',
     ...chunk(requiredDoors(schema).map(quote), 6).map((row) => `        ${row.join(', ')},`),
-    '    ]', '}', ...swiftTypes(schema, false)];
+    '    ]', '}', ...swiftTypes(schema, 'contract')];
   return lines.join('\n') + '\n';
 }
 
 /** EngineOptionalAnswers.swift: the types only an optional door's typed answer reaches (US-25 AC59),
  *  outside the hashed file, kept apart so each file stays small. */
 export function engineOptionalAnswersSwift(): string {
-  const schema = contractSchema();
-  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(schema, true)].join('\n') + '\n';
+  return answerFile('optional');
 }
 
 type Schema = ReturnType<typeof contractSchema>;
@@ -91,17 +93,32 @@ function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-/** The Swift for each named type in name order: with `optional`, those only an optional door's answer
- *  reaches (EngineOptionalAnswers.swift); without, the rest (EngineContract.swift). */
-function swiftTypes(schema: Schema, optional: boolean): string[] {
-  const only = optionalOnly(schema);
+export type Group = 'contract' | 'screen' | 'answers' | 'optional';
+
+/** Keep shared edit and conversion types in the contract file on both platforms. */
+export function typeGroup(schema: Schema) {
+  const core = reached(['EngineEdit', 'EngineFailure', 'EditOutcome', 'UnitConversion'], schema.types);
+  const screen = reached(['ScreenAnswer'], schema.types);
+  const optional = optionalOnly(schema);
+  return (name: string): Group => core.has(name) ? 'contract' : optional.has(name) ? 'optional' : screen.has(name) ? 'screen' : 'answers';
+}
+
+function answerFile(group: Group): string {
+  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(contractSchema(), group)].join('\n') + '\n';
+}
+
+function swiftTypes(schema: Schema, group: Group): string[] {
+  const file = typeGroup(schema);
   // A union an answer carries (a typed door result, or the failure), at any depth, is read as well as written.
   const read = reached([metaOf(FAILURE)!.id!, ...typedAnswers(schema, false), ...typedAnswers(schema, true)], schema.types);
   // A type holding opaque JSON, at any depth, is not Hashable: OpaqueJSON is not.
   const hashable = (name: string) => !reached([name], schema.types).has(OPAQUE);
-  return Object.entries(schema.types).filter(([name]) => only.has(name) === optional).flatMap(([name, shape]) => ['',
-    ...(shape.type === 'object' ? swiftStruct(name, shape.fields, hashable(name)) : shape.type === 'enum' ? swiftEnum(name, shape.values, shape.open)
-      : swiftUnion(name, shape, read.has(name), hashable(name)))]);
+  return Object.entries(schema.types).filter(([name]) => file(name) === group).flatMap(([name, shape]) => {
+    if (shape.type === 'enum') return ['', ...swiftEnum(name, shape.values, shape.open)];
+    if (shape.type === 'union') return ['', ...swiftUnion(name, shape, read.has(name), hashable(name))];
+    if (group === 'screen' || group === 'answers') return ['', ...answerStruct(name, shape.fields)];
+    return ['', ...swiftStruct(name, shape.fields, hashable(name))];
+  });
 }
 
 const OPAQUE = '(opaque)';
@@ -110,7 +127,7 @@ function reached(from: string[], types: Record<string, Named>): Set<string> {
   const seen = new Set<string>();
   const visit = (type: WireType): void => {
     if (type.type === 'unknown') seen.add(OPAQUE);
-    else if (type.type === 'array') visit(type.items!);
+    else if (type.type === 'array' || type.type === 'map') visit(type.items!);
     else if (type.type === 'ref' && !seen.has(type.ref!)) {
       seen.add(type.ref!);
       const shape = types[type.ref!];
@@ -127,6 +144,31 @@ export const requiredDoors = (schema: ReturnType<typeof contractSchema>) =>
 
 export function chunk<T>(items: T[], size: number): T[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, at) => items.slice(at * size, at * size + size));
+}
+
+// Keep the phone's native readers for URLs, tolerant fields and document blocks.
+// The three custom initializers live beside the views that own their fallback rules.
+const native: Record<string, string> = {
+  'MyDataProfile.alcohol': 'Lenient<MyData.Alcohol>', 'RecordMedicineRow.status': 'MyData.MedicineStatus',
+  'Vo2MaxBand.band': 'Vo2MaxBand.Key', 'ShelfDocument.blocks': 'SentBlocks',
+  'MetricHistory.markers': 'Lenient<[Lenient<HistoryMarker>]>',
+  'Suggestion.link': 'URL', 'USProduct.url': 'URL', 'PlanReference.url': 'URL',
+};
+const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents']);
+function answerStruct(name: string, fields: WireField[]): string[] {
+  const custom = ['ScreenPlan', 'ShelfDocuments', 'USProduct'].includes(name);
+  const hashable = ['MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
+    'RecordMedicineRow', 'ScreeningHistoryEntry', 'ScreeningView', 'Vo2MaxBand', 'ShelfNumberedItem'].includes(name);
+  const protocols = [custom ? '' : ['FormOption', 'ShelfNumberedItem'].includes(name) ? 'Codable' : 'Decodable',
+    hashable ? 'Hashable' : 'Equatable', 'Sendable'];
+  const properties = fields.map((field) => {
+    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && field.name === 'alcoholQuestion';
+    const type = native[`${name}.${field.name}`] ?? (lenient ? `Lenient<${swiftType(field)}>` : swiftType(field));
+    return `    ${field.optional ? 'var' : 'let'} ${field.name}: ${type}${field.optional || field.nullable ? '?' : ''}`;
+  });
+  if (name === 'PlanCard') properties.push('    var hidesHeading = false',
+    `    private enum CodingKeys: String, CodingKey { case ${fields.map((f) => f.name).join(', ')} }`);
+  return [`struct ${name}: ${protocols.filter(Boolean).join(', ')} {`, ...properties, '}'];
 }
 
 function swiftStruct(name: string, fields: WireField[], hashable: boolean): string[] {

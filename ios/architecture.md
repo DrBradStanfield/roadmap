@@ -2393,11 +2393,11 @@ app" (Brad 2026-11-23). Pinned by
 - **What:** `ios/engine/contract-kotlin.ts` reads the neutral `contract.schema.json`, as `contract-swift.ts` does,
   and writes `android/bridge/generated/EngineContract.kt` (bridge id, contract hash, required doors, natives,
   kotlinx.serialization types) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
-  `gen-contract.ts` writes it with the Swift; `contract-kotlin.test.ts` holds it to the contract.
+  Both generators split out `EngineScreen`, `EngineAnswers` and `EngineOptionalAnswers`. `contract-kotlin.test.ts` checks the Kotlin.
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
-  its structure. Typing the opaque door answers is the second half, not done. Android follows the three forms above.
+  its structure. US-25 AC60 moves the bridge to `e743124ff76f2d59` for the next iPhone build. Screen, history, chat edits and reminders now have typed answers. Earlier builds keep their own bridge releases. The record format stays the same.
 
 ## Phases
 

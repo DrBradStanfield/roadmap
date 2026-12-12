@@ -94,7 +94,7 @@ struct ScreeningRecord: Identifiable, Equatable {
         switch field {
         case .choice(_, let label, _, _, _), .month(_, let label, _, _, _), .number(_, let label, _, _): label
         case .measurement(_, let label, _): label
-        case nil: ""
+        case .unknown, nil: ""
         }
     }
 

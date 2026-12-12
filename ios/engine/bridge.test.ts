@@ -250,18 +250,9 @@ describe('bridge contract (US-25 AC18)', () => {
   // US-25 AC49 (I-10): a typed answer's optional fields stay out of the hash, so each is frozen here
   // instead, by type, union case, name and its whole wire (an array's element, an inline list's
   // values): append-only, a field added here and in contract.ts, never renamed, retyped, moved or dropped.
-  const FROZEN_OPTIONAL_FIELDS: Record<string, string[]> = {
-    EditOutcome: [
-      '{"name":"record","type":"string","optional":true}',
-      '{"name":"erase","type":"string","optional":true}',
-      '{"name":"healthRecords","type":"ref","ref":"HealthRecordCounts","optional":true}',
-    ],
-    EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}'],
-    HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}'],
-  };
   it('every optional field of a typed answer is in bridge-optional.json and frozen, as it shipped', () => {
-    const listed = Object.fromEntries(Object.entries(optional.optionalFields).map(([type, fields]) => [type, fields.map((f) => JSON.stringify(f))]));
-    expect(listed).toEqual(FROZEN_OPTIONAL_FIELDS);
+    const frozen = readFileSync(join(__dirname, '__fixtures__/bridge-optional-fields.json'), 'utf8');
+    expect(optional.optionalFields).toEqual(JSON.parse(frozen));
   });
 
   it('the frozen-shape check catches a dropped or retyped field', () => {
@@ -322,9 +313,10 @@ describe('bridge contract (US-25 AC18)', () => {
   // Moved 2026-12-05 (US-25 AC51, I-10 step 4): documentSave and the settle doors answer it.
   // Moved 2026-12-05 (US-25 AC52, I-10 step 5a): cloudOpen, cloudRefresh, cloudFlush and cloudClose answer it.
   // Moved 2026-12-07 (US-25 AC53, I-10 step 5b): cloudErase answers it, the last door to move.
-  it('the contract hashes to exactly the bridge id the app serves (7f19eeb6cad4bb11; US-77 moved it)', () => {
+  // US-25 AC60 adds the screen, history, chat edits and reminders answer types.
+  it('the contract hashes to exactly the bridge id the app serves (e743124ff76f2d59; US-25 AC60 moved it)', () => {
     const bytes = readFileSync(join(__dirname, 'bridge-contract.json'));
-    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('7f19eeb6cad4bb11');
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('e743124ff76f2d59');
     expect(contract.doors.screenJson.args).toEqual(['recordJson', 'nowIso', 'deviceId', 'unitsJson']);
     expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS']);
   });

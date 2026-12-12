@@ -106,34 +106,8 @@ indirect enum OpaqueJSON: Codable, Equatable, Sendable {
 /// What a chat reply's edits come to, from the engine's `chatEditsJson` (US-67 AC3): the
 /// medication part, written at once with its Undo, and the part that waits for Save. Each
 /// line is the engine's own words, in the person's units.
-struct ChatEditsPreview: Decodable, Equatable, Sendable {
-    struct Line: Decodable, Equatable, Sendable {
-        let text: String
-        /// The value it replaces, as the engine words it; nil for a new one.
-        let replaces: String?
-
-        init(text: String, replaces: String? = nil) {
-            self.text = text
-            self.replaces = replaces
-        }
-    }
-
-    struct Medications: Decodable, Equatable, Sendable {
-        let lines: [Line]
-        /// The edit that puts the medications back, passed back to the engine as it came.
-        let undo: OpaqueJSON?
-        /// Why the medication change cannot be made, in the engine's words; then nothing is written.
-        let refusal: String?
-    }
-
-    struct Review: Decodable, Equatable, Sendable {
-        let lines: [Line]
-        /// Why none of it can be saved, in the engine's words; then there is no Save.
-        let refusal: String?
-        /// What the preview was made against, passed back on Save as it came; absent from an older engine.
-        let seen: OpaqueJSON?
-    }
-
-    let medications: Medications?
-    let review: Review?
+extension ChatEditsPreview {
+    typealias Line = ChatEditLine
+    typealias Medications = ChatEditMedications
+    typealias Review = ChatEditReview
 }

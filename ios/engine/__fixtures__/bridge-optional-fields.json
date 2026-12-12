@@ -1,0 +1,177 @@
+{
+  "ChatEditLine": [
+    {"name": "replaces", "type": "string", "optional": true, "nullable": true}
+  ],
+  "ChatEditMedications": [
+    {"name": "undo", "type": "unknown", "optional": true, "nullable": true},
+    {"name": "refusal", "type": "string", "optional": true, "nullable": true}
+  ],
+  "ChatEditReview": [
+    {"name": "refusal", "type": "string", "optional": true, "nullable": true},
+    {"name": "seen", "type": "unknown", "optional": true, "nullable": true}
+  ],
+  "ChatEditsPreview": [
+    {"name": "medications", "type": "ref", "ref": "ChatEditMedications", "optional": true, "nullable": true},
+    {"name": "review", "type": "ref", "ref": "ChatEditReview", "optional": true, "nullable": true}
+  ],
+  "DocumentFile": [
+    {"name": "previewName", "type": "string", "optional": true, "nullable": true}
+  ],
+  "EditOutcome": [
+    {"name": "record", "type": "string", "optional": true},
+    {"name": "erase", "type": "string", "optional": true},
+    {"name": "healthRecords", "type": "ref", "ref": "HealthRecordCounts", "optional": true}
+  ],
+  "EgfrRow": [
+    {"name": "previous", "type": "string", "optional": true, "nullable": true}
+  ],
+  "EngineFailure": [
+    {"case": "refused", "name": "existingId", "type": "string", "optional": true}
+  ],
+  "FormField": [
+    {"case": "choice", "name": "hint", "type": "string", "optional": true, "nullable": true},
+    {"case": "month", "name": "min", "type": "string", "optional": true, "nullable": true},
+    {"case": "number", "name": "hint", "type": "string", "optional": true, "nullable": true},
+    {"case": "measurement", "name": "hint", "type": "string", "optional": true, "nullable": true}
+  ],
+  "FormOption": [
+    {"name": "disabled", "type": "bool", "optional": true, "nullable": true}
+  ],
+  "HealthRecordCounts": [
+    {"name": "undated", "type": "int", "optional": true}
+  ],
+  "MetricHistory": [
+    {"name": "unitsNote", "type": "string", "optional": true, "nullable": true},
+    {"name": "plan", "type": "ref", "ref": "HistoryEgfr", "optional": true, "nullable": true},
+    {"name": "trend", "type": "array", "items": {"type": "number"}, "optional": true, "nullable": true},
+    {"name": "markers", "type": "array", "items": {"type": "ref", "ref": "HistoryMarker"}, "optional": true, "nullable": true}
+  ],
+  "MetricHistoryRow": [
+    {"name": "systolic", "type": "string", "optional": true, "nullable": true},
+    {"name": "diastolic", "type": "string", "optional": true, "nullable": true},
+    {"name": "systolicLimit", "type": "string", "optional": true, "nullable": true},
+    {"name": "diastolicLimit", "type": "string", "optional": true, "nullable": true},
+    {"name": "systolicValue", "type": "number", "optional": true, "nullable": true},
+    {"name": "diastolicValue", "type": "number", "optional": true, "nullable": true},
+    {"name": "pairIds", "type": "array", "items": {"type": "string"}, "optional": true, "nullable": true},
+    {"name": "bound", "type": "number", "optional": true, "nullable": true},
+    {"name": "note", "type": "string", "optional": true, "nullable": true},
+    {"name": "unit", "type": "string", "optional": true, "nullable": true},
+    {"name": "number", "type": "number", "optional": true, "nullable": true},
+    {"name": "source", "type": "string", "optional": true, "nullable": true}
+  ],
+  "MetricInputRange": [
+    {"name": "minExclusive", "type": "bool", "optional": true, "nullable": true},
+    {"name": "above", "type": "string", "optional": true, "nullable": true},
+    {"name": "below", "type": "string", "optional": true, "nullable": true}
+  ],
+  "MyData": [
+    {"name": "lpaUnit", "type": "string", "optional": true, "nullable": true},
+    {"name": "eraseEpoch", "type": "int", "optional": true, "nullable": true},
+    {"name": "unreadableNote", "type": "string", "optional": true, "nullable": true},
+    {"name": "labTests", "type": "array", "items": {"type": "ref", "ref": "MyDataRow"}, "optional": true, "nullable": true},
+    {"name": "medicines", "type": "array", "items": {"type": "ref", "ref": "RecordMedicineRow"}, "optional": true, "nullable": true},
+    {"name": "egfr", "type": "ref", "ref": "EgfrRow", "optional": true, "nullable": true},
+    {"name": "screeningHistory", "type": "map", "items": {"type": "array", "items": {"type": "ref", "ref": "ScreeningHistoryEntry"}}, "optional": true, "nullable": true},
+    {"name": "screeningResults", "type": "map", "items": {"type": "array", "items": {"type": "ref", "ref": "FormOption"}}, "optional": true, "nullable": true},
+    {"name": "screeningResultQuestions", "type": "map", "items": {"type": "string"}, "optional": true, "nullable": true},
+    {"name": "screeningNote", "type": "string", "optional": true, "nullable": true},
+    {"name": "vo2Bands", "type": "ref", "ref": "Vo2MaxBands", "optional": true, "nullable": true},
+    {"name": "inputRanges", "type": "map", "items": {"type": "map", "items": {"type": "ref", "ref": "MetricInputRange"}}, "optional": true, "nullable": true},
+    {"name": "documents", "type": "ref", "ref": "ShelfDocuments", "optional": true, "nullable": true}
+  ],
+  "MyDataProfile": [
+    {"name": "sex", "type": "string", "optional": true, "nullable": true},
+    {"name": "birthYear", "type": "int", "optional": true, "nullable": true},
+    {"name": "birthMonth", "type": "int", "optional": true, "nullable": true},
+    {"name": "height", "type": "string", "optional": true, "nullable": true},
+    {"name": "feetInches", "type": "ref", "ref": "HeightFeetInches", "optional": true, "nullable": true},
+    {"name": "heightText", "type": "string", "optional": true, "nullable": true},
+    {"name": "alcohol", "type": "string", "optional": true, "nullable": true}
+  ],
+  "MyDataRow": [
+    {"name": "latest", "type": "ref", "ref": "LatestValue", "optional": true, "nullable": true},
+    {"name": "trend", "type": "array", "items": {"type": "number"}, "optional": true, "nullable": true},
+    {"name": "switchable", "type": "bool", "optional": true, "nullable": true},
+    {"name": "target", "type": "string", "optional": true, "nullable": true},
+    {"name": "previous", "type": "string", "optional": true, "nullable": true},
+    {"name": "series", "type": "string", "optional": true, "nullable": true}
+  ],
+  "PhoneReminders": [
+    {"name": "firstSeen", "type": "map", "items": {"type": "string"}, "optional": true, "nullable": true}
+  ],
+  "PlacedSuggestions": [
+    {"name": "group", "type": "string", "optional": true, "nullable": true}
+  ],
+  "PlanSection": [
+    {"name": "ownershipLine", "type": "string", "optional": true, "nullable": true}
+  ],
+  "RecordMedicineRow": [
+    {"name": "status", "type": "string", "optional": true, "nullable": true},
+    {"name": "summary", "type": "string", "optional": true, "nullable": true},
+    {"name": "drug", "type": "string", "optional": true, "nullable": true},
+    {"name": "dose", "type": "number", "optional": true, "nullable": true}
+  ],
+  "ReminderNotification": [
+    {"name": "hour", "type": "int", "optional": true, "nullable": true}
+  ],
+  "ScreenAnswer": [
+    {"name": "movedRecord", "type": "string", "optional": true, "nullable": true}
+  ],
+  "ScreeningHistoryEntry": [
+    {"name": "id", "type": "string", "optional": true, "nullable": true},
+    {"name": "result", "type": "string", "optional": true, "nullable": true},
+    {"name": "resultLabel", "type": "string", "optional": true, "nullable": true},
+    {"name": "current", "type": "bool", "optional": true, "nullable": true}
+  ],
+  "ScreenPlan": [
+    {"name": "sections", "type": "array", "items": {"type": "ref", "ref": "PlanSection"}, "optional": true, "nullable": true},
+    {"name": "tiles", "type": "array", "items": {"type": "ref", "ref": "StatTile"}, "optional": true, "nullable": true},
+    {"name": "error", "type": "string", "optional": true, "nullable": true},
+    {"name": "planError", "type": "bool", "optional": true, "nullable": true},
+    {"name": "usProducts", "type": "array", "items": {"type": "ref", "ref": "PlanSection"}, "optional": true, "nullable": true},
+    {"name": "topics", "type": "ref", "ref": "TopicLayout", "optional": true, "nullable": true},
+    {"name": "screeningViews", "type": "array", "items": {"type": "ref", "ref": "ScreeningView"}, "optional": true, "nullable": true}
+  ],
+  "ShelfDocument": [
+    {"name": "day", "type": "string", "optional": true, "nullable": true},
+    {"name": "blocks", "type": "array", "items": {"type": "ref", "ref": "ShelfBlock"}, "optional": true, "nullable": true},
+    {"name": "sourceFileName", "type": "string", "optional": true, "nullable": true},
+    {"name": "original", "type": "ref", "ref": "DocumentFile", "optional": true, "nullable": true}
+  ],
+  "StatTile": [
+    {"name": "status", "type": "ref", "ref": "TileStatus", "optional": true, "nullable": true}
+  ],
+  "Suggestion": [
+    {"name": "link", "type": "string", "optional": true, "nullable": true},
+    {"name": "reason", "type": "string", "optional": true, "nullable": true},
+    {"name": "guidelines", "type": "array", "items": {"type": "string"}, "optional": true, "nullable": true},
+    {"name": "references", "type": "array", "items": {"type": "ref", "ref": "PlanReference"}, "optional": true, "nullable": true},
+    {"name": "ingredients", "type": "array", "items": {"type": "string"}, "optional": true, "nullable": true},
+    {"name": "usProduct", "type": "ref", "ref": "USProduct", "optional": true, "nullable": true},
+    {"name": "alcoholQuestion", "type": "ref", "ref": "AlcoholWords", "optional": true, "nullable": true},
+    {"name": "authority", "type": "string", "optional": true, "nullable": true}
+  ],
+  "SupplementChoice": [
+    {"name": "dose", "type": "number", "optional": true, "nullable": true},
+    {"name": "unit", "type": "string", "optional": true, "nullable": true}
+  ],
+  "SupplementEntry": [
+    {"name": "dose", "type": "number", "optional": true, "nullable": true},
+    {"name": "unit", "type": "string", "optional": true, "nullable": true},
+    {"name": "stoppedDay", "type": "string", "optional": true, "nullable": true}
+  ],
+  "SupplementsView": [
+    {"name": "takenNames", "type": "array", "items": {"type": "string"}, "optional": true, "nullable": true}
+  ],
+  "TileStatus": [
+    {"name": "tone", "type": "string", "optional": true, "nullable": true}
+  ],
+  "TopicSection": [
+    {"name": "ownershipLine", "type": "string", "optional": true, "nullable": true}
+  ],
+  "Vo2MaxBand": [
+    {"name": "from", "type": "number", "optional": true, "nullable": true},
+    {"name": "below", "type": "number", "optional": true, "nullable": true}
+  ]
+}

@@ -1,12 +1,12 @@
 // Generates the bridge's JSON pair from contract.ts (I-2), and the neutral wire types both it and
 // contract.schema.json read (contract-swift.ts). bridge-contract.json keeps its hand-set layout,
-// since its bytes are the bridge id; bridge-optional.json is plain 2-space JSON.
+// since its bytes are the bridge id; the other files group entries by name.
 import * as z from '../../packages/health-core/src/zod';
 import { CONTRACT_ABOUT, DOORS, EVENTS, FAILURE, NATIVES, OPTIONAL_ABOUT, VALUES, type Arg, type Door } from './contract';
 
 const doors = Object.entries(DOORS) as [string, Door][];
 const names = (args: readonly Arg[]) => args.map(([name]) => name);
-const q = (value: string) => JSON.stringify(value);
+const q = (value: unknown) => JSON.stringify(value);
 const list = (items: readonly string[]) => `[${items.map(q).join(', ')}]`;
 const entries = (rows: string[]) => rows.join(',\n');
 
@@ -89,11 +89,21 @@ export function bridgeOptionalJson(): string {
   const optionalDoors = doors.filter(([, door]) => door.optionalDoor)
     .map(([name, door]) => [name, { args: names(door.args), returns: door.returns }]);
   const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors), optionalFields: optionalFields() };
-  return JSON.stringify(file, null, 2) + '\n';
+  return groupedJson(file);
+}
+
+/** One door or named shape per line, as in the hashed contract. */
+export function groupedJson(file: Record<string, unknown>): string {
+  const group = (value: unknown) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return q(value);
+    const lines = Object.entries(value).map(([name, entry]) => `    ${q(name)}: ${q(entry)}`);
+    return `{\n${entries(lines)}\n  }`;
+  };
+  return `{\n${entries(Object.entries(file).map(([name, value]) => `  ${q(name)}: ${group(value)}`))}\n}\n`;
 }
 
 /** A wire type, neutral: what any platform's generator reads. */
-export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
+export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'map' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
 /** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
 export type WireField = WireType & { name: string; optional?: true; nullable?: true; const?: string | boolean };
 /** An `open` enum or union reads a value or case it does not list as unknown, so an engine may add one later. */
@@ -137,6 +147,7 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
     case 'custom':
       if (meta?.wire === 'bytes' || meta?.wire === 'callback') return { type: meta.wire };
       break;
+    case 'record': return { type: 'map', items: wireType(def.valueType as z.ZodMiniType, named) };
     case 'array': return { type: 'array', items: wireType(def.element as z.ZodMiniType, named) };
     case 'object':
     case 'union':

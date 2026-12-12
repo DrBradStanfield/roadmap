@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 396652aa288919f4
+// contractHash: 8ab021a20875374a
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -12,7 +12,7 @@ enum class DoorKind { SYNC, PROMISE, SETTLE }
  * Every door: its name in the engine, its kind, whether it is optional (outside the bridge id: an
  * engine without it reads as the feature unavailable), whether it answers the failure envelope,
  * whether its answer is bytes, its contract arguments, its optional trailing arguments, and its
- * typed answer (a type in EngineContract.kt), or null for an answer read as JSON text.
+ * typed answer (a generated type), or null for an answer read as JSON text.
  */
 enum class EngineDoor(
     val wireName: String,
@@ -26,7 +26,7 @@ enum class EngineDoor(
 ) {
     APPLY_EDIT_JSON("applyEditJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "editJson", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome"),
     CHAT_CONTEXT_JSON("chatContextJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf(), null),
-    CHAT_EDITS_JSON("chatEditsJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "editsJson", "nowIso", "deviceId", "today", "unitsJson"), listOf(), null),
+    CHAT_EDITS_JSON("chatEditsJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "editsJson", "nowIso", "deviceId", "today", "unitsJson"), listOf(), "ChatEditsPreview"),
     CHAT_DELETE_JSON("chatDeleteJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "conversationId", "nowIso", "deviceId"), listOf(), null),
     CHAT_LIST_JSON("chatListJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "nowIso", "deviceId"), listOf(), null),
     CHAT_MESSAGES_JSON("chatMessagesJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "conversationId", "nowIso", "deviceId"), listOf(), null),
@@ -42,7 +42,7 @@ enum class EngineDoor(
     DOCUMENT_SAVE("documentSave", DoorKind.PROMISE, false, true, false, listOf("recordJson", "extractionJson", "choiceJson", "original", "erase", "nowIso", "deviceId"), listOf(), null),
     ERASE_PHONE_JSON("erasePhoneJson", DoorKind.SETTLE, false, true, false, listOf("recordText", "historyText", "nowIso", "deviceId"), listOf(), null),
     HEALTH_WRITES_JSON("healthWritesJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf(), null),
-    HISTORY_JSON("historyJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "metric", "nowIso", "deviceId", "unitsJson"), listOf("series"), null),
+    HISTORY_JSON("historyJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "metric", "nowIso", "deviceId", "unitsJson"), listOf("series"), "MetricHistory"),
     MERGE_JSON("mergeJson", DoorKind.SYNC, false, true, false, listOf("localJson", "remoteJson", "nowIso", "deviceId"), listOf(), null),
     NEW_RECORD_JSON("newRecordJson", DoorKind.SYNC, false, true, false, listOf("nowIso", "deviceId", "locale", "timeZone"), listOf(), null),
     NUMBER_JSON("numberJson", DoorKind.SYNC, false, true, false, listOf("text"), listOf(), null),
@@ -51,8 +51,8 @@ enum class EngineDoor(
     LIBRARY_INDEX_JSON("libraryIndexJson", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
     LIBRARY_PAGE_JSON("libraryPageJson", DoorKind.SYNC, false, true, false, listOf("id"), listOf(), null),
     ABOUT_PAGE_FOR("aboutPageFor", DoorKind.SYNC, false, true, false, listOf("metricKey"), listOf(), null),
-    REMINDERS_JSON("remindersJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf("firstSeenJson"), null),
-    SCREEN_JSON("screenJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf("isUS"), null),
+    REMINDERS_JSON("remindersJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf("firstSeenJson"), "PhoneReminders"),
+    SCREEN_JSON("screenJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf("isUS"), "ScreenAnswer"),
     SECTIONS_JSON("sectionsJson", DoorKind.SYNC, false, true, false, listOf("planJson"), listOf(), null),
     FILE_NAMES_JSON("fileNamesJson", DoorKind.SYNC, false, true, false, listOf("filesJson"), listOf(), null),
     SETTLED_JSON("settledJson", DoorKind.SYNC, false, false, false, listOf(), listOf(), null),

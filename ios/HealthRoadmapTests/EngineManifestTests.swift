@@ -93,6 +93,7 @@ final class EngineManifestTests: XCTestCase {
     }
 
     func testABridgeMismatchIsRefused() {
+        assertRefused(.wrongBridge) { try check(manifest { $0["bridge"] = "7f19eeb6cad4bb11" }) }
         assertRefused(.wrongBridge) { try check(manifest { $0["bridge"] = "0000000000000000" }) }
     }
 

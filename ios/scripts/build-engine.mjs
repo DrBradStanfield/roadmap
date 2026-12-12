@@ -156,6 +156,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   // The iPhone's copied constants (picker bounds, pause, palette), generated from health-core (SharedConstantsTableTests.swift; US-25 AC42).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/shared-constants.json'), join(fixtures, 'shared-constants.json'));
   copyCaseTables(join(repo, 'packages/health-core/src/__fixtures__'), fixtures);
+  copyFileSync(join(ios, 'engine/__fixtures__/required-answers.json'), join(fixtures, 'required-answers.json'));
   // uploadViewJson's captured answers, read by the generated reader (UploadViewAnswersTests.swift; US-25 AC59).
   copyFileSync(join(ios, 'engine/__fixtures__/upload-view-answers.json'), join(fixtures, 'upload-view-answers.json'));
   const facts = bundleFacts(engineOut);
