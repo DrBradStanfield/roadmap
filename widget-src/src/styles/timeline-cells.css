@@ -281,12 +281,6 @@
   -webkit-appearance: none;
   appearance: none;
 }
-/* Mobile font-size ≥ 16px stops iOS WebKit from auto-zooming the viewport
-   when a numeric input is focused. The auto-zoom otherwise visually
-   "breaks" the matrix layout the instant the user taps a cell. */
-@media (max-width: 768px) {
-  .bt-input { font-size: 16px; }
-}
 /* Explicitly clear focus styling (a global rule elsewhere in styles.css
    adds a green halo box-shadow to inputs on focus). The active-cell brand
    underline below is the only treatment we want. */

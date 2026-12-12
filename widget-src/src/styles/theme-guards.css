@@ -23,3 +23,27 @@
   color: var(--color-text-secondary);
   opacity: 1;
 }
+
+/* US-62 AC59. Safari zooms on focus below 16px. Both dialogs live outside the tool. The rule wins on
+   specificity, not import order: (0,2,1) for an input, (0,1,1) for a menu or text area. It relies on no
+   tool rule giving a control another size at these widths with as much; the email box's own 15px starts
+   at 769px. phone-polish-styles.test.ts moves this rule before every other and checks each control. */
+@media (max-width: 768px) {
+  .health-tool input:not([type="checkbox"], [type="radio"], [type="file"]),
+  .health-tool select,
+  .health-tool textarea,
+  .upload-modal input[type="date"],
+  .hr-modal .hr-sync-form input {
+    font-size: var(--control-font-size);
+  }
+}
+@media (min-width: 769px) {
+  .health-tool .email-capture-row input[type="email"] { font-size: 15px; }
+}
+
+/* US-62 AC59. Up to 400px the email box and its button each take a full line, so the row keeps its
+   shape when the button's words change during a send. At 414px the box beside its button measured 160px. */
+@media (max-width: 400px) {
+  .health-tool .email-capture-row { flex-direction: column; }
+  .health-tool .email-capture-row input[type="email"] { flex: none; }
+}

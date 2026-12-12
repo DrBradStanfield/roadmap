@@ -7,7 +7,7 @@
  */
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cascaded, compare, nest, parseRules, specificity, withImports } from '../testing/css-cascade';
+import { cascaded, compare, focusOn, nest, parseRules, specificity, withImports } from '../testing/css-cascade';
 
 const PHONE = 390;
 afterEach(() => { document.body.replaceChildren(); });
@@ -106,5 +106,86 @@ describe('US-62 AC58: the theme\'s rules stay off the tool, and small controls a
     expect(own).toMatch(/top:\s*-10px/);
     expect(own).toMatch(/bottom:\s*min\(0px, calc\(100% - 34px\)\)/); // 10px + its height + (34px - its height) = 44px
     expect(blocks(/\.feedback-actions\s*$/).join('')).toMatch(/margin-bottom:\s*12px/);
+  });
+});
+
+describe('US-62 AC59: text controls stay at 16px on a phone, including on focus', () => {
+  const standalone = withImports(resolve(__dirname, '../../standalone/standalone.css'));
+  const rules = parseRules(SOURCE + standalone + THEME).filter(r => /font(-size)?\s*:/.test(r.body));
+  const chat = parseRules(withImports(resolve(__dirname, '../chat-styles.css')) + THEME);
+  const controlSize = cascaded(document.documentElement, '--control-font-size', PHONE);
+  const cases = [
+    ['health-tool', 'supplement-add mh-add-test', 'input|', 'text', '16px'],
+    ['health-tool', 'supplement-add', 'input|', 'text', '13px'],
+    ['health-tool', 'alr-add-form', 'select|alr-add-select', '', '13px'],
+    ...['name', 'value', 'unit', 'date'].map(key =>
+      ['health-tool', 'alr-add-form', 'input|alr-add-input alr-add-' + key, key === 'date' ? 'date' : 'text', '13px']),
+    ['health-tool', 'email-capture-row', 'input|', 'email', '15px'],
+    ['health-tool', 'feedback-form', 'input|feedback-input', 'email', '14px'],
+    ['health-tool', 'feedback-form', 'textarea|feedback-textarea', '', '14px'],
+    ['health-tool', 'chat-key-gate-form', 'input|', 'password', '13px'],
+    ['health-tool', 'chat-input-shell', 'textarea|chat-input', '', '14px'],
+    ['health-tool', 'bt-cell-draft-date', 'input|bt-date-hidden-icon', 'date', 'inherit'],
+    ['health-tool', 'bt-cell-movable', 'input|bt-date-hidden-icon', 'date', 'inherit'],
+    ['upload-modal', 'upload-list-picker', 'input|bt-date-hidden-icon', 'date', 'inherit'],
+    ['health-tool', 'hr-sync-form', 'input|', 'email', '13px'],
+    ['hr-modal', 'hr-sync-form', 'input|', '', '13px'],
+    ['hr-modal', 'hr-sync-form', 'input|', 'password', '13px'],
+    ...['text', 'number', 'email', 'search', 'date', 'tel'].map(type => ['health-tool', '', 'input|', type, 'inherit']),
+    ['health-tool', '', 'select|', '', 'inherit'],
+    ['health-tool', '', 'textarea|', '', 'inherit'],
+  ];
+  it.each(cases)('%s / %s / %s %s', (root, parent, control, type, desktop) => {
+    const el = nest(root, parent, control);
+    if (type) el.setAttribute('type', type);
+    for (const states of [[], focusOn(el)]) {
+      for (const width of [PHONE, 768]) {
+        const size = cascaded(el, 'font-size', { width, states }, rules);
+        expect(size === 'var(--control-font-size)' ? controlSize : size).toBe('16px');
+      }
+      expect(cascaded(el, 'font-size', { width: 769, states }, rules)).toBe(desktop);
+    }
+  });
+
+  // The shared rule wins on specificity alone: moved before every other rule, each control still gets it.
+  const shared = (r: (typeof rules)[number]) => r.selectors.some(s => s.startsWith('.health-tool input:not('));
+  const sharedFirst = [...rules.filter(shared), ...rules.filter(r => !shared(r))];
+  it.each(cases)('order does not decide: %s / %s / %s %s', (root, parent, control, type) => {
+    const el = nest(root, parent, control);
+    if (type) el.setAttribute('type', type);
+    for (const states of [[], focusOn(el)]) {
+      const size = cascaded(el, 'font-size', { width: PHONE, states }, sharedFirst);
+      expect(size === 'var(--control-font-size)' ? controlSize : size).toBe('16px');
+    }
+  });
+
+  it('up to 400px the email box and its button each take a full line, whatever the button says', () => {
+    const row = nest('health-tool', 'email-capture', 'email-capture-row');
+    const input = row.appendChild(Object.assign(document.createElement('input'), { type: 'email' }));
+    for (const width of [320, 360, 375, 390, 400]) {
+      expect(cascaded(row, 'flex-direction', width, RULES)).toBe('column');
+      expect(cascaded(input, 'flex', width, RULES)).toBe('none');
+    }
+    expect(cascaded(row, 'flex-direction', 401, RULES)).toBeUndefined();
+    expect(cascaded(input, 'flex', 401, RULES)).toBe('1');
+    expect(cascaded(row, 'flex-wrap', 320, RULES)).toBeUndefined(); // no wrap that a shorter label could undo
+  });
+
+  it('the store\'s own controls outside the tool keep the theme\'s size', () => {
+    for (const [root, control] of [['search-modal', 'input|search__input'], ['newsletter-form', 'input|field__input'], ['modal', 'textarea|'], ['', 'select|']]) {
+      const el = nest(root, control);
+      for (const sheet of [rules, chat]) expect(cascaded(el, 'font-size', { width: PHONE, states: focusOn(el) }, sheet)).toBe('inherit');
+    }
+  });
+
+  it('the separate chat sheet also covers the focused composer and key field', () => {
+    for (const root of ['chat-section', 'chat-embed']) {
+      const key = nest(root, 'chat-key-gate-form', 'input|');
+      key.setAttribute('type', 'password');
+      for (const el of [key, nest(root, 'chat-input-shell', 'textarea|chat-input')]) {
+        expect(cascaded(el, 'font-size', PHONE, chat)).toBe('16px');
+        expect(cascaded(el, 'font-size', { width: PHONE, states: focusOn(el) }, chat)).toBe('16px');
+      }
+    }
   });
 });

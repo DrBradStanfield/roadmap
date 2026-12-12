@@ -75,8 +75,20 @@ const advisory = async (where, name, log, run) => {
   try { log(`${where}: ADVISORY ${name} verified ${JSON.stringify(await run())}`); } catch (error) { log(`${where}: ADVISORY ${name} failed: ${error.message}`); }
 };
 
+// US-62 AC59. Report only the control and its size. Never read a field's value. The two dialogs sit on the body.
+const probeControlFonts = (page, where, log) => advisory(where, 'control fonts', log, async () => {
+  const roots = '.health-tool, .chat-section, .upload-modal, .hr-modal .hr-sync-form';
+  const small = await page.evaluate((roots) => [...document.querySelectorAll(`:is(${roots}) :is(input, select, textarea)`)]
+    .filter(el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.offsetWidth && el.offsetHeight)
+    .map(el => ({ tag: el.localName, classes: el.className, size: getComputedStyle(el).fontSize }))
+    .filter(el => parseFloat(el.size) < 16), roots);
+  assert(!small.length, `controls under 16px ${JSON.stringify(small)}`);
+  return 'every visible control 16px or more';
+});
+
 // My health on a seeded record: the small links and the supplement row.
 export async function probeMyHealthTargets(page, where, log = console.log) {
+  await probeControlFonts(page, where, log);
   await advisory(where, 'tap targets', log, async () => {
     const areas = await page.evaluate(collectHitAreas, ['.evidence-toggle', '.hr-storage-link', '.source-code-link', '.privacy-notice-link a']);
     assertHitAreas(areas);
@@ -96,6 +108,7 @@ export async function probeMyHealthTargets(page, where, log = console.log) {
 export async function probeGridLanding(page, where, log = console.log) {
   await advisory(where, 'grid landing', log, async () => {
     await page.waitForTimeout(600); // past the grids' own scroll on mount
+    await probeControlFonts(page, where, log);
     const grids = await page.evaluate(() => [...document.querySelectorAll('.md-table .bt-timeline-scroll')]
       .filter((el) => !el.closest('.alr-matrix'))
       .map((el) => {
@@ -128,6 +141,7 @@ export async function probeChatAndTabs(page, where, log = console.log) {
   await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
   await advisory(where, 'tab focus ring', log, async () => {
     await page.locator('.hr-tabpanel:not([hidden]) .chat-embed textarea').focus();
+    await probeControlFonts(page, where, log);
     for (let i = 0; i < 20 && !(await page.evaluate(() => document.activeElement?.classList.contains('hr-tab'))); i++) await page.keyboard.press('Tab');
     const tab = await page.evaluate(() => {
       const t = document.activeElement;
@@ -150,6 +164,7 @@ export async function probeFirstVisit(browser, url, where, log = console.log) {
       const page = await ctx.newPage();
       await page.goto(url, { waitUntil: 'domcontentloaded' });
       await page.locator('#heightCm').waitFor({ state: 'visible', timeout: 30000 });
+      await probeControlFonts(page, where, log);
       await advisory(where, 'unit pill targets', log, async () => {
         const areas = await page.evaluate(collectHitAreas, ['label[for="heightCm"] .unit-toggle-pill', 'label[for="weightKg"] .unit-toggle-pill', '.unit-toggle-pill[aria-label^="Switch units"]']);
         assertHitAreas(areas);
