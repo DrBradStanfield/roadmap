@@ -106,7 +106,7 @@ struct MyDataView: View {
             .sheet(item: screeningShown, onDismiss: { gone(asksOffer: true) }) { shown in
                 ScreeningSheet(store: store, screeningId: shown.id, tests: .history(store: store, saved: saved), saved: saved,
                                suggestions: currentPage.screenings[shown.id] ?? [], openPSA: { if let psa = store.myData?.psa { open(psa) } })
-                    .presentationDetents([.medium, .large])
+                    .partSheetDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
             .animation(.spring(duration: 0.35, bounce: 0.2), value: store.myData?.profile.alcohol?.value)
@@ -132,7 +132,7 @@ struct MyDataView: View {
         view
             .sheet(item: entryShown, onDismiss: { gone(asksOffer: true) }) { entry in
                 sheet(for: entry)
-                    .presentationDetents([.medium, .large])
+                    .partSheetDetents([.medium, .large])
             }
             .refusalAlert(refusalShown)
             .sensoryFeedback(.success, trigger: saves)
