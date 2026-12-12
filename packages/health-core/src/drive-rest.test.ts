@@ -719,11 +719,14 @@ describe('US-10 AC4: a chat-history.json that is there but empty keeps its versi
     drive.install();
     expect(await new DriveAdapter('access-token').read(CHAT)).toEqual({ body: null, version: null });
 
-    const file = drive.create(CHAT, JSON.stringify(createEmptyChatHistoryFile({ deviceId: 'seed', now: NOW })));
+    const folder = drive.create(DRIVE_FOLDER_NAME, '', FOLDER_MIME);
+    const file = drive.create(CHAT, JSON.stringify(createEmptyChatHistoryFile({ deviceId: 'seed', now: NOW })), 'application/json', [folder.id]);
     drive.onVersionRead = () => {
       drive.onVersionRead = null;
       drive.files.delete(file.id);
     };
     expect(await new DriveAdapter('access-token').read(CHAT)).toEqual({ body: null, version: null });
+    // The read reached the version read (the hook ran), so the file was found and then gone.
+    expect(drive.onVersionRead).toBeNull();
   });
 });
