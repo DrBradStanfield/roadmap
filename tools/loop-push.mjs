@@ -170,7 +170,7 @@ export function parseRaw(out) {
  * Line caps (US-64 AC48), as CLAUDE.md "File budgets" and docs/loops/LOOP.md "The entropy constitution" write them:
  * past them, models silently drop rules. A file at its cap passes; one line (or byte) over refuses. CLAUDE.md's
  * 250 is a target with 20 lines of slack, so 270 is its hard cap. Changelogs and CSVs are cap-exempt (LOOP.md).
- * The one list of these caps; rows for files outside a loop's scope hold the cap here, and the scope check refuses them.
+ * The one list of these caps: scripts/doc-line-caps.test.ts holds every row over the tracked tree in CI.
  */
 export const DOC_CAPS = [
   { re: /^CLAUDE\.md$/, lines: 270 },

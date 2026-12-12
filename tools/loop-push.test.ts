@@ -658,6 +658,47 @@ describe('loop-push: line caps (US-64 AC48)', () => {
     expect(remoteMain()).toBe(sha);
   });
 
+  it('reads the pushed sha, not the working tree: a committed 151-line report trimmed only on disk is refused', () => {
+    const before = remoteMain();
+    commit(work, { 'docs/loops/x/2026-W50.md': nLines(151) });
+    writeFileSync(join(work, 'docs/loops/x/2026-W50.md'), nLines(150));
+    expectRefused(run(work), before, /docs\/loops\/x\/2026-W50\.md: 151 lines \(cap 150\)/);
+  });
+
+  it('deleting a capped note and report lands, and so does a rename; a rename\'s new path is read under its own cap', () => {
+    commit(work, { 'docs/loops/x/notes/old.md': nLines(500), 'docs/loops/x/2026-W49.md': nLines(150), 'docs/loops/x/2026-W50.md': nLines(150) });
+    let r = run(work);
+    expect(r.status, r.out).toBe(0);
+    const del = commit(work, { 'docs/loops/x/notes/old.md': null, 'docs/loops/x/2026-W49.md': null });
+    r = run(work);
+    expect(r.status, r.out).toBe(0);
+    expect(remoteMain()).toBe(del);
+    g(work, 'mv', 'docs/loops/x/2026-W50.md', 'docs/loops/x/2026-W51.md');
+    g(work, 'commit', '-q', '-m', 'rename');
+    const moved = g(work, 'rev-parse', 'HEAD');
+    r = run(work);
+    expect(r.status, r.out).toBe(0);
+    expect(remoteMain()).toBe(moved);
+    commit(work, { 'docs/loops/x/notes/long.md': nLines(200) });
+    r = run(work);
+    expect(r.status, r.out).toBe(0);
+    const before = remoteMain();
+    g(work, 'mv', 'docs/loops/x/notes/long.md', 'docs/loops/x/2026-W47.md');
+    g(work, 'commit', '-q', '-m', 'note becomes a report');
+    expectRefused(run(work), before, /docs\/loops\/x\/2026-W47\.md: 200 lines \(cap 150\)/);
+  });
+
+  it('a note over its cap already on main does not block a LEARNINGS.md push, but editing that note is refused', () => {
+    moveMain({ 'docs/loops/x/notes/big.md': nLines(600) });
+    g(work, 'pull', '-q', '--ff-only', 'origin', 'main');
+    const sha = commit(work, { 'docs/loops/x/LEARNINGS.md': 'l\nm\n' });
+    const r = run(work);
+    expect(r.status, r.out).toBe(0);
+    expect(remoteMain()).toBe(sha);
+    commit(work, { 'docs/loops/x/notes/big.md': nLines(599) });
+    expectRefused(run(work), sha, /docs\/loops\/x\/notes\/big\.md: 599 lines \(cap 500\)/);
+  });
+
   it('CLAUDE.md: 270 lines pass (250 is the target), 271 are over', () => {
     expect(at('CLAUDE.md', 270)).toEqual([]);
     expect(at('CLAUDE.md', 271)).toEqual(['CLAUDE.md: 271 lines (cap 270)']);
