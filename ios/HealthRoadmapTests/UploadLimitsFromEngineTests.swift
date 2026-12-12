@@ -148,6 +148,34 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(try pageType(#""textPageThreshold":20"#), "text", "above the engine's 20: text")
     }
 
+    func testScanSizeAndQuality_US12_AC22() throws {
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let pdf = UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
+            context.beginPage()
+            context.cgContext.fill(CGRect(x: 25, y: 25, width: 121, height: 123))
+        }
+        let files = [File(name: "scan.pdf", bytes: pdf.count)]
+        func rules(_ limits: String?) -> LabFileReader.Rules {
+            .init(answer: Self.answer(files: files, members: [], limits: limits, fileTypes: nil), files: files, members: [])
+        }
+        let older = rules(nil).limits
+        XCTAssertEqual(older.pdfRenderScale, 1.5)
+        XCTAssertEqual(older.pdfMaxRenderSide, 2000)
+        XCTAssertEqual(older.pdfJpegQuality, 0.8)
+        let read = rules(#""pdfRenderScale":1.25,"pdfMaxRenderSide":200,"pdfJpegQuality":0.4"#)
+        XCTAssertEqual(read.limits.thumbnailSize(CGSize(width: 80, height: 40)), CGSize(width: 100, height: 50))
+        let size = CGSize(width: 200, height: 150)
+        XCTAssertEqual(read.limits.thumbnailSize(bounds.size), size)
+        let document = try LabFileReader.document(from: pdf, name: "scan.pdf", rules: read)
+        let scan = try XCTUnwrap(document.pages.first)
+        let data = try XCTUnwrap(Data(base64Encoded: scan.content))
+        XCTAssertEqual(try XCTUnwrap(UIImage(data: data)).size, size)
+        let source = try XCTUnwrap(PDFDocument(data: pdf))
+        let image = try XCTUnwrap(source.page(at: 0)).thumbnail(of: size, for: .mediaBox)
+        XCTAssertEqual(data, try XCTUnwrap(LabFileReader.jpeg(image, longSide: 200, quality: 0.4)))
+        XCTAssertNotEqual(data, LabFileReader.jpeg(image, longSide: 200))
+    }
+
     // MARK: Helpers
 
     /// A door answer keeping every file and member asked, with today's caps and `limits`/`fileTypes` added when given.

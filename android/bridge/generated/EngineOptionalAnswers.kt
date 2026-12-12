@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: d01c5cf4d7f77737
+// contractHash: 3efa058743b21291
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -50,7 +50,10 @@ data class UploadLimits(
     val textPageChars: Long? = null,
     val photoPx: Long? = null,
     val filesPerPick: Long? = null,
-    val textPageThreshold: Long? = null
+    val textPageThreshold: Long? = null,
+    val pdfRenderScale: Double? = null,
+    val pdfMaxRenderSide: Long? = null,
+    val pdfJpegQuality: Double? = null
 )
 
 @Serializable

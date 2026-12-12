@@ -153,7 +153,7 @@ enum LabFileReader {
                 let (kept, truncated) = cutText(text, limit: limit)
                 cut = cut || truncated
                 pages.append(Page(type: "text", content: label + kept, mimeType: nil))
-            } else if let image = render(page), let jpeg = jpegPage(image, longSide: limits.photoPx) {
+            } else if let jpeg = scanPage(page, limits: limits) {
                 pages.append(jpeg)
             }
         }
@@ -190,20 +190,22 @@ enum LabFileReader {
     /// JavaScript's `[\d.,]`.
     private static func isNumberPart(_ unit: UInt16) -> Bool { (48...57).contains(unit) || unit == 46 || unit == 44 }
 
-    /// A scanned page at 1.5x, as the web renders it.
-    private static func render(_ page: PDFPage) -> UIImage? {
-        let bounds = page.bounds(for: .mediaBox)
-        guard bounds.width > 0, bounds.height > 0 else { return nil }
-        return page.thumbnail(of: CGSize(width: bounds.width * 1.5, height: bounds.height * 1.5), for: .mediaBox)
+    /// Cap the request before PDFKit draws the page (US-12 AC22).
+    private static func scanPage(_ page: PDFPage, limits: Limits) -> Page? {
+        let size = page.bounds(for: .mediaBox).size
+        guard size.width > 0, size.height > 0 else { return nil }
+        let image = page.thumbnail(of: limits.thumbnailSize(size), for: .mediaBox)
+        return jpegPage(image, longSide: min(limits.photoPx, limits.pdfMaxRenderSide), quality: CGFloat(limits.pdfJpegQuality))
     }
 
-    /// A JPEG at quality 0.8, the long side at most `longSide` points (the engine's photoPx), as base64.
-    static func jpegPage(_ image: UIImage, longSide: Int = Limits.today.photoPx) -> Page? {
-        jpeg(image, longSide: CGFloat(longSide)).map { Page(type: "image", content: $0.base64EncodedString(), mimeType: "image/jpeg") }
+    private static let photoQuality: CGFloat = 0.8
+
+    static func jpegPage(_ image: UIImage, longSide: Int = Limits.today.photoPx, quality: CGFloat = photoQuality) -> Page? {
+        jpeg(image, longSide: CGFloat(longSide), quality: quality).map { Page(type: "image", content: $0.base64EncodedString(), mimeType: "image/jpeg") }
     }
 
-    /// The picture as a JPEG at `quality` (0.8), the long side at most `longSide` (2,000) points.
-    static func jpeg(_ image: UIImage, longSide: CGFloat = 2000, quality: CGFloat = 0.8) -> Data? {
+    /// Redraw at most the requested long side and encode the result as JPEG.
+    static func jpeg(_ image: UIImage, longSide: CGFloat = 2000, quality: CGFloat = photoQuality) -> Data? {
         let longest = max(image.size.width, image.size.height)
         let scale = longest > longSide ? longSide / longest : 1
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)

@@ -33,6 +33,12 @@ describe('uploadVerdictsJson (optional door)', () => {
     expect(answer.limits).toMatchObject({ pdfPages: 20, textPageChars: 100_000, photoPx: 2000, filesPerPick: 200 });
   });
 
+  it('US-52 AC19 sends the scanned PDF limits with the photo limit', () => {
+    expect(JSON.parse(uploadVerdictsJson('{}')).limits).toMatchObject({
+      pdfRenderScale: 1.5, pdfMaxRenderSide: 2000, pdfJpegQuality: 0.8, photoPx: 2000,
+    });
+  });
+
   // US-52 AC24: the PDF text threshold travels with the limits; the phone reads 50 when an older engine sends none.
   it('answers the PDF page-text threshold with the limits', () => {
     expect(JSON.parse(uploadVerdictsJson('{}')).limits.textPageThreshold).toBe(50);
