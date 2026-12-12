@@ -13,6 +13,7 @@ import {
   rememberedBackend,
   reportConnectFailure,
   resolveRemembered,
+  SIGN_IN_STORAGE_FULL,
   type ResolvedBackend,
 } from './connect';
 import { trackProductEvent } from '../src/lib/server-api';
@@ -23,9 +24,6 @@ import { SIGN_IN_KEYS } from './providers';
 /** A sign-in that began before a log-off on this device opens as a guest (US-09 AC45), and says so
  *  (lead C29; words Brad 2026-11-26). Not a defect, so not reported. */
 export const SIGN_IN_UNFINISHED = 'Sign-in did not finish because this browser was logged off. Please try again.';
-/** A sign-in this browser's full store could not keep opens as a guest and says so (US-09 AC71, lead C34;
- *  words Brad 2026-12-02). Not a defect, so not reported. */
-export const SIGN_IN_STORAGE_FULL = "This browser's storage is full, so your sign-in could not be kept.";
 /** The line for a sign-in that ended with nothing saved; undefined for any other failure. */
 const signInEndedLine = (error: unknown): string | undefined =>
   error instanceof SignInUnfinishedError ? SIGN_IN_UNFINISHED : error instanceof SignInStorageFullError ? SIGN_IN_STORAGE_FULL : undefined;

@@ -48,6 +48,13 @@ describe('trackProductEvent on the Shopify surface', () => {
     expect(body.visitorId.length).toBeGreaterThan(0);
   });
 
+  it('US-09 AC78 sends each Drive check in the same tab with only its outcome', async () => {
+    const { trackProductEvent } = await import('./server-api');
+    trackProductEvent('drive_reconnect_check', { outcome: 'missing' });
+    trackProductEvent('drive_reconnect_check', { outcome: 'ok' });
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).metadata)).toEqual([{ outcome: 'missing' }, { outcome: 'ok' }]);
+  });
+
   it('throttles to once per event name per tab session', async () => {
     const { trackProductEvent } = await import('./server-api');
     trackProductEvent('chat_opened');

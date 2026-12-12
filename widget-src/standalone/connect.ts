@@ -188,12 +188,21 @@ export async function finishFormConnect(adapter: GitHubAdapter | WebDavAdapter, 
   location.reload();
 }
 
+/** A sign-in this browser's full store could not keep opens as a guest and says so (US-09 AC71, lead C34;
+ *  words Brad 2026-12-02). Not a defect, so not reported. */
+export const SIGN_IN_STORAGE_FULL = "This browser's storage is full, so your sign-in could not be kept.";
+
 /** Remember `backend` when the connecting adapter `saved` its own sign-in,
  *  and only while `gen` is still the current log-off id (US-09 AC45). True when both hold:
  *  only then is the device copy lifted into the cloud, marked pending first
- *  so a page that stops mid-lift lifts it on the next load. */
+ *  so a page that stops mid-lift lifts it on the next load. A full store refusing a
+ *  provider not already chosen raises AC71's line, as AC72 does on a redirect return. */
 export function rememberSignIn(saved: boolean, backend: CloudBackend, gen: LogOffId): boolean {
-  return saved && rememberBackend(backend, gen) === 'saved';
+  if (!saved) return false;
+  const chosen = rememberedBackend();
+  const result = rememberBackend(backend, gen);
+  if (result === 'storage-full' && chosen !== backend) throw new Error(SIGN_IN_STORAGE_FULL);
+  return result === 'saved';
 }
 
 /** The adapter for a connected cloud backend (null for the on-device tier);

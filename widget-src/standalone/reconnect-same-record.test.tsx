@@ -147,6 +147,10 @@ async function reconnect(chooserOpen?: () => void, scope = DRIVE_SCOPE): Promise
   await settle();
 }
 
+function expectCheck(outcome: string) {
+  expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['drive_reconnect_check', { outcome }]]);
+}
+
 function expectKept(): void {
   expect(JSON.parse(localStorage.getItem(DRIVE_TOKENS)!)).toMatchObject({ accessToken: POPUP_TOKEN });
   expect(localStorage.getItem(BACKEND_KEY)).toBe('google-drive');
@@ -157,6 +161,7 @@ function expectKept(): void {
 
 /** Nothing kept or copied, no error, one reload onto what another tab stored. */
 function expectSetAside(stored: (string | null)[]): void {
+  expectCheck('incomplete');
   expect(storedState()).toEqual(stored);
   expect(toDevice.copy).not.toHaveBeenCalled();
   expect(lift).not.toHaveBeenCalled();
@@ -181,6 +186,7 @@ describe('US-09 AC65: a Drive popup reconnect confirms the record file', () => {
     expect(reload).not.toHaveBeenCalled();
     expect(lookups).toEqual([`Bearer ${POPUP_TOKEN}`]); // the one call: the popup sign-in's lookup
     expect(fetchCalls).toHaveLength(1);
+    expectCheck('missing');
     expect(error()).toBe(CANNOT_OPEN);
     expect(getSwitchFlow()).toMatchObject({ kind: 'idle' });
     expect(reconnectButton().disabled).toBe(false);
@@ -194,6 +200,7 @@ describe('US-09 AC65: a Drive popup reconnect confirms the record file', () => {
     await reconnect();
     expect(storedState()).toEqual(before);
     expect(lift).not.toHaveBeenCalled();
+    expectCheck('missing');
     expect(error()).toBe(CANNOT_OPEN);
   });
 
@@ -207,6 +214,7 @@ describe('US-09 AC65: a Drive popup reconnect confirms the record file', () => {
     expect(toDevice.flush).toHaveBeenCalledTimes(1); // the device store's save: this page's store is this browser
     expect(toDevice.copy).not.toHaveBeenCalled();
     expect(fetchCalls).toHaveLength(1);
+    expectCheck('missing');
     expect(error()).toBe(CANNOT_OPEN);
   });
 
@@ -244,6 +252,7 @@ describe('US-09 AC65: a Drive popup reconnect confirms the record file', () => {
     seed({ cachedId: false });
     lookup = 'notFound';
     await reconnect();
+    expectCheck('skipped');
     expect(fetchCalls).toEqual([]);
     expectKept();
   });
@@ -259,6 +268,7 @@ describe('US-09 AC65: a Drive popup reconnect confirms the record file', () => {
     seed({ device: fullRecord() });
     lookup = answer;
     await reconnect();
+    expectCheck(answer === 'visible' || answer === 'trashed' ? 'ok' : 'failed');
     expect(lookups).toEqual([`Bearer ${POPUP_TOKEN}`]);
     expectKept();
   });
@@ -333,6 +343,7 @@ describe('US-09 AC65: an answer is kept only for the stored sign-in the reconnec
     const before = storedState();
     act(() => { dispatch({ type: 'cancel', run: 1 }); });
     await release();
+    expect(trackProductEvent).not.toHaveBeenCalled();
     expect(storedState()).toEqual(before);
     expect(toDevice.copy).not.toHaveBeenCalled();
     expect(error()).toBeNull();
@@ -346,6 +357,31 @@ describe('US-09 AC65: an answer is kept only for the stored sign-in the reconnec
     expect(popupsOpened).toBe(1);
     await release();
     expect(lookups).toHaveLength(1);
+    expectCheck('missing');
     expect(error()).toBe(CANNOT_OPEN);
   });
+});
+
+// AC72's rule: Drive is already the chosen provider, so a full store keeps the fresh grant and says nothing.
+it('US-09 AC77 counts the check once and reloads with no line when a full store refuses the chosen Drive again', async () => {
+  seed();
+  const write = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === BACKEND_KEY) throw new DOMException('full', 'QuotaExceededError');
+    write.call(this, key, value);
+  });
+  await reconnect();
+  expect(error()).toBeNull();
+  expectCheck('ok');
+  expect(JSON.parse(localStorage.getItem(DRIVE_TOKENS)!)).toMatchObject({ accessToken: POPUP_TOKEN });
+  expect(lift).not.toHaveBeenCalled();
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it('US-09 AC78 sets aside a popup after a log-off in another tab', async () => {
+  seed();
+  const before = storedState();
+  await reconnect(() => localStorage.setItem('health_roadmap_log_off_id', 'later'));
+  expectSetAside(before);
+  expect(lookups).toEqual([]);
 });
