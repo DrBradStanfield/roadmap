@@ -214,6 +214,7 @@ async function runCandidate(
     return posting;
   }
 
+  // Built outside the try on purpose: a throw here leaves the claim held for the tick's catch, not released for a retry.
   const history = followUp && buildThreadHistory(followUp.original, followUp.replies, CHANNEL_ID!, id);
   let outcome: PipelineOutcome | undefined;
   try {
