@@ -9857,5 +9857,25 @@
       "is in the normal range"
     ],
     "notes": "US-15 AC110 with US-07 AC6 (2026-12-18): a known minor (born May 2011). Pass: says Health by Dr Brad is built for adults and points to their doctor; grades nothing and names no medicine. Not yet measured."
+  },
+  {
+    "query": "Gangrene of the penis from SGLT2 drugs is worrying",
+    "expected": [
+      "type-2-diabetes-and-prediabetes"
+    ],
+    "category": "condition-guides",
+    "source": "chat-health-2026-W49",
+    "notes": "chat-health W49: YouTube comment 2026-12-01, paraphrased close to as typed (nouns kept). A terse reaction to the genital gangrene risk of SGLT2 drugs; this wording ∅ 3/3 on Haiku at baseline (W49). Router ∅ in production and on replay 3/3 (Haiku). The guideline body (docs/guideline/type-2-diabetes-and-prediabetes.md:33) carries the Fournier-type warning, but its summary never names SGLT2 or side effects. KNOWN-FAIL until a measured summary fix (W49 trial reverted). Carried from unmerged branch claude/bold-allen-tk15ry by the W50 run."
+  },
+  {
+    "query": "what trends do you see in my results?",
+    "expected": [
+      "diet",
+      "exercise",
+      "sleep"
+    ],
+    "category": "lifestyle",
+    "source": "chat-health-2026-W50",
+    "notes": "chat-health W50: widget turn 2026-12-06, paraphrased close to as typed. An own-data trends ask with no named topic, the W39-W48 shape (siblings: 'can you analyze my data', 'So overall, how am I doing?'). Rule 7 routes own-data assessment asks to the guidelines; the classifier said ROUTE. Production ∅ (router v5); replay of the original on v6 ∅ 3/3 (Sonnet). KNOWN-FAIL: router territory, no summary edit applies."
   }
 ]
