@@ -1262,6 +1262,7 @@ function keepHeaders(headers) {
 }
 var CLIENT_ADDRESS_KEY = /client_ip|client\.address|(^|\.)peer\.|ip_address/i;
 function scrubSpanData(data, urlRule) {
+  if (data != null && (typeof data !== "object" || Array.isArray(data))) return data;
   const out = {};
   for (const [key, value] of Object.entries(data ?? {})) {
     if (/query$/i.test(key) || CLIENT_ADDRESS_KEY.test(key)) continue;
@@ -1307,7 +1308,7 @@ function scrubServerEvent(event) {
   }
   if (event.breadcrumbs) {
     event.breadcrumbs = event.breadcrumbs.filter((b) => b.category !== "console").map(
-      (b) => (b.category === "fetch" || b.category === "xhr" || b.category === "http") && b.data ? { ...b, data: scrubBreadcrumbData(b.data) } : b
+      (b) => (b.category === "fetch" || b.category === "xhr" || b.category === "http") && b.data ? { ...b, data: scrubBreadcrumbData(b.data) } : b.category === "navigation" && typeof b.data === "object" && b.data !== null && !Array.isArray(b.data) ? { ...b, data: Object.fromEntries(Object.entries(b.data).map(([k, v]) => [k, /^(from|to)$/.test(k) && typeof v === "string" ? scrubUrl(v) : v])) } : b
     );
   }
   scrubEventText(event);
