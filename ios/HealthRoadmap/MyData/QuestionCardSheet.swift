@@ -43,10 +43,7 @@ struct QuestionCardSheet: View {
         }
         .background(Color(.systemBackground))
         .firmTopEdge()
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-        }
+        .doneToolbar(dismiss)
         // The library's usage signal: that a page was opened, never which.
         .onAppear {
             presence?.pagesOpen += 1

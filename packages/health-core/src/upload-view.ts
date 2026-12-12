@@ -50,7 +50,6 @@ export interface ValueRow {
   saves: boolean;
   shown?: ShownValue;
 }
-export type { ShownValue } from './cell-input';
 /** A day control's key, one per day source of a file, never holding the day itself: the test's, the undated previous
  *  column's, or a dated previous column's by the day it printed. A blocker's `at` names one, or a row (`fileId:ref`). */
 export const dayKey = (fileId: string, source: 'test' | 'previous' | `printed:${string}`) => `${fileId}|${source}`;

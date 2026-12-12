@@ -22,7 +22,7 @@ import { CORE_BLOOD_UNITS } from './roadmap-file';
  * not as a time-series measurement. For unit conversions (which include
  * height), use FIELD_METRIC_MAP instead.
  */
-export const FIELD_TO_METRIC: Record<string, string> = {
+const MEASURED_FIELD_METRIC: Record<string, MetricType> = {
   weightKg: 'weight',
   waistCm: 'waist',
   hba1c: 'hba1c',
@@ -37,6 +37,8 @@ export const FIELD_TO_METRIC: Record<string, string> = {
   psa: 'psa',
   lpa: 'lpa',
 };
+
+export const FIELD_TO_METRIC: Record<string, string> = MEASURED_FIELD_METRIC;
 
 /** Reverse mapping: metric_type → HealthInputs field name. */
 export const METRIC_TO_FIELD: Record<string, keyof HealthInputs> = {
@@ -62,22 +64,7 @@ export const METRIC_TO_FIELD: Record<string, keyof HealthInputs> = {
  * NOTE: Includes heightCm (unlike FIELD_TO_METRIC) because height requires
  * unit conversion even though it's stored on profiles, not measurements.
  */
-export const FIELD_METRIC_MAP: Record<string, MetricType> = {
-  heightCm: 'height',
-  weightKg: 'weight',
-  waistCm: 'waist',
-  hba1c: 'hba1c',
-  ldlC: 'ldl',
-  totalCholesterol: 'total_cholesterol',
-  hdlC: 'hdl',
-  triglycerides: 'triglycerides',
-  systolicBp: 'systolic_bp',
-  diastolicBp: 'diastolic_bp',
-  apoB: 'apob',
-  creatinine: 'creatinine',
-  psa: 'psa',
-  lpa: 'lpa',
-};
+export const FIELD_METRIC_MAP: Record<string, MetricType> = { heightCm: 'height', ...MEASURED_FIELD_METRIC };
 
 /** The SI unit each input field holds, keyed by field (US-32 AC35): `get_plan` and the chat context publish it. */
 export const FIELD_UNITS: Record<string, string> = Object.fromEntries(
