@@ -20,10 +20,12 @@ it.each([
   expect(applyEdit(empty(), { ...edit, day: later }, now).ok).toBe(false);
 });
 
-it('US-03 AC18: chat edits take a pair on the latest day on Earth, the iPhone a day behind', () => {
-  const edits = ['systolicBp', 'diastolicBp'].map((field, i) =>
-    parseProposedEdit('propose_field_edit', { field, value: [120, 80][i], unit: 'mmHg', date: day }));
-  const result = applyEdit(empty(), { kind: 'chatEdits', part: 'review', today: '2026-10-21', edits }, now);
+it('US-03 AC18, US-67 AC4: a chat edit keeps the phone\'s own today as its limit, above the record\'s rule', () => {
+  const edits = (date: string) => ['systolicBp', 'diastolicBp'].map((field, i) =>
+    parseProposedEdit('propose_field_edit', { field, value: [120, 80][i], unit: 'mmHg', date }));
+  const review = (date: string, today: string) => applyEdit(empty(), { kind: 'chatEdits', part: 'review', today, edits: edits(date) }, now);
+  expect(review(day, '2026-10-21')).toMatchObject({ ok: false });
+  const result = review(day, day);
   if (!result.ok) throw new Error(result.message);
   expect(result.file.measurements.map((row) => row.recordedAt)).toEqual([day, day]);
 });

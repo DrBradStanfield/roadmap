@@ -195,9 +195,10 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
     const label = METRIC_LABELS[metric] ?? metric;
     const day = edit.date ?? today;
     const resolved = resolveRecordedAt(day, { now });
-    if (typeof resolved !== 'string') {
-      return refuse(resolved.reason === 'future-date' ? `${label}: ${dayText(day, today)} has not happened yet.` : `${label}: ${day} is not a real date.`);
-    }
+    // A chat edit is proposed on the phone's screen, so it also stops at the phone's own today (US-67 AC4, US-03 AC18).
+    const ahead = typeof resolved === 'string' ? resolved > today : resolved.reason === 'future-date';
+    if (ahead) return refuse(`${label}: ${dayText(day, today)} has not happened yet.`);
+    if (typeof resolved !== 'string') return refuse(`${label}: ${day} is not a real date.`);
     const valueSI = toCanonicalValue(metric, edit.displayValue, edit.unitSystem);
     if (measurementValueFault(metric, valueSI)) {
       return refuse(`${label} ${edit.displayValue} ${getDisplayLabel(metric, edit.unitSystem)} is outside what the record accepts.`);
