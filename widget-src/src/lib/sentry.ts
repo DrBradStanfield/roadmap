@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/react';
 import { CAUSE_CLASS_TAGS, ERROR_CLASS_TAGS, EXPECTED_NETWORK_ERRORS, HTTP_STATUS_TAGS } from './error-diagnostics';
 import { scrubSensitiveData, scrubBreadcrumbData, scrubUrl, scrubEventText, dropLongStrings } from '@roadmap/health-core/sentry-scrub';
+import { scrubSpanData } from '@roadmap/health-core/sentry-scrub-server';
 import { isSelfReportBreadcrumb, selfReportIntegration, selfReportTransport } from '../../../instrument-self-report.mjs';
 
 declare const __SENTRY_RELEASE__: string;
@@ -59,7 +60,9 @@ export function scrubBreadcrumb(breadcrumb: Sentry.Breadcrumb, hint?: Sentry.Bre
   // history.replaceState, and the OAuth return calls replaceState with the
   // provider's `?code=…&state=…` still on the address, so `from`/`to` carry a
   // live authorization code. scrubUrl drops the query whole and scrubs the path.
-  if (breadcrumb.category === 'navigation' && breadcrumb.data) {
+  // Data of any other shape is left for the text pass (US-09 AC75).
+  if (breadcrumb.category === 'navigation' && typeof breadcrumb.data === 'object' && breadcrumb.data !== null
+    && !Array.isArray(breadcrumb.data)) {
     const data: Record<string, unknown> = { ...breadcrumb.data };
     for (const key of ['from', 'to']) {
       if (typeof data[key] === 'string') data[key] = scrubUrl(data[key] as string);
@@ -124,13 +127,11 @@ export function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent | null {
   if (event.extra) {
     event.extra = scrubSensitiveData(event.extra) as Record<string, unknown>;
   }
+  // The trace's data gets the server's span-data rule, URLs through scrubUrl (US-09 AC75).
+  const trace = event.contexts?.trace;
+  if (trace?.data) trace.data = scrubSpanData(trace.data, scrubUrl);
   if (event.contexts) {
     event.contexts = scrubSensitiveData(event.contexts) as Record<string, Record<string, unknown>>;
-    // The trace's URL attributes get the request URL rule (US-09 AC75).
-    const traceData = event.contexts.trace?.data as Record<string, unknown> | undefined;
-    for (const key of ['http.url', 'url', 'url.full', 'http.target']) {
-      if (typeof traceData?.[key] === 'string') traceData[key] = scrubUrl(traceData[key] as string);
-    }
   }
   // Drop unhandled rejections of non-Error objects — always third-party noise.
   // allowUrls can't filter these because plain-object rejections have no stack trace.

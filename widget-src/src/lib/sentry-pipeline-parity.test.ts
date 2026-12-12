@@ -112,20 +112,27 @@ describe('beforeSend pipeline parity (browser ↔ server)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// US-09 AC75: every URL field an event carries goes through scrubUrl, the rule
-// `request.url` uses. A made-up URL with a query and an encoded line break in
-// its path comes out of each field exactly as it comes out of `request.url`.
+// US-09 AC75: the trace context's data gets the span-data rule on both sides (a
+// key ending in `query` goes; a URL under a key naming `url` or `target`, in
+// any case, goes through scrubUrl), and a navigation breadcrumb's `from` and
+// `to` go through scrubUrl. A made-up URL with a query and an encoded line
+// break in its path comes out of each field exactly as from `request.url`.
 describe('US-09 AC75: trace and navigation URL fields use the request URL rule', () => {
   const URL_IN = `https://example.com/r/${encodeURIComponent('page\nnine')}?a=one&b=two`;
   const URL_OUT = 'https://example.com/r/page\nnine';
-  const TRACE_KEYS = ['http.url', 'url', 'url.full', 'http.target'];
+  const TRACE_KEYS = ['http.url', 'url', 'url.full', 'http.target', 'HTTP.URL', 'url.original'];
+  const QUERY_KEYS = ['http.query', 'url.query'];
   const event = () => ({
-    contexts: { trace: { op: 'http.server', data: Object.fromEntries(TRACE_KEYS.map((key) => [key, URL_IN])) } },
+    contexts: { trace: { op: 'http.server', data: {
+      ...Object.fromEntries(TRACE_KEYS.map((key) => [key, URL_IN])),
+      ...Object.fromEntries(QUERY_KEYS.map((key) => [key, 'a=one&b=two'])),
+    } } },
     breadcrumbs: [{ category: 'navigation', data: { from: URL_IN, to: URL_IN } }],
     request: { url: URL_IN, headers: {} },
   });
-  type Sent = { request: { url: string }; contexts: { trace: { data: Record<string, unknown> } }; breadcrumbs: Array<{ data: Record<string, unknown> }> };
-  const hooks: Array<[string, (e: ReturnType<typeof event>) => unknown]> = [
+  type Sent = { request: { url: string }; contexts: { trace: { data: Record<string, unknown> } }; breadcrumbs: Array<{ data: unknown }> };
+  type Hook = (e: Record<string, unknown>) => unknown;
+  const hooks: Array<[string, Hook]> = [
     ['browser', (e) => scrubEvent(e as never)],
     ['server', scrubServerEvent],
     ['server copy', copy.scrubServerEvent],
@@ -140,9 +147,26 @@ describe('US-09 AC75: trace and navigation URL fields use the request URL rule',
     for (const key of TRACE_KEYS) expect(sent.contexts.trace.data[key], key).toBe(sent.request.url);
   });
 
+  it.each(hooks)('%s: a trace key ending in query is dropped', (_name, hook) => {
+    const data = (hook(event()) as Sent).contexts.trace.data;
+    for (const key of QUERY_KEYS) expect(data, key).not.toHaveProperty([key]);
+  });
+
   it.each(hooks)('%s: a navigation breadcrumb\'s from and to come out as the request URL does', (_name, hook) => {
     const sent = hook(event()) as Sent;
     expect(sent.breadcrumbs[0].data).toEqual({ from: sent.request.url, to: sent.request.url });
+  });
+
+  // A navigation breadcrumb whose data is not a plain object gets the text pass
+  // alone, as a breadcrumb of any other category does.
+  const TEXT = 'page for jo@example.com, item 12';
+  it.each(hooks)('%s: navigation data that is a string or an array gets the text pass only', (_name, hook) => {
+    for (const data of [TEXT, [TEXT, 'item 7']]) {
+      const crumbs = (category: string) => ({ breadcrumbs: [{ category, data }] });
+      const sent = (hook(crumbs('navigation')) as Sent).breadcrumbs[0].data;
+      expect(sent).toEqual((hook(crumbs('custom')) as Sent).breadcrumbs[0].data);
+      expect(JSON.stringify(sent)).toContain('page for [email], item 12');
+    }
   });
 });
 

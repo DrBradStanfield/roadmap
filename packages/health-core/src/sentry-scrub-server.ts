@@ -95,7 +95,7 @@ function keepHeaders(headers: Record<string, unknown>): Record<string, unknown> 
 // `urlRule`, and is dropped when that returns undefined.
 const CLIENT_ADDRESS_KEY = /client_ip|client\.address|(^|\.)peer\.|ip_address/i;
 
-function scrubSpanData(data: Loose, urlRule: (url: string) => string | undefined): Record<string, unknown> {
+export function scrubSpanData(data: Loose, urlRule: (url: string) => string | undefined): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries<unknown>(data ?? {})) {
     if (/query$/i.test(key) || CLIENT_ADDRESS_KEY.test(key)) continue;
@@ -168,8 +168,9 @@ export function scrubServerEvent(event: Loose): Loose {
       .map((b: Loose) =>
         (b.category === "fetch" || b.category === "xhr" || b.category === "http") && b.data
           ? { ...b, data: scrubBreadcrumbData(b.data) }
-          : b.category === "navigation" && b.data
-            // `from` and `to` get the request URL rule, as in the browser (US-09 AC75).
+          : b.category === "navigation" && typeof b.data === "object" && b.data !== null && !Array.isArray(b.data)
+            // `from` and `to` get the request URL rule, as in the browser (US-09 AC75);
+            // data of any other shape is left for the text pass.
             ? { ...b, data: Object.fromEntries(Object.entries<unknown>(b.data).map(([k, v]) =>
               [k, /^(from|to)$/.test(k) && typeof v === "string" ? scrubUrl(v) : v])) }
             : b,
