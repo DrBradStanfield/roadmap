@@ -54,11 +54,13 @@ enum DemoRecord {
     }
 
     /// With `--demo-sample` too, an empty Demo folder gets the synthetic record (DemoSample.swift), so the
-    /// screens are filled. A record already there is kept: the sample is written once.
+    /// screens are filled. A record already there is kept: the sample is written once. Under a UI test
+    /// (`--ui-testing`) it is written at every launch, so each test starts on the sample, whatever ran before.
     nonisolated static func writeSample(in folder: URL) throws {
-        guard isOn, !unreadable, ProcessInfo.processInfo.arguments.contains(DemoSample.argument) else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isOn, !unreadable, arguments.contains(DemoSample.argument) else { return }
         let file = RecordStore.file(in: folder)
-        guard !FileManager.default.fileExists(atPath: file.path) else { return }
+        guard arguments.contains(Analytics.uiTestingArgument) || !FileManager.default.fileExists(atPath: file.path) else { return }
         try Data(DemoSample.json.utf8).write(to: file)
     }
 
