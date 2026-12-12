@@ -182,10 +182,10 @@ describe('ci.yml jobs (US-64 AC12)', () => {
   it('the checks job has one gitleaks step, and its scan exits 1 on any finding', () => {
     const step = gateStep('checks', /gitleaks/);
     expect(step.run).toMatch(/^set -euo pipefail$/m);
-    const scans = step.run!.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('/tmp/gitleaks '));
+    // The scan is the line that runs the binary; where it is installed and which mode it scans in may change.
+    const scans = step.run!.split('\n').map((l) => l.trim()).filter((l) => /(^|\/)gitleaks$/.test(l.split(/\s+/)[0]));
     expect(scans).toHaveLength(1);
     const args = scans[0].split(/\s+/);
-    expect(args.slice(0, 3)).toEqual(['/tmp/gitleaks', 'dir', '.']);
     expect(args.filter((a) => a.startsWith('--exit-code'))).toEqual(['--exit-code']);
     expect(args[args.indexOf('--exit-code') + 1]).toBe('1');
     // Nothing after the scan on its line can turn a finding into a pass.

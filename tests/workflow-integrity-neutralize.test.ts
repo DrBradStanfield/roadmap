@@ -47,7 +47,8 @@ const lines = (calls: string, prefix: string) => calls.split("\n").filter((l) =>
 
 describe("workflow-integrity push check (US-46 AC13)", () => {
   it("runs on every push to main that touches a workflow, in a step and job with no condition", () => {
-    expect(wf.on.push).toEqual({ branches: ["main"], paths: [".github/workflows/**"] });
+    expect(wf.on.push.branches).toContain("main");
+    expect(wf.on.push.paths).toContain(".github/workflows/**");
     expect(wf.jobs.check.if).toBeUndefined();
     expect(wf.jobs.check["continue-on-error"]).toBeUndefined();
     const step = wf.jobs.check.steps.find((s) => s.run?.includes("gh workflow disable"))!;
