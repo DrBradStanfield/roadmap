@@ -48,12 +48,12 @@ struct LabUploadExplainer: View {
 
     // MARK: Pieces
 
-    /// A lab report with a clinic letter tucked behind it, apart enough that the letter's label shows, and a light
-    /// sweeping down them.
+    /// A lab report with a clinic letter tucked behind it, apart enough that the letter's label shows (the web's
+    /// UploadExplainer.css uses the same centres), and a light sweeping down them.
     private func pages(scan t: Double) -> some View {
         ZStack {
-            page(symbol: "envelope.open.fill", title: "Letter").rotationEffect(.degrees(-12)).offset(x: -34, y: -10)
-            page(symbol: "doc.text.fill", title: "Lab report").rotationEffect(.degrees(6)).offset(x: 34, y: 6)
+            page(symbol: "envelope.open.fill", title: "Letter").rotationEffect(.degrees(-12)).offset(x: -30, y: -10)
+            page(symbol: "doc.text.fill", title: "Lab report").rotationEffect(.degrees(6)).offset(x: 38, y: 6)
                 .overlay {
                     // The scan: down the page in the loop's first 30%, then gone.
                     let sweep = min(t / 0.3, 1)
@@ -61,7 +61,7 @@ struct LabUploadExplainer: View {
                         .frame(height: 14)
                         .offset(y: -40 + sweep * 80)
                         .opacity(t < 0.3 ? 1 : 0)
-                        .offset(x: 34, y: 6)
+                        .offset(x: 38, y: 6)
                 }
         }
     }

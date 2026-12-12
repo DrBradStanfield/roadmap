@@ -62,8 +62,8 @@ extension MyDataView {
     }
 }
 
-/// A jump pill (Brad 2026-12-09, option A): a light fill of the accent, the label in it, so the top of My health is
-/// not grey. Fill alone, no hairline (design review 2026-12-12: a border and a fill said it twice).
+/// A jump pill (Brad 2026-12-09, option A): a light fill of the accent, the label in it, a hairline in it, so the top of
+/// My health is not grey.
 struct JumpPillStyle: ButtonStyle {
     let tint: Color
 
@@ -74,6 +74,7 @@ struct JumpPillStyle: ButtonStyle {
             .padding(.vertical, 8)
             .padding(.horizontal, 10)
             .background(tint.opacity(configuration.isPressed ? 0.2 : 0.11), in: Capsule())
+            .overlay(Capsule().strokeBorder(tint.opacity(0.18), lineWidth: 1))
             .contentShape(Capsule())
     }
 }
