@@ -5,6 +5,8 @@
  * nudge, the commit and the two tool definitions; the extract phase is in
  * `mcp-import-extract.ts` and `file_results` rows in `mcp-import-file-results.ts`.
  */
+import { DAY_NOT_HAPPENED } from './lab-series';
+import { canWriteDay } from './measurement-history';
 import { dayOf } from './merge';
 import {
   FOLDER_IMPORT_EXTENSIONS,
@@ -256,6 +258,10 @@ export function importDocumentsCommit(
       }
     }
     const correctsId = replace.has(id) ? c.slot.existingRowId : undefined;
+    // The extract checked the day; a clock set back since can make it one no one has reached (US-03 AC18).
+    if (!correctsId && !canWriteDay(dayOf(c.recordedAt), now)) {
+      return { status: 'rejected', text: `${oneLine(id)} (${oneLine(c.metric)} on ${c.recordedAt}): ${DAY_NOT_HAPPENED} Nothing was written.` };
+    }
     rowFiles.push(c.sourceFileName);
     rows.push(c.kind === 'measurement'
       ? { kind: 'measurement', metricType: c.metric, value: c.value, recordedAt: c.recordedAt, source: 'lab_import', ...(correctsId ? { correctsId } : null), ...comparatorOf(c) }

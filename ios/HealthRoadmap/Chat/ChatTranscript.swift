@@ -84,7 +84,7 @@ struct ChatTranscript {
     /// The last turn failed: its question stays, an empty answer goes.
     mutating func fail(_ error: Error) {
         pending = nil
-        // An answer already finished (and saved to history) stays as it is.
+        // An answer already finished stays as it is.
         guard !finished else { return }
         guard let start = lines.lastIndex(where: { $0.role == .user }) else { return }
         if lines.last?.role == .assistant, lines.last?.text.isEmpty == true { lines.removeLast() }
@@ -122,4 +122,26 @@ struct ChatLine: Identifiable, Equatable {
     var sources: [String] = []
     /// The answer did not finish: shown, but never sent back as history.
     var failed = false
+    private(set) var save = ChatHistorySave.unmarked
+
+    mutating func settle(_ event: ChatHistorySave.Event) {
+        save = ChatHistorySave.transition(save, event)
+    }
+}
+
+/// The phone makes one history write per reply (US-15 AC89).
+enum ChatHistorySave: Equatable {
+    case unmarked, saved, unsaved
+    enum Event: Equatable, Sendable { case written, failed }
+
+    var notice: String? {
+        self == .unsaved ? "This reply was not saved to your chat history." : nil
+    }
+
+    static func transition(_ state: Self, _ event: Event) -> Self {
+        switch state {
+        case .unmarked: event == .written ? .saved : .unsaved
+        case .saved, .unsaved: state
+        }
+    }
 }

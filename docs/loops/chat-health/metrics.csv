@@ -366,3 +366,38 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W49,harness_classifier_pass,31,31,0,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 36 fixtures, $0.0008; fails 'female' (known), book-promo SPAM (known), calcium-score (KNOWN-FLAKY), Kalimoru (KNOWN-FLAKY), V8/V9 PRODUCT (KNOWN-FAIL, #961)"
 2026-W49,summary_trial_blood_thinners,53.75,54.5,-1,tools/test-chatbot-matching.ts,"REVERTED. --category cardiovascular,condition-guides --runs 3, 65 fixtures; Haiku mean of 4 interleaved arms 53.75 (54,54,53,54) vs unedited 54.50 (55,56,53,54); Sonnet one arm 61 vs 59. AFib fixture passed 4/4 Haiku and 1/1 Sonnet with the edit, 0 without. Distant flips: ApoB-level and 'mum keeps forgetting' failed 4/4 edited vs 0/4 unedited on Haiku. Summary tried: 'Warfarin, Eliquis and other blood thinners for AFib and clots: who needs them, the INR, bleeding, interactions with food, medicines and supplements.'"
 2026-W49,summary_trial_t2d_sglt2,51.75,54.5,-5,tools/test-chatbot-matching.ts,"REVERTED. Same command; Haiku mean 51.75 (52,53,51,51) vs 54.50; Sonnet one arm 60 vs 59. SGLT2 fixture passed 1/4 Haiku, 1/1 Sonnet. Distant flips on Haiku 4/4 vs 0/4: ApoB level, 'mum keeps forgetting', cystatin C vs creatinine. Summary tried: 'Blood sugar and A1c cut-offs, reversing prediabetes, insulin resistance (HOMA-IR), diet, exercise, supplements, drugs and SGLT2 side effects.'"
+2026-W50,lint_unresolved_marker,87,87,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_uncited_reference,19,19,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_uncited_list,39,39,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_doi_shape,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_pmid_shape,1,1,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_id_mismatch,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_link_dead,0,12,-100,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_grokipedia,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_dose_mismatch,11,11,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_product_rise,4,4,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_guide_shape,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_topic_no_master,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_master_front,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_master_gate,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_master_doi,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_master_key_points,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_master_stale,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_source_stale,78,78,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_master_places,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_master_overlap,44,44,0,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_grokipedia_only_sentences,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W50,lint_due_entries,29,230,-87,tools/knowledge-lint.ts,weekly lint
+2026-W50,empty_handle_turns,23,32,-28,chat_match_events,"window 2026-12-05T22:25Z → 12-12T22:25Z; split youtube 18 / widget 3 / shopify 1 / discord 1; total events 144 = 42 skipped + 102 ran (101 ok + 1 error); router v5 77 ran / v6 25 ran (first v6 row 12-11T05:23:56Z, US-15 AC102); YouTube empty rate 18/81 (22%; W49 29%); duplicates 0; widget events 4 (W49 3)"
+2026-W50,classifier_catchable_share_pct,17.4,6.3,176,manual categorisation + replay,"4/23 by the prompt (GREETING 3/3 on replay, ROUTE in production): four YouTube replies to Brad ('if it was unclear, I agree', 'thats fair', 'many thanks for your informative comment', 'I will do that, thank you'); replay had no parent text, production follow-ups get the parent (H415): suspected cause, untested. By intent 1 more (a bioweapons/plandemic rant asking for a video card, ROUTE 3/3): 5/23 (22%). Classifier skipped 42 upstream (SPAM 18 / GREETING 12 / PRODUCT 9 / ACCOUNT 3)"
+2026-W50,routing_miss_share_pct,8.7,6.3,38,manual categorisation + replay,"2/23 (after review R1/R4): one widget conversation, own-data 'what trends are seen in my results?' (∅ 3/3) and its follow-up 'what does this mean?' (∅ 3/3 replayed with the earlier turn from chat_match_events), the W39–W48 own-data shape (KNOWN-FAIL fixtures). 23 replayed 3x on main 228ccf8 (v6, classifyTurn/routeTurn, production model per surface, 0 API errors). A YouTube BPC-157-video comment ('if it blunts SSRIs') routed to st-johns-wort 3/3 on v6 replay: a rule-7 theme-neighbour wrong route, production v5 ∅ right (oblique). 2 more route 1/3 (oblique). Content gaps 2 (RDW; childhood vaccine safety); ambiguous 1 (storefront 'us' after a routed MTHFR ask)"
+2026-W50,router_errors_7d,1,1,0,chat_match_events,"1: YouTube 12-06T22:40:33Z, v5, 'Unexpected token T, The user i... is not valid JSON' (prose before JSON, the shape AC102 targets); 0 errors on v6 (25 ran rows, too few to call); 0 fallbacks"
+2026-W50,router_latency_median_ms,1051,783,34,chat_match_events,"n=101 ran-ok; youtube n=81 1051; discord 11 969; widget 4 1307; shopify 5 1582; v5 n=76 1011.5, v6 n=25 1336"
+2026-W50,router_latency_p90_ms,1610,1743,-8,chat_match_events,"nearest-rank n=101; max 2425; v5 p90 1557, v6 1905; no timeouts"
+2026-W50,router_cache_hit_rate_pct,63.4,57.5,10,chat_match_events,"64/101; youtube 60.5%, discord 81.8%, widget 75%, shopify 60%; v5 64.5%, v6 60.0%"
+2026-W50,yt_reply_median_words,67,65.5,2,chat_messages,"n=67 replies, all claude-haiku-5-5, excluding 16 SKIP_NO_REPLY and 0 failed rows; disclaimer lines removed: 67"
+2026-W50,yt_reply_gt90w_count_7d,5,4,25,chat_messages,"5/67 (92, 107, 131, 245, 251), all 12-06/07, all Haiku; disclaimer removed 92, 112, 226, 232 (107 → under); topics: flaxseed dose 92, palpitations/panic 107, very low LDL 131, a two-intermediates cause question 245, eating fish 251. After the AC103 prompt deploy (from 12-11T05:24Z): 0/13, max 82 (weak: at the earlier 9% rate P(0/13)≈0.28). >5 sentences 5; any sentence >25 words 20 (max 64)"
+2026-W50,harness_full_pass,297,297,0,tools/test-chatbot-matching.ts,"297/328 (90.5%), fail rate 9.5% (gate 5%), --runs 3, claude-sonnet-5-5 thinking off, 0 API errors, $3.09 (W49 $5.90), HEAD 228ccf8, router v6 (structured output, US-15 AC102); same fixtures as W49. Same total as W49 on v5: first both-model measure AC102 waited on, one arm each. W49's per-fixture list was not kept, so new vs gone is unknown; 31 fails listed in the report. AFib now goes to the new omega-3-and-heart-arrhythmias-finally-some-answers post 3/3 (index growth; expected the older omega-3-heart-arrhythmia)"
+2026-W50,harness_haiku_arm_pass,291,291,0,tools/test-chatbot-matching.ts,"--model claude-haiku-5-5: 291/328 (88.7%), 0 API errors, $0.30, same HEAD and fixtures; identical total to W49 (v5)"
+2026-W50,harness_classifier_pass,33,31,6,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 37 fixtures (36), $0.0008; fails 'female', book-promo SPAM, Kalimoru (KNOWN-FLAKY), V9/V8 PRODUCT (#961), all known; calcium-score passed this time"
+2026-W50,symptom_fixtures_drifting,13,,,tools/test-chatbot-matching.ts,"RULES.md ruling: Sonnet fails 13 of 109 symptom-class fixtures still expecting ∅ since 10-22; 5 route consistently (reflux → sleep; constipation → psyllium + prebiotics; throat acid → alginates + licorice; bleeding after sex → cancer-screening; HRT bleeding → hrt-just-changed), 8 route on some runs. Re-point not done"

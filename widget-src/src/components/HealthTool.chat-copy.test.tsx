@@ -10,10 +10,11 @@
  * The form itself is replaced by a stub that hands back HealthTool's handlers,
  * so a typed value stays unsaved for as long as the test wants.
  */
+import { saveGuestMirror } from '../testing/guest-mirror';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, waitFor, act } from '@testing-library/react';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
-import { loadFromLocalStorage, loadGuestInputs, saveToLocalStorage, MIRROR_CHANGED_EVENT } from '../lib/storage';
+import { loadFromLocalStorage, loadGuestInputs, MIRROR_CHANGED_EVENT } from '../lib/storage';
 import { seedGuest, useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
@@ -214,7 +215,7 @@ describe('US-15 AC10: the chat copy holds what is saved, never an unsaved typed 
 describe('US-11: an erase on another device reaches the chat copy', () => {
   it('US-11: a page that loads an empty record empties the chat copy, so the bubble and the embed send nothing', async () => {
     // What this device's copy held before another device erased the record.
-    saveToLocalStorage({ sex: 'male', heightCm: 178 }, [{
+    saveGuestMirror({ sex: 'male', heightCm: 178 }, [{
       id: 'w', metricType: 'weight', value: 82, recordedAt: '2026-09-01T00:00:00Z', createdAt: '2026-09-01T00:00:00Z',
     }], [{ id: 'm', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg', updatedAt: '2026-09-01T00:00:00Z' }], []);
     await initRoadmapStore(new LocalStorageAdapter()); // the record, erased

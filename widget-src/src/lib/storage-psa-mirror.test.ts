@@ -6,17 +6,18 @@
  * reading (Codex re-check R2), and the snapshot names the PSA the cards read
  * (R1). Synthetic data only.
  */
+import { saveGuestMirror } from '../testing/guest-mirror';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildChatContextJson } from '@roadmap/health-core/chat-context';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
-import { loadGuestInputs, saveToLocalStorage, MIRROR_KEY } from './storage';
+import { loadGuestInputs, MIRROR_KEY } from './storage';
 
 const row = (id: string, value: number, day: string): ApiMeasurement =>
   ({ id, metricType: 'psa', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: `${day}T09:00:00.000Z` }) as ApiMeasurement;
 
 /** A man born 1960 who will screen, his newest PSA row `latest`, the mirror's usable PSA `usable`. */
 function mirror(latest: ApiMeasurement, usable: unknown) {
-  saveToLocalStorage({ sex: 'male', heightCm: 178, birthYear: 1960, birthMonth: 1, unitSystem: 'si' }, [latest], [],
+  saveGuestMirror({ sex: 'male', heightCm: 178, birthYear: 1960, birthMonth: 1, unitSystem: 'si' }, [latest], [],
     [{ id: 's', screeningKey: 'prostate_discussion', value: 'will_screen', updatedAt: '2026-01-01T00:00:00.000Z' }]);
   const stored = JSON.parse(localStorage.getItem(MIRROR_KEY)!);
   localStorage.setItem(MIRROR_KEY, JSON.stringify({ ...stored, psa: usable }));

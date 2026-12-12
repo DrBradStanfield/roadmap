@@ -17,6 +17,7 @@ import { ensureIsoDatetime } from '../lib/recordedAt';
 import { PRESSURE_ORDER } from '@roadmap/health-core/validation';
 import { REMOTE_CHANGED_EVENT, RoadmapStore } from '../storage/roadmap-store';
 import * as data from '../lib/roadmap-data';
+import { seedOpenMeasurements } from '../testing/seed-record';
 import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
 import { BloodPressureWidget, WIDTH, spelledOut } from './BloodPressure';
@@ -409,7 +410,8 @@ describe('US-75 blood pressure widget', () => {
   it('AC4 (Codex 1876b R1): the card is always the typed pair\'s, whatever pair the record holds on a later day', async () => {
     await data.saveChangedMeasurements({ heightCm: 178, birthYear: 1970, birthMonth: 1, sex: 'male' }, {}, data.getShownErase());
     const tomorrow = new Date(Date.now() + 36 * 3600_000).toISOString().slice(0, 10) + 'T00:00:00.000Z';
-    await addPressure(118, 76, tomorrow);
+    // A pair another device saved on a later day (US-03 AC18 refuses a new later day from this one).
+    seedOpenMeasurements([{ metricType: 'systolic_bp', value: 118, recordedAt: tomorrow }, { metricType: 'diastolic_bp', value: 76, recordedAt: tomorrow }]);
     render(<BloodPressureWidget />);
     enterPair(1, '190', '125');
     expect(advice()).toMatch(/^Your blood pressure of 190\/125 mmHg is dangerously high\./);

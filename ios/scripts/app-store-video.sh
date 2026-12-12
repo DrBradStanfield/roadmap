@@ -28,7 +28,7 @@ if [ "${1:-}" != "--compose-only" ]; then
   # The shared simulator (an iPhone 18 Pro) under its lock (sim-run.sh, US-71 AC7).
   [ "${HR_SIM_INNER:-}" = "$$" ] || exec scripts/sim-run.sh -- scripts/app-store-video.sh "$@"
   APP_ID=com.drstanfield.healthroadmap
-  DERIVED="${TMPDIR:-/tmp}/HealthRoadmap-video-$(pwd | shasum | cut -c1-8)"
+  DERIVED="${TMPDIR:-/tmp}/HealthRoadmap-video-$(pwd | shasum | cut -c1-8)-${SIM_SLOT:-1}"
   ID=$SIM_UDID
 
   node scripts/build-engine.mjs >/dev/null

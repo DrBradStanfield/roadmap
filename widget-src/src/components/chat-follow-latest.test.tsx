@@ -39,7 +39,6 @@ vi.mock('../lib/chat-sync', () => ({
 }));
 vi.mock('../lib/observe-visibility', () => ({ observeVisibility: (_el: Element, onChange: (v: boolean) => void) => { onChange(true); return () => {}; } }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 
 import { ChatEmbed } from './ChatEmbed';
 import { ChatSection } from './ChatSection';
@@ -72,7 +71,7 @@ const PASTED = 'Synthetic pasted report line with a value and a unit. '.repeat(1
 
 const surfaces = [
   { name: 'the panel beside the plan (ChatEmbed)', box: '.chat-embed-messages', mount: () => render(<ChatEmbed isLoggedIn={false} />) },
-  { name: 'the bubble (ChatSection)', box: '.chat-messages', mount: () => render(<ChatSection isLoggedIn={false} startExpanded />) },
+  { name: 'the bubble (ChatSection)', box: '.chat-messages', mount: () => render(<ChatSection isLoggedIn={false} />) },
 ];
 
 describe.each(surfaces)('US-15 AC55: $name follows the latest message while the reader is there', ({ box: selector, mount }) => {
@@ -174,7 +173,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
   });
 
   it('the bubble: a reader who scrolled up, then starts a new chat from History, is followed through its streamed reply', async () => {
-    const { container } = render(<ChatSection isLoggedIn={false} startExpanded />);
+    const { container } = render(<ChatSection isLoggedIn={false} />);
     await screen.findByText(/Synthetic turn 7/);
     scrollTo(container.querySelector('.chat-messages')!, 0);
     await act(async () => { fireEvent.click(screen.getByText('History')); });
@@ -188,7 +187,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
   });
 
   it('the bubble: a reader at the bottom when another tab opens a long conversation is not moved by the follow, as before', async () => {
-    const { container } = render(<ChatSection isLoggedIn={false} startExpanded />);
+    const { container } = render(<ChatSection isLoggedIn={false} />);
     await screen.findByText(/Synthetic turn 7/);
     const box = container.querySelector('.chat-messages')!;
     scrollTo(box, box.scrollHeight);
@@ -204,7 +203,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
   });
 
   it('the bubble: a short conversation, History, then Back, then a pasted report is followed, with no scroll ever made', async () => {
-    const { container } = render(<ChatSection isLoggedIn={false} startExpanded />);
+    const { container } = render(<ChatSection isLoggedIn={false} />);
     await screen.findByText(/Synthetic turn 7/);
     await act(async () => {
       sync.handler!({ instanceId: 'other-tab', type: 'state', ts: 1, payload: {
@@ -224,7 +223,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
   });
 
   it('the bubble: a long conversation, History, then Back, opens at its top and is not carried down by the next question, as before', async () => {
-    const { container } = render(<ChatSection isLoggedIn={false} startExpanded />);
+    const { container } = render(<ChatSection isLoggedIn={false} />);
     await screen.findByText(/Synthetic turn 7/);
     await act(async () => { fireEvent.click(screen.getByText('History')); });
     await act(async () => { fireEvent.click(screen.getByText('Back')); });
@@ -246,7 +245,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
   });
 
   it('the bubble: a pasted report as the first message of a new chat is followed, with no scroll ever made', async () => {
-    const { container } = render(<ChatSection isLoggedIn={false} startExpanded />);
+    const { container } = render(<ChatSection isLoggedIn={false} />);
     await screen.findByText(/Synthetic turn 7/);
     await act(async () => { fireEvent.click(screen.getByText('History')); });
     await act(async () => { fireEvent.click(screen.getByText('+ New Chat')); });

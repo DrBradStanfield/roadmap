@@ -1,8 +1,7 @@
 /**
  * The health record on Google Drive (US-10 AC4a): every copy discovered, read
- * and merged; saves to one fixed copy, version-checked, then verified. Moved
- * whole out of drive-rest.ts (file budget); drive-rest.ts re-exports
- * readDriveRecord and writeDriveRecord, so callers import from there.
+ * and merged. Ordinary saves update one copy. Erases update each readable copy.
+ * Both adapters import these functions through drive-rest.ts.
  */
 import {
   ConflictError,
@@ -33,7 +32,7 @@ import { verifyPersistedFile } from './sync-manager';
 
 // --- The health record (US-10 AC4a) -------------------------------------------
 // Drive allows two files with one name, and two first saves can race to make
-// them. Reads merge every copy in memory; saves go to one fixed copy (oldest
+// them. Reads merge every copy in memory; ordinary saves go to one fixed copy (oldest
 // `createdTime`, then id) and leave the others in place. Drive has no CAS:
 // enumeration and version checks narrow races, they do not close them.
 
@@ -131,8 +130,10 @@ async function discoverRecord(token: string, known: Set<string>, signal?: AbortS
 
 /** The copies and their versions, as one token. One copy keeps the plain
  *  per-file token; several bind every id and version, winner first. */
-async function recordSnapshot(token: string, known: Set<string>, signal?: AbortSignal): Promise<{ copies: RecordCopy[]; versions: string[]; token: string | null }> {
+async function recordSnapshot(token: string, known: Set<string>, signal?: AbortSignal, expectedId?: string): Promise<{ copies: RecordCopy[]; versions: string[]; token: string | null }> {
   const copies = await discoverRecord(token, known, signal);
+  // US-09 AC65: every transfer attempt includes the remembered copy, even when another wins.
+  if (expectedId && !copies.some(copy => copy.id === expectedId)) throw unusable(`${PROVIDER} record membership or contributing version changed`);
   const versions: string[] = [];
   for (const copy of copies) {
     const version = await driveFileVersion(token, copy.id, signal);
@@ -150,19 +151,13 @@ function unreadableCopy(error: unknown): boolean {
     || (error instanceof StorageError && error.cause instanceof SyntaxError);
 }
 
-/** An unreadable copy's hold on saves, carried in the read's token (`of` is
- *  the plain token): `readable` is the readable copies' erase epoch, `seen`
- *  the highest epoch any copy showed, `target` the oldest readable copy. */
-interface Hold { refuse: number | 'damaged'; readable: number; seen: number; target: string; of: string }
-
-function holdOf(expected: string | null): (Hold & { error: Error }) | null {
-  if (!expected?.startsWith('{')) return null;
-  const hold = JSON.parse(expected) as Partial<Hold>;
-  if (hold.refuse === undefined) return null;
-  const error = typeof hold.refuse === 'number'
-    ? new SchemaTooNewError(hold.refuse, CURRENT_SCHEMA_VERSION)
-    : new StorageError(`A copy of the record in ${PROVIDER} could not be read, so saving is paused.`, DAMAGED_HINT, undefined, undefined, undefined, 'refused'); // raised before any call
-  return { ...(hold as Hold), error };
+/** The read binds each readable target to the snapshot that supplied its bytes. */
+interface Copies {
+  of: string;
+  targets: string[];
+  readable: number;
+  seen: number;
+  refuse?: number | 'damaged';
 }
 
 /** A copy's erase epoch from its raw JSON, read as migrate reads a counter:
@@ -187,9 +182,9 @@ async function downloadCopy(token: string, id: string, signal?: AbortSignal): Pr
 }
 
 /** Read every copy and merge them. A copy this app cannot read is left out
- *  of the merge and holds saves (`holdOf`), never the read itself. */
-export async function readDriveRecord(token: string, known: Set<string>, signal?: AbortSignal): Promise<ReadResult> {
-  const state = await recordSnapshot(token, known, signal);
+ *  of the merge and holds ordinary saves, never the read itself. */
+export async function readDriveRecord(token: string, known: Set<string>, signal?: AbortSignal, expectedId?: string): Promise<ReadResult> {
+  const state = await recordSnapshot(token, known, signal, expectedId);
   if (!state.token) return { body: null, version: null };
   if (state.copies.length === 1) {
     // A unique file keeps the adapter's raw-body/schema policy: an empty one
@@ -202,7 +197,7 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
   let merged: RoadmapFile | undefined;
   let refusal: unknown;
   let seen = 0;
-  let target: string | undefined;
+  const targets: string[] = [];
   for (const copy of state.copies) {
     signal?.throwIfAborted();
     let raw: unknown;
@@ -217,41 +212,58 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
       seen = Math.max(seen, rawEraseEpoch(raw));
       continue;
     }
-    target ??= copy.id;
+    targets.push(copy.id);
     merged = merged ? ROADMAP_DOC.merge(merged, parsed, context) : parsed;
   }
-  if (!merged || !target) throw refusal;
-  if (!refusal) return { body: merged, version: state.token };
+  if (!merged) throw refusal;
   const readable = merged.meta.eraseEpoch ?? 0;
-  const hold: Hold = {
-    refuse: refusal instanceof SchemaTooNewError ? refusal.fileVersion : 'damaged',
-    readable, seen: Math.max(seen, readable), target, of: state.token,
+  const copies: Copies = {
+    of: state.token, targets, readable, seen: Math.max(seen, readable),
+    refuse: refusal instanceof SchemaTooNewError ? refusal.fileVersion : refusal ? 'damaged' : undefined,
   };
-  return { body: merged, version: JSON.stringify({ driveRecord: 1, ...hold }) };
+  return { body: merged, version: JSON.stringify({ driveRecord: 1, winner: state.copies[0].id, ...copies }) };
 }
 
-/** Save to the winner, after checking every copy's version is still the one read. */
-export async function writeDriveRecord(token: string, body: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal): Promise<WriteResult & { fileId: string }> {
+/** Every save goes to the winner. A save whose erase epoch is past the
+ *  readable copies' passes an unreadable copy's hold: its epoch goes past
+ *  every epoch any copy showed, and at the counter cap it refuses. The erase's
+ *  own save (`everyCopy`, said by its caller) also goes to every other
+ *  readable copy, never an unreadable one. */
+export async function writeDriveRecord(token: string, body: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal, { expectedId, everyCopy = false }: { expectedId?: string; everyCopy?: boolean } = {}): Promise<WriteResult & { fileId: string }> {
   const context = recordContext();
-  // An unreadable copy holds saves, but never "Delete all my data": an erase
-  // (an epoch past the readable copies') goes to the oldest READABLE copy, and
-  // the unreadable one is never written. Its epoch goes past every epoch any
-  // copy showed, so the cloud's erase never goes down.
-  const hold = holdOf(expected);
-  if (hold) {
+  const copies: Copies | null = expected?.startsWith('{') ? JSON.parse(expected) : null;
+  if (copies?.refuse !== undefined) {
     const epoch = ROADMAP_DOC.migrate(body, context).meta.eraseEpoch ?? 0;
-    // No epoch goes past the counter cap, so an erase there cannot win: refuse.
-    if (epoch <= hold.readable || hold.seen >= MAX_COUNTER) throw hold.error;
-    if (epoch <= hold.seen) body = { ...body, meta: { ...(body as RoadmapFile).meta, eraseEpoch: hold.seen + 1 } };
+    // An erase save may also equal the readable copies' epoch: its own retry, after its winner landed. Only
+    // the record session's erasing-and-writing phase sets everyCopy, so that is never an ordinary save.
+    if (epoch < copies.readable || (epoch === copies.readable && !everyCopy) || copies.seen >= MAX_COUNTER) {
+      if (typeof copies.refuse === 'number') throw new SchemaTooNewError(copies.refuse, CURRENT_SCHEMA_VERSION);
+      throw new StorageError(`A copy of the record in ${PROVIDER} could not be read, so saving is paused.`, DAMAGED_HINT, undefined, undefined, undefined, 'refused');
+    }
+    // That retry, already past every copy (epoch, readable and seen all equal), keeps its epoch.
+    if (epoch < copies.seen || (epoch === copies.seen && epoch > copies.readable)) body = { ...body, meta: { ...(body as RoadmapFile).meta, eraseEpoch: copies.seen + 1 } };
   }
-  const state = await recordSnapshot(token, known, signal);
-  if (state.token !== (hold ? hold.of : expected)) throw new ConflictError(`${PROVIDER} record membership or contributing version changed`);
+  const state = await recordSnapshot(token, known, signal, expectedId);
+  if (state.token !== (copies ? copies.of : expected)) throw new ConflictError(`${PROVIDER} record membership or contributing version changed`);
   const intended = ROADMAP_DOC.migrate(body, context);
   const json = JSON.stringify(body);
-  const at = hold ? state.copies.findIndex((copy) => copy.id === hold.target) : 0;
-  let id = state.copies[at]?.id;
-  let version: string;
+
+  async function verify(id: string) {
+    try {
+      signal?.throwIfAborted();
+      const persisted = await driveDownloadJson(token, id, signal);
+      signal?.throwIfAborted();
+      if (persisted === null) throw new LostUpdateError(`${PROVIDER} canonical record missing after write`);
+      verifyPersistedFile(ROADMAP_DOC, intended, ROADMAP_DOC.migrate(persisted, context), context);
+    } catch (error) {
+      if (error instanceof LostUpdateError) throw error;
+      throw uncertain(`${PROVIDER} canonical record verification failed.`, error);
+    }
+  }
+
+  let id = state.copies[0]?.id;
   if (!id) {
+    let version: string;
     const parent = await folder();
     signal?.throwIfAborted();
     let res: Response;
@@ -280,28 +292,35 @@ export async function writeDriveRecord(token: string, body: object, expected: st
       if (error instanceof LostUpdateError) throw error;
       throw uncertain(`${PROVIDER} record create failed.`, error);
     }
-  } else {
-    // Every contributing version was checked above, and the winner gets one
-    // final check before upload. There is still no atomic CAS. The check sends
-    // no upload, so its own failure (a conflict, a 4xx) stored nothing (S62b).
-    await driveCheckVersion(token, id, state.versions[at], signal);
+    await verify(id);
+    return { version, fileId: id };
+  }
+
+  // The winner: the oldest readable copy (with no unreadable copy, the oldest).
+  const winner = copies?.targets[0] ?? id;
+  let result: WriteResult & { fileId: string } | undefined;
+  let skipped = false;
+  for (const [at, copy] of state.copies.entries()) {
+    if (copy.id !== winner && !(everyCopy && copies?.targets.includes(copy.id))) continue;
     try {
-      version = await driveUpdateFile(token, id, json, signal);
+      // A last version check before upload; it sends no upload, so its own
+      // failure stored nothing (S62b). Only Drive's 400, 403 (not a limit)
+      // and 404 on the PATCH stored nothing (US-10 AC16).
+      await driveCheckVersion(token, copy.id, state.versions[at], signal);
+      const version = await driveUpdateFile(token, copy.id, json, signal).catch(error => {
+        throw updateFailed(`${PROVIDER} record update failed.`, error);
+      });
+      await verify(copy.id);
+      result ??= { version, fileId: copy.id };
     } catch (error) {
-      // A failure of the PATCH may be a lost PATCH response: only Drive's
-      // 400, 403 (not a limit) and 404 stored nothing (US-10 AC4a, AC16).
-      throw updateFailed(`${PROVIDER} record update failed.`, error);
+      if (!result || signal?.aborted) throw result ? uncertain(`${PROVIDER} record update failed.`, error) : error;
+      // A copy that moved sends the erase round again, past its landed winner:
+      // the retry reads, merges and writes every readable copy again.
+      if (error instanceof ConflictError) throw error instanceof LostUpdateError ? error : new LostUpdateError(`${PROVIDER} a copy of the record moved during the erase; reread and merge`);
+      skipped = true; // refused or unanswered: left as it was, and reported
     }
   }
-  try {
-    signal?.throwIfAborted();
-    const persisted = await driveDownloadJson(token, id, signal);
-    signal?.throwIfAborted();
-    if (persisted === null) throw new LostUpdateError(`${PROVIDER} canonical record missing after write`);
-    verifyPersistedFile(ROADMAP_DOC, intended, ROADMAP_DOC.migrate(persisted, context), context);
-  } catch (error) {
-    if (error instanceof LostUpdateError) throw error;
-    throw uncertain(`${PROVIDER} canonical record verification failed.`, error);
-  }
-  return { version, fileId: id, ...(hold ? { warning: ERASE_KEPT_COPY } : {}) };
+  if (!result) throw new ConflictError(`${PROVIDER} record membership changed`);
+  const warning = [copies?.refuse !== undefined && ERASE_KEPT_COPY, skipped && UNREACHABLE_HINT].filter(Boolean).join(' ');
+  return warning ? { ...result, warning } : result;
 }

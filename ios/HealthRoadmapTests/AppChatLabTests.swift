@@ -37,8 +37,8 @@ final class AppChatLabTests: XCTestCase {
 
     func testChatHistoryRecordsListsAndDeletesInJavaScriptCore() throws {
         let engine = try HealthEngine()
-        let first = try engine.blocking { [now] in try $0.recordChatExchange(historyJSON: nil, exchange: ChatExchange(conversationId: "c1", isNew: true, userText: "What is ApoB?", assistantText: "A particle count.", isFallback: false), now: now, deviceId: "test") }
-        let second = try engine.blocking { [now] in try $0.recordChatExchange(historyJSON: first, exchange: ChatExchange(conversationId: "c1", isNew: false, userText: "And LDL?", assistantText: "Related.", isFallback: false), now: now.addingTimeInterval(60), deviceId: "test") }
+        let first = try engine.blocking { [now] in try $0.recordChatExchange(historyJSON: nil, exchange: ChatExchange(conversationId: "c1", isNew: true, userText: "What is ApoB?", assistantText: "A particle count.", isFallback: false), now: now, deviceId: "test").value }
+        let second = try engine.blocking { [now] in try $0.recordChatExchange(historyJSON: first, exchange: ChatExchange(conversationId: "c1", isNew: false, userText: "And LDL?", assistantText: "Related.", isFallback: false), now: now.addingTimeInterval(60), deviceId: "test").value }
         XCTAssertEqual(try engine.blocking { [now] in try $0.chatConversations(historyJSON: second, now: now, deviceId: "test") }.map(\.title), ["What is ApoB?"])
         XCTAssertEqual(try engine.blocking { [now] in try $0.chatMessages(historyJSON: second, conversationId: "c1", now: now, deviceId: "test") }.map(\.content), ["What is ApoB?", "A particle count.", "And LDL?", "Related."])
         let deleted = try engine.blocking { [now] in try $0.deleteChat(historyJSON: second, conversationId: "c1", now: now, deviceId: "test") }

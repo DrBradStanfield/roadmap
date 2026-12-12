@@ -9,8 +9,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 node scripts/build-engine.mjs
-# DerivedData outside the repo, one folder per checkout: a repo in an iCloud-synced
-# ~/Documents gets Finder xattrs on its build products, and codesign refuses them.
+# DerivedData outside the repo, one folder per checkout and sim-run slot ({slot}, below): a repo in an
+# iCloud-synced ~/Documents gets Finder xattrs on its build products, and codesign refuses them, and two
+# runs in one checkout on the two slots must not share one.
 DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -c1-8)}"
 mkdir -p build
 # Each run reads only its own log and status. Two runs in one checkout once shared build/test-output.txt,
@@ -41,7 +42,7 @@ for ZONE in UTC Pacific/Auckland; do
   { TEST_RUNNER_TZ="$ZONE" scripts/sim-run.sh -- xcodebuild test \
     -project HealthRoadmap.xcodeproj -scheme HealthRoadmap \
     -skip-testing:HealthRoadmapUITests \
-    -derivedDataPath "$DERIVED" 2>&1 || echo $? > "$STATUS"; } | tee "$LOG" | grep -E "Test case|error:|TEST (SUCCEEDED|FAILED)|sim-run:" || true
+    -derivedDataPath "$DERIVED-{slot}" 2>&1 || echo $? > "$STATUS"; } | tee "$LOG" | grep -E "Test case|error:|TEST (SUCCEEDED|FAILED)|sim-run:" || true
   # The last "Executed N tests" line is xcodebuild's total for the zone; the filter above drops it (lead S60).
   grep "Executed " "$LOG" | tail -n 1
   cp "$LOG" build/test-output.txt
