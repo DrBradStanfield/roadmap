@@ -1,0 +1,378 @@
+{
+  "reference": "packages/health-core/src/typed-profile.ts typedFeetInches, parseNumber.ts parseLocalisedNumber, units.ts toCanonicalValue and fromCanonicalValue: a typed height or weight (the iPhone's onboarding TypedAnswer: feetInches, value, saved) in the units it was typed in (`us`) and saved in `recordUnits`. `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "cases": [
+    {
+      "name": "kg on a metric record",
+      "entry": {
+        "metric": "weight",
+        "us": false,
+        "text": "70",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": 70,
+        "saved": 70
+      }
+    },
+    {
+      "name": "kg on a US record",
+      "entry": {
+        "metric": "weight",
+        "us": false,
+        "text": "70",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "conventional",
+      "answer": {
+        "feetInches": null,
+        "value": 70,
+        "saved": 154.3234
+      }
+    },
+    {
+      "name": "lb on a metric record",
+      "entry": {
+        "metric": "weight",
+        "us": true,
+        "text": "220",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": 220,
+        "saved": 99.79044007584075
+      }
+    },
+    {
+      "name": "lb on a US record",
+      "entry": {
+        "metric": "weight",
+        "us": true,
+        "text": "220",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "conventional",
+      "answer": {
+        "feetInches": null,
+        "value": 220,
+        "saved": 220
+      }
+    },
+    {
+      "name": "a decimal comma",
+      "entry": {
+        "metric": "weight",
+        "us": false,
+        "text": "70,5",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": 70.5,
+        "saved": 70.5
+      }
+    },
+    {
+      "name": "a decimal point in lb",
+      "entry": {
+        "metric": "weight",
+        "us": true,
+        "text": "154.5",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": 154.5,
+        "saved": 70.08010450780634
+      }
+    },
+    {
+      "name": "Arabic-Indic digits read as ASCII",
+      "entry": {
+        "metric": "weight",
+        "us": false,
+        "text": "\u0667\u0660",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": 70,
+        "saved": 70
+      }
+    },
+    {
+      "name": "an empty weight box reads as nothing",
+      "entry": {
+        "metric": "weight",
+        "us": false,
+        "text": "",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": null,
+        "saved": null
+      }
+    },
+    {
+      "name": "a comma before three digits reads as nothing (asked about)",
+      "entry": {
+        "metric": "weight",
+        "us": false,
+        "text": "1,000",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": null,
+        "saved": null
+      }
+    },
+    {
+      "name": "text that is no number reads as nothing",
+      "entry": {
+        "metric": "weight",
+        "us": false,
+        "text": "abc",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": null,
+        "saved": null
+      }
+    },
+    {
+      "name": "cm on a metric record",
+      "entry": {
+        "metric": "height",
+        "us": false,
+        "text": "175",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": 175,
+        "saved": 175
+      }
+    },
+    {
+      "name": "cm on a US record",
+      "entry": {
+        "metric": "height",
+        "us": false,
+        "text": "175",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "conventional",
+      "answer": {
+        "feetInches": null,
+        "value": 175,
+        "saved": 68.89763779527559
+      }
+    },
+    {
+      "name": "an empty cm box reads as nothing",
+      "entry": {
+        "metric": "height",
+        "us": false,
+        "text": "",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": null,
+        "saved": null
+      }
+    },
+    {
+      "name": "feet and inches on a metric record",
+      "entry": {
+        "metric": "height",
+        "us": true,
+        "text": "",
+        "feet": "5",
+        "inches": "11"
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": {
+          "feet": 5,
+          "inches": 11
+        },
+        "value": 71,
+        "saved": 180.34
+      }
+    },
+    {
+      "name": "feet and inches on a US record",
+      "entry": {
+        "metric": "height",
+        "us": true,
+        "text": "",
+        "feet": "5",
+        "inches": "11"
+      },
+      "recordUnits": "conventional",
+      "answer": {
+        "feetInches": {
+          "feet": 5,
+          "inches": 11
+        },
+        "value": 71,
+        "saved": 71
+      }
+    },
+    {
+      "name": "empty inches are 0",
+      "entry": {
+        "metric": "height",
+        "us": true,
+        "text": "",
+        "feet": "5",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": {
+          "feet": 5,
+          "inches": 0
+        },
+        "value": 60,
+        "saved": 152.4
+      }
+    },
+    {
+      "name": "zero inches typed",
+      "entry": {
+        "metric": "height",
+        "us": true,
+        "text": "",
+        "feet": "6",
+        "inches": "0"
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": {
+          "feet": 6,
+          "inches": 0
+        },
+        "value": 72,
+        "saved": 182.88
+      }
+    },
+    {
+      "name": "both boxes empty read as nothing",
+      "entry": {
+        "metric": "height",
+        "us": true,
+        "text": "",
+        "feet": "",
+        "inches": ""
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": null,
+        "saved": null
+      }
+    },
+    {
+      "name": "feet and inches in Arabic-Indic digits",
+      "entry": {
+        "metric": "height",
+        "us": true,
+        "text": "",
+        "feet": "\u0665",
+        "inches": "\u0661\u0661"
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": {
+          "feet": 5,
+          "inches": 11
+        },
+        "value": 71,
+        "saved": 180.34
+      }
+    },
+    {
+      "name": "feet and inches in extended Arabic-Indic digits",
+      "entry": {
+        "metric": "height",
+        "us": true,
+        "text": "",
+        "feet": "\u06f5",
+        "inches": "\u06f1\u06f1"
+      },
+      "recordUnits": "conventional",
+      "answer": {
+        "feetInches": {
+          "feet": 5,
+          "inches": 11
+        },
+        "value": 71,
+        "saved": 71
+      }
+    },
+    {
+      "name": "inches that are no whole number read as nothing",
+      "entry": {
+        "metric": "height",
+        "us": true,
+        "text": "",
+        "feet": "5",
+        "inches": "1.5"
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": null,
+        "value": null,
+        "saved": null
+      }
+    },
+    {
+      "name": "inches typed with feet empty read as 0 feet",
+      "entry": {
+        "metric": "height",
+        "us": true,
+        "text": "",
+        "feet": "",
+        "inches": "11"
+      },
+      "recordUnits": "si",
+      "answer": {
+        "feetInches": {
+          "feet": 0,
+          "inches": 11
+        },
+        "value": 11,
+        "saved": 27.94
+      }
+    }
+  ]
+}

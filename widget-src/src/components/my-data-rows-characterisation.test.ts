@@ -68,14 +68,14 @@ describe('My data rows, web and iPhone engine, as they print on main (US-62 AC45
   });
 });
 
-// US-77 AC7: every row's reference line on the iPhone engine is the web's, row for row, in every fixture. No
-// difference is pinned today; one would be named here.
-describe('the engine\'s reference lines equal the web\'s (US-77 AC7)', () => {
+// US-77 AC7: on the iPhone engine a core row prints no line; a lab test prints the range its report printed, the web's
+// line for that row. The web's core rows keep their lines (the snapshot above).
+describe('the engine\'s rows print only a lab\'s printed range (US-77 AC7)', () => {
   it.each(Object.keys(RECORDS))('%s', (name) => {
     const file = RECORDS[name]();
     const web = webRows(file), engine = engineRows(file);
     expect(Object.keys(engine).length).toBeGreaterThan(10);
-    for (const key of Object.keys(engine)) expect(engine[key].target, key).toBe(web[key]?.target ?? null);
+    for (const key of Object.keys(engine)) expect(engine[key].target, key).toBe(key.startsWith('lab:') ? web[key]?.target ?? null : null);
   });
 });
 

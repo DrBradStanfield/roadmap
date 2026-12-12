@@ -118,5 +118,6 @@
     "notSynced": "Not synced yet."
   },
   "recordChangedSinceAsked": "Not saved: your record changed since you asked.",
-  "chatDeleted": "Your chat history was deleted."
+  "chatDeleted": "Your chat history was deleted.",
+  "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic)."
 }

@@ -12,7 +12,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// SHA-256 of the table file's bytes these copies were checked against. After a regenerated
     /// table, check the copies against each changed value, then update this pin.
-    static let tableSHA256 = "022ea7b6d6c3f43e9c91a2666ae93c88e6080c21a49cfa30f843a2ef3da163c2"
+    static let tableSHA256 = "d720b802917ef123472cd209711010a1fe46f50c749512e7ef134146ea9d9b30"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -86,6 +86,11 @@ final class SharedConstantsTableTests: XCTestCase {
         let line = " " + (try XCTUnwrap(table["chatDeleted"] as? String))
         XCTAssertTrue(EraseText.failed("Reason.", chatErased: true, cloudChatErased: false, provider: .dropbox).hasSuffix(line))
         XCTAssertTrue(EraseText.notWritten("Reason.", chatErased: true).hasSuffix(line))
+    }
+
+    /// US-03 AC14: the blood pressure sheet's line for a pair the wrong way up is PRESSURE_ORDER.
+    func testThePressureOrderWordsAreHealthCores_US03_AC14() throws {
+        XCTAssertEqual(BloodPressureSheet.pressureOrder, try XCTUnwrap(try table()["pressureOrder"] as? String), "PRESSURE_ORDER")
     }
 
     /// Only the light values: the web defines no dark ones, and the phone keeps its own.

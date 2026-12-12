@@ -28,15 +28,15 @@ enum DayText {
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
-    /// "20 Oct 2026" from YYYY-MM-DD, in the phone's language; the text as given if it is not a day.
-    static func short(_ day: String) -> String {
-        date(day)?.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt)) ?? day
+    /// "20 Oct 2026" from YYYY-MM-DD, in the phone's language (`locale`, for the table test); the text as given if it is not a day.
+    static func short(_ day: String, locale: Locale = .autoupdatingCurrent) -> String {
+        date(day)?.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, timeZone: .gmt)) ?? day
     }
 
     /// "Oct 2026" from YYYY-MM-DD, a My health row's date as the web's rows print it (US-62 AC8);
     /// the text as given if it is not a day.
-    static func monthYear(_ day: String) -> String {
-        date(day)?.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).year()) ?? day
+    static func monthYear(_ day: String, locale: Locale = .autoupdatingCurrent) -> String {
+        date(day)?.formatted(Date.FormatStyle(locale: locale, timeZone: .gmt).month(.abbreviated).year()) ?? day
     }
 
     /// A card's day or time, as Apple Health writes it on its cards (US-25 AC17, US-56 AC6):
@@ -87,8 +87,11 @@ enum DayText {
     /// furthest ahead (UTC+14) counts them, like the engine's own rule (merge.ts latestDayOnEarth).
     /// So the menu and the clamp never lower a month the engine accepts.
     static func latestBirthMonth(year: Int, now: Date) -> Int {
-        year == furthestAhead.component(.year, from: now) ? furthestAhead.component(.month, from: now) : 12
+        year == latestBirthYear(now: now) ? furthestAhead.component(.month, from: now) : 12
     }
+
+    /// This year as the zone furthest ahead (UTC+14) counts it: a later birth year is in the future.
+    static func latestBirthYear(now: Date) -> Int { furthestAhead.component(.year, from: now) }
 
     /// Gregorian at UTC+14, where every day on Earth has already begun. Made once.
     private static let furthestAhead: Calendar = {
