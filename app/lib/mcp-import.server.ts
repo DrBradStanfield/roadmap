@@ -249,8 +249,9 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
 
       // Off the critical path: it overlaps the reads below and is awaited at the end.
 
-      /** Files whose model call timed out on less than the whole EXTRACT_TIMEOUT_MS, because other work ran first. */
+      /** Files whose model call timed out on less than the whole EXTRACT_TIMEOUT_MS, started after three others had. */
       const cutShort = new Set<string>();
+      let modelCalls = 0;
       /** One file through the model, inside what is left of the budget. */
       const extractOne = async (name: string, bytes: Uint8Array, mimeType: SniffedType): Promise<ExtractedFile> => {
         const left = ioDeadline - Date.now();
@@ -267,6 +268,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         if (chargeWrites(connection, WRITE_COST.add)) { refundFile(); return { ...base, status: 'failed', reason: 'allowance' }; }
         const content = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
         const pages: PageContent[] = mimeType === 'application/pdf' ? [{ type: 'pdf', content }] : [{ type: 'image', content, mimeType }];
+        const startedBefore = modelCalls++;
         try {
           // One HTTP attempt per call, inside what is left: a malformed answer's one re-send shares the deadline.
           // Metadata only for a letter: the connector files no text, so none is asked for.
@@ -276,7 +278,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
           if (reason === 'time') {
             // The model never answered, so the file was not read: its day's charge comes back.
             refundFile();
-            if (timeoutMs < EXTRACT_TIMEOUT_MS) cutShort.add(name);
+            if (timeoutMs < EXTRACT_TIMEOUT_MS && startedBefore >= EXTRACT_CONCURRENCY) cutShort.add(name);
           } else if (error instanceof ExtractionStopError) {
             // Declined or cut off: the code and category, as on the website (US-15 AC34).
             reportExtractionStop(error.code, error.refusalCategory, 'connector');
@@ -400,8 +402,8 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
       const files = results.flat();
       // What time cut off is `remaining`, and the assistant is told (AC2): it names those files in `fileNames`.
       // A ZIP's entry is not in the folder root, so the ZIP's own name stands for it (filed entries are
-      // skipped by hash on the re-read). A member that timed out with the whole model timeout does not
-      // name its ZIP, so asking again for `remaining` is not sent back to the same wait.
+      // skipped by hash on the re-read). A member that timed out names its ZIP only when its call started
+      // after three others had and on less than the whole model timeout, so one of the first three never does.
       results.forEach((r, i) => {
         for (const f of [r].flat()) {
           if (f.reason !== 'time' || (f.status !== 'skipped' && !(Array.isArray(r) && cutShort.has(f.name)))) continue;

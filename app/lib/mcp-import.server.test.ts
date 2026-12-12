@@ -903,6 +903,55 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual([0, 1, 2, 3].map((i) => [`bundle.zip/labs/m${i}.pdf`, 'failed', 'time']));
     expect(cut.remaining).toEqual(['bundle.zip']);
   });
+
+  /** A lone ZIP of `members` with `spent` ms of the budget gone before the first model call; the first `answering` calls answer. */
+  async function zipRead(members: number, answering: number, spent = 17_000) {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(NOW));
+    const letter = { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null };
+    const timeouts: number[] = [];
+    const hang = hangsForItsTimeout(timeouts);
+    let calls = 0;
+    const extract: Extractor = async (pages, opts) => (calls++ < answering ? (timeouts.push(opts.timeoutMs), letter) : hang(pages, opts));
+    const cut = await surfaceOver(await zipOf(members), extract).extract!({}, file, NOW, deadline() - spent);
+    if (!('files' in cut)) throw new Error(cut.refusal);
+    return { timeouts, statuses: cut.files.map((f) => [f.status, f.reason ?? null]), remaining: cut.remaining };
+  }
+
+  // US-35 AC10 with AC2: the record load, listing and download spend from the same budget before any model call. With
+  // 17 s gone there, the first member gets 19 s, but no other file's call ran first, so it does not name the ZIP, as on main.
+  it('a lone ZIP of one, or of two with one answering, read on a budget already cut short by the reads before it: a member that timed out does not name the ZIP (AC10, AC2)', async () => {
+    expect(await zipRead(1, 0)).toEqual({ timeouts: [19_000], statuses: [['failed', 'time']], remaining: [] });
+    expect(await zipRead(2, 1)).toEqual({ timeouts: [19_000, 19_000], statuses: [['extracted', null], ['failed', 'time']], remaining: [] });
+  });
+
+  // US-35 AC10 with AC2: the three members start together, each on the 19 s left; none started after three others had.
+  it('a lone ZIP of three read on a budget already cut short by the reads before it: all three time out and the ZIP is not named (AC10, AC2)', async () => {
+    expect(await zipRead(3, 0)).toEqual({ timeouts: [19_000, 19_000, 19_000], statuses: Array(3).fill(['failed', 'time']), remaining: [] });
+  });
+
+  // US-35 AC10 with AC2: started after three others, but those answered at once, so the fourth still had the whole 20 s.
+  it('a ZIP of four whose first three answer at once: the fourth times out on the whole 20 s and does not name the ZIP (AC10, AC2)', async () => {
+    const statuses = [...Array(3).fill(['extracted', null]), ['failed', 'time']];
+    expect(await zipRead(4, 3, 0)).toEqual({ timeouts: Array(4).fill(20_000), statuses, remaining: [] });
+  });
+
+  // US-35 AC2: a loose file is named in remaining only when it never started. A fourth loose PDF that started late and
+  // timed out is failed for time and not named, as on main.
+  it('four loose PDFs whose model calls all timed out, the fourth on less than the whole 20 s: none in remaining (AC10, AC2)', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(NOW));
+    const cloud = new MemoryCloud();
+    for (let i = 0; i < 4; i++) cloud.docs.set(`p${i}.pdf`, new Blob([new Uint8Array([...PDF, i])]));
+    const timeouts: number[] = [];
+    const cut = await surfaceOver(new MemoryAdapter(cloud), hangsForItsTimeout(timeouts)).extract!({}, file, NOW, deadline());
+    if (!('files' in cut)) throw new Error(cut.refusal);
+    expect(timeouts).toEqual([20_000, 20_000, 20_000, 16_000]);
+    expect(cut.files.map((f) => [f.status, f.reason])).toEqual(Array(4).fill(['failed', 'time']));
+    expect(cut.remaining).toEqual([]);
+  });
 });
 
 describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be read', () => {
@@ -1115,6 +1164,21 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     expect([started, inFlight]).toEqual([2, 0]);
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect([started, inFlight]).toEqual([2, 0]);
+  });
+
+  // US-35 AC10: when two downloads are refused, the call throws the one refused first.
+  it('two downloads refused in turn: the call rejects with the first refusal (AC10)', async () => {
+    const cloud = new MemoryCloud();
+    cloud.docs.set('a.pdf', new Blob([PDF]));
+    cloud.docs.set('b.pdf', new Blob([new Uint8Array([...PDF, 9])]));
+    const adapter = new MemoryAdapter(cloud);
+    // a.pdf is refused at once with 401, b.pdf 20 ms later with 403.
+    adapter.readDocument = async (ref) => {
+      const status = ref.includes('a.pdf') ? 401 : 403;
+      await new Promise((resolve) => setTimeout(resolve, status === 401 ? 0 : 20));
+      throw new StorageError(`Dropbox download failed (${status})`, undefined, undefined, status, undefined, 'refused');
+    };
+    await expect(surfaceOver(adapter, async () => letter).extract!({}, file, NOW, deadline())).rejects.toMatchObject({ status: 401 });
   });
 
   it('a call inflates at most twenty ZIP members in all, however many ZIPs it opens; a ZIP cut short goes to remaining (AC5b, GHSA-c7rw-h6xq-w2r6)', async () => {
