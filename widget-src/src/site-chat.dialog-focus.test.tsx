@@ -12,7 +12,6 @@ vi.mock('./lib/chat-api', () => ({ getChatGate: () => null, listConversations: v
   sendMessage: vi.fn(() => new Promise(() => {})), deleteConversation: vi.fn() }));
 vi.mock('./lib/chat-sync', () => ({ postSync: vi.fn(), postInputSync: vi.fn(), subscribeSync: () => () => {}, generateInstanceId: () => 'test' }));
 vi.mock('./lib/server-api', () => ({ trackProductEvent: vi.fn() }));
-vi.mock('./components/FeedbackForm', () => ({ FeedbackForm: () => null }));
 
 const fab = () => document.querySelector<HTMLButtonElement>('button.chat-fab');
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');

@@ -28,7 +28,6 @@ vi.mock('../lib/chat-api', () => ({
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureMessage: vi.fn(), captureException: vi.fn() } }));
 vi.mock('../lib/observe-visibility', () => ({ observeVisibility: () => () => {} }));
-vi.mock('../components/FeedbackForm', () => ({ FeedbackForm: () => null }));
 vi.mock('../components/ChatKeyGate', () => ({ ChatKeyGate: () => null }));
 
 import { useChatState } from './useChatState';

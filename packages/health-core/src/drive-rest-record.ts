@@ -131,8 +131,10 @@ async function discoverRecord(token: string, known: Set<string>, signal?: AbortS
 
 /** The copies and their versions, as one token. One copy keeps the plain
  *  per-file token; several bind every id and version, winner first. */
-async function recordSnapshot(token: string, known: Set<string>, signal?: AbortSignal): Promise<{ copies: RecordCopy[]; versions: string[]; token: string | null }> {
+async function recordSnapshot(token: string, known: Set<string>, signal?: AbortSignal, expectedId?: string): Promise<{ copies: RecordCopy[]; versions: string[]; token: string | null }> {
   const copies = await discoverRecord(token, known, signal);
+  // US-09 AC65: every transfer attempt includes the remembered copy, even when another wins.
+  if (expectedId && !copies.some(copy => copy.id === expectedId)) throw unusable(`${PROVIDER} record membership or contributing version changed`);
   const versions: string[] = [];
   for (const copy of copies) {
     const version = await driveFileVersion(token, copy.id, signal);
@@ -188,8 +190,8 @@ async function downloadCopy(token: string, id: string, signal?: AbortSignal): Pr
 
 /** Read every copy and merge them. A copy this app cannot read is left out
  *  of the merge and holds saves (`holdOf`), never the read itself. */
-export async function readDriveRecord(token: string, known: Set<string>, signal?: AbortSignal): Promise<ReadResult> {
-  const state = await recordSnapshot(token, known, signal);
+export async function readDriveRecord(token: string, known: Set<string>, signal?: AbortSignal, expectedId?: string): Promise<ReadResult> {
+  const state = await recordSnapshot(token, known, signal, expectedId);
   if (!state.token) return { body: null, version: null };
   if (state.copies.length === 1) {
     // A unique file keeps the adapter's raw-body/schema policy: an empty one
@@ -231,7 +233,7 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
 }
 
 /** Save to the winner, after checking every copy's version is still the one read. */
-export async function writeDriveRecord(token: string, body: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal): Promise<WriteResult & { fileId: string }> {
+export async function writeDriveRecord(token: string, body: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal, expectedId?: string): Promise<WriteResult & { fileId: string }> {
   const context = recordContext();
   // An unreadable copy holds saves, but never "Delete all my data": an erase
   // (an epoch past the readable copies') goes to the oldest READABLE copy, and
@@ -244,7 +246,7 @@ export async function writeDriveRecord(token: string, body: object, expected: st
     if (epoch <= hold.readable || hold.seen >= MAX_COUNTER) throw hold.error;
     if (epoch <= hold.seen) body = { ...body, meta: { ...(body as RoadmapFile).meta, eraseEpoch: hold.seen + 1 } };
   }
-  const state = await recordSnapshot(token, known, signal);
+  const state = await recordSnapshot(token, known, signal, expectedId);
   if (state.token !== (hold ? hold.of : expected)) throw new ConflictError(`${PROVIDER} record membership or contributing version changed`);
   const intended = ROADMAP_DOC.migrate(body, context);
   const json = JSON.stringify(body);
