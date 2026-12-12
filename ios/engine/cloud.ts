@@ -20,6 +20,7 @@ import { cloudFailure, eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter
 import { eraseChatText } from './app-doors';
 import { movedBloodTests, parseEdit, refused } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
+import { eraseResult, type CloudChatStep } from './erase-result';
 import { checkArgs } from './contract';
 
 declare const __native: CloudNatives;
@@ -259,12 +260,11 @@ function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
 export async function cloudErase(historyText: string | null, nowIso: string, keepChat?: (text: string) => string): Promise<string> {
   checkArgs('cloudErase', arguments);
   const at = open;
-  if (!at) return JSON.stringify({ success: false, error: ERASE_UNREACHABLE, chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null });
+  if (!at) return eraseResult({ success: false, reason: 'unreachable', error: ERASE_UNREACHABLE, chatErased: false }, null, null, null);
   const before = at.session.eraseIdentity;
   const writesOut = at.host.store.writesOut;
   let chatHistory: string | null = null;
-  let cloudChatErased = false;
-  let cloudChatProblem: 'unreachable' | 'unreadable' | null = null;
+  let cloudChat: CloudChatStep = null;
   const result = await at.session.deleteAllData({
     chat: async () => ({
       eraseAll: async () => {
@@ -274,11 +274,11 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
         // phone's chat erase, on this try or a retry (adversary R1).
         try {
           await (await ChatSession.open(at.host)).eraseAll();
-          cloudChatErased = true;
+          cloudChat = 'erased';
         } catch (error) {
           // Why, so the words fit (adversary M1): a file the app cannot read will
           // not mend on a retry; a provider that did not answer may.
-          cloudChatProblem = unreadable(error) ? 'unreadable' : 'unreachable';
+          cloudChat = unreadable(error) ? 'unread' : 'unreached';
         }
         chatHistory = await eraseChatText(historyText, nowIso, at.host.deviceId());
         const refused = chatHistory === null ? '' : keepChat?.(chatHistory);
@@ -294,7 +294,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
     at.unflushed += 1; // the background flush retries it
     at.held = { since: at.held?.since ?? at.host.clock.now(), writesOut: at.held?.writesOut ?? writesOut };
   }
-  return JSON.stringify({ ...result, cloudChatErased, cloudChatProblem, chatHistory, erased, view: erased ? JSON.parse(view(at)) : null });
+  return eraseResult(result, cloudChat, chatHistory, erased ? view(at) : null);
 }
 
 /** The erased record onto the phone, in place of the mirror the session removed

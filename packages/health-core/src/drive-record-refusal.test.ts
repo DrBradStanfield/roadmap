@@ -190,7 +190,7 @@ describe('US-10 AC12 (S62b): an erase that Drive refuses before its upload is pu
     const before = session.eraseIdentity;
     erasing = true;
     const result = await session.erase();
-    expect(result).toEqual({ success: false });
+    expect(result).toEqual({ success: false, reason: 'not-saved' });
     expect(session.eraseIdentity).toBe(before);
     expect(session.file.measurements.map((m) => m.id)).toEqual(['w1']);
   });

@@ -230,7 +230,12 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     // erased, nothing changed); it never rejects. A wrong-typed call: cloud-door-envelope.test.ts.
     const erase = await (app.cloudErase(null, NOW) as unknown as Promise<{ ok: boolean; value?: string }>);
     expect(erase).toEqual({ ok: true, value: expect.any(String) });
-    expect(JSON.parse(erase.value!)).toEqual({ success: false, error: expect.any(String), chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null });  }, 60_000);
+    const words = 'Your cloud storage could not be reached, so nothing was deleted. Try again once it answers.';
+    expect(JSON.parse(erase.value!)).toEqual({
+      success: false, error: words, chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null,
+      reason: 'unreachable', outcome: { record: 'failed', chat: null, cloudChat: null },
+    });
+  }, 60_000);
 });
 
 // US-25 AC51 (I-10 step 4): the upload's Promise doors and the settle doors answer the envelope. A

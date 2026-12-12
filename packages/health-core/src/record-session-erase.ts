@@ -37,7 +37,8 @@ function newerSchema(store: SyncStorage): SchemaTooNewError | null {
   return typeof version === 'number' && version > CURRENT_SCHEMA_VERSION ? new SchemaTooNewError(version, CURRENT_SCHEMA_VERSION) : null;
 }
 
-export interface EraseResult { success: boolean; error?: string; warning?: string }
+type EraseReason = 'unreachable' | 'not-saved' | 'failed';
+export interface EraseResult { success: boolean; error?: string; warning?: string; reason?: EraseReason }
 
 /** The steps "delete all my data" runs before the record's own erase. */
 export interface EraseSteps {
@@ -68,9 +69,12 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
   // lists the rows it removes from the record it reads (a reload would not help it); a tab off the record
   // this browser has chosen, read live here (US-11 AC6); and a second erase while one runs (US-16 AC2f).
   const host = s.host;
-  const refusal = s.cloudUnreachable ? ERASE_UNREACHABLE : host.ownsOffFileData?.() === false ? ERASE_STALE_TAB
-    : s.saveMode === 'erasing' ? ERASE_BUSY : null;
-  if (refusal) return { success: false, error: refusal };
+  function failure(reason: EraseReason, error?: string): EraseResult {
+    return { success: false, error, reason };
+  }
+  if (s.cloudUnreachable) return failure('unreachable', ERASE_UNREACHABLE);
+  if (host.ownsOffFileData?.() === false) return failure('failed', ERASE_STALE_TAB);
+  if (s.saveMode === 'erasing') return failure('failed', ERASE_BUSY);
   // The observed set begins with this copy's opt-in, before any await; every
   // copy read and every merge taken in joins it until the swap (US-11 AC15, I1).
   const seen = { optIn: s.current.reminderOptIn };
@@ -95,7 +99,8 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
     // A newer app's record is never written over, whatever else fails in it:
     // update first (US-11 AC9).
     const tooNew = readError && host.tier === 'device' ? newerSchema(host.sync) : null;
-    if (!stored && (host.tier === 'cloud' || tooNew)) return { success: false, error: tooNew ? tooNew.message : ERASE_UNREACHABLE };
+    if (!stored && host.tier === 'cloud') return failure('unreachable', ERASE_UNREACHABLE);
+    if (!stored && tooNew) return failure('failed', tooNew.message);
     // The device file, on a cloud, is where other tabs' failed saves wait. One that cannot be read,
     // or read into a record, lists nothing; a successful erase removes it below. Read before the
     // caller's step, which needs its opt-in too.
@@ -130,7 +135,7 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
     s.saveWarning = undefined;
     swapping?.(seen.optIn);
     // Any decision observed turns reminders off in the erased file (I2).
-    try { s.current = buildErasedFile({ stored, own: s.current, device, observed: seen.optIn, ctx: s.ctx() }); } catch (e) { return { success: false, error: (e as Error).message }; }
+    try { s.current = buildErasedFile({ stored, own: s.current, device, observed: seen.optIn, ctx: s.ctx() }); } catch (e) { return failure('failed', (e as Error).message); }
     s.clearedFor = s.eraseIdentity; // an erase made here owes no clear: its own follows the write, or the page's
     s.dispatch({ type: 'eraseSwapped' });
   } finally {
@@ -189,9 +194,9 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
     // an unreadable record's replace throws the adapter's own error.
     if (s.writtenNowhere && !mayHaveLanded(e)) {
       ({ file: s.current, clearedFor: s.clearedFor, saveWarning: s.saveWarning } = before);
-      return { success: false };
+      return failure('not-saved');
     }
-    return { success: false, error: message };
+    return failure('failed', message);
   }
 }
 
