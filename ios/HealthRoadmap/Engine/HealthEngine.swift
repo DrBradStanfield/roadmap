@@ -188,8 +188,7 @@ actor HealthEngine {
 
     /// The values a person entered that belong in Apple Health (US-25 AC14, device-export.ts).
     func healthWrites(recordJSON: String, now: Date, deviceId: String) throws -> [HealthWrite] {
-        let json = try doorHealthWritesJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
-        return try JSONDecoder().decode([HealthWrite].self, from: Data(json.utf8))
+        try doorHealthWritesJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
     /// Every value recorded for one metric, newest first, corrections included (US-25 AC9).

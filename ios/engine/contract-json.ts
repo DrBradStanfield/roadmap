@@ -3,8 +3,15 @@
 // since its bytes are the bridge id; bridge-optional.json is plain 2-space JSON.
 import * as z from '../../packages/health-core/src/zod';
 import { CONTRACT_ABOUT, DOORS, EVENTS, FAILURE, NATIVES, OPTIONAL_ABOUT, VALUES, type Arg, type Door } from './contract';
+import { readerAnswers } from './contract-reader-answers';
 
-const doors = Object.entries(DOORS) as [string, Door][];
+const answers: Partial<Record<string, z.ZodMiniType>> = readerAnswers;
+export const doors: [string, Door][] = Object.entries(DOORS).map(([name, door]) => {
+  const result = answers[name];
+  if (!result) return [name, door];
+  if ('result' in door || 'optionalDoor' in door) throw new Error(`${name}: expected an untyped required door`);
+  return [name, { ...door, result, unhashedResult: true }];
+});
 const names = (args: readonly Arg[]) => args.map(([name]) => name);
 const q = (value: unknown) => JSON.stringify(value);
 const list = (items: readonly string[]) => `[${items.map(q).join(', ')}]`;
@@ -103,9 +110,9 @@ export function groupedJson(file: Record<string, unknown>): string {
 }
 
 /** A wire type, neutral: what any platform's generator reads. */
-export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'map' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
+export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'map' | 'ref'; items?: WireType; ref?: string; enum?: string[]; nullable?: true }
 /** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
-export type WireField = WireType & { name: string; optional?: true; nullable?: true; const?: string | boolean };
+export type WireField = WireType & { name: string; optional?: true; const?: string | boolean };
 /** An `open` enum or union reads a value or case it does not list as unknown, so an engine may add one later. */
 export type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true }
   | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }>; open?: true };
@@ -129,6 +136,7 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
   const def = defOf(schema);
   const meta = metaOf(schema);
   switch (def.type) {
+    case 'nullable': return { ...wireType(def.innerType as z.ZodMiniType, named), nullable: true };
     case 'string': return { type: 'string' };
     case 'number': {
       // z.int() carries its format on its own def; a number checked with z.int() on that check's. Classic read the

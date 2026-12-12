@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { buildErasedFile } from '../../packages/health-core/src/erase';
+import { FakeDrive, phone, recordWith } from './cloud.test-helpers';
+import { readerAnswers } from './contract-reader-answers';
 import { DOORS } from './contract';
 import type { Named, WireType } from './contract-json';
 import { contractSchema } from './contract-swift';
@@ -91,7 +93,7 @@ it('US-25 AC64 captures the same answers for XCTest', () => {
 });
 
 /** Each declared field the answers send as a value, `Type.field` (a union's `Type.case.field`). */
-function sentFields(): Set<string> {
+async function sentFields(): Promise<Set<string>> {
   const schema = contractSchema();
   const types = schema.types as Record<string, Named>;
   const sent = new Set<string>();
@@ -115,15 +117,47 @@ function sentFields(): Set<string> {
   for (const row of rows) for (const door of ['screenJson', 'historyJson', 'chatEditsJson', 'remindersJson'] as const) {
     walk((schema.doors[door] as { result: WireType }).result, JSON.parse(row[door]));
   }
+  const check = (name: keyof typeof readerAnswers, json: string) => {
+    const value = JSON.parse(json);
+    const parsed = readerAnswers[name].parse(value);
+    walk((schema.doors[name] as { result: WireType }).result, parsed);
+    return parsed;
+  };
+  for (const file of Object.values(records)) check('healthWritesJson', answeredText('healthWritesJson', JSON.stringify(file), now, deviceId));
+  const index = readerAnswers.libraryIndexJson.parse(JSON.parse(answeredText('libraryIndexJson')));
+  walk((schema.doors.libraryIndexJson as { result: WireType }).result, index);
+  for (const { pages } of index.groups) for (const { id } of pages) {
+    expect(check('libraryPageJson', answeredText('libraryPageJson', id))).toMatchObject({ id });
+  }
+  expect(check('libraryPageJson', answeredText('libraryPageJson', 'missing'))).toBeNull();
+
+  // A second unreadable copy exercises the warning on an erase that lands (US-10 AC4a).
+  const drive = new FakeDrive();
+  drive.put(await recordWith(['2026-10-01'], 'web'));
+  const answer = drive.answer.bind(drive);
+  drive.answer = (url, headers, body, method) => {
+    const u = new URL(url);
+    if (u.searchParams.get('q')?.includes('chat-history.json')) return { status: 500, headers: {}, body: '' };
+    if (u.pathname.endsWith('/files/other')) {
+      return { status: 200, headers: {}, body: u.searchParams.has('alt') ? '{' : '{"version":"1"}' };
+    }
+    const response = answer(url, headers, body, method);
+    if (u.searchParams.get('q')?.includes('health-roadmap.json')) response.body = '{"files":[{"id":"file-1"},{"id":"other"}]}';
+    return response;
+  };
+  const { engine } = await phone(drive);
+  expect(check('cloudErase', await engine.cloudErase(null, now))).toMatchObject({ success: false });
+  check('cloudOpen', await engine.cloudOpen('google-drive', deviceId, false, false));
+  expect(check('cloudErase', await engine.cloudErase(null, now))).toMatchObject({ erased: true, warning: expect.any(String) });
   return sent;
 }
 
-it('the synthetic records send every declared field at least once', () => {
+it('the synthetic records send every declared field at least once', async () => {
   const types = contractSchema().types as Record<string, Named>;
   const declared = Object.entries(types).flatMap(([name, shape]) => shape.type === 'object' ? shape.fields.map((f) => `${name}.${f.name}`)
     : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields.map((f) => `${name}.${c.tag}.${f.name}`)) : []);
   const reached = new Set(Object.keys(JSON.parse(readFileSync(join(__dirname, '__fixtures__/required-answer-shapes.json'), 'utf8')).types));
-  const sent = sentFields();
+  const sent = await sentFields();
   expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path))).toEqual([]);
 });
 

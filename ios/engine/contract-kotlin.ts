@@ -144,7 +144,7 @@ export function engineDoorsKotlin(): string {
   const entries = Object.entries(schema.doors) as [string, DoorSchema][];
   const names = (args: WireField[] | undefined) => `listOf(${(args ?? []).map((a) => quote(a.name)).join(', ')})`;
   const rows = entries.map(([name, door], at) => `    ${constant(name)}(${quote(name)}, DoorKind.${door.kind.toUpperCase()}, ${!!door.optionalDoor}, `
-    + `${!!door.envelope}, ${!!door.bytes}, ${names(door.args)}, ${names(door.optionalArgs)}, ${door.result ? quote(kotlinType(door.result)) : 'null'})${at < entries.length - 1 ? ',' : ';'}`);
+    + `${!!door.envelope}, ${!!door.bytes}, ${names(door.args)}, ${names(door.optionalArgs)}, ${door.result ? quote(kotlinType(door.result) + (door.result.nullable ? '?' : '')) : 'null'})${at < entries.length - 1 ? ',' : ';'}`);
   if (new Set(entries.map(([name]) => constant(name))).size !== entries.length) throw new Error('two doors share a Kotlin constant');
   return [HEADER(contractHash()), `package ${PACKAGE}`, '',
     '/** How a door answers: SYNC at once, PROMISE a Promise, SETTLE a value read through settledJson. */',

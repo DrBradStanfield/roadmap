@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 577c102713e40b64
+// contractHash: f61a32c73d0a9bef
 
 import Foundation
 import JavaScriptCore
@@ -67,6 +67,11 @@ extension HealthEngine {
         try await callAsync("cloudErase", [historyText.map { $0 as Any } ?? NSNull(), nowIso, keepChat], read: read)
     }
 
+    /// Read the stamped reply from `cloudErase`.
+    static func readCloudErase(_ text: String) throws -> CloudEraseAnswer {
+        try JSONDecoder().decode(CloudEraseAnswer.self, from: Data(text.utf8))
+    }
+
     /// `cloudFlush`: answers a Promise.
     func doorCloudFlush() async throws -> String {
         try await callAsync("cloudFlush", [])
@@ -90,6 +95,11 @@ extension HealthEngine {
     /// `cloudOpen`, its settled value read by `read` on the engine's queue.
     func doorCloudOpen<T: Sendable>(provider: String, deviceId: String, firstConnect: Bool, mergePhone: Bool, read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("cloudOpen", [provider, deviceId, firstConnect, mergePhone], read: read)
+    }
+
+    /// Read the stamped reply from `cloudOpen`.
+    static func readCloudOpen(_ text: String) throws -> CloudRecordView {
+        try JSONDecoder().decode(CloudRecordView.self, from: Data(text.utf8))
     }
 
     /// `cloudRefresh`: answers a Promise.
@@ -123,8 +133,8 @@ extension HealthEngine {
     }
 
     /// `healthWritesJson`: answers at once.
-    func doorHealthWritesJson(recordJson: String, nowIso: String, deviceId: String) throws -> String {
-        try call("healthWritesJson", [recordJson, nowIso, deviceId])
+    func doorHealthWritesJson(recordJson: String, nowIso: String, deviceId: String) throws -> [HealthWrite] {
+        try JSONDecoder().decode([HealthWrite].self, from: Data(call("healthWritesJson", [recordJson, nowIso, deviceId]).utf8))
     }
 
     /// `historyJson`: answers at once.
@@ -160,13 +170,13 @@ extension HealthEngine {
     }
 
     /// `libraryIndexJson`: answers at once.
-    func doorLibraryIndexJson() throws -> String {
-        try call("libraryIndexJson", [])
+    func doorLibraryIndexJson() throws -> LibraryIndex {
+        try JSONDecoder().decode(LibraryIndex.self, from: Data(call("libraryIndexJson", []).utf8))
     }
 
     /// `libraryPageJson`: answers at once.
-    func doorLibraryPageJson(id: String) throws -> String {
-        try call("libraryPageJson", [id])
+    func doorLibraryPageJson(id: String) throws -> LibraryPage? {
+        try JSONDecoder().decode(LibraryPage?.self, from: Data(call("libraryPageJson", [id]).utf8))
     }
 
     /// `aboutPageFor`: answers at once.
