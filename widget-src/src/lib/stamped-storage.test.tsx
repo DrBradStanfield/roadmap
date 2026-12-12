@@ -50,3 +50,21 @@ describe('US-11 AC17: an Lp(a) kept answer counts in both shapes', () => {
     expect(lpaRowsToCheck([lpa('r1'), lpa('r2')], 'conventional').map((c) => c.row.id)).toEqual(['r2']);
   });
 });
+
+describe('US-11 AC17: keeping an Lp(a) answer keeps the stamps already stored', () => {
+  it('a stamped answer another tab stored stays stamped, and the new id is added', async () => {
+    const theirs = { id: 'r0', erase: ERASE, record: 'memory|id-at-load' };
+    localStorage.setItem(LPA_CHECK_KEPT_KEY, JSON.stringify([theirs]));
+    vi.resetModules();
+    (await import('./storage')).noteDevicePage(); // this page is on the chosen record
+    const { keepLpaAsIs } = await import('./lpa-unit');
+    keepLpaAsIs('r1');
+    expect(JSON.parse(localStorage.getItem(LPA_CHECK_KEPT_KEY)!)).toEqual([theirs, 'r1']);
+  });
+
+  it('a draft or an original with more keys beside erase and value still reads', async () => {
+    localStorage.setItem(`${DOC_KEY_PREFIX}doc`, JSON.stringify({ erase: ERASE, record: 'memory|id-at-load', value: `data:application/pdf;base64,${btoa('synthetic')}` }));
+    const blob = await new LocalStorageAdapter().readDocument('doc');
+    expect(await blob.text()).toBe('synthetic');
+  });
+});

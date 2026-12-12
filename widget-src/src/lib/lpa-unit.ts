@@ -88,10 +88,11 @@ const keptHere = new Set<string>();
 
 // Read on every page, ungated: kept ids are random row ids, so another record's ids never match this
 // page's rows, and gating the read would only make a page off the chosen record ask again.
-const keptIds = (): unknown[] => {
+const stored = (): unknown[] => {
   const kept = getJson<unknown>(LPA_CHECK_KEPT_KEY);
-  return [...(Array.isArray(kept) ? kept.map(answerId) : []), ...keptHere];
+  return Array.isArray(kept) ? kept : [];
 };
+const keptIds = (): unknown[] => [...stored().map(answerId), ...keptHere];
 
 /** The row asked about, and the number the user would have typed into the
  *  mg/L field: the stored value over 0.24, to 2 places, float noise gone
@@ -121,8 +122,9 @@ export function keepLpaAsIs(id: string): void {
   // written only by a page on the chosen record (US-11 AC6): any other keeps
   // them on this page only, as when the browser refuses the store, so the
   // answer still frees Move (AC2e).
-  if (pageOnChosenRecord()) setJson(LPA_CHECK_KEPT_KEY, [...keptIds(), id]);
-  if (!getJson<unknown[]>(LPA_CHECK_KEPT_KEY)?.includes(id)) keptHere.add(id);
+  // The stored items are written back as they are, so a stamp another tab wrote is kept (US-11 AC17).
+  if (pageOnChosenRecord()) setJson(LPA_CHECK_KEPT_KEY, [...stored(), ...keptHere, id]);
+  if (!stored().map(answerId).includes(id)) keptHere.add(id);
   for (const onChange of listeners) onChange();
 }
 
