@@ -126,6 +126,11 @@ export function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent | null {
   }
   if (event.contexts) {
     event.contexts = scrubSensitiveData(event.contexts) as Record<string, Record<string, unknown>>;
+    // The trace's URL attributes get the request URL rule (US-09 AC75).
+    const traceData = event.contexts.trace?.data as Record<string, unknown> | undefined;
+    for (const key of ['http.url', 'url', 'url.full', 'http.target']) {
+      if (typeof traceData?.[key] === 'string') traceData[key] = scrubUrl(traceData[key] as string);
+    }
   }
   // Drop unhandled rejections of non-Error objects — always third-party noise.
   // allowUrls can't filter these because plain-object rejections have no stack trace.

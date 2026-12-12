@@ -168,7 +168,11 @@ export function scrubServerEvent(event: Loose): Loose {
       .map((b: Loose) =>
         (b.category === "fetch" || b.category === "xhr" || b.category === "http") && b.data
           ? { ...b, data: scrubBreadcrumbData(b.data) }
-          : b,
+          : b.category === "navigation" && b.data
+            // `from` and `to` get the request URL rule, as in the browser (US-09 AC75).
+            ? { ...b, data: Object.fromEntries(Object.entries<unknown>(b.data).map(([k, v]) =>
+              [k, /^(from|to)$/.test(k) && typeof v === "string" ? scrubUrl(v) : v])) }
+            : b,
       );
   }
   // Free text is the gap the key scrub cannot see: a value in an exception

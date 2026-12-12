@@ -1307,7 +1307,7 @@ function scrubServerEvent(event) {
   }
   if (event.breadcrumbs) {
     event.breadcrumbs = event.breadcrumbs.filter((b) => b.category !== "console").map(
-      (b) => (b.category === "fetch" || b.category === "xhr" || b.category === "http") && b.data ? { ...b, data: scrubBreadcrumbData(b.data) } : b
+      (b) => (b.category === "fetch" || b.category === "xhr" || b.category === "http") && b.data ? { ...b, data: scrubBreadcrumbData(b.data) } : b.category === "navigation" && b.data ? { ...b, data: Object.fromEntries(Object.entries(b.data).map(([k, v]) => [k, /^(from|to)$/.test(k) && typeof v === "string" ? scrubUrl(v) : v])) } : b
     );
   }
   scrubEventText(event);
