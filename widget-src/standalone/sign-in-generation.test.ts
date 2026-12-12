@@ -361,6 +361,7 @@ describe('US-09 AC45: once a log-off has begun on this page', () => {
   });
 });
 
+const FULL_LINE = "This browser's storage is full, so your sign-in could not be kept.";
 describe('US-09 AC45: a form connect is remembered only when it saved its own sign-in', () => {
   async function connectGitHub(token: string) {
     vi.resetModules();
@@ -417,7 +418,7 @@ describe('US-09 AC45: a form connect is remembered only when it saved its own si
     localStorage.setItem(GITHUB_CONFIG, JSON.stringify({ token: 'test-token-other', owner: 'someone', repo: 'health' }));
     await seedGuest();
     dropped.add(GITHUB_CONFIG);
-    await connectGitHub('test-token-this');
+    await expect(connectGitHub('test-token-this')).rejects.toThrow(FULL_LINE); // US-09 AC77
     expect(localStorage.getItem(BACKEND_KEY)).toBeNull();
     expect(githubPuts).toEqual([]);
   });
@@ -425,7 +426,7 @@ describe('US-09 AC45: a form connect is remembered only when it saved its own si
   it('this page\'s own save is dropped, with no other sign-in: nothing is remembered or written to GitHub', async () => {
     await seedGuest();
     dropped.add(GITHUB_CONFIG);
-    await connectGitHub('test-token-this');
+    await expect(connectGitHub('test-token-this')).rejects.toThrow(FULL_LINE); // US-09 AC77
     expect(localStorage.getItem(BACKEND_KEY)).toBeNull();
     expect(githubPuts).toEqual([]);
   });
@@ -458,7 +459,8 @@ describe('US-09 AC45: a form connect is remembered only when it saved its own si
   ] as const)('%s: another account\'s sign-in is saved and this page\'s own save is dropped: nothing is remembered or written to the cloud', async (_name, key, run) => {
     for (const [saved, value] of Object.entries(otherAccount())) localStorage.setItem(saved, JSON.stringify(value));
     await seedGuest();
-    await run(key);
+    const ran = run(key);
+    await (run === connectWebDav ? expect(ran).rejects.toThrow(FULL_LINE) : ran); // a full form connect says so (US-09 AC77)
     expect(localStorage.getItem(BACKEND_KEY)).toBe(run === reconnectDrive ? 'google-drive' : null); // a reconnect keeps its home as it was
     expect(cloudWrites()).toEqual([]);
   });

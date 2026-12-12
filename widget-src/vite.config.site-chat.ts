@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { ASSETS_DIR, release, sharedResolve } from './vite.shared';
+import { ASSETS_DIR, release } from './vite.shared';
 
 // The storefront chat bundle (US-15 AC97, AC98) for the site-wide chat bubble
 // (chat-embed.liquid; not on the roadmap page, where HealthTool handles chat) and
@@ -26,7 +26,6 @@ export default defineConfig({
     // chat_panel_shown need it too (US-15 AC2a, AC77). Pinned by widget-src/vite-configs.test.ts.
     'import.meta.env.VITE_SHOPIFY_SURFACE': JSON.stringify('true'),
   },
-  resolve: sharedResolve,
   build: {
     outDir: ASSETS_DIR,
     emptyOutDir: false, // the assets dir holds every bundle

@@ -5,6 +5,7 @@ import { applyEdit, myData, newRecord } from './my-data';
 import { metricHistory } from './my-data-forms';
 import { createMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { PRESSURE_NEEDS_BOTH } from '../../packages/health-core/src/pressure-halves';
+import { expectLinearGrowth } from '../../packages/health-core/src/linear-growth.test-helpers';
 
 const NOW = '2026-10-21T08:00:00.000Z';
 const LATER = '2026-10-21T09:00:00.000Z';
@@ -309,14 +310,10 @@ describe('height in feet and inches (US-25 AC17)', () => {
 describe('blood pressure history at scale', () => {
   // Ten years of daily readings took 17 s on an iPhone 15 Pro Max when each day
   // re-scanned the record; it now takes one pass. Node's JIT ran the old code in 0.9 s.
-  // The test times growth, not speed (an absolute budget fails on a loaded
-  // machine, docs/gotchas.md): 4x the days must take under 10x the time (one
-  // pass about 4x, a re-scan per day about 16x), each size the fastest of three runs.
-  it('ten years of daily pairs build in one pass', () => {
-    const SIZES = [912, 3650, 14_600]; // days: two and a half, ten and forty years
-    const GROWTH_LIMIT = 10; // per 4x step: one pass ~4, a re-scan per day ~16
-    const FLOOR_MS = 1; // below this a timer reading is noise, not a cost
-    const HANG_MS = 10_000; // last-resort backstop, whatever the machine
+  // The test times growth, not speed: 16x the days (two and a half years to
+  // forty) must take under 64x the time, one pass about 16x, a re-scan per day
+  // about 256x (linear-growth.test-helpers.ts).
+  it('ten years of daily pairs build in one pass', async () => {
     const daily = (days: number) => {
       const file = nz();
       for (let back = 1; back <= days; back++) {
@@ -328,22 +325,7 @@ describe('blood pressure history at scale', () => {
       }
       return file;
     };
-    const fastest = (file: RoadmapFile) => {
-      let best = Infinity;
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        const start = performance.now();
-        metricHistory(file, 'blood_pressure', LATER);
-        best = Math.min(best, performance.now() - start);
-      }
-      return best;
-    };
-    let previous = fastest(daily(SIZES[0]));
-    for (const [step, days] of SIZES.slice(1).entries()) {
-      const took = fastest(daily(days));
-      expect(took, `${days} days`).toBeLessThan(HANG_MS);
-      expect(took / Math.max(previous, FLOOR_MS), `growth from ${SIZES[step]} to ${days} days`).toBeLessThan(GROWTH_LIMIT);
-      previous = took;
-    }
+    await expectLinearGrowth('days', 912, daily, (file) => metricHistory(file, 'blood_pressure', LATER));
     const rows = metricHistory(daily(3650), 'blood_pressure', LATER).rows;
     expect(rows).toHaveLength(3650);
     expect(rows[0]).toMatchObject({ value: '120/80', status: 'active' });

@@ -2,6 +2,7 @@
 // both clients' rules; every other difference follows the rule set it is given.
 import { describe, expect, it } from 'vitest';
 import { documentBlocks, IPHONE_BLOCK_RULES, WEB_BLOCK_RULES, type BlockRules, type DocumentBlock } from './document-blocks';
+import { expectLinearGrowth } from './linear-growth.test-helpers';
 
 const BOTH: [string, BlockRules][] = [['iphone', IPHONE_BLOCK_RULES], ['web', WEB_BLOCK_RULES]];
 
@@ -138,17 +139,17 @@ describe.each(BOTH)('US-14 AC17: the one-pass readers match the old patterns, un
 });
 
 // Review of PR 2509: the engine splits every document on every screen read, so a long run of spaces
-// must not make a pattern backtrack over it. Each shape once under each rule set, well inside a bound.
+// must not make a pattern backtrack over it. Each shape under each rule set, timed as growth from
+// 6,250 to 100,000 spaces (linear-growth.test-helpers.ts), not against a clock.
 describe.each(BOTH)('US-14 AC17: a 100,000-space line splits in linear time, under the %s rules', (_, rules) => {
-  const run = ' '.repeat(100_000);
+  const gap = (n: number) => ' '.repeat(n);
   it.each([
-    ['a heading', `#${run}x`], ['a heading of spaces only', `#${run}`], ['a heading with a stray return', `#${run}x\r`],
-    ['a bullet', `-${run}x`], ['a bullet of spaces only', `-${run}`], ['a numbered line', `1.${run}x`],
-    ['a numbered line of spaces only', `1.${run}`], ['text between runs', `${run}x${run}y${run}`],
-    ['a table row', `|${run}a${run}|${run}b|`],
-  ])('%s', (_name, line) => {
-    const start = performance.now();
-    documentBlocks(line, null, rules);
-    expect(performance.now() - start).toBeLessThan(200);
+    ['a heading', (n: number) => `#${gap(n)}x`], ['a heading of spaces only', (n: number) => `#${gap(n)}`],
+    ['a heading with a stray return', (n: number) => `#${gap(n)}x\r`], ['a bullet', (n: number) => `-${gap(n)}x`],
+    ['a bullet of spaces only', (n: number) => `-${gap(n)}`], ['a numbered line', (n: number) => `1.${gap(n)}x`],
+    ['a numbered line of spaces only', (n: number) => `1.${gap(n)}`], ['text between runs', (n: number) => `${gap(n)}x${gap(n)}y${gap(n)}`],
+    ['a table row', (n: number) => `|${gap(n)}a${gap(n)}|${gap(n)}b|`],
+  ])('%s', async (name, line) => {
+    await expectLinearGrowth(name, 6_250, line, (text) => documentBlocks(text, null, rules));
   });
 });

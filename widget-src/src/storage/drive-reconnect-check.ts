@@ -6,6 +6,7 @@
  * file shared with the account that signed in counts as found.
  */
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
+import type { DriveReconnectOutcome } from '@roadmap/health-core/product-events';
 import { driveFileVersion } from '@roadmap/health-core/drive-rest';
 import { BACKEND_KEY, getSignIn, logOffId, safeGetItem } from '../lib/storage';
 import { CONFIG_KEY, TOKENS_KEY, type Stored } from './drive-config';
@@ -30,6 +31,6 @@ export function deviceCopyReadable(): boolean {
   }
 }
 
-/** True only on Drive's definite not-found; found, and any failed lookup, is false. */
-export const driveRecordMissing = (accessToken: string, fileId: string): Promise<boolean> =>
-  driveFileVersion(accessToken, fileId).then((version) => version === null, () => false);
+export function checkDriveRecord(accessToken: string, fileId: string): Promise<Extract<DriveReconnectOutcome, 'ok' | 'missing' | 'failed'>> {
+  return driveFileVersion(accessToken, fileId).then(version => version === null ? 'missing' : 'ok', () => 'failed');
+}

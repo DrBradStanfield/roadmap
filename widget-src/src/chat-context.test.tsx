@@ -35,7 +35,7 @@ vi.mock('./components/ChatEmbed', () => ({
   ChatEmbed: (props: Record<string, unknown>) => { captured.embed = props; return null; },
 }));
 vi.mock('./components/ChatSection', () => ({
-  ChatSection: (props: Record<string, unknown>) => { captured.section = props; return null; },
+  ChatWindow: (props: Record<string, unknown>) => { captured.section = props; return null; },
 }));
 
 const row = (metricType: string, value: number): ApiMeasurement => ({

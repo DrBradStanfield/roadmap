@@ -8,11 +8,11 @@ import { dropboxConfig } from './dropbox-config';
 import { googleDriveConfig } from './google-config';
 import {
   connectRefusal,
+  keepSignIn,
   liftLocalInto,
-  rememberBackend,
-  rememberedBackend,
   reportConnectFailure,
   resolveRemembered,
+  SIGN_IN_STORAGE_FULL,
   type ResolvedBackend,
 } from './connect';
 import { trackProductEvent } from '../src/lib/server-api';
@@ -23,9 +23,6 @@ import { SIGN_IN_KEYS } from './providers';
 /** A sign-in that began before a log-off on this device opens as a guest (US-09 AC45), and says so
  *  (lead C29; words Brad 2026-11-26). Not a defect, so not reported. */
 export const SIGN_IN_UNFINISHED = 'Sign-in did not finish because this browser was logged off. Please try again.';
-/** A sign-in this browser's full store could not keep opens as a guest and says so (US-09 AC71, lead C34;
- *  words Brad 2026-12-02). Not a defect, so not reported. */
-export const SIGN_IN_STORAGE_FULL = "This browser's storage is full, so your sign-in could not be kept.";
 /** The line for a sign-in that ended with nothing saved; undefined for any other failure. */
 const signInEndedLine = (error: unknown): string | undefined =>
   error instanceof SignInUnfinishedError ? SIGN_IN_UNFINISHED : error instanceof SignInStorageFullError ? SIGN_IN_STORAGE_FULL : undefined;
@@ -53,18 +50,14 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
   // full store says so (AC72), unless this provider was already the choice
   // (a Reconnect, AC48): then the remembered choice opens the fresh sign-in.
   if (resumed) {
-    const chosen = rememberedBackend();
-    const kept = rememberBackend('dropbox', resumed.gen);
+    const kept = await keepSignIn(resumed, 'dropbox', resumed.gen);
     if (kept === 'saved') {
       markSyncPending();
       await liftLocalInto(resumed, 'dropbox');
       trackProductEvent('cloud_connect_success', { provider: 'dropbox' });
       return { resolved: { adapter: resumed, backend: 'dropbox' } };
     }
-    if (chosen !== 'dropbox') {
-      await resumed.disconnect();
-      if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
-    }
+    if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
   }
 
   // Returning from a Google Drive OAuth redirect? (Each completeRedirect only
@@ -76,18 +69,14 @@ export async function resolveBackend(): Promise<{ resolved: ResolvedBackend; ref
     refused = connectRefusal(error) ?? signInEndedLine(error) ?? reportConnectFailure(error, 'google-drive');
   }
   if (gdResumed) {
-    const chosen = rememberedBackend();
-    const kept = rememberBackend('google-drive', gdResumed.gen);
+    const kept = await keepSignIn(gdResumed, 'google-drive', gdResumed.gen);
     if (kept === 'saved') {
       markSyncPending();
       await liftLocalInto(gdResumed, 'google-drive');
       trackProductEvent('cloud_connect_success', { provider: 'google-drive' });
       return { resolved: { adapter: gdResumed, backend: 'google-drive' } };
     }
-    if (chosen !== 'google-drive') {
-      await gdResumed.disconnect();
-      if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
-    }
+    if (kept === 'storage-full') refused = SIGN_IN_STORAGE_FULL;
   }
 
   return { resolved: await resolveRemembered(), refused };

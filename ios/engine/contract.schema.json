@@ -49,7 +49,8 @@
     "uploadSavePlanJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"stateJson","type":"string"},{"name":"recordJson","type":"string"},{"name":"nowIso","type":"string"},{"name":"cloudConnected","type":"bool"},{"name":"deviceId","type":"string"}],"result":{"type":"ref","ref":"UploadSavePlan"}},
     "uploadUsageJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"stateJson","type":"string"}],"result":{"type":"ref","ref":"UploadUsage"}},
     "uploadSaveJson": {"kind":"promise","envelope":true,"optionalDoor":true,"args":[{"name":"stateJson","type":"string"},{"name":"recordJson","type":"string"},{"name":"erase","type":"string"},{"name":"nowIso","type":"string"},{"name":"deviceId","type":"string"},{"name":"originalsJson","type":"string"},{"name":"readOriginal","type":"callback"}],"result":{"type":"ref","ref":"UploadSaveResult"}},
-    "phoneUnitSystem": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"locale","type":"string"},{"name":"timeZone","type":"string"},{"name":"measurement","type":"string"},{"name":"regionMeasurement","type":"string"}]}
+    "phoneUnitSystem": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"locale","type":"string"},{"name":"timeZone","type":"string"},{"name":"measurement","type":"string"},{"name":"regionMeasurement","type":"string"}]},
+    "phoneEdit": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"recordJson","type":"string"},{"name":"editJson","type":"string"},{"name":"shownEpoch","type":"int"},{"name":"shownUnits","type":"string"},{"name":"shownLpaUnit","type":"string"},{"name":"nowIso","type":"string"},{"name":"deviceId","type":"string"},{"name":"unitsJson","type":"string"}],"result":{"type":"ref","ref":"EditOutcome"}}
   },
   "types": {
     "AlcoholWords": {"type":"object","fields":[{"name":"title","type":"string"},{"name":"message","type":"string"},{"name":"stillDrinks","type":"string"}]},

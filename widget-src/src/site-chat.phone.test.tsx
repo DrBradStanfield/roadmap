@@ -12,7 +12,7 @@ import { act } from 'react';
 import { CHAT_STYLES_TEXT } from './testing/styles-text';
 
 vi.mock('./lib/sentry', () => ({ initSentry: vi.fn() }));
-vi.mock('./components/ChatSection', () => ({ ChatSection: () => null }));
+vi.mock('./components/ChatSection', () => ({ ChatWindow: () => null }));
 
 const css = CHAT_STYLES_TEXT;
 
