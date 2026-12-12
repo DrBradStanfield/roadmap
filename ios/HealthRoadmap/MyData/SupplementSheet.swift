@@ -163,9 +163,40 @@ struct AddSupplementSheet: View {
 
     private var typed: String { Self.typedName(search) }
 
-    /// The name a typed search adds: trimmed, then its first 100 characters.
+    /// The name a typed search adds, health-core's typedSupplementName (US-06 AC31): trimmed, cut to its first 100
+    /// Unicode scalars (never between a letter and its combining marks: the cut backs off to before the letter), then
+    /// trimmed again. An emoji counts once and is never cut in half.
     nonisolated static func typedName(_ search: String) -> String {
-        String(search.trimmingCharacters(in: .whitespaces).prefix(100))
+        let scalars = Array(search.trimmingCharacters(in: jsTrimmed).unicodeScalars)
+        var end = min(scalars.count, 100)
+        if end < scalars.count, isMark(scalars[end]) {
+            while end > 0, isMark(scalars[end - 1]) { end -= 1 }
+            end = max(0, end - 1)
+        }
+        var cut = String.UnicodeScalarView()
+        cut.append(contentsOf: scalars[..<end])
+        return String(cut).trimmingCharacters(in: jsTrimmed)
+    }
+
+    /// What JavaScript's trim() removes: its white space and line terminators (ECMAScript), listed so the two clients
+    /// trim the same characters. Foundation's whitespacesAndNewlines differs (it takes U+0085 and leaves U+FEFF).
+    nonisolated private static let jsTrimmed = CharacterSet(charactersIn:
+        "\u{9}\u{A}\u{B}\u{C}\u{D}\u{20}\u{A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}"
+        + "\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}")
+
+    /// A combining mark (Unicode category M), as health-core's supplementNameCut reads \p{M}.
+    nonisolated private static func isMark(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .nonspacingMark, .spacingMark, .enclosingMark: true
+        default: false
+        }
+    }
+
+    /// What two supplement names are compared by, health-core's supplementNameKey (US-06 AC31): NFD, lower case, upper
+    /// case, NFD again. An accent typed either way is the same, case is ignored, "ß", "ẞ" and "ss" match; accents are
+    /// kept. Stated here, not left to Foundation's caseInsensitiveCompare, so both clients fold the same letters.
+    nonisolated static func nameKey(_ name: String) -> String {
+        name.decomposedStringWithCanonicalMapping.lowercased().uppercased().decomposedStringWithCanonicalMapping
     }
 
     private var matches: [SupplementsView.Choice] {
@@ -175,9 +206,11 @@ struct AddSupplementSheet: View {
     private var canAddTyped: Bool { Self.canAdd(typed, choices: choices, taken: taken) }
 
     /// The web's rule: a typed name can be added unless it is a choice on the list or a supplement
-    /// already taken (`taken`, the engine's takenNames, US-06 AC29), whose add would change nothing.
+    /// already taken (`taken`, the engine's takenNames, US-06 AC29), whose add would change nothing,
+    /// compared by `nameKey` (AC31).
     nonisolated static func canAdd(_ typed: String, choices: [SupplementsView.Choice], taken: [String]) -> Bool {
-        !typed.isEmpty && !(choices.map(\.name) + taken).contains { $0.caseInsensitiveCompare(typed) == .orderedSame }
+        let key = nameKey(typed)
+        return !typed.isEmpty && !(choices.map(\.name) + taken).contains { nameKey($0) == key }
     }
 
     private func submit(_ edit: FormEdit) {

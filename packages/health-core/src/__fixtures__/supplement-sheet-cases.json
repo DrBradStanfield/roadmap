@@ -276,7 +276,7 @@
       "canAdd": true
     },
     {
-      "name": "difference 1 (sharp s): the web adds STRASSE beside a taken Strasse spelled with sharp s, the iPhone does not",
+      "name": "a name taken with sharp s is not added again as SS",
       "search": "STRASSE TONIC",
       "choices": [
         "Fish oil",
@@ -287,14 +287,24 @@
         "Stra\u00dfe Tonic"
       ],
       "typed": "STRASSE TONIC",
-      "canAdd": true,
-      "phone": {
-        "typed": "STRASSE TONIC",
-        "canAdd": false
-      }
+      "canAdd": false
     },
     {
-      "name": "difference 2 (an accent typed as two characters): the web adds it beside the listed one, the iPhone does not",
+      "name": "a capital sharp s matches ss",
+      "search": "STRA\u1e9eE TONIC",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Strasse Tonic"
+      ],
+      "typed": "STRA\u1e9eE TONIC",
+      "canAdd": false
+    },
+    {
+      "name": "an accent typed as two characters matches the listed one typed as one",
       "search": "Cafe\u0301ine",
       "choices": [
         "Fish oil",
@@ -303,14 +313,190 @@
       ],
       "taken": [],
       "typed": "Cafe\u0301ine",
-      "canAdd": true,
-      "phone": {
-        "typed": "Cafe\u0301ine",
-        "canAdd": false
-      }
+      "canAdd": false
     },
     {
-      "name": "difference 4 (a space at the cap): the web trims the name cut at 100, the iPhone keeps the space",
+      "name": "an accent typed as one character matches a taken one typed as two",
+      "search": "CR\u00c8ME",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Cre\u0300me"
+      ],
+      "typed": "CR\u00c8ME",
+      "canAdd": false
+    },
+    {
+      "name": "a ligature fi matches the listed name spelled with f and i",
+      "search": "\ufb01sh oil",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "\ufb01sh oil",
+      "canAdd": false
+    },
+    {
+      "name": "the Kelvin sign matches the letter K",
+      "search": "\u212aelp",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Kelp"
+      ],
+      "typed": "\u212aelp",
+      "canAdd": false
+    },
+    {
+      "name": "the micro sign matches the Greek letter mu",
+      "search": "\u00b5-Biotic",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "\u03bc-Biotic"
+      ],
+      "typed": "\u00b5-Biotic",
+      "canAdd": false
+    },
+    {
+      "name": "accents are kept: a name without the accent can be added",
+      "search": "Cafeine",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Cafeine",
+      "canAdd": true
+    },
+    {
+      "name": "two emoji at the cap: 100 code points are kept whole",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
+      "canAdd": true
+    },
+    {
+      "name": "an emoji past the cap is left out, never cut in half",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d",
+      "canAdd": true
+    },
+    {
+      "name": "a letter and its combining accent across the cap are left out together",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae\u0301x",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "canAdd": true
+    },
+    {
+      "name": "a composed accented letter at the cap is kept",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u00e9x",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u00e9",
+      "canAdd": true
+    },
+    {
+      "name": "a line break after the name is trimmed",
+      "search": "Taurine\n",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Taurine"
+      ],
+      "typed": "Taurine",
+      "canAdd": false
+    },
+    {
+      "name": "a byte order mark before the name is trimmed",
+      "search": "\ufeffTaurine",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Taurine"
+      ],
+      "typed": "Taurine",
+      "canAdd": false
+    },
+    {
+      "name": "a line break alone adds nothing",
+      "search": "\n",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "",
+      "canAdd": false
+    },
+    {
+      "name": "a next-line character (U+0085) is not trimmed, as JavaScript trim() keeps it",
+      "search": "Taurine\u0085",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Taurine"
+      ],
+      "typed": "Taurine\u0085",
+      "canAdd": true
+    },
+    {
+      "name": "an emoji joined from several code points is cut by code point at the cap",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc68\u200d\ud83d\udc69",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc68",
+      "canAdd": true
+    },
+    {
+      "name": "a space at the cap is trimmed after the cut",
       "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
       "choices": [
         "Fish oil",
@@ -319,14 +505,10 @@
       ],
       "taken": [],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "canAdd": true,
-      "phone": {
-        "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ",
-        "canAdd": true
-      }
+      "canAdd": true
     },
     {
-      "name": "difference 5 (a space at the cap, the name taken): the web finds it taken, the iPhone offers Add",
+      "name": "a space at the cap, the name trimmed after the cut taken: no Add",
       "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
       "choices": [
         "Fish oil",
@@ -337,27 +519,7 @@
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       ],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "canAdd": false,
-      "phone": {
-        "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ",
-        "canAdd": true
-      }
-    },
-    {
-      "name": "difference 3 (emoji at the cap): the web keeps 100 code units, the iPhone 100 characters",
-      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
-      "choices": [
-        "Fish oil",
-        "Magnesium",
-        "Caf\u00e9ine"
-      ],
-      "taken": [],
-      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d",
-      "canAdd": true,
-      "phone": {
-        "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
-        "canAdd": true
-      }
+      "canAdd": false
     }
   ]
 }

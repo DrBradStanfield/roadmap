@@ -25,7 +25,7 @@ import { recordTiles } from './record-tiles';
 import { aboutPage, libraryIndex, libraryPageOf } from './library';
 import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices } from './unit-choices';
-import { phoneReminders, readFirstSeen } from './reminders';
+import { phoneReminders } from './reminders';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
 import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
@@ -135,12 +135,9 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
   let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms: number } | { error: string; planError: boolean };
-  // The plan My health's row lines read (their age, weight and height), so the record is planned once a call.
-  let planned: RecordPlan | null = null;
   try {
     const start = Date.now();
     const plan = recordPlanOf(recordJson, nowIso, deviceId, unitsJson);
-    planned = plan;
     let tiles: StatTile[] = [];
     try {
       tiles = recordTiles(plan, choices);
@@ -158,7 +155,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
   // And each screening's tests, newest first (screening-tests.ts).
-  const data = { ...myData(file, nowIso, choices, planned), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
+  const data = { ...myData(file, nowIso, choices), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);
@@ -435,12 +432,11 @@ export function aboutPageFor(metricKey: string): string {
 
 // Chat (US-52): app-doors.ts.
 export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson, chatDeleteJson, settledJson } from './app-doors';
-/** The phone's reminders (reminders.ts): health-core's schedule plus the notification days, as JSON.
- *  `firstSeenJson` (US-17 AC15): the follow-up first-seen days the app keeps; anything that is not
- *  an object of calendar days counts as none kept. An app before it sends none, and is answered as before. */
+/** The phone's reminders (reminders.ts): health-core's record schedule plus the notification days, as JSON.
+ *  `firstSeenJson` (US-17 AC15): the follow-up first-seen days the app keeps, unread: the record keeps no follow-up
+ *  reminder (US-77 AC17), so the answer's firstSeen is empty and the app's entries clear. An app before it sends none. */
 export function remindersJson(recordJson: string, nowIso: string, deviceId: string, firstSeenJson?: string): string {
   checkArgs('remindersJson', arguments);
-  return JSON.stringify(phoneReminders(readView(recordJson, nowIso, deviceId), new Date(nowIso), undefined,
-    firstSeenJson === undefined ? undefined : readFirstSeen(firstSeenJson)));
+  return JSON.stringify(phoneReminders(readView(recordJson, nowIso, deviceId), new Date(nowIso), undefined, firstSeenJson !== undefined));
 }
 

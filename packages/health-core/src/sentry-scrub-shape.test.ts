@@ -29,7 +29,8 @@ describe('US-09 AC7, A2-6/A3-1: the server scrub source keeps its shape', () => 
     expect(Object.keys(browser).sort()).toEqual([
       'EMAIL_SOURCE', 'SCRUB_METRIC_WORDS', 'SCRUB_UNITS', 'SCRUB_UNIT_PATTERN', 'SENSITIVE_EXACT_KEYS',
       // firstScrubbedValue: the feedback guard reads the scrub through it (US-32 AC9b).
-      'dropLongStrings', 'firstScrubbedValue', 'scrubBreadcrumbData', 'scrubEventText', 'scrubSensitiveData', 'scrubStrings', 'scrubText', 'scrubUrl',
+      // finalPasses: the server's last scrub adds the same passes (US-09 AC7m).
+      'dropLongStrings', 'finalPasses', 'firstScrubbedValue', 'scrubBreadcrumbData', 'scrubEventText', 'scrubSensitiveData', 'scrubStrings', 'scrubText', 'scrubUrl',
     ]);
   });
 

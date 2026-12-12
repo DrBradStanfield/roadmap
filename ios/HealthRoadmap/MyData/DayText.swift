@@ -87,8 +87,11 @@ enum DayText {
     /// furthest ahead (UTC+14) counts them, like the engine's own rule (merge.ts latestDayOnEarth).
     /// So the menu and the clamp never lower a month the engine accepts.
     static func latestBirthMonth(year: Int, now: Date) -> Int {
-        year == furthestAhead.component(.year, from: now) ? furthestAhead.component(.month, from: now) : 12
+        year == latestBirthYear(now: now) ? furthestAhead.component(.month, from: now) : 12
     }
+
+    /// This year as the zone furthest ahead (UTC+14) counts it: a later birth year is in the future.
+    static func latestBirthYear(now: Date) -> Int { furthestAhead.component(.year, from: now) }
 
     /// Gregorian at UTC+14, where every day on Earth has already begun. Made once.
     private static let furthestAhead: Calendar = {
