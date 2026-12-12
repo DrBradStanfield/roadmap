@@ -63,12 +63,15 @@ describe('US-52 AC6: chat history through ChatSession', () => {
     expect(swift('ChatTranscript')).toContain(JSON.stringify(REPLY_NOT_SAVED));
   });
 
-  it('US-15 AC86, AC89: a reply to a deleted conversation settles as refused', async () => {
+  it('US-15 AC86, AC108: the answer says beside its value whether the file holds the reply', async () => {
     const exchange = JSON.stringify({ conversationId: 'c1', isNew: true, userText: 'Question', assistantText: 'Answer' });
     const first = await door(() => chatRecordExchangeJson(null, exchange, NOW, DEVICE));
+    expect(first.ok).toBe(true);
+    expect(first.saved).toBe(true);
     const deleted = await door(() => chatDeleteJson(first.value, 'c1', NOW, DEVICE));
     const reply = await door(() => chatRecordExchangeJson(deleted.value, exchange, NOW, DEVICE));
-    expect(reply).toEqual({ ok: false, kind: 'refused', reason: 'chat-refused', message: REPLY_NOT_SAVED });
+    // ok with the unchanged file, as a released app reads it; saved false is the optional addition.
+    expect(reply).toEqual({ ok: true, value: deleted.value, saved: false });
   });
 
   it('records, lists, reads and deletes conversations in the web\'s file', async () => {

@@ -104,9 +104,10 @@ final class ChatHistoryStore {
         let (file, deviceId) = (file, deviceId)
         let result = await engine.perform { engine -> ChatHistorySave.Event in
             guard askedAt == Self.erasures,
-                  let next = try? engine.recordChatExchange(historyJSON: Self.stored(file), exchange: exchange, now: .now, deviceId: deviceId)
+                  let next = try? engine.recordChatExchange(historyJSON: Self.stored(file), exchange: exchange, now: .now, deviceId: deviceId),
+                  next.holdsReply
             else { return .failed }
-            return Self.write(next, to: file) ? .written : .failed
+            return Self.write(next.value, to: file) ? .written : .failed
         }
         if result == .written { await refresh() }
         return result

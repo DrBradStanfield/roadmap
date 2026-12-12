@@ -270,6 +270,8 @@ export const DOORS = {
     envelope: true,
     args: [['historyText', nullableText], ['exchangeJson', text], ['nowIso', text], ['deviceId', text]],
     returns: "settle handle; read with settledJson",
+    optionalAt: 5,
+    optionalReturns: "saved (US-15 AC108): a boolean beside value in the settled answer, true when the file in value holds the reply (health-core ChatSession.recordExchange said it saved), false when the session took no reply (for example one to a deleted conversation), and value is then the file unchanged. The app shows the reply's not-saved line on false and writes nothing. An engine before it sends none, and the app reads its absence as saved, as before; an app before it ignores the key and writes value back as before.",
   },
   cloudClose: {
     kind: 'promise',

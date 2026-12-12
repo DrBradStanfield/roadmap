@@ -9,7 +9,7 @@ import type { ApiMedication } from '../../packages/health-core/src/mappings';
 import { derivePlanInputs } from '../../packages/health-core/src/plan-inputs';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
-import { readView, Refusal } from './my-data';
+import { readView } from './my-data';
 import { checkArgs } from './contract';
 import { failureOf } from './failure';
 
@@ -59,10 +59,10 @@ function memoryHost(historyText: string | null, nowIso: string, deviceId: string
 let settled: string | null = null;
 
 /** Runs an async door; its answer is read with `settledJson` after the call returns. */
-export function settle(work: Promise<unknown>): string {
+export function settle(work: Promise<unknown>, beside: () => object = () => ({})): string {
   settled = null;
   work.then(
-    (value) => { settled = JSON.stringify({ ok: true, value }); },
+    (value) => { settled = JSON.stringify({ ok: true, value, ...beside() }); },
     (error: unknown) => { settled = JSON.stringify(failureOf(error)); },
   );
   return '';
@@ -102,13 +102,12 @@ export function chatRecordExchangeJson(historyText: string | null, exchangeJson:
   checkArgs('chatRecordExchangeJson', arguments);
   const { host, written } = memoryHost(historyText, nowIso, deviceId);
   const exchange = JSON.parse(exchangeJson) as Parameters<ChatSession['recordExchange']>[0];
+  // `saved`, an optional field beside value (bridge-optional.json): whether the file holds the reply (US-15 AC86, AC108).
+  let saved = false;
   return settle(ChatSession.open(host).then((s) => s.recordExchange(exchange)).then((changes) => {
-    // Each phone session records one reply (US-15 AC86).
-    if (changes === 'closed' || !changes.some((change) => change.state === 'saved')) {
-      throw new Refusal('chat-refused', 'This reply was not saved to your chat history.');
-    }
+    saved = changes !== 'closed' && changes.some((change) => change.state === 'saved');
     return JSON.stringify(written());
-  }));
+  }), () => ({ saved }));
 }
 
 /** Deletes a conversation (a tombstone, as on the web). Settles to the new file's text. */

@@ -86,6 +86,15 @@ final class ChatThreadReadTests: XCTestCase {
         XCTAssertNil(transcript.retryQuestion)
     }
 
+    // US-15 AC108: saved is optional beside value; an engine before it sends none, read as saved.
+    func testRecordAnswerReadsSavedBesideValue_US15_AC108() throws {
+        func read(_ json: String) throws -> ChatRecorded { try JSONDecoder().decode(ChatRecorded.self, from: Data(json.utf8)) }
+        XCTAssertTrue(try read(#"{"ok":true,"value":"{}"}"#).holdsReply)
+        XCTAssertTrue(try read(#"{"ok":true,"value":"{}","saved":true}"#).holdsReply)
+        XCTAssertFalse(try read(#"{"ok":true,"value":"{}","saved":false}"#).holdsReply)
+        XCTAssertEqual(try read(#"{"ok":true,"value":"{}","saved":false}"#).value, "{}")
+    }
+
     @MainActor
     func testHistoryReadAndWriteOutcomes_US15_AC84_AC89() async throws {
         let folder = try folder()
