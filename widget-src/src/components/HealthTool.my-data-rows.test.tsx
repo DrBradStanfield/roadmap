@@ -425,9 +425,18 @@ describe('US-62 AC11: All results as a table', () => {
     expect(await openedAt(await renderTool(), 488, 334)).toEqual({ vitals: 91, blood: 91 });
   });
 
+  // jsdom gives every element empty rects; here an element has a box unless it sits under `[hidden]`,
+  // so the grids count as hidden at mount and visible once the table shows. It proves a grid mounted
+  // hidden is left to the table's landing; that a grid mounted visible still opens at its right edge
+  // is `lib/useScrollToRightOnMount.test.tsx`.
   it('US-62 AC11: the table opened at once, before the grids\' own mount scroll ends, keeps its landing (91, not the right edge 154)', async () => {
     await seed();
-    expect(await openedAt(await renderTool(), 488, 334, true)).toEqual({ vitals: 91, blood: 91 });
+    const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (this: HTMLElement) {
+      return (this.closest('[hidden]') ? [] : [new DOMRect(0, 0, 334, 100)]) as unknown as DOMRectList;
+    });
+    try {
+      expect(await openedAt(await renderTool(), 488, 334, true)).toEqual({ vitals: 91, blood: 91 });
+    } finally { rects.mockRestore(); }
   });
 
   it('H79: where Trend is sticky (desktop CSS), both grids keep their right edge, so New stays clear of Trend', async () => {
