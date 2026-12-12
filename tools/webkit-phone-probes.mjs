@@ -64,6 +64,13 @@ export function assertTabRing(tab) {
   assert(tab.outlineStyle !== 'none' && parseFloat(tab.outlineOffset) < 0, `the tab's ring is not inside it (${tab.outlineStyle} ${tab.outlineOffset})`);
 }
 
+/** No submissions, telemetry, or third-party tracking from a synthetic visit. */
+export function syntheticVisitRoute(route) {
+  const request = route.request();
+  const tracking = /sentry|clarity|google-analytics|googletagmanager|facebook|hotjar|klaviyo/.test(new URL(request.url()).hostname);
+  return tracking || !['GET', 'HEAD'].includes(request.method()) ? route.abort() : route.continue();
+}
+
 const advisory = async (where, name, log, run) => {
   try { log(`${where}: ADVISORY ${name} verified ${JSON.stringify(await run())}`); } catch (error) { log(`${where}: ADVISORY ${name} failed: ${error.message}`); }
 };
@@ -132,12 +139,12 @@ export async function probeChatAndTabs(page, where, log = console.log) {
   });
 }
 
-// A first visit on its own guest context (no seeded record, every write aborted): the unit pills, then the
+// A first visit on its own guest context (no seeded record, every write and tracker aborted): the unit pills, then the
 // onboarding's landing on "Your plan is ready." with synthetic answers.
 export async function probeFirstVisit(browser, url, where, log = console.log) {
   const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
   try {
-    await ctx.route('**/*', (route) => (['GET', 'HEAD'].includes(route.request().method()) ? route.continue() : route.abort()));
+    await ctx.route('**/*', syntheticVisitRoute);
     const page = await ctx.newPage();
     await page.goto(url, { waitUntil: 'load' });
     await page.locator('#heightCm').waitFor({ state: 'visible', timeout: 30000 });

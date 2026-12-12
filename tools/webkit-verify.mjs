@@ -5,7 +5,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { webkit, devices } from 'playwright';
 import { probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
-import { probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets } from './webkit-phone-probes.mjs';
+import { probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets, syntheticVisitRoute } from './webkit-phone-probes.mjs';
 export { assertFocusRing, collectFocus, probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
 
 export function assertMatrixLayout(data) {
@@ -332,13 +332,7 @@ async function inspect(browser, deviceName, viewport) {
     serviceWorkers: 'block',
   });
   try {
-    // No submissions, telemetry, or third-party tracking from a synthetic visit.
-    await ctx.route('**/*', route => {
-      const request = route.request();
-      const url = new URL(request.url());
-      const tracking = /sentry|clarity|google-analytics|googletagmanager|facebook|hotjar|klaviyo/.test(url.hostname);
-      return tracking || !['GET', 'HEAD'].includes(request.method()) ? route.abort() : route.continue();
-    });
+    await ctx.route('**/*', syntheticVisitRoute);
     const page = await ctx.newPage();
     const sleep = (ms) => page.waitForTimeout(ms);
     await page.addInitScript(() => {
