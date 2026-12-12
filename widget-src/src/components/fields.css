@@ -148,9 +148,13 @@ input[type="number"] {
   .unit-pill-detail {
     display: none;
   }
+  /* Centred on the pill: 44px tall, and 44px wide or the pill's width plus 6px a side. */
   .health-tool .unit-toggle-pill::after {
     content: '';
     position: absolute;
-    inset: -13px -6px;
+    top: calc(50% - 22px);
+    bottom: calc(50% - 22px);
+    left: min(-6px, calc(50% - 22px));
+    right: min(-6px, calc(50% - 22px));
   }
 }

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { webkit, devices } from 'playwright';
-import { probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
+import { probeDateCellRing, probeFocusRing, probeLabFocusRing, settleAfterBack } from './webkit-focus-probes.mjs';
+import { assertChatOnScreen, collectChatPlace, probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets, syntheticVisitRoute } from './webkit-phone-probes.mjs';
 export { assertFocusRing, collectFocus, probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
 
 export function assertMatrixLayout(data) {
@@ -96,6 +97,9 @@ export function assertTabBar(data) {
   assert.equal(data.accountSignInLabel, 'Keep my record in Dropbox or Google Drive', 'the storage card\'s sign-in label changed');
   // Brad 2026-11-09: a guest's card comes straight under the Account heading, before About you.
   assert.equal(data.accountFirstPart, 'storage', `a guest's Account does not open with the storage card (${data.accountFirstPart})`);
+  // US-20 AC6: on Chat the bar and the message box stay on screen, at the switch and a second later.
+  assertChatOnScreen(data.chatAtSwitch, 'at the switch');
+  assertChatOnScreen(data.chatSecondLater, 'a second after the switch');
   // Live test 2026-11-06: the chat card ran 3-5px under the bar.
   assert(data.chatCardBottom <= data.barTopOnChat + 0.5, `chat card ends under the tab bar (${data.chatCardBottom} > ${data.barTopOnChat})`);
   // US-62 AC29 (Fable 2026-11-13): at 390 wide the card ends 12px above the bar, on purpose.
@@ -331,13 +335,7 @@ async function inspect(browser, deviceName, viewport) {
     serviceWorkers: 'block',
   });
   try {
-    // No submissions, telemetry, or third-party tracking from a synthetic visit.
-    await ctx.route('**/*', route => {
-      const request = route.request();
-      const url = new URL(request.url());
-      const tracking = /sentry|clarity|google-analytics|googletagmanager|facebook|hotjar|klaviyo/.test(url.hostname);
-      return tracking || !['GET', 'HEAD'].includes(request.method()) ? route.abort() : route.continue();
-    });
+    await ctx.route('**/*', syntheticVisitRoute);
     const page = await ctx.newPage();
     const sleep = (ms) => page.waitForTimeout(ms);
     await page.addInitScript(() => {
@@ -379,6 +377,7 @@ async function inspect(browser, deviceName, viewport) {
       const phone = await page.evaluate(collectPhoneLayout);
       assertPhoneLayout(phone);
       console.log(`${deviceName}: My health verified`, JSON.stringify(phone));
+      await probeMyHealthTargets(page, deviceName); // ADVISORY (design review 2026-12-13)
     } else {
       // The theme's scripts have run (goto waits only for the DOM), as for a person who scrolls.
       const loaded = await page.waitForLoadState('load', { timeout: 15000 }).then(() => true, () => false);
@@ -410,7 +409,7 @@ async function inspect(browser, deviceName, viewport) {
     await probeFocusRing(page, deviceName ?? `desktop ${viewport.width}`);
     const back = page.locator('.md-page .md-back').first();
     await (deviceName ? back.tap() : back.click());
-    await page.locator('.md-page:not(.mh-settings)').waitFor({ state: 'detached' });
+    await settleAfterBack(page);
     // TODO(H110): advisory; make it enforcing after one green production deploy.
     await probeLabFocusRing(page, deviceName ?? `desktop ${viewport.width}`, console.log, (l) => (deviceName ? l.tap() : l.click()));
     const tableButton = page.getByRole('button', { name: 'All results as a table' });
@@ -423,18 +422,22 @@ async function inspect(browser, deviceName, viewport) {
     console.log(`${deviceName ?? 'desktop'}: matrix verified`, JSON.stringify(data));
     // TODO(H110): advisory; make it enforcing after one green production deploy.
     await probeDateCellRing(matrix, deviceName ?? `desktop ${viewport.width}`);
+    if (deviceName) await probeGridLanding(page, deviceName); // ADVISORY (design review 2026-12-13)
     await page.screenshot({ path: `/tmp/webkit-${deviceName ?? `desktop-${viewport.width}`}.png` });
     if (deviceName) {
       const bar = page.locator('.hr-tabbar');
       const tabBar = await bar.evaluate(collectTabBar);
       await bar.getByRole('tab', { name: 'Chat' }).tap();
       tabBar.shownAfterChatTap = await bar.evaluate(shownPanels);
-      await page.waitForTimeout(400);
+      tabBar.chatAtSwitch = await page.evaluate(collectChatPlace);
+      await page.waitForTimeout(1000); // US-20 AC6: read again once any late scroll has landed
+      tabBar.chatSecondLater = await page.evaluate(collectChatPlace);
       Object.assign(tabBar, await page.evaluate(() => ({
         chatCardBottom: document.querySelector('.hr-tabpanel:not([hidden]) .chat-embed').getBoundingClientRect().bottom,
         barTopOnChat: document.querySelector('.hr-tabbar').getBoundingClientRect().top,
         chatViewportWidth: window.innerWidth,
       })));
+      await probeChatAndTabs(page, deviceName); // ADVISORY (design review 2026-12-13)
       await bar.getByRole('tab', { name: 'Account' }).tap();
       tabBar.shownAfterAccountTap = await bar.evaluate(shownPanels);
       Object.assign(tabBar, await page.evaluate(() => {
@@ -463,6 +466,7 @@ if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   const browser = await webkit.launch();
   try {
     await inspect(browser, 'iPhone 13');
+    await probeFirstVisit(browser, process.env.WEBKIT_VERIFY_URL || 'https://drstanfield.com/pages/roadmap', 'iPhone 13 first visit');
     await inspect(browser, 'iPhone SE');
     await inspect(browser, null, { width: 1440, height: 900 });
     await inspect(browser, null, { width: 1200, height: 900 });

@@ -4,11 +4,12 @@
 // at the widget's top. On a switch it also sizes the chat's card to the
 // screen between the sticky header and the tab bar (--hr-chat-top,
 // --hr-tabbar-h on the widget root), measured once the new panel shows.
-import { useCallback, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { stickyTop } from '../lib/reveal';
 import { panelDomId, type TabId } from '../components/BottomTabBar';
 
-export function useTabs(rootRef: RefObject<HTMLDivElement | null>) {
+/** `isPhone`: the 768px layout (useIsMobile), where the tabs and the chat card's sizing apply. */
+export function useTabs(rootRef: RefObject<HTMLDivElement | null>, isPhone: boolean) {
   const [activeTab, setActiveTab] = useState<TabId>('health');
   /** The prefix of the tabs' and panels' DOM ids. */
   const tabIds = useId();
@@ -43,6 +44,32 @@ export function useTabs(rootRef: RefObject<HTMLDivElement | null>) {
     if (saved !== undefined) window.scrollTo({ top: saved, behavior: 'instant' });
     else if (top !== 0) window.scrollTo({ top: window.scrollY + top, behavior: 'instant' });
   }, [activeTab]);
+  // The card fits the screen only with the page at its panel. The theme's rows above the widget (a
+  // 80px promo on drstanfield.com) push it lower when the page is scrolled up to them or when they
+  // grow after the switch, and its foot went under the tab bar with the message box. While the
+  // chat shows, the card's top is read again on each scroll, resize and change of the page's size,
+  // and it never counts as higher than measured on the switch. Only on a phone: no desktop rule reads
+  // it. WebKit's bounce past the page's top (a negative scrollY) is read as the top, so the card holds still.
+  useEffect(() => {
+    const root = rootRef.current;
+    const card = chatCardRef.current;
+    if (!isPhone || activeTab !== 'chat' || !root || !card) return;
+    const measured = parseFloat(root.style.getPropertyValue('--hr-chat-top')) || 0;
+    const fit = () => {
+      const top = card.getBoundingClientRect().top + Math.min(0, window.scrollY);
+      root.style.setProperty('--hr-chat-top', `${Math.max(measured, Math.round(top))}px`);
+    };
+    fit();
+    window.addEventListener('scroll', fit, { passive: true });
+    window.addEventListener('resize', fit);
+    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    resized?.observe(document.body);
+    return () => {
+      window.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+      resized?.disconnect();
+    };
+  }, [activeTab, isPhone]);
 
   return { activeTab, selectTab, tabIds, chatCardRef, tabBarRef };
 }

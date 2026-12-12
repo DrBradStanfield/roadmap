@@ -47,7 +47,6 @@
 .email-capture-row input[type="email"] {
   flex: 1;
   padding: 10px 14px;
-  font-size: 15px;
   border: 1px solid var(--color-gray-border);
   border-radius: 8px;
   outline: none;

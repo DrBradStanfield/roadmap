@@ -262,7 +262,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const isWideDesktop = useIsWideDesktop(1200);
   const floatingChat = !isMobile && !isWideDesktop && reached === 4;
   // The phone's three tabs, each keeping its own scroll (hooks/useTabs, US-20 AC6).
-  const { activeTab, selectTab, tabIds, chatCardRef, tabBarRef } = useTabs(rootRef);
+  const { activeTab, selectTab, tabIds, chatCardRef, tabBarRef } = useTabs(rootRef, isMobile);
 
   const sectionsRef = useOpenEvents({ isMobile, results, fullForm, activeTab });
 
