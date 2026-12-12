@@ -139,6 +139,24 @@ describe('US-34 AC1 — DropboxAdapter.watch', () => {
     stop.abort();
   });
 
+  it('US-34 AC1b: a good poll resets the delay and abort ends the next wait', async () => {
+    answer = url => {
+      if (url !== LONGPOLL) return { cursor: 'c' };
+      return at(LONGPOLL).length === 2 ? { changes: true } : null;
+    };
+    const stop = new AbortController();
+    adapter().watch('health-roadmap.json', vi.fn(), stop.signal);
+    await settle(1_100); // the second poll succeeds and the third fails
+    expect(at(LONGPOLL)).toHaveLength(3);
+    await settle(800);
+    expect(at(LONGPOLL)).toHaveLength(3);
+    await settle(200);
+    expect(at(LONGPOLL)).toHaveLength(4);
+    stop.abort();
+    await settle(60_000);
+    expect(at(LONGPOLL)).toHaveLength(4);
+  });
+
   it('backs off, doubling, and re-establishes the cursor after a failure', async () => {
     answer = () => null; // every call fails
     const stop = new AbortController();
