@@ -25,7 +25,7 @@
  * its parent, and on every merge by its combined diff (what the merge itself made, never what it brought from
  * main). Anything else goes by a `claude/` branch and PR (docs/loops/LOOP.md § Repo rules). Cloud copies are
  * shallow clones: the shallow boundary can only hide commits from the per-commit walk, and the net-diff and
- * ancestry checks bound what lands.
+ * ancestry checks bound what lands. A file the net change adds or edits must be inside its line cap (DOC_CAPS).
  *
  * TEST-ONLY: LOOP_PUSH_TEST_ALLOW_LOCAL=1, outside a cloud session (CLAUDE_CODE_REMOTE != true), lets origin be a
  * plain local path, for tools/loop-push.test.ts's bare remotes. It reaches only a repo on this disk, never
@@ -166,6 +166,36 @@ export function parseRaw(out) {
   return entries;
 }
 
+/**
+ * Line caps (US-64 AC48), as CLAUDE.md "File budgets" and docs/loops/LOOP.md "The entropy constitution" write them:
+ * past them, models silently drop rules. A file at its cap passes; one line (or byte) over refuses. CLAUDE.md's
+ * 250 is a target with 20 lines of slack, so 270 is its hard cap. Changelogs and CSVs are cap-exempt (LOOP.md).
+ * The one list of these caps: scripts/doc-line-caps.test.ts holds every row over the tracked tree in CI.
+ */
+export const DOC_CAPS = [
+  { re: /^CLAUDE\.md$/, lines: 270 },
+  { re: /^ios\/CLAUDE\.md$/, lines: 100 },
+  { re: /^(\.claude\/.+\.md|docs\/reference\.md|docs\/deploy-runbook\.md)$/, lines: 500 },
+  { re: /^docs\/loops\/(LOOP\.md|[^/]+\/(LOOP|LEARNINGS|RULES)\.md)$/, lines: 200, bytes: 25 * 1024 },
+  { re: /^docs\/loops\/[^/]+\/notes\/[^/]+\.md$/, lines: 500 },
+  { re: /^docs\/loops\/[^/]+\/\d{4}-W\d{2}\.md$/, lines: 150 },
+];
+
+/** Each capped file over its cap, as "path: N lines (cap C)". read(path) gives the file's bytes as pushed. */
+export function capProblems(paths, read) {
+  const bad = [];
+  for (const path of paths) {
+    const cap = DOC_CAPS.find((c) => c.re.test(path));
+    if (!cap) continue;
+    const buf = read(path);
+    let n = buf.length && buf[buf.length - 1] !== 10 ? 1 : 0; // lines counted as scripts/file-size-baseline.mjs does
+    for (const b of buf) if (b === 10) n++;
+    if (n > cap.lines) bad.push(`${path}: ${n} lines (cap ${cap.lines})`);
+    if (cap.bytes && buf.length > cap.bytes) bad.push(`${path}: ${buf.length} bytes (cap ${cap.bytes})`);
+  }
+  return bad;
+}
+
 /** https only; a bare local path only for the tests (see the header). */
 function allowedUrl(url) {
   if (/^https:\/\/[^\s]+$/.test(url)) return true;
@@ -254,6 +284,14 @@ function main() {
     refuse(`outside a loop's scope: ${list.slice(0, 5).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more` : ''}. `
       + 'Loops push only docs/loops/ in plain ASCII, no .git* names (not REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md or lint-allowlist.json) and docs/user-stories.md; '
       + 'land the rest by a claude/ branch and PR.');
+  }
+
+  // f2. line caps on every file the net change adds or edits, read from the sha this run pushes.
+  const capped = capProblems(net.filter((e) => !/^0+$/.test(e.mode)).map((e) => e.path),
+    (p) => git(['cat-file', 'blob', `${sha}:${p}`], 'buffer'));
+  if (capped.length) {
+    refuse(`over a line cap (CLAUDE.md "File budgets", docs/loops/LOOP.md): ${capped.join(', ')}. `
+      + 'Split or trim it, commit, then run node tools/loop-push.mjs again.');
   }
 
   // g. push that sha, never forced: only a fast-forward of main is accepted.
