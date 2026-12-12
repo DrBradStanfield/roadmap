@@ -35,7 +35,7 @@ function insert(input: HTMLInputElement, value: string, inputType = 'insertText'
   fireEvent.input(input, { inputType, data: value.slice(-1), target: { value } });
 }
 
-describe('US-25 AC39(c) number inputs', () => {
+describe('US-25 AC67 number inputs', () => {
   it.each(['heightCm', 'weightKg', 'psa-input', 'lung-pack-years'])('%s keeps five whole digits and accepts a paste', async id => {
     const input = await box(id);
     insert(input, '12345', 'insertFromPaste');

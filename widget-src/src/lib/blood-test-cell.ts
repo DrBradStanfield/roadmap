@@ -46,7 +46,7 @@ export function blockNonIntegerKeys(e: React.KeyboardEvent<HTMLInputElement>) {
 }
 
 // Number inputs expose no caret. Check the result of a typed character
-// and let React restore the controlled value on refusal (US-25 AC39).
+// and let React restore the controlled value on refusal (US-25 AC67).
 export function refuseTypedNumber(e: React.ChangeEvent<HTMLInputElement>, old: string): boolean {
   const { inputType, data } = e.nativeEvent as InputEvent;
   return inputType === 'insertText' && data?.length === 1 && refusesTypedChange('value', old, e.target.value);
