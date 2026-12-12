@@ -182,7 +182,7 @@ final class UploadPageTests: XCTestCase {
         drive.pick(["letter"])
         drive.read("letter", Self.letter())
         drive.step(UploadAction.saveEvent(promised: try drive.page().reviewed))
-        drive.step(UploadSession.event(.success(.init(values: 0, documents: 1, archived: 0, unstored: 1)), run: drive.run, attempt: 1))
+        drive.step(UploadSession.event(.success(.init(values: 0, documents: 1, archived: 0, unstored: 1, skippedValues: nil, skippedLabValues: nil, refused: nil)), run: drive.run, attempt: 1))
         let page = try drive.page()
         XCTAssertEqual(page.done?.line, "Saved 1 document.")
         XCTAssertNil(page.done?.archived)
@@ -281,7 +281,7 @@ final class UploadPageTests: XCTestCase {
         let report = #"{"classification":"lab_report","reportDate":"2026-10-01","values":[\#(Self.ldl)],"additionalValues":[],"unreadValues":[{"name":"Ferritin","reason":"unreadable"}],"document":null}"#
         drive.read("lab", report)
         drive.step(UploadAction.saveEvent(promised: try drive.page().reviewed))
-        drive.step(UploadSession.event(.success(.init(values: 1, documents: 1, archived: 0, unstored: nil)), run: drive.run, attempt: 1))
+        drive.step(UploadSession.event(.success(.init(values: 1, documents: 1, archived: 0, unstored: nil, skippedValues: nil, skippedLabValues: nil, refused: nil)), run: drive.run, attempt: 1))
         let page = try drive.page()
         XCTAssertEqual(page.done?.line, "Saved 1 value and 1 document.")
         guard case .notSaved(_, let lines, _) = page.sections.first(where: { if case .notSaved = $0 { true } else { false } }) else { return XCTFail("nothing named") }
@@ -350,7 +350,7 @@ final class UploadPageTests: XCTestCase {
         drive.step(UploadAction.saveEvent(promised: shown.reviewed))
         let state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(drive.state.utf8)) as? [String: Any])
         XCTAssertEqual((state["reviewed"] as? [[String: Any]])?.map { $0["ref"] as? String }, ["v0"])
-        drive.step(UploadSession.event(.success(.init(values: 0, documents: 0, archived: 0, unstored: nil, skippedValues: 1)), run: drive.run, attempt: 1))
+        drive.step(UploadSession.event(.success(.init(values: 0, documents: 0, archived: 0, unstored: nil, skippedValues: 1, skippedLabValues: nil, refused: nil)), run: drive.run, attempt: 1))
         let page = try drive.page()
         XCTAssertEqual(page.done?.line, "Saved 0 values.")
         XCTAssertEqual(page.done?.skipped, ["1 blood test value was not added. Check your blood test table: a value was already recorded for that date, or changed during review."])
@@ -364,7 +364,7 @@ final class UploadPageTests: XCTestCase {
         drive.read("lab", Self.lab(values: Self.ldl))
         drive.step(UploadAction.saveEvent(promised: try drive.page().reviewed))
         let line = "Blood pressure not saved: the top number (systolic) must be higher than the bottom number (diastolic). Check the report, then enter it again."
-        drive.step(UploadSession.event(.success(.init(values: 0, documents: 0, archived: 0, unstored: nil, refused: [["line": line], ["label": "Ferritin", "reason": "unit"]])), run: drive.run, attempt: 1))
+        drive.step(UploadSession.event(.success(.init(values: 0, documents: 0, archived: 0, unstored: nil, skippedValues: nil, skippedLabValues: nil, refused: [["line": line], ["label": "Ferritin", "reason": "unit"]])), run: drive.run, attempt: 1))
         let page = try drive.page()
         XCTAssertEqual(page.done?.notSaved, ["Ferritin: this unit is not one we know for this test", line])
     }

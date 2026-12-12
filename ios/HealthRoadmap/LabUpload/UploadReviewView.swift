@@ -54,7 +54,7 @@ struct UploadReviewView: View {
                     ForEach(done.notSaved ?? [], id: \.self) { Text(verbatim: $0).foregroundStyle(Color.status("attention")) }
                 }
                 // What was not saved stays named on the done screen, in the review's own words.
-                ForEach(page.sections) { if case .notSaved = $0 { section($0) } }
+                ForEach(page.identifiedSections, id: \.id) { if case .notSaved = $0.section { section($0.section) } }
                 Section { filesRow }
             } else {
                 Section {
@@ -78,7 +78,7 @@ struct UploadReviewView: View {
                 if let progress = page.progress { progressSection(progress) }
                 // Every choice waits while a Save runs: a control shows only what the view says.
                 Group {
-                    ForEach(page.sections) { section($0) }
+                    ForEach(page.identifiedSections, id: \.id) { section($0.section) }
                     if !page.notices.isEmpty {
                         Section { ForEach(page.notices) { fileLine($0.name, $0.line) } }
                     }

@@ -2392,12 +2392,12 @@ app" (Brad 2026-11-23). Pinned by
 
 - **What:** `ios/engine/contract-kotlin.ts` reads the neutral `contract.schema.json`, as `contract-swift.ts` does,
   and writes `android/bridge/generated/EngineContract.kt` (bridge id, contract hash, required doors, natives,
-  kotlinx.serialization types) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
-  `gen-contract.ts` writes it with the Swift; `contract-kotlin.test.ts` holds it to the contract.
+  required types), `EngineOptionalAnswers.kt` (types only optional answers reach) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
+  `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
-  its structure. Typing the opaque door answers is the second half, not done. Android follows the three forms above.
+  its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. The step still separates opaque state from effects.
 
 ## Phases
 

@@ -633,7 +633,14 @@
           "name": "text",
           "type": "string"
         }
-      ]
+      ],
+      "result": {
+        "type": "array",
+        "items": {
+          "type": "ref",
+          "ref": "LabSearchMatch"
+        }
+      }
     },
     "bpSysAdvance": {
       "kind": "sync",
@@ -671,7 +678,11 @@
           "name": "request",
           "type": "string"
         }
-      ]
+      ],
+      "result": {
+        "type": "ref",
+        "ref": "UploadVerdicts"
+      }
     },
     "cloudOnline": {
       "kind": "sync",
@@ -775,7 +786,11 @@
           "name": "deviceId",
           "type": "string"
         }
-      ]
+      ],
+      "result": {
+        "type": "ref",
+        "ref": "UploadSavePlan"
+      }
     },
     "uploadUsageJson": {
       "kind": "sync",
@@ -786,7 +801,11 @@
           "name": "stateJson",
           "type": "string"
         }
-      ]
+      ],
+      "result": {
+        "type": "ref",
+        "ref": "UploadUsage"
+      }
     },
     "uploadSaveJson": {
       "kind": "promise",
@@ -821,7 +840,11 @@
           "name": "readOriginal",
           "type": "callback"
         }
-      ]
+      ],
+      "result": {
+        "type": "ref",
+        "ref": "UploadSaveResult"
+      }
     },
     "phoneUnitSystem": {
       "kind": "sync",
@@ -1496,6 +1519,30 @@
         }
       ]
     },
+    "LabSearchMatch": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "key",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "units",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
     "RefusalReason": {
       "type": "enum",
       "values": [
@@ -1545,6 +1592,231 @@
           "name": "feetInches",
           "type": "ref",
           "ref": "HeightFeetInches",
+          "nullable": true
+        }
+      ]
+    },
+    "UploadLetter": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "fileId",
+          "type": "string"
+        },
+        {
+          "name": "fields",
+          "type": "ref",
+          "ref": "UploadLetterFields"
+        }
+      ]
+    },
+    "UploadLetterFields": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "contentMd",
+          "type": "string"
+        }
+      ]
+    },
+    "UploadLimits": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "fileBytes",
+          "type": "int"
+        },
+        {
+          "name": "zipMembers",
+          "type": "int"
+        },
+        {
+          "name": "folderBytes",
+          "type": "int"
+        },
+        {
+          "name": "pdfPages",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "textPageChars",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "photoPx",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "filesPerPick",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "textPageThreshold",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadSaveOutcome": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "values",
+          "type": "int"
+        },
+        {
+          "name": "documents",
+          "type": "int"
+        },
+        {
+          "name": "archived",
+          "type": "int"
+        },
+        {
+          "name": "unstored",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "skippedValues",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "skippedLabValues",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "refused",
+          "type": "array",
+          "items": {
+            "type": "stringMap"
+          },
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadSavePlan": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "documents",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadLetter"
+          }
+        }
+      ]
+    },
+    "UploadSaveResult": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "ok",
+          "type": "bool"
+        },
+        {
+          "name": "record",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "erase",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "outcome",
+          "type": "ref",
+          "ref": "UploadSaveOutcome",
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadUsage": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "known",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "failedFinal",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        },
+        {
+          "name": "firstReadSeconds",
+          "type": "int",
+          "optional": true,
+          "nullable": true
+        }
+      ]
+    },
+    "UploadVerdict": {
+      "type": "enum",
+      "values": [
+        "keep",
+        "tooLarge",
+        "unsupported",
+        "hidden"
+      ]
+    },
+    "UploadVerdicts": {
+      "type": "object",
+      "fields": [
+        {
+          "name": "limits",
+          "type": "ref",
+          "ref": "UploadLimits"
+        },
+        {
+          "name": "files",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadVerdict"
+          }
+        },
+        {
+          "name": "zipMembers",
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "UploadVerdict"
+          }
+        },
+        {
+          "name": "fileTypes",
+          "type": "stringMap",
+          "optional": true,
           "nullable": true
         }
       ]
