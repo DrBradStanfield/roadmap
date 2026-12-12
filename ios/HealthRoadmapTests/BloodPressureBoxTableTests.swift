@@ -13,10 +13,10 @@ import XCTest
 final class BloodPressureBoxTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Rows this replay was checked against; a table with more or fewer fails.
-    private let checkedCount = 36
+    private let checkedCount = 43
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "1d60d72677887517d5dc9ba12dc0b59debc6fe70fe448580f7e2f66ead33872e"
+    static let tableSHA256 = "73ecb02100330c3ba50094222ab7cdfe8d47a181f374444e4b1e15057bc2e1ac"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "pressure-box-cases", withExtension: "json"),

@@ -35,7 +35,7 @@ export function BpInputCell({
 }) {
   const cellRef = useRef<HTMLDivElement>(null);
   // The pair's typing rules, shared with the blood pressure widget (US-75 AC2).
-  const { diaRef, onKey, onBeforeInput, settle, handleSysChange, handleDiaChange, pairError, sysError, diaError } = useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter });
+  const { diaRef, onKey, onBeforeInput, settle, handleSysChange, handleDiaChange, pairError, sysError, diaError, waiting } = useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter });
   const error = sysError ?? diaError;
   // Each half's visible error describes it; a title would be captured with
   // the page (US-13 AC10). One error for the pair (a clash) shows once, and
@@ -75,7 +75,8 @@ export function BpInputCell({
       <div className="bt-cell-foot">
         {sysError && <span id={sysErrorId} className="bt-input-error-text">{sysError}</span>}
         {diaOwnError && <span id={diaErrorId} className="bt-input-error-text">{diaError}</span>}
-        {!error && <span className={`bt-status-tick bt-status-${previewStatus ?? 'none'}`}/>}
+        {/* No dot graded from a half-typed pair while either half waits (US-03 AC17); the empty tick holds the space. */}
+        {!error && <span className={`bt-status-tick bt-status-${waiting ? 'none' : previewStatus ?? 'none'}`}/>}
       </div>
     </div>
   );

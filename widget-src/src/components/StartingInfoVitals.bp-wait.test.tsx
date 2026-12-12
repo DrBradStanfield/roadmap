@@ -91,6 +91,41 @@ describe('US-03 AC16: the box being typed in waits while more digits could still
     expect(words()).toEqual(['Min 60 mmHg', PRESSURE_ORDER]);
   });
 
+  // US-03 AC17: a box holds three digits, leading zeros counted.
+  it.each(['01', '012', '001', '025'])('a full or nearly full top "%s" beside a bottom 80 shows its words at once', (top) => {
+    const { sys, dia, words, type } = boxes();
+    type(dia, '80');
+    type(sys, top);
+    expect(words()).toEqual(['Min 60 mmHg', PRESSURE_ORDER]);
+  });
+
+  it('a bottom "015" under 200 shows its range words at once', () => {
+    const { sys, dia, words, type } = boxes();
+    type(sys, '200');
+    type(dia, '015');
+    expect(words()).toEqual(['Min 40 mmHg']);
+  });
+
+  // US-03 AC17: while either half waits, the cell shows no status dot graded from the half-typed pair.
+  const dot = (view: HTMLElement) => view.closest('.bt-cell-value')?.querySelector('.bt-status-tick')?.className;
+  it('a waiting top "1" over a bottom 80 shows no graded dot; the finished pair does', () => {
+    const { sys, dia, type } = boxes();
+    type(dia, '80');
+    type(sys, '1');
+    expect(dot(sys)).toBe('bt-status-tick bt-status-none');
+    type(sys, '120');
+    expect(dot(sys)).not.toBe('bt-status-tick bt-status-none');
+  });
+
+  it('a waiting bottom "8" under a top 120 shows no graded dot; the finished pair does', () => {
+    const { sys, dia, type } = boxes();
+    type(sys, '120');
+    type(dia, '8');
+    expect(dot(sys)).toBe('bt-status-tick bt-status-none');
+    type(dia, '80');
+    expect(dot(sys)).not.toBe('bt-status-tick bt-status-none');
+  });
+
   it('a bottom number longer than the top only grows: the order words show at once', () => {
     const { sys, dia, words, type } = boxes();
     type(sys, '120');
