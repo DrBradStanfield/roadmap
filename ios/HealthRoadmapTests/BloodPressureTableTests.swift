@@ -12,10 +12,10 @@ import XCTest
 final class BloodPressureTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Rows this replay was checked against; a table with more or fewer fails.
-    private let checkedCount = 30
+    private let checkedCount = 32
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "ef2dae66d0a44fb052b890b75b209a8dadbed0911d60ed13ea99a834000142bf"
+    static let tableSHA256 = "2181faca603276ab4a347aac77802e47826914c1885a66faadf37b0324a747a2"
 
     private var folder: URL!
 
@@ -30,9 +30,13 @@ final class BloodPressureTableTests: XCTestCase {
 
     /// Each box's range and words, from the engine as the sheet reads them.
     private func ranges() throws -> BloodPressureSheet.Ranges {
-        let store = try RecordStore(folder: folder, engine: HealthEngine(), deviceId: "test")
+        let store = try store()
         return BloodPressureSheet.Ranges(systolic: try XCTUnwrap(store.inputRange(for: "systolic_bp", in: "si")),
                                          diastolic: try XCTUnwrap(store.inputRange(for: "diastolic_bp", in: "si")))
+    }
+
+    private func store() throws -> RecordStore {
+        try RecordStore(folder: folder, engine: HealthEngine(), deviceId: "test")
     }
 
     private func table() throws -> Row {
@@ -96,5 +100,71 @@ final class BloodPressureTableTests: XCTestCase {
         for (s, d) in [("400", "0"), ("120", "0"), ("80", "120"), ("120", "120")] {
             XCTAssertNil(BloodPressureSheet.pair(systolic: s, diastolic: d, ranges: ranges), "Save waits: \(s)/\(d)")
         }
+    }
+
+    /// The order line waits as the range words do: a top number still being typed beside a bottom one says
+    /// nothing while more digits could put it in range and above the bottom, with or without the engine's ranges.
+    func testTheOrderLineWaitsWhileMoreDigitsCouldFixIt_US03_AC14() throws {
+        let order = BloodPressureSheet.pressureOrder
+        for ranges in [try ranges(), BloodPressureSheet.Ranges()] {
+            let line = { (s: String, d: String, editing: BloodPressureSheet.Field?) in
+                BloodPressureSheet.boxError(systolic: s, diastolic: d, ranges: ranges, editing: editing)
+            }
+            let older = ranges.systolic == nil ? " (no ranges)" : ""
+            for top in ["1", "12", "13", "9"] { XCTAssertNil(line(top, "80", .systolic), "\(top) over 80 may become 1xx or 9x\(older)") }
+            XCTAssertNil(line("2", "150", .systolic), "200 to 250 would do over 150\(older)")
+            XCTAssertEqual(line("100", "120", .systolic), order, "no digit after 100 stays in range\(older)")
+            XCTAssertEqual(line("130", "120", .diastolic), order, "a longer bottom number only grows\(older)")
+            XCTAssertEqual(line("1", "80", nil), ranges.systolic == nil ? order : "Min 60 mmHg", "shown once the box is left\(older)")
+        }
+    }
+
+    /// Arabic-Indic digits wait as ASCII ones do: `stillSaves` reads the text as `pair` does.
+    func testArabicIndicDigitsWaitAsAsciiDo_US03_AC14() throws {
+        let ranges = try ranges()
+        let line = { (s: String, d: String, editing: BloodPressureSheet.Field?) in
+            BloodPressureSheet.boxError(systolic: s, diastolic: d, ranges: ranges, editing: editing)
+        }
+        XCTAssertNil(line("\u{0661}", "80", .systolic), "١ may become ١٢٠")
+        XCTAssertNil(line("\u{0661}\u{0662}\u{0660}", "80", .systolic))
+        XCTAssertEqual(BloodPressureSheet.pair(systolic: "\u{0661}\u{0662}\u{0660}", diastolic: "80", ranges: ranges).map { [$0.systolic, $0.diastolic] }, [120, 80])
+        XCTAssertNil(line("120", "\u{0668}", .diastolic), "٨ may become ٨٠")
+        XCTAssertNil(line("120", "\u{0668}\u{0660}", .diastolic))
+        XCTAssertEqual(line("120", "\u{0668}", nil), "Min 40 mmHg", "shown once the box is left")
+    }
+
+    /// A zero waits for nothing and the walk ends: "0", "00" and "000" beside a half already typed.
+    func testAZeroEndsTheWait_US03_AC14() throws {
+        let ranges = try ranges()
+        for zero in ["0", "00", "000"] {
+            XCTAssertFalse(BloodPressureSheet.stillSaves(zero, range: ranges.systolic, other: 80, top: true), zero)
+            XCTAssertFalse(BloodPressureSheet.stillSaves(zero, range: nil, other: 120, top: false), zero)
+            XCTAssertEqual(BloodPressureSheet.boxError(systolic: zero, diastolic: "80", ranges: ranges, editing: .systolic), "Min 60 mmHg", zero)
+            XCTAssertEqual(BloodPressureSheet.boxError(systolic: "120", diastolic: zero, ranges: ranges, editing: .diastolic), "Min 40 mmHg", zero)
+        }
+    }
+
+    /// The order is checked on the pair Save would send as well: a kept decimal half never sends a pair equal or
+    /// the wrong way up, though the numbers typed are the right way up.
+    func testTheOrderHoldsForThePairSent_US03_AC14() throws {
+        let ranges = try ranges()
+        let close = try XCTUnwrap(try opened(["systolic": "81", "diastolic": "80", "systolicValue": 80.6, "diastolicValue": 80.4]))
+        XCTAssertEqual(BloodPressureSheet.pair(systolic: "81", diastolic: "80", opened: close, ranges: ranges).map { [$0.systolic, $0.diastolic] }, [80.6, 80.4])
+        // A row printed out of step with its values, so only the sent pair is equal.
+        let equal = try XCTUnwrap(try opened(["systolic": "81", "diastolic": "80", "systolicValue": 80.4, "diastolicValue": 80.4]))
+        XCTAssertNil(BloodPressureSheet.pair(systolic: "81", diastolic: "80", opened: equal, ranges: ranges))
+        XCTAssertEqual(BloodPressureSheet.boxError(systolic: "81", diastolic: "80", opened: equal, ranges: ranges, editing: nil), BloodPressureSheet.pressureOrder)
+    }
+
+    /// The view reads its pair and its line through `boxes`, which takes the store's ranges: a pair out of range
+    /// holds Save and says why, so a sheet that dropped the ranges or the line would fail here.
+    func testTheSheetReadsItsBoxesWithTheStoresRanges_US03_AC14() throws {
+        let store = try store()
+        let out = BloodPressureSheet.boxes(store, systolic: "400", diastolic: "80", opened: nil, editing: nil)
+        XCTAssertNil(out.pair)
+        XCTAssertEqual(out.line, "Max 250 mmHg")
+        let fine = BloodPressureSheet.boxes(store, systolic: "120", diastolic: "80", opened: nil, editing: nil)
+        XCTAssertEqual(fine.pair.map { [$0.systolic, $0.diastolic] }, [120, 80])
+        XCTAssertNil(fine.line)
     }
 }

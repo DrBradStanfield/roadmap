@@ -55,6 +55,7 @@ const ROWS: Row[] = [
   { name: 'correction: a leading zero over a whole half', systolic: '128', diastolic: '080', opened: saved('128', '80', 128, 80) },
   { name: 'correction: Arabic-Indic digits over a whole half', systolic: '128', diastolic: '٨٠', opened: saved('128', '80', 128, 80) },
   // A half typed as the number shown, in any spelling, is the half as stored.
+  { name: 'correction: a close decimal pair left as shown is kept as stored', systolic: '81', diastolic: '80', opened: saved('81', '80', 80.6, 80.4) },
   { name: 'correction: a leading zero over a decimal half keeps it as stored', systolic: '128', diastolic: '080', opened: saved('128', '80', 128, 80.4) },
   { name: 'correction: Arabic-Indic digits over a decimal half keep it as stored', systolic: '128', diastolic: '٨٠', opened: saved('128', '80', 128, 80.4) },
   // A half out of range or a pair the wrong way up is refused at the boxes, before saving.
@@ -68,6 +69,7 @@ const ROWS: Row[] = [
   { name: 'new reading: both numbers at their minimums, 60 and 40', systolic: '60', diastolic: '40', opened: null },
   { name: 'new reading: the top number below its minimum, 59', systolic: '59', diastolic: '40', opened: null },
   { name: 'new reading: the bottom number below its minimum, 39', systolic: '120', diastolic: '39', opened: null },
+  { name: 'new reading: equal numbers save nothing', systolic: '120', diastolic: '120', opened: null },
   { name: 'new reading: a pair the wrong way up saves nothing', systolic: '80', diastolic: '120', opened: null },
   { name: 'correction: a pair the wrong way up saves nothing', systolic: '80', diastolic: '120', opened: saved('128', '82', 128, 82) },
 ];

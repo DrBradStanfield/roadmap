@@ -52,7 +52,7 @@ struct BloodPressureSheet: View {
                         Text("mmHg").font(.title3).foregroundStyle(.secondary)
                     }
                 } footer: {
-                    if let message = state.message ?? Self.boxError(systolic: systolic, diastolic: diastolic, ranges: ranges, editing: focus) {
+                    if let message = state.message ?? boxes.line {
                         Text(message).foregroundStyle(.red)
                     } else if let correcting {
                         Text("Now \(correcting.value) mmHg")
@@ -99,7 +99,8 @@ struct BloodPressureSheet: View {
         }
     }
 
-    private var pair: (systolic: Double, diastolic: Double)? { Self.pair(systolic: systolic, diastolic: diastolic, opened: correcting, ranges: ranges) }
+    private var boxes: Boxes { Self.boxes(store, systolic: systolic, diastolic: diastolic, opened: correcting, editing: focus) }
+    private var pair: (systolic: Double, diastolic: Double)? { boxes.pair }
 
     /// Each box's input range in mmHg, with its words, as the engine serves it; nil from an older engine.
     struct Ranges {
@@ -107,7 +108,18 @@ struct BloodPressureSheet: View {
         var diastolic: MyData.InputRange?
     }
 
-    private var ranges: Ranges { Ranges(systolic: store.inputRange(for: "systolic_bp", in: "si"), diastolic: store.inputRange(for: "diastolic_bp", in: "si")) }
+    /// What the boxes send and say: the pair Save sends (nil: Save waits) and the line under them.
+    struct Boxes {
+        let pair: (systolic: Double, diastolic: Double)?
+        let line: String?
+    }
+
+    /// The sheet's boxes read against `store`'s ranges for each half: the one place the view reads them.
+    static func boxes(_ store: RecordStore, systolic: String, diastolic: String, opened: MetricHistory.Row?, editing: Field?) -> Boxes {
+        let ranges = Ranges(systolic: store.inputRange(for: "systolic_bp", in: "si"), diastolic: store.inputRange(for: "diastolic_bp", in: "si"))
+        return Boxes(pair: pair(systolic: systolic, diastolic: diastolic, opened: opened, ranges: ranges),
+                     line: boxError(systolic: systolic, diastolic: diastolic, opened: opened, ranges: ranges, editing: editing))
+    }
 
     /// The boxes as the sheet opens: the saved pair when correcting, else empty.
     static func start(_ correcting: MetricHistory.Row?) -> (systolic: String, diastolic: String) {
@@ -120,7 +132,12 @@ struct BloodPressureSheet: View {
     /// stored, so 128.4 shown as "128" is never rewritten as 128 (the web's `sameAsSaved`, US-03 AC14).
     static func pair(systolic: String, diastolic: String, opened: MetricHistory.Row? = nil, ranges: Ranges = Ranges()) -> (systolic: Double, diastolic: Double)? {
         guard let s = TypedNumber.read(systolic), let d = TypedNumber.read(diastolic),
-              ranges.systolic?.refusal(s) == nil, ranges.diastolic?.refusal(d) == nil, s > d else { return nil }
+              ranges.systolic?.refusal(s) == nil, ranges.diastolic?.refusal(d) == nil, !inverted(s, d, opened: opened) else { return nil }
+        return sent(s, d, opened: opened)
+    }
+
+    /// Each half as Save sends it: the stored value when typed as the number `opened` printed.
+    private static func sent(_ s: Double, _ d: Double, opened: MetricHistory.Row?) -> (systolic: Double, diastolic: Double) {
         func kept(_ typed: Double, shown: String?, stored: Double?) -> Double {
             guard let stored, let shown, TypedNumber.read(shown) == typed else { return typed }
             return stored
@@ -128,28 +145,41 @@ struct BloodPressureSheet: View {
         return (kept(s, shown: opened?.systolic, stored: opened?.systolicValue), kept(d, shown: opened?.diastolic, stored: opened?.diastolicValue))
     }
 
+    /// The top not above the bottom, as typed (the web's check) or as Save would send it.
+    private static func inverted(_ s: Double, _ d: Double, opened: MetricHistory.Row?) -> Bool {
+        let sent = sent(s, d, opened: opened)
+        return s <= d || sent.systolic <= sent.diastolic
+    }
+
     /// The red line under the boxes before Save, as the web's boxes say it (useBpPair.ts): a half's
-    /// range words, the top's first, held back while that box is typed in and more digits could still
-    /// give a pair Save takes (US-02 AC9), so Save never sits off with no reason shown; else a pair the
-    /// wrong way up (US-02 AC8), in health-core's words.
-    static func boxError(systolic: String, diastolic: String, ranges: Ranges, editing: Field?) -> String? {
-        let waits = { (field: Field, text: String, range: MyData.InputRange?, other: String) in
-            editing == field && stillSaves(text, range: range, other: TypedNumber.read(other), top: field == .systolic)
+    /// range words, the top's first, else a pair the wrong way up (US-02 AC8), in health-core's words.
+    /// The box being typed in holds its words back while more digits could still give a pair Save
+    /// takes (US-02 AC9), so Save never sits off with no reason shown, and "1" on the way to 130 over
+    /// 80 says nothing.
+    static func boxError(systolic: String, diastolic: String, opened: MetricHistory.Row? = nil, ranges: Ranges, editing: Field?) -> String? {
+        let s = TypedNumber.read(systolic), d = TypedNumber.read(diastolic)
+        let waits = { (field: Field) in
+            editing == field && (field == .systolic
+                ? stillSaves(systolic, range: ranges.systolic, other: d, top: true)
+                : stillSaves(diastolic, range: ranges.diastolic, other: s, top: false))
         }
-        if let words = ValueEntrySheet.footer(nil, text: systolic, range: ranges.systolic, editing: waits(.systolic, systolic, ranges.systolic, diastolic))
-            ?? ValueEntrySheet.footer(nil, text: diastolic, range: ranges.diastolic, editing: waits(.diastolic, diastolic, ranges.diastolic, systolic)) { return words }
-        guard let s = TypedNumber.read(systolic), let d = TypedNumber.read(diastolic), s <= d else { return nil }
+        if let words = (waits(.systolic) ? nil : ValueEntrySheet.footer(nil, text: systolic, range: ranges.systolic, editing: false))
+            ?? (waits(.diastolic) ? nil : ValueEntrySheet.footer(nil, text: diastolic, range: ranges.diastolic, editing: false)) { return words }
+        guard let s, let d, inverted(s, d, opened: opened), !waits(.systolic), !waits(.diastolic) else { return nil }
         return pressureOrder
     }
 
-    /// Whether more digits typed after `text` could still give a half inside `range` on the right side
-    /// of the other half as it reads (any, while that box is empty): `TypedNumber.mayStillFit`'s walk,
-    /// with the pair's order.
+    /// Whether more digits typed after `text` could still give a half inside `range` (the box's three
+    /// digits with no range) on the right side of the other half as it reads (any, while that box is
+    /// empty): `TypedNumber.mayStillFit`'s walk, read as `pair` reads, with the pair's order. Nothing
+    /// typed, or 0 in any spelling, waits for nothing: no digit after a zero makes a larger number
+    /// than the digit alone, and the walk would never end.
     static func stillSaves(_ text: String, range: MyData.InputRange?, other: Double?, top: Bool) -> Bool {
-        guard let range, TypedNumber.mayStillFit(text, min: range.min, max: range.max), let n = Double(text) else { return false }
+        guard let n = TypedNumber.read(text), n > 0 else { return false }
+        let (min, max) = range.map { ($0.min, $0.max) } ?? (0, 999)
         var low = n * 10, span = 10.0
-        while low <= range.max {
-            let from = Swift.max(low, range.min), to = Swift.min(low + span - 1, range.max)
+        while low <= max {
+            let from = Swift.max(low, min), to = Swift.min(low + span - 1, max)
             if from <= to, other.map({ top ? to > $0 : from < $0 }) ?? true { return true }
             low *= 10
             span *= 10

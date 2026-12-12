@@ -210,6 +210,21 @@
       }
     },
     {
+      "name": "correction: a close decimal pair left as shown is kept as stored",
+      "systolic": "81",
+      "diastolic": "80",
+      "opened": {
+        "systolic": "81",
+        "diastolic": "80",
+        "systolicValue": 80.6,
+        "diastolicValue": 80.4
+      },
+      "sent": {
+        "systolic": 80.6,
+        "diastolic": 80.4
+      }
+    },
+    {
       "name": "correction: a leading zero over a decimal half keeps it as stored",
       "systolic": "128",
       "diastolic": "080",
@@ -308,6 +323,13 @@
       "name": "new reading: the bottom number below its minimum, 39",
       "systolic": "120",
       "diastolic": "39",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: equal numbers save nothing",
+      "systolic": "120",
+      "diastolic": "120",
       "opened": null,
       "sent": null
     },
