@@ -61,9 +61,10 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
-function post() {
+/** Each test posts its own words, so a turn one test leaves held never makes the next one busy. */
+function post(message: string) {
   const request = new Request('https://health-tool-app.fly.dev/api/chat?shop=drstanfield.myshopify.com&logged_in_customer_id=7001&timestamp=1&signature=abc', {
-    method: 'POST', body: JSON.stringify({ message: 'Synthetic question about sleep' }), headers: { 'content-type': 'application/json' },
+    method: 'POST', body: JSON.stringify({ message }), headers: { 'content-type': 'application/json' },
   });
   return action({ request, params: {} } as Parameters<typeof action>[0]);
 }
@@ -81,7 +82,7 @@ describe('US-15 AC107: the router does not wait for the orders lookup', () => {
   it('ROUTE: the router is asked while the orders lookup is still in flight; the orders still reach the prompt', async () => {
     classifierSays('ROUTE');
     const answerOrders = heldOrders();
-    const reply = post();
+    const reply = post('Synthetic question about sleep');
     await vi.waitFor(() => expect(mocks.orders).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(mocks.route).toHaveBeenCalledTimes(1));
     // Nothing past the lookups has run yet: the turn still waits for the orders.
@@ -96,7 +97,7 @@ describe('US-15 AC107: the router does not wait for the orders lookup', () => {
   it('SKIP: still no router request, and the turn still waits for the orders', async () => {
     classifierSays('SKIP');
     const answerOrders = heldOrders();
-    const reply = post();
+    const reply = post('Synthetic hello');
     await vi.waitFor(() => expect(mocks.orders).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 20));
     expect(mocks.completions).toBe(0);
