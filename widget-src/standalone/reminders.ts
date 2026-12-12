@@ -245,6 +245,9 @@ export async function optInToReminders(
   // Reported by its HTTP status alone, or 'unsent' when no answer came, as the erase's cancel is.
   const status = await postCancel(reply.token, proof).then((res) => (res.ok ? null : String(res.status)), () => 'unsent');
   if (status) Sentry.captureException(new Error(`Superseded reminder row cancel failed (${status}).`), { tags: { area: 'reminders', op: 'superseded-cancel' } });
+  // A failed save left the token active in the working copy, under the erase it was written for: mark it
+  // cancelled there, so a later retry of that save cannot carry it back as live.
+  if (written && holdsActive(getReminderOptIn())) setReminderRows([{ status: 'cancelled', token: reply.token, email: reply.email, provider: backend }], erase);
   throw refused;
 }
 

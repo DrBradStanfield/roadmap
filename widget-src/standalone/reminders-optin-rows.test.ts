@@ -148,6 +148,7 @@ describe('US-17 AC19: the writers keep every row', () => {
     vi.spyOn(MemoryAdapter.prototype, 'write').mockRejectedValue(new StorageError('Provider unavailable', undefined, undefined, 503, undefined, 'refused'));
     await expect(t.reminders.optInToReminders('dropbox')).rejects.toThrow(/superseded/);
     expect(t.cancels()).toEqual([B]);
+    expect(statusOf(t.data.getReminderOptIn())[B]).not.toBe('active'); // a later retry cannot carry it back live
   });
 
   it('US-11 AC15 a superseded token whose cancel gets no answer is reported as unsent, never by token or address', async () => {
