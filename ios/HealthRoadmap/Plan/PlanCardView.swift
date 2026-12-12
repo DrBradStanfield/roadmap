@@ -341,13 +341,13 @@ private struct BulletLabelStyle: LabelStyle {
     }
 }
 
-/// The badge on a grouped card when it holds something above "info".
+/// The badge on a grouped card when it holds something above "info": "attention" (the record plan holds no urgent card, US-77 AC15).
 private struct PriorityBadge: View {
     let priority: String
 
     var body: some View {
         if priority != "info" {
-            StatusCapsule(label: priority == "urgent" ? "Urgent" : "Attention", tone: priority)
+            StatusCapsule(label: "Attention", tone: priority)
         }
     }
 }
