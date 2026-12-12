@@ -1,7 +1,7 @@
 // US-05 AC2: the unit a core value is shown and typed in, shared by the
 // website's matrices and the iPhone app (US-25 AC20).
 import { describe, expect, it } from 'vitest';
-import { cellDecimalPlaces, cellFromSI, cellLabel, cellRange, cellText, cellToSI, isLpaUnit, labRangeMessage, recordLpaUnit, typedRangeError, type CellUnit } from './cell-unit';
+import { cellDecimalPlaces, cellFromSI, cellLabel, cellRange, cellText, cellToSI, isCellMetric, isLpaUnit, labRangeMessage, recordLpaUnit, typedRangeError, type CellUnit } from './cell-unit';
 import { LPA_UNITS, UNIT_DEFS, type MetricType } from './units';
 
 describe('cell units (US-05 AC2)', () => {
@@ -26,6 +26,19 @@ describe('cell units (US-05 AC2)', () => {
   });
 });
 
+// US-13 AC26: a core metric the units table does not know gets no range, unit or typing in the
+// upload review. A read value may name anything (the extraction's schema takes any text), so a name
+// every JavaScript object inherits is not one the table holds.
+describe('isCellMetric (US-13 AC26)', () => {
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])('%s is not a core metric the table holds', (name) => {
+    expect(isCellMetric(name)).toBe(false);
+  });
+
+  it('every metric the table holds is one', () => {
+    expect(Object.keys(UNIT_DEFS).filter((m) => !isCellMetric(m))).toEqual([]);
+  });
+});
+
 // US-66 AC6 (US-73 AC8): a core value typed in a printed unit and refused, said in that unit.
 describe('labRangeMessage (US-66 AC6)', () => {
   it('names Lp(a)\'s range in the one of its three units typed, never another of them', () => {
@@ -38,6 +51,21 @@ describe('labRangeMessage (US-66 AC6)', () => {
     expect(labRangeMessage('ldl', 'mg/dL', 'above')).toMatch(/^Max \d+ mg\/dL$/);
     expect(labRangeMessage('ldl', 'mmol/L', 'below')).toMatch(/ mmol\/L$/);
     expect(labRangeMessage('ldl', 'furlongs', 'above')).toBeNull();
+  });
+
+  // US-66 AC6 (US-73 AC8): ApoB typed in mg/L (a thousandth of g/L) is told its limit in mg/L, as a
+  // whole number with no floating-point tail, the unit named as typed and trimmed.
+  it('names ApoB\'s range in mg/L when typed in mg/L, and in g/L or mg/dL as before', () => {
+    expect(labRangeMessage('apob', 'mg/L', 'above')).toBe('Max 3000 mg/L');
+    expect(labRangeMessage('apob', 'mg/L', 'below')).toBe('Must be above 0 mg/L');
+    expect(labRangeMessage('apob', ' mg/l ', 'above')).toBe('Max 3000 mg/l');
+    expect(labRangeMessage('apob', 'g/L', 'above')).toBe('Max 3 g/L');
+    expect(labRangeMessage('apob', 'mg/dL', 'above')).toBe('Max 300 mg/dL');
+  });
+
+  it('keeps Lp(a)\'s and PSA\'s words as they were', () => {
+    expect(labRangeMessage('lpa', 'mg/L', 'below')).toBe('Min 0 mg/L');
+    expect(labRangeMessage('psa', 'µg/L', 'above')).toBe('Max 10000 ng/mL');
   });
 });
 

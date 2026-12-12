@@ -1,32 +1,18 @@
 // The iPhone app's on-device reminders (US-25 AC12, ios/architecture.md D7).
 // What is due, and when, is health-core's computeReminderSchedule: the same
 // schedule the web pushes for its reminder emails, with the record's own
-// per-category preferences and the annual floor; the record profile keeps it
-// (US-77, Brad 2026-12-10, "restore all"). This file adds only the
-// phone's notification days, so Swift schedules and never decides.
-import { computeReminderSchedule, followupKinds, type FollowupKind, type ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
-import { birthInBounds } from '../../packages/health-core/src/calc-basic';
-import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
-import { RECORD_SCREENING_ROWS, recordScreeningApplies } from '../../packages/health-core/src/record-screening';
-import { computeRecordPlan } from '../../packages/health-core/src/record-plan';
-import { screeningsToInputs } from '../../packages/health-core/src/screening-inputs';
-import { screeningAge } from '../../packages/health-core/src/screening-rules';
+// per-category preferences and the annual floor, less the reminders an abnormal or
+// raised result drives (health-core record-reminders.ts, US-77 AC17). This file adds
+// only the phone's notification days, so Swift schedules and never decides.
+import type { ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
+import { recordReminderSchedule } from '../../packages/health-core/src/record-reminders';
 import { GROUP_COOLDOWNS, formatReminderDate } from '../../packages/health-core/src/reminders';
 import { localDay } from '../../packages/health-core/src/merge';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { isCalendarDay } from '../../packages/health-core/src/measurement-history';
 
 /** iOS keeps at most 64 pending notifications per app. The engine cuts the list to it;
  *  Swift schedules what it is handed and keeps no copy (US-25 AC32). */
 export const PHONE_REMINDER_LIMIT = 64;
-
-/** US-17 AC15: the app's own list names a follow-up as its plan card does (DRAFT
- *  words for Brad). Made here from the record on the phone, never sent anywhere. */
-const FOLLOWUP_LABEL: Record<FollowupKind, (name: string) => string> = {
-  organize: (name) => `Follow-up to organize: ${name}`,
-  checkin: (name) => `Follow-up check-in: ${name}`,
-  repeat: (name) => name, // "Repeat PSA (your last result)" (US-06 AC21, Brad 2026-11-12)
-};
 
 /** The hour, on the phone's clock, a notification shows on its day. Sent in each
  *  notification, so Swift keeps no copy (US-25 AC32). */
@@ -56,34 +42,9 @@ export interface PhoneReminders {
   upcoming: Array<ReminderScheduleItem & { overdue: boolean; dueText: string }>;
   /** The soonest notifications, at most `limit` (iOS's 64 by default). */
   notifications: PhoneNotification[];
-  /** Only when the app sent first-seen days: the day each current follow-up item
-   *  and due date (`<category>:<organize|checkin|repeat>:<due day>`) was first seen, for the app to keep and send
-   *  back. An item that is no longer a follow-up is left out, so its entry clears. */
+  /** Only when the app sent first-seen days: none, since the record keeps no follow-up reminder (US-77 AC17), so
+   *  every entry the app kept clears. */
   firstSeen?: Record<string, string>;
-}
-
-/** Each category's open follow-up, by kind and name. */
-type Followups = Partial<Record<ReminderScheduleItem['category'], { kind: FollowupKind; name: string }>>;
-
-/**
- * The iPhone's schedule (US-77, Brad 2026-12-10): health-core's, but a screening reminder is kept only when it is a
- * follow-up (followupKinds), or the record plan shows a card for that screening (its routine, follow-up or raised-PSA
- * card: the record plan's own cards for the same file and moment), or the screening is inside the record's ages by its
- * named authority (record-screening.ts). Every other reminder is untouched.
- */
-export function recordSchedule(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
-  const followups = followupKinds(file, now);
-  const cards = (computeRecordPlan(file, now)?.suggestions ?? []).map((s) => s.id);
-  const age = screeningAge(birthInBounds(file.profile), now);
-  const sex = file.profile.sex ?? undefined;
-  const answers = screeningsToInputs(fileScreeningRows(file.screenings), now);
-  return computeReminderSchedule(file, now, (item) => {
-    if (!item.category.startsWith('screening_') || followups[item.category]) return true;
-    const id = item.category.slice('screening_'.length);
-    if (cards.some((c) => c === `screening-${id}` || c.startsWith(`screening-${id}-`))) return true;
-    const row = RECORD_SCREENING_ROWS.find((r) => r.id === id);
-    return !!row && age !== undefined && recordScreeningApplies(row, age, sex, answers);
-  });
 }
 
 /**
@@ -100,42 +61,19 @@ export function phoneReminders(
   file: RoadmapFile,
   now: Date,
   limit = PHONE_REMINDER_LIMIT,
-  seenBefore?: Record<string, string>,
-  schedule: (file: RoadmapFile, now: Date) => ReminderScheduleItem[] = recordSchedule,
-  followupsOf: (file: RoadmapFile, now: Date) => Followups = followupKinds,
+  /** Whether the app sent its first-seen days: then the answer carries firstSeen, empty. */
+  firstSeenSent = false,
+  schedule: (file: RoadmapFile, now: Date) => ReminderScheduleItem[] = recordReminderSchedule,
 ): PhoneReminders {
   const today = localDay(now);
-  const followups = followupsOf(file, now);
-  // A follow-up's due day is already past (US-17 AC15), so counting from it would
-  // wait up to 90 days. With the app's first-seen days it fires the first morning
-  // the phone sees it (this one, or tomorrow's after the hour), then every step
-  // from there. A lost entry fires once more and is kept from then on; a kept day
-  // after this start (a clock that was set ahead) heals to it. The key holds the due
-  // date, so a moved due date is a new item (lead M19): kept by item alone, an old
-  // first-seen day outlived the move, and a new due date already past waited up to
-  // a cooldown. A key from before (no due date) reads as unseen and fires once.
-  const firstSeen: Record<string, string> = {};
-  const startOf = (item: ReminderScheduleItem): string => {
-    const followup = followups[item.category];
-    if (!followup || !seenBefore) return item.dueAt;
-    const key = `${item.category}:${followup.kind}:${item.dueAt}`;
-    const slot = now.getHours() < NOTIFY_HOUR ? today : addDays(today, 1);
-    const kept = seenBefore[key];
-    const seen = firstSeen[key] = kept && kept <= slot ? kept : slot;
-    return seen > item.dueAt ? seen : item.dueAt;
-  };
   const upcoming = schedule(file, now)
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.category.localeCompare(b.category))
-    .map((item) => {
-      const followup = followups[item.category];
-      const label = followup ? FOLLOWUP_LABEL[followup.kind](followup.name) : item.label;
-      return { ...item, label, overdue: item.dueAt <= today, dueText: formatReminderDate(item.dueAt) };
-    });
+    .map((item) => ({ ...item, overdue: item.dueAt <= today, dueText: formatReminderDate(item.dueAt) }));
   const horizon = addDays(today, HORIZON_DAYS);
   const byDay = new Map<string, PhoneNotification>();
   for (const item of upcoming) {
     const step = GROUP_COOLDOWNS[item.group];
-    for (let day = startOf(item); day <= horizon; day = addDays(day, step)) {
+    for (let day = item.dueAt; day <= horizon; day = addDays(day, step)) {
       if (day < today) continue;
       const notification = byDay.get(day) ?? { id: `reminder.${day}`, fireDay: day, categories: [], hour: NOTIFY_HOUR };
       notification.categories.push(item.category);
@@ -148,7 +86,7 @@ export function phoneReminders(
     eraseEpoch: file.meta.eraseEpoch ?? 0,
     upcoming,
     notifications: notifications.slice(0, limit),
-    ...(seenBefore && { firstSeen }),
+    ...(firstSeenSent && { firstSeen: {} }),
   };
 }
 
@@ -157,12 +95,4 @@ function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
-}
-
-/** The first-seen days the app keeps, read defensively: anything but an object of calendar days counts as none. */
-export function readFirstSeen(text: string): Record<string, string> {
-  let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch { return {}; }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-  return Object.fromEntries(Object.entries(parsed).filter(([, day]) => typeof day === 'string' && isCalendarDay(day)));
 }

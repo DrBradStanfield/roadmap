@@ -282,6 +282,30 @@ export const SUPPLEMENT_TEXT = {
 /** The dose units a supplement row offers. */
 export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop'] as const;
 
+/** A supplement name's first 100 code points, as the iPhone counts them (`unicodeScalars`, US-06 AC31): an emoji counts
+ *  once and is never cut in half. A cut that would fall between a letter and the combining marks after it (Unicode
+ *  category M) backs off to before that letter, so an accent is never dropped from its letter. Pure. */
+export function supplementNameCut(name: string): string {
+  const points = Array.from(name);
+  let end = Math.min(points.length, 100);
+  if (end < points.length && COMBINING_MARK.test(points[end])) {
+    while (end > 0 && COMBINING_MARK.test(points[end - 1])) end--;
+    end = Math.max(0, end - 1);
+  }
+  return points.slice(0, end).join('');
+}
+const COMBINING_MARK = /^\p{M}$/u;
+
+/** What two supplement names are compared by (US-06 AC31): canonical decomposition (NFD), then lower case, then upper
+ *  case, then NFD again. The table tests these folds: case, an accent typed as one character or as a letter and a
+ *  combining mark, and "ß", "ẞ" and "ss". Unicode case mapping also folds a few look-alike letters, the same way on
+ *  both clients (the ligature "ﬁ" matches "fi", the Kelvin sign "K", the micro sign "µ" the Greek "μ"). Accents
+ *  themselves are kept: "Cafeine" is not "Caféine". The iPhone's twin is AddSupplementSheet.nameKey;
+ *  supplement-sheet-cases.json pins both. Pure. */
+export function supplementNameKey(name: string): string {
+  return name.normalize('NFD').toLowerCase().toUpperCase().normalize('NFD');
+}
+
 /** A typed supplement's key: `custom_` and its name in lowercase letters, digits and single underscores. */
 export function customSupplementKey(name: string): string {
   return `custom_${name.trim().toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '')}`;
@@ -289,15 +313,19 @@ export function customSupplementKey(name: string): string {
 
 type RecordedSupplement = { supplementKey: string; supplementName: string; status?: string; updatedAt?: string };
 
-/** The recorded row a typed name names (US-06 AC1a): both names trimmed, any case;
- *  an active row first, then a stopped one, the most recently changed of each. */
+/** The recorded row a typed name names (US-06 AC1a, AC31): both names trimmed, compared by `supplementNameKey`;
+ *  an active row first, then a stopped one; among those, one stored exactly as typed first, then the most recently
+ *  changed. */
 export function customSupplementMatch<T extends RecordedSupplement>(name: string, supplements: readonly T[]): T | undefined {
-  const typed = name.trim().slice(0, 100).trim().toLowerCase();
-  const named = supplements.filter(s => typeof s.supplementName === 'string' && s.supplementName.trim().toLowerCase() === typed);
+  const typed = supplementNameCut(name.trim()).trim();
+  const key = supplementNameKey(typed);
+  const named = supplements.filter(s => typeof s.supplementName === 'string' && supplementNameKey(s.supplementName.trim()) === key);
   const active = named.filter(s => s.status === 'active');
+  const pool = active.length ? active : named;
+  const exact = pool.filter(s => s.supplementName.trim() === typed);
   // By instant: a stamp may carry an offset, so its text order is not its time order.
   const at = (s: T) => { const t = stampInstant(s.updatedAt); return Number.isNaN(t) ? -Infinity : t; };
-  return (active.length ? active : named).reduce<T | undefined>((best, s) => !best || at(s) > at(best) ? s : best, undefined);
+  return (exact.length ? exact : pool).reduce<T | undefined>((best, s) => !best || at(s) > at(best) ? s : best, undefined);
 }
 
 /** A typed name whose add would change nothing: it names an active supplement, whose dose an add
@@ -317,7 +345,7 @@ export function takenSupplementNames(supplements: readonly RecordedSupplement[])
 export function customSupplementAdd(name: string, supplements: readonly RecordedSupplement[]): { supplementKey: string; supplementName: string } {
   const existing = customSupplementMatch(name, supplements);
   if (existing) return { supplementKey: existing.supplementKey, supplementName: existing.supplementName };
-  const supplementName = name.trim().slice(0, 100);
+  const supplementName = supplementNameCut(name.trim()).trim();
   const base = customSupplementKey(supplementName).slice(0, 100);
   let key = base;
   for (let suffix = 2; supplements.some(s => s.supplementKey === key); suffix++) {

@@ -56,8 +56,8 @@ struct MyData: Decodable {
         let trend: [Double]?
         /// Whether this test has its own Metric/US choice (AC17e); nil from an older engine.
         let switchable: Bool?
-        /// The line the value is read against: a core row's reference range or target, as the web prints it
-        /// ("Normal <39", US-77 AC7), or a lab test's printed range ("Ref 3.5–5.0"); nil when there is none.
+        /// A lab test's printed range ("Ref 3.5–5.0"), as its report gave it; nil on a core row (US-77 AC7) and when
+        /// the report printed none.
         var target: String? = nil
         /// The value before the latest, in the same units, shown in brackets (US-62 AC8); nil
         /// with one reading, or from an older engine.
@@ -211,16 +211,16 @@ struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {
     /// True on the record's current test, the one the plan uses; nil from an engine before the mark.
     var current: Bool? = nil
 
-    var test: ScreeningTest { ScreeningTest(method: method, date: date, result: result ?? "") }
+    var test: ScreeningTest { ScreeningTest(method: method, date: date, result: result ?? "", id: id) }
 }
 
 extension Array where Element == ScreeningHistoryEntry {
     /// The sheet's "Latest test" (the entry the engine marks current; with no mark at all, an older engine, the first)
     /// and its "Past tests" (the others, newest first) (US-77 AC10).
-    var latestAndPast: (latest: ScreeningTest?, past: [ScreeningTest]) {
+    var latestAndPast: (latest: ScreeningTest?, past: [ScreeningHistoryEntry]) {
         let marked = contains { $0.current != nil }
         let latest = marked ? first { $0.current == true } : first
-        return (latest?.test, filter { $0 != latest }.map(\.test))
+        return (latest?.test, filter { $0 != latest })
     }
 }
 
@@ -266,55 +266,6 @@ extension MyData {
 
     /// The medicine rows for one topic.
     func medicineRows(_ topic: String) -> [MedicineRow] { (medicines?.value ?? []).filter { $0.topic == topic } }
-}
-
-/// The guides by key, read leniently (US-58 AC3): a malformed guide is left out, and a
-/// malformed map reads as none, so a bad over-the-air guide never blanks My health.
-struct MetricGuides: Decodable {
-    private let byKey: [String: MetricGuide]
-
-    init(_ byKey: [String: MetricGuide]) { self.byKey = byKey }
-
-    init(from decoder: Decoder) throws {
-        guard let json = try? decoder.container(keyedBy: AnyKey.self) else { byKey = [:]; return }
-        var read: [String: MetricGuide] = [:]
-        for key in json.allKeys {
-            if let guide = try? json.decode(MetricGuide.self, forKey: key) { read[key.stringValue] = guide }
-        }
-        byKey = read
-    }
-
-    subscript(key: String) -> MetricGuide? { byKey[key] }
-    var keys: Set<String> { Set(byKey.keys) }
-
-    private struct AnyKey: CodingKey {
-        let stringValue: String
-        var intValue: Int? { nil }
-        init?(stringValue: String) { self.stringValue = stringValue }
-        init?(intValue: Int) { nil }
-    }
-}
-
-/// One "about this measure" guide (US-58): health-core's METRIC_GUIDES, served by the engine,
-/// so the words are never typed in Swift.
-struct MetricGuide: Decodable {
-    struct HowTo: Decodable {
-        /// "How to measure", "How to prepare" or "How it works and side effects".
-        let heading: String
-        let points: [String]
-    }
-
-    let title: String
-    let whatItIs: String
-    let whyItMatters: String
-    let howTo: HowTo
-    /// evidence.ts's own references, each a DOI or stable URL.
-    let sources: [Suggestion.Reference]
-
-    /// A source's link: https only (US-58 AC4); any other scheme shows as plain text.
-    static func link(_ source: Suggestion.Reference) -> URL? {
-        source.url.scheme?.lowercased() == "https" ? source.url : nil
-    }
 }
 
 /// One change the My health tab asks for (`Edit` in ios/engine/my-data.ts).

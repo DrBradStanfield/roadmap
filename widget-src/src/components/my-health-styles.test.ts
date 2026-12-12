@@ -186,3 +186,11 @@ describe('US-62 AC46: the vitals table sits inside the blood-tests card, inset l
     }
   });
 });
+
+describe('US-62 AC55: the PDF email box\'s button is a 44px target on any theme', () => {
+  it('Get My Health Plan holds 44px itself, whatever a theme does to the email box beside it', () => {
+    for (const width of [PHONE, DESKTOP]) {
+      expect(cascaded(nest('email-capture-row', 'btn-primary'), 'min-height', width)).toBe('44px');
+    }
+  });
+});

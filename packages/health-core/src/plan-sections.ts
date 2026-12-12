@@ -46,7 +46,7 @@ function card<S extends Suggestion>(suggestions: S[]): TopicCard<S> {
 
 /** A skin or supplement suggestion: planSections gives it its own section, never grouped, and
  *  repeats one raised to attention or urgent in that priority's section. */
-export const isSectionedApart = (s: Pick<Suggestion, 'category'>) => s.category === 'supplements' || s.category === 'skin';
+const isSectionedApart = (s: Pick<Suggestion, 'category'>) => s.category === 'supplements' || s.category === 'skin';
 
 /** Appends `item` to `key`'s list, starting the list when the map has none. */
 function push<K, T>(map: Map<K, T[]>, key: K, item: T): void {
@@ -168,7 +168,7 @@ export function questionKeys(id: string): string[] {
 }
 
 /** The screening group a suggestion is about, by its id: `screening-lung-overdue` is lung's. */
-export function screeningGroupOf(s: Pick<Suggestion, 'id' | 'category'>): string | null {
+function screeningGroupOf(s: Pick<Suggestion, 'id' | 'category'>): string | null {
   return s.category === 'screening' && s.id.startsWith('screening-') ? s.id.slice('screening-'.length).split('-')[0] : null;
 }
 

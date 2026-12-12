@@ -10,7 +10,7 @@ import { ruleOf, screeningAge } from './screening-rules';
 import { screeningNote } from './screening-note';
 
 /** The record's screening footer (Brad 2026-12-10): each test names its authority on its row and card. */
-export const RECORD_SCREENING_INTRO = 'Schedules follow published guidelines, named on each test. Discuss all screening decisions with your doctor.';
+const RECORD_SCREENING_INTRO = 'Schedules follow published guidelines, named on each test. Discuss all screening decisions with your doctor.';
 
 /** The colorectal notes picked by an age below the authority's start: Dr Brad's earlier start. */
 const AGE_PICKED_VIEW = new Set(ruleOf('colorectal').notes.flatMap((n) => ('below' in n && n.below !== undefined ? [n.text] : [])));

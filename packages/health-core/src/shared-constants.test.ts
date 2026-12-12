@@ -7,7 +7,13 @@
  * feet and inches `cmToFeetInches` gives across UNIT_DEFS' height range (FeetInchesSheet's
  * wheels); `advancePauseMs` is ADVANCE_PAUSE_MS (SystolicAdvance.pause); `metricTint` and
  * `labTint` are metric-tint.ts (MetricChart.palette's light values); `lpaUnits` is LPA_UNITS, in
- * its order (RecordStore.lpaUnits, US-25 AC43).
+ * its order (RecordStore.lpaUnits, US-25 AC43). US-25 AC55: `topicIds` is TOPICS' order (HealthTopic's
+ * cases); `uploadLabsPlacements` is UPLOAD_LABS_PLACEMENTS (HealthTopic.uploadLabsEvent); `lipidRows`
+ * is the Cholesterol topic's rows (TopicPlan's lipid list); `syncWords` are the web's three save words
+ * that match the iPhone's headline (sync-control.tsx, SyncStatusText.headline), `{provider}` for the
+ * provider's name; `recordChangedSinceAsked` is RECORD_CHANGED_SINCE_ASKED (ChatEdits.moved);
+ * `chatDeleted` is the chat step's line beside a record not erased (EraseText.failed, notWritten).
+ * US-03 AC14: `pressureOrder` is PRESSURE_ORDER (BloodPressureSheet.pressureOrder, the line under its boxes).
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
@@ -18,10 +24,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
+import { RECORD_CHANGED_SINCE_ASKED } from './erase';
+import { eraseOutcomeWords } from './erase-outcome';
 import { LAB_TINT, METRIC_TINT } from './metric-tint';
+import { TOPICS, planSections } from './plan-sections';
+import { planTopics } from './plan-topics';
+import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
 import { LPA_UNITS, UNIT_DEFS } from './units';
 import { cmToFeetInches } from './units-display';
-import { BIRTH_YEAR_MIN, birthInFuture } from './validation';
+import { BIRTH_YEAR_MIN, PRESSURE_ORDER, birthInFuture } from './validation';
 
 /** Moments either side of a month's and a year's start at UTC+14, where `birthInFuture` judges them. */
 const MOMENTS = [
@@ -43,9 +54,25 @@ function feetAndInches() {
   return { heightFeet: span('feet'), heightInches: span('inches') };
 }
 
+/** The Cholesterol topic's rows, in order, for a full form with no derived rows. */
+function lipidRows(): string[] {
+  const facts = { formFull: true, derived: { whtr: false, nonHdl: false, egfr: false }, weightAskedWithHeight: false, labValues: [], deviceHealth: false, screeningNote: false };
+  const layout = planTopics(planSections([]), { medications: [], screenings: [] }, facts);
+  const rows = layout.kind === 'topics' ? layout.topics.find((t) => t.topic === 'cholesterol')?.rows ?? [] : [];
+  return rows.flatMap((row) => (row.kind === 'core' ? [row.metric] : []));
+}
+
+const webSource = (file: string) => readFileSync(join(__dirname, '../../../widget-src', file), 'utf8');
+/** One of the web's save words (sync-control.tsx), a provider's name as `{provider}`. */
+function webSaveWord(name: string): string {
+  const m = new RegExp(`^const ${name} = (?:\\(provider: string\\) => \`(.*)\`|'(.*)');$`, 'm').exec(webSource('standalone/sync-control.tsx'));
+  if (!m) throw new Error(`sync-control.tsx: no ${name}`);
+  return (m[1] ?? m[2]).replace('${provider}', '{provider}');
+}
+
 function generate() {
   return {
-    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts',
+    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, plan-topics.ts, upload-events.ts, erase.ts, erase-outcome.ts; widget-src/standalone/sync-control.tsx',
     birthYearMin: BIRTH_YEAR_MIN,
     latestBirthMonth: MOMENTS.flatMap(({ now, years }) => years.map((year) => ({ now, year, month: latestMonth(year, now) }))),
     ...feetAndInches(),
@@ -53,11 +80,18 @@ function generate() {
     metricTint: METRIC_TINT,
     labTint: LAB_TINT,
     lpaUnits: LPA_UNITS,
+    topicIds: TOPICS.map((t) => t.topic),
+    uploadLabsPlacements: UPLOAD_LABS_PLACEMENTS,
+    lipidRows: lipidRows(),
+    syncWords: { saving: webSaveWord('SAVING_TO'), synced: webSaveWord('SYNCED_TO'), notSynced: webSaveWord('NOT_SYNCED') },
+    recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
+    chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
+    pressureOrder: PRESSURE_ORDER,
   };
 }
 
 const swiftTests = () => readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/SharedConstantsTableTests.swift'), 'utf8');
-const swiftSource = (file: string) => readFileSync(join(__dirname, '../../../ios/HealthRoadmap/MyData', file), 'utf8');
+const swiftSource = (file: string) => readFileSync(join(__dirname, '../../../ios/HealthRoadmap', file.includes('/') ? file : `MyData/${file}`), 'utf8');
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
   it('equals the committed table', async () => {
@@ -99,5 +133,50 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     for (const [metric, tint] of Object.entries(rest)) expect(light(`"${metric}"`), metric).toEqual([tint]);
     expect(light('MyData\\.bloodPressure'), 'blood pressure').toEqual([blood_pressure, diastolic_bp]);
     expect(light('"psa"'), 'the lab slate').toEqual([LAB_TINT]);
+  });
+
+  // US-25 AC55: CI runs no Swift, so each Swift copy is read from its source here too.
+  describe('US-25 AC55: the Swift copies of words and orders the web also holds', () => {
+    const table = generate();
+    const match = (file: string, re: RegExp) => {
+      const m = re.exec(swiftSource(file));
+      expect(m, `${file}: ${re}`).not.toBeNull();
+      return m!;
+    };
+
+    it('the table holds what the web and health-core say today', () => {
+      expect(table.topicIds[0]).toBe('weight');
+      expect(table.lipidRows).toEqual(['apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa']);
+      expect(table.syncWords).toEqual({ saving: 'Saving to {provider}\u2026', synced: 'Synced to {provider}', notSynced: 'Not synced yet.' });
+      expect(table.chatDeleted).toBe('Your chat history was deleted.');
+    });
+
+    it('HealthTopic\'s cases are the topic ids, in order; its "Upload labs" headings are UPLOAD_LABS_PLACEMENTS', () => {
+      const cases = match('MyData/TopicPlan.swift', /enum HealthTopic: [^{]*\{\n\s*case ([\w, ]+)\n/)[1].split(', ');
+      expect(cases).toEqual(table.topicIds);
+      const upload = match('MyData/TopicPlan.swift', /var uploadLabsEvent: Analytics\.Event\? \{\n([\s\S]*?)\n\s*default: nil/)[1];
+      const placed = [...upload.matchAll(/case \.(\w+): \.uploadLabs\w+/g)].map((m) => m[1]);
+      expect(cases.filter((c) => placed.includes(c))).toEqual(table.uploadLabsPlacements);
+      expect(placed).toHaveLength(table.uploadLabsPlacements.length);
+    });
+
+    it('TopicPlan\'s lipid rows are the Cholesterol topic\'s, in order', () => {
+      expect(JSON.parse(match('MyData/TopicPlan.swift', /^\s*lipids = \[(.*?)\]\.compactMap/m)[1].replace(/^/, '[') + ']')).toEqual(table.lipidRows);
+    });
+
+    it('SyncStatusText\'s headlines are the web\'s three save words', () => {
+      const headline = (status: string) => match('Sync/SyncStatusText.swift', new RegExp(`^\\s*case \\.${status}: "(.*)"$`, 'm'))[1].replace('\\(provider.label)', '{provider}');
+      expect({ saving: headline('saving'), synced: headline('synced'), notSynced: headline('problem') }).toEqual(table.syncWords);
+    });
+
+    it('ChatEdits.moved is RECORD_CHANGED_SINCE_ASKED; EraseText\'s chat line is the chat step\'s', () => {
+      expect(match('Chat/ChatEdits.swift', /^\s*static let moved = "(.*)"$/m)[1]).toBe(table.recordChangedSinceAsked);
+      expect(match('MyData/EraseText.swift', /if chatErased \{ text \+= " (.*)" \}/)[1]).toBe(table.chatDeleted);
+      expect(match('MyData/EraseText.swift', /\(chatErased \? " (.*)" : ""\)/)[1]).toBe(table.chatDeleted);
+    });
+
+    it('US-03 AC14: BloodPressureSheet.pressureOrder is PRESSURE_ORDER', () => {
+      expect(match('MyData/BloodPressureSheet.swift', /^\s*static let pressureOrder = "(.*)"$/m)[1]).toBe(table.pressureOrder);
+    });
   });
 });

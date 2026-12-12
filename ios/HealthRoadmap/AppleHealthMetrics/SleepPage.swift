@@ -11,24 +11,18 @@ struct SleepPage: View {
     let live: LiveHealth
     /// The card's night: the page reads back to it and opens on it (Codex R2).
     let reading: Date?
-    /// Sleep's "About" guide (US-58 AC7); nil shows none.
-    var guide: MetricGuide? = nil
     @State private var range = LiveMetric.sleep.opening
     @State private var nights: [SleepNight] = []
-    @State private var read = false
+    /// How far the read has got: drawn, removed, finished (AC2, Codex R1, N7).
+    @State private var progress = LiveRead.unasked
     /// D's night, by its day; nil for the newest up to today (`LiveMaths.newestNight`).
     @State private var picked: Date?
     @State private var scrolledTo = Date.distantPast
     @State private var selected: SleepNight?
-    /// The card's night is not yet in view: until the first read lands the chart has no
-    /// nights to reach it, whatever range is picked (N7).
-    @State private var opening = true
-    /// The wake and appearance the nights belong to (AC2, Codex R1).
-    @State private var readFor: ReadFor?
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        LivePageFrame(metric: .sleep, ranges: LiveRange.sleep, range: $range, empty: read && !nights.contains(where: \.hasSleep), key: [live.wakes, live.removals[.sleep] ?? 0], guide: guide) { shows in
+        LivePageFrame(metric: .sleep, ranges: LiveRange.sleep, range: $range, empty: progress.drawn == .shown && !nights.contains(where: \.hasSleep), key: [live.wakes, live.removals[.sleep] ?? 0]) { shows in
             await load(ReadFor(wakes: live.wakes, shows: shows, removals: live.removals[.sleep] ?? 0))
         } reset: {
             selected = nil
@@ -62,27 +56,29 @@ struct SleepPage: View {
     /// read marks nothing read (N1).
     private func load(_ fresh: ReadFor) async {
         // Disconnected by an erase: nothing is read or drawn (US-72 AC10, AppleHealthSync's one rule).
-        guard fresh != readFor, let ticket = live.ticket() else { return }
-        // Sleep's history was removed: nothing old stays drawn (Codex R2).
-        if let readFor, readFor.removals != fresh.removals {
+        guard fresh != progress.done, let ticket = live.ticket() else { return }
+        // Sleep's history was removed since the last finished read: nothing old stays drawn (Codex R2).
+        let clears = LiveRead.removed(since: progress.done, fresh)
+        if clears {
             nights = []
-            read = false
             picked = nil
             selected = nil
         }
+        progress = LiveRead.transition(progress, .asked(fresh, clears: clears))
         let (store, now, calendar) = (live.reader(ticket), live.now(), live.calendar)
         if nights.isEmpty, let kept = await live.history.keptNights(calendar: calendar), live.holds(ticket) { land(kept) }
         if nights.isEmpty, let first = try? await LiveHealth.readNights(store, reaching: reading, now: now, calendar: calendar), live.holds(ticket) { land(first) }
         guard let read = try? await live.history.refreshNights(store, now: now, calendar: calendar), live.holds(ticket) else { return }
         land(read)
-        readFor = fresh
+        progress = LiveRead.transition(progress, .refreshed(fresh))
     }
 
     private func land(_ read: [SleepNight]) {
         if read != nights { nights = read }
-        self.read = true
-        scrolledTo = Self.landed(opening: opening, scrolledTo: scrolledTo, geometry: geometry, reading: reading)
-        opening = false
+        // The card's night is not yet in view until the first read lands: before it the chart
+        // has no nights to reach it, whatever range is picked (N7).
+        scrolledTo = Self.landed(opening: progress.drawn == .never, scrolledTo: scrolledTo, geometry: geometry, reading: reading)
+        progress = LiveRead.transition(progress, .landed)
     }
 
     /// Where the chart sits once the nights land: on the card's night while it is still to be

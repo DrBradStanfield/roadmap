@@ -20,6 +20,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { postMessages } from './anthropic-messages';
+import { positiveInt } from './search-knowledge';
 import { CLASSIFIER_MAX_TOKENS, CLASSIFIER_MODEL as PRODUCTION_CLASSIFIER_MODEL, PROMPT_CACHE, getArg as getArgOf, modelParams, parseClassification, summaryLine, toStat, type CallStat, type Classification } from '../packages/health-core/src/models';
 const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defaultValue);
 
@@ -31,8 +32,18 @@ const __dirname = path.dirname(__filename);
 // ---------------------------------------------------------------------------
 
 const args = process.argv.slice(2);
-const runs = Math.max(1, parseInt(getArg('--runs', '3'), 10));
-const concurrency = Math.max(1, parseInt(getArg('--concurrency', '2'), 10));
+// A count flag given is digits only and 1 or more, the router harness's rule (US-15 AC24c), or the run
+// exits before the key check and any API call. Before, `--runs abc` was NaN: no call, and a pass.
+const countArg = (flag: string, defaultValue: string) => {
+  try {
+    return positiveInt(flag, args.includes(flag) ? args[args.indexOf(flag) + 1] : defaultValue);
+  } catch (error) {
+    console.error(`Error: ${(error as Error).message}`);
+    process.exit(1);
+  }
+};
+const runs = countArg('--runs', '3');
+const concurrency = countArg('--concurrency', '2');
 
 // Prefer ANTHROPIC_TEST_API_KEY if set — keeps harness spend isolated from
 // the prod key. Falls back to ANTHROPIC_API_KEY otherwise (matches

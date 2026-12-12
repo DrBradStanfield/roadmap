@@ -45,10 +45,10 @@ export function startReplyLength(text: string): ReplyLength {
   return words <= YOUTUBE_MAX_WORDS ? { kind: 'within', text, words } : { kind: 'shortening', long: text, words };
 }
 
-/** The shorten call's answer as an event: null (the call failed or was refused), empty or SKIP_NO_REPLY failed. */
+/** The shorten call's answer as an event: null (the call failed or was refused), empty or starting SKIP_NO_REPLY failed. */
 export function shortenEvent(text: string | null): ReplyLengthEvent {
   const t = text?.trim() ?? '';
-  return !t || t === 'SKIP_NO_REPLY' ? { type: 'shorten-failed' } : { type: 'shortened', text: t };
+  return !t || t.startsWith('SKIP_NO_REPLY') ? { type: 'shorten-failed' } : { type: 'shortened', text: t };
 }
 
 export function transition(state: ReplyLength, event: ReplyLengthEvent): ReplyLength {

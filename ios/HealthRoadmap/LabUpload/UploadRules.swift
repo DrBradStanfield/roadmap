@@ -14,13 +14,15 @@ extension LabFileReader {
 
     /// The reader's limits and kinds, from the engine's answer (US-52 AC19): pages per PDF, characters
     /// per text page, a picture's long side, files per folder, and each kind a picked file is read as,
-    /// with its MIME type. `today` is what an engine before these fields reads as, and today's engine sends.
+    /// with its MIME type; and (US-52 AC24) the PDF page-text threshold, above which a page goes as text.
+    /// `today` is what an engine before these fields reads as, and today's engine sends.
     struct Limits: Equatable, Sendable {
         let pdfPages: Int
         let textPageChars: Int
         let photoPx: Int
         let filesPerPick: Int
         let fileTypes: [String: String]
+        var textPageThreshold = textThreshold
 
         static let today = Limits(pdfPages: maxPages, textPageChars: maxTextChars, photoPx: 2000, filesPerPick: maxFolderFiles, fileTypes: mimeTypes)
     }
@@ -56,7 +58,7 @@ extension LabFileReader {
             struct Answer: Decodable {
                 struct Limits: Decodable {
                     let fileBytes: Int, zipMembers: Int, folderBytes: Int
-                    let pdfPages: Int?, textPageChars: Int?, photoPx: Int?, filesPerPick: Int?
+                    let pdfPages: Int?, textPageChars: Int?, photoPx: Int?, filesPerPick: Int?, textPageThreshold: Int?
                 }
                 let limits: Limits
                 let files: [Verdict]
@@ -76,7 +78,8 @@ extension LabFileReader {
             let kinds = read.fileTypes.flatMap { $0.isEmpty ? nil : $0 } ?? today.fileTypes
             let limits = Limits(pdfPages: held(read.limits.pdfPages, today.pdfPages), textPageChars: held(read.limits.textPageChars, today.textPageChars),
                                 photoPx: held(read.limits.photoPx, today.photoPx), filesPerPick: held(read.limits.filesPerPick, today.filesPerPick),
-                                fileTypes: kinds.filter { mimeTypes[$0.key] != nil })
+                                fileTypes: kinds.filter { mimeTypes[$0.key] != nil },
+                                textPageThreshold: held(read.limits.textPageThreshold, today.textPageThreshold))
             self.init(file: { name, bytes in fileVerdicts[Key(name: scalars(name), bytes: bytes)] ?? .unsupported },
                       member: { path in memberVerdicts[scalars(path)] ?? .hidden },
                       maxMemberBytes: read.limits.fileBytes, maxMembers: read.limits.zipMembers, maxTotalBytes: read.limits.folderBytes, limits: limits)

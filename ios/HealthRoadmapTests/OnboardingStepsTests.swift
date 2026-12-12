@@ -15,6 +15,41 @@ final class OnboardingStepsTests: XCTestCase {
         XCTAssertTrue(OnboardingSteps.needsFlow(profile(sex: "male", year: 1970)), "no height")
     }
 
+    /// US-54 AC11: the web's two birth checks. A record whose birth year is before 1900, or whose birth
+    /// month is after this one (in the zone furthest ahead), does not hold a birth: the flow asks it again,
+    /// the page says why in the engine's words, and a restart never offers it back.
+    func testABirthTheWebWouldNotKeepIsAskedAgain_US54_AC11() throws {
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-26T00:00:00Z"))
+        let early = profile(sex: "female", year: 1899, month: 5, height: "165")
+        let future = profile(sex: "female", year: 2026, month: 11, height: "165")
+        let nextYear = profile(sex: "female", year: 2027, height: "165")
+        let kept = profile(sex: "female", year: 2026, month: 10, height: "165")
+        for record in [early, future, nextYear] {
+            XCTAssertTrue(OnboardingSteps.needsFlow(record, now: now), "\(record)")
+            XCTAssertEqual(OnboardingSteps.start(record, healthAsked: true, now: now), .birth, "\(record)")
+            XCTAssertEqual(OnboardingSteps.supplied(fromHealth: [.birth], profile: record, weightDay: nil, now: now), [], "\(record)")
+        }
+        XCTAssertEqual(OnboardingSteps.birthFault(early, now: now), "Birth year must be after 1900.")
+        XCTAssertEqual(OnboardingSteps.birthFault(future, now: now), "Your birth month cannot be in the future.")
+        XCTAssertEqual(OnboardingSteps.birthFault(nextYear, now: now), "Birth year cannot be in the future.", "the engine's words for a later year")
+        XCTAssertEqual(OnboardingSteps.next(after: .sex, profile: early, onlyMissing: true), .birth, "after a connect too")
+        XCTAssertFalse(OnboardingSteps.needsFlow(kept, now: now))
+        XCTAssertNil(OnboardingSteps.birthFault(kept, now: now))
+        XCTAssertFalse(OnboardingSteps.needsFlow(profile(sex: "female", year: 1900, height: "165"), now: now), "1900 is kept")
+        let novemberAtUTC14 = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-31T10:00:00Z"))
+        XCTAssertNil(OnboardingSteps.birthFault(future, now: novemberAtUTC14), "November has begun at UTC+14")
+        var answers = OnboardingView.Answers()
+        (answers.birthYear, answers.birthMonth, answers.birthAnswered) = (1980, 5, true)
+        answers.forget(whatIsNotIn: early)
+        XCTAssertFalse(answers.birthAnswered, "Continue waits for a birth chosen again")
+        // The words follow the wheels: the stored birth's fault while they stand in for it, none once they
+        // hold an answer (Apple Health's birth after a connect, or a wheel moved).
+        XCTAssertEqual(answers.birthFault(stored: early, now: now), "Birth year must be after 1900.")
+        (answers.birthYear, answers.birthMonth, answers.birthAnswered) = (1975, 4, true) // prefill(from: Health)
+        XCTAssertNil(answers.birthFault(stored: early, now: now))
+        XCTAssertNil(OnboardingView.Answers().birthFault(stored: kept, now: now), "a kept birth has no words")
+    }
+
     /// An erase on any device raises the record's erase count; with the answers gone,
     /// the questions come back. A higher count with the answers still there does not.
     func testAnEraseAnywhereBringsTheQuestionsBack_AC7() {
@@ -211,7 +246,7 @@ final class OnboardingStepsTests: XCTestCase {
     }
 
     /// US-25 AC39: feet and inches typed on an Arabic or Persian keypad read as their ASCII
-    /// twins, as the boxes take them; empty inches still mean 0.
+    /// twins, as the boxes take them; an empty box still means 0 (US-54 AC10).
     func testFeetAndInchesReadArabicIndicDigits_US25_AC39() {
         func height(_ feet: String, _ inches: String) -> MyData.FeetInches? {
             var box = TypedAnswer(metric: "height", us: true)
@@ -222,7 +257,8 @@ final class OnboardingStepsTests: XCTestCase {
         XCTAssertEqual(height("\u{0665}", "\u{0661}\u{0661}"), height("5", "11"))
         XCTAssertEqual(height("\u{06F5}", "\u{06F1}\u{06F1}"), height("5", "11"))
         XCTAssertEqual(height("\u{0665}", ""), MyData.FeetInches(feet: 5, inches: 0))
-        XCTAssertNil(height("", "11"))
+        XCTAssertEqual(height("", "11"), MyData.FeetInches(feet: 0, inches: 11), "an empty feet box is 0 feet (US-54 AC10)")
+        XCTAssertNil(height("", ""))
     }
 
     /// A weight typed in lb is saved as the right number in the units the edit reads.
@@ -383,6 +419,27 @@ final class OnboardingStepsTests: XCTestCase {
         XCTAssertEqual(OnboardingSteps.supplied(fromHealth: [.height], profile: held, weightDay: "2026-10-01", now: now, calendar: utc), [.height], "a weight Health did not give stays out")
         XCTAssertEqual(OnboardingSteps.supplied(fromHealth: [.sex, .birth, .height], profile: profile(), weightDay: nil, now: now, calendar: utc), [],
                        "only what the record holds: an erase since leaves nothing skipped")
+    }
+
+    /// US-54 AC9: the year a weight stays fresh is a Gregorian year whatever calendar the phone is set to, so every
+    /// client uses one cutoff. An Islamic year is about eleven days shorter, so a weight a Gregorian year old would
+    /// read as stale under it. The phone's calendar still gives the time zone the day is read in.
+    func testTheWeightYearIsGregorianInAnyCalendar_US54_AC9() {
+        let now = Date(timeIntervalSince1970: 1_792_972_800) // 2026-10-26, midnight UTC
+        for identifier: Calendar.Identifier in [.islamicUmmAlQura, .hebrew, .persian, .buddhist, .japanese] {
+            var phone = Calendar(identifier: identifier)
+            phone.timeZone = .gmt
+            XCTAssertTrue(OnboardingSteps.fresh("2025-10-26", now: now, calendar: phone), "\(identifier): a Gregorian year to the day is fresh")
+            XCTAssertFalse(OnboardingSteps.fresh("2025-10-25", now: now, calendar: phone), "\(identifier): a day more is stale")
+            let held = profile(sex: "female", year: 1985, month: 3, height: "170")
+            XCTAssertEqual(OnboardingSteps.start(held, healthAsked: true, skip: [.sex], weightDay: "2025-10-26", now: now, calendar: phone), .review, "\(identifier)")
+        }
+        // The calendar's zone still picks the day: at 1 pm UTC on 25 October 2026 it is already the 26th in Auckland.
+        var auckland = Calendar(identifier: .islamicUmmAlQura)
+        auckland.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+        let lateOn25th = Date(timeIntervalSince1970: 1_792_972_800 - 11 * 3600) // 2026-10-25 13:00 UTC, 02:00 on the 26th in Auckland
+        XCTAssertFalse(OnboardingSteps.fresh("2025-10-25", now: lateOn25th, calendar: auckland), "the year counts from the local day")
+        XCTAssertTrue(OnboardingSteps.fresh("2025-10-26", now: lateOn25th, calendar: auckland))
     }
 
     /// AC3b, adversary R1 and Codex R2: once the stale weight is confirmed (today's row), it is

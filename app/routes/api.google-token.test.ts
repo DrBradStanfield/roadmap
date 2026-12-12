@@ -53,6 +53,24 @@ describe('US-09 AC47: the Google token exchange', () => {
   });
 });
 
+// The Origin allow-list is this route's only gate. Every other case sends an
+// allowed Origin, so these hold that a foreign, lookalike or missing one is
+// refused before Google is asked. The lookalike starts with an allowed Origin,
+// so a prefix match would let it through.
+describe('US-09: the Google token exchange checks the Origin', () => {
+  it.each([['https://evil.example'], ['https://drstanfield.com.evil.example'], [null]])('refuses Origin %s with 403 and no call to Google', async (origin) => {
+    const fetchSpy = vi.fn(async () => Response.json({ access_token: 'test-token-good', expires_in: 3600 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const headers: Record<string, string> = { 'fly-client-ip': '203.0.113.72', 'Content-Type': 'text/plain' };
+    if (origin) headers.Origin = origin;
+    const res = await action({ request: new Request('https://health-tool-app.fly.dev/api/google-token', {
+      method: 'POST', headers, body: JSON.stringify({ grantType: 'refresh', refreshToken: 'test-refresh-a' }),
+    }) } as never);
+    expect(res.status).toBe(403);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe('US-52 AC4k: the Google token limit per IP keys on the one per-IP bucket', () => {
   ipKeyedLimitCases({
     limit: 30, windowMs: 60_000, v6: '2001:db8:91', v4: '100.75',

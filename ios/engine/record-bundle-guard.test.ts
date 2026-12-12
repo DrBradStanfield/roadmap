@@ -5,11 +5,11 @@
  * every build and release; the control proves the checks see a full-plan part when one is reached.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { ALLOWED_INPUTS, EXCLUDED_INPUTS, EXCLUDED_TEXT, RECORD_PLAN_INPUTS, excludedReached, healthCoreInputs, unlistedInputs } from './engine-inputs.mjs';
+import { RECORD_PLAN_EXCLUDED } from '../../packages/health-core/src/record-plan-inputs.mjs';
+import { ALLOWED_INPUTS, EXCLUDED_INPUTS, EXCLUDED_TEXT, PLAN_EXCLUDED_THE_IPHONE_ALLOWS, excludedReached, healthCoreInputs, unlistedInputs } from './engine-inputs.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -30,18 +30,20 @@ describe('US-77 AC2: the iPhone engine bundles the record plan, not the full pla
     expect(healthCoreInputs(metafile)).toEqual(ALLOWED_INPUTS);
     expect(unlistedInputs(metafile)).toEqual([]);
     expect(excludedReached(metafile)).toEqual([]);
+    // US-77 AC7, AC15, AC16: no core-row cut-off and no card a value or a symptom answer raises.
+    const gone = ['row-target.ts', 'reference-hints.ts', 'bp-crisis.ts', 'screening-followups.ts', 'screening-bleeding.ts'];
+    expect(gone.filter((path) => !EXCLUDED_INPUTS.includes(path))).toEqual([]);
+    expect(healthCoreInputs(metafile).filter((path) => gone.includes(path))).toEqual([]);
     // Beyond health-core, only the engine's own files and zod.
     const rest = Object.keys(metafile.inputs).filter((path) => !path.startsWith('packages/health-core/src/'));
     expect(rest.filter((path) => !path.startsWith('ios/engine/') && !/(^|\/)node_modules\/zod\//.test(path))).toEqual([]);
   }, 120_000);
 
-  it('the allow-list starts from the record plan\'s own, and lists no full-plan part', () => {
-    const planTest = readFileSync(join(ROOT, 'packages/health-core/src/record-plan-bundle.test.ts'), 'utf8');
-    const planAllowed = [...planTest.slice(planTest.indexOf('const ALLOWED = ['), planTest.indexOf('];', planTest.indexOf('const ALLOWED = ['))).matchAll(/'([^']+\.ts)'/g)].map((m) => m[1]);
-    expect(planAllowed.length).toBeGreaterThan(40);
-    expect(RECORD_PLAN_INPUTS).toEqual(planAllowed);
+  it('lists no full-plan part, and excludes less than the record plan only by name', () => {
     expect(ALLOWED_INPUTS.filter((path: string) => EXCLUDED_INPUTS.includes(path))).toEqual([]);
     expect(new Set(ALLOWED_INPUTS).size).toBe(ALLOWED_INPUTS.length);
+    // Each part the iPhone takes back from the record plan's exclusions is one the plan excludes and the iPhone lists.
+    expect(PLAN_EXCLUDED_THE_IPHONE_ALLOWS.filter((path) => !RECORD_PLAN_EXCLUDED.includes(path) || !ALLOWED_INPUTS.includes(path))).toEqual([]);
   });
 
   it('holds none of the excluded parts\' text', async () => {

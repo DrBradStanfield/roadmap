@@ -1,0 +1,2613 @@
+{
+  "reference": "packages/health-core/src/vo2max-band-place.ts over vo2max-bands.ts vo2MaxBandsFor",
+  "rows": [
+    {
+      "sex": "male",
+      "age": 19,
+      "row": null,
+      "title": null,
+      "ranges": null
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "row": {
+        "sex": "male",
+        "fromAge": 20,
+        "toAge": 29,
+        "p20": 35.2,
+        "p50": 46.5,
+        "p80": 54.5,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 35.2
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 35.2,
+            "below": 46.5
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 46.5,
+            "below": 54.5
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 54.5,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 20 to 29",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 35.2",
+          "spoken": "Low, below 35.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "35.2 to 46.4",
+          "spoken": "Below Average, 35.2 to 46.4 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "46.5 to 54.4",
+          "spoken": "Above Average, 46.5 to 54.4 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "54.5 and above",
+          "spoken": "High, 54.5 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 29,
+      "row": {
+        "sex": "male",
+        "fromAge": 20,
+        "toAge": 29,
+        "p20": 35.2,
+        "p50": 46.5,
+        "p80": 54.5,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 35.2
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 35.2,
+            "below": 46.5
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 46.5,
+            "below": 54.5
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 54.5,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 20 to 29",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 35.2",
+          "spoken": "Low, below 35.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "35.2 to 46.4",
+          "spoken": "Below Average, 35.2 to 46.4 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "46.5 to 54.4",
+          "spoken": "Above Average, 46.5 to 54.4 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "54.5 and above",
+          "spoken": "High, 54.5 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "row": {
+        "sex": "male",
+        "fromAge": 30,
+        "toAge": 39,
+        "p20": 29.8,
+        "p50": 39.7,
+        "p80": 50,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 29.8
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 29.8,
+            "below": 39.7
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 39.7,
+            "below": 50
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 50,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 30 to 39",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 29.8",
+          "spoken": "Low, below 29.8 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "29.8 to 39.6",
+          "spoken": "Below Average, 29.8 to 39.6 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "39.7 to 49.9",
+          "spoken": "Above Average, 39.7 to 49.9 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "50.0 and above",
+          "spoken": "High, 50.0 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "row": {
+        "sex": "male",
+        "fromAge": 40,
+        "toAge": 49,
+        "p20": 26.7,
+        "p50": 35.3,
+        "p80": 45.2,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 26.7
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 26.7,
+            "below": 35.3
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 35.3,
+            "below": 45.2
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 45.2,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 40 to 49",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 26.7",
+          "spoken": "Low, below 26.7 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "26.7 to 35.2",
+          "spoken": "Below Average, 26.7 to 35.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "35.3 to 45.1",
+          "spoken": "Above Average, 35.3 to 45.1 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "45.2 and above",
+          "spoken": "High, 45.2 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "row": {
+        "sex": "male",
+        "fromAge": 50,
+        "toAge": 59,
+        "p20": 22.2,
+        "p50": 29.2,
+        "p80": 38.3,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 22.2
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 22.2,
+            "below": 29.2
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 29.2,
+            "below": 38.3
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 38.3,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 50 to 59",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 22.2",
+          "spoken": "Low, below 22.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "22.2 to 29.1",
+          "spoken": "Below Average, 22.2 to 29.1 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "29.2 to 38.2",
+          "spoken": "Above Average, 29.2 to 38.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "38.3 and above",
+          "spoken": "High, 38.3 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 59,
+      "row": {
+        "sex": "male",
+        "fromAge": 50,
+        "toAge": 59,
+        "p20": 22.2,
+        "p50": 29.2,
+        "p80": 38.3,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 22.2
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 22.2,
+            "below": 29.2
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 29.2,
+            "below": 38.3
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 38.3,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 50 to 59",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 22.2",
+          "spoken": "Low, below 22.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "22.2 to 29.1",
+          "spoken": "Below Average, 22.2 to 29.1 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "29.2 to 38.2",
+          "spoken": "Above Average, 29.2 to 38.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "38.3 and above",
+          "spoken": "High, 38.3 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "row": {
+        "sex": "male",
+        "fromAge": 60,
+        "toAge": 69,
+        "p20": 18,
+        "p50": 24.6,
+        "p80": 32,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 18
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 18,
+            "below": 24.6
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 24.6,
+            "below": 32
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 32,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 60 to 69",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 18.0",
+          "spoken": "Low, below 18.0 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "18.0 to 24.5",
+          "spoken": "Below Average, 18.0 to 24.5 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "24.6 to 31.9",
+          "spoken": "Above Average, 24.6 to 31.9 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "32.0 and above",
+          "spoken": "High, 32.0 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "row": {
+        "sex": "male",
+        "fromAge": 70,
+        "toAge": 79,
+        "p20": 18,
+        "p50": 20.6,
+        "p80": 25.9,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 18
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 18,
+            "below": 20.6
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 20.6,
+            "below": 25.9
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 25.9,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 70 to 79",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 18.0",
+          "spoken": "Low, below 18.0 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "18.0 to 20.5",
+          "spoken": "Below Average, 18.0 to 20.5 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "20.6 to 25.8",
+          "spoken": "Above Average, 20.6 to 25.8 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "25.9 and above",
+          "spoken": "High, 25.9 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "row": {
+        "sex": "male",
+        "fromAge": 80,
+        "toAge": 89,
+        "p20": 18,
+        "p50": 17.6,
+        "p80": 21.4,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 18
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 18,
+            "below": 21.4
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 21.4,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 80 to 89",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 18.0",
+          "spoken": "Low, below 18.0 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "18.0 to 21.3",
+          "spoken": "Above Average, 18.0 to 21.3 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "21.4 and above",
+          "spoken": "High, 21.4 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 89,
+      "row": {
+        "sex": "male",
+        "fromAge": 80,
+        "toAge": 89,
+        "p20": 18,
+        "p50": 17.6,
+        "p80": 21.4,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 18
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 18,
+            "below": 21.4
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 21.4,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "men aged 80 to 89",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 18.0",
+          "spoken": "Low, below 18.0 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "18.0 to 21.3",
+          "spoken": "Above Average, 18.0 to 21.3 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "21.4 and above",
+          "spoken": "High, 21.4 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "male",
+      "age": 90,
+      "row": null,
+      "title": null,
+      "ranges": null
+    },
+    {
+      "sex": "female",
+      "age": 19,
+      "row": null,
+      "title": null,
+      "ranges": null
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "row": {
+        "sex": "female",
+        "fromAge": 20,
+        "toAge": 29,
+        "p20": 27.2,
+        "p50": 36.6,
+        "p80": 44.8,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 27.2
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 27.2,
+            "below": 36.6
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 36.6,
+            "below": 44.8
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 44.8,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 20 to 29",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 27.2",
+          "spoken": "Low, below 27.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "27.2 to 36.5",
+          "spoken": "Below Average, 27.2 to 36.5 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "36.6 to 44.7",
+          "spoken": "Above Average, 36.6 to 44.7 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "44.8 and above",
+          "spoken": "High, 44.8 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 29,
+      "row": {
+        "sex": "female",
+        "fromAge": 20,
+        "toAge": 29,
+        "p20": 27.2,
+        "p50": 36.6,
+        "p80": 44.8,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 27.2
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 27.2,
+            "below": 36.6
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 36.6,
+            "below": 44.8
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 44.8,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 20 to 29",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 27.2",
+          "spoken": "Low, below 27.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "27.2 to 36.5",
+          "spoken": "Below Average, 27.2 to 36.5 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "36.6 to 44.7",
+          "spoken": "Above Average, 36.6 to 44.7 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "44.8 and above",
+          "spoken": "High, 44.8 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "row": {
+        "sex": "female",
+        "fromAge": 30,
+        "toAge": 39,
+        "p20": 21.9,
+        "p50": 28.3,
+        "p80": 37,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 21.9
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 21.9,
+            "below": 28.3
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 28.3,
+            "below": 37
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 37,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 30 to 39",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 21.9",
+          "spoken": "Low, below 21.9 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "21.9 to 28.2",
+          "spoken": "Below Average, 21.9 to 28.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "28.3 to 36.9",
+          "spoken": "Above Average, 28.3 to 36.9 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "37.0 and above",
+          "spoken": "High, 37.0 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "row": {
+        "sex": "female",
+        "fromAge": 40,
+        "toAge": 49,
+        "p20": 19.7,
+        "p50": 25.7,
+        "p80": 33,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 19.7
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 19.7,
+            "below": 25.7
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 25.7,
+            "below": 33
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 33,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 40 to 49",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 19.7",
+          "spoken": "Low, below 19.7 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "19.7 to 25.6",
+          "spoken": "Below Average, 19.7 to 25.6 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "25.7 to 32.9",
+          "spoken": "Above Average, 25.7 to 32.9 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "33.0 and above",
+          "spoken": "High, 33.0 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "row": {
+        "sex": "female",
+        "fromAge": 50,
+        "toAge": 59,
+        "p20": 18.5,
+        "p50": 22.9,
+        "p80": 28.4,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 18.5
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 18.5,
+            "below": 22.9
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 22.9,
+            "below": 28.4
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 28.4,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 50 to 59",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 18.5",
+          "spoken": "Low, below 18.5 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "18.5 to 22.8",
+          "spoken": "Below Average, 18.5 to 22.8 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "22.9 to 28.3",
+          "spoken": "Above Average, 22.9 to 28.3 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "28.4 and above",
+          "spoken": "High, 28.4 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 59,
+      "row": {
+        "sex": "female",
+        "fromAge": 50,
+        "toAge": 59,
+        "p20": 18.5,
+        "p50": 22.9,
+        "p80": 28.4,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 18.5
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 18.5,
+            "below": 22.9
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 22.9,
+            "below": 28.4
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 28.4,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 50 to 59",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 18.5",
+          "spoken": "Low, below 18.5 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "18.5 to 22.8",
+          "spoken": "Below Average, 18.5 to 22.8 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "22.9 to 28.3",
+          "spoken": "Above Average, 22.9 to 28.3 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "28.4 and above",
+          "spoken": "High, 28.4 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "row": {
+        "sex": "female",
+        "fromAge": 60,
+        "toAge": 69,
+        "p20": 15,
+        "p50": 19.6,
+        "p80": 24.3,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 15
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 15,
+            "below": 19.6
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 19.6,
+            "below": 24.3
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 24.3,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 60 to 69",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 15.0",
+          "spoken": "Low, below 15.0 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "15.0 to 19.5",
+          "spoken": "Below Average, 15.0 to 19.5 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "19.6 to 24.2",
+          "spoken": "Above Average, 19.6 to 24.2 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "24.3 and above",
+          "spoken": "High, 24.3 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "row": {
+        "sex": "female",
+        "fromAge": 70,
+        "toAge": 79,
+        "p20": 15,
+        "p50": 17.2,
+        "p80": 20.8,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 15
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 15,
+            "below": 17.2
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 17.2,
+            "below": 20.8
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 20.8,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 70 to 79",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 15.0",
+          "spoken": "Low, below 15.0 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "15.0 to 17.1",
+          "spoken": "Below Average, 15.0 to 17.1 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "17.2 to 20.7",
+          "spoken": "Above Average, 17.2 to 20.7 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "20.8 and above",
+          "spoken": "High, 20.8 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "row": {
+        "sex": "female",
+        "fromAge": 80,
+        "toAge": 89,
+        "p20": 15,
+        "p50": 15.4,
+        "p80": 18.4,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 15
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 15,
+            "below": 15.4
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 15.4,
+            "below": 18.4
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 18.4,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 80 to 89",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 15.0",
+          "spoken": "Low, below 15.0 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "15.0 to 15.3",
+          "spoken": "Below Average, 15.0 to 15.3 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "15.4 to 18.3",
+          "spoken": "Above Average, 15.4 to 18.3 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "18.4 and above",
+          "spoken": "High, 18.4 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 89,
+      "row": {
+        "sex": "female",
+        "fromAge": 80,
+        "toAge": 89,
+        "p20": 15,
+        "p50": 15.4,
+        "p80": 18.4,
+        "bands": [
+          {
+            "band": "low",
+            "label": "Low",
+            "from": null,
+            "below": 15
+          },
+          {
+            "band": "belowAverage",
+            "label": "Below Average",
+            "from": 15,
+            "below": 15.4
+          },
+          {
+            "band": "aboveAverage",
+            "label": "Above Average",
+            "from": 15.4,
+            "below": 18.4
+          },
+          {
+            "band": "high",
+            "label": "High",
+            "from": 18.4,
+            "below": null
+          }
+        ],
+        "note": "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests."
+      },
+      "title": "women aged 80 to 89",
+      "ranges": [
+        {
+          "band": "low",
+          "range": "Below 15.0",
+          "spoken": "Low, below 15.0 millilitres per kilogram per minute"
+        },
+        {
+          "band": "belowAverage",
+          "range": "15.0 to 15.3",
+          "spoken": "Below Average, 15.0 to 15.3 millilitres per kilogram per minute"
+        },
+        {
+          "band": "aboveAverage",
+          "range": "15.4 to 18.3",
+          "spoken": "Above Average, 15.4 to 18.3 millilitres per kilogram per minute"
+        },
+        {
+          "band": "high",
+          "range": "18.4 and above",
+          "spoken": "High, 18.4 and above millilitres per kilogram per minute"
+        }
+      ]
+    },
+    {
+      "sex": "female",
+      "age": 90,
+      "row": null,
+      "title": null,
+      "ranges": null
+    }
+  ],
+  "placements": [
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 35.1,
+      "shown": 35.1,
+      "text": "35.1",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 35.150000000000006,
+      "shown": 35.2,
+      "text": "35.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 35.160000000000004,
+      "shown": 35.2,
+      "text": "35.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 35.2,
+      "shown": 35.2,
+      "text": "35.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 46.4,
+      "shown": 46.4,
+      "text": "46.4",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 46.45,
+      "shown": 46.4,
+      "text": "46.4",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 46.46,
+      "shown": 46.5,
+      "text": "46.5",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 46.5,
+      "shown": 46.5,
+      "text": "46.5",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 54.4,
+      "shown": 54.4,
+      "text": "54.4",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 54.45,
+      "shown": 54.4,
+      "text": "54.4",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 54.46,
+      "shown": 54.5,
+      "text": "54.5",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 20,
+      "value": 54.5,
+      "shown": 54.5,
+      "text": "54.5",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 29.7,
+      "shown": 29.7,
+      "text": "29.7",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 29.75,
+      "shown": 29.8,
+      "text": "29.8",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 29.76,
+      "shown": 29.8,
+      "text": "29.8",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 29.8,
+      "shown": 29.8,
+      "text": "29.8",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 39.6,
+      "shown": 39.6,
+      "text": "39.6",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 39.650000000000006,
+      "shown": 39.7,
+      "text": "39.7",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 39.660000000000004,
+      "shown": 39.7,
+      "text": "39.7",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 39.7,
+      "shown": 39.7,
+      "text": "39.7",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 49.9,
+      "shown": 49.9,
+      "text": "49.9",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 49.95,
+      "shown": 50,
+      "text": "50.0",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 49.96,
+      "shown": 50,
+      "text": "50.0",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 30,
+      "value": 50,
+      "shown": 50,
+      "text": "50.0",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 26.599999999999998,
+      "shown": 26.6,
+      "text": "26.6",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 26.65,
+      "shown": 26.6,
+      "text": "26.6",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 26.66,
+      "shown": 26.7,
+      "text": "26.7",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 26.7,
+      "shown": 26.7,
+      "text": "26.7",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 35.199999999999996,
+      "shown": 35.2,
+      "text": "35.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 35.25,
+      "shown": 35.2,
+      "text": "35.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 35.26,
+      "shown": 35.3,
+      "text": "35.3",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 35.3,
+      "shown": 35.3,
+      "text": "35.3",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 45.1,
+      "shown": 45.1,
+      "text": "45.1",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 45.150000000000006,
+      "shown": 45.2,
+      "text": "45.2",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 45.160000000000004,
+      "shown": 45.2,
+      "text": "45.2",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 40,
+      "value": 45.2,
+      "shown": 45.2,
+      "text": "45.2",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 22.099999999999998,
+      "shown": 22.1,
+      "text": "22.1",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 22.15,
+      "shown": 22.2,
+      "text": "22.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 22.16,
+      "shown": 22.2,
+      "text": "22.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 22.2,
+      "shown": 22.2,
+      "text": "22.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 29.099999999999998,
+      "shown": 29.1,
+      "text": "29.1",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 29.15,
+      "shown": 29.2,
+      "text": "29.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 29.16,
+      "shown": 29.2,
+      "text": "29.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 29.2,
+      "shown": 29.2,
+      "text": "29.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 38.199999999999996,
+      "shown": 38.2,
+      "text": "38.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 38.25,
+      "shown": 38.2,
+      "text": "38.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 38.26,
+      "shown": 38.3,
+      "text": "38.3",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 50,
+      "value": 38.3,
+      "shown": 38.3,
+      "text": "38.3",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 17.9,
+      "shown": 17.9,
+      "text": "17.9",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 17.95,
+      "shown": 18,
+      "text": "18.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 17.96,
+      "shown": 18,
+      "text": "18.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 18,
+      "shown": 18,
+      "text": "18.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 24.5,
+      "shown": 24.5,
+      "text": "24.5",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 24.55,
+      "shown": 24.6,
+      "text": "24.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 24.560000000000002,
+      "shown": 24.6,
+      "text": "24.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 24.6,
+      "shown": 24.6,
+      "text": "24.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 31.9,
+      "shown": 31.9,
+      "text": "31.9",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 31.95,
+      "shown": 32,
+      "text": "32.0",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 31.96,
+      "shown": 32,
+      "text": "32.0",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 60,
+      "value": 32,
+      "shown": 32,
+      "text": "32.0",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 17.9,
+      "shown": 17.9,
+      "text": "17.9",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 17.95,
+      "shown": 18,
+      "text": "18.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 17.96,
+      "shown": 18,
+      "text": "18.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 18,
+      "shown": 18,
+      "text": "18.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 20.5,
+      "shown": 20.5,
+      "text": "20.5",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 20.55,
+      "shown": 20.6,
+      "text": "20.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 20.560000000000002,
+      "shown": 20.6,
+      "text": "20.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 20.6,
+      "shown": 20.6,
+      "text": "20.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 25.799999999999997,
+      "shown": 25.8,
+      "text": "25.8",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 25.849999999999998,
+      "shown": 25.8,
+      "text": "25.8",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 25.86,
+      "shown": 25.9,
+      "text": "25.9",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 70,
+      "value": 25.9,
+      "shown": 25.9,
+      "text": "25.9",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 17.9,
+      "shown": 17.9,
+      "text": "17.9",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 17.95,
+      "shown": 18,
+      "text": "18.0",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 17.96,
+      "shown": 18,
+      "text": "18.0",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 18,
+      "shown": 18,
+      "text": "18.0",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 21.299999999999997,
+      "shown": 21.3,
+      "text": "21.3",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 21.349999999999998,
+      "shown": 21.3,
+      "text": "21.3",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 21.36,
+      "shown": 21.4,
+      "text": "21.4",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 21.4,
+      "shown": 21.4,
+      "text": "21.4",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 27.099999999999998,
+      "shown": 27.1,
+      "text": "27.1",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 27.15,
+      "shown": 27.2,
+      "text": "27.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 27.16,
+      "shown": 27.2,
+      "text": "27.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 27.2,
+      "shown": 27.2,
+      "text": "27.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 36.5,
+      "shown": 36.5,
+      "text": "36.5",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 36.550000000000004,
+      "shown": 36.6,
+      "text": "36.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 36.56,
+      "shown": 36.6,
+      "text": "36.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 36.6,
+      "shown": 36.6,
+      "text": "36.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 44.699999999999996,
+      "shown": 44.7,
+      "text": "44.7",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 44.75,
+      "shown": 44.8,
+      "text": "44.8",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 44.76,
+      "shown": 44.8,
+      "text": "44.8",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 44.8,
+      "shown": 44.8,
+      "text": "44.8",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 21.799999999999997,
+      "shown": 21.8,
+      "text": "21.8",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 21.849999999999998,
+      "shown": 21.8,
+      "text": "21.8",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 21.86,
+      "shown": 21.9,
+      "text": "21.9",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 21.9,
+      "shown": 21.9,
+      "text": "21.9",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 28.2,
+      "shown": 28.2,
+      "text": "28.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 28.25,
+      "shown": 28.2,
+      "text": "28.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 28.26,
+      "shown": 28.3,
+      "text": "28.3",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 28.3,
+      "shown": 28.3,
+      "text": "28.3",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 36.9,
+      "shown": 36.9,
+      "text": "36.9",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 36.95,
+      "shown": 37,
+      "text": "37.0",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 36.96,
+      "shown": 37,
+      "text": "37.0",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 30,
+      "value": 37,
+      "shown": 37,
+      "text": "37.0",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 19.599999999999998,
+      "shown": 19.6,
+      "text": "19.6",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 19.65,
+      "shown": 19.6,
+      "text": "19.6",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 19.66,
+      "shown": 19.7,
+      "text": "19.7",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 19.7,
+      "shown": 19.7,
+      "text": "19.7",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 25.599999999999998,
+      "shown": 25.6,
+      "text": "25.6",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 25.65,
+      "shown": 25.6,
+      "text": "25.6",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 25.66,
+      "shown": 25.7,
+      "text": "25.7",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 25.7,
+      "shown": 25.7,
+      "text": "25.7",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 32.9,
+      "shown": 32.9,
+      "text": "32.9",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 32.95,
+      "shown": 33,
+      "text": "33.0",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 32.96,
+      "shown": 33,
+      "text": "33.0",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 33,
+      "shown": 33,
+      "text": "33.0",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 18.4,
+      "shown": 18.4,
+      "text": "18.4",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 18.45,
+      "shown": 18.4,
+      "text": "18.4",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 18.46,
+      "shown": 18.5,
+      "text": "18.5",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 18.5,
+      "shown": 18.5,
+      "text": "18.5",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 22.799999999999997,
+      "shown": 22.8,
+      "text": "22.8",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 22.849999999999998,
+      "shown": 22.8,
+      "text": "22.8",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 22.86,
+      "shown": 22.9,
+      "text": "22.9",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 22.9,
+      "shown": 22.9,
+      "text": "22.9",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 28.299999999999997,
+      "shown": 28.3,
+      "text": "28.3",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 28.349999999999998,
+      "shown": 28.4,
+      "text": "28.4",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 28.36,
+      "shown": 28.4,
+      "text": "28.4",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 50,
+      "value": 28.4,
+      "shown": 28.4,
+      "text": "28.4",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 14.9,
+      "shown": 14.9,
+      "text": "14.9",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 14.95,
+      "shown": 15,
+      "text": "15.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 14.96,
+      "shown": 15,
+      "text": "15.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 15,
+      "shown": 15,
+      "text": "15.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 19.5,
+      "shown": 19.5,
+      "text": "19.5",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 19.55,
+      "shown": 19.6,
+      "text": "19.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 19.560000000000002,
+      "shown": 19.6,
+      "text": "19.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 19.6,
+      "shown": 19.6,
+      "text": "19.6",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 24.2,
+      "shown": 24.2,
+      "text": "24.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 24.25,
+      "shown": 24.2,
+      "text": "24.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 24.26,
+      "shown": 24.3,
+      "text": "24.3",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 60,
+      "value": 24.3,
+      "shown": 24.3,
+      "text": "24.3",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 14.9,
+      "shown": 14.9,
+      "text": "14.9",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 14.95,
+      "shown": 15,
+      "text": "15.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 14.96,
+      "shown": 15,
+      "text": "15.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 15,
+      "shown": 15,
+      "text": "15.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 17.099999999999998,
+      "shown": 17.1,
+      "text": "17.1",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 17.15,
+      "shown": 17.2,
+      "text": "17.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 17.16,
+      "shown": 17.2,
+      "text": "17.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 17.2,
+      "shown": 17.2,
+      "text": "17.2",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 20.7,
+      "shown": 20.7,
+      "text": "20.7",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 20.75,
+      "shown": 20.8,
+      "text": "20.8",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 20.76,
+      "shown": 20.8,
+      "text": "20.8",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 70,
+      "value": 20.8,
+      "shown": 20.8,
+      "text": "20.8",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 14.9,
+      "shown": 14.9,
+      "text": "14.9",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 14.95,
+      "shown": 15,
+      "text": "15.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 14.96,
+      "shown": 15,
+      "text": "15.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 15,
+      "shown": 15,
+      "text": "15.0",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 15.3,
+      "shown": 15.3,
+      "text": "15.3",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 15.35,
+      "shown": 15.4,
+      "text": "15.4",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 15.360000000000001,
+      "shown": 15.4,
+      "text": "15.4",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 15.4,
+      "shown": 15.4,
+      "text": "15.4",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 18.299999999999997,
+      "shown": 18.3,
+      "text": "18.3",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 18.349999999999998,
+      "shown": 18.3,
+      "text": "18.3",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 18.36,
+      "shown": 18.4,
+      "text": "18.4",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 80,
+      "value": 18.4,
+      "shown": 18.4,
+      "text": "18.4",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 0,
+      "shown": 0,
+      "text": "0.0",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 25.25,
+      "shown": 25.2,
+      "text": "25.2",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 25.35,
+      "shown": 25.4,
+      "text": "25.4",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 25.65,
+      "shown": 25.6,
+      "text": "25.6",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 32.95,
+      "shown": 33,
+      "text": "33.0",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 40,
+      "value": 100,
+      "shown": 100,
+      "text": "100.0",
+      "band": "high"
+    }
+  ]
+}

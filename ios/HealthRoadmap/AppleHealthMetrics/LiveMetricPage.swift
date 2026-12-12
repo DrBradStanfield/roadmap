@@ -8,13 +8,11 @@ struct LiveHealthPage: View {
     let metric: LiveMetric
     /// The person's VO2 max bands, handed only to VO2 max's page (AC8); nil shows none.
     var bands: Vo2MaxBands? = nil
-    /// The metric's "About" guide (US-58 AC7), shown at the foot of its page; nil shows none.
-    var guide: MetricGuide? = nil
 
     var body: some View {
         let reading = live.cards[metric]?.date
         Group {
-            if metric == .sleep { SleepPage(live: live, reading: reading, guide: guide) } else { LiveMetricPage(live: live, metric: metric, reading: reading, bands: bands, guide: guide) }
+            if metric == .sleep { SleepPage(live: live, reading: reading) } else { LiveMetricPage(live: live, metric: metric, reading: reading, bands: bands) }
         }
         // Clarity's fixed screen name "Apple Health metric" while a page shows (usage signal).
         .onAppear { live.pagesOpen += 1 }
@@ -36,17 +34,15 @@ struct LiveMetricPage: View {
     let reading: Date?
     /// VO2 max's fitness bands for the person's age and sex (AC8).
     let bands: Vo2MaxBands?
-    let guide: MetricGuide?
     @State private var range: LiveRange
     @State private var days: [LivePoint] = []
     /// The days grouped as each range draws them, made on `LiveHistory` off the main thread (adversary R5).
     @State private var grouped: [Calendar.Component: [LivePoint]] = [:]
-    @State private var daysRead = false
-    /// D's hours, for each day read so far (`hoursRead`), read as the person moves to a day.
+    /// D's hours, for each day read so far (`progress.hours`), read as the person moves to a day.
     @State private var hours: [LivePoint] = []
-    @State private var hoursRead: Set<Date> = []
-    /// The wake and appearance the reads above belong to; a newer one reads again.
-    @State private var readFor: ReadFor?
+    /// The wake and appearance the reads above belong to, the days read and whether the days are
+    /// read; a newer wake or appearance reads again.
+    @State private var progress = LiveRead.unasked
     /// The range's bars, rebuilt after a read or a range change, never on a redraw (E2).
     @State private var points: [LivePoint] = []
     @State private var scrolledTo: Date
@@ -54,12 +50,11 @@ struct LiveMetricPage: View {
     /// The day that was today when the page last read, so D follows midnight (N5).
     @State private var today: Date
 
-    init(live: LiveHealth, metric: LiveMetric, reading: Date?, bands: Vo2MaxBands? = nil, guide: MetricGuide? = nil) {
+    init(live: LiveHealth, metric: LiveMetric, reading: Date?, bands: Vo2MaxBands? = nil) {
         self.live = live
         self.metric = metric
         self.reading = reading
         self.bands = bands
-        self.guide = guide
         _range = State(initialValue: metric.opening)
         let first = metric.opening == .day ? LiveHealth.pageStart(reaching: reading, back: 7, now: live.now(), calendar: live.calendar) : reading
         let geometry = LiveChartGeometry(range: metric.opening, now: live.now(), calendar: live.calendar, first: first)
@@ -88,7 +83,7 @@ struct LiveMetricPage: View {
         let geometry = geometry
         let inView = geometry.inView(range.isShort ? points : days, by: \.start, from: scrolledTo)
         let wanted = Wanted(wakes: live.wakes, removals: live.removals[metric] ?? 0, range: range, days: range == .day ? geometry.daysInView(from: scrolledTo) : [])
-        LivePageFrame(metric: metric, ranges: LiveRange.allCases, range: $range, empty: isEmpty, key: wanted, guide: guide) { shows in
+        LivePageFrame(metric: metric, ranges: LiveRange.allCases, range: $range, empty: isEmpty, key: wanted) { shows in
             if let ticket = live.ticket() { await load(wanted, shows: shows, under: ticket) }
         } reset: {
             selected = nil
@@ -122,7 +117,7 @@ struct LiveMetricPage: View {
 
     /// Read and drew nothing. A page opened from a card holds its reading, so it is never empty.
     private var isEmpty: Bool {
-        (range == .day ? !hoursRead.isEmpty : daysRead) && points.isEmpty
+        (range == .day ? !progress.hours.isEmpty : progress.isRead) && points.isEmpty
     }
 
     /// D reads the hours of each day in view it has not read; the other ranges read the days, once the
@@ -130,18 +125,17 @@ struct LiveMetricPage: View {
     private func load(_ wanted: Wanted, shows: Int, under ticket: LiveHealth.Ticket) async {
         let (store, now, calendar) = (live.reader(ticket), live.now(), live.calendar)
         let fresh = ReadFor(wakes: wanted.wakes, shows: shows, removals: wanted.removals)
-        if fresh != readFor {
+        if fresh != progress.asked {
             // The history was removed (access off, Health emptied): nothing old stays drawn (Codex R2).
-            if let readFor, readFor.removals != fresh.removals {
+            let clears = LiveRead.removed(since: progress.asked, fresh)
+            if clears {
                 days = []
                 grouped = [:]
                 hours = []
                 selected = nil
                 rebuild()
             }
-            readFor = fresh
-            hoursRead = []
-            daysRead = false
+            progress = LiveRead.transition(progress, .asked(fresh, clears: clears))
             if let moved = geometry.following(scrolledTo, wasToday: today) { scrolledTo = moved }
             today = calendar.startOfDay(for: now)
         }
@@ -153,13 +147,13 @@ struct LiveMetricPage: View {
                 hours = kept
                 rebuild()
             }
-            for day in wanted.days where !hoursRead.contains(day) {
+            for day in wanted.days where !progress.hours.contains(day) {
                 guard let read = try? await live.history.refreshHours(store, metric, day: day, now: now, calendar: calendar), live.holds(ticket) else { return }
                 let merged = (hours.filter { calendar.startOfDay(for: $0.start) != day } + read).sorted { $0.start < $1.start }
                 if merged != hours { hours = merged }
-                hoursRead.insert(day)
+                progress = LiveRead.transition(progress, .dayRead(day))
             }
-        } else if !daysRead {
+        } else if !progress.isRead {
             // The kept history draws at once (a first visit: 400 days), then what changed in Health
             // is read and kept (AC7a). Reading, merging and grouping run off the main thread.
             if days.isEmpty, let first = await live.firstDays(metric, reaching: reading, under: ticket), live.holds(ticket) {
@@ -167,7 +161,7 @@ struct LiveMetricPage: View {
             }
             guard let read = try? await live.history.refreshDays(store, metric, now: now, calendar: calendar), live.holds(ticket) else { return }
             if read != days { await show(read, calendar: calendar, under: ticket) }
-            daysRead = true
+            if let asked = progress.asked { progress = LiveRead.transition(progress, .refreshed(asked)) }
         }
         rebuild()
     }
@@ -257,15 +251,6 @@ struct LiveMetricPage: View {
     }
 }
 
-/// The wake and the appearance a page's reads belong to: a new one of either reads again
-/// (AC2: each showing reads; Codex R1). Scrolling within one keeps its per-day reads.
-struct ReadFor: Equatable {
-    let wakes: Int
-    let shows: Int
-    /// The metric's history removals (Codex R2).
-    var removals = 0
-}
-
 /// What both pages share (AC7, AC9): the range picker, the chart or its empty line, the
 /// "From Apple Health" line under it, the read (`key` changes read again), a reset when
 /// the range changes, and anything listed below.
@@ -275,8 +260,6 @@ struct LivePageFrame<Key: Equatable, Content: View, Below: View>: View {
     @Binding var range: LiveRange
     let empty: Bool
     let key: Key
-    /// The metric's guide, below everything else, as a record metric's page ends (US-58 AC7).
-    let guide: MetricGuide?
     /// Reads for `key`; its argument counts the page's appearances, so a page shown again
     /// (back through the tab bar) reads again, as each showing must (AC2, Codex R1 2026-10-26).
     let load: (Int) async -> Void
@@ -309,7 +292,6 @@ struct LivePageFrame<Key: Equatable, Content: View, Below: View>: View {
                 .padding(.vertical, 6)
             }
             below
-            if let guide { GuideSections(guide: guide) }
         }
         .metricPageList(title: metric.label)
         .onAppear { shows += 1 }

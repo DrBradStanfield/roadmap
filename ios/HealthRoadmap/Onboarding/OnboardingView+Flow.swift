@@ -47,7 +47,7 @@ extension OnboardingView {
         fromHealth = fromHealth.filter { step in
             switch step {
             case .sex: profile?.sex != nil
-            case .birth: profile?.birthYear != nil
+            case .birth: profile.map { OnboardingSteps.birthKept($0) } ?? false
             case .height: profile?.height != nil
             case .weight: recordWeight != nil
             case .health, .review: false
@@ -110,9 +110,11 @@ extension OnboardingView {
     /// sensible starts and empty boxes.
     private func prefill(from health: HealthCharacteristics) async {
         answers.sex = profile?.sex ?? health.sex ?? answers.sex
-        if let year = profile?.birthYear ?? health.birthYear {
+        // A birth the plan would not keep is asked again on fresh wheels, never offered back (US-54 AC11).
+        let kept = profile.flatMap { OnboardingSteps.birthKept($0) ? $0 : nil }
+        if let year = kept?.birthYear ?? health.birthYear {
             answers.birthYear = year
-            answers.birthMonth = profile?.birthMonth ?? health.birthMonth ?? answers.birthMonth
+            answers.birthMonth = kept?.birthMonth ?? health.birthMonth ?? answers.birthMonth
             answers.birthAnswered = true
         }
         for (step, path) in [(OnboardingStep.height, \Answers.height), (.weight, \Answers.weight)] where !answers[keyPath: path].edited {

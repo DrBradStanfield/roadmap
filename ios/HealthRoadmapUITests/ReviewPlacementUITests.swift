@@ -23,6 +23,24 @@ final class ReviewPlacementUITests: XCTestCase {
         keepScreenshot(app.screenshot(), named: "chat empty")
     }
 
+    /// US-52 AC22: the doctor note sits under the question box, as on the web, and stays there.
+    @MainActor
+    func testTheDoctorNoteUnderTheQuestionBox_US52_AC22() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "-welcomed", "YES", "-onboarded", "YES"]
+        app.launch()
+        openChat(app)
+        let note = app.staticTexts["Always discuss with your doctor"]
+        let box = app.textFields["Ask a question"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "the doctor note in Chat")
+        XCTAssertTrue(note.isHittable, "on screen")
+        XCTAssertGreaterThan(note.frame.minY, box.frame.maxY, "below the question box")
+        box.tap()
+        box.typeText("Is my LDL high")
+        XCTAssertTrue(note.exists, "still there with a question typed")
+        keepScreenshot(app.screenshot(), named: "chat doctor note")
+    }
+
     /// US-52 AC6h (App Review 1.4.1): the chat consent screen's first paragraph is the doctor line.
     @MainActor
     func testChatConsentLeadsWithTheDoctorLine_US52_AC6h() throws {

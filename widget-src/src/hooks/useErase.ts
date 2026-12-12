@@ -5,7 +5,8 @@ import { Sentry } from '../lib/sentry';
 import { recordFailure, writesStopped } from '../lib/error-diagnostics';
 import { eraseOutcomeWords } from '@roadmap/health-core/erase-outcome';
 import { ERASE_CONFIRM, ERASE_FAILED, WRITE_REFUSED, eraseDone } from '../lib/erase-copy';
-import { createEraseStore, refusal, unreachable, type EraseState, type EraseStore } from '../lib/erase-machine';
+import { createEraseStore, refusal, type EraseStore } from '../lib/erase-machine';
+import { unreachable, type EraseState } from '@roadmap/health-core/erase-machine';
 import { tellChats } from './chatStore';
 
 /**

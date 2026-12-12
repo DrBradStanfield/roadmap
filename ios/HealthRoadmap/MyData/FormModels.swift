@@ -177,8 +177,6 @@ struct MetricHistory: Decodable, Equatable {
     /// A lab test reported in more than one unit: why the page draws no chart, in the web's words
     /// (US-21 AC3a); nil otherwise, or from an older engine.
     var unitsNote: String? = nil
-    /// A worked-out series' target, as a row prints it: waist-to-height's "Normal <0.5" (US-73 AC7).
-    var target: String? = nil
     /// The eGFR series only: the day and source ("lab" or "calculated") of the eGFR the plan
     /// uses now, a lab limit included; nil when the plan has none, or from an older engine.
     var plan: PlanEgfr? = nil

@@ -371,6 +371,7 @@ A signature means "the key holder approved this bundle", nothing more.
   lead U14): the shared upload runs only on an engine with the door, and an answer it cannot read keeps
   nothing (`Rules.none`). No floor bump: builds 12 and 13 keep their own copy.
   Since 2026-12-03 (US-52 AC19) it also answers `fileTypes` (health-core `PHONE_FILE_TYPES`), which a folder's walk keeps, held to the kinds the reader reads; the reader takes `pdfPages`, `textPageChars`, `photoPx` and `filesPerPick` from `limits`, each kept within 1 and `LabFileReader.Limits.today`, the values an engine before them reads as.
+  Since 2026-12-11 (US-52 AC24) `limits` also carries `textPageThreshold` (health-core `UPLOAD_LIMITS`, the web's too): a PDF page with more characters is read as text; an engine before it reads as 50.
   Fourth (2026-11-15, import review series PRs 5-6, US-13 AC13): `labReviewGroupsJson(recordJson,
   extractionJson, refsJson, reportDay, nowIso, deviceId)`, one report's groups (sure, unsure, saved,
   not saved), every word the review shows and the refs Save sends, from health-core `import-review.ts`
@@ -1231,7 +1232,7 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   `SleepPage` (D's stages over the night, W/M/6M stacked nights with stage averages, its chart its
   own view, E3). Both pages share `LivePageFrame` (picker, empty line, footnote, read, range
   reset), `ScrollingChart` (axes, scroll, scrub, haptic, calendar) with `SelectionRule`, and
-  `PageHeadline`, which `MetricDetailView` uses too. Every metric page, MetricDetailView's included, takes `metricPageList` (inset grouped, inline title, an 8 pt top margin so the picker sits under the title; Brad 2026-10-25). While the sheet is still due for the four and Apple Health is connected (so only for someone connected before 2026-10-26) Vitals shows `LiveReconnectRow` with **Turn On** (US-56 AC5; the "Show from Apple Health" card is gone; not connected, the Apple Health row in the app's Settings is the one way in), and after "Don't Allow" (or an empty Health) the same row with **Open Settings** (AC5b; "Reconnect" until 2026-11-01, AC5c). Turn On runs `connect()` on the known answer; Open Settings checks the status afresh and runs it while the sheet is due, else opens Settings (`LiveReconnectRow.action`); Settings opens at its top and iOS 27's app page there has no Health row, so the row names the path, chosen by OS (`LiveFooter.healthPath`: Settings › Apps › Health › Data Access & Devices › Health Roadmap from iOS 18, Settings › Health › … on iOS 17). **A page always shows its card's reading
+  `PageHeadline`, which `MetricDetailView` uses too. Every metric page, MetricDetailView's included, takes `metricPageList` (inset grouped, inline title, an 8 pt top margin so the picker sits under the title; Brad 2026-10-25). While Sleep's or Fitness's readings cannot show, that place draws `HealthConnectCard` (it replaced the Turn On and Open Settings rows of US-56 AC5 and AC5b; `LiveReconnectRow` now holds only the button's words and action): before Apple's sheet, **Continue** runs `connect()`; after "Don't Allow" (or an empty Health), **Open Settings** (AC5b; "Reconnect" until 2026-11-01, AC5c), which checks the status afresh and runs the connect while the sheet is due, else opens Settings (`LiveReconnectRow.action`); Settings opens at its top and iOS 27's app page there has no Health row, so the card names the path, chosen by OS (`LiveFooter.healthPath`: Settings › Apps › Health › Data Access & Devices › Health Roadmap from iOS 18, Settings › Health › … on iOS 17). **A page always shows its card's reading
   (Codex R2, adversary R7):** it holds the metric's whole history, from its oldest sample
   (`LiveHealthStore.earliest`, never before 2014), by day as HealthKit sums or averages it, so a
   decade is about 3,650 points; sleep keeps every night's samples. **Decision, 2026-11-03 (US-56
@@ -1263,9 +1264,8 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   `navigationDestination`; My data reads Health on `.task` and on return to the app.
 - Usage signal: `Analytics.Screen.appleHealthMetric` ("Apple Health metric"); `LiveHealth.pagesOpen`
   counts open pages, and RootView names the My health tab by it.
-- Guides (US-58 AC7, Brad 2026-10-31): each page ends with its health-core guide, the same `GuideSections` as a
-  record metric's page. `LivePageFrame` draws it last; `MyDataView` hands it in from My health's `guides` by
-  `LiveMetric.guideKey` (the snake-case key, as `paletteKey`). No engine change: the engine already serves every guide.
+- Guides (US-58 AC7, Brad 2026-10-31): each page once ended with its health-core guide (`GuideSections`). A rebuild
+  stopped `MyDataView` handing one in; the unused plumbing (`guide`, `LiveMetric.guideKey`) went 2026-12-11.
 - Simulator seeding: `App/LiveHealthSeed.swift`, DEBUG only (`#if DEBUG`, never in a release build):
   `--seed-live-health` asks to write the four types and saves three years of every metric in
   batches of 5,000 (a page keeps and scrolls a long history, AC7a). A sheet asked for during launch is dismissed by iOS, so it waits 4 s. Apple's
@@ -1310,7 +1310,8 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   follow-up after an abnormal result as its plan card does ("Follow-up to organize:
   repeat colonoscopy", "Follow-up check-in: colposcopy"; US-17 AC15 and US-25 AC27, approved by Brad 2026-11-05), from
   `followupKinds` on the phone's own record; the lock screen stays generic (Brad
-  2026-11-05) and the pushed web schedule keeps the plain label.
+  2026-11-05) and the pushed web schedule keeps the plain label. Since version 0.5 (build 18, US-77 AC17) the record
+  build keeps no follow-up or raised-PSA reminder, so the app names none.
 - **Follow-ups fire the first morning they are seen** (US-17 AC15, Brad 2026-11-05). A
   follow-up's due day is already past, so counting from it would wait up to 90 days. The
   app keeps the day each follow-up was first seen in `reminders-first-seen`, beside the
@@ -1320,6 +1321,8 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   day if later, and every 90 days from it. Cleared whenever reminders are off, refused or
   erased, even if the engine failed; an item no longer a follow-up drops its entry; a lost
   entry fires once more, never in a loop; a kept day in the future heals. Never sent anywhere.
+  Since version 0.5 (build 18, US-77 AC17) the record build has no follow-up reminder: the engine answers
+  `firstSeen: {}` when the app sends its days, so every kept entry clears; the door keeps its shape.
 - **Rebuilt from scratch** on launch, on return to the foreground and on every record
   change: remove our pending ones (ids start `reminder.`), add the soonest 64. One
   notification a day, however many things fall due on it (the words are generic, so two
@@ -1822,12 +1825,12 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
 **Added 2026-10-26: "About this measure" guides (US-58).** Below Show All Data and Unit, a metric page shows
 "About {title}" (What it is, Why it matters, How to measure or prepare) and its Sources as links, as Apple Health
 does; each drug question on My health has an info button that opens the same sections in a sheet (`GuideSections`,
-`GuideSheet`). The text is health-core's `METRIC_GUIDES`, display-only clinical text bound by the three clinical
+`GuideSheet`; both removed 2026-12-11, unused since a rebuild). The text is health-core's `METRIC_GUIDES`, display-only clinical text bound by the three clinical
 files (health_roadmap_algorithm.md says so; `metric-guides.test.ts` checks every source and number). The engine
 serves it as `guides` on `screenJson`'s My health, so a correction ships over the air (D3). Route chosen over a new
 door or the history door: the drug questions live on My health, not on a metric page, and one field on the existing
 answer reaches both without touching the bridge contract (id unchanged, `4bb43ea735cb5a3d`). Cost: about 19 KB of
-static JSON on each draw. An older engine sends no `guides`; Swift reads it as optional and shows none. Swift reads the map leniently (`MetricGuides`): a malformed guide is left out and a malformed map reads as empty, so a bad over-the-air guide never blanks My health. Only https sources are links; any other scheme shows as text. A guide shows only on a page that has data: a metric with no value opens its entry sheet, not the page (Brad's call whether to change that).
+static JSON on each draw. An older engine sends no `guides`; Swift reads it as optional and shows none. Swift read the map leniently (`MetricGuides`, removed with `MetricGuide` 2026-12-11, unused): a malformed guide is left out and a malformed map reads as empty, so a bad over-the-air guide never blanks My health. Only https sources are links; any other scheme shows as text. A guide shows only on a page that has data: a metric with no value opens its entry sheet, not the page (Brad's call whether to change that).
 
 **Added 2026-10-30: medication changes on a metric page's chart (US-25 AC9b, Brad: the web's markers on the phone).** A metric page draws each recorded medication change as a dashed indigo rule (the web's `#6366f1`, `#818CF8` in dark mode), with a dated list below the chart that VoiceOver reads; the rules are hidden from it, so nothing is read twice. The drug-to-metric map, the log projection and the words were the web's (`widget-src/src/lib/medication-annotations.ts`); they moved to health-core's `medication-annotations.ts`, which the web's HistoryPanel and RoadmapStore now import, so there is one source. The engine serves each page's as `markers` (`{id, day, label}`, oldest first) on `historyJson`'s `MetricHistory`. Why there: a marker belongs to one metric page, which already reads `historyJson`; `screenJson` would carry every metric's markers on every draw. Why no bridge change: the contract names `historyJson`'s return only as "MetricHistory JSON", and an older app ignores a field it does not know, as with `guides` (id unchanged, `2d467ff50c66c42d`). An older engine sends none; Swift reads the list leniently (the shared `Lenient` wrapper, `MetricHistory.medicationMarkers`): a malformed marker is left out, a malformed list reads as none. The day is the phone's local day of health-core's `recordedTime`, the time the web's chart plots too: a day slot at local midnight, any other stamp read by `stampInstant`, so V8 and JavaScriptCore agree (adversary R3). The chart's range reaches the markers, as the web's does; the scrub still picks only values (`ChartData.days`).
 
@@ -2016,7 +2019,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     the "Not saved" alert (`refusalAlert`, over `App/MessageAlert.swift`).
     The form sections (US-25 AC8): `FormModels` (the engine's question JSON and `FormEdit`),
     `FormFieldRow` (one question: menu, month wheel, number or dated value),
-    `FormSectionsList`, `MedicationsSection`, `ScreeningsSection`, `SupplementsSection`
+    `MedicationsSection`, `ScreeningsSection`, `SupplementsSection`
     with `SupplementSheet`. Value pages (AC9, AC17): `MetricDetailView` (pushed:
     range picker, headline, values, tap to correct, no delete), `MetricChart` (Swift
     Charts, scrubbing, the VoiceOver chart descriptor, the medication markers and their
@@ -2377,6 +2380,24 @@ app" (Brad 2026-11-23). Pinned by
   build that writes the array; an older reader refuses a version-4 file rather than drop its rows.
 - **Demo:** the sample record and its launch flags (`--demo-record`, `--demo-sample`, `--demo-live-health`) are DEBUG
   and simulator only (`DemoRecord.swift`).
+- **Version 0.5 (build 18, 2026-12-12; US-77 AC7, AC8, AC15 to AC17):** the rows show a person's own values and the
+  range their lab printed. A core row carries no target or cut-off line (`row-target.ts` and `reference-hints.ts`
+  are excluded from the engine; Weight keeps its BMI as a plain number). The record plan shows no card raised by a
+  value or a symptom answer (the crisis, follow-up, raised-PSA and bleeding cards stay on the web), so no card is
+  urgent and My health has no "Needs attention" banner. A result that opens a follow-up withholds the routine due
+  card while the follow-up is open. Reminders keep the routine ones only (D7). The retinoid card, its reason and its sources name no prescription medicine. The bridge id
+  did not change: `target` stays a nullable row field, and `firstSeen` an optional answer field.
+
+### D19 · The bridge contract also generates Kotlin (orchestrator, 2026-12-11, US-25 AC54)
+
+- **What:** `ios/engine/contract-kotlin.ts` reads the neutral `contract.schema.json`, as `contract-swift.ts` does,
+  and writes `android/bridge/generated/EngineContract.kt` (bridge id, contract hash, required doors, natives,
+  kotlinx.serialization types) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
+  `gen-contract.ts` writes it with the Swift; `contract-kotlin.test.ts` holds it to the contract.
+- **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
+  (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
+- **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
+  its structure. Typing the opaque door answers is the second half, not done. Android follows the three forms above.
 
 ## Phases
 

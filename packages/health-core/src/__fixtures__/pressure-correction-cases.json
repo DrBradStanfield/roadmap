@@ -1,0 +1,356 @@
+{
+  "reference": "widget-src/src/lib/pressure-correction-cases.test.ts: what the web saves for a blood pressure's boxes (pressureBoxText, vitalsCellsOf, routeTasksToSaves), and the iPhone's BloodPressureSheet.pair sends the same. `opened`: the saved pair a correction opened on, each half as printed and as stored; null for a new reading. `sent`: the pair, a half not written at its stored value; null when nothing is saved.",
+  "cases": [
+    {
+      "name": "new reading: both typed",
+      "systolic": "128",
+      "diastolic": "82",
+      "opened": null,
+      "sent": {
+        "systolic": 128,
+        "diastolic": 82
+      }
+    },
+    {
+      "name": "new reading: the diastolic still empty",
+      "systolic": "128",
+      "diastolic": "",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: the systolic still empty",
+      "systolic": "",
+      "diastolic": "82",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: both empty",
+      "systolic": "",
+      "diastolic": "",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: a leading zero reads as the number",
+      "systolic": "120",
+      "diastolic": "080",
+      "opened": null,
+      "sent": {
+        "systolic": 120,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "new reading: Arabic-Indic digits read as ASCII",
+      "systolic": "\u0661\u0662\u0660",
+      "diastolic": "\u0668\u0660",
+      "opened": null,
+      "sent": {
+        "systolic": 120,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "new reading: extended Arabic-Indic digits read as ASCII",
+      "systolic": "\u06f1\u06f2\u06f0",
+      "diastolic": "\u06f8\u06f0",
+      "opened": null,
+      "sent": {
+        "systolic": 120,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "correction: both left as shown, whole numbers",
+      "systolic": "128",
+      "diastolic": "82",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128,
+        "diastolicValue": 82
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 82
+      }
+    },
+    {
+      "name": "correction: a decimal systolic left as shown is kept as stored",
+      "systolic": "128",
+      "diastolic": "82",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128.4,
+        "diastolicValue": 82
+      },
+      "sent": {
+        "systolic": 128.4,
+        "diastolic": 82
+      }
+    },
+    {
+      "name": "correction: a decimal systolic left, the diastolic changed",
+      "systolic": "128",
+      "diastolic": "85",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128.4,
+        "diastolicValue": 82
+      },
+      "sent": {
+        "systolic": 128.4,
+        "diastolic": 85
+      }
+    },
+    {
+      "name": "correction: a number typed over a decimal systolic is saved as typed",
+      "systolic": "129",
+      "diastolic": "82",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128.4,
+        "diastolicValue": 82
+      },
+      "sent": {
+        "systolic": 129,
+        "diastolic": 82
+      }
+    },
+    {
+      "name": "correction: a decimal half printed rounded up, left as shown",
+      "systolic": "128",
+      "diastolic": "83",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "83",
+        "systolicValue": 127.6,
+        "diastolicValue": 82.6
+      },
+      "sent": {
+        "systolic": 127.6,
+        "diastolic": 82.6
+      }
+    },
+    {
+      "name": "correction: both decimal halves changed",
+      "systolic": "130",
+      "diastolic": "84",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "83",
+        "systolicValue": 127.6,
+        "diastolicValue": 82.6
+      },
+      "sent": {
+        "systolic": 130,
+        "diastolic": 84
+      }
+    },
+    {
+      "name": "correction: a half emptied saves nothing",
+      "systolic": "",
+      "diastolic": "82",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128.4,
+        "diastolicValue": 82
+      },
+      "sent": null
+    },
+    {
+      "name": "correction: a missing half typed in",
+      "systolic": "128",
+      "diastolic": "80",
+      "opened": {
+        "systolic": "128",
+        "diastolic": null,
+        "systolicValue": 128.4,
+        "diastolicValue": null
+      },
+      "sent": {
+        "systolic": 128.4,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "correction: a leading zero over a whole half",
+      "systolic": "128",
+      "diastolic": "080",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "80",
+        "systolicValue": 128,
+        "diastolicValue": 80
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "correction: Arabic-Indic digits over a whole half",
+      "systolic": "128",
+      "diastolic": "\u0668\u0660",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "80",
+        "systolicValue": 128,
+        "diastolicValue": 80
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "correction: a close decimal pair left as shown is kept as stored",
+      "systolic": "81",
+      "diastolic": "80",
+      "opened": {
+        "systolic": "81",
+        "diastolic": "80",
+        "systolicValue": 80.6,
+        "diastolicValue": 80.4
+      },
+      "sent": {
+        "systolic": 80.6,
+        "diastolic": 80.4
+      }
+    },
+    {
+      "name": "correction: a leading zero over a decimal half keeps it as stored",
+      "systolic": "128",
+      "diastolic": "080",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "80",
+        "systolicValue": 128,
+        "diastolicValue": 80.4
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 80.4
+      }
+    },
+    {
+      "name": "correction: Arabic-Indic digits over a decimal half keep it as stored",
+      "systolic": "128",
+      "diastolic": "\u0668\u0660",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "80",
+        "systolicValue": 128,
+        "diastolicValue": 80.4
+      },
+      "sent": {
+        "systolic": 128,
+        "diastolic": 80.4
+      }
+    },
+    {
+      "name": "new reading: both halves out of range saves nothing",
+      "systolic": "400",
+      "diastolic": "0",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: one half out of range saves nothing",
+      "systolic": "400",
+      "diastolic": "80",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: the top number at its maximum, 250",
+      "systolic": "250",
+      "diastolic": "80",
+      "opened": null,
+      "sent": {
+        "systolic": 250,
+        "diastolic": 80
+      }
+    },
+    {
+      "name": "new reading: the top number past its maximum, 251",
+      "systolic": "251",
+      "diastolic": "80",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: the bottom number at its maximum, 150",
+      "systolic": "200",
+      "diastolic": "150",
+      "opened": null,
+      "sent": {
+        "systolic": 200,
+        "diastolic": 150
+      }
+    },
+    {
+      "name": "new reading: the bottom number past its maximum, 151",
+      "systolic": "200",
+      "diastolic": "151",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: both numbers at their minimums, 60 and 40",
+      "systolic": "60",
+      "diastolic": "40",
+      "opened": null,
+      "sent": {
+        "systolic": 60,
+        "diastolic": 40
+      }
+    },
+    {
+      "name": "new reading: the top number below its minimum, 59",
+      "systolic": "59",
+      "diastolic": "40",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: the bottom number below its minimum, 39",
+      "systolic": "120",
+      "diastolic": "39",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: equal numbers save nothing",
+      "systolic": "120",
+      "diastolic": "120",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "new reading: a pair the wrong way up saves nothing",
+      "systolic": "80",
+      "diastolic": "120",
+      "opened": null,
+      "sent": null
+    },
+    {
+      "name": "correction: a pair the wrong way up saves nothing",
+      "systolic": "80",
+      "diastolic": "120",
+      "opened": {
+        "systolic": "128",
+        "diastolic": "82",
+        "systolicValue": 128,
+        "diastolicValue": 82
+      },
+      "sent": null
+    }
+  ]
+}

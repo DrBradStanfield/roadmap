@@ -120,6 +120,34 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(picked.map(\.name), ["\(folder.lastPathComponent)/lab.pdf"], "listed, never the folder-empty refusal")
     }
 
+    /// US-52 AC24: the PDF page-text threshold comes with the engine's limits. A page above it goes as text, one at
+    /// or under it as a scan; an engine before the field reads as 50, today's engine sends 50, and a value is held to 1...50.
+    func testTheTextThresholdComesFromTheEngineAndAnOlderEngineReads50_US52_AC24() throws {
+        func limits(_ extra: String?) -> LabFileReader.Limits {
+            LabFileReader.Rules(answer: Self.answer(files: [], members: [], limits: extra, fileTypes: nil), files: [], members: []).limits
+        }
+        XCTAssertEqual(LabFileReader.Limits.today.textPageThreshold, 50)
+        XCTAssertEqual(limits(nil).textPageThreshold, 50, "an engine before the field reads as 50")
+        XCTAssertEqual(limits(#""textPageThreshold":20"#).textPageThreshold, 20)
+        XCTAssertEqual(limits(#""textPageThreshold":0"#).textPageThreshold, 1)
+        XCTAssertEqual(limits(#""textPageThreshold":500"#).textPageThreshold, 50)
+        let engine = try HealthEngine()
+        XCTAssertEqual(engine.blocking { $0.uploadRules(files: [], members: []) }.limits.textPageThreshold, 50, "today's engine sends 50")
+
+        // A page of about 30 characters: a scan at 50 (an older engine), text at an engine's 20.
+        let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 600, height: 800)).pdfData { context in
+            context.beginPage()
+            ("Ferritin 80 ug/L ref 30 to 400" as NSString).draw(at: CGPoint(x: 20, y: 20), withAttributes: [.font: UIFont.systemFont(ofSize: 12)])
+        }
+        func pageType(_ extra: String?) throws -> String? {
+            let rules = LabFileReader.Rules(file: { _, _ in .keep }, member: { _ in .keep }, maxMemberBytes: 1 << 20, maxMembers: 1, maxTotalBytes: 1 << 20,
+                                            limits: limits(extra))
+            return try LabFileReader.document(from: pdf, name: "r.pdf", rules: rules).pages.first?.type
+        }
+        XCTAssertEqual(try pageType(nil), "image", "at or under 50 characters: a scan")
+        XCTAssertEqual(try pageType(#""textPageThreshold":20"#), "text", "above the engine's 20: text")
+    }
+
     // MARK: Helpers
 
     /// A door answer keeping every file and member asked, with today's caps and `limits`/`fileTypes` added when given.
