@@ -39,12 +39,15 @@ describe('US-62 AC58: the theme\'s rules stay off the tool, and small controls a
     }
   });
 
-  it('a tab draws no ring on a tap, and a keyboard\'s ring inside its own rounded edge', () => {
+  it('a tab draws no ring on a tap, and a keyboard\'s ring in the text green inside its own rounded edge (kept where :focus-visible is unknown)', () => {
     const tab = nest('health-tool', 'hr-tabbar', 'button|hr-tab');
     expect(at(tab, 'outline', [':focus'])).toBe('none');
     expect(at(tab, 'box-shadow', [':focus'])).toBe('none');
-    expect(at(tab, 'outline', [':focus', ':focus-visible'])).toBe('2px solid var(--color-brand)');
+    expect(at(tab, 'outline', [':focus', ':focus-visible'])).toBe('2px solid var(--color-brand-text)');
     expect(at(tab, 'outline-offset', [':focus', ':focus-visible'])).toBe('-4px');
+    // A browser without :focus-visible drops the rule that names it, and the plain :focus ring stays.
+    expect(blocks(/:not\(:focus-visible\)/).join('')).not.toMatch(/box-shadow|outline-offset/);
+    expect(blocks(/\.hr-tab:focus\s*$/).join('')).toMatch(/outline: 2px solid var\(--color-brand-text\);\s*outline-offset: -4px/);
     expect(at(tab, 'border-radius')).toBe('10px');
   });
 
@@ -96,5 +99,12 @@ describe('US-62 AC58: the theme\'s rules stay off the tool, and small controls a
       const el = link === '.privacy-notice-link a' ? nest('health-tool', 'privacy-notice-link', 'a|') : nest('health-tool', `span|${link.slice(1)}`);
       expect(at(el, 'position')).toBe('relative');
     }
+  });
+
+  it('"View source code" reaches 10px up, short of Send and Cancel 12px above it, and 44px down', () => {
+    const own = blocks(/\.health-tool \.source-code-link::after\s*$/).join('');
+    expect(own).toMatch(/top:\s*-10px/);
+    expect(own).toMatch(/bottom:\s*min\(0px, calc\(100% - 34px\)\)/); // 10px + its height + (34px - its height) = 44px
+    expect(blocks(/\.feedback-actions\s*$/).join('')).toMatch(/margin-bottom:\s*12px/);
   });
 });

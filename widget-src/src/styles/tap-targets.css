@@ -19,4 +19,10 @@
     left: min(0px, calc(50% - 22px));
     right: min(0px, calc(50% - 22px));
   }
+  /* "View source code" sits 12px under the feedback form's Send and Cancel: its area reaches 10px up,
+     so it never covers them, and the rest of the 44px down. */
+  .health-tool .source-code-link::after {
+    top: -10px;
+    bottom: min(0px, calc(100% - 34px));
+  }
 }

@@ -439,7 +439,7 @@ describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one produ
 
 // Design review 2026-12-13 (US-20 AC9, US-62 AC11, AC58): the phone probes' checks. The probes are advisory until a
 // deploy passes them; these hold what each check accepts and refuses.
-import { assertChatInput, assertGridLanding, assertHitAreas, assertReadyHeading, assertSupplementControls, assertTabRing, collectHitAreas } from './webkit-phone-probes.mjs';
+import { assertChatInput, assertGridLanding, assertHitAreas, assertReadyHeading, assertSupplementControls, assertTabRing, collectHitAreas, probeFirstVisit } from './webkit-phone-probes.mjs';
 describe('the phone probes (design review 2026-12-13)', () => {
   it('a press area under 44px either way fails; a missing control is skipped', () => {
     expect(() => assertHitAreas([{ selector: '.a', width: 46, height: 46 }, { selector: '.gone', missing: true }])).not.toThrow();
@@ -485,5 +485,17 @@ describe('the phone probes (design review 2026-12-13)', () => {
     expect(() => assertTabRing({ focusVisible: true, outlineStyle: 'solid', outlineOffset: '-4px' })).not.toThrow();
     expect(() => assertTabRing({ focusVisible: true, outlineStyle: 'solid', outlineOffset: '2px' })).toThrow(/not inside/);
     expect(() => assertTabRing({ focusVisible: false, outlineStyle: 'solid', outlineOffset: '-4px' })).toThrow(/keyboard/);
+  });
+  it('the first visit prints a failure and never throws when the page does not load, and still closes its context', async () => {
+    const lines: string[] = [];
+    let closed = false;
+    const page = { goto: async () => { throw new Error('Timeout 30000ms exceeded'); } };
+    const browser = { newContext: async () => ({ route: async () => {}, newPage: async () => page, close: async () => { closed = true; } }) };
+    await expect(probeFirstVisit(browser, 'https://example.test/', 'iPhone 13 first visit', (l: string) => lines.push(l))).resolves.toBeUndefined();
+    expect(lines).toEqual(['iPhone 13 first visit: ADVISORY first visit failed: Timeout 30000ms exceeded']);
+    expect(closed).toBe(true);
+    const refused = { newContext: async () => { throw new Error('no browser'); } };
+    await expect(probeFirstVisit(refused, 'https://example.test/', 'w', (l: string) => lines.push(l))).resolves.toBeUndefined();
+    expect(lines.at(-1)).toBe('w: ADVISORY first visit failed: no browser');
   });
 });

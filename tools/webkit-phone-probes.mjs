@@ -141,35 +141,39 @@ export async function probeChatAndTabs(page, where, log = console.log) {
 
 // A first visit on its own guest context (no seeded record, every write and tracker aborted): the unit pills, then the
 // onboarding's landing on "Your plan is ready." with synthetic answers.
+// The whole visit is advisory too: a slow page or store asset prints a failure, never fails the gate.
 export async function probeFirstVisit(browser, url, where, log = console.log) {
-  const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
-  try {
-    await ctx.route('**/*', syntheticVisitRoute);
-    const page = await ctx.newPage();
-    await page.goto(url, { waitUntil: 'load' });
-    await page.locator('#heightCm').waitFor({ state: 'visible', timeout: 30000 });
-    await advisory(where, 'unit pill targets', log, async () => {
-      const areas = await page.evaluate(collectHitAreas, ['label[for="heightCm"] .unit-toggle-pill', 'label[for="weightKg"] .unit-toggle-pill', '.unit-toggle-pill[aria-label^="Switch units"]']);
-      assertHitAreas(areas);
-      return areas;
-    });
-    await advisory(where, 'plan-ready heading', log, async () => {
-      await page.locator('#heightCm').fill('175');
-      await page.locator('#weightKg').fill('75');
-      await page.locator('button:text-is("Male")').first().tap();
-      await page.locator('#birthMonth').selectOption({ index: 6 });
-      await page.locator('#birthYear').fill('1975');
-      await page.locator('.mh-ready-title').waitFor({ state: 'visible', timeout: 15000 });
-      await page.waitForTimeout(500);
-      const data = await page.evaluate(() => {
-        const el = document.querySelector('.mh-ready-title');
-        const s = getComputedStyle(el);
-        return { focused: document.activeElement === el, fontFamily: s.fontFamily, textFontFamily: getComputedStyle(document.querySelector('.mh-ready-text')).fontFamily, boxShadow: s.boxShadow, outlineStyle: s.outlineStyle };
+  await advisory(where, 'first visit', log, async () => {
+    const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
+    try {
+      await ctx.route('**/*', syntheticVisitRoute);
+      const page = await ctx.newPage();
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.locator('#heightCm').waitFor({ state: 'visible', timeout: 30000 });
+      await advisory(where, 'unit pill targets', log, async () => {
+        const areas = await page.evaluate(collectHitAreas, ['label[for="heightCm"] .unit-toggle-pill', 'label[for="weightKg"] .unit-toggle-pill', '.unit-toggle-pill[aria-label^="Switch units"]']);
+        assertHitAreas(areas);
+        return areas;
       });
-      assertReadyHeading(data);
-      return data;
-    });
-  } finally {
-    await ctx.close();
-  }
+      await advisory(where, 'plan-ready heading', log, async () => {
+        await page.locator('#heightCm').fill('175');
+        await page.locator('#weightKg').fill('75');
+        await page.locator('button:text-is("Male")').first().tap();
+        await page.locator('#birthMonth').selectOption({ index: 6 });
+        await page.locator('#birthYear').fill('1975');
+        await page.locator('.mh-ready-title').waitFor({ state: 'visible', timeout: 15000 });
+        await page.waitForTimeout(500);
+        const data = await page.evaluate(() => {
+          const el = document.querySelector('.mh-ready-title');
+          const s = getComputedStyle(el);
+          return { focused: document.activeElement === el, fontFamily: s.fontFamily, textFontFamily: getComputedStyle(document.querySelector('.mh-ready-text')).fontFamily, boxShadow: s.boxShadow, outlineStyle: s.outlineStyle };
+        });
+        assertReadyHeading(data);
+        return data;
+      });
+    } finally {
+      await ctx.close();
+    }
+    return url;
+  });
 }

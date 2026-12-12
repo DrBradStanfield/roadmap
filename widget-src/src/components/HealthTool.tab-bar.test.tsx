@@ -213,6 +213,32 @@ describe('US-20 AC6: the bottom tab bar', () => {
     expect(chatTop()).toBe(onHealth);
   });
 
+  // US-20 AC9 (review of PR 2812): WebKit's bounce past the page's top reads as the top, and a desktop width
+  // (no rule reads --hr-chat-top there) does no sizing work until the page is a phone again.
+  it('the chat card holds still on a bounce past the top, and is sized only at a phone width', async () => {
+    const view = await renderPhone();
+    const [, chat] = within(view.getByRole('tablist')).getAllByRole('tab');
+    // Every chat card the layout draws (a width change remounts it) sits 80px below its panel.
+    const rect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('hr-tabpanel')) return { top: 250 - scrollY } as DOMRect;
+      return this.classList.contains('chat-embed') ? { top: 330 - scrollY } as DOMRect : rect.call(this);
+    });
+    fireEvent.click(chat);
+    const root = view.container.querySelector<HTMLElement>('.health-tool')!;
+    const chatTop = () => root.style.getPropertyValue('--hr-chat-top');
+    expect(chatTop()).toBe('80px'); // the switch scrolled the panel to the top
+
+    turn(false);
+    scrollY = 0; fireEvent.scroll(window); fireEvent(window, new Event('resize')); // on a phone: 330px
+    expect(chatTop()).toBe('80px');
+    turn(true); // a phone again: the card is sized at once
+    expect(chatTop()).toBe('330px');
+
+    scrollY = -60; fireEvent.scroll(window); // the rubber band: the page drawn 60px lower, scrollY -60
+    expect(chatTop()).toBe('330px');
+  });
+
   it('the bar lives inside the widget, sticky, opaque, never fixed', async () => {
     const view = await renderPhone();
     expect(view.getByRole('tablist').closest('.health-tool')).not.toBeNull();
