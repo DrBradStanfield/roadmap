@@ -36,9 +36,26 @@ export function assertReadyHeading(data) {
   assert.equal(data.outlineStyle, 'none', 'the plan-ready heading draws a focus outline');
 }
 
-/** US-20 AC6: the chat's message box is whole above the tab bar, at the switch and with the page at its top. */
+// Passed directly to Playwright's evaluate; keep it self-contained. Where the Chat tab's bar and message box sit.
+export function collectChatPlace() {
+  const box = document.querySelector('.hr-tabpanel:not([hidden]) .chat-embed textarea')?.getBoundingClientRect();
+  const bar = document.querySelector('.hr-tabbar').getBoundingClientRect();
+  return {
+    barTop: bar.top, barBottom: bar.bottom,
+    inputTop: box ? box.top : NaN, inputBottom: box ? box.bottom : NaN, viewportHeight: window.innerHeight,
+  };
+}
+
+/** US-20 AC6: on the Chat tab the bar and the message box are whole inside the viewport, both edges bound. */
+export function assertChatOnScreen(m, when) {
+  assert(m.barTop >= -0.5 && m.barBottom <= m.viewportHeight + 0.5, `the tab bar is off screen ${when} (${m.barTop} to ${m.barBottom} of ${m.viewportHeight})`);
+  assert(m.inputTop >= -0.5 && m.inputBottom <= m.viewportHeight + 0.5, `the chat's message box is off screen ${when} (${m.inputTop} to ${m.inputBottom} of ${m.viewportHeight})`);
+}
+
+/** US-20 AC6: the chat's message box is on screen and whole above the tab bar, at every reading. */
 export function assertChatInput(data) {
   for (const [when, m] of Object.entries(data)) {
+    assertChatOnScreen(m, when);
     assert(m.inputBottom <= m.barTop + 0.5, `the chat's message box runs under the tab bar ${when} (${m.inputBottom} > ${m.barTop})`);
   }
 }
@@ -125,12 +142,10 @@ export async function probeGridLanding(page, where, log = console.log) {
 // On the Chat tab: the message box at the switch, with the page scrolled to its top, and the keyboard's ring
 // on a tab. Puts the page back where it was.
 export async function probeChatAndTabs(page, where, log = console.log) {
-  const measure = () => page.evaluate(() => ({
-    inputBottom: document.querySelector('.hr-tabpanel:not([hidden]) .chat-embed textarea').getBoundingClientRect().bottom,
-    barTop: document.querySelector('.hr-tabbar').getBoundingClientRect().top,
-  }));
+  const measure = () => page.evaluate(collectChatPlace);
   const y = await page.evaluate(() => window.scrollY);
   await advisory(where, 'chat message box', log, async () => {
+    // The gate already read the place at the switch and a second later (US-20 AC6); no second wait here.
     const data = { 'at the switch': await measure() };
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.waitForTimeout(300);

@@ -45,8 +45,16 @@ export async function probeLabFocusRing(page, where, log = console.log, tap = (l
   const back = page.locator('.md-page:not(.mh-settings) .md-back');
   if (await back.count().catch(() => 0)) {
     await tap(back.first()).catch(() => {});
-    await page.locator('.md-page:not(.mh-settings)').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+    await settleAfterBack(page, 5000).catch(() => {});
   }
+}
+
+// As a person's next tap comes after a Back: the popstate handled (the value page gone, its entry left) and 500ms
+// more. WebKit restores the page's scroll late after a Back, so a tap at once reads a page still moving.
+export async function settleAfterBack(page, timeout) {
+  await page.locator('.md-page:not(.mh-settings)').waitFor({ state: 'detached', timeout });
+  await page.waitForFunction(() => !window.history.state?.hrValuePage, null, { timeout });
+  await page.waitForTimeout(500);
 }
 
 // H89, ADVISORY as above: the blood table's New date cell, a button whose Tab stop in WebKit is its
