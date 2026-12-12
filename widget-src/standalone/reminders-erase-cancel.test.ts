@@ -185,6 +185,21 @@ describe('US-11 AC4c: an erase cancels every active reminders token it sees (lea
   beforeEach(() => vi.clearAllMocks()); // the Sentry and event mocks outlive resetModules
   afterEach(() => vi.restoreAllMocks());
 
+  it.each(['first read', 'conflict retry'])('US-11 AC15 cancels a token first seen on the final save’s %s', async (when) => {
+    const t = await eraseSetUp();
+    if (when === 'first read') {
+      t.proof.mockImplementation(async () => { await t.otherDeviceWrites(); return PROOF; });
+    } else {
+      t.held.hold = async () => {
+        t.held.hold = null;
+        await t.otherDeviceWrites();
+      };
+    }
+    expect((await t.data.deleteUserData()).success).toBe(true);
+    expect(t.posts).toEqual([{ op: 'cancel', token: TOKEN_B }, { op: 'cancel', token: TOKEN_A, idToken: PROOF }]);
+    expect(t.keepalive).toEqual([true, true]);
+  });
+
   it('W1: token B, merged in while the erase waits on the Drive proof, is cancelled too', async () => {
     const t = await eraseSetUp();
     let adopted = false;

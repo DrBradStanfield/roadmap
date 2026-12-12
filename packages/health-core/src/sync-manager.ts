@@ -123,7 +123,7 @@ export class SyncManager<T extends SyncedFile> {
    * Persist `local`, merging in any concurrent remote changes. Returns the
    * merged file actually written (the new source of truth for this device).
    */
-  async save(local: T, signal?: AbortSignal): Promise<SaveResult<T>> {
+  async save(local: T, signal?: AbortSignal, observe?: (file: T) => void): Promise<SaveResult<T>> {
     let lastError: unknown;
     let mayHaveWritten = false;
     // The adapter's note on a landed write, kept for a failure that follows it.
@@ -132,12 +132,13 @@ export class SyncManager<T extends SyncedFile> {
       try {
         const { body: remoteRaw, version } = await this.adapter.read(this.doc.fileName, signal);
         const base = this.doc.migrate(remoteRaw, this.ctx());
+        observe?.(base);
         const merged = this.doc.merge(local, base, this.ctx());
         try {
           const { version: newVersion, warning } = await this.adapter.write(this.doc.fileName, merged, version, signal);
           mayHaveWritten = true;
           landedWarning = warning;
-          const verified = this.doc.verify !== false ? await this.verifyAfterWrite(merged, signal) : undefined;
+          const verified = this.doc.verify !== false ? await this.verifyAfterWrite(merged, signal, observe) : undefined;
           return { file: merged, version: newVersion, attempts: attempt, ...(warning ? { warning } : {}), ...(verified ? { verified } : {}) };
         } catch (error) {
           lastError = error;
@@ -196,7 +197,7 @@ export class SyncManager<T extends SyncedFile> {
    * concurrent newer write (lamport advanced) — that's not corruption. Throws
    * only if the file is gone, unparseable, or its lamport regressed below ours.
    */
-  private async verifyAfterWrite(expected: T, signal?: AbortSignal): Promise<T> {
+  private async verifyAfterWrite(expected: T, signal?: AbortSignal, observe?: (file: T) => void): Promise<T> {
     const { body } = await this.adapter.read(this.doc.fileName, signal);
     if (body == null) {
       throw new StorageError(
@@ -214,6 +215,7 @@ export class SyncManager<T extends SyncedFile> {
     } catch (error) {
       throw new StorageError('Verify-after-write failed: the written file did not parse', VERIFY_HINT, error, undefined, undefined, 'may-have-landed');
     }
+    observe?.(parsed);
     verifyPersistedFile(this.doc, expected, parsed, this.ctx());
     return parsed;
   }

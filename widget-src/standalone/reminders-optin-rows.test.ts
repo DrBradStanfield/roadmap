@@ -97,6 +97,53 @@ describe('US-17 AC19: the auto-enrol gate reads the stored object (AC4)', () => 
 });
 
 describe('US-17 AC19: the writers keep every row', () => {
+  it.each(['merge', 'verification'])('US-11 AC15 Turn on cancels only its own token when a newer erase arrives at %s', async (when) => {
+    const t = await setUp();
+    const erase = () => t.cloudWrites(row(C, 'active', 3), (file) => { file.meta.eraseEpoch = 1; });
+    t.answer.of = (body) => {
+      if (body.op === 'optin' && when === 'merge') erase();
+      return new Response(JSON.stringify({ token: B, email: 'new-address@example.test' }));
+    };
+    if (when === 'verification') {
+      const write = MemoryAdapter.prototype.write;
+      vi.spyOn(MemoryAdapter.prototype, 'write').mockImplementationOnce(async function (this: MemoryAdapter, ...args) {
+        const result = await write.apply(this, args);
+        erase();
+        return result;
+      });
+    }
+    await expect(t.reminders.optInToReminders('dropbox')).rejects.toThrow(/superseded/);
+    expect(t.cancels()).toEqual([B]);
+  });
+
+  it('US-11 AC15 checks active rows again after the proof lookup', async () => {
+    const t = await setUp();
+    t.answer.of = () => {
+      t.cloudWrites(undefined, (file) => { file.meta.eraseEpoch = 1; });
+      return new Response(JSON.stringify({ token: B, email: 'new-address@example.test' }));
+    };
+    t.proof.mockImplementation(async () => {
+      t.cloudWrites(nest(row(C, 'active', 3), row(B, 'active', 2)));
+      await t.page().refreshFromRemote();
+      return null;
+    });
+    await expect(t.reminders.optInToReminders('google-drive', { email: 'new-address@example.test' })).rejects.toThrow(/superseded/);
+    expect(t.proof).toHaveBeenCalledOnce();
+    expect(t.cancels()).toEqual([]);
+    expect(statusOf(t.data.getReminderOptIn())).toEqual({ [B]: 'active', [C]: 'active' });
+  });
+
+  it('US-11 AC15 Turn on preserves its token active beneath another row at the new erase', async () => {
+    const t = await setUp();
+    t.answer.of = () => {
+      t.cloudWrites(nest(row(C, 'active', 3), row(B, 'active', 2)), (file) => { file.meta.eraseEpoch = 1; });
+      return new Response(JSON.stringify({ token: B, email: 'new-address@example.test' }));
+    };
+    await t.reminders.optInToReminders('dropbox');
+    expect(t.cancels()).toEqual([]);
+    expect(statusOf(t.data.getReminderOptIn())).toEqual({ [B]: 'active', [C]: 'active' });
+  });
+
   it('Turn on writes one active row and keeps the others', async () => {
     const t = await setUp(nest(row(A, 'cancelled', 2), row(C, 'cancelled', 1)));
     t.answer.of = () => new Response(JSON.stringify({ token: B, email: 'new-address@example.test' }), { status: 200 });

@@ -45,16 +45,13 @@ export interface EraseSteps {
   teardown?: () => Promise<void>;
   /** The chat history to tombstone; null when there is none. */
   chat?: () => Promise<{ eraseAll(): Promise<void> } | null>;
-  /** Told at the swap, before the erased copy replaces this one, the erase's
-   *  observed set: every opt-in row it saw from its start, in any copy or merge
-   *  taken in, the newest per token (`RecordSession.eraseSeen`, US-11 AC15).
-   *  For the caller's teardown, which cancels each active row's token. */
-  swapping?: (observed: FileReminderOptIn | undefined) => void;
-  /** Told once the erase's write is done, landed or not, the opt-in of the
-   *  copy that took it, as read back (the cloud's check, or the device copy's
-   *  merge); undefined when none was read. Only the teardown's choice of which
-   *  tokens still stand reads it (US-11 AC15). */
-  landed?: (optIn: FileReminderOptIn | undefined) => void;
+  /** Told once the erase's write is done, landed or not: its observed set,
+   *  every opt-in row it saw from its start through its final save, in any copy
+   *  or merge taken in, the newest per token (`RecordSession.eraseSeen`), and
+   *  the opt-in of the copy that took the write, as read back (the cloud's
+   *  check, or the device copy's merge; undefined when none was read). For the
+   *  caller's teardown, which cancels each active row's token (US-11 AC15). */
+  reminders?: (observed: FileReminderOptIn | undefined, landed?: FileReminderOptIn) => void;
 }
 
 /**
@@ -63,7 +60,7 @@ export interface EraseSteps {
  * teardown on Brad's server, the chat-history tombstones), so an erase
  * refused here has changed nothing anywhere (US-09 AC23).
  */
-export async function eraseSession(s: RecordSession, beforeErase?: () => Promise<void>, { swapping, landed }: Pick<EraseSteps, 'swapping' | 'landed'> = {}): Promise<EraseResult> {
+export async function eraseSession(s: RecordSession, beforeErase?: () => Promise<void>, { reminders }: Pick<EraseSteps, 'reminders'> = {}): Promise<EraseResult> {
   // Refused before anything moves: a session on-device because the cloud could not be read, as an erase
   // lists the rows it removes from the record it reads (a reload would not help it); a tab off the record
   // this browser has chosen, read live here (US-11 AC6); and a second erase while one runs (US-16 AC2f).
@@ -72,7 +69,7 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
     : s.saveMode === 'erasing' ? ERASE_BUSY : null;
   if (refusal) return { success: false, error: refusal };
   // The observed set begins with this copy's opt-in, before any await; every
-  // copy read and every merge taken in joins it until the swap (US-11 AC15, I1).
+  // copy read and every merge taken in joins it through the final save (US-11 AC15, I1).
   const seen = { optIn: s.current.reminderOptIn };
   s.eraseSeen = seen;
   // On this device, the revision of the bytes read: an unreadable record is
@@ -128,14 +125,13 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
     // From here every failure comes back as a refusal, never a rejection: the
     // caller's step has run, and its page must leave its deleting state.
     s.saveWarning = undefined;
-    swapping?.(seen.optIn);
     // Any decision observed turns reminders off in the erased file (I2).
     try { s.current = buildErasedFile({ stored, own: s.current, device, observed: seen.optIn, ctx: s.ctx() }); } catch (e) { return { success: false, error: (e as Error).message }; }
     s.clearedFor = s.eraseIdentity; // an erase made here owes no clear: its own follows the write, or the page's
     s.dispatch({ type: 'eraseSwapped' });
   } finally {
     s.dispatch({ type: 'eraseAborted' }); // a no-op in the swap's turn: only an erase stopped short gives its save back
-    s.eraseSeen = null; // observed until the swap, or until the erase stopped short
+    if (s.saveMode !== 'erasing') s.eraseSeen = null; // an erase stopped short; a swapped one observes through its final save
   }
   // Once the flush lands the record IS erased: a later cleanup failure is a
   // warning, so the caller still clears its screen and mirror (US-11 AC3b).
@@ -145,10 +141,11 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
       if (readError && host.tier === 'device') await s.replaceUnreadable(host.sync, revision);
       else await s.flush();
     } finally {
+      s.eraseSeen = null;
       s.dispatch({ type: 'eraseEnded' });
       // Only a copy at this erase's epoch or later: a pass begun before the swap wrote the record it replaced.
       const copy = s.landedOptIn;
-      landed?.(copy && copy.epoch >= (s.current.meta.eraseEpoch ?? 0) ? copy.optIn : undefined);
+      reminders?.(seen.optIn, copy && copy.epoch >= (s.current.meta.eraseEpoch ?? 0) ? copy.optIn : undefined);
     }
     erased = true;
     // The erase reached the cloud — wipe the on-device residue too (failure
