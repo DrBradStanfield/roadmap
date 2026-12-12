@@ -31,9 +31,10 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
   // read the phone's file, or the one its own commit or failed save set. A marker
   // set after that (a phone edit while the open ran) is never cleared by it.
   let held = 0;
+  const store = new PhoneCloudAdapter(provider, id);
   return {
     tier: 'cloud',
-    store: new PhoneCloudAdapter(provider, id),
+    store,
     mirror: {
       adapter: phone,
       pending: {
@@ -77,7 +78,7 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
       if (at.op !== 'persist') return;
       // session.flush throws a bare SAVE_FAILED: the kind is read here, from the real error.
       if (open?.id === id && open.held) open.held.failure = eraseFailure(error);
-      __native.notify('failed', failed(cloudFailure(provider, error)), id);
+      __native.notify('failed', failed(cloudFailure(provider, error), store.lastRecord), id);
     },
   };
 }
@@ -167,7 +168,11 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
     session = await RecordSession.open(host);
   } catch (error) {
     // The envelope answers it as cloud, its reason the kind (SyncProblem.swift, US-25 AC52).
-    throw cloudFailure(provider, error);
+    const failure = cloudFailure(provider, error);
+    if (!superseded() && failure.reason === 'too-new') {
+      __native.notify('failed', failed(failure, host.store.lastRecord, 'open'), id);
+    }
+    throw failure;
   }
   const at: Open = { id, provider, host, phone, session, live: null!, visible: true, unflushed: waiting ? 1 : 0, held: null };
   at.live = new LiveRefresh(session, host, { reread: () => reread(at), isVisible: () => at.visible });
@@ -346,14 +351,16 @@ async function reread(at: Open, reason: RefreshReason = 'automatic'): Promise<bo
   // re-read (its working copy is ahead of the cloud).
   at.session.flushSync();
   try {
+    const before = at.host.store.lastRecord;
     const changed = await at.session.refreshFromRemote(reason); // Sync now skips the pause (H31)
     // "Synced" only when nothing waits on the phone: the session clears the
     // pending marker when a save lands, and never before (review F1).
-    if (!__native.pending('get')) __native.notify('synced', '', at.id);
+    // A skipped poll also answers false. Only a fresh record can resume reminders.
+    if (!__native.pending('get')) __native.notify('synced', before !== at.host.store.lastRecord ? 'read' : '', at.id);
     return changed;
   } catch (error) {
     const failure = cloudFailure(at.provider, error);
-    __native.notify('failed', failed(failure), at.id);
+    __native.notify('failed', failed(failure, at.host.store.lastRecord), at.id);
     throw failure;
   }
 }

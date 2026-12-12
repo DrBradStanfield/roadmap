@@ -84,13 +84,15 @@ final class CloudSync: CloudPort {
         eraseRunning = { [weak eraser] in eraser?.erasing ?? false }
     }
 
+    private let reminders: ReminderScheduler?
     private let engine: HealthEngine
     private let store: RecordStore
     private let oauth: OAuthClient
     private let files: SyncFiles
     private let phone: PhoneFiles
 
-    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient) {
+    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient, reminders: ReminderScheduler? = nil) {
+        self.reminders = reminders
         self.engine = engine
         self.store = store
         self.oauth = oauth
@@ -275,6 +277,7 @@ final class CloudSync: CloudPort {
         files.remove(files.pending)
         let shown = store.showPhone()
         send(.disconnectEnded(attempt: closing.attempt))
+        reminders?.cloudRead(.compatible)
         if !forSwitch { await shown.value }
         return .done(copied: closed == .copied)
     }
@@ -389,10 +392,13 @@ final class CloudSync: CloudPort {
         // landed on the phone's file and been counted (US-09 AC4, adversary R2). The
         // session is shown in the same turn as what it held; news after that turn is its own.
         var later: [CloudConnection.Effect] = []
-        _ = await store.handOver(to: view) { [weak self] in
+        let accepted = await store.handOver(to: view) { [weak self] in
             guard let self else { return false }
             later = self.runNow(self.send(.opened(attempt: opening.attempt, session: view.session, at: .now)))
             return self.connection.shownSession == view.session
+        }
+        if accepted, connection.shownSession == view.session {
+            reminders?.cloudRead(connection.reminderOpen)
         }
         await run(later)
     }
@@ -452,6 +458,7 @@ final class CloudSync: CloudPort {
 
     func notify(_ news: HealthEngine.CloudNews, session: Int) {
         _ = runNow(send(.news(session: session, news, at: .now)))
+        if let event = connection.reminderEvent(news, session: session) { reminders?.cloudRead(event) }
     }
 }
 

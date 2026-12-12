@@ -17,11 +17,16 @@ struct SyncProblem: Equatable {
     }
 
     let kind: Kind
+    private(set) var eraseEpoch: Int?
+    private(set) var phase: String?
 
     /// The 'failed' news's JSON: `{"kind": "...", "detail": "..."}`.
     init(json: String) {
-        let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
-        kind = (object?["kind"] as? String).flatMap(Kind.init(rawValue:)) ?? .unreachable
+        struct Report: Decodable { let kind: String, eraseEpoch: Int?, phase: String? }
+        let report = try? JSONDecoder().decode(Report.self, from: Data(json.utf8))
+        kind = report.flatMap { Kind(rawValue: $0.kind) } ?? .unreachable
+        eraseEpoch = report?.eraseEpoch
+        phase = report?.phase
     }
 
     /// An engine call that failed: a cloud door's cloud failure by its reason (US-25 AC52);

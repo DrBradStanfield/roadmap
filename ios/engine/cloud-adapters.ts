@@ -7,11 +7,12 @@
 import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteResult } from '../../packages/health-core/src/adapter';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
-import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
+import { MAX_COUNTER, SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { describeStorageFailure } from '../../packages/health-core/src/sync-manager';
 import { mayHaveLanded } from '../../packages/health-core/src/write-refusal';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
-import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import * as z from '../../packages/health-core/src/zod';
+import { CURRENT_SCHEMA_VERSION, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { NativeError, readTokenCause } from './shim';
 import { CloudFailure } from './failure';
 
@@ -372,7 +373,14 @@ export function cloudFailure(provider: Provider, error: unknown): CloudFailure {
   return new CloudFailure(failureKind(error), describeStorageFailure(error, `The record in ${LABELS[provider]}`).message);
 }
 
-/** A cloud failure as the JSON the 'failed' news carries (SyncProblem.init(json:)). */
-export function failed(failure: CloudFailure): string {
-  return JSON.stringify({ kind: failure.reason, detail: failure.message });
+// The record shape check runs before the schema refusal. Only a bounded counter
+// from a newer record can end the phone's opt-in (US-25 AC12b).
+const newerRecord = z.object({
+  schemaVersion: z.int().check(z.gt(CURRENT_SCHEMA_VERSION)),
+  meta: z.object({ eraseEpoch: z.int().check(z.gte(0), z.lte(MAX_COUNTER)) }),
+});
+
+export function failed(failure: CloudFailure, record: unknown, phase?: 'open'): string {
+  const eraseEpoch = failure.reason === 'too-new' ? newerRecord.safeParse(record).data?.meta.eraseEpoch : undefined;
+  return JSON.stringify({ kind: failure.reason, detail: failure.message, eraseEpoch, phase });
 }

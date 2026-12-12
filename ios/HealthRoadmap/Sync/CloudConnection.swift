@@ -153,6 +153,30 @@ enum CloudConnection: Equatable {
         if case .open(let state) = self { state.session } else { nil }
     }
 
+    /// Include a schema refusal held while the session handed over its record.
+    var reminderOpen: ReminderEvent {
+        if case .open(let state) = self, case .failed(let problem) = state.save, problem.kind == .tooNew {
+            return .incompatible(epoch: problem.eraseEpoch)
+        }
+        return .compatible
+    }
+
+    /// A refused open has no shown session. All later reads belong to the shown session.
+    func reminderEvent(_ news: HealthEngine.CloudNews, session: Int) -> ReminderEvent? {
+        switch news {
+        case .failed(let problem) where problem.kind == .tooNew:
+            if session == shownSession { return .incompatible(epoch: problem.eraseEpoch) }
+            guard problem.phase == "open" else { return nil }
+            switch self {
+            case .opening: return .incompatible(epoch: problem.eraseEpoch)
+            case .closed(let state) where state.problem?.kind == .tooNew: return .incompatible(epoch: problem.eraseEpoch)
+            default: return nil
+            }
+        case .syncedRead where session == shownSession: return .compatible
+        default: return nil
+        }
+    }
+
     /// What a sign-in begun now must find when it returns: the phone's attempt, or the
     /// connection's. A reopen keeps it; a Disconnect or another connect moves it (AC11l).
     var signInKey: Int {
@@ -278,7 +302,7 @@ enum CloudConnection: Equatable {
             case .opening(var now):
                 switch news {
                 case .failed(let problem): now.held.failures[session] = problem
-                case .saved, .synced: now.held.failures[session] = nil
+                case .saved, .synced, .syncedRead: now.held.failures[session] = nil
                 case .changed(let view): now.held.news[session] = view
                 case .saving, .other: return stay
                 }
@@ -287,7 +311,7 @@ enum CloudConnection: Equatable {
                 switch news {
                 case .saving: now.save = .saving
                 // A write landed or the marker cleared: the pending marker decides the words.
-                case .saved, .synced: now.save = .clean(at)
+                case .saved, .synced, .syncedRead: now.save = .clean(at)
                 case .failed(let problem): now.save = .failed(problem)
                 case .changed(let view): return Step(next: state, effects: [.showCloud(view)])
                 case .other: return stay
