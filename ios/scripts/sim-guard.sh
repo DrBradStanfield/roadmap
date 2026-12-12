@@ -26,12 +26,15 @@ bounded() {
     alarm $t; waitpid($p, 0); my $rc = $? >> 8; kill "KILL", -$p; exit $rc' "$LIST_SECONDS" "$@"
 }
 
+# A shared slot's recorded UDID (slot 1: udid, slot 2: udid2), empty if none. fresh-sim.sh reads it too.
+shared_udid() { cat "$HOME_DIR/udid${1#1}" 2>/dev/null || true; }
+
 # The first booted device other than the two shared ones (each slot's recorded UDID, else any with its
 # name: HR Shared iPhone, HR Shared iPhone 2), in the default set then the testing set, as "<name> (<udid>)|<shutdown command>". $1=1 spares the demo
 # device. Fails open: a list that cannot be read finds nothing; returns 2, not 1, if one timed out.
 other_booted() {
   local set hit me1 me2 rc=1
-  me1=$(cat "$HOME_DIR/udid" 2>/dev/null) me2=$(cat "$HOME_DIR/udid2" 2>/dev/null)
+  me1=$(shared_udid 1) me2=$(shared_udid 2)
   for set in "" testing; do
     hit=$(set -o pipefail; bounded xcrun simctl ${set:+--set $set} list devices booted 2>/dev/null | awk -v set="$set" -v me1="$me1" -v me2="$me2" \
         -v name="$BASE" -v demo="$([ "${1:-0}" = 1 ] && echo "$DEMO")" 'match($0, / \([0-9A-F-]+\) \(Booted\)/) {

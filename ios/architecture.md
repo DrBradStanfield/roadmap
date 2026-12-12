@@ -1941,7 +1941,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   "You can use two simulators"): "HR Shared iPhone 2" has its own lock, holder, udid and idle files beside
   slot 1's unchanged ones; a run takes slot 1, else slot 2, through one queue, a lease call stays on its
   slot, and the scripts give each slot its own DerivedData (`{slot}`, `SIM_SLOT`) so two runs in one
-  checkout never share one. Two slots, not a count: never more than two shared devices booted.
+  checkout never share one. Never more than two simulators booted in total (two shared, or one shared and
+  the demo device): `fresh-sim.sh` refuses (75) while both shared devices are booted.
 - `scripts/sim-guard.sh`: sim-run's one-booted-simulator guard, sourced by it (US-71 AC7, 2026-11-12): the
   refusal (75) while a device other than the shared ones is booted and the watchdog that stops a run (76) when one boots. Every
   `simctl list` call is bounded, and its whole process group is killed when it ends, however it ends; the
