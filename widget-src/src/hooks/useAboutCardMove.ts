@@ -29,6 +29,8 @@ export function useAboutCardMove(aboutYouLow: boolean, onProfileLeft: PanelOnboa
     onPointerDownCapture: () => send('press'),
     onPointerUpCapture: () => {
       // Keep the press through this click. A later press owns its own release.
+      // The identity check works because transition returns a fresh
+      // { phase: 'pressed' } object for each press, so phases must stay objects.
       const press = focus.current;
       if (press.phase === 'pressed') setTimeout(() => {
         if (focus.current === press) send('release');
