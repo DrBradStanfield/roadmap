@@ -112,7 +112,7 @@ final class ChatHistoryStore {
     }
 
     /// The file's text for "Delete all my data"; nil when there is none or it is not text,
-    /// which the erase then removes (`writeErased`, US-52 AC26).
+    /// which the erase then removes (`writeErased`, US-52 AC27).
     func textForErase() -> String? {
         Self.text(file)
     }
@@ -125,7 +125,7 @@ final class ChatHistoryStore {
 
     /// Keeps the tombstoned file the engine made for an erase (US-11 AC2). Nil: no tombstones,
     /// because there was no chat or the engine could not read it (not text, not a chat file), so
-    /// whatever file is there is removed and History works again (US-52 AC26). Only an erase calls
+    /// whatever file is there is removed and History works again (US-52 AC27). Only an erase calls
     /// this: a reply or a swipe-delete leaves a chat file the engine cannot read as it is (a reply
     /// still starts a new file over one that is not text, as `text` reads it as none). False when the phone
     /// refused the write or the removal, so the erase can say so. Called on the engine's queue
@@ -139,6 +139,15 @@ final class ChatHistoryStore {
             }
             return ChatHistoryStore.write(json, to: file)
         }
+    }
+
+    /// A cloud erase that landed without asking to write the chat (no chat text, or none the engine
+    /// could read) removes the file (`writeErased` with none), on the engine's queue: a reply's save
+    /// reads `erasures` and writes in one step there, so it lands wholly before the removal or is
+    /// refused after it, never written back over it (US-52 AC27).
+    func removeForErase() async -> Bool {
+        let remove = writeErased
+        return await engine.perform { _ in remove(nil) }
     }
 
     @discardableResult

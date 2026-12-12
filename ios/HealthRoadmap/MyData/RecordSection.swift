@@ -68,8 +68,11 @@ private struct EraseView: View {
             Text(EraseText.finalMessage)
         }
         // A phone-only record the app cannot interpret goes only after its own question (US-25 AC68).
-        // Each button moves the eraser's phase at once, which closes the question.
-        .alert(EraseText.finalTitle, isPresented: Binding(get: { eraser.localRemoval != nil }, set: { _ in })) {
+        // Delete everything moves the phase at once. Any other close is a Cancel (`seen`), sent once the
+        // tap's own action has run, so a dismissal reported before the button's action never drops it.
+        .alert(EraseText.finalTitle, isPresented: Binding(get: { eraser.localRemoval != nil }, set: { shown in
+            if !shown { Task { @MainActor in if eraser.localRemoval != nil { eraser.seen() } } }
+        })) {
             Button(EraseText.deleteButton, role: .destructive) { eraser.removeLocal() }
             Button("Cancel", role: .cancel) { eraser.seen() }
         } message: {

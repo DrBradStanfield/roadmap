@@ -9,7 +9,7 @@ extension HealthEngine {
         /// The erased record, to write over the phone's file.
         let record: String
         /// The tombstoned chat file to write; nil when there is none, or the engine could not
-        /// read it: the erase then removes whatever file is there (US-52 AC26).
+        /// read it: the erase then removes whatever file is there (US-52 AC27).
         let chatHistory: String?
     }
 

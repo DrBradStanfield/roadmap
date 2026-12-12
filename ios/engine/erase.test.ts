@@ -3,7 +3,7 @@
 // history's is ChatSession.eraseAll; this door only runs them in the web's
 // order. The cloud erase is in cloud.test.ts.
 import { describe, expect, it } from 'vitest';
-import { eraseOnPhone, transition } from './erase';
+import { decide, eraseOnPhone } from './erase';
 import { chatRecordExchangeJson, settledJson } from './app-doors';
 import { applyEdit, newRecord, Refusal, TOO_NEW_RECORD } from './my-data';
 import { RecordShapeError } from '../../packages/health-core/src/migrate';
@@ -86,11 +86,8 @@ describe('US-25 AC68, US-11 AC9: what one read of the phone file lets the erase 
     [{ kind: 'failed', error: invalid }, { kind: 'confirmLocal', error: invalid }],
     [{ kind: 'failed', error: notRecord }, { kind: 'confirmLocal', error: notRecord }],
     [{ kind: 'failed', error: fault }, { kind: 'blocked', error: fault }],
-  ] as const)('decides once per read (%#)', (event, expected) => {
-    const result = transition({ kind: 'reading' }, event);
-    expect(result).toEqual(expected);
-    expect(transition(result, read)).toBe(result);
-    expect(transition(result, { kind: 'failed', error: fault })).toBe(result);
+  ] as const)('decides from one read (%#)', (event, expected) => {
+    expect(decide(event)).toEqual(expected);
   });
 
   it('the door answers what Swift reads: invalid-record for bytes it cannot interpret, record-too-new for a newer app', async () => {

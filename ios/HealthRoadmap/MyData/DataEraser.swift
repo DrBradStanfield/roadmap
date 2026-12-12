@@ -219,8 +219,10 @@ final class DataEraser {
                 : EraseText.refusal(answer?.error, provider: provider)
             return .refused(words)
         }
-        // Asked nothing: no chat text, or text the engine could not read. The file goes (US-52 AC26).
-        let chatErased = written.withLock { $0 } ?? writeErased(nil)
+        // Asked nothing: no chat text, or text the engine could not read. The file goes (US-52 AC27),
+        // on the engine's queue, in line with a reply's save.
+        let asked = written.withLock { $0 }
+        let chatErased = if let asked { asked } else { await chat.removeForErase() }
         return result.success
             ? .erased(EraseText.done(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat, warning: result.warning))
             : .notSent(EraseText.notSent(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat))

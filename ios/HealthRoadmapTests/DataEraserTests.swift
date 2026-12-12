@@ -281,15 +281,15 @@ final class DataEraserTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: phoneFile, encoding: .utf8), "{ not a record")
     }
 
-    // MARK: A chat file the erase cannot read (US-52 AC26)
+    // MARK: A chat file the erase cannot read (US-52 AC27)
 
     /// Not text, or text that is not a chat file: the erase removes it, says the chat is deleted,
     /// and History saves and lists again afterwards.
-    func testThePhoneEraseRemovesAChatFileThatIsNotAChatFile_US52_AC26() async throws {
+    func testThePhoneEraseRemovesAChatFileThatIsNotAChatFile_US52_AC27() async throws {
         try await phoneEraseRemoves(Data("{ not a chat file".utf8))
     }
 
-    func testThePhoneEraseRemovesAChatFileThatIsNotText_US52_AC26() async throws {
+    func testThePhoneEraseRemovesAChatFileThatIsNotText_US52_AC27() async throws {
         try await phoneEraseRemoves(Data([0xFF, 0xFE, 0x00, 0x81]))
     }
 
@@ -305,7 +305,7 @@ final class DataEraserTests: XCTestCase {
     }
 
     /// Only an erase removes it: a swipe-delete and a reply leave a chat file the engine cannot read.
-    func testAReplyOrASwipeLeavesAnUnreadableChatFile_US52_AC26() async throws {
+    func testAReplyOrASwipeLeavesAnUnreadableChatFile_US52_AC27() async throws {
         let app = try app(connected: false)
         try Data("{ not a chat file".utf8).write(to: chatFile)
         await app.chat.delete("c1").value
@@ -568,13 +568,13 @@ final class DataEraserTests: XCTestCase {
         XCTAssertFalse(words.contains("could not be deleted"), words)
     }
 
-    /// The phone's chat file cannot be read: since US-52 AC26 a cloud erase that landed removes it,
+    /// The phone's chat file cannot be read: since US-52 AC27 a cloud erase that landed removes it,
     /// as the phone erase does, whatever the reply's flag says. Before, the erase left it and said so.
-    func testAChatFileTheCloudEraseCannotReadIsRemoved_US52_AC26() async throws {
+    func testAChatFileTheCloudEraseCannotReadIsRemoved_US52_AC27() async throws {
         try await cloudEraseRemoves(Data("{ not a chat file".utf8))
     }
 
-    func testAChatFileThatIsNotTextIsRemovedByTheCloudErase_US52_AC26() async throws {
+    func testAChatFileThatIsNotTextIsRemovedByTheCloudErase_US52_AC27() async throws {
         try await cloudEraseRemoves(Data([0xFF, 0xFE, 0x00, 0x81]))
     }
 

@@ -825,7 +825,7 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
     offline launch opens on it, as every other cloud change reaches the phone copy.
   - **Chat history** (a phone-only file) is tombstoned by the engine's `ChatSession.eraseAll`
     and written only when that step ran. A file the erase cannot read (not text, or not a chat
-    file) is removed, in either erase, so History works again (2026-12-13, US-52 AC26); before, it
+    file) is removed, in either erase, so History works again (2026-12-13, US-52 AC27); before, it
     was left and the words said so. Only an erase removes it. With a cloud open, the `chat-history.json` the
     website saved there is tombstoned first, by `ChatSession` on the cloud host, as the web's
     erase does (2026-10-22). The cloud chat erase also writes an erase mark (US-11 AC2h); the
