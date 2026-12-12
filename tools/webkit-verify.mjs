@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { webkit, devices } from 'playwright';
-import { probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
-import { probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets, syntheticVisitRoute } from './webkit-phone-probes.mjs';
+import { probeDateCellRing, probeFocusRing, probeLabFocusRing, settleAfterBack } from './webkit-focus-probes.mjs';
+import { assertChatOnScreen, collectChatPlace, probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets, syntheticVisitRoute } from './webkit-phone-probes.mjs';
 export { assertFocusRing, collectFocus, probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
 
 export function assertMatrixLayout(data) {
@@ -97,6 +97,9 @@ export function assertTabBar(data) {
   assert.equal(data.accountSignInLabel, 'Keep my record in Dropbox or Google Drive', 'the storage card\'s sign-in label changed');
   // Brad 2026-11-09: a guest's card comes straight under the Account heading, before About you.
   assert.equal(data.accountFirstPart, 'storage', `a guest's Account does not open with the storage card (${data.accountFirstPart})`);
+  // US-20 AC6: on Chat the bar and the message box stay on screen, at the switch and a second later.
+  assertChatOnScreen(data.chatAtSwitch, 'at the switch');
+  assertChatOnScreen(data.chatSecondLater, 'a second after the switch');
   // Live test 2026-11-06: the chat card ran 3-5px under the bar.
   assert(data.chatCardBottom <= data.barTopOnChat + 0.5, `chat card ends under the tab bar (${data.chatCardBottom} > ${data.barTopOnChat})`);
   // US-62 AC29 (Fable 2026-11-13): at 390 wide the card ends 12px above the bar, on purpose.
@@ -406,7 +409,7 @@ async function inspect(browser, deviceName, viewport) {
     await probeFocusRing(page, deviceName ?? `desktop ${viewport.width}`);
     const back = page.locator('.md-page .md-back').first();
     await (deviceName ? back.tap() : back.click());
-    await page.locator('.md-page:not(.mh-settings)').waitFor({ state: 'detached' });
+    await settleAfterBack(page);
     // TODO(H110): advisory; make it enforcing after one green production deploy.
     await probeLabFocusRing(page, deviceName ?? `desktop ${viewport.width}`, console.log, (l) => (deviceName ? l.tap() : l.click()));
     const tableButton = page.getByRole('button', { name: 'All results as a table' });
@@ -426,7 +429,9 @@ async function inspect(browser, deviceName, viewport) {
       const tabBar = await bar.evaluate(collectTabBar);
       await bar.getByRole('tab', { name: 'Chat' }).tap();
       tabBar.shownAfterChatTap = await bar.evaluate(shownPanels);
-      await page.waitForTimeout(400);
+      tabBar.chatAtSwitch = await page.evaluate(collectChatPlace);
+      await page.waitForTimeout(1000); // US-20 AC6: read again once any late scroll has landed
+      tabBar.chatSecondLater = await page.evaluate(collectChatPlace);
       Object.assign(tabBar, await page.evaluate(() => ({
         chatCardBottom: document.querySelector('.hr-tabpanel:not([hidden]) .chat-embed').getBoundingClientRect().bottom,
         barTopOnChat: document.querySelector('.hr-tabbar').getBoundingClientRect().top,

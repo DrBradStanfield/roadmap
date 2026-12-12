@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom';
 import { spawnSync } from 'node:child_process';
 import { BLOOD_TABLE, assertDesktopLayout, assertFocusRing, assertMatrixLayout, assertPhoneLayout, assertRows, assertTabBar, assertValuePage, probeFocusRing, scrollPastTop, settleTop, wheelDistance } from './webkit-verify.mjs';
 import { probeDateCellRing, probeLabFocusRing } from './webkit-verify.mjs';
+import { settleAfterBack } from './webkit-focus-probes.mjs';
 
 describe('US-20: WebKit deployment gate', () => {
   const values = ['35', '36', '2.4'].map(text => ({ text, width: 72, height: 40, numberWidth: 20, numberHeight: 18, visible: true, boxSizing: 'border-box' }));
@@ -46,6 +47,8 @@ describe('US-20 AC6: WebKit tab bar gate', () => {
     oldPlanButton: false, tabs: ['My health', 'Chat', 'Account'], shownAfterChatTap: ['Chat'], chatCardBottom: 749, barTopOnChat: 761, chatViewportWidth: 390,
     shownAfterAccountTap: ['Account'], accountTitle: 'Account', accountTitleButtons: 0, accountSignInHeight: 44, accountSignInBackground: 'rgb(0, 109, 91)',
     accountSignInLabel: 'Keep my record in Dropbox or Google Drive', accountFirstPart: 'storage',
+    chatAtSwitch: { barTop: 517, barBottom: 567, inputTop: 426, inputBottom: 457, viewportHeight: 568 },
+    chatSecondLater: { barTop: 517, barBottom: 567, inputTop: 426, inputBottom: 457, viewportHeight: 568 },
   };
   it('accepts a sticky, opaque bar inside the widget, on screen, that switches panels', () => {
     expect(() => assertTabBar(valid)).not.toThrow();
@@ -64,6 +67,19 @@ describe('US-20 AC6: WebKit tab bar gate', () => {
     ]) {
       expect(() => assertTabBar({ ...valid, ...change })).toThrow();
     }
+  });
+  // US-20 AC6: both off screen with the box still above the bar, which a relative check alone passes.
+  it('fails a bar or message box off screen, at the switch or a second later', () => {
+    const thrown = { barTop: -506, barBottom: -456, inputTop: -597, inputBottom: -566, viewportHeight: 568 };
+    expect(() => assertTabBar({ ...valid, chatSecondLater: thrown })).toThrow('the tab bar is off screen a second after the switch (-506 to -456 of 568)');
+    expect(() => assertTabBar({ ...valid, chatAtSwitch: thrown })).toThrow('at the switch');
+    const later = (change: object) => ({ ...valid, chatSecondLater: { ...valid.chatSecondLater, ...change } });
+    expect(() => assertTabBar(later({ barTop: 518, barBottom: 568 }))).not.toThrow();
+    expect(() => assertTabBar(later({ barTop: 550, barBottom: 600 }))).toThrow('tab bar is off screen'); // part below the fold
+    expect(() => assertTabBar(later({ barTop: 600, barBottom: 650 }))).toThrow('tab bar is off screen'); // wholly below it
+    expect(() => assertTabBar(later({ inputTop: -10 }))).toThrow('message box is off screen');
+    expect(() => assertTabBar(later({ inputBottom: 580 }))).toThrow('message box is off screen');
+    expect(() => assertTabBar({ ...valid, chatSecondLater: undefined })).toThrow();
   });
   // US-62 AC29: at 390 wide the phone chat card ends 12px above the tab bar (styles.css, ceb48e70b).
   it('passes a 12px gap above the bar at 390, and fails a gap of 0 or 20', () => {
@@ -425,6 +441,17 @@ describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one produ
     expect(log).toEqual(['desktop 1440: ADVISORY lab focus ring failed: locator.focus: Timeout 5000ms exceeded.']);
     expect(taps.at(-1)).toBe('.md-page:not(.mh-settings) .md-back');
   });
+  // US-20 AC6: after a Back the gate's next tap waits as a person's would; WebKit restores scroll late after a Back.
+  it('settleAfterBack waits for the page to go and its history entry to be left, then 500ms', async () => {
+    const steps: string[] = [];
+    const page = {
+      locator: (sel: string) => ({ waitFor: async (o: { state: string }) => { steps.push(`${sel} ${o.state}`); } }),
+      waitForFunction: async (fn: () => boolean) => { steps.push(String(fn).includes('hrValuePage') ? 'entry left' : 'other'); },
+      waitForTimeout: async (ms: number) => { steps.push(`wait ${ms}`); },
+    };
+    await settleAfterBack(page, 5000);
+    expect(steps).toEqual(['.md-page:not(.mh-settings) detached', 'entry left', 'wait 500']);
+  });
   it('the New date cell: a pass prints its reading, no ring prints a failure and never throws', async () => {
     const cell = { ...teal, active: false };
     const pass: string[] = [];
@@ -469,8 +496,16 @@ describe('the phone probes (design review 2026-12-13)', () => {
     expect(() => assertReadyHeading({ ...ok, focused: false })).toThrow(/focus/);
   });
   it('the chat\'s message box must end above the tab bar at every reading', () => {
-    expect(() => assertChatInput({ open: { inputBottom: 555, barTop: 613 }, top: { inputBottom: 555, barTop: 613 } })).not.toThrow();
-    expect(() => assertChatInput({ open: { inputBottom: 555, barTop: 613 }, top: { inputBottom: 695, barTop: 613 } })).toThrow(/top \(695 > 613\)/);
+    const at = (inputBottom: number, barTop: number) => ({ inputTop: inputBottom - 31, inputBottom, barTop, barBottom: barTop + 50, viewportHeight: 844 });
+    expect(() => assertChatInput({ open: at(555, 613), top: at(555, 613) })).not.toThrow();
+    expect(() => assertChatInput({ open: at(555, 613), top: at(695, 613) })).toThrow(/top \(695 > 613\)/);
+  });
+  // US-20 AC6: a box above the bar still fails when either is off screen.
+  it('a bar or message box off screen fails, though the box still ends above the bar', () => {
+    expect(() => assertChatInput({ 'a second after the switch': { barTop: -506, barBottom: -456, inputTop: -597, inputBottom: -566, viewportHeight: 568 } }))
+      .toThrow('the tab bar is off screen a second after the switch (-506 to -456 of 568)');
+    expect(() => assertChatInput({ later: { barTop: 517, barBottom: 567, inputTop: -40, inputBottom: -9, viewportHeight: 568 } })).toThrow(/message box is off screen later/);
+    expect(() => assertChatInput({ later: { barTop: 550, barBottom: 600, inputTop: 500, inputBottom: 531, viewportHeight: 568 } })).toThrow(/tab bar is off screen later/);
   });
   it('a grid opening with a date column cut under its names fails', () => {
     expect(() => assertGridLanding([{ grid: 'vitals', firstLeft: 0 }, { grid: 'blood', firstLeft: 0 }])).not.toThrow();
