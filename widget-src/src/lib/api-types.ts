@@ -45,6 +45,8 @@ export type AddMeasurementResult =
   | { status: 'inserted'; row: ApiMeasurement }
   | { status: 'duplicate' }
   | { status: 'invalid' }
+  /** Its day has not begun anywhere on Earth (US-03 AC18). */
+  | { status: 'future' }
   | { status: 'error' };
 
 /** Recorded medication change projected from the append-only file history. */
@@ -150,6 +152,8 @@ export interface BulkSaveResult {
   errorCount: number;
   /** Rows refused for their metric or number — never silently dropped. */
   refused: MeasurementRefusal[];
+  /** How many rows were refused because their day has not begun anywhere on Earth (US-03 AC18). */
+  futureRows?: number;
   /** Each submitted row's written lab value row id, by index (health-core `writtenLabRows`): a file's archive row lists them (US-14 AC10). */
   labRows?: Array<string | null>;
 }
