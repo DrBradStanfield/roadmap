@@ -1,6 +1,6 @@
 import Foundation
 
-/// A question card: a button on a My health section, worded as a question, that opens static education text.
+/// A question card: a button on a My health section, under a fixed label (Brad 2026-12-11), that opens static education text.
 /// The same card for every reader: it reads no record, and nothing in it is picked or marked by a value.
 /// Each line is the repo's own (the library drafts, the plan's cards and their evidence, the algorithm,
 /// roadmap_text.html), cut to one short line; the report for Brad lists each line's source and any joined wording.
@@ -10,13 +10,29 @@ struct QuestionCard: Identifiable, Equatable, Sendable {
     typealias Source = LibraryPage.Source
 
     let id: String
-    /// The button's words, and the card's title.
+    /// The button's words on My health, fixed (Brad 2026-12-11).
     let label: String
+    /// The guide's title when open: its question.
+    let title: String
     /// One line under the title.
     let lead: String
+    /// "What numbers to look at" (`numbersTitle`), a callout under the lead: each line copied from the library pages
+    /// or the card itself (two shortened from them, with the same numbers), each label a My health measure name
+    /// (Brad 2026-12-11; held by scripts/question-card-numbers.test.ts). Empty: none.
+    var numbers: [NumbersGroup] = []
+    /// The callout's closing note, drawn small and last; nil: none.
+    var numbersNote: String? = nil
     /// A few short sections, each a small heading over bullets or numbered steps.
     let sections: [Section]
     let sources: [Source]
+
+    static let numbersTitle = "What numbers to look at"
+
+    /// A run of callout lines, under a small label when the lines do not name their measure.
+    struct NumbersGroup: Equatable, Sendable {
+        var label: String? = nil
+        let lines: [String]
+    }
 }
 
 private func bullets(_ heading: String, intro: String? = nil, _ items: [String], note: String? = nil) -> LibraryPage.Section {
@@ -39,8 +55,25 @@ extension QuestionCard {
     /// Weight & blood sugar: food, exercise, then the weight medicines in the plan's order (Brad 2026-12-09).
     static let weightAndSugar = QuestionCard(
         id: "weight-sugar",
-        label: "How do I lower my weight and blood sugar?",
+        label: "Lower weight & blood sugar (diet, GLP-1s & more)",
+        title: "How do I lower my weight and blood sugar?",
         lead: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
+        numbers: [
+            NumbersGroup(label: "BMI", lines: [
+                "18.5 to 24.9: normal.",
+                "25 to 29.9: normal when the waist is under half the height; overweight range when it is not, or when no waist is on record.",
+                "30 or more: obesity range.",
+            ]),
+            NumbersGroup(label: "HbA1c", lines: [
+                "Below 5.7% (38.8 mmol/mol): normal.",
+                "5.7% to 6.4% (38.8 to 47.4 mmol/mol): the prediabetes range.",
+                "6.5% (47.5 mmol/mol) or more: the diabetes range.",
+            ]),
+            NumbersGroup(lines: [
+                "Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition.",
+            ]),
+        ],
+        numbersNote: "A range is not a diagnosis. Your doctor confirms one.",
         sections: [
             bullets("Food", [
                 "Protein: about 1.2 g per kg of ideal body weight a day, to support muscle.",
@@ -63,7 +96,6 @@ extension QuestionCard {
             bullets("About these medicines", [
                 "Average weight loss in the main GLP-1 trials was about 15 to 21%. Weight usually returns when they stop.",
                 "Nausea, vomiting, diarrhoea and constipation are common and usually improve.",
-                "Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition.",
                 "SGLT2 inhibitors are diabetes medicines. For weight alone, that step is Dr Brad's view.",
                 "GLP-1 medicines are stopped before a planned pregnancy or when one is found.",
             ], note: noDoses),
@@ -86,6 +118,7 @@ extension QuestionCard {
     static let protein = QuestionCard(
         id: "protein",
         label: "How much protein do I need?",
+        title: "How much protein do I need?",
         lead: "About 1.2 g of protein per kg of ideal body weight a day supports muscle.",
         sections: [
             bullets("Why it matters", [
@@ -125,8 +158,17 @@ extension QuestionCard {
     /// Cholesterol (label ruled by Brad): food, then the statin cascade in the plan's order.
     static let apoB = QuestionCard(
         id: "apob",
-        label: "How do I lower my ApoB?",
+        label: "Lower ApoB & cholesterol (diet, statins & more)",
+        title: "How do I lower my ApoB?",
         lead: "ApoB counts the particles that carry cholesterol into the artery wall, where they start plaque.",
+        numbers: [
+            NumbersGroup(label: "ApoB", lines: [
+                "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).",
+            ]),
+            NumbersGroup(label: "LDL cholesterol", lines: [
+                "Guideline LDL goals run from below 100 to below 55 mg/dL, by heart risk. Dr Brad aims for below 55 mg/dL (1.4 mmol/L).",
+            ]),
+        ],
         sections: [
             bullets("Food", [
                 "Swap saturated fat (butter, fatty meat, coconut oil) for unsaturated fat (olive oil, nuts, seeds, oily fish).",
@@ -147,7 +189,6 @@ extension QuestionCard {
                 "Bempedoic acid: it lowered major cardiovascular events by 13% in people who could not take a statin.",
             ]),
             bullets("Good to know", [
-                "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).",
                 "Guidelines name a statin first. Adding ezetimibe before a higher statin dose is Dr Brad's order.",
                 "In blinded trials, muscle pain was about as common on placebo (26.6%) as on a statin (27.1%).",
                 // The medicine cards' ruled pregnancy words (US-07 AC14: suggestions-lipids.ts, card-wording.ts), lower case
@@ -174,8 +215,15 @@ extension QuestionCard {
     /// Blood pressure: under the Blood pressure topic (Brad 2026-12-10).
     static let bloodPressure = QuestionCard(
         id: "blood-pressure",
-        label: "How do I lower my blood pressure?",
+        label: "Lower blood pressure (lifestyle, medicines & more)",
+        title: "How do I lower my blood pressure?",
         lead: "High blood pressure usually causes no symptoms, so measuring it is the only way to know.",
+        numbers: [
+            NumbersGroup(lines: [
+                "Targets differ by country: the 2025 US guideline sets below 130/80 for all adults and encourages below 120/80, while NICE in the UK sets a clinic target below 140/90 under age 80.",
+                "Dr Brad aims for below 120/80 under 65, and below 130/80 from 65.",
+            ]),
+        ],
         sections: [
             bullets("Food", [
                 "Sodium below 1,500 mg a day. Most excess sodium comes from processed food.",
@@ -197,7 +245,6 @@ extension QuestionCard {
             bullets("Measuring at home", [
                 "Use an automated upper-arm cuff that fits snugly.",
                 "Sit quietly for a few minutes first. Caffeine, alcohol, tobacco and exercise all change the reading.",
-                "Dr Brad aims for below 120/80 under 65, and below 130/80 from 65.",
             ]),
             bullets("180/120 or higher", [
                 "With no symptoms, rest and check again after 5 minutes. If it is still that high, call your doctor.",
