@@ -393,6 +393,10 @@ export class RoadmapStore {
     return this.session.edit((file) => stampProfile(file, { lpaUnit: unit }, new Date().toISOString()), erase);
   }
 
+  landedReminder() {
+    return this.session.landedOptIn;
+  }
+
   getReminderOptIn(): FileReminderOptIn | undefined {
     return this.file.reminderOptIn;
   }

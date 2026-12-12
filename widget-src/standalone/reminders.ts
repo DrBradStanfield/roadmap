@@ -30,6 +30,8 @@ import {
   computeCurrentReminderSchedule,
   flushRoadmapStore,
   getReminderOptIn,
+  getEraseIdentity,
+  getLandedReminder,
   getShownErase,
   isKnownMinorNow,
   getEraseObserved,
@@ -41,6 +43,7 @@ import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter } from '../src/storag
 import { eraseCancelTransition, toCancel } from './reminders-erase-cancel';
 import { cancelProofFor, post, postCancel } from './reminders-post';
 import { cancelReminders, unchangedSince } from './reminders-turn-off';
+import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { addressKey, rowsOf, shownOptIn } from '@roadmap/health-core/reminder-rows';
 import { SHOPIFY_SURFACE } from '../src/lib/build-flags';
 import { safeGetItem, safeRemoveItem, safeSetItem } from '../src/lib/storage';
@@ -210,32 +213,42 @@ export async function optInToReminders(
   // A token the file already holds active, in any row, is theirs: never
   // cancelled, and its switch marker stays (adversary R1).
   const holdsActive = (optIn: FileReminderOptIn | undefined) => rowsOf(optIn).some((row) => row.status === 'active' && row.token === reply.token);
-  const held = holdsActive(now);
   const retired = silent?.retired && silent.retired.token !== reply.token ? [{ ...silent.retired, status: 'cancelled' as const }] : [];
   // The record can also refuse the token: it was erased under the page (US-16
   // AC2a). That erase is a decision made meanwhile too, so the row goes.
-  if (superseded || !setReminderRows([...retired, { status: 'active', token: reply.token, email: reply.email, provider: backend }], erase)) {
-    // The decision that superseded this enrolment (an erase, a toggle-off) owns
-    // the file now: no switch marker outlives it (US-11 AC4).
-    if (!held && (!superseded || now?.status !== 'active')) safeRemoveItem(SWITCH_CANCELLED_KEY);
-    if (!held) {
-      const proof = await cancelProofFor(backend);
-      // I3: decided after the proof, from the rows standing now: a token the tab took in active
-      // meanwhile (a verified re-enrolment keeps its token) is consent, never cancelled.
-      if (holdsActive(getReminderOptIn())) throw new Error('Reminder enrolment superseded by a decision made meanwhile.');
-      const cancel = await postCancel(reply.token, proof);
-      // The status code only (CLAUDE.md telemetry rule): this row has no token anywhere now.
-      if (!cancel.ok) {
-        const refused = new Error(`Superseded reminder row cancel failed (${cancel.status}).`);
-        Sentry.captureException(refused, { tags: { area: 'reminders', op: 'superseded-cancel' } });
-      }
+  const written = !superseded && setReminderRows([...retired, { status: 'active', token: reply.token, email: reply.email, provider: backend }], erase);
+  // The verification read can see a newer erase than the working copy (US-11 AC15).
+  const supersededByErase = () => {
+    const landed = getLandedReminder();
+    const newer = [
+      { identity: getEraseIdentity(), optIn: getReminderOptIn() },
+      ...(landed ? [landed] : []),
+    ].filter((copy) => eraseLater(copy.identity, erase));
+    return newer.length > 0 && !newer.some((copy) => holdsActive(copy.optIn));
+  };
+  if (written) {
+    // The token must reach the cloud file. A failed save checks too: its device copy's merge may have
+    // taken in a newer erase that dropped the token.
+    const failed = await flushRoadmapStore().then(() => null, (error: unknown) => ({ error }));
+    // reminder_optin is counted by the SERVER when the row lands (every lane).
+    if (!supersededByErase()) {
+      if (failed) throw failed.error;
+      return { email: reply.email, refreshed: false };
     }
-    throw new Error('Reminder enrolment superseded by a decision made meanwhile.');
   }
-  await flushRoadmapStore(); // the token must reach the cloud file
-  // reminder_optin is counted by the SERVER when the row lands (every lane) —
-  // only it knows the enrolment happened, and abuse enrolments count too.
-  return { email: reply.email, refreshed: false };
+  const refused = new Error('Reminder enrolment superseded by a decision made meanwhile.');
+  if (!written && holdsActive(now)) throw refused;
+  if (!superseded || now?.status !== 'active') safeRemoveItem(SWITCH_CANCELLED_KEY);
+  const proof = await cancelProofFor(backend);
+  // Check consent again after the proof lookup, just before sending (I3).
+  if (written ? !supersededByErase() : holdsActive(getReminderOptIn())) throw refused;
+  // Reported by its HTTP status alone, or 'unsent' when no answer came, as the erase's cancel is.
+  const status = await postCancel(reply.token, proof).then((res) => (res.ok ? null : String(res.status)), () => 'unsent');
+  if (status) Sentry.captureException(new Error(`Superseded reminder row cancel failed (${status}).`), { tags: { area: 'reminders', op: 'superseded-cancel' } });
+  // A failed save left the token active in the working copy, under the erase it was written for: mark it
+  // cancelled there, so a later retry of that save cannot carry it back as live.
+  if (written && holdsActive(getReminderOptIn())) setReminderRows([{ status: 'cancelled', token: reply.token, email: reply.email, provider: backend }], erase);
+  throw refused;
 }
 
 /**
@@ -362,7 +375,7 @@ export async function autoEnrolReminders(backend: Backend): Promise<void> {
  * reported by its status alone; no retry, the token is gone.
  *
  * What the erase saw is the record session's observed set (I1), handed to the
- * commit at the swap: every row seen in any copy or merge from the erase's
+ * commit after the save: every row seen in any copy or merge from the erase's
  * start, so a token merged in while the prepare waits on the proof or the chat
  * erase is cancelled too. The commit decides from the freshest rows, in one
  * synchronous step, and sends every cancel at once (I3). A Drive row's cancel
