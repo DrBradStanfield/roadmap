@@ -18,7 +18,7 @@ import { deleteAllDataSession, eraseSession, replaceUnreadableSession, type Eras
 import { coveredCopySession, deviceCopyHoldsErase, deviceCopyRevision, landedOf, mirrorNowSession, saveRecordInto, releaseErasedCopySession, releaseMarkerSession } from './record-session-mirror';
 import { refreshDue, type RefreshReason } from './refresh-pause';
 import { recordSync, ROADMAP_DOC } from './roadmap-doc';
-import { changesOf, retryOwed, SAVE_START, saveFailureCause, saveStatus, transition, unsaved, writePending, writtenNowhere, type SaveEvent, type SaveState, type SaveStatus } from './save-state';
+import { changesOf, classifySaveFailure, retryOwed, SAVE_START, saveStatus, transition, unsaved, writePending, writtenNowhere, type SaveEvent, type SaveState, type SaveStatus } from './save-state';
 import type { RoadmapFile } from './roadmap-file';
 import type { SyncContext, SyncManager } from './sync-manager';
 import { mayHaveLanded } from './write-refusal';
@@ -171,11 +171,9 @@ export class RecordSession {
   get saveStatus(): SaveStatus { return saveStatus(this.mode); }
   /** @internal The mode's name, for the erase; `mode` stays private. */ get saveMode(): SaveState['mode'] { return this.mode.mode; }
   /** @internal The last pass failed, wrote nothing and reached no device copy (lead S57). */ get writtenNowhere(): boolean { return writtenNowhere(this.mode); }
-  /** A retry of a failed save would start one (US-09 AC30): a cloud's, one is owed, and the page
-   *  may still save, not stopped by a log-off elsewhere (US-09 AC2c). Never on the device tier. */
-  get retryDue(): boolean {
-    return this.host.tier === 'cloud' && retryOwed(this.mode) && !this.host.mirror.writesStopped();
-  }
+  /** US-09 AC30: a cloud retry is due while this page can still save. */
+  get retryDue(): boolean { return this.host.tier === 'cloud' && retryOwed(this.mode) && !this.host.mirror.writesStopped(); }
+  get retryCanHelp(): boolean { return this.mode.mode === 'failed' && !!this.mode.retryCanHelp && this.retryDue; }
   /** Retry a failed save (LiveRefresh's triggers): the whole save's answer, or null when none is due. */
   retry(): Promise<boolean> | null { return this.retryDue ? this.persist() : null; }
 
@@ -455,7 +453,7 @@ export class RecordSession {
         this.host.report(error, { op: 'after-save', repeat: false });
         return true;
       }
-      this.dispatch({ type: 'passFailed', cause: saveFailureCause(error), ...(mayHaveLanded(error) ? { landed: true } : {}) });
+      this.dispatch({ type: 'passFailed', ...classifySaveFailure(error), ...(mayHaveLanded(error) ? { landed: true } : {}) });
       this.running = null;
       // A pass that landed before this one failed may have folded a remote
       // change in: the page must still hear of it (adversary R3).

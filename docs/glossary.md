@@ -158,7 +158,7 @@ it is scanned; it does not read comments, identifiers or tests.
   - Shared health-core lines that the connector also returns reach agents too; check every caller first.
 - **Code word:** the message state is already `notSaved` (`NotSavedReason`, `notSavedTitle`, `NotSavedLine`). The
   iPhone's `couldNotSave` (`OnboardingFlow.swift`) becomes `notSavedText`. `saveFailed`, `SAVE_FAILED` and
-  `saveFailureCause` name the failed save itself, not the message, and stay.
+  `classifySaveFailure` name the failed save itself, not the message, and stay.
 - **Stored names:** the iPhone analytics event "Lab review not saved opened"; refusal reasons such as `storage-full`.
 
 ## G8. The person's saved file (Agreed)

@@ -30,7 +30,7 @@ import type { RecordHost } from './record-host';
 import { RecordSession } from './record-session';
 import { ROADMAP_DOC } from './roadmap-doc';
 import { createMeasurement } from './roadmap-file';
-import { saveFailureCause } from './save-state';
+import { classifySaveFailure } from './save-state';
 import { SyncManager } from './sync-manager';
 import { mayHaveLanded } from './write-refusal';
 
@@ -70,7 +70,7 @@ async function outcomeOf(shape: Shape) {
   const sync = new SyncManager(adapter, 'cli', ROADMAP_DOC, { now: () => NOW });
   const error = await sync.save(ROADMAP_DOC.migrate(null, ctx)).then(() => null, (e: unknown) => e);
   expect(error).toBeInstanceOf(StorageError);
-  return { landed: mayHaveLanded(error), refused: (error as StorageError).outcome === 'refused', cause: saveFailureCause(error) };
+  return { landed: mayHaveLanded(error), refused: (error as StorageError).outcome === 'refused', cause: classifySaveFailure(error).cause };
 }
 
 /** A device copy whose every write is refused, so the erase's file write is its only copy. */

@@ -90,6 +90,27 @@ async function failedSession(error: Error, stopped?: { value: boolean }) {
 }
 
 describe('RecordSession.retry (US-09 AC30, lead A1 step e)', () => {
+  it.each([
+    ['offline', OFFLINE(), true, true],
+    ['offline read', new StorageError('offline', undefined, new TypeError(), undefined, undefined, 'no-answer'), true, true],
+    ['invalid record', new StorageError('invalid', undefined, new SyntaxError(), undefined, undefined, 'no-answer'), true, false],
+    ['rate limit on upload', new StorageError('limit', undefined, undefined, 429, undefined, 'may-have-landed'), true, true],
+    ['provider timeout', new StorageError('timeout', undefined, undefined, 408, undefined, 'no-answer'), true, true],
+    ['busy provider', new StorageError('busy', undefined, undefined, 503, undefined, 'may-have-landed'), true, true],
+    ['rate limit', new StorageError('limit', undefined, undefined, 403, 'rate-limited', 'refused'), true, true],
+    ['public repository', new StorageError('public', undefined, undefined, undefined, undefined, 'refused'), true, false],
+    ['access refused', new StorageError('access', undefined, undefined, 403, undefined, 'refused'), true, false],
+    ['full store', new StorageError('full', undefined, undefined, 403, 'storage-full', 'refused'), true, false],
+    ['refused token after a write', new StorageError('token', undefined, undefined, 401, undefined, 'may-have-landed'), true, false],
+    ['refused sign-in', REVOKED(), false, false],
+    ['revoked grant', new StorageError('grant', undefined, undefined, undefined, 'reconnect', 'refused'), false, false],
+    ['unknown failure', new Error('unknown'), true, false],
+  ] as const)('US-09 AC30: automatic upload after %s', async (_, error, due, canHelp) => {
+    const { session } = await failedSession(error);
+    expect(session.retryDue).toBe(due);
+    expect(session.retryCanHelp).toBe(canHelp);
+  });
+
   it('after a failed save (offline), starts one save of its changes, which lands', async () => {
     const { store, session } = await failedSession(OFFLINE());
     store.fail = null;
@@ -119,6 +140,7 @@ describe('RecordSession.retry (US-09 AC30, lead A1 step e)', () => {
     store.held = new Promise<void>((resolve) => { release = resolve; });
     const first = session.retry();
     expect(first).not.toBeNull();
+    expect(session.retryCanHelp).toBe(false);
     expect(session.retry()).toBeNull(); // saving: not owed
     release();
     expect(await first).toBe(true);

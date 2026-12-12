@@ -77,32 +77,32 @@ function host(store: StorageAdapter): RecordHost {
 
 /** Open a session, edit, hand the store to `real`, and fail the save; answer what retry() gives
  *  and whether Settings would promise an upload. */
-async function afterFailedSave(real: StorageAdapter): Promise<{ run: Promise<boolean> | null; due: boolean }> {
+async function afterFailedSave(real: StorageAdapter): Promise<{ run: Promise<boolean> | null; due: boolean; canHelp: boolean }> {
   const store = new Handover(new MemoryCloud());
   const session = await RecordSession.open(host(store));
   session.edit((file) => void file.measurements.push(createMeasurement({ id: 'a', metricType: 'weight', value: 80, recordedAt: '2026-11-01', createdAt: new Date().toISOString() })), session.shownErase);
   store.real = real;
   await expect(session.flush()).rejects.toThrow();
-  const due = session.retryDue;
+  const { retryDue: due, retryCanHelp: canHelp } = session;
   const run = session.retry();
   await run; // a retry that started runs out before the test ends
-  return { run, due };
+  return { run, due, canHelp };
 }
 const retryAfterFailedSave = async (real: StorageAdapter) => (await afterFailedSave(real)).run;
 
 /** As retryAfterFailedSave, but the write lands and the save's verify read fails (the save
  *  rewraps that error, US-09 AC13d). Answers retry() and whether Settings would promise an upload. */
-async function retryAfterVerifyFails(real: StorageAdapter): Promise<{ run: Promise<boolean> | null; due: boolean }> {
+async function retryAfterVerifyFails(real: StorageAdapter): Promise<{ run: Promise<boolean> | null; due: boolean; canHelp: boolean }> {
   const store = new VerifyHandover(new MemoryCloud());
   const session = await RecordSession.open(host(store));
   session.edit((file) => void file.measurements.push(createMeasurement({ id: 'a', metricType: 'weight', value: 80, recordedAt: '2026-11-01', createdAt: new Date().toISOString() })), session.shownErase);
   store.real = real;
   await expect(session.flush()).rejects.toThrow();
   expect(store.wrote).toBe(true);
-  const due = session.retryDue;
+  const { retryDue: due, retryCanHelp: canHelp } = session;
   const run = session.retry();
   await run;
-  return { run, due };
+  return { run, due, canHelp };
 }
 
 /** The error the adapter's own write throws. */
@@ -194,9 +194,11 @@ describe('Google Drive (US-09 AC30)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
     const error = await readError(new GoogleDriveAdapter(CONFIG));
     expect(error.status).toBeUndefined();
-    expect(error.message).toBe('Google Drive needs to be reconnected.'); // the revoked grant's words, but no reason
-    expect(error.reason).toBeUndefined();
-    expect(await retryAfterFailedSave(new GoogleDriveAdapter(CONFIG))).not.toBeNull();
+    expect(error.message).toBe('Google Drive needs to be reconnected.');
+    expect(error.reason).toBe('transient');
+    const result = await afterFailedSave(new GoogleDriveAdapter(CONFIG));
+    expect(result.run).not.toBeNull();
+    expect(result.canHelp).toBe(true);
   });
 
   it('an access token Drive refuses (401 on the record lookup) is never retried', async () => {
@@ -229,14 +231,14 @@ describe('a revoked grant after the write landed (US-09 AC30)', () => {
   it('Dropbox, 400 invalid_grant on the verify read: never retried, and Settings promises nothing', async () => {
     local.set(DROPBOX_TOKENS, JSON.stringify(expired));
     vi.stubGlobal('fetch', vi.fn(async () => reply(400, { error: 'invalid_grant' })));
-    expect(await retryAfterVerifyFails(new DropboxAdapter(DROPBOX))).toEqual({ run: null, due: false });
+    expect(await retryAfterVerifyFails(new DropboxAdapter(DROPBOX))).toEqual({ run: null, due: false, canHelp: false });
   });
 
   it('Google Drive, a refresh with no grant on the verify read: never retried, and Settings promises nothing', async () => {
     local.set(DRIVE_TOKENS, JSON.stringify(expired));
     local.set(DRIVE_CONFIG, JSON.stringify({ accountEmail: 'a@example.com' }));
     vi.stubGlobal('fetch', vi.fn(async () => reply(401, { error: 'invalid_grant' })));
-    expect(await retryAfterVerifyFails(new GoogleDriveAdapter(DRIVE))).toEqual({ run: null, due: false });
+    expect(await retryAfterVerifyFails(new GoogleDriveAdapter(DRIVE))).toEqual({ run: null, due: false, canHelp: false });
   });
 });
 
@@ -257,8 +259,7 @@ describe('GitHub and WebDAV: a refused sign-in carries its status (US-09 AC30)',
   const github = () => new GitHubAdapter(GITHUB);
   const dav = () => new WebDavAdapter(DAV);
 
-  // Each row: the adapter's own error carries the status, and a save that meets it is retried
-  // (and Settings promises an upload) only when the cause is not a refused sign-in.
+  // GitHub reports the secondary limit as forbidden. The retry still runs.
   it.each([
     ['a GitHub read refused 401', 401, false, () => answerAll(401, { message: 'Bad credentials' }), github, readError],
     ['a GitHub write refused 401 (the repo check)', 401, false, writeFails(201, {}, 401, { message: 'Bad credentials' }), github, writeError],
@@ -268,14 +269,15 @@ describe('GitHub and WebDAV: a refused sign-in carries its status (US-09 AC30)',
   ] as const)('%s: status %i, retried %s', async (_name, status, retried, stub, adapter, adapterError) => {
     stub();
     expect((await adapterError(adapter())).status).toBe(status);
-    const { run, due } = await afterFailedSave(adapter());
+    const { run, due, canHelp } = await afterFailedSave(adapter());
+    expect(canHelp).toBe(false);
     expect(run !== null).toBe(retried);
     expect(due).toBe(retried);
   });
 
   it('a GitHub save refused 401 is never retried, and Settings promises nothing', async () => {
     answerAll(401, { message: 'Bad credentials' });
-    expect(await afterFailedSave(new GitHubAdapter(GITHUB))).toEqual({ run: null, due: false });
+    expect(await afterFailedSave(new GitHubAdapter(GITHUB))).toEqual({ run: null, due: false, canHelp: false });
   });
 
   it('a WebDAV save refused 401 is never retried', async () => {

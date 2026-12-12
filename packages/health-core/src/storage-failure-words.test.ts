@@ -18,7 +18,7 @@ const LANDED_ACCESS = 'Reconnect the provider, which grants access again. The ch
 
 const OUTCOMES = Object.keys({ refused: 1, 'may-have-landed': 1, 'no-answer': 1 } satisfies Record<StorageOutcome, 1>) as StorageOutcome[];
 const REASONS = [undefined, ...Object.keys({
-  'storage-full': 1, 'not-found': 1, reconnect: 1, auth: 1, forbidden: 1, 'rate-limited': 1, 'writes-stopped': 1,
+  'storage-full': 1, 'not-found': 1, reconnect: 1, auth: 1, forbidden: 1, 'rate-limited': 1, transient: 1, 'writes-stopped': 1,
 } satisfies Record<StorageFailureReason, 1>)] as Array<StorageFailureReason | undefined>;
 
 /** [outcome, reason, status, afterRead, message, hint]: every (outcome, reason) pair, with and without a status where it matters. */
@@ -37,6 +37,7 @@ const rows: Row[] = [
   ['refused', 'forbidden', 403, false, `${P} refused this connection’s access. Nothing was read and nothing was written`, RECONNECT],
   ['refused', 'forbidden', 403, true, `${P} refused this connection’s access. Nothing was written`, RECONNECT],
   ['refused', 'rate-limited', 403, false, `${P} refused the request. Nothing was written`, UNREACHABLE_HINT],
+  ['refused', 'transient', 400, false, `${P} refused the request. Nothing was written`, UNREACHABLE_HINT],
   ['refused', 'writes-stopped', undefined, false, 'Saving has stopped here. Nothing was written', 'Sign in again to save here.'],
   // may-have-landed: a write went out; an error status is an answer, and the approved sentence follows.
   ['may-have-landed', undefined, 503, false, ANSWERED_ERROR, LANDED_HINT],
@@ -47,6 +48,7 @@ const rows: Row[] = [
   ['may-have-landed', 'auth', 401, false, `${P} refused this connection’s access after a change was sent`, LANDED_ACCESS],
   ['may-have-landed', 'forbidden', 403, false, `${P} refused this connection’s access after a change was sent`, LANDED_ACCESS],
   ['may-have-landed', 'rate-limited', 429, false, ANSWERED_ERROR, LANDED_HINT],
+  ['may-have-landed', 'transient', 503, false, ANSWERED_ERROR, LANDED_HINT],
   ['may-have-landed', 'writes-stopped', undefined, false, UNUSABLE, LANDED_HINT],
   // no-answer: a call that sent no write; with a status it was answered with an error.
   ['no-answer', undefined, 500, false, `${ANSWERED_ERROR}. Nothing was written`, UNREACHABLE_HINT],
@@ -57,6 +59,7 @@ const rows: Row[] = [
   ['no-answer', 'auth', 401, false, `${P} refused this connection’s access. Nothing was read and nothing was written`, RECONNECT],
   ['no-answer', 'forbidden', 403, false, `${P} refused this connection’s access. Nothing was read and nothing was written`, RECONNECT],
   ['no-answer', 'rate-limited', 429, false, `${ANSWERED_ERROR}. Nothing was written`, UNREACHABLE_HINT],
+  ['no-answer', 'transient', 503, false, `${ANSWERED_ERROR}. Nothing was written`, UNREACHABLE_HINT],
   ['no-answer', 'writes-stopped', undefined, false, `${UNUSABLE}. Nothing was written`, UNREACHABLE_HINT],
 ];
 

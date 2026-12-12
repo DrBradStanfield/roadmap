@@ -431,7 +431,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
   private async getToken(): Promise<string> {
     const refreshed = this.hasValidToken() && !(isSignedOut(this.id) && this.tokens!.refreshToken) ? 'ok' : await this.refresh();
     if (refreshed === 'ok') return this.tokens!.accessToken;
-    throw new StorageError('Google Drive needs to be reconnected.', undefined, undefined, undefined, refreshed === 'none' ? 'reconnect' : undefined, refreshed === 'none' ? 'refused' : 'no-answer'); // US-09 AC30; before its call, so nothing sent
+    throw new StorageError('Google Drive needs to be reconnected.', undefined, undefined, undefined, refreshed === 'none' ? 'reconnect' : refreshed, refreshed === 'none' ? 'refused' : 'no-answer'); // US-09 AC30; before its call, so nothing sent
   }
 
   /** FALLBACK reconnect: a GIS popup grant (~1 h token, no refresh token), which

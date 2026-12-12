@@ -23,7 +23,7 @@ const toDevice = vi.hoisted(() => ({ copy: vi.fn(), flush: vi.fn() }));
 vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../src/lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../src/lib/roadmap-data', () => ({
-  currentSaveStatus: () => 'saved', currentRetryDue: () => false,
+  currentSaveStatus: () => 'saved', currentRetryCanHelp: () => false,
   flushRoadmapStore: toDevice.flush, copyRecordToDevice: toDevice.copy, getBackendKind: () => page.kind,
 }));
 vi.mock('./reminders', () => ({ remindersSupported: () => false }));
