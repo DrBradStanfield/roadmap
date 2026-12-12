@@ -227,12 +227,13 @@ export function healthWritesJson(recordJson: string, nowIso: string, deviceId: s
 
 /** Every value recorded for one metric, newest first, as JSON (US-25 AC9). `series` "lab": `metric`
  *  is a lab test's series key (US-25 AC25); an app before it sends none, and is answered as before.
- *  "whtr": the waist-to-height series, `metric` unread (US-73 AC7). The record profile shows no
- *  worked-out eGFR series (US-77). */
+ *  "whtr": the waist-to-height series (US-73 AC7); `metric` "whtr-summary" asks for its newest two rows
+ *  and the trend, which an engine before it answers with every row (US-25 AC61). The record profile shows
+ *  no worked-out eGFR series (US-77). */
 export function historyJson(recordJson: string, metric: string, nowIso: string, deviceId: string, unitsJson?: string, series?: string): string {
   checkArgs('historyJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
-  if (series === 'whtr') return JSON.stringify(derivedHistory(file, nowIso));
+  if (series === 'whtr') return JSON.stringify(derivedHistory(file, nowIso, metric === 'whtr-summary'));
   return JSON.stringify(series === 'lab' ? labHistory(file, metric) : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson)));
 }
 

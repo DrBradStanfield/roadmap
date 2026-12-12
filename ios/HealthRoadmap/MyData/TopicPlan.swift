@@ -111,11 +111,12 @@ struct HealthPage {
     /// Tour tip 2's card (US-57 AC6): the first in Weight & diabetes.
     var firstWeightCard: String? { self[.weight].cards.first?.anchor }
 
-    /// The worked-out series the page reads (`RecordStore.chart`).
-    static let series = ["whtr"]
+    /// The waist-to-height row asks the `whtr` series for its newest two rows and the trend (US-25 AC61).
+    /// An engine before it ignores the name and answers with every row, which draws the same row.
+    static let whtrSummary = "whtr-summary"
 
     @MainActor init(_ store: RecordStore) {
-        self.init(data: store.myData, plan: store.plan, layout: store.topics, whtr: store.shownChart(for: "whtr", series: "whtr")?.history)
+        self.init(data: store.myData, plan: store.plan, layout: store.topics, whtr: store.shownChart(for: Self.whtrSummary, series: "whtr")?.history)
     }
 
     init(data: MyData?, plan: PlanState?, layout: TopicLayout?, whtr whtrHistory: MetricHistory?) {
