@@ -58,10 +58,12 @@ struct TypedAnswer: Equatable {
 
     private var isHeight: Bool { metric == "height" }
 
-    /// A US height as typed, nil until both read as whole numbers. Empty inches are 0:
-    /// "5 ft" is a height. Arabic-Indic digits read as the boxes take them (US-25 AC39).
+    /// A US height as typed, nil while both boxes are empty or either holds no whole number. An empty
+    /// box is 0: "5 ft" is a height, and so is "11 in", whose range then speaks (US-54 AC10, health-core
+    /// typedFeetInches). Arabic-Indic digits read as the boxes take them (US-25 AC39).
     var feetInches: MyData.FeetInches? {
-        guard let feet = Int(TypedNumber.asciiDigits(feet)),
+        guard !(feet.isEmpty && inches.isEmpty),
+              let feet = feet.isEmpty ? 0 : Int(TypedNumber.asciiDigits(feet)),
               let inches = inches.isEmpty ? 0 : Int(TypedNumber.asciiDigits(inches)) else { return nil }
         return MyData.FeetInches(feet: feet, inches: inches)
     }

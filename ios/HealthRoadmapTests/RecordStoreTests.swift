@@ -395,11 +395,15 @@ final class RecordStoreTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
         XCTAssertTrue(suggestionIds(store.plan).contains("measure-bp"), "no reading yet: the blood pressure prompt (US-77 AC8)")
         // One reading, both halves in one edit, as BloodPressureSheet saves it: a lone half is refused (US-02 AC16).
-        // 150/95 takes the prompt away and adds no result card (US-77 AC7); 182/95 adds the kept crisis card (AC15).
+        // 150/95 takes the prompt away and adds no result card (US-77 AC7); 182/95 reaches the plan and adds no card
+        // either: the record holds no crisis card (AC15).
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 150, diastolic: 95, day: "2026-10-20", replace: false)))
         XCTAssertFalse(suggestionIds(store.plan).contains { $0 == "measure-bp" || $0.hasPrefix("bp-") }, "\(suggestionIds(store.plan))")
+        let before = suggestionIds(store.plan)
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 182, diastolic: 95, day: "2026-10-21", replace: false)))
-        XCTAssertTrue(suggestionIds(store.plan).contains("bp-crisis"), "a 182/95 reading must reach the plan: \(suggestionIds(store.plan))")
+        XCTAssertEqual(store.myData?.vitals.first { $0.metric == MyData.bloodPressure }?.latest?.value, "182/95", "the reading reaches the record")
+        XCTAssertEqual(suggestionIds(store.plan), before, "no card for a 182/95 reading: \(suggestionIds(store.plan))")
+        XCTAssertFalse(suggestionIds(store.plan).contains("bp-crisis"))
     }
 
     /// US-25 AC2: one edit is one engine call that draws both My data and the plan, and

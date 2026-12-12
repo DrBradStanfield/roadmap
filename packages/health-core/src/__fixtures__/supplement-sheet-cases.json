@@ -1,0 +1,525 @@
+{
+  "reference": "packages/health-core/src/supplement-sheet.ts: `doses` is supplementDoseSave over the stored dose (the iPhone's SupplementSheet.doseSave); `names` is typedSupplementName and canAddTypedSupplement (AddSupplementSheet.typedName, canAdd). `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "doses": [
+    {
+      "name": "an empty box with no dose stored is no dose",
+      "text": "",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": null
+      }
+    },
+    {
+      "name": "a box emptied over a stored dose is no dose",
+      "text": "",
+      "stored": 5,
+      "save": {
+        "kind": "send",
+        "dose": null
+      }
+    },
+    {
+      "name": "a box still showing a whole stored dose sends it",
+      "text": "5",
+      "stored": 5,
+      "save": {
+        "kind": "send",
+        "dose": 5
+      }
+    },
+    {
+      "name": "a box still showing a decimal stored dose sends it",
+      "text": "2.5",
+      "stored": 2.5,
+      "save": {
+        "kind": "send",
+        "dose": 2.5
+      }
+    },
+    {
+      "name": "a stored dose above the limit, left as shown, is sent as stored",
+      "text": "100000",
+      "stored": 100000,
+      "save": {
+        "kind": "send",
+        "dose": 100000
+      }
+    },
+    {
+      "name": "a stored dose with three decimals, left as shown, is sent as stored",
+      "text": "1.234",
+      "stored": 1.234,
+      "save": {
+        "kind": "send",
+        "dose": 1.234
+      }
+    },
+    {
+      "name": "the smallest dose the box shows as JavaScript does, left as shown",
+      "text": "0.0001",
+      "stored": 0.0001,
+      "save": {
+        "kind": "send",
+        "dose": 0.0001
+      }
+    },
+    {
+      "name": "the stored dose typed another way is read",
+      "text": "5.0",
+      "stored": 5,
+      "save": {
+        "kind": "send",
+        "dose": 5
+      }
+    },
+    {
+      "name": "a new dose typed over the stored one",
+      "text": "10",
+      "stored": 5,
+      "save": {
+        "kind": "send",
+        "dose": 10
+      }
+    },
+    {
+      "name": "a dose typed with a decimal comma",
+      "text": "3,5",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 3.5
+      }
+    },
+    {
+      "name": "a dose typed with spaces around it",
+      "text": " 5 ",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 5
+      }
+    },
+    {
+      "name": "Arabic-Indic digits read as ASCII",
+      "text": "\u0665",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 5
+      }
+    },
+    {
+      "name": "the limit is allowed",
+      "text": "99999",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 99999
+      }
+    },
+    {
+      "name": "two decimals are allowed",
+      "text": "12.34",
+      "stored": null,
+      "save": {
+        "kind": "send",
+        "dose": 12.34
+      }
+    },
+    {
+      "name": "a fraction above the limit is refused",
+      "text": "99999.99",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "above the limit is refused",
+      "text": "100000",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "three decimals typed are refused",
+      "text": "1.234",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "zero is refused",
+      "text": "0",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "a negative dose is refused",
+      "text": "-5",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "a comma before three digits is refused (1,000 or 1.000)",
+      "text": "1,000",
+      "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    }
+  ],
+  "names": [
+    {
+      "name": "an empty search adds nothing",
+      "search": "",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "",
+      "canAdd": false
+    },
+    {
+      "name": "spaces alone add nothing",
+      "search": "   ",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "",
+      "canAdd": false
+    },
+    {
+      "name": "a new name, trimmed",
+      "search": "  Glycine  ",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Glycine",
+      "canAdd": true
+    },
+    {
+      "name": "tabs and no-break and ideographic spaces are trimmed",
+      "search": "\t\u00a0Zinc\u3000",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Zinc",
+      "canAdd": true
+    },
+    {
+      "name": "a listed choice in another case is not added",
+      "search": "fish OIL",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "fish OIL",
+      "canAdd": false
+    },
+    {
+      "name": "a supplement taken now, in another case, is not added",
+      "search": "TAURINE",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Taurine"
+      ],
+      "typed": "TAURINE",
+      "canAdd": false
+    },
+    {
+      "name": "a supplement not taken now can be added",
+      "search": "Taurine",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Taurine",
+      "canAdd": true
+    },
+    {
+      "name": "a name longer than 100 characters is cut to 100",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "canAdd": true
+    },
+    {
+      "name": "a name taken with sharp s is not added again as SS",
+      "search": "STRASSE TONIC",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Stra\u00dfe Tonic"
+      ],
+      "typed": "STRASSE TONIC",
+      "canAdd": false
+    },
+    {
+      "name": "a capital sharp s matches ss",
+      "search": "STRA\u1e9eE TONIC",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Strasse Tonic"
+      ],
+      "typed": "STRA\u1e9eE TONIC",
+      "canAdd": false
+    },
+    {
+      "name": "an accent typed as two characters matches the listed one typed as one",
+      "search": "Cafe\u0301ine",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Cafe\u0301ine",
+      "canAdd": false
+    },
+    {
+      "name": "an accent typed as one character matches a taken one typed as two",
+      "search": "CR\u00c8ME",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Cre\u0300me"
+      ],
+      "typed": "CR\u00c8ME",
+      "canAdd": false
+    },
+    {
+      "name": "a ligature fi matches the listed name spelled with f and i",
+      "search": "\ufb01sh oil",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "\ufb01sh oil",
+      "canAdd": false
+    },
+    {
+      "name": "the Kelvin sign matches the letter K",
+      "search": "\u212aelp",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Kelp"
+      ],
+      "typed": "\u212aelp",
+      "canAdd": false
+    },
+    {
+      "name": "the micro sign matches the Greek letter mu",
+      "search": "\u00b5-Biotic",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "\u03bc-Biotic"
+      ],
+      "typed": "\u00b5-Biotic",
+      "canAdd": false
+    },
+    {
+      "name": "accents are kept: a name without the accent can be added",
+      "search": "Cafeine",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "Cafeine",
+      "canAdd": true
+    },
+    {
+      "name": "two emoji at the cap: 100 code points are kept whole",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
+      "canAdd": true
+    },
+    {
+      "name": "an emoji past the cap is left out, never cut in half",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d",
+      "canAdd": true
+    },
+    {
+      "name": "a letter and its combining accent across the cap are left out together",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae\u0301x",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "canAdd": true
+    },
+    {
+      "name": "a composed accented letter at the cap is kept",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u00e9x",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u00e9",
+      "canAdd": true
+    },
+    {
+      "name": "a line break after the name is trimmed",
+      "search": "Taurine\n",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Taurine"
+      ],
+      "typed": "Taurine",
+      "canAdd": false
+    },
+    {
+      "name": "a byte order mark before the name is trimmed",
+      "search": "\ufeffTaurine",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Taurine"
+      ],
+      "typed": "Taurine",
+      "canAdd": false
+    },
+    {
+      "name": "a line break alone adds nothing",
+      "search": "\n",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "",
+      "canAdd": false
+    },
+    {
+      "name": "a next-line character (U+0085) is not trimmed, as JavaScript trim() keeps it",
+      "search": "Taurine\u0085",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Taurine"
+      ],
+      "typed": "Taurine\u0085",
+      "canAdd": true
+    },
+    {
+      "name": "an emoji joined from several code points is cut by code point at the cap",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc68\u200d\ud83d\udc69",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc68",
+      "canAdd": true
+    },
+    {
+      "name": "a space at the cap is trimmed after the cut",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "canAdd": true
+    },
+    {
+      "name": "a space at the cap, the name trimmed after the cut taken: no Add",
+      "search": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "canAdd": false
+    }
+  ]
+}

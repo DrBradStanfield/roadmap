@@ -15,16 +15,8 @@ struct FormFieldRow: View {
     var measurement: MyData.Row?
     var openMeasurement: () -> Void = {}
 
-    @State private var asking: Asking?
-    /// Why a menu answer was not saved, in the engine's words.
-    @State private var refusal: String?
-    /// A menu answer is landing: the menu waits, so a quick change back is never lost.
-    @State private var answering = false
-
-    private enum Asking: String, Identifiable {
-        case month, number
-        var id: String { rawValue }
-    }
+    /// Asking in a sheet, a menu answer landing, or its refusal: one state, changed only through `send`.
+    @State private var mode: FormFieldAsk = .idle
 
     var body: some View {
         Group {
@@ -32,7 +24,7 @@ struct FormFieldRow: View {
             case .choice(_, let label, let hint, let options, let value):
                 choice(label: label, hint: hint, options: options, value: value)
             case .month(_, let label, let value, _, _):
-                Button { asking = .month } label: {
+                Button { send(.ask(.month)) } label: {
                     labelled(label, hint: nil) {
                         Text(value.isEmpty ? "Add" : DayText.month(value))
                             .foregroundStyle(value.isEmpty ? Color.accentColor : .primary)
@@ -40,7 +32,7 @@ struct FormFieldRow: View {
                 }
                 .tint(.primary)
             case .number(_, let label, let hint, let value):
-                Button { asking = .number } label: {
+                Button { send(.ask(.number)) } label: {
                     labelled(label, hint: hint) {
                         Text(value.isEmpty ? "Add" : value)
                             .monospacedDigit()
@@ -65,7 +57,7 @@ struct FormFieldRow: View {
             }
         }
         // An answer sheet saves, so its close also asks for a due backup offer (S65).
-        .sheet(item: $asking, closeAsksOffer: true) { asking in
+        .sheet(item: Binding(get: { mode.sheet }, set: { if $0 == nil { send(.closed) } }), closeAsksOffer: true) { asking in
             switch (asking, field) {
             case (.month, .month(_, let label, let value, let future, let min)):
                 MonthPickerSheet(title: label, months: (future ? months.future : months.past).filter { $0 >= (min ?? "") },
@@ -81,7 +73,11 @@ struct FormFieldRow: View {
                 EmptyView()
             }
         }
-        .refusalAlert($refusal)
+        .refusalAlert(Binding(get: { mode.refusal }, set: { if $0 == nil { send(.dismissed) } }))
+    }
+
+    private func send(_ event: FormFieldAsk.Event) {
+        mode = FormFieldAsk.transition(mode, event)
     }
 
     /// A choice: the question, the recorded answer as a menu, and the hint beneath.
@@ -93,11 +89,12 @@ struct FormFieldRow: View {
         return labelled(label, hint: hint) {
             Menu {
                 Picker(label, selection: Binding(get: { value }, set: { picked in
-                    guard picked != value else { return }
-                    answering = true
+                    guard picked != value, mode == .idle else { return }
+                    send(.pick)
                     Task {
+                        var refusal: String?
                         if case .refused(let why, _) = await answer(picked) { refusal = why }
-                        answering = false
+                        send(.answered(refusal: refusal))
                     }
                 })) {
                     ForEach(pickable, id: \.value) { Text($0.label).tag($0.value) }
@@ -108,7 +105,7 @@ struct FormFieldRow: View {
                     Image(systemName: "chevron.up.chevron.down").font(.caption)
                 }
             }
-            .disabled(answering)
+            .disabled(mode == .answering)
             .accessibilityLabel(label)
             .accessibilityValue(shown)
         }

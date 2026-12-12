@@ -57,16 +57,15 @@ enum HealthTopic: String, CaseIterable, Identifiable {
 }
 
 /// My health as drawn (US-73), built once per record change from the engine's screen and its
-/// worked-out series: each topic's cards, the suggestions on rows, the banner, the tour's
+/// worked-out series: each topic's cards, the suggestions on rows, the tour's
 /// anchor and every row with its value column. MyDataView only maps it to views, so what this
 /// holds is what the tab draws. Swift places nothing: a topic the app does not know goes under
 /// Other, and with no layout every card goes there, so no suggestion is left out (US-73 AC3).
 struct HealthPage {
-    /// A topic's cards: the urgent ones over its rows (Brad 2026-11-05), the rest after them.
+    /// A topic's cards, after its rows. The record plan holds no urgent card (US-77 AC15, AC16).
     struct Topic {
-        var urgent: [PlanCard] = []
         var cards: [PlanCard] = []
-        var isEmpty: Bool { urgent.isEmpty && cards.isEmpty }
+        var isEmpty: Bool { cards.isEmpty }
     }
 
     /// One reading that sets a section's value column.
@@ -77,8 +76,6 @@ struct HealthPage {
     private(set) var ownershipLine: String?
     /// Screening suggestions by the group id they sit in, for the groups drawn.
     private(set) var screenings: [String: [Suggestion]] = [:]
-    /// The first urgent card in topic order: the banner's title and scroll target.
-    private(set) var urgent: (title: String, anchor: String)?
     let tiles: PlanTiles
 
     // Weight & diabetes: waist-to-height (or waist), weight with its BMI, HbA1c.
@@ -112,7 +109,7 @@ struct HealthPage {
     subscript(topic: HealthTopic) -> Topic { topics[topic] ?? Topic() }
 
     /// Tour tip 2's card (US-57 AC6): the first in Weight & diabetes.
-    var firstWeightCard: String? { (self[.weight].urgent + self[.weight].cards).first?.anchor }
+    var firstWeightCard: String? { self[.weight].cards.first?.anchor }
 
     /// The worked-out series the page reads (`RecordStore.chart`).
     static let series = ["whtr"]
@@ -136,14 +133,7 @@ struct HealthPage {
             }
             for (topic, all) in cards {
                 // Sleep's and Fitness's several general cards read as one, as Nutrition does (Brad 2026-12-09).
-                let rest = all.filter { $0.priority != "urgent" }
-                topics[topic] = Topic(urgent: all.filter { $0.priority == "urgent" }, cards: [.sleep, .fitness].contains(topic) ? PlanCard.grouped(rest) : rest)
-            }
-            for topic in HealthTopic.allCases {
-                if let card = self[topic].urgent.first, let first = card.suggestions.first(where: { $0.priority == "urgent" }) ?? card.suggestions.first {
-                    urgent = (first.title, card.anchor)
-                    break
-                }
+                topics[topic] = Topic(cards: [.sleep, .fitness].contains(topic) ? PlanCard.grouped(all) : all)
             }
             if let data, let layout {
                 // Only where a row draws them: a screening group with a question. No row draws a medicine suggestion (US-77).
@@ -158,7 +148,7 @@ struct HealthPage {
         waist = data.vitals.first { $0.metric == "waist" }
         weight = data.vitals.first { $0.metric == "weight" }
         hba1c = data.bloodTests.first { $0.metric == "hba1c" }
-        weightTarget = tiles["bmi"].map { "\($0.label) \($0.value)" } ?? weight?.target
+        weightTarget = tiles["bmi"].map { "\($0.label) \($0.value)" }
         // The first row's reading: the ratio, or with none (no waist yet, or no height) the waist itself.
         let first: [Reading] = whtr.map { [($0.latest.value, $0.previous, "", nil)] } ?? waist.map { [reading($0)] } ?? []
         weightColumn = ValueRow.Column(first + [weight, hba1c].compactMap { $0 }.map(reading))
@@ -196,7 +186,7 @@ struct HealthPage {
 
     /// Every suggestion as the page holds it: in a card, and on a row.
     var drawn: (cards: [Suggestion], rows: [Suggestion]) {
-        (HealthTopic.allCases.flatMap { self[$0].urgent + self[$0].cards }.flatMap(\.suggestions),
+        (HealthTopic.allCases.flatMap { self[$0].cards }.flatMap(\.suggestions),
          screenings.values.flatMap { $0 })
     }
 }

@@ -13,8 +13,6 @@ struct ScreeningsSection: View {
     let open: (MyData.Row) -> Void
     /// The plan's screening suggestions by group id (`HealthPage.screenings`).
     var grouped: [String: [Suggestion]] = [:]
-    /// How tests are recorded and read back; the form's own answers until the engine's test history lands.
-    var tests: ScreeningTests?
 
     @State private var shown: Shown?
 
@@ -32,7 +30,8 @@ struct ScreeningsSection: View {
                 Section {
                     ForEach(records) { record in
                         Button { shown = Shown(id: record.id) } label: {
-                            ScreeningRow(record: record, plan: grouped[record.id]?.first)
+                            ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
+                                         plan: grouped[record.id]?.first)
                         }
                         .tint(.primary)
                     }
@@ -43,7 +42,7 @@ struct ScreeningsSection: View {
             }
             // The sheet saves, so its close also asks for a due backup offer (S65).
             .sheet(item: $shown, closeAsksOffer: true) { shown in
-                ScreeningSheet(store: store, screeningId: shown.id, tests: tests ?? .history(store: store, saved: saved),
+                ScreeningSheet(store: store, screeningId: shown.id, tests: .history(store: store, saved: saved),
                                saved: saved, suggestions: grouped[shown.id] ?? [], openPSA: { open(data.psa) })
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
@@ -56,19 +55,21 @@ struct ScreeningsSection: View {
 /// or "Add" when nothing is; the plan's due line beneath, calm, with its authority.
 private struct ScreeningRow: View {
     let record: ScreeningRecord
+    /// The record's one line (`ScreeningRecord.summary`); nil when nothing is recorded.
+    let summary: String?
     let plan: Suggestion?
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(record.title).font(.body)
-                if let summary = record.summary {
+                if let summary {
                     Text(summary).font(.subheadline).foregroundStyle(.secondary)
                 }
                 if let plan { ScreeningPlanLine(suggestion: plan) }
             }
             Spacer(minLength: 8)
-            if record.summary == nil, !record.fields.isEmpty {
+            if summary == nil, !record.fields.isEmpty {
                 Text("Add").foregroundStyle(Color.accentColor)
             }
             Image(systemName: "chevron.right")

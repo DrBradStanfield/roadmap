@@ -25,7 +25,7 @@ import { recentTrend } from '../../packages/health-core/src/recent-trend';
 import { METRIC_LABELS, METRIC_TO_FIELD } from '../../packages/health-core/src/mappings';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
 import { isVersionMarker } from '../../packages/health-core/src/health-records-import';
-import { type MetricType, WHTR_TARGET } from '../../packages/health-core/src/units';
+import type { MetricType } from '../../packages/health-core/src/units';
 import { BLOOD_PRESSURE, pressureHistory } from './blood-pressure';
 import { cellUnitFor, type UnitChoices } from './unit-choices';
 import type { EditOutcome } from './my-data';
@@ -118,8 +118,6 @@ export interface MetricHistory {
   /** A lab test reported in more than one unit: why the page draws no chart, in the web's words
    *  (`mixedUnitsNote`, US-21 AC3a). Absent otherwise. */
   unitsNote?: string;
-  /** A worked-out series' target, as a row prints it under the name: waist-to-height's "Normal <0.5". */
-  target?: string;
   /** The waist-to-height series only: the row's trend, oldest first, health-core's recentTrend as the web draws it (US-62 AC43). */
   trend?: number[];
 }
@@ -136,11 +134,8 @@ export interface MedicationMarker {
 /** The edits this file answers: contract.ts's FORM_EDIT, part of its EDIT (I-2). */
 export type { FormEdit } from './contract';
 
-/** The record plan (health-core computeRecordPlan, US-77). */
-export type Planned = RecordPlan;
-
 /** The record plan for `now` and `choices`; null when it cannot be made (no usable height; US-07 AC8). */
-export function planOf(file: RoadmapFile, now: string, choices: UnitChoices): Planned | null {
+export function planOf(file: RoadmapFile, now: string, choices: UnitChoices): RecordPlan | null {
   try {
     return computeRecordPlan(file, new Date(now), choices);
   } catch {
@@ -385,7 +380,7 @@ function egfrRow(file: RoadmapFile, now: string): EgfrRow | null {
 export function derivedHistory(file: RoadmapFile, now: string): MetricHistory {
   const points = whtrSeries(file);
   return {
-    metric: 'whtr', label: 'Waist-to-height', unit: '', excluded: false, markers: [], target: WHTR_TARGET,
+    metric: 'whtr', label: 'Waist-to-height', unit: '', excluded: false, markers: [],
     rows: points.map((p, i) => ({
       id: `whtr:${p.id}`, value: p.ratio.toFixed(2), day: p.day, status: 'active' as const, current: i === 0, correction: false, number: p.ratio,
     })),
