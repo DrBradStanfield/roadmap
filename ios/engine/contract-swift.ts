@@ -71,7 +71,7 @@ export function engineContractSwift(): string {
     '    /// Every door the engine must have (the contract\'s doors), checked by the self-test.',
     '    static let doors = [',
     ...chunk(requiredDoors(schema).map(quote), 6).map((row) => `        ${row.join(', ')},`),
-    '    ]', '}', ...swiftTypes(schema, (name) => !optionalOnly(schema).has(name))];
+    '    ]', '}', ...swiftTypes(schema, false)];
   return lines.join('\n') + '\n';
 }
 
@@ -79,7 +79,7 @@ export function engineContractSwift(): string {
  *  outside the hashed file, kept apart so each file stays small. */
 export function engineOptionalAnswersSwift(): string {
   const schema = contractSchema();
-  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(schema, (name) => optionalOnly(schema).has(name))].join('\n') + '\n';
+  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(schema, true)].join('\n') + '\n';
 }
 
 type Schema = ReturnType<typeof contractSchema>;
@@ -91,13 +91,15 @@ function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-/** The Swift for each named type `pick` keeps, in name order. */
-function swiftTypes(schema: Schema, pick: (name: string) => boolean): string[] {
+/** The Swift for each named type in name order: with `optional`, those only an optional door's answer
+ *  reaches (EngineOptionalAnswers.swift); without, the rest (EngineContract.swift). */
+function swiftTypes(schema: Schema, optional: boolean): string[] {
+  const only = optionalOnly(schema);
   // A union an answer carries (a typed door result, or the failure), at any depth, is read as well as written.
   const read = reached([metaOf(FAILURE)!.id!, ...typedAnswers(schema, false), ...typedAnswers(schema, true)], schema.types);
   // A type holding opaque JSON, at any depth, is not Hashable: OpaqueJSON is not.
   const hashable = (name: string) => !reached([name], schema.types).has(OPAQUE);
-  return Object.entries(schema.types).filter(([name]) => pick(name)).flatMap(([name, shape]) => ['',
+  return Object.entries(schema.types).filter(([name]) => only.has(name) === optional).flatMap(([name, shape]) => ['',
     ...(shape.type === 'object' ? swiftStruct(name, shape.fields, hashable(name)) : shape.type === 'enum' ? swiftEnum(name, shape.values, shape.open)
       : swiftUnion(name, shape, read.has(name), hashable(name)))]);
 }
