@@ -86,8 +86,9 @@ const TYPED_SOURCES: readonly unknown[] = ['manual', 'manual_correction', 'lab_i
 // panel waiting on a question that is no longer shown (US-04 AC5).
 const keptHere = new Set<string>();
 
-// Read on every page, ungated: kept ids are random row ids, so another record's ids never match this
-// page's rows, and gating the read would only make a page off the chosen record ask again.
+// Read on every page, ungated: kept ids are row ids, which only the record holding those rows carries (a
+// transfer of that record carries its answers too, US-11 AC6); gating the read would only make a page off the
+// chosen record ask again.
 const stored = (): unknown[] => {
   const kept = getJson<unknown>(LPA_CHECK_KEPT_KEY);
   return Array.isArray(kept) ? kept : [];

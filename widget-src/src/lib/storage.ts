@@ -9,7 +9,7 @@ import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { isComparator } from '@roadmap/health-core/lab-limits';
 import { isClinicalDay } from '@roadmap/health-core/measurement-history';
 import { randomId } from './random-id';
-import { adoptEntry, clearEntry, type EntryKind } from './stamped-storage';
+import { adoptEntry, clearEntry, restampEntry, type EntryKind } from './stamped-storage';
 
 /** The mirror: HealthTool's copy of the saved record, which the chatbot embed
  *  and the blog bubble read (US-15 AC10). It holds what is saved, never a
@@ -124,8 +124,8 @@ export function ownsOffFileData(storeId: string): boolean {
 }
 /** Which record this browser has chosen, as an off-file entry names it: the store and the log-off id of its sign-in
  *  (US-11 AC6). A switch of store, or a log-off, names another record. */
-export function chosenRecord(): string {
-  return JSON.stringify([chosenStore(), logOffId()]);
+export function chosenRecord(store = chosenStore()): string {
+  return JSON.stringify([store, logOffId()]);
 }
 /** The same rule for the record this page is on: the device record for a guest, the cloud it fell back from for a
  *  fallback page, the cloud whose record opened last on a cloud. A page still loading is on no record yet and owns
@@ -286,8 +286,12 @@ function visitEntries(visit: (key: string, kind: EntryKind) => boolean): boolean
 
 /** At a session's open, each entry written before entries carried their erase takes `erase` and the chosen record (US-11 AC6). */
 export function adoptLegacyEntries(erase: string): void {
-  const record = chosenRecord();
-  visitEntries((key, kind) => { adoptEntry(key, kind, erase, record); return true; });
+  visitEntries((key, kind) => { adoptEntry(key, kind, erase, chosenRecord()); return true; });
+}
+
+/** A transfer that carried the record from store `from` to store `to` carries this browser's entries too (US-11 AC6). */
+export function carryEntries(from: string, to: string): void {
+  visitEntries((key) => { restampEntry(key, chosenRecord(from), chosenRecord(to)); return true; });
 }
 
 /**

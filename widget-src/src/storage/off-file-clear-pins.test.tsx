@@ -453,3 +453,53 @@ describe('US-11 AC6, US-05 AC3: an Lp(a) answer kept on the page only', () => {
     expect(tab.lpaAsks(['row-before'])).toEqual(['row-before']);
   });
 });
+
+describe('US-11 AC6, AC18: a transfer that carries the record carries this browser\'s entries', () => {
+  /** A guest page with a saved record, a draft and a kept Lp(a) answer. */
+  async function guestWithEntries(saved: boolean) {
+    const guest = await openPage(null);
+    if (saved) {
+      guest.store.addMeasurement('weight', 80, '2026-11-01T00:00:00.000Z', guest.store.shownErase);
+      await guest.store.flush();
+    }
+    guest.typeDraft('typed-as-guest');
+    guest.keepLpa('row-guest');
+  }
+  /** The connect: this browser remembers the cloud, then lifts the device record into it. */
+  async function connect(): Promise<MemoryCloudType> {
+    const { MemoryAdapter, MemoryCloud } = await import('@roadmap/health-core/memory-adapter');
+    const cloud = new MemoryCloud();
+    localStorage.setItem(BACKEND_KEY, MEMORY);
+    const { migrateLocalInto } = await import('../../standalone/connect');
+    await migrateLocalInto(new MemoryAdapter(cloud));
+    return cloud;
+  }
+
+  it('a guest\'s connect lifts the record: its draft and kept answer stay on the cloud record', async () => {
+    await guestWithEntries(true);
+    const page = await openPage(await connect());
+    expect(page.restoredDraft()).toBe('typed-as-guest');
+    expect(page.lpaAsks(['row-guest'])).toEqual([]);
+  });
+
+  it('a connect that carried no record carries nothing: they are another record\'s, and go', async () => {
+    await guestWithEntries(false);
+    const page = await openPage(await connect());
+    expect(page.restoredDraft()).toBeNull();
+    expect(draftKeys()).toEqual([null, null]);
+    expect(localStorage.getItem(LPA_CHECK_KEPT_KEY)).toBeNull();
+  });
+
+  it('"Use this browser only" copies the record down: the cloud page\'s draft and kept answer stay on this browser\'s record', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    tab.typeDraft('typed-on-the-cloud');
+    tab.keepLpa('row-cloud');
+    const { copySessionToDevice } = await import('../../standalone/connect');
+    await copySessionToDevice(MEMORY as Parameters<typeof copySessionToDevice>[0]);
+    localStorage.removeItem(BACKEND_KEY); // the exit forgets the cloud, and the page reloads
+    const page = await openPage(null);
+    expect(page.restoredDraft()).toBe('typed-on-the-cloud');
+    expect(page.lpaAsks(['row-cloud'])).toEqual([]);
+  });
+});

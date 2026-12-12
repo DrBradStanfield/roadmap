@@ -96,6 +96,15 @@ export function adoptEntry(key: string, kind: EntryKind, erase: string, record: 
   if (value !== null) localStorage.setItem(key, JSON.stringify({ erase, record, value }));
 }
 
+/** Move an entry, or each answer, that record `from` wrote to record `to`, keeping its erase (US-11 AC6). */
+export function restampEntry(key: string, from: string, to: string): void {
+  const raw = localStorage.getItem(key);
+  const entry = raw === null ? null : parse(raw);
+  const moved = (item: unknown) => (stamped(item) && 'record' in item && item.record === from ? { ...item, record: to } : item);
+  const next = Array.isArray(entry) ? entry.map(moved) : moved(entry);
+  if (entry !== null && JSON.stringify(next) !== JSON.stringify(entry)) localStorage.setItem(key, JSON.stringify(next));
+}
+
 /**
  * Remove an entry another record wrote, and one `record` wrote under an erase
  * earlier than `erase`; with no erase (log-off) remove it whatever it was

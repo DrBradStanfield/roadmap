@@ -21,7 +21,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R2 | report_feedback's value check uses the scrub's rule | done | nothing (lead H70) | 2090 | |
 | R3 | Erase side steps run after the record write lands | part done | steps 1b (the read rule), 2 (the web order), 3 (the iPhone) (lead S59a); `record-session-erase.ts` unchanged since 2 Dec | 2134 | step 1b: a design ruling (orchestrator) |
 | R5 | Every store write takes its erase as an argument | done | nothing (leads H18-H24, H107, H109) | 2070, 2081, 2096, 2104, 2105, 2106, 2128 | |
-| R4 | Off-file leftovers carry the erase they were written under | done | nothing (lead A23): each matrix draft, stored original and Lp(a) kept answer is stored with the erase it was written under, a clear removes only earlier ones, and the per-browser clear cursor is deleted (US-11 AC17, AC18) | 2140, 2182, 2849, 2853 | |
+| R4 | Off-file leftovers carry the erase they were written under | held | in review (lead A23): PRs 2849 (the readers, ships first) and 2853 (the stamps and the session half), both draft with `hold`; once merged, each matrix draft, stored original and Lp(a) kept answer is stored with the erase it was written under, a clear removes only earlier ones, and the per-browser clear cursor is deleted (US-11 AC17, AC18) | 2140, 2182, 2849, 2853 | |
 | R6 | Every storage failure carries a typed reason | part done | web: H127's four other checks (transport silence, refused Drive grant, busy write, corrupt device copy), design first; phone: M6, not started (`EraseText.refusal` still reads the engine's words, `EraseText.swift:92`). S57d, H134 and M8 done | 2085, 2108, 2115, 2116, 2118, 2136, 2188, 2366, 2401, 2431 | H127: a design |
 | R7 | iPhone keeps the landed record's erase epoch apart from its drawing | open | leads H113, H130, H200, not started (`RecordStore+Mark.swift:27` and `RecordStore+Source.swift:141` still read `heldData?.eraseEpoch`); iPhone erase series, one at a time | none | |
 | R8 | The unsent erase is one persisted owed state | open | leads H119, H120, not started (`cloudEraseHeld` still reads the session's memory, `ios/engine/cloud.ts:102`); H121 done (US-25 AC36); iPhone erase series | 2405, 2407 (H121) | |
@@ -64,8 +64,8 @@ an iPhone erase file, `reminders.ts` or `record-session*.ts`. Open PR 2740 edits
 3. **R16** (M1, M16's welcome demo units): `HealthSyncMemory.swift`, `WelcomeStory.swift`. Simulator: yes.
 4. **R10** (H123a, the iPhone's cannot-start screen; H122 design first) and **R11** (S71, design note first).
 
-Closed since the last check: R30 (its web half, PR 2433, merged 2026-12-03), R17 (M12, PR 2732, by the
-orchestrator's ruling of 2026-12-12) and R4 (PRs 2849 and 2853, 2026-12-13).
+Closed since the last check: R30 (its web half, PR 2433, merged 2026-12-03) and R17 (M12, PR 2732, by the
+orchestrator's ruling of 2026-12-12).
 
 Not independent today: R1, R3, R19, R33 (blocked above), R15 (the iPhone half's scope).
 
@@ -83,7 +83,7 @@ Not independent today: R1, R3, R19, R33 (blocked above), R15 (the iPhone half's 
 5. **R4** Each off-file leftover (matrix draft, stored original, Lp(a) answer) carries the erase it was written under; a clear removes only older ones; one report per failed clear. [record erase] `record-session.ts`, `record-session-erase.ts`, the per-browser cursor (deleted), `roadmap-data.ts`, `roadmap-store.ts`
    - A23
    - Design: docs/drafts/r4-leftover-stamps-design.md
-   - Status: done: PR 1 (US-11 AC12), PR 2 (PR 2182), the readers (PR 2849, AC17), and PRs 3 and 4 as one (PR 2853, AC18).
+   - Status: PR 1 (US-11 AC12) and PR 2 (PR 2182) done; the readers (PR 2849, AC17) and PRs 3 and 4 as one (PR 2853, AC18) in review.
 6. **R6** Every storage failure carries a typed reason, set where it is raised (definite, may have landed, no answer); nothing reads words. Two halves. [record save/merge] health-core: `write-refusal.ts`, `save-state.ts`, `drive-rest-*.ts`, `sync-manager.ts`, `dropbox.ts`; phone: `ios/engine/cloud-adapters.ts`, `shim.ts`, `EngineNatives.swift`, `OAuthClient.swift`
    - health-core half: S62b S57c H127 M8 (web)
    - phone half: H134 M6 M8 (phone) S57d

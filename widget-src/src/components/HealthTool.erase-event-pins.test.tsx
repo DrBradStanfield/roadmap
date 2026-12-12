@@ -339,17 +339,19 @@ describe('US-16 AC2a, US-11 AC6: each DRAFTS_CLEARED listener drops its state on
 });
 
 describe('US-11 AC6: a value page open during this tab\'s erase', () => {
-  it('closes, and the page goes back exactly one history entry', async () => {
-    await seedGuest(PROFILE, [['weight', 82], ['ldl', 3.9]]);
-    const view = await openPage();
-    fireEvent.click(await waitFor(() => mdRow(view, 'LDL cholesterol')));
+  it('on a cloud, where several clears run for the erase: it closes, and the page goes back exactly one history entry', async () => {
+    const view = await cloudGuest(new HeldCloud(new MemoryCloud()));
+    fireEvent.click(await waitFor(() => mdRow(view, 'Weight')));
     expect(valuePage(view)).not.toBeNull();
     const back = vi.spyOn(window.history, 'back').mockImplementation(() => {}); // the entry stays until counted
-    fireEvent.click(await waitFor(() => deleteButton()));
-    await waitFor(() => expect(alerts).toHaveLength(1), { timeout: 3000 });
-    await settle(50);
-    expect(back).toHaveBeenCalledTimes(1);
-    back.mockRestore();
+    try {
+      fireEvent.click(await waitFor(() => deleteButton()));
+      await waitFor(() => expect(alerts).toHaveLength(1), { timeout: 3000 });
+      await settle(50);
+      expect(back).toHaveBeenCalledTimes(1);
+    } finally {
+      back.mockRestore();
+    }
   });
 });
 
