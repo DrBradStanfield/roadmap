@@ -18,7 +18,7 @@
  */
 import { answerOutcome, ConflictError, StorageError, fetchOrFail, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
-import { getSignIn, logOffId, setSignIn, safeRemoveItem, type LogOffId } from '../lib/storage';
+import { getSignIn, logOffId, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../lib/storage';
 import { encodeStoragePath, legacyDocumentUrl } from './storage-path';
 import { bytesToBase64, base64ToBytes } from '../lib/base64';
 
@@ -90,13 +90,13 @@ export class GitHubAdapter implements SignInAdapter {
     await this.signIn();
   }
 
-  /** `connect`, returning true when this adapter saved its own sign-in (US-09 AC45). */
-  async signIn(): Promise<boolean> {
+  /** `connect`, answering how this adapter's own sign-in write ended (US-09 AC45; `storage-full` for AC77's line). */
+  async signIn(): Promise<SignInWrite> {
     if (!this.config?.token || !this.config.owner || !this.config.repo) {
       throw new StorageError('GitHub needs a token, owner, and repo.', undefined, undefined, undefined, undefined, 'refused');
     }
     await this.ensurePrivate();
-    return setSignIn(CONFIG_KEY, this.config, this.gen);
+    return writeSignIn(CONFIG_KEY, this.config, this.gen);
   }
 
   async disconnect(): Promise<void> {

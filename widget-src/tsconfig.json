@@ -15,10 +15,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
-    "paths": {
-      "@roadmap/health-core/*": ["../packages/health-core/src/*"]
-    }
+    "noFallthroughCasesInSwitch": true
   },
   "include": ["src", "standalone", "shopify-dev"]
 }

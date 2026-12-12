@@ -180,7 +180,10 @@ export function reportConnectFailure(error: unknown, backend: 'dropbox' | 'googl
  * log-off id the move began under; the adapter was built with it too.
  */
 export async function finishFormConnect(adapter: GitHubAdapter | WebDavAdapter, backend: CloudBackend, gen: LogOffId): Promise<void> {
-  if (rememberSignIn(await adapter.signIn(), backend, gen)) {
+  const wrote = await adapter.signIn();
+  const kept = wrote === 'saved' ? await keepSignIn(adapter, backend, gen) : wrote;
+  if (kept === 'storage-full') throw new Error(SIGN_IN_STORAGE_FULL);
+  if (kept === 'saved') {
     markSyncPending();
     await liftLocalInto(adapter, backend);
     trackProductEvent('cloud_connect_success', { provider: PROVIDERS[backend].event });
@@ -188,12 +191,34 @@ export async function finishFormConnect(adapter: GitHubAdapter | WebDavAdapter, 
   location.reload();
 }
 
+/** Remember `backend` for an adapter that just saved its own sign-in under `gen` (US-09 AC45). A refused write
+ *  for a provider not already chosen takes that sign-in back through the adapter's own `disconnect()`, which
+ *  removes only that provider's keys (AC72, AC77); a full store then answers `storage-full`, for AC71's line.
+ *  For the provider already chosen (a Reconnect, AC48) any refusal answers `refused` and keeps the fresh sign-in. */
+export async function keepSignIn(adapter: SignInAdapter, backend: CloudBackend, gen: LogOffId): Promise<SignInWrite> {
+  const chosen = rememberedBackend();
+  const kept = rememberBackend(backend, gen);
+  if (kept === 'saved' || chosen === backend) return kept === 'saved' ? 'saved' : 'refused';
+  // A take-back that fails still ends with the refusal: the choice stays the old one, so the next load never opens this sign-in.
+  await adapter.disconnect().catch(() => undefined);
+  return kept;
+}
+
+/** A sign-in this browser's full store could not keep opens as a guest and says so (US-09 AC71, lead C34;
+ *  words Brad 2026-12-02). Not a defect, so not reported. */
+export const SIGN_IN_STORAGE_FULL = "This browser's storage is full, so your sign-in could not be kept.";
+
 /** Remember `backend` when the connecting adapter `saved` its own sign-in,
  *  and only while `gen` is still the current log-off id (US-09 AC45). True when both hold:
  *  only then is the device copy lifted into the cloud, marked pending first
- *  so a page that stops mid-lift lifts it on the next load. */
+ *  so a page that stops mid-lift lifts it on the next load. A full store refusing a
+ *  provider not already chosen raises AC71's line, as AC72 does on a redirect return. */
 export function rememberSignIn(saved: boolean, backend: CloudBackend, gen: LogOffId): boolean {
-  return saved && rememberBackend(backend, gen) === 'saved';
+  if (!saved) return false;
+  const chosen = rememberedBackend();
+  const result = rememberBackend(backend, gen);
+  if (result === 'storage-full' && chosen !== backend) throw new Error(SIGN_IN_STORAGE_FULL);
+  return result === 'saved';
 }
 
 /** The adapter for a connected cloud backend (null for the on-device tier);

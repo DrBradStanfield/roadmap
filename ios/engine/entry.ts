@@ -19,7 +19,8 @@ import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
-import { applyEdit, movedRecord, myData, newRecord, parseEdit, readRecord, readView, refused } from './my-data';
+import { editPhoneRecord } from './phone-edit';
+import { movedRecord, myData, newRecord, readRecord, readView } from './my-data';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
 import { recordTiles } from './record-tiles';
@@ -175,12 +176,13 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
  *  outcome's other fields, such as a Health Records batch's counts). A refusal is thrown. */
 export function applyEditJson(recordJson: string, editJson: string, nowIso: string, deviceId: string, unitsJson?: string): string {
   checkArgs('applyEditJson', arguments);
-  const read = parseEdit(editJson);
-  if (!read.ok) refused(read);
-  const outcome = applyEdit(readRecord(recordJson, nowIso, deviceId), read.edit, nowIso, readUnitChoices(unitsJson));
-  if (!outcome.ok) refused(outcome);
-  const { file, ok, ...extra } = outcome;
-  return JSON.stringify({ ok, record: JSON.stringify(file), ...extra });
+  return editPhoneRecord(recordJson, editJson, nowIso, deviceId, unitsJson);
+}
+
+/** The captured sheet on the phone's file (US-25 AC11g). */
+export function phoneEdit(recordJson: string, editJson: string, shownEpoch: number, shownUnits: string, shownLpaUnit: string, nowIso: string, deviceId: string, unitsJson: string): string {
+  checkArgs('phoneEdit', arguments);
+  return editPhoneRecord(recordJson, editJson, nowIso, deviceId, unitsJson, { epoch: shownEpoch, units: shownUnits, lpaUnit: shownLpaUnit });
 }
 
 /** What the chat's proposed edits would do (US-67 AC3), as JSON: `{ medications: { lines, undo } | null,

@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { openBackendPicker } from '../src/lib/storage-notice';
-import { SIGN_IN_STORAGE_FULL } from './resolve-backend';
+import { SIGN_IN_STORAGE_FULL } from './connect';
 
 export function ConnectRefusedNotice({ message }: { message: string }) {
   const [shown, setShown] = useState(true);

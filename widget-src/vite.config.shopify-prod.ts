@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { ASSETS_DIR, release, sharedResolve } from './vite.shared';
+import { ASSETS_DIR, release } from './vite.shared';
 
 // The LOCAL-FIRST production Shopify widget, built straight into the
 // production theme extension (extensions/health-tool-widget/assets). Same
@@ -28,7 +28,6 @@ export default defineConfig({
     // defines it, so those features stay off there.
     'import.meta.env.VITE_SHOPIFY_SURFACE': JSON.stringify('true'),
   },
-  resolve: sharedResolve,
   build: {
     outDir: ASSETS_DIR,
     emptyOutDir: false, // the assets dir also holds the chat and widgets bundles
