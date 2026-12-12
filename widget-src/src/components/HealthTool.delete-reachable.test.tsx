@@ -29,7 +29,7 @@ vi.mock('../lib/chat-api', async original => ({
   listConversations: () => Promise.resolve(null), getChatGate: () => null,
 }));
 // The chat history's read, as Settings ask it: the real one unless a test holds or fails it.
-const chatRead = vi.hoisted(() => ({ override: null as null | (() => Promise<null>) }));
+const chatRead = vi.hoisted(() => ({ override: null as null | (() => Promise<ChatHistoryStore | null>) }));
 vi.mock('../lib/chat-history-access', async original => {
   const real = await original<typeof import('../lib/chat-history-access')>();
   return { ...real, getChatHistory: () => chatRead.override?.() ?? real.getChatHistory() };
@@ -106,9 +106,14 @@ it('US-11 (H114): a visitor whose only stored data is one conversation sees Dele
   fireEvent.click(button!);
   await waitFor(async () => expect((await ChatHistoryStore.create(new LocalStorageAdapter())).listConversations()).toEqual([]));
   await waitFor(() => expect(view.container.querySelector('.mh-settings')).toBeNull()); // the erase closes Settings
+  // Each open reads again (AC16): held pending, this open's read offers Delete; answered none, it goes.
+  let answer: (chat: ChatHistoryStore | null) => void = () => {};
+  chatRead.override = () => new Promise(resolve => { answer = resolve; });
   openSettings(view.container);
-  await settle(20); // read again at this open: none held now
-  expect(deleteButton(view.container)).toBeNull();
+  await settle(20);
+  expect(deleteButton(view.container)).not.toBeNull();
+  answer(await ChatHistoryStore.create(new LocalStorageAdapter()));
+  await waitFor(() => expect(deleteButton(view.container)).toBeNull());
 });
 
 it('US-11 (H114): a truly empty new visitor does not see Delete all my data', async () => {
