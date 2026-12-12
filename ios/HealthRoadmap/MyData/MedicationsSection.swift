@@ -34,7 +34,7 @@ struct MedicationsSection: View {
             // A medicine save closes its sheet, so its close also asks for a due backup offer (S65).
             .sheet(item: $editing, closeAsksOffer: true) { row in
                 MedicineSheet(row: row) { edit in saved(await store.apply(.form(edit))) }
-                    .presentationDetents([.medium, .large])
+                    .partSheetDetents([.medium, .large])
             }
         }
     }

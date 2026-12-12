@@ -44,7 +44,7 @@ struct ScreeningsSection: View {
             .sheet(item: $shown, closeAsksOffer: true) { shown in
                 ScreeningSheet(store: store, screeningId: shown.id, tests: .history(store: store, saved: saved),
                                saved: saved, suggestions: grouped[shown.id] ?? [], openPSA: { open(data.psa) })
-                    .presentationDetents([.medium, .large])
+                    .partSheetDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
         }
