@@ -191,7 +191,7 @@ duplicates.
 - **2026-12-06 [instrumentation]** `onboarding_step` fires when a step is ANSWERED (`useOnboarding.ts`),
   so `step=measurements` counts finished height/weight, not starts. Split tool openers into new
   (first event that day) and returning before reading a share: almost all openers are new.
-- **2026-12-13 [instrumentation]** Scripted visitors show in step timing: 12-06's 132-visitor burst
+- **2026-12-13 [instrumentation]** Scripted visitors show in step timing: 12-06's two scripted waves (149 visitors)
   answered all three onboarding steps within 1 s (92%; real visitors 2%, median 10 s) and never came back.
   Check that gap before reading any funnel spike. And desktop's "opened only" share fell 70% → 30% on
   11-25 because `chat_panel_shown` went live (in view at load), not because engagement rose.
