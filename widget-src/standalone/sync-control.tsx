@@ -16,8 +16,9 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGis, SAVE_STATUS_EVENT, savePopupGrant, SYNC_PENDING_EVENT } from '../src/storage';
 import { currentRetryDue, currentSaveStatus } from '../src/lib/roadmap-data';
 import { trackProductEvent } from '../src/lib/server-api';
-import { checkDriveRecord, deviceCopyReadable, driveSignInNow } from '../src/storage/drive-reconnect-check';
+import { checkDriveRecord, deviceCopyReadable, deviceRecordWaiting, driveSignInNow } from '../src/storage/drive-reconnect-check';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
+import { didNotConnect } from './switch-stop';
 import { googleDriveConfig } from './google-config';
 import { adapterFor, connectRefusal, copySessionToDevice, flushBeforeExit, exitChoice, forgetBackend, liftLocalInto, rememberSignIn, storageState, type Backend } from './connect';
 import { askBeforeExit, currentSignIn, exitAnswered, lostSignIn, subscribeSignIn, type ExitQuestion, type LostSignIn, type SignIn } from '../src/storage/sign-in-state';
@@ -216,6 +217,10 @@ function useReconnect(lost?: LostSignIn) {
       const current = unchanged();
       const outcome = current ? result : 'incomplete';
       trackProductEvent('drive_reconnect_check', { outcome });
+      // An answer that does not confirm the remembered record keeps nothing; the device copy and its pending state stay.
+      if (outcome === 'failed' || (outcome === 'skipped' && deviceRecordWaiting(currentSaveStatus()))) {
+        throw new Error(didNotConnect(PROVIDERS['google-drive'].label));
+      }
       if (outcome === 'missing') {
         await copySessionToDevice('google-drive'); // this browser keeps the page's record; nothing is sent
         if (!deviceCopyReadable()) throw new Error(FULL); // the way on named must find the record here
@@ -225,7 +230,7 @@ function useReconnect(lost?: LostSignIn) {
         dispatch({ type: 'saved', run }); // from here it runs to the reload: Stop is gone
         markSyncPending();
         await flushBeforeExit();
-        await liftLocalInto(new GoogleDriveAdapter(googleDriveConfig(), gen), 'google-drive');
+        await liftLocalInto(new GoogleDriveAdapter(googleDriveConfig(), gen, signIn.fileId), 'google-drive');
       }
       if (!isCurrentRun(run)) return;
       navigating();

@@ -31,6 +31,7 @@ import { codeGrantReply, postRefreshGrant } from './drive-token-reply';
 import { heldGrant, refreshOnce } from './token-flight';
 import { isSignedOut, signInEnded } from './sign-in-state';
 import { driveWatchLoop } from './drive-watch';
+import { isSyncPending } from './web-record-host';
 import { spentGrant } from './drive-popup-grant';
 import { gis, gisReady, loadGis } from './drive-gis';
 export { gisReady, preloadGis } from './drive-gis';
@@ -52,7 +53,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
   /** The record's copies as last found or made, winner first (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
 
-  constructor(private readonly config: GoogleDriveConfig, readonly gen: LogOffId = logOffId()) {
+  constructor(private readonly config: GoogleDriveConfig, readonly gen: LogOffId = logOffId(), private readonly expectedId?: string) {
     this.stored = getSignIn<Stored>(CONFIG_KEY);
     this.tokens = getSignIn<DriveTokens>(TOKENS_KEY);
     // One-time normalization: fold the legacy single-file `fileId` slot into
@@ -68,6 +69,8 @@ export class GoogleDriveAdapter implements SignInAdapter {
     // lag still finds the record, and never creates a second one (US-10 AC4a).
     const cached = this.cachedFileId(ROADMAP_FILE_NAME);
     if (cached) this.recordIds.add(cached);
+    // A pending popup transfer keeps its membership check across a reload.
+    if (this.tokens && !this.tokens.refreshToken && isSyncPending()) this.expectedId ??= cached;
   }
 
   isConnected(): boolean {
@@ -256,8 +259,8 @@ export class GoogleDriveAdapter implements SignInAdapter {
 
   private async readFile(fileName: string, signal?: AbortSignal): Promise<ReadResult> {
     if (fileName === ROADMAP_FILE_NAME) {
-      const result = await readDriveRecord(await this.getToken(), this.recordIds, signal);
-      this.rememberRecord();
+      const result = await readDriveRecord(await this.getToken(), this.recordIds, signal, this.expectedId);
+      if (!this.expectedId) this.rememberRecord();
       return result;
     }
     // Search first, oldest copy first, so every device reads the same copy of
@@ -279,7 +282,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
 
   private async writeFile(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal): Promise<WriteResult> {
     if (fileName === ROADMAP_FILE_NAME) {
-      const { fileId, ...result } = await writeDriveRecord(await this.getToken(), body, expectedVersion, () => this.ensureFolderId(), this.recordIds, signal);
+      const { fileId, ...result } = await writeDriveRecord(await this.getToken(), body, expectedVersion, () => this.ensureFolderId(), this.recordIds, signal, this.expectedId);
       this.rememberRecord();
       // Cosmetic, never blocks the save, and never on a read (reads do not
       // mutate Drive): adopt the copy just written, never an unreadable one,

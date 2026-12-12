@@ -363,6 +363,7 @@ describe('US-09 AC48 (R1, R2): exit (b) a picker move from a dead sign-in is ref
 
 describe('US-09 AC48 (R1, R3): exit (c) the reconnect lifts the saved session into the cloud', () => {
   it('google-drive: the GIS popup, then the lift, then the reload: both edits are in the Drive file', async () => {
+    driveFiles.push({ id: 'remembered', name: ROADMAP_FILE_NAME, content: '', version: 1 });
     await revokeMidSession('google-drive');
     await bothEdits();
     fireEvent.click(button('Reconnect Google Drive')!);

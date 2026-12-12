@@ -1,13 +1,10 @@
-/**
- * US-09 AC65: the Drive popup reconnect confirms the record file this browser
- * was saving before its grant is kept. Only Drive's definite answer that the
- * cached file is not there for the new sign-in (driveFileVersion's 404) says it
- * is not; a lookup that fails for any other reason decides nothing. A record
- * file shared with the account that signed in counts as found.
- */
+/** US-09 AC65: confirm the remembered record before keeping a Drive popup grant. */
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import type { DriveReconnectOutcome } from '@roadmap/health-core/product-events';
 import { driveFileVersion } from '@roadmap/health-core/drive-rest';
+import { contentOf } from '@roadmap/health-core/record-session-content';
+import { ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
+import type { SaveStatus } from '@roadmap/health-core/save-state';
 import { BACKEND_KEY, getSignIn, logOffId, safeGetItem } from '../lib/storage';
 import { CONFIG_KEY, TOKENS_KEY, type Stored } from './drive-config';
 import { LocalStorageAdapter } from './local-storage-adapter';
@@ -33,4 +30,19 @@ export function deviceCopyReadable(): boolean {
 
 export function checkDriveRecord(accessToken: string, fileId: string): Promise<Extract<DriveReconnectOutcome, 'ok' | 'missing' | 'failed'>> {
   return driveFileVersion(accessToken, fileId).then(version => version === null ? 'missing' : 'ok', () => 'failed');
+}
+
+/** True when this browser holds a record or an edit that a reconnect with no cached file id could send to an
+ *  unconfirmed account: an unsaved edit, a device copy with content, or one that does not read back. */
+export function deviceRecordWaiting(status: SaveStatus): boolean {
+  if (status !== 'saved') return true;
+  try {
+    const { body } = new LocalStorageAdapter().readSyncStrict(ROADMAP_FILE_NAME);
+    if (body == null) return false;
+    // Compared with a fresh record made on the same device at the same time.
+    const file = ROADMAP_DOC.migrate(body, { deviceId: 'device', now: new Date().toISOString() });
+    return contentOf(file) !== contentOf(ROADMAP_DOC.migrate(null, { deviceId: file.meta.lastDeviceId, now: file.meta.createdAt }));
+  } catch {
+    return true;
+  }
 }

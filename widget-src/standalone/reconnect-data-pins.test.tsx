@@ -241,8 +241,8 @@ async function openReconnectPanel(cloud: Cloud): Promise<Page> {
     dropboxDown = true;
     localStorage.setItem(DROPBOX_TOKENS, JSON.stringify({ accessToken: 'test-token-old', refreshToken: 'test-refresh-old', expiresAt: Date.now() + 3_600_000 }));
   } else {
-    // A grant whose access token expired and whose refresh cannot be reached.
-    localStorage.setItem(DRIVE_CONFIG, JSON.stringify({}));
+    driveFiles.push({ id: 'remembered', name: ROADMAP_FILE_NAME, content: '', version: 1 });
+    localStorage.setItem(DRIVE_CONFIG, JSON.stringify({ fileIds: { [ROADMAP_FILE_NAME]: 'remembered' } }));
     localStorage.setItem(DRIVE_TOKENS, JSON.stringify({ accessToken: 'test-token-old', refreshToken: 'test-refresh-old', expiresAt: Date.now() - 1_000 }));
   }
   const p = await loadPage();
