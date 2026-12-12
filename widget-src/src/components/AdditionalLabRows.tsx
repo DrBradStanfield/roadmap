@@ -4,14 +4,13 @@
 // its cells, scroller and CSS vars, and its saved-value editor: a value is
 // corrected in place, like a core one (AC5).
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { groupLabValues, type LabRowsIcon, type LabValueGroup } from '@roadmap/health-core/lab-series';
 import { countLabValuePoints, labGroupMatrix } from '../lib/lab-rows';
 import { AddLabTest } from './AddLabTest';
 import { UnitChip } from './UnitChip';
 import { BatchDateCell, ValueCell, useLiveRegion } from './MatrixSavedCells';
 import type { MoveHeaders } from './MoveTestPanel';
-import { useScrollToRightOnMount } from '../lib/useScrollToRightOnMount';
 import { trackProductEvent } from '../lib/server-api';
 import type { CorrectFn } from '../lib/matrix-save';
 import type { ApiLabValue } from '../lib/api-types';
@@ -95,7 +94,9 @@ function ChevronIcon({ expanded }: { expanded: boolean }) {
 // types elsewhere in the form.
 const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: { group: LabValueGroup; onCorrect?: CorrectFn; move?: MoveHeaders }) {
   const { dates, points } = useMemo(() => labGroupMatrix(group), [group]);
-  const scrollRef = useScrollToRightOnMount<HTMLDivElement>([dates.length]);
+  // A group opens while the table shows, after the table placed its grids: open at the newest date.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (scrollRef.current) scrollRef.current.scrollLeft = scrollRef.current.scrollWidth; }, []);
   const [say, cellMessages] = useLiveRegion('bt-cell-messages');
   return (
     <div className="bt-timeline alr-matrix">

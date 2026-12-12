@@ -3,12 +3,12 @@
  * Split out of `mcp-tools.ts`, which re-exports it (issue #429).
  */
 import { dayOf } from './merge';
-import { foldLpa, LAB_CATALOG, metricNameWords } from './lab-catalog';
+import { foldLpa } from './lab-catalog';
 import { MAX_NAME_LENGTH } from './lab-extraction';
 import { oneLine, printable, REPO_PUBLIC } from './plan';
 import { UNIT_DEFS } from './units';
 import { type McpRefusalReason } from './product-events';
-import { EXTRA_METRIC_NAMES } from './scrub-vocabulary';
+import { feedbackVocabulary } from './scrub-vocabulary';
 import { EMAIL_SOURCE, firstScrubbedValue } from './sentry-scrub';
 import * as z from './zod-classic';
 import {
@@ -20,40 +20,15 @@ import {
   type ToolOutcome,
 } from './mcp-tool-contract';
 
-/**
- * Unit tokens a number can be wearing, longest first so "mmol/mol" is not
- * matched as "mmol/". Read off the unit definitions rather than written out
- * again, so a new metric's unit joins the guard for free. `in` is dropped: it
- * is an English preposition long before it is inches, and "3 in a row" in a bug
- * report is not a health value.
- */
-const UNIT_TOKENS = [...new Set(
-  Object.values(UNIT_DEFS).flatMap((def) => [def.canonical, def.label.si, def.label.conventional]),
-)].filter((unit) => unit !== 'in').sort((a, b) => b.length - a.length);
+const { unitPattern, words: metricWords, phrases, tokenize } = feedbackVocabulary(UNIT_DEFS, foldLpa);
 
-/** A number wearing one of those units — "2.1 mmol/L", "81 kg", "140 mmHg". It starts at the head of a digit run,
- *  where the first match always starts anyway: same matches, linear on a long run (US-32 AC58). */
-const VALUE_WITH_UNIT = new RegExp(
-  `(?<!\\d)\\d+(?:[.,]\\d+)?\\s*(?:${UNIT_TOKENS.map((u) => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![A-Za-z0-9])`,
-  'i',
-);
+// Start at the head of the digit run to keep the scan linear (US-32 AC58).
+const VALUE_WITH_UNIT = new RegExp(`(?<!\\d)\\d+(?:[.,]\\d+)?\\s*(?:${unitPattern})(?![A-Za-z0-9])`, 'i');
 
-/** Words as the guard reads them; a number keeps its decimal ("3.2", "hba1c"). */
-const FEEDBACK_WORD = /[a-z0-9]+(?:[.,]\d+)?/g;
-
-/** The Sentry scrub's names that no metric or catalogue name spells, as the guard splits each one. */
-const EXTRA_NAMES = EXTRA_METRIC_NAMES.map((name) => foldLpa(name).match(FEEDBACK_WORD) ?? []);
-
-/**
- * Every word a metric or catalogued test is known by; 2 over-refuses on purpose.
- * The one-word names the Sentry scrub adds join them, so "vit" (typed for
- * vitamin, US-73 AC8), "a1c", "bmi" and "height" are names here too (US-32 AC9a).
- */
-const METRIC_WORDS = new Set([...metricNameWords(2), ...EXTRA_NAMES.filter((name) => name.length === 1).flat()]);
 /** The number a word ends in, with any comma or dot just before it ("140", ",140", "3.2"). */
 const TRAILING_NUMBER = /^[.,]?(\d+(?:[.,]\d+)?)$/;
 /** The longest name the guard reads, so a cut is looked for only that far into a word. */
-const LONGEST_NAME = Math.max(...[...METRIC_WORDS].map((name) => name.length));
+const LONGEST_NAME = Math.max(...[...metricWords].map((name) => name.length));
 
 /**
  * A word that is not itself a name and ends in a number, read as two words:
@@ -69,9 +44,9 @@ function splitTrailingNumber(word: string): string[] {
   let end = word.length;
   while (end > 0 && word[end - 1] < 'a') end--;
   const number = end > 0 && TRAILING_NUMBER.exec(word.slice(end));
-  if (!number || METRIC_WORDS.has(word)) return [word];
+  if (!number || metricWords.has(word)) return [word];
   for (let cut = LONGEST_NAME; cut > end; cut--) {
-    const value = METRIC_WORDS.has(word.slice(0, cut)) && TRAILING_NUMBER.exec(word.slice(cut));
+    const value = metricWords.has(word.slice(0, cut)) && TRAILING_NUMBER.exec(word.slice(cut));
     if (value) return [word.slice(0, cut), value[1]];
   }
   return [word.slice(0, end), number[1]];
@@ -82,32 +57,21 @@ function splitTrailingNumber(word: string): string[] {
  * word (US-32 AC9a, `splitTrailingNumber`).
  */
 function feedbackWords(text: string): string[] {
-  return (foldLpa(text).match(FEEDBACK_WORD) ?? []).flatMap(splitTrailingNumber);
+  return tokenize(text).flatMap(splitTrailingNumber);
 }
 /** A number and nothing else — what a metric name next to it turns into a value. */
 const BARE_NUMBER = /^\d+(?:[.,]\d+)?$/;
 /** How many words from a metric name a number still reads as that metric's value. */
 const METRIC_DISTANCE = 3;
 
-/**
- * Every catalogue name of two or more words, as the guard splits it. A phrase
- * is one name, so the distance runs from its ends: in "insulin-like growth
- * factor 1 was 200" the generic words inside it cannot carry the value out of
- * reach of "insulin", and the 1 inside it is the name, not a value.
- */
-const METRIC_PHRASES = [...new Set(LAB_CATALOG.flatMap((entry) => [entry.label, ...entry.aliases]).map(foldLpa))]
-  .map((name) => name.match(FEEDBACK_WORD) ?? [])
-  .concat(EXTRA_NAMES)
-  .filter((phrase) => phrase.length > 1);
-
 /** "My LDL is 3.2" — a bare number a few words from a name this record knows. */
 function valueNearMetric(text: string): string | null {
   const words = feedbackWords(text);
-  // Where a name sits: one word, or a whole phrase from its first word to its last.
+  // Measure from the ends of a phrase. Its own digits belong to the name.
   const names: Array<[number, number]> = [];
   for (const [i, word] of words.entries()) {
-    if (METRIC_WORDS.has(word)) names.push([i, i]);
-    for (const phrase of METRIC_PHRASES) {
+    if (metricWords.has(word)) names.push([i, i]);
+    for (const phrase of phrases) {
       if (phrase.every((w, k) => words[i + k] === w)) names.push([i, i + phrase.length - 1]);
     }
   }

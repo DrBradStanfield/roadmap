@@ -33,7 +33,6 @@ extension HealthEngine {
     /// the server's proposals, converts each from its stated unit and words the lines in
     /// `units` (the per-test choices). Nothing is written here.
     func chatEdits(recordJSON: String, edits: OpaqueJSON, now: Date, deviceId: String, today: String, units: String) throws -> ChatEditsPreview {
-        let json = try doorChatEditsJson(recordJson: recordJSON, editsJson: edits.text, nowIso: now.formatted(Self.iso), deviceId: deviceId, today: today, unitsJson: units)
-        return try JSONDecoder().decode(ChatEditsPreview.self, from: Data(json.utf8))
+        try doorChatEditsJson(recordJson: recordJSON, editsJson: edits.text, nowIso: now.formatted(Self.iso), deviceId: deviceId, today: today, unitsJson: units)
     }
 }

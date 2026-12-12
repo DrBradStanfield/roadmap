@@ -4,7 +4,7 @@
 // the desktop section list, the documents and the foot; the settings behind the
 // person button on desktop, in the Account tab on a phone (AC34). The form's parts come from InputPanel (`FormSlots`); the plan's
 // from usePlanView.
-import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { byNewestDocument, DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
 import { isLabArchiveDocument, type DocumentView } from '@roadmap/health-core/document-save';
@@ -28,7 +28,8 @@ import { PlanCardList, PlanEmptyPreview, QuickStats, RowSuggestions } from './Pl
 import type { PlanView } from './ResultsPanel';
 import { SettingsSheet } from './SettingsSheet';
 import { GuestContext } from '../lib/storage-notice';
-import { getChatHistory } from '../lib/chat-history-access';
+import { getChatHistory, hasChatHistoryLayer } from '../lib/chat-history-access';
+import { CHAT_HELD_START, offersDelete, transition as chatHeldTransition } from '../lib/chat-held-machine';
 import { SectionNav } from './SectionNav';
 import type { DerivedSeries } from '../storage/roadmap-store';
 
@@ -216,12 +217,15 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
   const inTab = settingsHost !== undefined;
   const guest = useContext(GuestContext);
   // Chat history opens lazily (lib/chat-history-access.ts): read only while Settings show with no record held.
-  const [chatHeld, setChatHeld] = useState(false);
+  // Until the read answers that none is held, Delete is offered (US-11 AC16); no history layer holds none.
+  const [chatHeld, sendChatHeld] = useReducer(chatHeldTransition, CHAT_HELD_START);
   useEffect(() => {
     if (!settingsOpen || recordHeld) return;
-    let live = true;
-    void getChatHistory().then(chat => { if (live) setChatHeld((chat?.listConversations().length ?? 0) > 0); });
-    return () => { live = false; setChatHeld(false); }; // read again at each open: none shows from before an erase
+    const read = Symbol('chat-held read');
+    sendChatHeld({ type: 'read-began', read });
+    const answer = hasChatHistoryLayer() ? getChatHistory().then(chat => chat?.listConversations().length ?? null) : Promise.resolve(0);
+    void answer.then(conversations => sendChatHeld({ type: 'read-answered', read, conversations }));
+    return () => sendChatHeld({ type: 'read-ended' }); // read again at each open: no answer from before an erase
   }, [settingsOpen, recordHeld]);
   // Where the record lives (US-09), while Settings show (one card, one picker). A phone's true
   // guest gets it first, under the Account title (US-62 AC34); a reconnect keeps it low, its title
@@ -240,7 +244,7 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
     ),
     <Fragment key="reminders">{reminders}</Fragment>,
     !storageFirst && storage,
-    (recordHeld || chatHeld) && (
+    (recordHeld || offersDelete(chatHeld)) && (
       <div key="delete" className="delete-data-section">
         <button className="delete-data-link" onClick={onDelete} disabled={isDeleting}>
           {isDeleting ? 'Deleting...' : 'Delete all my data'}
