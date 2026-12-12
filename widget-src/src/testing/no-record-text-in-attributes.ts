@@ -18,10 +18,14 @@
  *
  * A sentinel of digits and dots (a value as shown) matches only as a whole number, so "613"
  * finds "Lp(a): 613 nmol/L" and not a drawing's coordinate "2.46131".
- * React's own ids (`useId`, ":r98:") are counters, not record text: they are left out before the
- * match, so a value of 98 never matches an id that depends on how many components drew before it.
+ * In an attribute that holds element ids by definition (ID_ATTRIBUTES), a whitespace-separated
+ * token that starts with a React `useId` (":r98:") loses that prefix, a counter, not record text;
+ * the rest of the token is matched as before (":r98:words" checks "words", ":r1:98" checks "98").
+ * Every other attribute, and every other token, is matched as it is.
  */
-const REACT_ID = /:r[0-9a-z]+:/g;
+const ID_ATTRIBUTES = new Set(['id', 'for', 'htmlfor', 'aria-labelledby', 'aria-describedby', 'aria-controls', 'aria-owns', 'aria-activedescendant', 'list', 'form']);
+const REACT_ID = /^:r[0-9a-z]+:/;
+const matched = (a: Attr) => (ID_ATTRIBUTES.has(a.name) ? a.value.split(/\s+/).map(t => t.replace(REACT_ID, '')).join(' ') : a.value);
 const FIELD = ['', 'text', 'number', 'email', 'date', 'search', 'tel'].map(t => (t ? `input[type="${t}"]` : 'input:not([type])')).concat('textarea').join(', ');
 
 export function recordTextInAttributes(root: Element, sentinels: readonly string[], exempt: readonly string[] = []): string[] {
@@ -32,7 +36,7 @@ export function recordTextInAttributes(root: Element, sentinels: readonly string
     if (exempt.some(selector => el.matches(selector))) return [];
     return [...el.attributes]
       .filter(a => !(a.name === 'value' && el.matches(FIELD)))
-      .filter(a => needles.some(n => n.test(a.value.replace(REACT_ID, ''))))
+      .filter(a => needles.some(n => n.test(matched(a))))
       .map(a => `${describe(el)}[${a.name}]="${a.value}"`);
   });
 }

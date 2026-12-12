@@ -39,6 +39,7 @@ export function MyDataTable({
   const onUploadClick = useCallback((e: MouseEvent<HTMLButtonElement>) => setShowUploadModal?.({ opener: e.currentTarget }), [setShowUploadModal]);
   // The grids draw their saved days once the table first shows, then keep them, hidden or not, so an
   // editor left open in one still saves (US-62 AC57). Until then each draws its New column only.
+  // A once-only latch, plain view state, as AdditionalLabRows' LabGroupSection keeps `opened`.
   const [drawSaved, setDrawSaved] = useState(tableShown);
   if (tableShown && !drawSaved) setDrawSaved(true);
   const renderVitalsMatrix = () => (
