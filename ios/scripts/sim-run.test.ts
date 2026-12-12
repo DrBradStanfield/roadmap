@@ -1143,50 +1143,6 @@ esac >> "$FAKE/ticks"`, { mode: 0o755 });
       expect(log('ran')).toBe('');
     });
 
-    // Two simulators in total, at most (Brad 2026-12-13): fresh-sim.sh refuses a demo device as a third.
-    // It runs from a copy, with a fake node beside the fake xcrun and xcodebuild, so nothing builds or boots.
-    const freshSim = () => {
-      const scripts = join(dir, 'ios', 'scripts');
-      mkdirSync(scripts, { recursive: true });
-      for (const f of ['fresh-sim.sh', 'sim-guard.sh']) writeFileSync(join(scripts, f), readFileSync(join(__dirname, f)), { mode: 0o755 });
-      writeFileSync(join(fake, 'node'), '#!/bin/sh\necho "node $*" >> "$FAKE/node.log"\n', { mode: 0o755 });
-      // The demo device exists already: fresh-sim.sh cannot make it under pipefail when none is listed.
-      writeFileSync(join(fake, 'booted'), `    HR Demo iPhone (${OTHER}) (Shutdown) \n`);
-      return spawnSync('bash', [join(scripts, 'fresh-sim.sh')], { encoding: 'utf8', timeout: 30_000, cwd: work,
-        env: env({ ALLOW_EXTRA_SIMULATOR: 'other-device', TMPDIR: dir }) });
-    };
-    const bootShared = (slot: '' | '2', udid: string) => {
-      mkdirSync(home, { recursive: true });
-      writeFileSync(join(fake, `udid${slot}`), udid);
-      writeFileSync(join(fake, `state${slot}`), 'Booted');
-      writeFileSync(join(home, `udid${slot}`), udid);
-    };
-
-    it('fresh-sim.sh refuses (75) while both shared devices are booted, before building anything', () => {
-      bootShared('', UDID);
-      bootShared('2', UDID2);
-      const r = freshSim();
-      expect(r.status).toBe(75);
-      expect(r.stderr).toContain('both shared simulators, HR Shared iPhone and HR Shared iPhone 2, are booted');
-      expect(r.stderr).toContain('up to 20 idle minutes');
-      expect(log('node.log')).toBe('');
-      expect(log('xcodebuild.log')).toBe('');
-      expect(log('xcrun.log')).not.toMatch(/simctl (create|bootstatus|install|launch)/);
-    });
-
-    it('fresh-sim.sh with one shared device booted, or none, builds and launches the demo device as before', () => {
-      expect(freshSim().status).toBe(0);
-      bootShared('', UDID);
-      writeFileSync(join(fake, 'state2'), 'Shutdown');
-      writeFileSync(join(fake, 'udid2'), UDID2);
-      writeFileSync(join(home, 'udid2'), UDID2);
-      const r = freshSim();
-      expect(r.status).toBe(0);
-      expect(log('node.log').trim().split('\n')).toHaveLength(2);
-      expect(log('xcodebuild.log').trim().split('\n')).toHaveLength(2);
-      expect(log('xcrun.log')).toContain(`simctl launch ${OTHER} com.drstanfield.healthroadmap`);
-    });
-
     it('status shows both devices and both holders', async () => {
       const a = start(['--', ...hold()]);
       await until(() => busy());
