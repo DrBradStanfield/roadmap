@@ -24,7 +24,7 @@
  * check-to-upload gap of one PATCH round trip remains; verify-after-write
  * catches a writer who lands inside it.
  */
-import { answerOutcome, ConflictError, fetchOrFail, ROADMAP_FILE_NAME, StorageError, jsonBody, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
+import { answerOutcome, ConflictError, fetchOrFail, ROADMAP_FILE_NAME, StorageError, jsonBody, type ReadResult, type SignInAdapter, type WriteOptions, type WriteResult } from '@roadmap/health-core/adapter';
 import { driveCreateFile, driveDownloadDocument, driveDownloadJson, driveFileIsLive, driveFileVersion, driveFindFileId, driveUpdateIfVersion, driveUploadDocument, readDriveRecord, writeDriveRecord } from '@roadmap/health-core/drive-rest';
 import { splitDocumentRef } from '@roadmap/health-core/document-path';
 import { codeGrantReply, postRefreshGrant } from './drive-token-reply';
@@ -273,13 +273,13 @@ export class GoogleDriveAdapter implements SignInAdapter {
     return { body: await driveDownloadJson(token, fileId), version };
   }
 
-  write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal): Promise<WriteResult> {
-    return this.writeFile(fileName, body, expectedVersion, signal).catch(this.refused);
+  write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult> {
+    return this.writeFile(fileName, body, expectedVersion, signal, options).catch(this.refused);
   }
 
-  private async writeFile(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal): Promise<WriteResult> {
+  private async writeFile(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult> {
     if (fileName === ROADMAP_FILE_NAME) {
-      const { fileId, ...result } = await writeDriveRecord(await this.getToken(), body, expectedVersion, () => this.ensureFolderId(), this.recordIds, signal, this.expectedId);
+      const { fileId, ...result } = await writeDriveRecord(await this.getToken(), body, expectedVersion, () => this.ensureFolderId(), this.recordIds, signal, { expectedId: this.expectedId, everyCopy: options?.everyCopy });
       this.rememberRecord();
       // Cosmetic, never blocks the save, and never on a read (reads do not
       // mutate Drive): adopt the copy just written, never an unreadable one,
