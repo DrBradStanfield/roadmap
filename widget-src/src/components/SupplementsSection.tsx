@@ -74,11 +74,11 @@ useEffect(() => {
   const allOptions = SUPPLEMENT_OPTIONS.filter(
     opt => !activeSupplements.some(s => s.supplementKey === opt.key),
   );
-  const filteredOptions = supplementSearch
-    ? allOptions.filter(opt => supplementNameKey(opt.name).includes(supplementNameKey(supplementSearch)))
-    : allOptions;
   // The name is the search trimmed and cut to 100 code points, as on the iPhone, whose search box has no limit either (US-06 AC31).
   const trimmedSearch = typedSupplementName(supplementSearch);
+  const filteredOptions = trimmedSearch
+    ? allOptions.filter(opt => supplementNameKey(opt.name).includes(supplementNameKey(trimmedSearch)))
+    : allOptions;
   // A typed name with no exact preset match can always be added as a custom
   // supplement — this must NOT be gated on filteredOptions having matches, or
   // a supplement matching no preset can never be added.

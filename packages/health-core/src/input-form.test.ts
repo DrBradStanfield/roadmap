@@ -112,6 +112,8 @@ describe('customSupplementAdd', () => {
   it('stores a new name cut at 100 code points, an emoji kept whole or left out, as the iPhone sends it (US-06 AC31)', () => {
     expect(customSupplementAdd(`${'a'.repeat(98)}\u{1F44D}\u{1F44D}`, []).supplementName).toBe(`${'a'.repeat(98)}\u{1F44D}\u{1F44D}`);
     expect(customSupplementAdd(`${'a'.repeat(99)}\u{1F44D}\u{1F44D}`, []).supplementName).toBe(`${'a'.repeat(99)}\u{1F44D}`);
+    expect(customSupplementAdd(`${'a'.repeat(99)} b`, []).supplementName, 'trimmed after the cut').toBe('a'.repeat(99));
+    expect(customSupplementAdd(`${'a'.repeat(99)}e\u0301`, []).supplementName, 'never between a letter and its accent').toBe('a'.repeat(99));
     const kept = `${'b'.repeat(99)}\u{1F44D}`;
     expect(customSupplementMatch(`${kept}\u{1F44D}`, [{ supplementKey: 'custom_b', supplementName: kept }])?.supplementKey).toBe('custom_b');
   });

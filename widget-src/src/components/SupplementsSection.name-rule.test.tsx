@@ -46,3 +46,12 @@ it('US-06 AC31: two emoji at the cap are kept whole; one past it is left out, ne
   fireEvent.click(cut.add!);
   expect(cut.onSupplementChange.mock.calls[0][1]).toBe(`${'a'.repeat(99)}\u{1F44D}`);
 });
+
+it('US-06 AC31: the list and Return read the search trimmed and folded, as Add does', () => {
+  const { box, add, onSupplementChange } = typeName([], 'cREATINE ');
+  const options = [...document.querySelectorAll('.supplement-dropdown-item:not(.supplement-custom)')].map((b) => b.textContent);
+  expect(options).toEqual(['Creatine']);
+  expect(add, 'a listed name is not offered as a new one').toBeNull();
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(onSupplementChange.mock.calls).toEqual([['creatine', 'Creatine', 5, 'g']]);
+});

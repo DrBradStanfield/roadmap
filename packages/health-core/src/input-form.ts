@@ -282,11 +282,19 @@ export const SUPPLEMENT_TEXT = {
 /** The dose units a supplement row offers. */
 export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop'] as const;
 
-/** A supplement name's first 100 code points, as the iPhone counts them (`unicodeScalars.prefix(100)`, US-06 AC31): an
- *  emoji counts once and is never cut in half. Pure. */
+/** A supplement name's first 100 code points, as the iPhone counts them (`unicodeScalars`, US-06 AC31): an emoji counts
+ *  once and is never cut in half. A cut that would fall between a letter and the combining marks after it (Unicode
+ *  category M) backs off to before that letter, so an accent is never dropped from its letter. Pure. */
 export function supplementNameCut(name: string): string {
-  return Array.from(name).slice(0, 100).join('');
+  const points = Array.from(name);
+  let end = Math.min(points.length, 100);
+  if (end < points.length && COMBINING_MARK.test(points[end])) {
+    while (end > 0 && COMBINING_MARK.test(points[end - 1])) end--;
+    end = Math.max(0, end - 1);
+  }
+  return points.slice(0, end).join('');
 }
+const COMBINING_MARK = /^\p{M}$/u;
 
 /** What two supplement names are compared by (US-06 AC31): canonical decomposition (NFD), then lower case, then upper
  *  case, then NFD again. The table tests these folds: case, an accent typed as one character or as a letter and a
@@ -337,7 +345,7 @@ export function takenSupplementNames(supplements: readonly RecordedSupplement[])
 export function customSupplementAdd(name: string, supplements: readonly RecordedSupplement[]): { supplementKey: string; supplementName: string } {
   const existing = customSupplementMatch(name, supplements);
   if (existing) return { supplementKey: existing.supplementKey, supplementName: existing.supplementName };
-  const supplementName = supplementNameCut(name.trim());
+  const supplementName = supplementNameCut(name.trim()).trim();
   const base = customSupplementKey(supplementName).slice(0, 100);
   let key = base;
   for (let suffix = 2; supplements.some(s => s.supplementKey === key); suffix++) {
