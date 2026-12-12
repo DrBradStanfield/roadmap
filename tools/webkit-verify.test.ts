@@ -46,6 +46,8 @@ describe('US-20 AC6: WebKit tab bar gate', () => {
     oldPlanButton: false, tabs: ['My health', 'Chat', 'Account'], shownAfterChatTap: ['Chat'], chatCardBottom: 749, barTopOnChat: 761, chatViewportWidth: 390,
     shownAfterAccountTap: ['Account'], accountTitle: 'Account', accountTitleButtons: 0, accountSignInHeight: 44, accountSignInBackground: 'rgb(0, 109, 91)',
     accountSignInLabel: 'Keep my record in Dropbox or Google Drive', accountFirstPart: 'storage',
+    chatAtSwitch: { barTop: 517, inputTop: 426, inputBottom: 457, viewportHeight: 568 },
+    chatSecondLater: { barTop: 517, inputTop: 426, inputBottom: 457, viewportHeight: 568 },
   };
   it('accepts a sticky, opaque bar inside the widget, on screen, that switches panels', () => {
     expect(() => assertTabBar(valid)).not.toThrow();
@@ -64,6 +66,17 @@ describe('US-20 AC6: WebKit tab bar gate', () => {
     ]) {
       expect(() => assertTabBar({ ...valid, ...change })).toThrow();
     }
+  });
+  // US-20 AC10: the reading of 2026-12-13 on microvitamin.com at 320 wide, a second after Back then Chat: the page
+  // at the store's footer, the bar 517px above the screen's top. The gate had printed "verified".
+  it('fails a bar or message box thrown off screen, at the switch or a second later', () => {
+    const thrown = { barTop: -506, inputTop: -597, inputBottom: -566, viewportHeight: 568 };
+    expect(() => assertTabBar({ ...valid, chatSecondLater: thrown })).toThrow('the tab bar is off screen a second after the switch (top -506 of 568)');
+    expect(() => assertTabBar({ ...valid, chatAtSwitch: thrown })).toThrow('at the switch');
+    expect(() => assertTabBar({ ...valid, chatSecondLater: { ...valid.chatSecondLater, barTop: 600 } })).toThrow('tab bar is off screen');
+    expect(() => assertTabBar({ ...valid, chatSecondLater: { ...valid.chatSecondLater, inputTop: -10 } })).toThrow('message box is off screen');
+    expect(() => assertTabBar({ ...valid, chatSecondLater: { ...valid.chatSecondLater, inputBottom: 580 } })).toThrow('message box is off screen');
+    expect(() => assertTabBar({ ...valid, chatSecondLater: undefined })).toThrow();
   });
   // US-62 AC29: at 390 wide the phone chat card ends 12px above the tab bar (styles.css, ceb48e70b).
   it('passes a 12px gap above the bar at 390, and fails a gap of 0 or 20', () => {
@@ -439,7 +452,7 @@ describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one produ
 
 // Design review 2026-12-13 (US-20 AC9, US-62 AC11, AC58): the phone probes' checks. The probes are advisory until a
 // deploy passes them; these hold what each check accepts and refuses.
-import { assertChatInput, assertGridLanding, assertHitAreas, assertReadyHeading, assertSupplementControls, assertTabRing, collectHitAreas, probeFirstVisit } from './webkit-phone-probes.mjs';
+import { assertChatInput, assertGridLanding, assertHitAreas, assertReadyHeading, assertSupplementControls, assertTabRing, collectHitAreas, probeBackThenChat, probeFirstVisit } from './webkit-phone-probes.mjs';
 describe('the phone probes (design review 2026-12-13)', () => {
   it('a press area under 44px either way fails; a missing control is skipped', () => {
     expect(() => assertHitAreas([{ selector: '.a', width: 46, height: 46 }, { selector: '.gone', missing: true }])).not.toThrow();
@@ -469,8 +482,36 @@ describe('the phone probes (design review 2026-12-13)', () => {
     expect(() => assertReadyHeading({ ...ok, focused: false })).toThrow(/focus/);
   });
   it('the chat\'s message box must end above the tab bar at every reading', () => {
-    expect(() => assertChatInput({ open: { inputBottom: 555, barTop: 613 }, top: { inputBottom: 555, barTop: 613 } })).not.toThrow();
-    expect(() => assertChatInput({ open: { inputBottom: 555, barTop: 613 }, top: { inputBottom: 695, barTop: 613 } })).toThrow(/top \(695 > 613\)/);
+    const at = (inputBottom: number, barTop: number) => ({ inputTop: inputBottom - 31, inputBottom, barTop, viewportHeight: 844 });
+    expect(() => assertChatInput({ open: at(555, 613), top: at(555, 613) })).not.toThrow();
+    expect(() => assertChatInput({ open: at(555, 613), top: at(695, 613) })).toThrow(/top \(695 > 613\)/);
+  });
+  // US-20 AC10: the reading a second after Back then Chat on microvitamin.com at 320 wide, 2026-12-13.
+  it('a bar or message box off screen fails, though the box still ends above the bar', () => {
+    expect(() => assertChatInput({ 'a second after the switch': { barTop: -506, inputTop: -597, inputBottom: -566, viewportHeight: 568 } }))
+      .toThrow('the tab bar is off screen a second after the switch (top -506 of 568)');
+    expect(() => assertChatInput({ later: { barTop: 517, inputTop: -40, inputBottom: -9, viewportHeight: 568 } })).toThrow(/message box is off screen later/);
+  });
+  it('Back then Chat: prints a failure for a thrown page and never throws; prints a pass when the bar holds', async () => {
+    const readings = [
+      { barTop: 517, inputTop: 426, inputBottom: 457, viewportHeight: 568 },
+      { barTop: -506, inputTop: -597, inputBottom: -566, viewportHeight: 568 },
+    ];
+    const run = async (reads: object[]) => {
+      const lines: string[] = [];
+      const taps: string[] = [];
+      type Loc = { last: () => Loc; getByRole: (r: string, o: { name: string }) => Loc; tap: () => Promise<void>; waitFor: () => Promise<void> };
+      const loc = (sel: string): Loc => ({ last: () => loc(sel), getByRole: (_r: string, o: { name: string }) => loc(`tab ${o.name}`),
+        tap: async () => { taps.push(sel); }, waitFor: async () => {} });
+      const page = { locator: loc, waitForTimeout: async () => {}, evaluate: async () => reads.shift() };
+      await expect(probeBackThenChat(page, 'iPhone SE', (l: string) => lines.push(l))).resolves.toBeUndefined();
+      return { lines, taps };
+    };
+    const thrown = await run([...readings]);
+    expect(thrown.lines).toEqual(['iPhone SE: ADVISORY Back then Chat failed: the tab bar is off screen a second after the switch (top -506 of 568)']);
+    expect(thrown.taps).toEqual(['tab My health', '.md-row', '.md-page:not(.mh-settings) .md-back', 'tab Chat']);
+    const held = await run([readings[0], readings[0]]);
+    expect(held.lines[0]).toMatch(/^iPhone SE: ADVISORY Back then Chat verified /);
   });
   it('a grid opening with a date column cut under its names fails', () => {
     expect(() => assertGridLanding([{ grid: 'vitals', firstLeft: 0 }, { grid: 'blood', firstLeft: 0 }])).not.toThrow();

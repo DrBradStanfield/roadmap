@@ -31,7 +31,18 @@ const LEAVE_UNSAVED = 'Leave without saving the value you typed?';
 const TYPED_NOT_SAVED = 'Your typed value was not saved.';
 
 const onPageEntry = () => !!window.history.state?.[VALUE_PAGE_STATE];
-const pushPageEntry = () => window.history.pushState({ ...window.history.state, [VALUE_PAGE_STATE]: true }, '');
+// A page's Back leaves the browser no scroll to restore: the close restores it (US-20 AC10). WebKit's own
+// landed late (a second after the Back in our runs) and threw the page to the store's footer once Chat shrank it.
+// An entry is pushed with the mode of the one under it, so `manual` is set before the first push and holds
+// the entry Back lands on too. It holds until the page unloads (a reload, a link away): the store's own
+// value comes back then, so its reload and back/forward restore scroll as before.
+let storeRestoration: ScrollRestoration | null = null;
+const giveBackRestoration = () => { if (storeRestoration) window.history.scrollRestoration = storeRestoration; };
+const pushPageEntry = () => {
+  storeRestoration ??= window.history.scrollRestoration;
+  window.history.scrollRestoration = 'manual';
+  window.history.pushState({ ...window.history.state, [VALUE_PAGE_STATE]: true }, '');
+};
 
 export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>) {
   const [view, send] = useReducer(transition, ROWS);
@@ -91,6 +102,12 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   // A reload on a page's entry opens on the rows: drop the stale marker, so the next page pushes its own.
   useEffect(() => {
     if (onPageEntry()) window.history.replaceState({ ...window.history.state, [VALUE_PAGE_STATE]: undefined }, '');
+    window.addEventListener('pagehide', giveBackRestoration);
+    return () => {
+      window.removeEventListener('pagehide', giveBackRestoration);
+      giveBackRestoration();
+      storeRestoration = null;
+    };
   }, []);
   // While a page is open it answers Back, and an erase, here or on another device,
   // closes it and drops what it held (US-16 AC2a).
