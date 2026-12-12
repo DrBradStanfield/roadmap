@@ -14,8 +14,9 @@
 # ci.yml run failed, and a red nightly run should be looked at, not block every merge (as ci-shuffle.yml). It never
 # runs on a pull request and has no job named `test` or `ios-compile`, so no merge gate waits on it. On failure the
 # report job opens one issue, or comments on its own one still open, assigned to Brad so the email reaches him.
-# No secrets, and no Brad server: UI_TEST_SKIP leaves out the one UI test that sends a chat turn to the
-# production chat server (ChatKeyboardUITests' send test), so no night makes an unattended model call. Every
+# No secrets, and no Brad server: UI_TEST_SKIP leaves out the one UI test that sends a chat turn
+# (ChatKeyboardUITests' send test; this Debug simulator build points chat at 127.0.0.1:3000, where nothing
+# answers, and a build pointed at production would make an unattended model call). Every
 # other test reaches no Brad server (the App Store and film tests skip unless their scripts' flags are set);
 # the app may still read the public engine-release list on raw.githubusercontent.com at launch. Fallback if the xcode-27 label will not start:
 # runs-on macos-26 with Xcode 26.6, as ios-compile.yml.
@@ -56,7 +57,7 @@ jobs:
           HR_SIM_ALLOW_SECOND: '1'
           HR_SIM_IDLE_MIN: '0'
           HR_SIM_RUN_LIMIT_SECONDS: '4800'
-          # Class/test names left out of the nightly run (US-64 AC50): this one sends a real chat turn.
+          # Class/test names left out of the nightly run (US-64 AC50): this one sends a chat turn.
           UI_TEST_SKIP: ChatKeyboardUITests/testSendingLowersTheKeyboard_US52_AC6c
         run: |
           set -o pipefail

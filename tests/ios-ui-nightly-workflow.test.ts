@@ -74,7 +74,7 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
     expect(r.calls.find((c) => c.startsWith("issue list"))).toContain("--state open --author app/github-actions ");
   });
 
-  // The chat send test reaches the production chat server: a night never runs it (no unattended model call).
+  // The chat send test sends a chat turn: a night never runs it (no server on the runner, and never an unattended model call).
   describe("the tests it leaves out", () => {
     function runTests(skip: string) {
       const dir = mkdtempSync(join(tmpdir(), "ios-ui-run-"));
