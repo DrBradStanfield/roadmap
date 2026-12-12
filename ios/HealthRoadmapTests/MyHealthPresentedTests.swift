@@ -12,6 +12,10 @@ final class MyHealthPresentedTests: XCTestCase {
     private static let ferritin = MyDataView.PickedTest(pick: .named("Ferritin", units: ["ug/L"]), seen: screen)
     private static let iron = MyDataView.PickedTest(pick: .named("Iron", units: ["umol/L"]), seen: screen)
     private static let height = MyDataView.Entry.height(screen)
+    private static let creatine = SupplementsView.Row(key: "creatine", name: "Creatine", dose: nil, unit: nil, startedDay: "2026-12-01")
+    private static let statin = MyData.MedicineRow(key: "statin", topic: "cholesterol", label: "Statin", status: nil, summary: nil,
+                                                   drug: nil, dose: nil, choices: [], typedDose: false)
+    private static let card = QuestionCard.all[0]
 
     /// A state as a word, so cells compare without Equatable on the engine's row types.
     private func name(_ state: P) -> String {
@@ -24,6 +28,9 @@ final class MyHealthPresentedTests: XCTestCase {
         case .sheet(let plain): "\(plain)"
         case .entry(let entry): "entry.\(entry.id)"
         case .screening(let id): "screening.\(id)"
+        case .supplement(let row): "supplement.\(row.id)"
+        case .medicine(let row): "medicine.\(row.id)"
+        case .questionCard(let card): "card.\(card.id)"
         case .addingTest(let pick): "addingTest" + (pick.map { ".\(test($0))" } ?? "")
         case .handingOff(let pick): "handingOff.\(test(pick))"
         case .refusal(let words): "refusal:\(words)"
@@ -35,16 +42,21 @@ final class MyHealthPresentedTests: XCTestCase {
     }
 
     private static let ups: [U] = [.none, .sheet(.sync), .sheet(.settings), .sheet(.labs), .entry(height),
-                                   .screening("colorectal"), .addingTest(nil), .addingTest(ferritin), .handingOff(ferritin), .refusal("Up")]
+                                   .screening("colorectal"), .supplement(creatine), .sheet(.addSupplement), .medicine(statin),
+                                   .questionCard(card), .addingTest(nil), .addingTest(ferritin), .handingOff(ferritin), .refusal("Up")]
     /// Every state: each `Up` alone and with a held refusal.
     private static let states: [P] = ups.flatMap { [P(up: $0), P(up: $0, held: "Held")] }
     private static let events: [(String, E)] = [
         ("show.sync", .show(.sheet(.sync))), ("show.settings", .show(.sheet(.settings))), ("show.labs", .show(.sheet(.labs))),
         ("show.entry", .show(.entry(height))), ("show.screening", .show(.screening("colorectal"))),
+        ("show.supplement", .show(.supplement(creatine))), ("show.addSupplement", .show(.sheet(.addSupplement))),
+        ("show.medicine", .show(.medicine(statin))), ("show.card", .show(.questionCard(card))),
         ("show.addingTest", .show(.addingTest(nil))),
         ("refused", .refused("New")), ("picked.Iron", .picked(iron)),
         ("closed.sync", .closed(.sheet(.sync))), ("closed.settings", .closed(.sheet(.settings))), ("closed.labs", .closed(.sheet(.labs))),
-        ("closed.entry", .closed(.entry)), ("closed.screening", .closed(.screening)), ("closed.addingTest", .closed(.addingTest)), ("closed.refusal", .closed(.refusal)),
+        ("closed.entry", .closed(.entry)), ("closed.screening", .closed(.screening)),
+        ("closed.supplement", .closed(.supplement)), ("closed.addSupplement", .closed(.sheet(.addSupplement))),
+        ("closed.medicine", .closed(.medicine)), ("closed.card", .closed(.questionCard)), ("closed.addingTest", .closed(.addingTest)), ("closed.refusal", .closed(.refusal)),
         ("gone", .gone), ("handedOff.entry", .handedOff(height)), ("handedOff.nil", .handedOff(nil)),
     ]
 
@@ -58,6 +70,10 @@ final class MyHealthPresentedTests: XCTestCase {
         "none+held:Held x show.sync": "sync+held:Held", "none+held:Held x show.settings": "settings+held:Held",
         "none+held:Held x show.labs": "labs+held:Held", "none+held:Held x show.entry": "entry.height+held:Held",
         "none+held:Held x show.screening": "screening.colorectal+held:Held",
+        "none x show.supplement": "supplement.creatine", "none x show.addSupplement": "addSupplement",
+        "none x show.medicine": "medicine.statin", "none x show.card": "card.weight-sugar",
+        "none+held:Held x show.supplement": "supplement.creatine+held:Held", "none+held:Held x show.addSupplement": "addSupplement+held:Held",
+        "none+held:Held x show.medicine": "medicine.statin+held:Held", "none+held:Held x show.card": "card.weight-sugar+held:Held",
         "none+held:Held x show.addingTest": "addingTest+held:Held", "none+held:Held x refused": "refusal:New",
         "none+held:Held x gone": "refusal:Held",
         // Add blood test's close, with no pick on its way, shows the held one too.
@@ -71,10 +87,19 @@ final class MyHealthPresentedTests: XCTestCase {
         "labs+held:Held x refused": "labs+held:New", "labs+held:Held x closed.labs": "none+held:Held",
         "entry.height x refused": "entry.height+held:New", "entry.height x closed.entry": "none",
         "entry.height+held:Held x refused": "entry.height+held:New", "entry.height+held:Held x closed.entry": "none+held:Held",
-        // A screening's sheet, held off the list (US-73 AC17): as any other sheet.
+        // The sheets a row of the list opens, held off the list (US-73 AC17): as any other sheet.
         "screening.colorectal x refused": "screening.colorectal+held:New", "screening.colorectal x closed.screening": "none",
         "screening.colorectal+held:Held x refused": "screening.colorectal+held:New",
         "screening.colorectal+held:Held x closed.screening": "none+held:Held",
+        "supplement.creatine x refused": "supplement.creatine+held:New", "supplement.creatine x closed.supplement": "none",
+        "supplement.creatine+held:Held x refused": "supplement.creatine+held:New",
+        "supplement.creatine+held:Held x closed.supplement": "none+held:Held",
+        "addSupplement x refused": "addSupplement+held:New", "addSupplement x closed.addSupplement": "none",
+        "addSupplement+held:Held x refused": "addSupplement+held:New", "addSupplement+held:Held x closed.addSupplement": "none+held:Held",
+        "medicine.statin x refused": "medicine.statin+held:New", "medicine.statin x closed.medicine": "none",
+        "medicine.statin+held:Held x refused": "medicine.statin+held:New", "medicine.statin+held:Held x closed.medicine": "none+held:Held",
+        "card.weight-sugar x refused": "card.weight-sugar+held:New", "card.weight-sugar x closed.card": "none",
+        "card.weight-sugar+held:Held x refused": "card.weight-sugar+held:New", "card.weight-sugar+held:Held x closed.card": "none+held:Held",
         // Add blood test: a pick is kept, a second replaces it; its close hands a pick on, or clears.
         "addingTest x refused": "addingTest+held:New", "addingTest x picked.Iron": "addingTest.Iron",
         "addingTest x closed.addingTest": "none",
@@ -146,7 +171,8 @@ final class MyHealthPresentedTests: XCTestCase {
     func testNoRefusalIsStrandedOverRandomEventOrders_US73_AC16() {
         var rng = SplitMix(seed: 0x73AC16)
         let asks: [E] = [.show(.sheet(.sync)), .show(.sheet(.settings)), .show(.sheet(.labs)), .show(.entry(Self.height)),
-                         .show(.screening("colorectal")), .show(.addingTest(nil)), .refused("New"), .picked(Self.iron)]
+                         .show(.screening("colorectal")), .show(.supplement(Self.creatine)), .show(.sheet(.addSupplement)),
+                         .show(.medicine(Self.statin)), .show(.questionCard(Self.card)), .show(.addingTest(nil)), .refused("New"), .picked(Self.iron)]
         for run in 0..<2000 {
             var state = P()
             var dismissals: [E] = []

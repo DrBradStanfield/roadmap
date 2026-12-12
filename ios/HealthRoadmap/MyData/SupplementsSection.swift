@@ -11,29 +11,18 @@ struct SupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
-
-    @State private var editing: SupplementsView.Row?
-    @State private var adding = false
+    /// Opens a supplement's sheet or the add sheet, held by MyDataView (US-73 AC17).
+    let show: (MyDataView.Up) -> Void
     /// A "Taking again" (US-25 AC21e): one at a time; a refusal's words show in the alert.
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
         Section {
             ForEach(supplements.active) { row in
-                Button { editing = row } label: { SupplementRow(row: row) }
+                Button { show(.supplement(row)) } label: { SupplementRow(row: row) }
                     .tint(.primary)
             }
-            Button { adding = true } label: { Label("Add another supplement", systemImage: "plus.circle.fill") }
-        }
-        // Both sheets save, so their close also asks for a due backup offer (S65).
-        .sheet(item: $editing, closeAsksOffer: true) { row in
-            SupplementSheet(row: row, units: supplements.units) { edit in
-                saved(await store.apply(.form(edit)))
-            }
-            .partSheetDetents([.medium, .large])
-        }
-        .sheet(isPresented: $adding, closeAsksOffer: true) {
-            AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? []) { edit in saved(await store.apply(.form(edit))) }
+            Button { show(.sheet(.addSupplement)) } label: { Label("Add another supplement", systemImage: "plus.circle.fill") }
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
 
