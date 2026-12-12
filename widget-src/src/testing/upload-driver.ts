@@ -35,6 +35,7 @@ export function drive(upload: HealthUploadAPI, files: File[]): Driven {
     },
     open: async () => upload,
     prepare: async () => upload,
+    pdfReader: () => {},
     reads: new Map(),
     unitSystem: 'si',
     save: () => {},

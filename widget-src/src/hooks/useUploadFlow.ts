@@ -16,8 +16,8 @@ import { Sentry } from '../lib/sentry';
 import { recordFailure } from '../lib/error-diagnostics';
 import { reportUploadLoadFailure } from '../lib/upload-loader';
 import { isDocx, isZip } from '../lib/file-kinds';
-import { holdsPdf, runEffect, type UploadPort } from '../lib/upload-effects';
-import { emptyHeld, hasResults, heldNotices, MAX_FILES, NO_FILES_TEXT, phaseOf, pickedFiles, pickNotices, progressOf, readErrorOf, readOutcome, refusedForKey, type Held, type HeldFile } from '../lib/upload-read';
+import { runEffect, type UploadPort } from '../lib/upload-effects';
+import { emptyHeld, hasResults, heldNotices, MAX_FILES, NO_FILES_TEXT, phaseOf, pickedFiles, pickNotices, progressOf, readErrorOf, readOutcome, refusedForKey, type Held } from '../lib/upload-read';
 import { sharedSave } from '../lib/upload-shared-save';
 import { getShownErase } from '../lib/roadmap-data';
 import { SAVE_FAILED, type UploadEngine } from '../storage/upload-save-store';
@@ -36,7 +36,10 @@ export type { UploadPhase } from '../lib/upload-read';
 export { MAX_FILES };
 
 /** One run's preparation (`begin` below): `open` lets a ZIP be listed, `ready` lets a file be read. */
-type Prepared = { run: number; open: Promise<HealthUploadAPI | null>; ready: Promise<HealthUploadAPI | null> };
+type Prepared = { run: number; open: Promise<HealthUploadAPI | null>; ready: Promise<HealthUploadAPI | null>; pdf: () => Promise<void>; listed: () => void };
+
+/** Every ZIP of the run is listed or failed, or the run is over: what `ready` waits for. */
+const listingEnded = (s: UploadState, run: number) => s.run !== run || s.phase !== 'open' || !s.files.some((f) => f.status.s === 'unlisted' || f.status.s === 'listing');
 
 const NO_READ = { results: [] as FileResult[], notices: [] as FileNotice[] };
 
@@ -130,6 +133,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
       const after = step.state;
       // A run's reading ended, or a pick of only files too large started none: counted once (US-12 AC10).
       if ((after.phase === 'open' || after.phase === 'failed') && inFlight(after) === 0 && (before.phase === 'choosing' || inFlight(before) > 0)) readEnded(after);
+      if (prepared.current && listingEnded(after, prepared.current.run)) prepared.current.listed();
       for (const effect of step.effects) runEffect(port.current!, effect);
     };
     /** Counts the run; a run no file could open is reported, as before (US-12 AC3). */
@@ -154,28 +158,27 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
       reportUploadLoadFailure(err);
       refuse(run, 'server');
     };
-    /** Before a run reads anything (US-12 AC5, AC33): the daily quota, the page's draft flush, and the readers the
-     *  pick needs, fetched beside the quota check and the flush rather than after them. `open`: the quota, the flush,
-     *  and JSZip for a pick with a ZIP or a .docx; a ZIP's members are listed once it is open. `ready`: those, and the
-     *  PDF reader for a PDF or a ZIP whose listing holds one (a .docx a browser calls a ZIP is not one), before any
-     *  file is read or sent, so a reader that will not load refuses the run as a failed start does. */
+    /** Before a run reads anything (US-12 AC5, AC33, AC36): the daily quota, the page's draft flush, and the readers
+     *  the pick needs, one load of each per run. A reader starts beside the quota check rather than after it: JSZip for
+     *  a ZIP or a .docx, the PDF reader for a PDF; a ZIP holding a PDF starts it once it is listed (`list`, after
+     *  `open`, in the state's listing slots). `open`: the quota, the flush and JSZip; a ZIP may be listed. `ready`:
+     *  that, every ZIP of the pick listed, and the PDF reader if any of them asked for it; a file may be read. So no
+     *  file is read or sent before every reader the pick needs is in hand, and one that will not load refuses the run
+     *  as a failed start does. */
     const begin = (run: number): Prepared => {
       const current = () => live.current.run === run && live.current.phase === 'open';
       const bundle = uploadBundle();
-      const picked = [...held.current.files.values()].filter((h): h is HeldFile & { file: File } => !!h.file);
-      const zipReader = picked.some((h) => isZip(h.file) || isDocx(h.file)) ? bundle.loadZipReader() : undefined;
-      let pdf: Promise<void> | undefined;
-      const pdfReader = () => (pdf ??= bundle.loadPdfReader());
-      // Async, so a reader that throws fails the run's start rather than the effect that asked.
-      const pdfs = (async () => Promise.all(picked.map((h) => {
-        if (!isZip(h.file) || isDocx(h.file)) return bundle.isPdf(h.file) ? pdfReader() : undefined;
-        // Listed on the device now; a ZIP that will not open fails in its own `list`.
-        h.listing = bundle.getZipEntries(h.file);
-        return h.listing.then((entries) => (holdsPdf(bundle, entries) ? pdfReader() : undefined), () => undefined);
-      })))();
+      const picked = [...held.current.files.values()].flatMap((h) => (h.file ? [h.file] : []));
+      let pdfLoad: Promise<void> | undefined;
+      const pdf = () => (pdfLoad ??= bundle.loadPdfReader());
+      let listed!: () => void;
+      const allListed = new Promise<void>((resolve) => { listed = resolve; });
+      // Started now (an async body runs at once), so a reader that throws fails the run's start, not an effect.
+      const zipReader = (async () => { if (picked.some((f) => isZip(f) || isDocx(f))) await bundle.loadZipReader(); })();
+      const pickedPdf = (async () => { if (picked.some((f) => bundle.isPdf(f))) await pdf(); })();
       // Awaited only once the run may read: a refused run's failed load reports nothing.
-      zipReader?.catch(() => {});
-      pdfs.catch(() => {});
+      zipReader.catch(() => {});
+      pickedPdf.catch(() => {});
       const failed = (err: unknown) => { startFailed(run, err); return null; };
       const open = (async () => {
         const quota = await checkLabImportQuota();
@@ -194,10 +197,13 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
       })().catch(failed);
       const ready = open.then(async (opened) => {
         if (!opened) return null;
-        await pdfs;
+        await Promise.all([allListed, pickedPdf]); // a picked PDF's reader that will not load refuses at once
+        await pdfLoad; // started by a listed ZIP that holds a PDF
         return current() ? opened : null;
       }).catch(failed);
-      return { run, open, ready };
+      const prep: Prepared = { run, open, ready, pdf, listed };
+      if (listingEnded(live.current, run)) listed();
+      return prep;
     };
     const prepare = (run: number) => {
       if (prepared.current?.run !== run) prepared.current = begin(run);
@@ -209,6 +215,8 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
       send,
       open: (run) => prepare(run).open,
       prepare: (run) => prepare(run).ready,
+      // A listed ZIP holds a PDF: the run's one PDF reader load starts; `ready` waits for it.
+      pdfReader: (run) => { prepare(run).pdf().catch(() => {}); },
       reads: new Map(),
       get unitSystem() { return props.current.unitSystem; },
       save: (run, attempt) => {

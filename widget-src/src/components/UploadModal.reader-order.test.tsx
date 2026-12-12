@@ -13,6 +13,7 @@ import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { trackProductEvent } from '../lib/server-api';
 import { Sentry } from '../lib/sentry';
 import { REFUSED_TEXT } from '@roadmap/health-core/upload-text';
+import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import type { HealthUploadAPI } from '../upload-entry';
 import { uploadStub } from '../testing/upload-stub';
 
@@ -95,25 +96,26 @@ describe('the readers load beside the quota check, never after it (US-12 AC36)',
     expect(order.filter((step) => step !== 'pdf reader')).toEqual(['quota', 'send']);
   });
 
-  it('a ZIP that holds a PDF: JSZip, the listing and the PDF reader all come before the quota answer; nothing is sent until it', async () => {
+  it('a ZIP that holds a PDF: JSZip before the quota answer; the ZIP is listed only after it, then the PDF reader, then the send', async () => {
     pick('labs.pdf.zip');
-    await waitFor(() => expect(loadPdfReader).toHaveBeenCalledOnce());
+    await waitFor(() => expect(loadZipReader).toHaveBeenCalledOnce());
     await settle();
-    expect(order).toEqual(['zip reader', 'pdf reader']);
-    expect(getZipEntries).toHaveBeenCalledOnce();
-    expect(labImport).not.toHaveBeenCalled();
+    expect(order).toEqual(['zip reader']);
+    expect(getZipEntries).not.toHaveBeenCalled(); // a run the quota may refuse reads no ZIP into memory
     answerQuota();
     await waitFor(() => expect(labImport).toHaveBeenCalledOnce());
-    expect(getZipEntries).toHaveBeenCalledOnce(); // listed once, while the run was prepared
+    expect(order.slice(0, 3)).toEqual(['zip reader', 'quota', 'pdf reader']);
+    expect(getZipEntries).toHaveBeenCalledOnce();
   });
 
   it('a refused quota: a reader already fetched reads and sends nothing, and a reader that failed reports nothing', async () => {
     vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: false, reason: 'quota' } as Awaited<ReturnType<typeof checkLabImportQuota>>);
     loadPdfReader.mockRejectedValue(new Error('Failed to fetch dynamically imported module'));
-    pick('labs.pdf');
+    pick('labs.pdf', 'a.jpg.zip');
     await waitFor(() => expect(document.body.textContent).toContain(REFUSED_TEXT.dailyLimit));
     await settle();
     expect(extractFromPdf).not.toHaveBeenCalled();
+    expect(getZipEntries).not.toHaveBeenCalled(); // no ZIP read into memory for a refused run
     expect(labImport).not.toHaveBeenCalled();
     expect(Sentry.captureException).not.toHaveBeenCalled();
     expect(failed()).toEqual([]);
@@ -131,6 +133,57 @@ describe('a JSZip that will not load refuses the run as the PDF reader does (US-
     expect(labImport).not.toHaveBeenCalled();
     expect(Sentry.captureException).toHaveBeenCalledOnce();
     expect(vi.mocked(Sentry.captureException).mock.calls[0][1]).toEqual({ tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
+    expect(failed()).toHaveLength(1);
+  });
+});
+
+describe('ZIPs are listed in the state\'s listing slots, after the quota check (US-12 AC36)', () => {
+  it('five ZIPs: never more than listsInFlight listings at once, and every member sent', async () => {
+    let open = 0, most = 0;
+    getZipEntries.mockImplementation(async (zip: File) => {
+      most = Math.max(most, ++open);
+      await settle();
+      open--;
+      return members(zip).map((name) => ({ name, bytes: name.length, entry: { async: async () => new Blob([name]) } }));
+    });
+    pick(...[1, 2, 3, 4, 5].map((n) => `p${n}.jpg.zip`));
+    await waitFor(() => expect(labImport).toHaveBeenCalledTimes(5), { timeout: 3000 });
+    expect(getZipEntries).toHaveBeenCalledTimes(5);
+    expect(most).toBe(UPLOAD_LIMITS.web.listsInFlight);
+  });
+});
+
+describe('one load of each reader per run (US-12 AC36)', () => {
+  it('JSZip that fails at once: one load, one refusal, no ZIP listed', async () => {
+    loadZipReader.mockRejectedValue(new Error('Failed to fetch dynamically imported module'));
+    pick('a.jpg+labs.pdf.zip', 'b.jpg.zip');
+    await waitFor(() => expect(document.body.textContent).toContain(REFUSED_TEXT.server));
+    await settle();
+    expect(loadZipReader).toHaveBeenCalledOnce();
+    expect(getZipEntries).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain('.zip/'); // no member named
+    expect(Sentry.captureException).toHaveBeenCalledOnce();
+    expect(failed()).toHaveLength(1);
+  });
+
+  it('a PDF reader that fails while the quota check is out: one load, the run refused, no ZIP listed after it', async () => {
+    let answerQuota!: () => void;
+    vi.mocked(checkLabImportQuota).mockImplementation(() => new Promise((resolve) => { answerQuota = () => resolve({ allowed: true, remaining: 60 }); }));
+    loadPdfReader.mockRejectedValue(new Error('Failed to fetch dynamically imported module'));
+    getZipEntries.mockImplementation(async (zip: File) => {
+      await settle(); // the listing lands after the refusal
+      return members(zip).map((name) => ({ name, bytes: name.length, entry: { async: async () => new Blob([name]) } }));
+    });
+    pick('labs.pdf', 'm1.pdf+m2.jpg.zip');
+    await waitFor(() => expect(loadPdfReader).toHaveBeenCalledOnce());
+    answerQuota();
+    await waitFor(() => expect(document.body.textContent).toContain(REFUSED_TEXT.server));
+    await settle(); await settle();
+    expect(loadPdfReader).toHaveBeenCalledOnce();
+    expect(document.body.textContent).not.toContain('.zip/'); // no member named
+    expect(extractFromPdf).not.toHaveBeenCalled();
+    expect(labImport).not.toHaveBeenCalled();
+    expect(Sentry.captureException).toHaveBeenCalledOnce();
     expect(failed()).toHaveLength(1);
   });
 });
