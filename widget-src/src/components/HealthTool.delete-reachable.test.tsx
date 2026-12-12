@@ -3,14 +3,15 @@
  * US-11 AC (H114): "Delete all my data" stays in Settings whenever a record
  * exists, drawn as a plan or not: after a first read that failed before it
  * showed anything, for a record with values but no complete profile, and for
- * a visitor whose only stored data is a chat conversation. A
- * truly empty new visitor does not see it. Log off stays reachable from the
+ * a visitor whose only stored data is a chat conversation. With no record,
+ * it shows while the chat history's read runs or after it failed (AC16), and a
+ * truly empty new visitor, once that read answers, does not see it. Log off stays reachable from the
  * same page with a cloud connected.
  *
  * The whole widget over a real RoadmapStore on localStorage (testing/health-tool-harness).
  * Synthetic values only.
  */
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { recordOnDisk, seedGuest, settle, useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { openSettings } from '../testing/settings';
@@ -27,6 +28,12 @@ vi.mock('../lib/chat-api', async original => ({
   ...(await original<typeof import('../lib/chat-api')>()),
   listConversations: () => Promise.resolve(null), getChatGate: () => null,
 }));
+// The chat history's read, as Settings ask it: the real one unless a test holds or fails it.
+const chatRead = vi.hoisted(() => ({ override: null as null | (() => Promise<ChatHistoryStore | null>) }));
+vi.mock('../lib/chat-history-access', async original => {
+  const real = await original<typeof import('../lib/chat-history-access')>();
+  return { ...real, getChatHistory: () => chatRead.override?.() ?? real.getChatHistory() };
+});
 vi.mock('./ChatEmbed', () => ({ ChatEmbed: () => null }));
 vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
@@ -52,6 +59,7 @@ import { Sentry } from '../lib/sentry';
 import { StorageBar, SyncControl } from '../../standalone/sync-control';
 
 useHealthToolLifecycle();
+afterEach(() => { chatRead.override = null; });
 
 const deleteButton = (root: HTMLElement) => within(root.querySelector<HTMLElement>('.mh-settings')!).queryByRole('button', { name: 'Delete all my data' });
 const loaded = (root: HTMLElement) => waitFor(() => expect(root.querySelector('.mh-header')).not.toBeNull());
@@ -90,16 +98,22 @@ it('US-11 (H114): a visitor whose only stored data is one conversation sees Dele
   await loaded(view.container);
   await settle(20);
   openSettings(view.container);
-  const button = await waitFor(() => { const b = deleteButton(view.container); expect(b).not.toBeNull(); return b!; });
+  await settle(20); // the chat history's read has answered
+  const button = deleteButton(view.container);
+  expect(button).not.toBeNull();
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   vi.spyOn(window, 'alert').mockImplementation(() => {});
-  fireEvent.click(button);
+  fireEvent.click(button!);
   await waitFor(async () => expect((await ChatHistoryStore.create(new LocalStorageAdapter())).listConversations()).toEqual([]));
   await waitFor(() => expect(view.container.querySelector('.mh-settings')).toBeNull()); // the erase closes Settings
+  // Each open reads again (AC16): held pending, this open's read offers Delete; answered none, it goes.
+  let answer: (chat: ChatHistoryStore | null) => void = () => {};
+  chatRead.override = () => new Promise(resolve => { answer = resolve; });
   openSettings(view.container);
-  expect(deleteButton(view.container)).toBeNull(); // none from before the erase, not even until the read answers
   await settle(20);
-  expect(deleteButton(view.container)).toBeNull();
+  expect(deleteButton(view.container)).not.toBeNull();
+  answer(await ChatHistoryStore.create(new LocalStorageAdapter()));
+  await waitFor(() => expect(deleteButton(view.container)).toBeNull());
 });
 
 it('US-11 (H114): a truly empty new visitor does not see Delete all my data', async () => {
@@ -111,6 +125,35 @@ it('US-11 (H114): a truly empty new visitor does not see Delete all my data', as
   await settle(20); // the chat history's read has answered
   expect(view.container.querySelector('.mh-settings')).not.toBeNull();
   expect(deleteButton(view.container)).toBeNull();
+});
+
+it('US-11 AC16: with no record, Delete shows while the chat history is still being read, and pressing it ends with the usual words', async () => {
+  chatRead.override = () => new Promise<null>(() => {}); // the read never answers
+  await initRoadmapStore(new LocalStorageAdapter());
+  const view = render(<HealthTool/>);
+  await loaded(view.container);
+  await settle(20);
+  openSettings(view.container);
+  await settle(20);
+  const button = deleteButton(view.container);
+  expect(button).not.toBeNull();
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  fireEvent.click(button!);
+  await waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringMatching(/^Your health record and chat history are deleted\./)));
+  expect(vi.mocked(Sentry.captureException)).not.toHaveBeenCalled();
+  expect((await recordOnDisk()).measurements).toEqual([]);
+});
+
+it('US-11 AC16: with no record, Delete shows when the chat history could not be read', async () => {
+  chatRead.override = () => Promise.resolve(null); // a history layer whose read failed
+  await initRoadmapStore(new LocalStorageAdapter());
+  const view = render(<HealthTool/>);
+  await loaded(view.container);
+  await settle(20);
+  openSettings(view.container);
+  await settle(20); // the failed read has answered
+  expect(deleteButton(view.container)).not.toBeNull();
 });
 
 it('US-09 (H114 pin): with a cloud connected, Log off is reachable from the same Settings that hold Delete', async () => {

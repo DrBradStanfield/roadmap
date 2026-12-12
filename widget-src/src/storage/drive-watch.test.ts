@@ -111,6 +111,24 @@ describe('US-34 AC1 — GoogleDriveAdapter.watch', () => {
     stop.abort();
   });
 
+  it('US-34 AC1a: a good page resets the delay and abort ends the next wait', async () => {
+    answer = url => {
+      if (url === START) return { startPageToken: 't' };
+      return changesCalls().length === 2 ? { changes: [] } : null;
+    };
+    const stop = new AbortController();
+    adapter().watch('health-roadmap.json', vi.fn(), stop.signal);
+    await settle(6_000); // failure, recovery at 3 s, another failure at 6 s
+    expect(changesCalls()).toHaveLength(3);
+    await settle(2_999);
+    expect(changesCalls()).toHaveLength(3);
+    await settle(1);
+    expect(changesCalls()).toHaveLength(4);
+    stop.abort();
+    await settle(60_000);
+    expect(changesCalls()).toHaveLength(4);
+  });
+
   it('backs off, doubling, and starts from a fresh page token after a failure', async () => {
     answer = () => null;
     const stop = new AbortController();

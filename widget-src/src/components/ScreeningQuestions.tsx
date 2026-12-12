@@ -6,7 +6,7 @@ import { Fragment } from 'react';
 import { CommitTickButton } from './CommitTickButton';
 import { errorAria, interceptHistory, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
 import type { Placement } from './MyHealth';
-import { blockBadNumericKeys, blockNonIntegerKeys } from '../lib/blood-test-cell';
+import { refuseTypedNumber, blockBadNumericKeys, blockNonIntegerKeys } from '../lib/blood-test-cell';
 import { formatShortDate } from '../lib/constants';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
 import { formatGradedOrLimit } from '@roadmap/health-core/lab-limits';
@@ -61,7 +61,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
           onKeyDown={blockNonIntegerKeys}
           onWheel={blurOnWheel}
           value={field.value}
-          onChange={(e) => { if (readable(field.key, e)) onScreeningChange(field.key, e.target.value); }}
+          onChange={(e) => { if (!refuseTypedNumber(e, field.value) && readable(field.key, e)) onScreeningChange(field.key, e.target.value); }}
           placeholder=""
           min={field.min}
           max={field.max}
@@ -76,6 +76,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   /** The PSA row: its value with an inline date picker, drawn by hand. */
   const psaField = () => {
     const today = localDay(new Date());
+    const value = rawInputs.psa ?? (inputs.psa !== undefined ? String(inputs.psa) : '');
     const psaDay = psaDate ?? today;
     const psaDayError = !psaDay || psaDay > today ? 'Choose a day up to today.' : null;
     // One PSA per day: a value typed for a day that holds one corrects it, so say so,
@@ -101,8 +102,9 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
             id="psa-input"
             {...errorAria('psa-error', [unreadable.psa, errors.psa])}
             onWheel={blurOnWheel}
-            value={rawInputs.psa ?? (inputs.psa !== undefined ? String(inputs.psa) : '')}
+            value={value}
             onChange={(e) => {
+              if (refuseTypedNumber(e, value)) return;
               const val = e.target.value;
               typeIn('psa', val);
               setRawInputs(prev => ({ ...prev, psa: val }));

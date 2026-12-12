@@ -11,6 +11,9 @@
  */
 import { execSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { resolveConfig } from 'vite';
+import vitest from '../vitest.config';
 import { describe, expect, it } from 'vitest';
 import shopifyProd from './vite.config.shopify-prod';
 import siteChat from './vite.config.site-chat';
@@ -87,6 +90,18 @@ describe('every vite bundle defines __SENTRY_RELEASE__ (US-49 AC4)', () => {
   for (const [name, config] of ALL) {
     it(`${name} sets the release health-tool-widget@<git hash>`, () => {
       expect(config.define?.__SENTRY_RELEASE__).toBe(JSON.stringify(`health-tool-widget@${gitHash}`));
+    });
+  }
+});
+
+describe('US-64 AC24: Vite and Vitest follow the health-core package exports', () => {
+  for (const [name, config] of Object.entries({ ...SHOPIFY_SURFACE_BUNDLES, ...NON_SURFACE_BUNDLES, vitest })) {
+    it(name, async () => {
+      const resolved = await resolveConfig({ configFile: false, resolve: config.resolve }, 'build');
+      const lookup = resolved.createResolver();
+      const from = resolve(__dirname, 'src/site-chat.tsx');
+      expect(await lookup('@roadmap/health-core/units', from)).toBe(resolve(__dirname, '../packages/health-core/src/units.ts'));
+      expect(await lookup('@roadmap/health-core/units.ts', from)).toBeUndefined();
     });
   }
 });

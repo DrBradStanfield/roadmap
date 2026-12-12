@@ -11,6 +11,7 @@ import type { HealthInputs } from '@roadmap/health-core/types';
 
 vi.mock('../lib/roadmap-data', () => ({
   getBackendKind: () => 'cloud',
+  getEraseIdentity: () => '[0,null]',
   getShownErase: () => 'e1',
   saveChangedMeasurements: async () => ({ ok: true }),
   loadLatestMeasurementsSync: () => null,
@@ -19,13 +20,15 @@ vi.mock('../lib/roadmap-data', () => ({
 }));
 
 import { useProfileSave } from './useProfileSave';
-import { MIRROR_KEY } from '../lib/storage';
+import { saveGuestMirror } from '../testing/guest-mirror';
+import { loadGuestInputs, MIRROR_KEY } from '../lib/storage';
 
 afterEach(() => { localStorage.clear(); });
 
 describe('US-34 AC11: a malformed stored mirror', () => {
-  it('a profile save still settles (onSettled runs) and returns true', async () => {
-    localStorage.setItem(MIRROR_KEY, JSON.stringify({ inputs: { sex: 'male' }, medications: [], screenings: [null] }));
+  it.each(['[0,null]', '[1,null]'])('US-34 AC10: a save under %s settles and publishes only for the current erase', async erase => {
+    saveGuestMirror({ heightCm: 175 }, [], [], []);
+    if (erase === '[0,null]') localStorage.setItem(MIRROR_KEY, JSON.stringify({ inputs: { sex: 'male' }, medications: [], screenings: [null] }));
     const settled = vi.fn();
     const view = renderHook(() => {
       const [inputs, setInputs] = useState<Partial<HealthInputs>>({});
@@ -37,8 +40,9 @@ describe('US-34 AC11: a malformed stored mirror', () => {
     });
     act(() => view.result.current.setInputs({ heightCm: 180 }));
     let saved: unknown;
-    await act(async () => { saved = await view.result.current.save.flushProfile('e1'); });
+    await act(async () => { saved = await view.result.current.save.flushProfile(erase); });
     expect(saved).toBe(true);
     expect(settled).toHaveBeenCalled();
+    expect(loadGuestInputs()?.heightCm).toBe(erase === '[0,null]' ? 180 : 175);
   });
 });

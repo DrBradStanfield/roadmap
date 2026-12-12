@@ -11,6 +11,7 @@ import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 
 const record = vi.hoisted(() => ({ rows: [] as unknown[] }));
 vi.mock('./roadmap-data', () => ({
+  getEraseIdentity: () => '[0,null]',
   loadLabValues: async () => [],
   loadAllHistory: async () => record.rows,
   loadAllHistorySync: () => record.rows,
@@ -18,7 +19,8 @@ vi.mock('./roadmap-data', () => ({
 }));
 
 import { mirrorRecord } from '../hooks/useRecordReads';
-import { loadGuestInputs, MIRROR_KEY } from './storage';
+import { noteClearedFor } from './cleared-erase';
+import { noteDevicePage, loadGuestInputs, MIRROR_KEY } from './storage';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 const row = (id: string, value: number, day: string, comparator?: '<'): ApiMeasurement =>
@@ -44,7 +46,10 @@ async function chat(answer: string, rows: ApiMeasurement[], oldAnswers: Record<s
   };
 }
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW); });
+beforeEach(() => {
+  noteDevicePage();
+  noteClearedFor('local', '[0,null]');
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW); });
 afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
 
 describe('the mirror carries the flag (US-06 AC21 item 6)', () => {

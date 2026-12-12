@@ -4,11 +4,15 @@
 //
 // Every fact an event needs (whether a pointer is down, what the typed text
 // would save) is measured as the event is sent, never when it is scheduled.
+import { ERASE_IN_PROGRESS } from '@roadmap/health-core/erase';
+import { CHANGE_NOT_SAVED } from './erase-copy';
 import type { CorrectStatus } from '../storage/roadmap-store';
 import type { CellUnit } from './blood-test-cell';
 
 /** What a refused correction says, wherever one is made. */
 export const SAVE_ERRORS: Record<Exclude<Extract<CorrectStatus, string>, 'ok'>, string> = {
+  erasing: ERASE_IN_PROGRESS,
+  erased: CHANGE_NOT_SAVED,
   changed: 'This value changed on another device, so your edit was not saved.',
   invalid: 'That value is outside the range this record takes.',
   error: 'Could not save. Check your connection and try again.',

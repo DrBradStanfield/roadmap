@@ -30,6 +30,7 @@ const LETTER = JSON.stringify({ classification: 'clinic_letter', reportDate: nul
 const LETTER_CHOICE = JSON.stringify({ kind: 'document', sourceFileName: 'Letter.pdf', title: 'Synthetic letter', documentDate: null, mimeType: 'application/pdf', contentHash: 'sha256-letter' });
 /** One call of every envelope door, on the sample record where it takes one. */
 const CALLS: Record<string, unknown[]> = {
+  phoneEdit: [SAMPLE, '{"kind":"units","unitSystem":"si"}', 0, 'si', 'nmol/L', NOW, 'phone', '{}'],
   applyEditJson: [SAMPLE, JSON.stringify({ kind: 'units', unitSystem: 'conventional' }), NOW, 'phone', '{}'],
   chatContextJson: [SAMPLE, NOW, 'phone'],
   chatEditsJson: [SAMPLE, '[]', NOW, 'phone', '2026-10-21', '{}'],

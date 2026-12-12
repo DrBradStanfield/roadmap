@@ -165,3 +165,71 @@ describe('US-09 AC2c: a page that may not write this device\'s chat file does no
     expect(stored.conversations.map((c) => c.id).sort()).toEqual(['later', 'mine', 'other']);
   });
 });
+
+describe('US-11 AC2, AC13: the device chat erase reads the stored history before deciding there is nothing to delete', () => {
+  const name = 'chat-history.json';
+
+  it('with no chat history stored, it writes no chat file', async () => {
+    const sync = new DeviceStore();
+    const page = await ChatSession.open(host(sync, { fence: 'g2' }));
+    await page.eraseAll();
+    expect(sync.writeSync).not.toHaveBeenCalled();
+    expect(sync.files.has(name)).toBe(false);
+  });
+
+  it('on a tab that read an empty history, it tombstones a conversation another tab saved since', async () => {
+    const sync = new DeviceStore();
+    const device = host(sync, { fence: 'g2' });
+    const page = await ChatSession.open(device);
+    await otherPageSaves(sync, 'other');
+    await page.eraseAll();
+    expect(sync.readSync(name).body).toMatchObject({
+      conversations: [{ id: 'other', deleted: true, title: '', messages: [] }],
+    });
+    expect(ids(await ChatSession.open(device))).toEqual([]);
+  });
+
+  it('after a write conflict, its retry tombstones a conversation saved between the read and the write', async () => {
+    const sync = new DeviceStore();
+    const device = host(sync, { fence: 'g2' });
+    const page = await ChatSession.open(device);
+    await otherPageSaves(sync, 'other');
+    sync.writeSync.mockClear();
+    sync.writeSync.mockImplementationOnce(() => {
+      const f = sync.files.get(name)!;
+      const body = f.body as { conversations: { id: string }[] };
+      body.conversations.push({ ...body.conversations[0], id: 'late' });
+      sync.files.set(name, { body, version: f.version + 1 });
+      throw new ConflictError('moved');
+    });
+    await page.eraseAll();
+    expect(sync.writeSync).toHaveBeenCalledTimes(2);
+    const stored = sync.readSync(name).body as { conversations: { id: string; deleted?: boolean }[] };
+    expect(stored.conversations.map((c) => [c.id, c.deleted]).sort()).toEqual([['late', true], ['other', true]]);
+    expect(ids(await ChatSession.open(device))).toEqual([]);
+  });
+
+  it('rejects when its device write is refused', async () => {
+    const sync = new DeviceStore();
+    const page = await ChatSession.open(host(sync, { fence: 'g2' }));
+    await otherPageSaves(sync, 'other');
+    sync.writeSync.mockImplementationOnce(() => { throw new Error('full'); });
+    await expect(page.eraseAll()).rejects.toThrow('full');
+  });
+
+  it('leaves the file absent when another erase moves the fence during its write (AC3b)', async () => {
+    const sync = new DeviceStore();
+    const state = { fence: 'g2' };
+    const page = await ChatSession.open(host(sync, state));
+    await otherPageSaves(sync, 'other');
+    sync.writeSync.mockImplementationOnce(() => {
+      sync.files.clear();
+      state.fence = 'g3';
+      throw new ConflictError('moved');
+    });
+    await page.eraseAll();
+    expect(sync.files.has(name)).toBe(false);
+    await exchange(page, 'fresh');
+    expect(ids(await ChatSession.open(host(sync, state)))).toEqual(['fresh']);
+  });
+});
