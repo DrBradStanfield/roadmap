@@ -75,12 +75,13 @@ const advisory = async (where, name, log, run) => {
   try { log(`${where}: ADVISORY ${name} verified ${JSON.stringify(await run())}`); } catch (error) { log(`${where}: ADVISORY ${name} failed: ${error.message}`); }
 };
 
-// US-62 AC59. Report only the control and its size. Never read a field's value.
+// US-62 AC59. Report only the control and its size. Never read a field's value. The two dialogs sit on the body.
 const probeControlFonts = (page, where, log) => advisory(where, 'control fonts', log, async () => {
-  const small = await page.evaluate(() => [...document.querySelectorAll(':is(.health-tool, .chat-section) :is(input, select, textarea)')]
+  const roots = '.health-tool, .chat-section, .upload-modal, .hr-modal .hr-sync-form';
+  const small = await page.evaluate((roots) => [...document.querySelectorAll(`:is(${roots}) :is(input, select, textarea)`)]
     .filter(el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.offsetWidth && el.offsetHeight)
     .map(el => ({ tag: el.localName, classes: el.className, size: getComputedStyle(el).fontSize }))
-    .filter(el => parseFloat(el.size) < 16));
+    .filter(el => parseFloat(el.size) < 16), roots);
   assert(!small.length, `controls under 16px ${JSON.stringify(small)}`);
   return 'every visible control 16px or more';
 });

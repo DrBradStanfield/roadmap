@@ -147,9 +147,28 @@ describe('US-62 AC59: text controls stay at 16px on a phone, including on focus'
     }
   });
 
-  it('an email box with under 120px beside its button takes its own line', () => {
-    expect(blocks(/\.email-capture-row\s*$/).join('')).toMatch(/flex-wrap:\s*wrap/);
-    expect(blocks(/\.email-capture-row input\[type="email"\]\s*$/).join('')).toMatch(/flex:\s*1 1 120px/);
+  // The shared rule wins on specificity alone: moved before every other rule, each control still gets it.
+  const shared = (r: (typeof rules)[number]) => r.selectors.some(s => s.startsWith('.health-tool input:not('));
+  const sharedFirst = [...rules.filter(shared), ...rules.filter(r => !shared(r))];
+  it.each(cases)('order does not decide: %s / %s / %s %s', (root, parent, control, type) => {
+    const el = nest(root, parent, control);
+    if (type) el.setAttribute('type', type);
+    for (const states of [[], focusOn(el)]) {
+      const size = cascaded(el, 'font-size', { width: PHONE, states }, sharedFirst);
+      expect(size === 'var(--control-font-size)' ? controlSize : size).toBe('16px');
+    }
+  });
+
+  it('up to 400px the email box and its button each take a full line, whatever the button says', () => {
+    const row = nest('health-tool', 'email-capture', 'email-capture-row');
+    const input = row.appendChild(Object.assign(document.createElement('input'), { type: 'email' }));
+    for (const width of [320, 360, 375, 390, 400]) {
+      expect(cascaded(row, 'flex-direction', width, RULES)).toBe('column');
+      expect(cascaded(input, 'flex', width, RULES)).toBe('none');
+    }
+    expect(cascaded(row, 'flex-direction', 401, RULES)).toBeUndefined();
+    expect(cascaded(input, 'flex', 401, RULES)).toBe('1');
+    expect(cascaded(row, 'flex-wrap', 320, RULES)).toBeUndefined(); // no wrap that a shorter label could undo
   });
 
   it('the store\'s own controls outside the tool keep the theme\'s size', () => {

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
  * US-20 AC8: on a phone every value box in the vitals matrix is at least 16px, so
- * iOS Safari does not zoom the page when one is tapped. The blood pressure
- * pair is the case that broke: its 13px rule has two classes and beat the
- * one-class phone guard. jsdom ignores media queries and computes no cascade,
+ * iOS Safari does not zoom the page when one is tapped. The size comes from the
+ * tool's shared phone rule in theme-guards.css (0,2,1), which outranks the blood
+ * pressure pair's two-class 13px rule (0,2,0). jsdom ignores media queries and computes no cascade,
  * so this resolves `font-size` from styles.css itself (testing/css-cascade.ts): the rules whose media
  * apply at the given width and whose selector matches the rendered input,
  * ranked by !important, specificity, then source order. Synthetic values.

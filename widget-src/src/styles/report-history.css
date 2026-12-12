@@ -41,13 +41,12 @@
 .email-capture-row {
   display: flex;
   gap: 8px;
-  flex-wrap: wrap; /* under 120px the email box takes its own line, so 16px text fits */
+  align-items: stretch;
 }
 
 .email-capture-row input[type="email"] {
-  flex: 1 1 120px;
+  flex: 1;
   padding: 10px 14px;
-  font-size: 15px;
   border: 1px solid var(--color-gray-border);
   border-radius: 8px;
   outline: none;
