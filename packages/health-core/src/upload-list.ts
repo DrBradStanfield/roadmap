@@ -11,7 +11,7 @@ import { UNDATED_PREVIOUS } from './lab-extraction';
 import { cellLabel, isCellMetric, isLpaUnit, rangeMessage, recordLpaUnit, type CellUnit } from './cell-unit';
 import { printedNote, shownValue, typedTextError, type ShownValue } from './cell-input';
 import { DAY_NOT_HAPPENED } from './lab-series';
-import { validDay } from './record-edits';
+import { calendarDayOf, validDay } from './record-edits';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
 import { LPA_UNITS, type LpaUnit, type MetricType, type UnitSystem } from './units';
 import { hasUnitChoice } from './units-display';
@@ -155,7 +155,7 @@ function captionOf(status: ListStatus, error: string | null): string | null {
 function pickerOf(chosen: string | null, day: string | null, now: string, asks: string | null, limits: string, printed: string | null = null) {
   const shown = (picker: string | null, hint: string | null) => ({ picker, pickerLine: picker ? longDate(picker) ?? picker : DAY_CONTROL_TEXT.noDay, hint });
   if (day) return shown(day, null);
-  const calendar = validDay(chosen ?? printed, { now, latestDay: '9999-12-31' });
+  const calendar = calendarDayOf(chosen ?? printed);
   const ahead = !!calendar && !validDay(calendar, { now });
   if (chosen === null) return ahead ? shown(calendar, DAY_NOT_HAPPENED) : shown(null, asks);
   return shown(calendar, ahead ? DAY_NOT_HAPPENED : limits);

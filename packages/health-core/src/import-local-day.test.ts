@@ -1,9 +1,7 @@
 /**
- * Issue #934, US-31 AC6: an import with no `latestDay` dates "today" by the
- * writer's LOCAL day, as record-edits does. Before, `prepareImport` and the
- * import_documents tool defaulted to the UTC day, so on a local surface an
- * Auckland-morning lab dated today was refused as a future day. The hosted
- * server passes `latestDayOnEarth(now)` and is unaffected.
+ * Issue #934, US-31 AC6, US-03 AC18: an import takes a lab dated the writer's
+ * local today, ahead of the UTC day, and refuses a day no one on Earth has
+ * reached, as every write does.
  *
  * The zone is pinned in this file only (the forks pool picks it up), as
  * record-edits-local-day.test.ts explains.
@@ -33,17 +31,17 @@ const prepare = (file: ExtractedFile) =>
   prepareImport(createEmptyFile({ deviceId: 'local_day', now: NOW }), { route: 'dropbox', files: [file], remaining: [] },
     { now: NOW, maxCorrectionAgeDays: 90, payloadId: 'p1' });
 
-describe('#934: with no latestDay, an import dates today by the local day', () => {
+describe('#934: an import takes the local today and no later day than Earth has reached', () => {
   it('takes a lab dated local today', () => {
     expect(prepare(labOn(LOCAL_TODAY)).payload.candidates).toHaveLength(1);
   });
 
-  it('control: still refuses local tomorrow', () => {
+  it('control: refuses local tomorrow, which no one has reached yet', () => {
     expect(prepare(labOn('2026-09-03')).payload.candidates).toHaveLength(0);
   });
 });
 
-describe('#934: the import_documents tool, called with no latestDay, does the same', () => {
+describe('#934: the import_documents tool does the same', () => {
   it('offers a lab dated local today', async () => {
     const cloud = new MemoryCloud();
     cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(createEmptyFile({ deviceId: 'local_day', now: NOW })), version: 1 });

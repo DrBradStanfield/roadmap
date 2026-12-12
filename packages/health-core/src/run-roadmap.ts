@@ -94,7 +94,7 @@ function outOfRange(field: string, si: number): string | null {
 /** A stated date as a real calendar day no later than today anywhere on Earth (record-edits' rule), or null. */
 function statedDay(date: unknown, now: Date): string | null {
   if (typeof date !== 'string' || !ISO_DATE.test(date)) return null;
-  const day = resolveRecordedAt(date, { now: now.toISOString(), latestDay: latestDayOnEarth(now) });
+  const day = resolveRecordedAt(date, { now: now.toISOString() });
   return typeof day === 'string' ? day : null;
 }
 /** The newest saved day for a metric's dated series ('' when none), ignoring days not yet reached

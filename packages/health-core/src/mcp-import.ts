@@ -6,6 +6,7 @@
  * `mcp-import-extract.ts` and `file_results` rows in `mcp-import-file-results.ts`.
  */
 import { DAY_NOT_HAPPENED } from './lab-series';
+import { canWriteDay } from './measurement-history';
 import { dayOf } from './merge';
 import {
   FOLDER_IMPORT_EXTENSIONS,
@@ -214,7 +215,6 @@ export function importDocumentsCommit(
   now: string,
   /** The pinned label of the assistant committing — the proposing one too, since the receipt is bound to the connection (US-36 AC5). */
   client?: string,
-  latestDay?: string,
 ): ToolOutcome {
   const byId = new Map(payload.candidates.map((c) => [c.id, c]));
   for (const id of [...commit.accept, ...commit.replace]) {
@@ -258,6 +258,10 @@ export function importDocumentsCommit(
       }
     }
     const correctsId = replace.has(id) ? c.slot.existingRowId : undefined;
+    // The extract checked the day; a clock set back since can make it one no one has reached (US-03 AC18).
+    if (!correctsId && !canWriteDay(dayOf(c.recordedAt), now)) {
+      return { status: 'rejected', text: `${oneLine(id)} (${oneLine(c.metric)} on ${c.recordedAt}): ${DAY_NOT_HAPPENED} Nothing was written.` };
+    }
     rowFiles.push(c.sourceFileName);
     rows.push(c.kind === 'measurement'
       ? { kind: 'measurement', metricType: c.metric, value: c.value, recordedAt: c.recordedAt, source: 'lab_import', ...(correctsId ? { correctsId } : null), ...comparatorOf(c) }
@@ -289,8 +293,7 @@ export function importDocumentsCommit(
     };
   }
 
-  const applied = bulkAppendValues(file, rows, now, latestDay);
-  if (applied.futureRows.size) return { status: 'rejected', text: DAY_NOT_HAPPENED };
+  const applied = bulkAppendValues(file, rows, now);
   const pressure = applied.measurementRefusals.find((r) => r.message === PRESSURE_ORDER || r.message === PRESSURE_NEEDS_BOTH);
   if (pressure) {
     const day = dayOf(rows[pressure.index].recordedAt);

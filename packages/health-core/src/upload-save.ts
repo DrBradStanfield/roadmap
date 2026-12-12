@@ -188,6 +188,8 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       // The rows the list refused are named the same way, before the commit's own.
       const refused = [
         ...written.refused.map((r) => ({ label: labTestLabel(r.key), reason: labReason(r) })),
+        // A day no one has reached (the clock set back since the plan) in the review's own words (US-03 AC18).
+        ...[...written.futureRows].map((i) => { const r = rows[i]; return r.kind === 'lab' ? { label: labTestLabel(r.metricName), reason: 'futureDay' as const } : { label: METRIC_LABELS[r.metricType] ?? labTestLabel(r.metricType), reason: 'futureCoreDay' as const }; }),
         ...[...listRefused, ...written.measurementRefusals].map((r) => { const line = measurementRefusalText(r); return line !== null ? { line } : { label: METRIC_LABELS[r.metricType] ?? labTestLabel(r.metricType), reason: 'misread' as const }; }),
       ];
       // Codes for the commit's own refusals only: the list's were never sent (US-12 AC6).

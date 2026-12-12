@@ -14,7 +14,6 @@
  * Deep imports into health-core, never `@roadmap/health-core`: the Fly Docker
  * build has no workspace symlink, and the package name only breaks at deploy.
  */
-import { latestDayOnEarth } from '../../packages/health-core/src/merge';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
 import { recordSync } from '../../packages/health-core/src/roadmap-doc';
@@ -205,9 +204,6 @@ async function callHostedTool(
       beforeCall: (file) => beforeHostedCall(token, name, file, args, now, charge),
       // The first call of a two-phase write runs every guard, is charged, and saves nothing.
       dryRun: twoPhase !== null && !confirmed,
-      // This server runs in UTC and cannot know the user's timezone, so the
-      // future check is the widest day anyone has reached (US-31 AC6/AC11).
-      latestDay: latestDayOnEarth(now),
       savedNote: () => `Saved to the user’s ${provider}.`,
       // With no GitHub token configured the tool falls back to a prefilled URL
       // the user submits — which is all the stdio server can ever do.

@@ -4,9 +4,10 @@
 // with no writer's guards. A document's original, when given, is put in the store's adapter at the ref a save files it
 // under. Imported by tests only.
 import { buildDocumentRef } from '@roadmap/health-core/document-path';
+import { latestDayOnEarth } from '@roadmap/health-core/merge';
 import { documentRow, type DocumentFields } from '@roadmap/health-core/document-rows';
 import type { Comparator } from '@roadmap/health-core/lab-limits';
-import { bulkAppendValues } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues, type BulkRow } from '@roadmap/health-core/record-edits';
 import type { RecordHost } from '@roadmap/health-core/record-host';
 import type { RecordSession } from '@roadmap/health-core/record-session';
 import type { FileDocument, FileLabValue, FileMeasurement } from '@roadmap/health-core/roadmap-file';
@@ -23,27 +24,38 @@ export type SeedDocument = Omit<DocumentFields, 'contentMd' | 'metadata'> & { co
 /** The store's private session and host, which a fixture writes through. */
 const inside = (store: RoadmapStore) => store as unknown as { session: RecordSession; host: RecordHost };
 
-/** A latest day past any row's, so a fixture writes on any day, as a record that already held the rows (US-03 AC18). */
-const ANY_DAY = '9999-12-31';
-
 function write(store: RoadmapStore, change: Parameters<RecordSession['edit']>[0]): void {
   const { session } = inside(store);
   if (!session.edit(change, session.eraseIdentity)) throw new Error('seed refused: the store is erasing');
 }
 
+/**
+ * `rows` by the one bulk rule, on any day, as a record that already held them. The write takes no
+ * day no one has reached (US-03 AC18), so a row on such a day is written on a day of its own in
+ * 2000 and then given back the day it names; such a row is not checked against its real slot.
+ * The rows written, in order (a slot already taken writes none).
+ */
+function seedRows(store: RoadmapStore, rows: BulkRow[]): Array<FileLabValue | FileMeasurement> {
+  const now = new Date().toISOString();
+  const ahead = (r: BulkRow) => r.recordedAt.slice(0, 10) > latestDayOnEarth(now);
+  const stand = (i: number) => new Date(Date.UTC(2000, 0, 1 + i)).toISOString();
+  const result = bulkAppendValues(store.file, rows.map((r, i) => (ahead(r) ? { ...r, recordedAt: stand(i) } : r)), now);
+  const dayOf = new Map(rows.flatMap((r, i) => (ahead(r) ? [[stand(i), r.recordedAt] as const] : [])));
+  const back = <T extends { recordedAt: string }>(row: T): T => ({ ...row, recordedAt: dayOf.get(row.recordedAt) ?? row.recordedAt });
+  const ids = new Set(result.saved.map((r) => r.id));
+  const file = { ...result.file, measurements: result.file.measurements.map((r) => (ids.has(r.id) ? back(r) : r)), labValues: result.file.labValues.map((r) => (ids.has(r.id) ? back(r) : r)) };
+  write(store, () => file);
+  return result.saved.map(back);
+}
+
 /** The lab rows `values` give, on the record as it is: the rows written (a slot already taken writes none). */
 export function seedLabValues(store: RoadmapStore, values: SeedLab[]): FileLabValue[] {
-  const rows = values.map((v) => ({ kind: 'lab' as const, ...v, source: (v.source as MeasurementSource) ?? 'lab_import' }));
-  const result = bulkAppendValues(store.file, rows, new Date().toISOString(), ANY_DAY);
-  write(store, () => result.file);
-  return result.saved as FileLabValue[];
+  return seedRows(store, values.map((v) => ({ kind: 'lab' as const, ...v, source: (v.source as MeasurementSource) ?? 'lab_import' }))) as FileLabValue[];
 }
 
 /** Measurement rows on the record as it is, on any day (a record another device wrote): the rows written. */
 export function seedMeasurements(store: RoadmapStore, values: Array<{ metricType: string; value: number; recordedAt: string }>): FileMeasurement[] {
-  const result = bulkAppendValues(store.file, values.map((v) => ({ kind: 'measurement' as const, ...v, source: 'manual' as const })), new Date().toISOString(), ANY_DAY);
-  write(store, () => result.file);
-  return result.saved as FileMeasurement[];
+  return seedRows(store, values.map((v) => ({ kind: 'measurement' as const, ...v, source: 'manual' as const }))) as FileMeasurement[];
 }
 
 /** One document row each, with its original filed when `file` is given. */

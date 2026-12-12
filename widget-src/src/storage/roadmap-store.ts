@@ -225,6 +225,7 @@ export class RoadmapStore {
     const when = recordedAt ?? ensureIsoDatetime(localDay(now));
     const result = placeMeasurement(this.file, { metricType, value, recordedAt: when, now: now.toISOString() });
     if (!result.ok && result.reason === 'invalid-date') return { status: 'error' };
+    if (!result.ok && result.reason === 'future-date') return { status: 'future' };
     if (!result.ok) return { status: result.reason === 'slot-occupied' ? 'duplicate' : 'invalid' };
     this.session.edit(() => result.file, erase);
     return { status: 'inserted', row: valueView(result.row) };
@@ -316,7 +317,7 @@ export class RoadmapStore {
     if (result.saved.length) this.session.edit(() => result.file, erase);
     // A refused number is the caller's to SHOW, like a refused lab unit: no
     // retry can change it, so it is not an error (US-12 AC6, US-35 AC17).
-    return { saved: result.saved.map(valueView), skippedDuplicates: result.skippedDuplicates, errorCount: result.futureRows.size, refused: result.measurementRefusals, labRows: writtenLabRows(result) };
+    return { saved: result.saved.map(valueView), skippedDuplicates: result.skippedDuplicates, errorCount: 0, refused: result.measurementRefusals, futureRows: result.futureRows.size, labRows: writtenLabRows(result) };
   }
 
   /** One lab value a person adds, by health-core's one lab add (`addLabValue`, the iPhone's too):

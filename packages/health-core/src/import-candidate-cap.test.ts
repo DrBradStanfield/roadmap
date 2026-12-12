@@ -54,7 +54,7 @@ async function extract(files: ExtractedFile[], remaining: string[] = [], fileDat
     async open() { return { refusal: 'unused' }; },
     async discard() {},
   };
-  const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: surface, latestDay: TODAY });
+  const answer = await runToolOverSync(sync, 'import_documents', {}, NOW, { importer: surface });
   return answer.structured as Extract;
 }
 const sources = (r: Extract) => [...new Set(r.candidates.map((c) => c.sourceFileName))];
@@ -123,7 +123,7 @@ describe('US-35 AC7a — a report that would overflow the receipt waits for the 
     const ldl = { metric: 'ldl', valueSI: 2.8, displayValue: 2.8, displayUnit: 'mmol/L', displaySystem: 'si' as const, confidence: 'high' as const };
     const over = { ...report('x', 1), values: Array.from({ length: MAX_IMPORT_CANDIDATES + 1 }, () => ldl) };
     const { payload } = prepareImport(base(), { route: 'dropbox', files: [file('x.pdf', over)], remaining: [] },
-      { now: NOW, latestDay: TODAY, maxCorrectionAgeDays: 90, payloadId: 'p1' });
+      { now: NOW, maxCorrectionAgeDays: 90, payloadId: 'p1' });
     expect(payload.candidates).toHaveLength(MAX_IMPORT_CANDIDATES);
   });
 

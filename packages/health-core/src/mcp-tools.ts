@@ -12,7 +12,6 @@
  * Nothing here reads the clock, the filesystem or the network.
  */
 import { deadlineSignal } from './adapter';
-import { localDay } from './merge';
 import { appendLabValue, appendMeasurement, type EditContext, correctValue } from './record-edits';
 import { appendPressurePair } from './record-edits-pressure';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
@@ -201,12 +200,11 @@ async function runImport(
   const signal = deadlineSignal(deadline);
   const file = await sync.load(signal);
   options.onLoad?.(file);
-  const latestDay = options.latestDay ?? localDay(now);
 
   if (request.commit) {
     const opened = await surface.open(request.commit, file, now, deadline);
     if ('refusal' in opened) return { text: opened.refusal, isError: true, reason: 'import' };
-    const outcome = importDocumentsCommit(file, opened, request.commit, now, surface.client, latestDay);
+    const outcome = importDocumentsCommit(file, opened, request.commit, now, surface.client);
     // US-32 AC29a: the commit's own word (too-old for the 90-day rule), else import, as the import tools' other refusals are.
     if (outcome.status !== 'ok') return { text: outcome.text, isError: true, reason: ('reason' in outcome && outcome.reason) || 'import' };
     const saved = outcome.file ? await sync.save(outcome.file, signal) : null;
@@ -220,12 +218,12 @@ async function runImport(
 
   const refusal = options.beforeCall?.(file);
   if (refusal) return { ...refusal, isError: true };
-  const bundle = await imports.bundle(parsed.data, file, surface, { now, latestDay, deadline });
+  const bundle = await imports.bundle(parsed.data, file, surface, { now, deadline });
   if ('refusal' in bundle) return { text: bundle.refusal, isError: true, reason: 'import' };
-  const fits = fitReceipt(bundle, { now, latestDay });
+  const fits = fitReceipt(bundle, { now });
   // One name per ZIP, however many of its members wait or ran out of time.
   const remaining = [...new Set([...fits.deferred, ...bundle.remaining])];
-  const prepared = prepareImport(file, fits.bundle, { now, latestDay, maxCorrectionAgeDays: surface.maxCorrectionAgeDays, payloadId: crypto.randomUUID() });
+  const prepared = prepareImport(file, fits.bundle, { now, maxCorrectionAgeDays: surface.maxCorrectionAgeDays, payloadId: crypto.randomUUID() });
   const data: z.infer<typeof importDocumentsOutput> = {
     phase: 'extracted', route: bundle.route, files: prepared.files, candidates: prepared.payload.candidates,
     documents: prepared.payload.documents.map(({ sourceFileName, title, summary, type, date }) => ({ sourceFileName, title, ...(summary ? { summary } : null), type, date })),
@@ -392,12 +390,6 @@ export interface RunToolOptions {
    */
   fileFeedback?: FeedbackFiler;
   /**
-   * The latest calendar day this surface accepts as not-future. The hosted
-   * server, which runs in UTC and cannot know the user's timezone, passes
-   * `latestDayOnEarth(now)`; a local surface omits it and gets its own day.
-   */
-  latestDay?: string;
-  /**
    * Where a pending import waits between its two calls (US-35, US-36). The
    * hosted server's can also READ folder files (`extract`); the stdio
    * server's is held in process memory and cannot, so `file_results` runs
@@ -440,7 +432,7 @@ export async function runToolOverSync(
     // A malformed call is worded in one place: `callTool` parses and refuses.
     const outcome = filer && parsed?.ok
       ? await fileFeedback(parsed.data, now, filer)
-      : callTool(name, args, { file: undefined, now, latestDay: options.latestDay, dryRun: options.dryRun, canFile: Boolean(options.fileFeedback) });
+      : callTool(name, args, { file: undefined, now, dryRun: options.dryRun, canFile: Boolean(options.fileFeedback) });
     // A file to save with nothing opened would be a write dropped in silence.
     if (outcome.status === 'ok' && outcome.file) {
       throw new ToolContractError(`${name} produced a file without opening one`);
@@ -458,7 +450,7 @@ export async function runToolOverSync(
   const refusal = options.beforeCall?.(file);
   if (refusal) return { ...refusal, isError: true };
 
-  const outcome = callTool(name, args, { file, now, latestDay: options.latestDay });
+  const outcome = callTool(name, args, { file, now });
   if (outcome.status !== 'ok') return refusalAnswer(outcome);
   if (!outcome.file) return { text: outcome.text, isError: false, structured: outcome.data };
   // The rows the text names were never saved: the write that follows assigns its own ids.

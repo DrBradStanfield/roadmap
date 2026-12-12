@@ -19,9 +19,8 @@ import { METRIC_TO_FIELD } from './mappings';
 import type { HealthInputs, ScreeningInputs } from './types';
 import { comparatorOf, limitRepresentative, type Comparator } from './lab-limits';
 // latestDayOnEarth: a server runs in UTC, so a day the person has already reached can be its tomorrow (US-06 AC14).
-import { cmpStr, dayOf, latestDayOnEarth, stampInstant } from './merge';
+import { cmpStr, latestDayOnEarth, stampInstant } from './merge';
 import { PSA_THRESHOLDS, UNIT_DEFS } from './units';
-import type { RoadmapFile } from './roadmap-file';
 import { ISO_DATE } from './validation';
 
 export interface DatedMeasurement {
@@ -63,15 +62,12 @@ export function isClinicalDay(recordedAt: unknown): recordedAt is string {
 }
 
 /**
- * US-03 AC18: a write's day is on or before `latestDay`, or a day an active row
- * of the record already holds that someone on Earth has reached. A saved day
- * keeps taking values across time zones; a far-future day never does.
+ * US-03 AC18: the one day rule for every write. A day may take a value once it
+ * has begun somewhere on Earth (UTC+14), wherever the writer runs, so a day
+ * another of the person's devices may already be living is never refused.
  */
-export function canWriteDay(day: string, latestDay: string, now: string, file?: RoadmapFile): boolean {
-  if (day <= latestDay) return true;
-  if (!file || day > latestDayOnEarth(now)) return false;
-  const holds = (row: { recordedAt: string; status?: string }) => (row.status ?? 'active') === 'active' && dayOf(row.recordedAt) === day;
-  return file.measurements.some(holds) || file.labValues.some(holds);
+export function canWriteDay(day: string, now: string): boolean {
+  return day <= latestDayOnEarth(now);
 }
 
 /**

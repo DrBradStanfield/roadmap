@@ -5,7 +5,7 @@
  * (`extractNext`). Split out of mcp-import.ts (file budget).
  */
 import { bloodTestKeyOf, isCoreRow } from './blood-tests';
-import { dayOf, daysBetween, localDay } from './merge';
+import { dayOf, daysBetween } from './merge';
 import { labNameForUnit, labSlotKey } from './lab-catalog';
 import {
   MAX_NAME_LENGTH,
@@ -230,7 +230,6 @@ export function prepareImport(
   bundle: ImportBundle,
   ctx: EditContext & { maxCorrectionAgeDays?: number; payloadId: string },
 ): PreparedImport {
-  const latestDay = ctx.latestDay ?? localDay(ctx.now);
   const system = unitSystemOf(file.profile);
   const files: Array<z.infer<typeof importFileOutput>> = [];
   const candidates: ImportCandidate[] = [];
@@ -300,7 +299,7 @@ export function prepareImport(
         metric: MetricType, own: string, reported: { value: number; unit?: string }, label: string,
         value: { confidence: ImportCandidate['confidence']; question?: string; printedName?: string; comparator?: Comparator },
       ) => {
-        const check = bundle.checked ? null : appendMeasurement(file, { metricType: metric, ...reported, recordedAt: own, now: ctx.now, latestDay });
+        const check = bundle.checked ? null : appendMeasurement(file, { metricType: metric, ...reported, recordedAt: own, now: ctx.now });
         if (check && !check.ok && check.reason !== 'slot-occupied' && !isPairRefusal(check.message)) {
           unrecognized.push(`${label}: ${oneLine(check.message)}`);
           return;
@@ -337,9 +336,9 @@ export function prepareImport(
         }
         // With its range: the write checks the whole row (US-21 AC15), so the preview does too.
         // An extra creatinine has no catalogue entry to check, only its day.
-        const check = bundle.checked ? null : named ? dayFault(own, { ...ctx, latestDay }) : appendLabValue(file, {
+        const check = bundle.checked ? null : named ? dayFault(own, ctx) : appendLabValue(file, {
           metricName: value.name, value: value.value, unit: value.unit, referenceLow: value.referenceLow, referenceHigh: value.referenceHigh,
-          recordedAt: own, now: ctx.now, latestDay,
+          recordedAt: own, now: ctx.now,
         });
         if (check && !check.ok && check.reason !== 'slot-occupied') {
           unrecognized.push(`${oneLine(value.name).slice(0, MAX_NAME_LENGTH)}: ${oneLine(check.message)}${check.bound ? `. ${ASK_NOT_RESEND}` : ''}`);

@@ -105,7 +105,6 @@ describe('Lead T9 pin 1: a hosted tool write over a Drive record with an unreada
     // As app/lib/mcp.server.ts builds it: recordSync over the adapter, and a savedNote.
     const sync = recordSync(new DriveAdapter('test-token-good'), 'mcp', NOW);
     const call = runToolOverSync(sync, 'add_measurement', { metricType: 'weight', value: 80, recordedAt: TODAY }, NOW, {
-      latestDay: TODAY,
       savedNote: (warning) => {
         warnings.push(warning);
         return SAVED;
@@ -159,7 +158,7 @@ function memoryRecord() {
 
 /** An import tool's read phase, then its commit of every candidate. */
 async function readThenCommit(tool: 'import_documents' | 'file_results', args: unknown, env: ReturnType<typeof memoryRecord>) {
-  const options = { importer: env.importer, latestDay: TODAY, savedNote: () => SAVED };
+  const options = { importer: env.importer, savedNote: () => SAVED };
   const read = await runToolOverSync(env.sync, tool, args, NOW, options);
   expect(read.isError, read.text).toBe(false);
   const out = OUTPUTS[tool].parse(read.structured);
@@ -172,10 +171,10 @@ async function readThenCommit(tool: 'import_documents' | 'file_results', args: u
  * report_feedback (record-free; runToolOverSync throws if one returns a file).
  */
 const WRITES: Record<string, (env: ReturnType<typeof memoryRecord>) => ReturnType<typeof runToolOverSync>> = {
-  add_measurement: (env) => runToolOverSync(env.sync, 'add_measurement', { metricType: 'weight', value: 80, recordedAt: TODAY }, NOW, { latestDay: TODAY }),
-  add_lab_values: (env) => runToolOverSync(env.sync, 'add_lab_values', { values: [{ metricName: 'tsh', value: 2.3, unit: 'mIU/L', recordedAt: TODAY }] }, NOW, { latestDay: TODAY }),
-  correct_value: (env) => runToolOverSync(env.sync, 'correct_value', { id: 'm1', newValue: 2.1 }, NOW, { latestDay: TODAY }),
-  update_profile: (env) => runToolOverSync(env.sync, 'update_profile', { heightCm: 180 }, NOW, { latestDay: TODAY }),
+  add_measurement: (env) => runToolOverSync(env.sync, 'add_measurement', { metricType: 'weight', value: 80, recordedAt: TODAY }, NOW, {}),
+  add_lab_values: (env) => runToolOverSync(env.sync, 'add_lab_values', { values: [{ metricName: 'tsh', value: 2.3, unit: 'mIU/L', recordedAt: TODAY }] }, NOW, {}),
+  correct_value: (env) => runToolOverSync(env.sync, 'correct_value', { id: 'm1', newValue: 2.1 }, NOW, {}),
+  update_profile: (env) => runToolOverSync(env.sync, 'update_profile', { heightCm: 180 }, NOW, {}),
   import_documents: (env) => readThenCommit('import_documents', {}, env),
   file_results: (env) => readThenCommit('file_results', {
     sourceFileName: 'Results.pdf', classification: 'lab_report', collectedOn: '2026-08-20',

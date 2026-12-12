@@ -175,8 +175,10 @@ describe('US-67 AC4: one Save, all or none', () => {
     expect(outcome).toMatchObject({ ok: false, message: 'LDL cholesterol: on 1 Jan 2099 has not happened yet. Nothing was saved.' });
   });
 
-  it('US-67 AC4: a day after the phone\'s own today is refused', () => {
-    expect(apply(metric(), 'review', [field('ldlC', 3.4, 'mmol/L', '2026-10-02')], '2026-10-01').ok).toBe(false);
+  it('US-67 AC4, US-03 AC18: a day is taken up to the latest day on Earth, a phone a day behind included', () => {
+    // NOW is 08:00 UTC on 2 Nov: 2 Nov has begun in UTC+14, 3 Nov nowhere.
+    expect(apply(metric(), 'review', [field('ldlC', 3.4, 'mmol/L', '2026-11-02')], '2026-11-01').ok).toBe(true);
+    expect(apply(metric(), 'review', [field('ldlC', 3.4, 'mmol/L', '2026-11-03')], '2026-11-01').ok).toBe(false);
     expect(apply(metric(), 'review', [field('ldlC', 3.4, 'mmol/L')], 'not a day').ok).toBe(false);
   });
 });
