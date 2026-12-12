@@ -15,7 +15,7 @@ import { trackProductEvent } from '../lib/server-api';
 import { onPageHide } from '../lib/page-hide';
 import type { CorrectFn } from '../lib/matrix-save';
 import { leftOnClose } from '../components/LongitudinalField';
-import { mirrorRecord, type useRecordReads } from './useRecordReads';
+import { mirrorRecord } from './useRecordReads';
 import type { useRecordState } from './useRecordState';
 import type { useRecordApply } from './useRecordApply';
 import type { useErase } from './useErase';
@@ -32,31 +32,33 @@ type ProfileSave = ReturnType<typeof useProfileSave>;
 type ListSaves = ReturnType<typeof useListSaves>;
 type LongitudinalSave = ReturnType<typeof useLongitudinalSave>;
 
-export function useFirstRead({ mountRead, eraseStore, showRecord, setPreviousMeasurements, loadHistory, firstReadShown, firstReadFailed }: {
+export function useFirstRead({ mountRead, eraseStore, showRecord, setPreviousMeasurements, setHistory, labValueHistory, firstReadShown, firstReadFailed }: {
   mountRead: MutableRefObject<{ erase: string; result: LatestMeasurementsResult | null } | null | undefined>;
   eraseStore: ReturnType<typeof useErase>['store'];
   showRecord: RecordApply['showRecord'];
   setPreviousMeasurements: RecordState['setPreviousMeasurements'];
-  loadHistory: ReturnType<typeof useRecordReads>['loadHistory'];
+  setHistory: RecordState['setHistory'];
+  labValueHistory: RecordState['labValueHistory'];
   firstReadShown: RecordApply['firstReadShown'];
   firstReadFailed: RecordApply['firstReadFailed'];
 }) {
   // The RoadmapStore is authoritative. Never replay the retired v1 cache into it.
   useEffect(() => {
     async function loadData() {
-      // The mount's read, or a fresh one: the erase is read with the record. Shown even if the store moved since, not as that erase: its arrival is read at loaded.
+      // An erase that arrived during mount brings its own read at loaded.
       const first = mountRead.current;
       mountRead.current = null;
       const { erase, result } = first ?? { erase: getEraseIdentity(), result: await loadLatestMeasurements() };
-      if (getEraseIdentity() === erase) eraseStore.dispatch({ type: 'read', identity: erase });
+      if (getEraseIdentity() !== erase) return firstReadShown();
+      eraseStore.dispatch({ type: 'read', identity: erase });
       if (hasSavedRecord(result)) {
         showRecord(result);
-        setPreviousMeasurements(result.previousMeasurements);
-        // Every measurement, for both matrices (fire-and-forget, so it
-        // doesn't block the first render).
-        loadHistory();
+        if (!first) {
+          setPreviousMeasurements(result.previousMeasurements);
+          setHistory(result.history);
+        }
         // Keep the legacy mirror available to the separate storefront chat embed.
-        await mirrorRecord(result);
+        await mirrorRecord(result, () => getEraseIdentity() === erase ? undefined : null, first ? labValueHistory : undefined);
       } else {
         // Nothing on record: a new visitor, or another device erased it. The
         // bubble and the embed must not keep sending the old copy (US-11).

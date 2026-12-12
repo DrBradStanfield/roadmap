@@ -76,7 +76,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     previousMeasurements, history, bloodTestHistory, vitalsHistory, documentHistory, labValueHistory, medications, screenings, supplements,
     setPreviousMeasurements, setHistory, setLabValueHistory,
     applyLists, clearForErase, patchMedication, patchScreening, patchSupplement, stopSupplement, dropDocument,
-  } = useRecordState(() => mountRead.current?.result?.previousMeasurements ?? []);
+  } = useRecordState(mountRead.current?.result);
 
   // Filled by each matrix with its commit, so a lab upload commits both
   // drafts before its own save (US-03 AC5).
@@ -109,12 +109,10 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const { unitSystem, unitOverrides, startUnitOf, metricUnitOverrides, handleToggleFieldUnit, setFieldUnit, onSwitch, record: units } = useUnits(setInputs, rootRef);
 
   // The page's reads of the record: the values, both matrices, the lab rows (hooks/useRecordReads).
-  const { reloadValues, refreshLabValues, loadHistory } = useRecordReads({ setPreviousMeasurements, setHistory, setLabValueHistory });
-  // The lab rows on mount (AdditionalLabRows shows them under the matrix,
-  // US-21), and again when the upload modal opens or closes (its review
-  // matrix dedups against them).
+  const { reloadValues, refreshLabValues } = useRecordReads({ setPreviousMeasurements, setHistory, setLabValueHistory });
+  // Mount already read the labs. Refresh when the upload window opens or closes.
   useEffect(() => {
-    refreshLabValues();
+    if (!mountRead.current) void refreshLabValues();
   }, [showUploadModal, refreshLabValues]);
 
   // The erase the screen shows, and this tab's own erase (hooks/useErase.ts).
@@ -136,7 +134,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     flushListSaves, dropListSaves, medicationWaiting,
   } = useListSaves({ patchMedication, patchScreening, patchSupplement, stopSupplement }, writeRefused);
 
-  useFirstRead({ mountRead, eraseStore, showRecord, setPreviousMeasurements, loadHistory, firstReadShown, firstReadFailed });
+  useFirstRead({ mountRead, eraseStore, showRecord, setPreviousMeasurements, setHistory, labValueHistory, firstReadShown, firstReadFailed });
 
   // Effective inputs for results calculation: form inputs, then a fallback
   // to previousMeasurements, which the data layer has already reduced to the

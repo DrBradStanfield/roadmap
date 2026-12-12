@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { labEgfrOf } from '@roadmap/health-core/plan';
-import type { LatestMeasurementsResult } from '../lib/api-types';
-import { loadAllHistory, loadLabValues, loadLatestMeasurements } from '../lib/roadmap-data';
+import type { ApiLabValue, LatestMeasurementsResult } from '../lib/api-types';
+import { getEraseIdentity, loadLabValues, loadLatestMeasurements } from '../lib/roadmap-data';
 import { loadFromLocalStorage } from '../lib/storage';
 import { writeMirror } from '../lib/chat-mirror';
 import type { useRecordState } from './useRecordState';
@@ -12,12 +12,12 @@ type RecordSetters = Pick<ReturnType<typeof useRecordState>, 'setPreviousMeasure
  *  embed and the bubble, with the lab eGFR and the newest usable PSA, its
  *  `raisedBefore` worked out from the full record (US-06 AC21 item 6, lib/chat-mirror).
  *  `shown` is asked as the mirror is written, after the lab read (US-34 AC9, AC10). */
-export async function mirrorRecord(result: LatestMeasurementsResult, shown?: ShownCopy): Promise<void> {
-  const labRows = await loadLabValues() ?? [];
+export async function mirrorRecord(result: LatestMeasurementsResult, shown?: ShownCopy, labs?: ApiLabValue[]): Promise<void> {
+  const labRows = labs ?? await loadLabValues() ?? [];
   const copy = shown?.();
   if (copy === null) return;
   const { inputs, medications, screenings } = copy ?? result;
-  writeMirror({ profile: inputs, latest: result.previousMeasurements, medications, screenings, labRows });
+  writeMirror({ profile: inputs, latest: result.previousMeasurements, medications, screenings, labRows, history: result.history });
 }
 
 /** What a read writes beside its values, decided as it writes: undefined, the record read; the page's saved profile
@@ -32,13 +32,15 @@ export type ShownCopy = () => Pick<LatestMeasurementsResult, 'inputs' | 'medicat
  * nothing reads a patched copy that could disagree with the record.
  */
 export function useRecordReads({ setPreviousMeasurements, setHistory, setLabValueHistory }: RecordSetters) {
-  // A generation count: an older lab read that answers after a newer one is dropped.
+  // A lab-only refresh supersedes the labs, but the matrices still need their rows.
+  const valueReads = useRef(0);
   const labReads = useRef(0);
   /** The lab rows (US-21). A failed read keeps the rows shown. */
-  const readLabs = useCallback((moved: () => boolean) => {
+  const refreshLabValues = useCallback(() => {
+    const erase = getEraseIdentity();
     const read = ++labReads.current;
     return loadLabValues().then(rows => {
-      if (rows && read === labReads.current && !moved()) {
+      if (rows && read === labReads.current && getEraseIdentity() === erase) {
         setLabValueHistory(rows);
         // A lab eGFR added by hand reaches the other chats too (US-07 AC7).
         const cached = loadFromLocalStorage();
@@ -46,24 +48,24 @@ export function useRecordReads({ setPreviousMeasurements, setHistory, setLabValu
       }
     }).catch(() => {});
   }, [setLabValueHistory]);
-  const refreshLabValues = useCallback(() => readLabs(() => false), [readLabs]);
 
-  /** Every measurement, for both matrices. */
-  const loadHistory = useCallback(() => loadAllHistory().then(setHistory), [setHistory]);
-
-  /** Re-read every value the page shows. Hands back what it read. `shown`: see mirrorRecord. */
+  /** Re-read every value the page shows. Hands back what it read. */
   const reloadValues = useCallback(async (shown?: ShownCopy) => {
+    const erase = getEraseIdentity();
+    const values = ++valueReads.current;
     const result = await loadLatestMeasurements();
-    // Asked before each write: a read the page does not show, or stops showing, writes nothing from then on (H16).
-    const moved = () => shown?.() === null;
-    if (moved()) return result;
-    if (result) {
-      setPreviousMeasurements(result.previousMeasurements);
-      await mirrorRecord(result, shown);
-    }
-    await Promise.all([readLabs(moved), loadAllHistory().then(rows => { if (!moved()) setHistory(rows); })]);
+    const copy = () => values !== valueReads.current || getEraseIdentity() !== erase ? null : shown?.();
+    if (copy() === null) return result;
+    if (result) setPreviousMeasurements(result.previousMeasurements);
+    const read = ++labReads.current;
+    const rows = await loadLabValues();
+    if (copy() === null) return result;
+    setHistory(result?.history ?? []);
+    const current = read === labReads.current;
+    if (current && rows) setLabValueHistory(rows);
+    if (result) await mirrorRecord(result, copy, current ? rows ?? [] : undefined);
     return result;
-  }, [readLabs, setHistory, setPreviousMeasurements]);
+  }, [setHistory, setLabValueHistory, setPreviousMeasurements]);
 
-  return { reloadValues, refreshLabValues, loadHistory };
+  return { reloadValues, refreshLabValues };
 }
