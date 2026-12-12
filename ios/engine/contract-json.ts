@@ -96,9 +96,9 @@ export function bridgeOptionalJson(): string {
 export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
 /** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
 export type WireField = WireType & { name: string; optional?: true; nullable?: true; const?: string | boolean };
-/** An `open` enum reads a value it does not list as unknown, so an engine may add one later. */
+/** An `open` enum or union reads a value or case it does not list as unknown, so an engine may add one later. */
 export type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true }
-  | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }> };
+  | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }>; open?: true };
 
 const defOf = (schema: z.core.$ZodType) => (schema as unknown as { _zod: { def: Record<string, unknown> & { type: string } } })._zod.def;
 export const metaOf = (schema: z.ZodMiniType) => z.globalRegistry.get(schema) as { id?: string; wire?: string; open?: boolean } | undefined;
@@ -150,6 +150,7 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
             if (tagField?.name !== def.discriminator) throw new Error(`${meta.id}: each case starts with its ${String(def.discriminator)}`);
             return { tag: String((defOf((option as z.ZodMiniObject).shape[tagField.name]).values as unknown[])[0]), fields: rest };
           }),
+          ...(meta.open && { open: true as const }),
         });
       }
       return { type: 'ref', ref: meta.id };

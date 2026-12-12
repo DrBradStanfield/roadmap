@@ -56,10 +56,14 @@ const params = (owner: string, fields: WireField[], indent: string) => fields.ma
 export function engineContractKotlin(): string {
   const schema = contractSchema();
   const list = (names: readonly string[]) => chunk(names.map(quote), 6).map((row, at, rows) => `        ${row.join(', ')}${at < rows.length - 1 ? ',' : ''}`);
+  const open = Object.values(schema.types).some((shape) => shape.type === 'union' && shape.open);
   const lines = [HEADER(contractHash()), '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
+    ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
-    'import kotlinx.serialization.json.JsonClassDiscriminator', 'import kotlinx.serialization.json.JsonElement', '',
+    'import kotlinx.serialization.json.JsonClassDiscriminator',
+    ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
+    ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
     '// Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.', '',
     'object EngineBridge {',
     '    /** The native bridge: the first 16 hex digits of the SHA-256 of ios/engine/bridge-contract.json. */',
@@ -96,10 +100,15 @@ function kotlinEnum(name: string, values: string[], open?: true): string[] {
     `        val KNOWN: List<${name}> = listOf(${values.map(constant).join(', ')})`, '    }', '}'];
 }
 
-/** A discriminated union as a sealed interface, each case a class nested in it under its tag. */
+/** A discriminated union as a sealed interface, each case a class nested in it under its tag. An open
+ *  one is read by its own serializer, which picks the case by its tag and reads a tag it does not list
+ *  as `Unknown`, so a case a later engine adds still decodes. */
 function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): string[] {
-  const lines = ['@Serializable', `@JsonClassDiscriminator(${quote(union.discriminator)})`, `sealed interface ${name} {`];
+  const serializer = `${name}Serializer`;
+  const lines = union.open ? [`@Serializable(with = ${serializer}::class)`, `sealed interface ${name} {`]
+    : ['@Serializable', `@JsonClassDiscriminator(${quote(union.discriminator)})`, `sealed interface ${name} {`];
   const caseNames = new Set(union.cases.map((c) => pascal(c.tag)));
+  if (union.open && caseNames.has('Unknown')) throw new Error(`${name}: an open union has no case "unknown" of its own`);
   for (const c of union.cases) {
     const refs = c.fields.flatMap((f) => [f.ref, f.items?.ref]).filter((ref) => ref && caseNames.has(ref));
     if (refs.length) throw new Error(`${name}.${c.tag}: a case would hide the type ${refs[0]}`);
@@ -107,7 +116,15 @@ function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): st
     lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(`${name}.${c.tag}`, c.fields, '        '), `    ) : ${name}`]
       : [`    object ${pascal(c.tag)} : ${name}`]));
   }
-  lines.push('}');
+  if (!union.open) return [...lines, '}'];
+  lines.push('', '    /** A case this build does not list (a later engine added it), by its tag. */', '    @Serializable',
+    `    data class Unknown(val ${union.discriminator}: String) : ${name}`, '}', '',
+    `/** ${name} read by its ${quote(union.discriminator)}: a tag this build does not list reads as Unknown. */`,
+    `object ${serializer} : JsonContentPolymorphicSerializer<${name}>(${name}::class) {`,
+    `    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<${name}> =`,
+    `        when (element.jsonObject[${quote(union.discriminator)}]?.jsonPrimitive?.contentOrNull) {`,
+    ...union.cases.map((c) => `            ${quote(c.tag)} -> ${name}.${pascal(c.tag)}.serializer()`),
+    `            else -> ${name}.Unknown.serializer()`, '        }', '}');
   return lines;
 }
 

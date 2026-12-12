@@ -132,13 +132,18 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
   };
 
   // The page leads with the latest value, the iPhone's metric page (design review 2026-11-06).
-  const unitOfPoint = (id: string) => (lab?.mixedUnits ? lab.points.find(p => p.id === id)?.unit : lab?.unit);
   // A lab result's row is kept by the time it was recorded, which a correction keeps, so the
   // correction's new row keeps the focus (US-04 AC7a); results recorded at one moment keep their ids.
-  const labKey = (id: string) => {
-    const at = lab?.points.find(p => p.id === id)?.recordedAt;
-    return at && lab!.points.filter(p => p.recordedAt === at).length === 1 ? at : id;
-  };
+  // Each result's key and unit, worked out in one pass over the series (US-62 AC57).
+  const labPoints = useMemo(() => {
+    const atCount = new Map<string, number>();
+    for (const p of lab?.points ?? []) atCount.set(p.recordedAt, (atCount.get(p.recordedAt) ?? 0) + 1);
+    const byId = new Map<string, { key: string; unit: string }>();
+    for (const p of lab?.points ?? []) if (!byId.has(p.id)) byId.set(p.id, { key: p.recordedAt && atCount.get(p.recordedAt) === 1 ? p.recordedAt : p.id, unit: p.unit });
+    return byId;
+  }, [lab]);
+  const unitOfPoint = (id: string) => (lab?.mixedUnits ? labPoints.get(id)?.unit : lab?.unit);
+  const labKey = (id: string) => labPoints.get(id)?.key ?? id;
   const shownUnit = (r: DayReading) => (subject.kind === 'bp' ? 'mmHg' : metric ? cellLabel(metric, unit) : unitOfPoint(r.id));
   const latest = readings[0];
   const latestText = latest && (subject.kind === 'bp' ? pressureText(latest)

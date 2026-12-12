@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 390d5ae6ae52eadf
+// contractHash: 396652aa288919f4
 
 import Foundation
 import JavaScriptCore
@@ -251,6 +251,11 @@ extension HealthEngine {
     /// `uploadViewJson`: answers at once; nil from an engine without it.
     func doorUploadViewJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String) throws -> String? {
         try optionalCall("uploadViewJson", [stateJson, recordJson, nowIso, cloudConnected, deviceId])
+    }
+
+    /// `uploadViewJson`'s answer read as UploadView: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadViewJson(_ text: String) throws -> UploadView {
+        try JSONDecoder().decode(UploadView.self, from: Data(text.utf8))
     }
 
     /// `uploadSavePlanJson`: answers at once; nil from an engine without it.

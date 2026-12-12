@@ -35,7 +35,8 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
   /\bstatic let\b/, /\bcase \./, /\?\?/, /\bself\b/, /\[String\]/];
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
-const BUILT_IN = new Set(['String', 'Double', 'Long', 'Boolean', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi']);
+const BUILT_IN = new Set(['String', 'Double', 'Long', 'Boolean', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
+  'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
   const body = code(text);
@@ -94,7 +95,7 @@ function typeProblems(text: string): string[] {
     } else {
       const b = block(lines, `sealed interface ${name} {`, '}');
       if (!b) { problems.push(`${name}: no sealed interface`); continue; }
-      annotated(b.at, ['@Serializable', `@JsonClassDiscriminator(${JSON.stringify(shape.discriminator)})`], name);
+      annotated(b.at, shape.open ? [`@Serializable(with = ${name}Serializer::class)`] : ['@Serializable', `@JsonClassDiscriminator(${JSON.stringify(shape.discriminator)})`], name);
       const inner = lines.slice(0, b.at + 1 + b.body.length); // case blocks searched inside this interface only
       for (const c of shape.cases) {
         const what = `${name}.${c.tag}`;
@@ -104,6 +105,14 @@ function typeProblems(text: string): string[] {
         annotated(at, ['    @Serializable', `    @SerialName(${JSON.stringify(c.tag)})`], what);
         if (cb) compare(what, props(cb.body), c.fields);
       }
+      if (!shape.open) continue;
+      // US-25 AC59: an open union reads a tag it does not list as Unknown, through its own serializer.
+      if (!inner.includes(`    data class Unknown(val ${shape.discriminator}: String) : ${name}`, b.at)) problems.push(`${name}: no Unknown case`);
+      const sb = block(lines, `object ${name}Serializer : JsonContentPolymorphicSerializer<${name}>(${name}::class) {`, '}');
+      const want = [`override fun selectDeserializer(element: JsonElement): DeserializationStrategy<${name}> =`,
+        `when (element.jsonObject[${JSON.stringify(shape.discriminator)}]?.jsonPrimitive?.contentOrNull) {`,
+        ...shape.cases.map((c) => `${JSON.stringify(c.tag)} -> ${name}.${pascal(c.tag)}.serializer()`), `else -> ${name}.Unknown.serializer()`, '}'];
+      if (!sb || props(sb.body).join('\n') !== want.join('\n')) problems.push(`${name}: serializer ${JSON.stringify(sb && props(sb.body))}`);
     }
   }
   return problems;
@@ -192,6 +201,10 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       ['@Serializable dropped', (t) => t.replace('@Serializable\ndata class HealthRecordCounts(', 'data class HealthRecordCounts('), 'HealthRecordCounts'],
       ['an open enum made closed', (t) => t.replace('value class CloudReason(val value: String) {', 'enum class CloudReason {'), 'CloudReason'],
       ['a case\'s tag', (t) => t.replace('@SerialName("refused")', '@SerialName("refusal")'), 'EngineFailure.refused'],
+      // US-25 AC59: an open union's serializer and its Unknown case.
+      ['an open union\'s case left to Unknown', (t) => t.replace('            "failed" -> UploadViewSection.Failed.serializer()\n', ''), 'UploadViewSection: serializer'],
+      ['an open union without Unknown', (t) => t.replace('    data class Unknown(val kind: String) : UploadViewSection', '    data class Other(val kind: String) : UploadViewSection'), 'UploadViewSection: no Unknown'],
+      ['an open union made closed', (t) => t.replace('@Serializable(with = UploadViewSectionSerializer::class)\nsealed', '@Serializable\nsealed'), 'UploadViewSection: annotations'],
     ])('EngineContract.kt: %s', (_what, change, named) => {
       const broken = change(contract);
       expect(broken).not.toBe(contract);
@@ -206,6 +219,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       ['an argument dropped', (t) => t.replace('listOf("recordJson", "metric", ', 'listOf("metric", '), 'historyJson'],
       ['an optional argument dropped', (t) => t.replace('listOf("series")', 'listOf()'), 'historyJson'],
       ['a typed answer lost', (t) => t.replace(/("convertJson".*), "UnitConversion"\),/, '$1, null),'), 'convertJson'],
+      ['an optional door\'s typed answer lost', (t) => t.replace(/("uploadViewJson".*), "UploadView"\),/, '$1, null),'), 'uploadViewJson'],
     ])('EngineDoors.kt: %s', (_what, change, named) => {
       const broken = change(doors);
       expect(broken).not.toBe(doors);

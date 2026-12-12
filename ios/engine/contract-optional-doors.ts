@@ -2,6 +2,7 @@
 // out of the hashed file, so adding one keeps the bridge id. DOORS spreads them in at this place.
 import type { Door } from './contract';
 import { callback, flag, text } from './contract-wire';
+import { UPLOAD_VIEW } from './contract-upload-view';
 
 export const OPTIONAL_DOORS = {
   labSearchJson: {
@@ -72,6 +73,7 @@ export const OPTIONAL_DOORS = {
     envelope: true,
     optionalDoor: true,
     args: [['stateJson', text], ['recordJson', text], ['nowIso', text], ['cloudConnected', flag], ['deviceId', text]],
+    result: UPLOAD_VIEW, // US-25 AC59: the generated readers type it; the door still answers its JSON text
     returns: "Shared upload (US-52 AC8c): the drawable view, health-core UploadView as JSON {progress, summary, sections, sure, documents, files, notices, save, stop, done, phase, refused, closeEnabled, doneLabel, editable, alreadySaved, reviewed (what this page would write, [{file, ref, lab}], for the app to send back on saveStarted)} plus engineError (this door's own engine-error words, for a later call that answers nothing), every string resolved and every count made; one uploadReview of the state against the record per call, so it counts what uploadSavePlanJson writes for the same inputs. cloudConnected: originals are stored and counted only with a cloud. deviceId: the app's own, as the screen doors take it. Costly for a large upload (entry.ts): at most one call per frame, coalesced, off the main thread.",
   },
   uploadSavePlanJson: {

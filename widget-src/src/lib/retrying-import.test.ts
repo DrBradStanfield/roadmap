@@ -16,6 +16,19 @@ describe('retryingImport (US-12 AC33)', () => {
     await expect(load()).resolves.toEqual({ loaded: 2 });
     await expect(load()).resolves.toEqual({ loaded: 2 });
     expect(first).toHaveBeenCalledOnce();
-    expect(again.mock.calls.map(([n]) => n)).toEqual([1, 2, 2]);
+    expect(again.mock.calls.map(([n]) => n)).toEqual([1, 2]); // the loaded attempt is kept, not asked again (US-12 AC36)
+  });
+
+  it('calls while an attempt is out share it: one fetch, one failure counted; the next call after it asks ?retry=1 (US-12 AC36)', async () => {
+    const first = vi.fn(() => Promise.reject(new Error('Failed to fetch dynamically imported module')));
+    const again = vi.fn((attempt: number) => Promise.resolve({ loaded: attempt }));
+    const load = retryingImport(first, again);
+    const [a, b] = [load(), load()];
+    await expect(a).rejects.toThrow('Failed to fetch');
+    await expect(b).rejects.toThrow('Failed to fetch');
+    expect(first).toHaveBeenCalledOnce();
+    await expect(load()).resolves.toEqual({ loaded: 1 });
+    await expect(load()).resolves.toEqual({ loaded: 1 });
+    expect(again.mock.calls.map(([n]) => n)).toEqual([1]);
   });
 });
