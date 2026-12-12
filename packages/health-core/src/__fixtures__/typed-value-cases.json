@@ -1,0 +1,276 @@
+{
+  "cases": [
+    {
+      "name": "empty",
+      "text": "",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": null,
+        "error": null
+      }
+    },
+    {
+      "name": "plain digits",
+      "text": "72",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": 72,
+        "error": null
+      }
+    },
+    {
+      "name": "difference 1 (Arabic-Indic digits)",
+      "text": "\u0667\u0662",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": null,
+        "error": "Type one decimal number, without signs, < > or spaces"
+      },
+      "phone": {
+        "number": 72,
+        "error": null
+      }
+    },
+    {
+      "name": "difference 2 (exponent)",
+      "text": "7e2",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": null,
+        "error": "Type one decimal number, without signs, < > or spaces"
+      },
+      "phone": {
+        "number": null,
+        "error": null
+      }
+    },
+    {
+      "name": "difference 3 (two marks)",
+      "text": "7.2.1",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": null,
+        "error": "Enter a number"
+      },
+      "phone": {
+        "number": null,
+        "error": null
+      }
+    },
+    {
+      "name": "below",
+      "text": "19",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": 19,
+        "error": "Min 20 kg"
+      }
+    },
+    {
+      "name": "inclusive floor",
+      "text": "20",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": 20,
+        "error": null
+      }
+    },
+    {
+      "name": "ceiling",
+      "text": "300",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": 300,
+        "error": null
+      }
+    },
+    {
+      "name": "above",
+      "text": "301",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": 301,
+        "error": "Max 300 kg"
+      }
+    },
+    {
+      "name": "exclusive floor",
+      "text": "0",
+      "metric": "ldl",
+      "unit": "si",
+      "range": {
+        "min": 0,
+        "max": 12.9,
+        "minExclusive": true,
+        "above": "Max 12.9 mmol/L",
+        "below": "Must be above 0 mmol/L"
+      },
+      "expected": {
+        "number": 0,
+        "error": "Must be above 0 mmol/L"
+      }
+    },
+    {
+      "name": "above exclusive floor",
+      "text": "0.1",
+      "metric": "ldl",
+      "unit": "si",
+      "range": {
+        "min": 0,
+        "max": 12.9,
+        "minExclusive": true,
+        "above": "Max 12.9 mmol/L",
+        "below": "Must be above 0 mmol/L"
+      },
+      "expected": {
+        "number": 0.1,
+        "error": null
+      }
+    },
+    {
+      "name": "decimal comma",
+      "text": "72,5",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": 72.5,
+        "error": null
+      }
+    },
+    {
+      "name": "neither reading fits",
+      "text": "1,234",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": null,
+        "error": "Did you mean 1234 or 1.234?"
+      }
+    },
+    {
+      "name": "both readings fit",
+      "text": "1,200",
+      "metric": "triglycerides",
+      "unit": "conventional",
+      "range": {
+        "min": 0,
+        "max": 2000,
+        "minExclusive": true,
+        "above": "Max 2000 mg/dL",
+        "below": "Must be above 0 mg/dL"
+      },
+      "expected": {
+        "number": null,
+        "error": "Did you mean 1200 or 1.2?"
+      }
+    },
+    {
+      "name": "only decimal fits",
+      "text": "1,234",
+      "metric": "ldl",
+      "unit": "si",
+      "range": {
+        "min": 0,
+        "max": 12.9,
+        "minExclusive": true,
+        "above": "Max 12.9 mmol/L",
+        "below": "Must be above 0 mmol/L"
+      },
+      "expected": {
+        "number": null,
+        "error": "Did you mean 1234 or 1.234?"
+      }
+    },
+    {
+      "name": "grouped thousands above range",
+      "text": "1,234,567",
+      "metric": "weight",
+      "unit": "si",
+      "range": {
+        "min": 20,
+        "max": 300,
+        "above": "Max 300 kg",
+        "below": "Min 20 kg"
+      },
+      "expected": {
+        "number": 1234567,
+        "error": "Max 300 kg"
+      }
+    }
+  ]
+}

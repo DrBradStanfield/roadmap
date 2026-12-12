@@ -83,6 +83,6 @@ struct CloudPromptView: View {
             .padding(24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.medium, .large])
+        .partSheetDetents([.medium, .large])
     }
 }

@@ -193,11 +193,6 @@ actor HealthEngine {
         try doorPlanJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units)
     }
 
-    /// The layout as the engine's JSON, for the parity test to compare byte for byte.
-    func sectionsJSON(planJSON: String) throws -> String {
-        try doorSectionsJson(planJson: planJSON)
-    }
-
     /// A first-launch record, as JSON. Units follow the phone's region, which health-core reads
     /// from the full BCP 47 tag, a keyword or region override included (US-05 AC7).
     func newRecord(now: Date, deviceId: String, locale: Locale = .current, timeZone: TimeZone = .current) throws -> String {
@@ -251,7 +246,7 @@ actor HealthEngine {
     /// `labSearchJson`); nil from an engine without that door: no search.
     func labSearch(_ text: String) throws -> [LabSearchMatch]? {
         guard let json = try doorLabSearchJson(text: text) else { return nil }
-        return try JSONDecoder().decode([LabSearchMatch].self, from: Data(json.utf8))
+        return try Self.readLabSearchJson(json)
     }
 
     /// Whether a typed systolic moves the focus on (US-02 AC12, the optional door

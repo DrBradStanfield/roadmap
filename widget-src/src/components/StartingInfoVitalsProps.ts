@@ -54,6 +54,8 @@ export interface StartingInfoVitalsProps {
   /** Filled with the matrix's commit, so a lab upload commits the draft
    *  before its own save (US-03 AC5). */
   flushRef?: MutableRefObject<(() => Promise<void>) | null>;
+  /** False until the table first shows: only the New column is drawn, the saved days wait (US-62 AC57). */
+  drawSaved?: boolean;
 }
 
 // ── Row config ──────────────────────────────────────────────────────────

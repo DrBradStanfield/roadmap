@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 390d5ae6ae52eadf
+// contractHash: 8a33bdf8df32a8cc
 
 import Foundation
 
@@ -9,7 +9,7 @@ extension EngineRelease {
     /// ios/engine/bridge-contract.json (generated from contract.ts).
     static let bridge = "7f19eeb6cad4bb11"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "390d5ae6ae52eadf"
+    static let contractHash = "8a33bdf8df32a8cc"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
@@ -216,7 +216,7 @@ enum EngineEdit: Encodable, Equatable, Sendable {
     }
 }
 
-enum EngineFailure: Codable, Equatable, Sendable {
+enum EngineFailure: Codable, Equatable, Hashable, Sendable {
     case refused(reason: RefusalReason, message: String, existingId: String? = nil)
     case cloud(reason: CloudReason, message: String)
     case failed(reason: FailedReason, message: String)

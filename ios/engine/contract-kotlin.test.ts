@@ -12,6 +12,8 @@ import type { Named, WireField, WireType } from './contract-json';
 const root = join(__dirname, '..', '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const CONTRACT = 'android/bridge/generated/EngineContract.kt';
+const OPTIONAL = 'android/bridge/generated/EngineOptionalAnswers.kt';
+const types = () => read(CONTRACT) + read(OPTIONAL);
 const DOORS = 'android/bridge/generated/EngineDoors.kt';
 const json = (path: string) => JSON.parse(read(path)) as Record<string, Record<string, unknown>>;
 const schema = contractSchema();
@@ -35,7 +37,8 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
   /\bstatic let\b/, /\bcase \./, /\?\?/, /\bself\b/, /\[String\]/];
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
-const BUILT_IN = new Set(['String', 'Double', 'Long', 'Boolean', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi']);
+const BUILT_IN = new Set(['String', 'Map', 'Double', 'Long', 'Boolean', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
+  'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
   const body = code(text);
@@ -47,7 +50,7 @@ function undeclared(text: string): string[] {
 // --- What contractSchema() says each line must be, written here apart from the emitter ---------
 
 function kotlin(type: WireType): string {
-  const plain: Record<string, string> = { string: 'String', number: 'Double', int: 'Long', bool: 'Boolean', unknown: 'JsonElement' };
+  const plain: Record<string, string> = { string: 'String', stringMap: 'Map<String, String>', number: 'Double', int: 'Long', bool: 'Boolean', unknown: 'JsonElement' };
   return type.type === 'array' ? `List<${kotlin(type.items!)}>` : type.type === 'ref' ? type.ref! : plain[type.type];
 }
 const expectedProperty = (f: WireField) => (f.const !== undefined ? `@EncodeDefault val ${f.name}: ${kotlin(f)} = ${JSON.stringify(f.const)}`
@@ -94,7 +97,7 @@ function typeProblems(text: string): string[] {
     } else {
       const b = block(lines, `sealed interface ${name} {`, '}');
       if (!b) { problems.push(`${name}: no sealed interface`); continue; }
-      annotated(b.at, ['@Serializable', `@JsonClassDiscriminator(${JSON.stringify(shape.discriminator)})`], name);
+      annotated(b.at, shape.open ? [`@Serializable(with = ${name}Serializer::class)`] : ['@Serializable', `@JsonClassDiscriminator(${JSON.stringify(shape.discriminator)})`], name);
       const inner = lines.slice(0, b.at + 1 + b.body.length); // case blocks searched inside this interface only
       for (const c of shape.cases) {
         const what = `${name}.${c.tag}`;
@@ -104,6 +107,14 @@ function typeProblems(text: string): string[] {
         annotated(at, ['    @Serializable', `    @SerialName(${JSON.stringify(c.tag)})`], what);
         if (cb) compare(what, props(cb.body), c.fields);
       }
+      if (!shape.open) continue;
+      // US-25 AC59: an open union reads a tag it does not list as Unknown, through its own serializer.
+      if (!inner.includes(`    data class Unknown(val ${shape.discriminator}: String) : ${name}`, b.at)) problems.push(`${name}: no Unknown case`);
+      const sb = block(lines, `object ${name}Serializer : JsonContentPolymorphicSerializer<${name}>(${name}::class) {`, '}');
+      const want = [`override fun selectDeserializer(element: JsonElement): DeserializationStrategy<${name}> =`,
+        `when (element.jsonObject[${JSON.stringify(shape.discriminator)}]?.jsonPrimitive?.contentOrNull) {`,
+        ...shape.cases.map((c) => `${JSON.stringify(c.tag)} -> ${name}.${pascal(c.tag)}.serializer()`), `else -> ${name}.Unknown.serializer()`, '}'];
+      if (!sb || props(sb.body).join('\n') !== want.join('\n')) problems.push(`${name}: serializer ${JSON.stringify(sb && props(sb.body))}`);
     }
   }
   return problems;
@@ -139,7 +150,7 @@ function mutate(text: string, after: string, from: string, to: string): string {
 describe('US-25 AC54: the generated Kotlin matches the contract', () => {
   it('every Kotlin file is checked in byte for byte, with its header and the contract hash', () => {
     const files = kotlinFiles();
-    expect(Object.keys(files).sort()).toEqual([CONTRACT, DOORS]);
+    expect(Object.keys(files).sort()).toEqual([CONTRACT, DOORS, OPTIONAL]);
     for (const [path, text] of Object.entries(files)) {
       expect(read(path), path).toBe(text);
       expect(text.startsWith('// Generated from ios/engine/contract.ts'), path).toBe(true);
@@ -164,14 +175,14 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     for (const name of hashed) expect(Object.keys(schema.types), name).toContain(name);
     // An optional field is nullable with a null default, so an older engine that leaves it out still decodes;
     // an int is a Long; an open enum is a value class, so a later value still decodes; a union keeps its tag.
-    expect(typeProblems(read(CONTRACT))).toEqual([]);
+    expect(typeProblems(types())).toEqual([]);
     const optional = Object.values(schema.types).flatMap((s) => (s.type === 'object' ? s.fields : s.type === 'union' ? s.cases.flatMap((c) => c.fields) : []))
       .filter((f) => f.optional);
     expect(optional.length).toBeGreaterThan(10);
   });
 
   it('each file is structurally sound: balanced brackets, no Swift-only tokens, every referenced type declared', () => {
-    for (const path of [CONTRACT, DOORS]) {
+    for (const path of [CONTRACT, DOORS, OPTIONAL]) {
       const text = read(path);
       expect(balanced(text), path).toBe(true);
       expect(swiftTokens(text), path).toEqual([]);
@@ -180,7 +191,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
   });
 
   describe('each check fails on a mutated copy of the real output', () => {
-    const contract = read(CONTRACT);
+    const contract = types();
     const doors = read(DOORS);
     type Break = [string, (text: string) => string, string];
     it.each<Break>([
@@ -192,6 +203,10 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       ['@Serializable dropped', (t) => t.replace('@Serializable\ndata class HealthRecordCounts(', 'data class HealthRecordCounts('), 'HealthRecordCounts'],
       ['an open enum made closed', (t) => t.replace('value class CloudReason(val value: String) {', 'enum class CloudReason {'), 'CloudReason'],
       ['a case\'s tag', (t) => t.replace('@SerialName("refused")', '@SerialName("refusal")'), 'EngineFailure.refused'],
+      // US-25 AC59: an open union's serializer and its Unknown case.
+      ['an open union\'s case left to Unknown', (t) => t.replace('            "failed" -> UploadViewSection.Failed.serializer()\n', ''), 'UploadViewSection: serializer'],
+      ['an open union without Unknown', (t) => t.replace('    data class Unknown(val kind: String) : UploadViewSection', '    data class Other(val kind: String) : UploadViewSection'), 'UploadViewSection: no Unknown'],
+      ['an open union made closed', (t) => t.replace('@Serializable(with = UploadViewSectionSerializer::class)\nsealed', '@Serializable\nsealed'), 'UploadViewSection: annotations'],
     ])('EngineContract.kt: %s', (_what, change, named) => {
       const broken = change(contract);
       expect(broken).not.toBe(contract);
@@ -206,6 +221,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       ['an argument dropped', (t) => t.replace('listOf("recordJson", "metric", ', 'listOf("metric", '), 'historyJson'],
       ['an optional argument dropped', (t) => t.replace('listOf("series")', 'listOf()'), 'historyJson'],
       ['a typed answer lost', (t) => t.replace(/("convertJson".*), "UnitConversion"\),/, '$1, null),'), 'convertJson'],
+      ['an optional door\'s typed answer lost', (t) => t.replace(/("uploadViewJson".*), "UploadView"\),/, '$1, null),'), 'uploadViewJson'],
     ])('EngineDoors.kt: %s', (_what, change, named) => {
       const broken = change(doors);
       expect(broken).not.toBe(doors);

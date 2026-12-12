@@ -234,20 +234,25 @@ async function chatAction(request: Request, app: boolean) {
         : Promise.resolve(null);
       const classifierPromise = classifyTurn(message, history, 'CHAT');
       const context = resolveChatContext(body.guestInputs);
-      const [orderSummary, classified, subscriptions] = await Promise.all([ordersPromise, classifierPromise, subscriptionsPromise]);
-      const { turn: routerInput, classifier: classifierResult } = classified;
 
       // Stage 2: router fires ONLY when the classifier didn't bypass it.
       // Trade-off: +150-300ms on ROUTE turns vs the previous parallel design,
       // since the router now waits for the classifier to return. See
       // claude_business docs/chat-architecture.md § Pre-router classifier for the timing analysis.
+      // It needs only the classifier, so it starts as soon as that returns, while
+      // the orders and subscription lookups may still be in flight.
       // The shared router stage (US-15 AC83) then runs US-50 AC14 and loads the
       // content. The chat's open post (`articleHandle`, untrusted, a lookup only)
       // stays when picked; the whole message is read (Codex C2), never logged.
-      const routed = await routeTurn(routerInput, classifierResult, message, 'CHAT', (r) => reportRouterFailure(r, 'shopify'), {
-        open: body.articleHandle,
-        onRouterStart: () => write({ type: 'status', text: 'Finding relevant articles' }),
-      });
+      const routedPromise = classifierPromise.then(async (classified) => ({
+        classified,
+        routed: await routeTurn(classified.turn, classified.classifier, message, 'CHAT', (r) => reportRouterFailure(r, 'shopify'), {
+          open: body.articleHandle,
+          onRouterStart: () => write({ type: 'status', text: 'Finding relevant articles' }),
+        }),
+      }));
+      const [orderSummary, { classified, routed }, subscriptions] = await Promise.all([ordersPromise, routedPromise, subscriptionsPromise]);
+      const { turn: routerInput, classifier: classifierResult } = classified;
       const { routerResult } = routed;
       const tAfterContext = routed.routerDoneAt;
 

@@ -100,6 +100,12 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
     send({ type: success ? 'sendOk' : 'sendFailed', sendId });
   }
 
+  const sourceLink = showSourceLink && (
+    <a href="https://github.com/DrBradStanfield/roadmap" target="_blank" rel="noopener noreferrer" className="source-code-link">
+      View source code
+    </a>
+  );
+
   return (
     <div className="feedback-section" id={initialExpanded ? undefined : 'health-feedback'}>
       {mode.kind === 'sent' ? (
@@ -114,16 +120,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
           >
             Send feedback
           </button>
-          {showSourceLink && (
-            <a
-              href="https://github.com/DrBradStanfield/roadmap"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="source-code-link"
-            >
-              View source code
-            </a>
-          )}
+          {sourceLink}
         </div>
       ) : (
         <form ref={formRef} className="feedback-form" onSubmit={handleSubmit}>
@@ -172,16 +169,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
               Cancel
             </button>
           </div>
-          {showSourceLink && (
-            <a
-              href="https://github.com/DrBradStanfield/roadmap"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="source-code-link"
-            >
-              View source code
-            </a>
-          )}
+          {sourceLink}
         </form>
       )}
       <SentRegion sent={mode.kind === 'sent'} />

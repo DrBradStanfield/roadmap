@@ -6,7 +6,8 @@
 // answering the failure envelope (I-10). The engine's tests call them here, plain.
 import { mergeFiles } from '../../packages/health-core/src/merge';
 import { computeRecordPlan, type RecordPlan } from '../../packages/health-core/src/record-plan';
-import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
+import { CURRENT_SCHEMA_VERSION, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { derivePlanInputs, type PlanInputs } from '../../packages/health-core/src/plan-inputs';
 import { planSections, topicSections, type PlanSection, type TopicLayout } from '../../packages/health-core/src/plan-sections';
 import type { StatTile } from '../../packages/health-core/src/stat-tile-about';
 import { parseLocalisedNumber } from '../../packages/health-core/src/parseNumber';
@@ -24,7 +25,7 @@ import { screeningHistories, screeningResultQuestions, screeningResults } from '
 import { recordTiles } from './record-tiles';
 import { aboutPage, libraryIndex, libraryPageOf } from './library';
 import { chatEditsPreview } from './chat-edits';
-import { readUnitChoices } from './unit-choices';
+import { readUnitChoices, type UnitChoices } from './unit-choices';
 import { phoneReminders } from './reminders';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
@@ -83,8 +84,8 @@ class PlanError extends Error {
 }
 
 /** The record plan for a record (health-core computeRecordPlan, US-77), or a PlanError. */
-function recordPlanOf(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string): RecordPlan {
-  const plan = computeRecordPlan(readView(recordJson, nowIso, deviceId), new Date(nowIso), readUnitChoices(unitsJson));
+function recordPlanOf(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs): RecordPlan {
+  const plan = computeRecordPlan(file, new Date(nowIso), choices, derived);
   if (!plan) throw new PlanError('This record has no usable height');
   return plan;
 }
@@ -94,7 +95,7 @@ function recordPlanOf(recordJson: string, nowIso: string, deviceId: string, unit
  *  than them sends nothing, and every metric shows in the record's units. */
 export function planJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string): string {
   checkArgs('planJson', arguments);
-  return JSON.stringify(recordPlanOf(recordJson, nowIso, deviceId, unitsJson));
+  return JSON.stringify(recordPlanOf(readView(recordJson, nowIso, deviceId), nowIso, readUnitChoices(unitsJson)));
 }
 
 /** A record plan's on-screen layout, as JSON: the web's results panel uses the same function. */
@@ -135,9 +136,12 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
   let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms: number } | { error: string; planError: boolean };
+  // The plan and My data's screening questions read the same inputs, derived once (US-25 AC58).
+  let derived: PlanInputs | undefined;
   try {
     const start = Date.now();
-    const plan = recordPlanOf(recordJson, nowIso, deviceId, unitsJson);
+    derived = derivePlanInputs(file, new Date(nowIso));
+    const plan = recordPlanOf(file, nowIso, choices, derived);
     let tiles: StatTile[] = [];
     try {
       tiles = recordTiles(plan, choices);
@@ -155,7 +159,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
   // And each screening's tests, newest first (screening-tests.ts).
-  const data = { ...myData(file, nowIso, choices), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
+  const data = { ...myData(file, nowIso, choices, derived), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);
@@ -223,12 +227,13 @@ export function healthWritesJson(recordJson: string, nowIso: string, deviceId: s
 
 /** Every value recorded for one metric, newest first, as JSON (US-25 AC9). `series` "lab": `metric`
  *  is a lab test's series key (US-25 AC25); an app before it sends none, and is answered as before.
- *  "whtr": the waist-to-height series, `metric` unread (US-73 AC7). The record profile shows no
- *  worked-out eGFR series (US-77). */
+ *  "whtr": the waist-to-height series (US-73 AC7); `metric` "whtr-summary" asks for its newest two rows
+ *  and the trend, which an engine before it answers with every row (US-25 AC61). The record profile shows
+ *  no worked-out eGFR series (US-77). */
 export function historyJson(recordJson: string, metric: string, nowIso: string, deviceId: string, unitsJson?: string, series?: string): string {
   checkArgs('historyJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
-  if (series === 'whtr') return JSON.stringify(derivedHistory(file, nowIso));
+  if (series === 'whtr') return JSON.stringify(derivedHistory(file, nowIso, metric === 'whtr-summary'));
   return JSON.stringify(series === 'lab' ? labHistory(file, metric) : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson)));
 }
 

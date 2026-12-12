@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { toCanonicalValue, type UnitSystem } from '@roadmap/health-core/units';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { buildColumns } from '../lib/vitals-columns';
-import { bpPairReady, vitalsCellsOf } from '../lib/vitals-cells';
+import { bpPairOf, vitalsCellsOf } from '../lib/vitals-cells';
 import { routeVitalsEdit } from './ChatEdits';
 
 // `buildColumns` is the one genuinely new pure helper introduced when the
@@ -106,42 +106,42 @@ describe('buildColumns', () => {
 // the fix, leaving the systolic field (e.g. clicking into diastolic) could
 // schedule a save that fired mid-edit and committed a half-entered or stale
 // BP pair, then cleared the draft — the user saw their typed value vanish and
-// a wrong value land. `bpPairReady` is the gate that keeps a save from
+// a wrong value land. `bpPairOf` is the gate that keeps a save from
 // committing unless BOTH fields hold a valid in-range number.
-describe('bpPairReady', () => {
-  it('is false when either field is empty (no half-pair commit)', () => {
-    expect(bpPairReady('120', '')).toBe(false);
-    expect(bpPairReady('', '80')).toBe(false);
-    expect(bpPairReady('', '')).toBe(false);
+describe('bpPairOf', () => {
+  it('is null when either field is empty (no half-pair commit)', () => {
+    expect(bpPairOf('120', '')).toBeNull();
+    expect(bpPairOf('', '80')).toBeNull();
+    expect(bpPairOf('', '')).toBeNull();
   });
 
-  it('is false while a field is mid-typed below its valid range', () => {
+  it('is null while a field is mid-typed below its valid range', () => {
     // User has typed "8" toward "80" — must NOT commit yet.
-    expect(bpPairReady('120', '8')).toBe(false);
+    expect(bpPairOf('120', '8')).toBeNull();
     // Systolic still being typed.
-    expect(bpPairReady('5', '80')).toBe(false);
+    expect(bpPairOf('5', '80')).toBeNull();
   });
 
-  it('is true only when both sys + dia are valid in-range numbers', () => {
-    expect(bpPairReady('120', '80')).toBe(true);
-    expect(bpPairReady('135', '85')).toBe(true);
+  it('is a pair only when both sys + dia are valid in-range numbers', () => {
+    expect(bpPairOf('120', '80')).not.toBeNull();
+    expect(bpPairOf('135', '85')).not.toBeNull();
   });
 
-  it('US-02 AC8: is false for a pair the wrong way up', () => {
-    expect(bpPairReady('80', '120')).toBe(false);
-    expect(bpPairReady('90', '90')).toBe(false);
+  it('US-02 AC8: is null for a pair the wrong way up', () => {
+    expect(bpPairOf('80', '120')).toBeNull();
+    expect(bpPairOf('90', '90')).toBeNull();
   });
 
   it('rejects out-of-physiological-range values', () => {
-    expect(bpPairReady('300', '80')).toBe(false); // sys too high
-    expect(bpPairReady('120', '200')).toBe(false); // dia too high
-    expect(bpPairReady('40', '80')).toBe(false); // sys too low
+    expect(bpPairOf('300', '80')).toBeNull(); // sys too high
+    expect(bpPairOf('120', '200')).toBeNull(); // dia too high
+    expect(bpPairOf('40', '80')).toBeNull(); // sys too low
   });
 
   // US-02 AC20: the gate reads the pair as the cell does (`validateTypedValue`), so a cell showing an error never saves.
-  it('US-02 AC20: is false for a fraction, which the cell shows as "Enter a number"', () => {
-    expect(bpPairReady('120.5', '80')).toBe(false);
-    expect(bpPairReady('120', '80,5')).toBe(false);
+  it('US-02 AC20: is null for a fraction, which the cell shows as "Enter a number"', () => {
+    expect(bpPairOf('120.5', '80')).toBeNull();
+    expect(bpPairOf('120', '80,5')).toBeNull();
     expect(vitalsCellsOf({ sys: '120.5', dia: '80' }, () => 'si')).toEqual([{ keys: ['sys', 'dia'], values: null }]);
   });
 });

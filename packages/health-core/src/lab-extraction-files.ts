@@ -7,6 +7,7 @@ import { LAB_CATALOG, resolveLabCatalogEntry } from './lab-catalog';
 import { METRIC_TYPES } from './validation';
 import { uploadLimitUngraded } from './lab-limits';
 import { METRIC_TO_FIELD } from './mappings';
+import { cutText } from './chat-history';
 import type { AdditionalLabValue, ExtractedValue } from './lab-extraction-contract';
 
 // ---------------------------------------------------------------------------
@@ -84,7 +85,7 @@ export function zipMemberName(zipName: string, memberPath: string): string {
   const tail = `~${(hash >>> 0).toString(16).padStart(8, '0')}/${member}`;
   return tail.length >= MAX_FILE_NAME_LENGTH
     ? tail.slice(0, 10) + keepEnd(tail, MAX_FILE_NAME_LENGTH - 10)
-    : keepStart(zip, MAX_FILE_NAME_LENGTH - tail.length) + tail;
+    : cutText(zip, MAX_FILE_NAME_LENGTH - tail.length) + tail;
 }
 
 /**
@@ -95,12 +96,6 @@ export function zipMemberName(zipName: string, memberPath: string): string {
  */
 export function fileNameLine(text: string): string {
   return text.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '').replace(/[\n\u2028\u2029]+/g, ' ');
-}
-
-/** The first `n` UTF-16 units, never ending on half an emoji. */
-function keepStart(text: string, n: number): string {
-  const cut = text.slice(0, n);
-  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
 /** The last `n` UTF-16 units, never starting on half an emoji. */

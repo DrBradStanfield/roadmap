@@ -1,6 +1,6 @@
 ---
 name: codex-review
-description: Cross-model adversarial review of a change, run as a plain command against docs/review-format.md. Neon (gemini-4-neon-medium, via agy) runs beside the fresh Opus adversary on clinical, record save/merge/FHIR, security, privacy and agent-contract changes and at checkpoints (tooling gets the adversary alone, US-40 AC23; hooks, guards and merge or ship tooling count as agent contract, docs/git-workflow.md § Reviews); Codex gpt-6.2-astra is the further review, only when needed (a disputed blocking finding, a re-check that still refutes the fix, or a design note or high-risk change that needs a third reader). REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes whatever their size; skip ONLY outside those classes (doc/blog sweeps, one-liners). Runs only on Brad's Mac on his subscriptions, never an API key. Loops, cloud sessions and CI never run, request or wait on it. Also whenever asked for a "cross-model review", Neon or Astra. Advisory only.
+description: Cross-model adversarial review of a change, run as a plain command against docs/review-format.md. Neon (gemini-4-neon-medium, via agy) runs beside the fresh Opus adversary on clinical, record save/merge/FHIR, security, privacy and agent-contract changes and at checkpoints (tooling gets the adversary alone, US-40 AC23; hooks, guards and merge or ship tooling count as agent contract, docs/git-workflow.md § Reviews); Codex gpt-6.3-astra (US-40 AC25) is the further review, only when needed (a disputed blocking finding, a re-check that still refutes the fix, or a design note or high-risk change that needs a third reader). REQUIRED before committing clinical, merge/FHIR, security or agent-contract changes whatever their size; skip ONLY outside those classes (doc/blog sweeps, one-liners). Runs only on Brad's Mac on his subscriptions, never an API key. Loops, cloud sessions and CI never run, request or wait on it. Also whenever asked for a "cross-model review", Neon or Astra. Advisory only.
 ---
 
 # Cross-model review
@@ -29,7 +29,7 @@ them exactly, with no extra flags:
 # Neon: beside the adversary, on the classes above
 agy -p "<prompt>" --project claude_business --model gemini-4-neon-medium
 # Astra: the further review, only when needed
-/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex exec -m gpt-6.2-astra -c model_reasoning_effort="medium" "<prompt>"
+/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex exec -m gpt-6.3-astra -c model_reasoning_effort="medium" "<prompt>"
 ```
 
 **The prompt names the subject.** The reviewer reads the live checkout

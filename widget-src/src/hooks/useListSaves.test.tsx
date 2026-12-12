@@ -20,7 +20,7 @@ vi.mock('../lib/roadmap-data', () => ({
   saveScreening: async (...a: unknown[]) => { store.calls.push(['screening', ...a]); return store.ok; },
   saveSupplement: async (...a: unknown[]) => { store.calls.push(['supplement', ...a]); return store.ok; },
   deleteSupplementApi: async (...a: unknown[]) => { store.calls.push(['stop', ...a]); return store.ok; },
-  loadLatestMeasurements: async () => ({ medications: [{ medicationKey: 'statin' }], screenings: [] }),
+  loadLatestMeasurementsSync: () => ({ medications: [{ medicationKey: 'statin' }], screenings: [] }),
 }));
 const mirror = vi.hoisted(() => ({ patches: [] as unknown[] }));
 vi.mock('../lib/chat-mirror', () => ({ writeMirror: (p: unknown) => { mirror.patches.push(p); } }));

@@ -609,6 +609,7 @@ describe('US-07 AC6: the form withholds its medicine wording when the plan does'
       await waitFor(() => expect(planCard(view.container, 'This plan is built for adults')).toBeDefined());
       await waitFor(() => expect(vitalsRow(view.container, 'Waist')?.querySelector('.bt-ref-label')?.textContent).toMatch(/^Target: </));
 
+      showTables(view.container); // the saved days are drawn once the table shows (US-62 AC57)
       const weight = vitalsRow(view.container, 'Weight')!;
       expect(weight.querySelector('.bt-ref-label')).toBeNull();
       expect(weight.textContent).toContain('80');
@@ -650,6 +651,7 @@ describe('US-07 AC6: the form withholds its medicine wording when the plan does'
     ] as const)('with %s, a saved LDL shows with no hint and no colour', async (_, gap, noPlan) => {
       const view = await guestWith({ ...MINOR, ...gap });
       const ldl = await waitFor(() => {
+        showTables(view.container); // the saved days are drawn once the table shows (US-62 AC57)
         const r = view.container.querySelector('.bt-row[data-metric="ldl"]');
         if (!r?.querySelector('.bt-value-num')) throw new Error('no LDL value on the page');
         return r;

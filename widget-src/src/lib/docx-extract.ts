@@ -8,7 +8,7 @@
  * range and previous result beside it. Regex over the XML, no DOM: only
  * text nodes and the paragraph, row and cell boundaries matter.
  */
-import JSZip from 'jszip';
+import { zipReader } from './zip-reader';
 import { inflateCapped } from '@roadmap/health-core/lab-extraction';
 import { cutText } from './cut-text';
 
@@ -245,6 +245,7 @@ function addPartLines(xml: string, lines: string[], kept: { chars: number }): bo
  * its XML passes MAX_XML_BYTES.
  */
 export async function docxToText(data: ArrayBuffer, signal?: AbortSignal): Promise<{ text: string; truncated: boolean; picturesOnly: boolean }> {
+  const { default: JSZip } = await zipReader();
   const zip = await JSZip.loadAsync(data);
   const body = zip.file('word/document.xml');
   if (!body) throw new Error('not a docx');

@@ -53,7 +53,7 @@ extension RecordStore {
     /// (eGFR, waist-to-height) the screen drawn too, since it reads the plan for the day drawn
     /// (an 18th birthday, a next-day resume; review round 3).
     private func stamp(_ series: String?) -> Stamp {
-        Stamp(revision: revision, draws: series.map(HealthPage.series.contains) == true ? draws : nil)
+        Stamp(revision: revision, draws: series == "whtr" ? draws : nil)
     }
 
     /// A chart reads a record that is drawn, held undrawn or not yet loaded; never an unreadable one
