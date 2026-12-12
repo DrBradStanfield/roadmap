@@ -60,9 +60,15 @@ describe('US-64 AC46, AC46a and AC46b: raw HTML, script tags and string-built co
     ['srcdoc', "frame.setAttribute('SrcDoc', html);"],
     ['parseHTMLUnsafe', 'Document.parseHTMLUnsafe(html);'],
     ["createElementNS(ns, 'script')", "document.createElementNS('http://www.w3.org/2000/svg', 'script');"],
+    ["createElementNS(ns, 'script')", 'document.createElementNS(\n  NS,\n  `SCRIPT`\n);'],
   ])('the %s row catches %s', (name, sample) => {
     const row = ALLOWED.find(([n]) => n === name);
     expect(row?.[1].test(sample)).toBe(true);
+  });
+
+  it('the srcdoc row does not count the about:srcdoc URL on its own', () => {
+    const row = ALLOWED.find(([n]) => n === 'srcdoc');
+    expect(row?.[1].test("if (location.href === 'about:srcdoc') return;")).toBe(false);
   });
 
   it.each(ALLOWED)('%s appears only in its listed files', (_name, pattern, list) => {
