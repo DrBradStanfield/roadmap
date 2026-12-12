@@ -33,6 +33,7 @@ export function drive(upload: HealthUploadAPI, files: File[]): Driven {
       states.push(s);
       for (const effect of step.effects) runEffect(port, effect);
     },
+    open: async () => upload,
     prepare: async () => upload,
     reads: new Map(),
     unitSystem: 'si',

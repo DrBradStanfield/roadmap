@@ -53,7 +53,7 @@ inrel() { [ -f .git ] && [ -n "${D:-}" ] && [ "$(pwd -P)" = "$D" ] || { echo "ST
 #    When done: cd back, `git worktree remove --force "$D"` (--force: the build output).
 
 # 1. Build the live v2 widget bundle (from project root). build:shopify-prod
-#    emits health-plan-v2.js and its lazy chunks (history, upload, PDF reader)
+#    emits health-plan-v2.js and its lazy chunks (history, upload, JSZip, PDF reader)
 #    into the extension assets. (build:widget only builds the side bundles: chat, widgets.)
 inrel && npm run build:shopify-prod
 

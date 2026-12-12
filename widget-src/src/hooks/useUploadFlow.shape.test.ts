@@ -36,8 +36,11 @@ describe('US-12 AC26: the upload adapter holds no mode beside the shared state',
   // Adversary R2: a mode hidden in a field of a ref object is still a mode beside the state.
   it('the data the refs hold has only bytes, pages, per-file words and the pick\'s counts: no run outcome, no failure, no flag', () => {
     expect(fieldsOf('Held')).toEqual(['run', 'leftOut', 'docx', 'known', 'files']);
-    expect(fieldsOf('HeldFile')).toEqual(['file', 'entry', 'pages', 'note']);
-    expect(source).toMatch(/useRef<\{ run: number; ready: Promise<HealthUploadAPI \| null> \} \| null>\(null\)/);
+    // `listing`: a ZIP's members, listed while the run is prepared (US-12 AC36); data, not a mode.
+    expect(fieldsOf('HeldFile')).toEqual(['file', 'entry', 'listing', 'pages', 'note']);
+    // One run's preparation: two promises of the bundle, no flag (US-12 AC36).
+    expect(source).toMatch(/type Prepared = \{ run: number; open: Promise<HealthUploadAPI \| null>; ready: Promise<HealthUploadAPI \| null> \};/);
+    expect(source).toMatch(/useRef<Prepared \| null>\(null\)/);
     // The pending Save's counts only: no outcome of a Save is held beside the state (mount 3b).
     expect(source).toMatch(/useRef<ProductEventMetadata \| undefined>\(undefined\)/);
     expect(source).not.toMatch(/SaveOutcome/);

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * US-12 AC33: the PDF reader is its own chunk. A run decides whether it needs it before anything is read or sent:
- * a pick that holds a PDF or a ZIP (whose members are not listed yet) fetches it first, and one that will not load
- * refuses the run then, never after a send. A photo-only pick never asks for it. A Stop while it loads is the
+ * a pick that holds a PDF, or a ZIP whose listing holds one (US-12 AC36), fetches it first, and one that will not
+ * load refuses the run then, never after a send. A photo-only pick never asks for it. A Stop while it loads is the
  * person's choice: a late answer, a load or a failure, changes nothing. Synthetic files only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,12 +51,13 @@ const settle = () => new Promise((r) => setTimeout(r, 30));
 const failed = () => vi.mocked(trackProductEvent).mock.calls.filter(([n]) => n === 'upload_extract_failed');
 
 describe('a run needs the PDF reader decided before any read or send (US-12 AC33)', () => {
-  it.each([[['scans.zip']], [['photo.jpg', 'scans.zip']]])('%j with a reader that will not load: refused before anything is listed or sent', async (names) => {
+  it.each([[['scans.zip']], [['photo.jpg', 'scans.zip']]])('%j with a reader that will not load: refused before anything is read or sent', async (names) => {
     loadPdfReader.mockRejectedValue(new Error('Failed to fetch dynamically imported module'));
     pick(...names);
     await waitFor(() => expect(document.body.textContent).toContain(REFUSED_TEXT.server));
     await settle();
-    expect(getZipEntries).not.toHaveBeenCalled();
+    // The ZIP is listed on the device to see that it holds a PDF (US-12 AC36); none of its members is read.
+    expect(getZipEntries).toHaveBeenCalledOnce();
     expect(resizeImage).not.toHaveBeenCalled();
     expect(labImport).not.toHaveBeenCalled();
     expect(Sentry.captureException).toHaveBeenCalledOnce();

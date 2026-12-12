@@ -13,6 +13,7 @@ import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import type { KnownIndex } from '@roadmap/health-core/upload-known';
 import { BUSY_NOTICE_TEXT, EMPTY_ZIP_TEXT, FAIL_TEXT, OVER_LIMIT_TEXT, REFUSED_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import type { LabImportResult, PageContent } from './api-types';
+import type { ZipEntry } from './zip-extract';
 import { readResult, shortName, type FileNotice, type FileNoticeReason, type FileResult } from './upload-pipeline';
 
 export const MAX_FILES = UPLOAD_LIMITS.web.filesPerPick; // also the server's per-IP daily limit (US-12 AC17)
@@ -23,6 +24,8 @@ export const MAX_FILES = UPLOAD_LIMITS.web.filesPerPick; // also the server's pe
 export interface HeldFile {
   file?: File;
   entry?: { async(type: 'blob'): Promise<Blob> };
+  /** A ZIP's listing, started while the run is prepared (useUploadFlow `begin`) and read by its `list` effect. */
+  listing?: Promise<ZipEntry[]>;
   pages?: PageContent[];
   note?: FileNotice;
 }
