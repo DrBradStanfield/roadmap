@@ -8,7 +8,7 @@ import type { LatestMeasurementsResult } from '../lib/api-types';
 import { getBackendKind, getEraseIdentity } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { Sentry } from '../lib/sentry';
-import { loadFromLocalStorage } from '../lib/storage';
+import { tabMirror } from '../lib/storage';
 import { createRemoteChangeRelay, type ProfileForm } from '../lib/remote-replay';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 import type { RemoteChange } from '@roadmap/health-core/record-host';
@@ -199,7 +199,7 @@ export function useRecordApply(args: {
         if (getEraseIdentity() !== erase) return null;
         if (erase !== shown) return eraseLater(erase, shown) ? undefined : null;
         if (!relay.holding()) return undefined;
-        const kept = loadFromLocalStorage();
+        const kept = tabMirror(erase);
         return { inputs: later().savedProfile(), medications: kept?.medications ?? [], screenings: kept?.screenings ?? [] };
       }).then(() => {});
     }

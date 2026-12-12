@@ -8,15 +8,18 @@
  * form fields are empty (their values are saved as measurements), so the copy's
  * `inputs` hold only the profile and the numbers sit in `previousMeasurements`.
  */
+import { saveGuestMirror } from './testing/guest-mirror';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act } from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { buildChatContextJson, type ChatContextPayload } from '@roadmap/health-core/chat-context';
 import type { ApiMeasurement, ApiMedication, ApiScreening } from '@roadmap/health-core/mappings';
 import {
-  clearLocalStorage, loadFromLocalStorage, loadGuestInputs, saveToLocalStorage, saveUnitPreference,
+  clearLocalStorage, loadFromLocalStorage, loadGuestInputs, saveUnitPreference,
   MIRROR_CHANGED_EVENT, MIRROR_KEY,
 } from './lib/storage';
+import { initRoadmapStore } from './lib/roadmap-data';
+import { LocalStorageAdapter } from './storage/local-storage-adapter';
 import { writeMirror } from './lib/chat-mirror';
 import { sendMessage } from './lib/chat-api';
 import { useChatState } from './hooks/useChatState';
@@ -48,7 +51,7 @@ const SAVED = [row('weight', 82), row('ldl', 3.1)];
 /** What HealthTool writes on load for a returning user: the record's profile
  *  as `inputs`, the newest saved row per metric beside it. */
 function seedReturningUser() {
-  saveToLocalStorage(PROFILE, SAVED, [], []);
+  saveGuestMirror(PROFILE, SAVED, [], []);
 }
 
 /** The context a chat surface would send now: it hands the chat a reader. */
@@ -78,7 +81,7 @@ describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
   });
 
   it('US-15 AC10: the bubble and the embed send what the widget sends: the unit system and the dated values', () => {
-    saveToLocalStorage({ ...PROFILE, unitSystem: 'conventional' }, SAVED, [], []);
+    saveGuestMirror({ ...PROFILE, unitSystem: 'conventional' }, SAVED, [], []);
     expect(loadGuestInputs()).toMatchObject({
       unitSystem: 'conventional',
       measurementHistory: { weight: [{ date: '2026-09-01', value: 82 }], ldl: [{ date: '2026-09-01', value: 3.1 }] },
@@ -91,7 +94,7 @@ describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
     vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
       .mockReturnValue({ timeZone: 'America/New_York' } as Intl.ResolvedDateTimeFormatOptions);
     try {
-      saveToLocalStorage({ heightCm: 178, sex: 'male' }, SAVED, [], []);
+      saveGuestMirror({ heightCm: 178, sex: 'male' }, SAVED, [], []);
       expect(loadGuestInputs()?.unitSystem).toBe('conventional');
       // A saved preference wins over the detected one, as in the widget.
       saveUnitPreference('si');
@@ -103,16 +106,16 @@ describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
   });
 
   it('US-15 AC10: a longitudinal value in the mirror\'s inputs (a stale form value an older bundle wrote) never outranks the saved one', () => {
-    saveToLocalStorage({ ...PROFILE, weightKg: 80, ldlC: 5 }, SAVED, [], []);
+    saveGuestMirror({ ...PROFILE, weightKg: 80, ldlC: 5 }, SAVED, [], []);
     expect(loadGuestInputs()).toMatchObject({ weightKg: 82, ldlC: 3.1 });
     expect(loadFromLocalStorage()?.inputs).toEqual(PROFILE);
     // With nothing saved, the stale value is not sent at all.
-    saveToLocalStorage({ ...PROFILE, weightKg: 80 }, [], [], []);
+    saveGuestMirror({ ...PROFILE, weightKg: 80 }, [], [], []);
     expect(loadGuestInputs()?.weightKg).toBeUndefined();
   });
 
   it('US-15 AC10: saved values with no profile are not treated as empty', () => {
-    saveToLocalStorage({}, SAVED, [], []);
+    saveGuestMirror({}, SAVED, [], []);
     expect(loadGuestInputs()).toMatchObject({ weightKg: 82, ldlC: 3.1 });
   });
 
@@ -126,18 +129,18 @@ describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
   // US-62 AC13: a saved blood test opens the whole form, but the embed, like
   // the widget's chat, waits for all four answers: height, weight, sex, birth.
   it('US-15 AC10: the chatbot embed stays muted for a user whose only saved values are blood tests, until the weight is saved', async () => {
-    saveToLocalStorage(PROFILE, [row('ldl', 3.1)], [], []);
+    saveGuestMirror(PROFILE, [row('ldl', 3.1)], [], []);
     await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     expect(captured.embed?.muted).toBe(true);
-    act(() => saveToLocalStorage(PROFILE, [row('ldl', 3.1), row('weight', 82)], [], []));
+    act(() => saveGuestMirror(PROFILE, [row('ldl', 3.1), row('weight', 82)], [], []));
     expect(captured.embed?.muted).toBe(false);
   });
 
   it('US-15 AC10 (US-62 AC13): the chatbot embed stays muted until the birth month and year are saved', async () => {
-    saveToLocalStorage({ heightCm: 178, sex: 'male' }, [row('weight', 82)], [], []);
+    saveGuestMirror({ heightCm: 178, sex: 'male' }, [row('weight', 82)], [], []);
     await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     expect(captured.embed?.muted).toBe(true);
-    act(() => saveToLocalStorage({ heightCm: 178, sex: 'male', birthYear: 1970, birthMonth: 5 }, [row('weight', 82)], [], []));
+    act(() => saveGuestMirror({ heightCm: 178, sex: 'male', birthYear: 1970, birthMonth: 5 }, [row('weight', 82)], [], []));
     expect(captured.embed?.muted).toBe(false);
   });
 
@@ -179,11 +182,58 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
   };
   const COLONOSCOPY: ApiScreening = { id: 's1', screeningKey: 'colorectal_method', value: 'colonoscopy_10yr', updatedAt: '2026-09-01T00:00:00Z' };
 
-  it('US-15 AC10: every write to the mirror tells an embed on the page', () => {
+  it('US-34 AC10, US-15 AC10: the storefront bubble reads only the chosen record at send time', async () => {
+    const guest = await import('./lib/storage');
+    const { noteClearedFor, CLEARED_ERASE_KEY } = await import('./lib/cleared-erase');
+    const { writeMirror: guestSave, NO_RECORD } = await import('./lib/chat-mirror');
+    const { LocalStorageAdapter } = await import('./storage/local-storage-adapter');
+    await (await import('./lib/roadmap-data')).initRoadmapStore(new LocalStorageAdapter());
+    guestSave({ ...NO_RECORD, profile: PROFILE, screenings: [COLONOSCOPY] });
+    vi.resetModules();
+    const { siteChat } = await import('./site-chat');
+    siteChat(document.createElement('div'), vi.fn()).open();
+    const read = () => contextNow(captured.section?.guestInputs);
+    expect(read()).toMatchObject({ heightCm: 178, screenings: [{ screeningKey: COLONOSCOPY.screeningKey }] });
+
+    localStorage.setItem(guest.BACKEND_KEY, 'memory');
+    noteClearedFor('memory', '[0,null]');
+    expect(read()).toBeNull();
+    vi.resetModules();
+    const { MemoryAdapter, MemoryCloud } = await import('@roadmap/health-core/memory-adapter');
+    await (await import('./lib/roadmap-data')).initRoadmapStore(new MemoryAdapter(new MemoryCloud()));
+    const { writeMirror: cloudSave } = await import('./lib/chat-mirror');
+    cloudSave({ ...NO_RECORD, profile: { ...PROFILE, heightCm: 165 }, medications: [STATIN] });
+    guestSave({ profile: { ...PROFILE, heightCm: 180 } });
+    expect(read()).toMatchObject({ heightCm: 165, medications: [{ medicationKey: STATIN.medicationKey }], screenings: [] });
+
+    noteClearedFor('memory', '[1,null]');
+    cloudSave({ profile: PROFILE });
+    expect(read()).toBeNull();
+    localStorage.removeItem(guest.BACKEND_KEY);
+    noteClearedFor('local', '[0,null]');
+    guestSave({ profile: { ...PROFILE, heightCm: 181 } });
+    expect(read()).toMatchObject({ heightCm: 181, medications: [], screenings: [{ screeningKey: COLONOSCOPY.screeningKey }] });
+    const snapshot = localStorage.getItem(MIRROR_KEY)!;
+    localStorage.setItem(MIRROR_KEY, JSON.stringify({ inputs: PROFILE }));
+    expect(read()).toBeNull();
+    localStorage.setItem(MIRROR_KEY, snapshot);
+    localStorage.removeItem(CLEARED_ERASE_KEY);
+    expect(read()).toBeNull();
+    noteClearedFor('local', '[0,null]');
+    localStorage.setItem('health_roadmap_log_off_id', 'next');
+    expect(read()).toBeNull();
+    vi.resetModules();
+    const fresh = await import('./site-chat');
+    fresh.siteChat(document.createElement('div'), vi.fn()).open();
+    expect(read()).toBeNull();
+  });
+
+  it('US-15 AC10: every write to the mirror tells an embed on the page', async () => {
+    await initRoadmapStore(new LocalStorageAdapter());
     const seen = vi.fn();
     window.addEventListener(MIRROR_CHANGED_EVENT, seen);
     try {
-      saveToLocalStorage(PROFILE, SAVED, [], []);
+      saveGuestMirror(PROFILE, SAVED, [], []);
       writeMirror({ medications: [STATIN] });
       expect(seen).toHaveBeenCalledTimes(2);
     } finally {
@@ -192,7 +242,8 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
   });
 
   // The values and their derived fields come from the store at each write (US-34 AC11, lib/chat-mirror.test.ts).
-  it('US-15 AC10: a medication or screening write replaces its own list and keeps the saved profile', () => {
+  it('US-15 AC10: a medication or screening write replaces its own list and keeps the saved profile', async () => {
+    await initRoadmapStore(new LocalStorageAdapter());
     seedReturningUser();
     writeMirror({ medications: [STATIN] });
     writeMirror({ screenings: [COLONOSCOPY] });
@@ -212,7 +263,7 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
 
   it('US-15 AC10: the bubble and the embed POST no row id, update time or lamport clock', async () => {
     // The mirror holds the store's rows as they are, bookkeeping included.
-    saveToLocalStorage(PROFILE, SAVED, [{ ...STATIN, id: 'row-7f3a', lamport: 42 } as ApiMedication],
+    saveGuestMirror(PROFILE, SAVED, [{ ...STATIN, id: 'row-7f3a', lamport: 42 } as ApiMedication],
       [{ ...COLONOSCOPY, id: 'row-9c1e', lamport: 43 } as ApiScreening]);
     const real = await vi.importActual<typeof import('./lib/chat-api')>('./lib/chat-api');
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -233,10 +284,13 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
   });
 
   it('US-15 AC10: the chatbot embed hears another tab write the mirror, and no other key', async () => {
+    seedReturningUser();
+    const snapshot = localStorage.getItem(MIRROR_KEY)!;
+    localStorage.removeItem(MIRROR_KEY);
     await mountEntry('health-chatbot-embed-root', () => import('./chat-loader'));
     expect(captured.embed?.muted).toBe(true);
     // Another tab saved: the value lands, then the browser tells this tab.
-    localStorage.setItem(MIRROR_KEY, JSON.stringify({ inputs: PROFILE, previousMeasurements: SAVED }));
+    localStorage.setItem(MIRROR_KEY, snapshot);
     act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'some_other_key' })); });
     expect(captured.embed?.muted).toBe(true);
     act(() => { window.dispatchEvent(new StorageEvent('storage', { key: MIRROR_KEY })); });
@@ -247,7 +301,7 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
 describe('US-07 AC7: every chat reads the saved lab eGFR the plan reads', () => {
   const LAB = { labEgfr: 40, labEgfrDate: '2026-09-01' };
   /** Ruth-shaped: a misread creatinine (a urine ratio) saved on the lab eGFR's day. */
-  const seedRuth = () => saveToLocalStorage(PROFILE, [...SAVED, row('creatinine', 15)], [], [], LAB);
+  const seedRuth = () => saveGuestMirror(PROFILE, [...SAVED, row('creatinine', 15)], [], [], LAB);
   const eGFR = (payload: ChatContextPayload | null) => JSON.parse(buildChatContextJson(payload!)!).derivedValues.eGFR;
 
   it('US-07 AC7: loadGuestInputs reads the lab eGFR on the creatinine\'s day', () => {
@@ -257,7 +311,7 @@ describe('US-07 AC7: every chat reads the saved lab eGFR the plan reads', () => 
   });
 
   it('US-07 AC7: a saved creatinine from a later day outdates the lab eGFR', () => {
-    saveToLocalStorage(PROFILE, [...SAVED, row('creatinine', 80)], [], [], { labEgfr: 40, labEgfrDate: '2026-07-01' });
+    saveGuestMirror(PROFILE, [...SAVED, row('creatinine', 80)], [], [], { labEgfr: 40, labEgfrDate: '2026-07-01' });
     expect(loadGuestInputs()).not.toHaveProperty('labEgfr');
     expect(eGFR(loadGuestInputs())).toBeGreaterThan(80);
   });
@@ -277,9 +331,9 @@ describe('US-07 AC7: every chat reads the saved lab eGFR the plan reads', () => 
   it('US-07 AC7: the mirror keeps the lab eGFR, and drops one the schema refuses', () => {
     seedRuth();
     expect(loadFromLocalStorage()?.labEgfr).toEqual(LAB);
-    saveToLocalStorage(PROFILE, SAVED, [], [], { labEgfr:5000, labEgfrDate: '2026-09-01' });
+    saveGuestMirror(PROFILE, SAVED, [], [], { labEgfr:5000, labEgfrDate: '2026-09-01' });
     expect(loadFromLocalStorage()?.labEgfr).toBeNull();
-    saveToLocalStorage(PROFILE, SAVED, [], [], { labEgfr:40, labEgfrDate: 'soon' });
+    saveGuestMirror(PROFILE, SAVED, [], [], { labEgfr:40, labEgfrDate: 'soon' });
     expect(loadFromLocalStorage()?.labEgfr).toBeNull();
   });
 });
