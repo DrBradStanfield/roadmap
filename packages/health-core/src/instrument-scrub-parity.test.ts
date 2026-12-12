@@ -481,33 +481,39 @@ describe('free-text scrub parity', () => {
   // The value and email rules backtracked from every position inside a long
   // run: about 0.8 s for 40,000 digits or letters. Linear now. The test times
   // growth, not speed (an absolute budget fails on a loaded machine,
-  // docs/gotchas.md): 4x the run must take under 10x the time (linear about 4x,
-  // quadratic about 16x), each size the fastest of three runs.
+  // docs/gotchas.md). One 16x step, not 4x steps: linear grows about 16x,
+  // quadratic about 256x, and the limit of 64 sits 4x from each. Each size is
+  // the fastest of seven runs, taken in turn after a warm-up, so a slow spell
+  // on a shared runner slows both sizes and noise, which only adds time, drops out.
   it('US-09 AC7f — long runs of digits or letters scrub in linear time, on both copies', () => {
-    const SIZES = [10_000, 40_000, 160_000];
-    const GROWTH_LIMIT = 10; // per 4x step: linear ~4, quadratic ~16
+    const SMALL = 5_000;
+    const LARGE = 80_000; // 16x SMALL
+    const GROWTH_LIMIT = 64; // linear ~16, quadratic ~256
+    const ROUNDS = 7;
     const FLOOR_MS = 1; // below this a timer reading is noise, not a cost
     const HANG_MS = 10_000; // last-resort backstop, whatever the machine
+    const SLOW_MS = 1_000; // a linear run takes about 12 ms
     for (const impl of [source, copy]) {
       for (const char of ['1', 'a']) {
         const name = `${impl === copy ? 'copy' : 'source'} ${char}`;
-        const fastest = (run: string) => {
-          let best = Infinity;
-          for (let attempt = 0; attempt < 3; attempt += 1) {
-            const start = performance.now();
-            expect(impl.scrubText(run), name).toBe(run);
-            best = Math.min(best, performance.now() - start);
-          }
-          return best;
+        const small = char.repeat(SMALL);
+        const large = char.repeat(LARGE);
+        const time = (run: string) => {
+          const start = performance.now();
+          expect(impl.scrubText(run), name).toBe(run);
+          return performance.now() - start;
         };
-        let previous = fastest(char.repeat(SIZES[0]));
-        for (const size of SIZES.slice(1)) {
-          const took = fastest(char.repeat(size));
-          expect(took, `${name} at ${size}`).toBeLessThan(HANG_MS);
-          expect(took / Math.max(previous, FLOOR_MS), `${name}: growth from ${size / 4} to ${size} characters`)
-            .toBeLessThan(GROWTH_LIMIT);
-          previous = took;
+        time(small); // warm-up: the first call compiles the patterns
+        let bestSmall = Infinity;
+        let bestLarge = Infinity;
+        for (let round = 0; round < ROUNDS; round += 1) {
+          bestSmall = Math.min(bestSmall, time(small));
+          bestLarge = Math.min(bestLarge, time(large));
+          expect(bestLarge, `${name} at ${LARGE}`).toBeLessThan(HANG_MS);
+          if (bestLarge > SLOW_MS) break; // far past linear already: fail on the ratio now, not on the timeout
         }
+        expect(bestLarge / Math.max(bestSmall, FLOOR_MS), `${name}: growth from ${SMALL} to ${LARGE} characters`)
+          .toBeLessThan(GROWTH_LIMIT);
       }
     }
   }, 60_000);
