@@ -13,8 +13,9 @@ change below is like for like. Nothing tracked changed except the ledger.
 - The web shrank slightly (widget-src 75 lines, standalone 41) as pure parts moved to health-core.
 - `android/bridge/generated/` now exists: a Kotlin side generated from `contract.schema.json` (PR 2655). There is
   still no Android app and no JavaScript host for one.
-- Of the twelve moves in H: 4 done, 8 part done, none untouched.
-- Untangle: 19 of 33 root fixes done, 8 part done, 3 open, 3 blocked, 0 held.
+- Of the twelve moves in H: 5 done, 5 part done, 2 closed after a twin check found two flows, not one.
+- Untangle: 20 of 33 root fixes done, 7 part done, 3 open, 3 blocked, 0 held.
+- What remains separate between the clients is mostly interaction design, not duplicated rules (Twin checks, below).
 
 ## A. Production code by layer
 
@@ -62,9 +63,9 @@ Unchanged from 7 Dec except these rows. Not recounted per feature.
 | Onboarding | both, separate | step rule shared as a table (`onboarding-steps.ts`), iPhone replays it; the view still decides each step's edit (lead I-8) |
 | Chat | web in health-core; Swift own | `chat-turn` ported to Swift by table (`ChatTurn.swift`, PR 2669) |
 | Erase | both duplicated | web pure part in health-core with a 315-case table (PR 2691); the iPhone keeps its own `Phase` |
-| Account switch | both duplicated | web pure part in health-core with a 190-case table (PR 2692); the iPhone keeps its own |
+| Account switch | both duplicated | web pure part in health-core with a 190-case table (PR 2692); the iPhone keeps its own, a different flow (twin check) |
 | Documents and originals | both, separate | open and delete transitions in health-core, iPhone replays them (PRs 2660, 2680) |
-| Settings, units | both, separate | units machine in health-core (PR 2659); no Swift port held to it |
+| Settings, units | both, separate | units machine in health-core (PR 2659); the iPhone's is a different flow (twin check) |
 | Record-first plan (US-77) | new | screening history, record screening and medicine rules in health-core; the screening test sheet and medicine sheet replayed by Swift tables |
 
 ## C. Logic Android would rewrite today
@@ -114,30 +115,31 @@ The 7 Dec text gave 28 for the web; this grep finds 30 at 447cc8a46 (one file ho
 `shared-constants.json` besides. Tables with no Swift replay: erase-machine, switch-flow, form-places,
 move-test-flow, value-entry-draft.
 
-**Modes held beside or instead of one state** (the 7 Dec list, each file read again):
+**Modes held beside or instead of one state** (the 7 Dec list, each file read again): 12 done, 1 closed, 2 open.
 
 | # | File | 12 Dec |
 |---:|---|---|
 | 1 | `Chat/ChatView.swift` | done: `ChatTurn` (PR 2669); `request: Task?` kept only for Stop; `showingHistory` is a view toggle |
-| 2 | `LabUpload/LabUploadSheet.swift` | done: one pick state (PR 2670) |
+| 2 | `LabUpload/LabUploadSheet.swift` | done: one pick state, `Pick` (PR 2670) |
 | 3 | `MyData/MyDataView.swift` | done: one presented sheet (PR 2656); `picking` still a Bool beside it |
 | 4 | `hooks/useLongitudinalSave.ts` | done: saving one state (PR 2686); PSA commit holds value and day (PR 2699) |
 | 5 | `components/ValuePage.tsx` | done: `ValueEntryDraft` in health-core (PR 2690) |
-| 6 | `components/ChatEdits.tsx` | open: `medUndo`, `profileProposal`, `notice` still three nullables |
+| 6 | `components/ChatEdits.tsx` | closed: `medUndo`, `profileProposal` and `notice` are three independent banners, not one mode (twin check); `ChatEdits.swift` keeps the same three |
 | 7 | `components/MoveTestPanel.tsx` | done: `move-test-flow.ts` in health-core (PR 2689) |
 | 8 | `components/InputPanel.tsx` | done: drafts and prefill one state (PR 2696) |
-| 9 | `standalone/sync-control.tsx` | part: the picker is one state (PR 2693); `refused` and `error` remain |
-| 10 | `App/WelcomeView.swift` | done: `WelcomeSheet` state (PR 2707) |
+| 9 | `standalone/sync-control.tsx` | done: the picker is one state, `PickerState` (PR 2693) |
+| 10 | `App/WelcomeView.swift` | done: `WelcomeConnect.Sheet` (`WelcomeSheet.swift`, PR 2707) |
 | 11 | `MyData/DocumentPage.swift` | done: `DocumentOriginal`, replayed from health-core (PR 2680) |
 | 12 | `MyData/FormFieldRow.swift` | done: asking is part of the save state (PR 2681) |
 | 13 | `MyData/MetricDetailView.swift` | open: `lpaRefusal` beside `MetricRead` |
-| 14 | `AppleHealthMetrics/SleepPage.swift` | done: one read state for the live pages (PR 2678) |
+| 14 | `AppleHealthMetrics/SleepPage.swift` | done: `LiveRead`, one read state for the live pages (PR 2678) |
 | 15 | `components/HealthTool.tsx` | open: three overlay flags (borderline, as on 7 Dec) |
 
 ## F. Untangle ledger
 
-`ROOT-FIXES.md` ranked table (`grep -E '^\| R[0-9]'`): 33 root fixes. Done 19, part done 8, open 3, blocked 3,
-held 0 (7 Dec: 18, 7, 4, 3, 1). Changed state: R30 done (PR 2433); R11 part done (PRs 2436, 2468); R15 part done
+`ROOT-FIXES.md` ranked table (`grep -E '^\| R[0-9]'`): 33 root fixes. Done 20, part done 7, open 3, blocked 3,
+held 0 (7 Dec: 18, 7, 4, 3, 1). Changed state: R30 done (PR 2433); R17 done (PR 2732, orchestrator ruling
+2026-12-12: the native list stays native, held to the table); R11 part done (PRs 2436, 2468); R15 part done
 (PR 2151 closed, the web half landed in four PRs). Lead files (a status count over the CSVs): `leads/` 142 (97 done,
 7 closed, 21 partial, 17 not started); `state-leads/` 439 (275 done, 118 closed, 11 partial, 27 not started,
 4 decided, 2 await the owner, 1 in progress, 1 cannot tell). Not done and flagged `needs_brad` yes: 24.
@@ -155,7 +157,6 @@ held 0 (7 Dec: 18, 7, 4, 3, 1). Changed state: R30 done (PR 2433); R11 part done
 | R12 | Clear pending reminders after an erase | open | S |
 | R15 | Chat history open is one state that retries | part done (iPhone half) | M |
 | R16 | The phone reads constants and rules from the engine | part done (M1, M16 left) | S |
-| R17 | Phone allow-list from the adapters | part done (route table pinned) | S |
 | R19 | Reminders switch hold as one state | blocked on R1 | S |
 | R33 | Security track | blocked (orchestrator) | ? |
 
@@ -169,8 +170,8 @@ held 0 (7 Dec: 18, 7, 4, 3, 1). Changed state: R30 done (PR 2433); R11 part done
 | 4 | Erase flow | health-core `erase-machine.ts` + table | `DataEraser.swift:39` | not pinned: Swift does not replay the table |
 | 5 | Erase words | `erase-copy.ts` | `EraseText.swift` | the chat-deleted line pinned (`shared-constants.json`, PR 2668); the rest not (S58a) |
 | 6 | Sync status words | `sync-control.tsx` | `SyncStatusText.swift` | pinned per provider (`syncWords`, PR 2668) |
-| 7 | Account switch flow | health-core `switch-flow.ts` + table | `SwitchCloudRow.swift`, `CloudConnection.swift` | not pinned: Swift does not replay the table |
-| 8 | Network routes | adapters, as recorded in `engine-routes-cases.json` | `EngineHTTP.swift:29` | pinned both ways (PR 2732); still a hand list |
+| 7 | Account switch flow | health-core `switch-flow.ts` + table | `SwitchCloudRow.swift`, `CloudConnection.swift` | not one flow: the iPhone asks first (twin check) |
+| 8 | Network routes | adapters, as recorded in `engine-routes-cases.json` | `EngineHTTP.swift:29` | pinned both ways (PR 2732); the native list stays native, held to the table (ruling 2026-12-12) |
 | 9 | Plan topic order, titles, card copy | health-core plan topics | `TopicPlan.swift`, `PlanCardView.swift` | topic order and lipid rows pinned (PR 2668); card copy not (M22; M15 awaits the owner) |
 | 10 | A screening answer's range | | | not rechecked; the owner decision noted on 7 Dec is not traced here |
 
@@ -180,19 +181,41 @@ held 0 (7 Dec: 18, 7, 4, 3, 1). Changed state: R30 done (PR 2433); R11 part done
 |---:|---|---|---|---|
 | 1 | Kotlin emitter; type the opaque door answers (I-2) | part done | PR 2655, `android/bridge/generated/` | 29 of 32 required answers untyped |
 | 2 | Lab file reading rules to health-core | part done | PR 2676 (threshold), PR 2577 (web layout in health-core) | phone layout; render size; Swift fallbacks unpinned |
-| 3 | Erase and account-switch machines to health-core, Swift held to tables | part done | PRs 2691, 2692 (moves and tables) | the two Swift ports replaying the tables |
+| 3 | Erase and account-switch machines to health-core, Swift held to tables | part done | PRs 2691, 2692 (moves and tables) | the erase port replaying its table; the switch half closed (twin check) |
 | 4 | Port `chat-turn.ts` to Swift by table | done | PR 2669, `ChatTurnTableTests` (44 cases) | |
 | 5 | Sync status and erase words in one table (S58a) | part done | PR 2668 pins sync words and one chat line | one source for the erase words (S58a decided, not started) |
 | 6 | Onboarding step rule to health-core (I-8) | done | PRs 2661, 2711 (67 phone rows replayed) | `change(for:)` in the view (I-8 partial) |
 | 7 | Plan topic order and card copy from the engine (M15, M22) | part done | PR 2668 pins order and lipid rows | card copy (M22); M15 awaits the owner |
-| 8 | Route allow-list from the adapters (M12) | part done | PR 2732, `EngineRoutesTableTests` | Swift list generated, not hand-written, if still wanted |
+| 8 | Route allow-list from the adapters (M12) | done | PR 2732, `EngineRoutesTableTests` | nothing: orchestrator ruling 2026-12-12 |
 | 9 | One envelope for `cloudErase` and `settledJson` (I-10) | done | PR 2570 | |
 | 10 | Document original transitions to health-core | done | PRs 2660, 2680 | |
-| 11 | Correction form and chat-edit banner as health-core states | part done | PR 2690 (`value-entry-draft.ts`), PR 2722 (BP correction table replayed on the phone) | chat-edit banner (E 6); no Swift replay of `value-entry-draft` |
-| 12 | Units choice machine to health-core | part done | PR 2659 (pure move) | no table; Swift not held to it |
+| 11 | Correction form and chat-edit banner as health-core states | closed | PR 2690 (`value-entry-draft.ts`, web), PR 2722 (BP correction table replayed on the phone) | nothing: two flows, not one (twin check) |
+| 12 | Units choice machine to health-core | closed | PR 2659 (29933043d, pure move) | nothing: two flows, not one (twin check) |
 
-Move 3 still matters most: it holds the open erase fixes (R3, R7, R8, R12), and the web half is now a table a
+Move 3's erase half still matters most: it holds the open erase fixes (R3, R7, R8, R12), and the web half is now a table a
 Swift or Kotlin port can replay.
+
+## Twin checks, 12 Dec
+
+Tonight each pair below was read side by side before any edit. Each was found to be two flows, not one, so no
+shared table was built and its lead is closed.
+
+| Pair | Why it is not one flow |
+|---|---|
+| Units choice | the shared move landed (29933043d); the iPhone refuses at save, the web holds while typing |
+| Account switch | the iPhone asks first; 28 of the table's 190 rows compare |
+| Onboarding progression | only "finishes once" is common; the step rule is already shared |
+| Supplements add, dose, stop | the web saves as typed; the iPhone uses a sheet with Save and a stop confirmation |
+| Value sheet save and value-entry draft | the web corrects directly and stays open; the iPhone asks before replacing and closes |
+| Chat proposed edits | the web writes in the same call; the iPhone saves asynchronously; the three banners are independent |
+
+Re-read and already one named state, so their mode rows are done: `LabUploadSheet.swift` (`Pick`), `SleepPage.swift`
+(`LiveRead`), `WelcomeView` and `WelcomeSheet` (`WelcomeConnect.Sheet`), `SupplementSheet.swift` and
+`MedicationsSection.swift` (`SheetSave.State`; the rest is form values), `PlanPdf.tsx` (`GuestEmailState`, beside
+the print state) and `sync-control.tsx` (`PickerState`). `ChatEdits.swift` keeps three independent banners.
+
+What remains separate between the clients is interaction design, not duplicated rules. Further sharing means
+engine-stepped flows (a bridge change) or matching the two designs (an owner decision).
 
 ## I. Limits of this audit
 

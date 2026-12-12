@@ -10,7 +10,7 @@ an engine release, so it cannot land on CI alone.
 ## Ranked
 
 Where each fix stands, last checked 2026-12-12 against `main` at 1db858b6b, each named PR's state (`gh pr view`) and
-the code. Rows R11, R15 and R30 changed state then; R1, R4, R6, R8, R16 and R17 changed what is left. Read this
+the code. Rows R11, R15, R17 and R30 changed state then; R1, R4, R6, R8 and R16 changed what is left. Read this
 table first; the numbered list under it is the 25 Nov triage and the dated sections are history. States: done,
 part done, open (can start), held (built, PR open with `hold`), blocked (waits on a decision or another PR).
 `tools/untangle-ledger.test.ts` fails when a fix in the list has no row here.
@@ -38,7 +38,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R21 | One page-hide path | done | nothing (lead H92) | 2095, 2097 | |
 | R20 | A save failure is reported once per cause and grant | done | nothing (lead A25 closed: the iPhone sends no error reports) | 2130 | |
 | R23 | Upload ticks and save-all stops from one engine rule | done | closed, superseded by the shared upload engine (U12 keeps a test gap) | 1913, 1972 | |
-| R17 | Phone allow-list from the adapters; one file-kinds rule | part done | M12 in part: a generated table of the calls the phone's cloud adapter sends (`engine-routes-cases.json`, 7 routes, US-25 AC57), and `EngineRoutesTableTests` holds `EngineHTTP.routes` equal to it both ways; the iPhone list is still written by hand, where the 27 Nov ruling has it generated from the table. M13 done (US-14 AC14) | 2204, 2732, 2736 | a call: whether the both-way pin meets the ruling (orchestrator); open PR 2740 edits `drive-rest.ts` |
+| R17 | Phone allow-list from the adapters; one file-kinds rule | done | nothing. M12: a generated table of the calls the phone's cloud adapter sends (`engine-routes-cases.json`, 7 routes, US-25 AC57), and `EngineRoutesTableTests` holds the hand-written `EngineHTTP.routes` equal to it both ways; orchestrator ruling 2026-12-12: the native list stays native, held to the table. M13 done (US-14 AC14) | 2204, 2732, 2736 | |
 | R33 | Security track | blocked | leads C14, C19 | none | the orchestrator |
 | R24 | Chat docs load as one state | done | nothing (lead T38's YouTube half, US-15 AC82) | 2124, 2184, 2187, 2210 | |
 | R26 | Hosted MCP import commit gets the permanent-write pause | done | nothing (lead H58) | 2126 | |
@@ -55,8 +55,8 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 
 Open fixes that touch no file an open PR edits, in rank order. Checked 2026-12-12 at 1db858b6b against every
 open PR's file list (PRs 2617, 2633, 2635, 2665, 2712, 2728, 2730, 2738 to 2740, 2742, 2743 and 2764). None edits
-an iPhone erase file, `reminders.ts` or `record-session*.ts`. Open PR 2740 edits `drive-rest.ts` (R17's rest) and
-PR 2738 `file-adapter.ts`. The iPhone erase fixes (R6 phone, R7, R8, R12, R11's S71, R10's H122) share
+an iPhone erase file, `reminders.ts` or `record-session*.ts`. Open PR 2740 edits `drive-rest.ts` and PR 2738
+`file-adapter.ts`. The iPhone erase fixes (R6 phone, R7, R8, R12, R11's S71, R10's H122) share
 `DataEraser.swift`, `CloudSync.swift`, `RecordStore` and `ios/engine/cloud.ts`: start one, not several.
 
 1. **R4** (A23 PRs 3 and 4): `record-session.ts`, `record-session-erase.ts`, `cleared-erase.ts`, `roadmap-data.ts`,
@@ -66,10 +66,10 @@ PR 2738 `file-adapter.ts`. The iPhone erase fixes (R6 phone, R7, R8, R12, R11's 
 4. **R16** (M1, M16's welcome demo units): `HealthSyncMemory.swift`, `WelcomeStory.swift`. Simulator: yes.
 5. **R10** (H123a, the iPhone's cannot-start screen; H122 design first) and **R11** (S71, design note first).
 
-Closed since the last check: R30 (its web half, PR 2433, merged 2026-12-03).
+Closed since the last check: R30 (its web half, PR 2433, merged 2026-12-03) and R17 (M12, PR 2732, by the
+orchestrator's ruling of 2026-12-12).
 
-Not independent today: R1, R3, R19, R33 (blocked above), R15 (the iPhone half's scope), R17 (a call on the
-ruling; PR 2740 holds `drive-rest.ts`).
+Not independent today: R1, R3, R19, R33 (blocked above), R15 (the iPhone half's scope).
 
 ### The 25 Nov triage
 
@@ -245,7 +245,7 @@ which waits for Brad's look.
 
 ## Status, 12 Dec 2026
 
-Checked against `main` at 1db858b6b, each named PR's state and the code. Counts: done 19, part done 8, open 3,
+Checked against `main` at 1db858b6b, each named PR's state and the code. Counts: done 20, part done 7, open 3,
 blocked 3, held 0 (2 Dec: 18, 7, 4, 3, 1).
 
 - **R30** done: the web half merged in PR 2433 on 2026-12-03 (lead H73).
@@ -253,8 +253,9 @@ blocked 3, held 0 (2 Dec: 18, 7, 4, 3, 1).
   PR 2679 put the backup offer's wait in the offer state and left the remote-erase wait unchanged.
 - **R15** part done, no longer held: PR 2151 closed unmerged; the web half landed as four PRs (2372, 2375, 2383,
   2395). The iPhone half waits on a scope choice.
-- **R17** M12 in part: PR 2732 (batch 2736) generates the table of calls the phone's cloud adapter sends and pins
-  `EngineHTTP.routes` to it both ways. The iPhone list is still hand-written.
+- **R17** done: PR 2732 (batch 2736) generates the table of calls the phone's cloud adapter sends and pins the
+  hand-written `EngineHTTP.routes` to it both ways. Orchestrator ruling 2026-12-12: the native list stays native,
+  held to the table (lead M12 done).
 - **R8** H121 done (PRs 2405, 2407); H119 and H120 not started.
 - **R16** M5, M11 and M16's height format merged (PRs 2415, 2470, 2508); M1 and the welcome demo's units are left.
 - **R4** PR 2155, whose files overlapped, closed unmerged; nothing holds PRs 3 and 4 back on files.
