@@ -315,7 +315,10 @@ struct QuestionField: View {
         TextField("Ask a question", text: $draft, axis: .vertical)
             .analyticsMasked()
             .lineLimit(textSize.isAccessibilitySize ? 2...2 : 1...5)
-            .textFieldStyle(.roundedBorder)
+            // Round, like the starter pills: a capsule on one line, rounded as it grows.
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 19, style: .continuous))
             .focused(asking)
     }
 }

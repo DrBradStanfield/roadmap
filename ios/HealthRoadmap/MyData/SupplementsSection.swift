@@ -30,7 +30,7 @@ struct SupplementsSection: View {
             SupplementSheet(row: row, units: supplements.units) { edit in
                 saved(await store.apply(.form(edit)))
             }
-            .presentationDetents([.medium, .large])
+            .partSheetDetents([.medium, .large])
         }
         .sheet(isPresented: $adding, closeAsksOffer: true) {
             AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? []) { edit in saved(await store.apply(.form(edit))) }
