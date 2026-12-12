@@ -105,6 +105,7 @@ describe('US-10 AC4a Drive record erase', () => {
     expect(uploads).toEqual(['1', '1', '2']);
     expect(files[0].content).toBe('{');
     expect(files[2].content).toBe(files[1].content);
+    expect((JSON.parse(files[1].content) as RoadmapFile).meta.eraseEpoch).toBe(1); // the retry keeps the erase's epoch
   });
 
   it('a non-winning copy whose upload Drive refuses is left as it was and reported; the others are erased', async () => {
@@ -167,13 +168,25 @@ describe('US-10 AC4a Drive record erase', () => {
     expect(ids(files[0].content)).toContain('N');
   });
 
-  it('an ordinary save with a raised epoch is refused while a copy is unreadable, and writes nothing', async () => {
-    const contents = ['{', JSON.stringify(record('B'))];
+  it('while a copy is unreadable, an ordinary save with a raised epoch passes the hold and writes the winner only', async () => {
+    const contents = ['{', ...['B', 'C'].map(id => JSON.stringify(record(id)))];
     const { files, uploads } = fakeDrive(contents);
     const drive = new DriveAdapter('test-token-good');
     const read = await drive.read(ROADMAP_FILE_NAME);
     const body = { ...(read.body as RoadmapFile), meta: { ...(read.body as RoadmapFile).meta, eraseEpoch: 4 } };
-    await expect(drive.write(ROADMAP_FILE_NAME, body, read.version)).rejects.toThrow(/saving is paused/);
+    const result = await drive.write(ROADMAP_FILE_NAME, body, read.version);
+    expect(result.warning).toContain('left it untouched');
+    expect(uploads).toEqual(['1']);
+    expect(files[0].content).toBe('{');
+    expect(files[2].content).toBe(contents[2]);
+  });
+
+  it('while a copy is unreadable, an ordinary save at the readable epoch is refused and writes nothing', async () => {
+    const contents = ['{', JSON.stringify(record('B'))];
+    const { files, uploads } = fakeDrive(contents);
+    const drive = new DriveAdapter('test-token-good');
+    const read = await drive.read(ROADMAP_FILE_NAME);
+    await expect(drive.write(ROADMAP_FILE_NAME, read.body as object, read.version)).rejects.toThrow(/saving is paused/);
     expect(uploads).toEqual([]);
     expect(files.map((file) => file.content)).toEqual(contents);
   });
