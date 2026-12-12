@@ -7,14 +7,17 @@ import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-
 
 const now = '2026-12-01T00:00:00.000Z';
 
-function record(id: string) {
+function record(id: string, eraseEpoch = 0) {
   const file = createEmptyFile({ deviceId: 'test', now });
+  file.meta.eraseEpoch = eraseEpoch;
   file.measurements.push(createMeasurement({ id, metricType: 'weight', value: 80, recordedAt: '2026-11-01', createdAt: now }));
   return file;
 }
 
-function fakeDrive(contents: string[], afterUpload?: (files: { content: string; version: number }[], id: string) => void, refuse?: string) {
-  const files = contents.map((content, i) => ({ id: String(i), version: 1, content }));
+type Copy = { id: string; content: string; version: number };
+
+function fakeDrive(contents: string[], afterUpload?: (files: Copy[], id: string) => void, refuse?: string) {
+  const files: Copy[] = contents.map((content, i) => ({ id: String(i), version: 1, content }));
   const uploads: string[] = [];
   const checks: string[] = [];
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
@@ -39,6 +42,16 @@ function fakeDrive(contents: string[], afterUpload?: (files: { content: string; 
   return { files, uploads, checks };
 }
 
+/** Runs `change` once, on the first upload of copy `id`. */
+function once(id: string, change: (files: Copy[]) => void) {
+  let done = false;
+  return (files: Copy[], uploaded: string) => {
+    if (done || uploaded !== id) return;
+    done = true;
+    change(files);
+  };
+}
+
 const open = () => RecordSession.open({
   tier: 'cloud', store: new DriveAdapter('test-token-good'),
   clearOffFileData() {}, clearedErase: () => null, noteCleared() {},
@@ -51,32 +64,65 @@ const open = () => RecordSession.open({
   },
 });
 
+const ids = (content: string) => (JSON.parse(content) as RoadmapFile).measurements.map((m) => m.id).sort();
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('US-10 AC4a Drive record erase', () => {
-  it('checks each version just before upload and continues with the remaining copies', async () => {
-    const changed = JSON.stringify(record('D'));
-    const { files, uploads } = fakeDrive(['A', 'B', 'C'].map(id => JSON.stringify(record(id))), (copies, id) => {
-      if (id === '0') {
-        copies[1].content = changed;
-        copies[1].version++;
-      }
-    });
+  it('a copy that moves during the erase sends the save round again, and the retry erases every copy', async () => {
+    const { files, uploads } = fakeDrive(['A', 'B', 'C'].map(id => JSON.stringify(record(id))), once('0', (copies) => {
+      copies[1].content = JSON.stringify(record('D'));
+      copies[1].version++;
+    }));
     const result = await (await open()).deleteAllData();
-    expect(result).toMatchObject({ success: true, warning: UNREACHABLE_HINT });
-    expect(uploads).toEqual(['0', '2']);
-    expect(files[1].content).toBe(changed);
-    expect(files[2].content).toBe(files[0].content);
+    expect(result.success).toBe(true);
+    expect(result.warning).toBeUndefined();
+    expect(uploads).toEqual(['0', '0', '1', '2']);
+    expect(new Set(files.map((file) => file.content)).size).toBe(1);
+    expect(ids(files[0].content)).not.toEqual(expect.arrayContaining(['A']));
   });
 
-  it('reports a copy whose upload Drive refuses and erases the others', async () => {
+  it('a copy whose readback misses the erase sends the save round again, and the retry erases it', async () => {
+    const contents = ['A', 'B'].map(id => JSON.stringify(record(id)));
+    const { files, uploads } = fakeDrive(contents, once('1', (copies) => { copies[1].content = contents[1]; }));
+    const result = await (await open()).deleteAllData();
+    expect(result.success).toBe(true);
+    expect(result.warning).toBeUndefined();
+    expect(uploads).toEqual(['0', '1', '0', '1']);
+    expect(ids(files[1].content)).toEqual([]);
+  });
+
+  it('a non-winning copy whose upload Drive refuses is left as it was and reported; the others are erased', async () => {
     const contents = ['A', 'B', 'C'].map(id => JSON.stringify(record(id)));
     const { files, uploads } = fakeDrive(contents, undefined, '1');
     const result = await (await open()).deleteAllData();
     expect(result).toMatchObject({ success: true, warning: UNREACHABLE_HINT });
     expect(uploads).toEqual(['0', '2']);
     expect(files[1].content).toBe(contents[1]);
-    expect(JSON.parse(files[2].content).measurements).toEqual([]);
+    expect(ids(files[2].content)).toEqual([]);
+  });
+
+  it('an erase whose winner Drive refuses fails, and no other copy is written', async () => {
+    const contents = ['A', 'B'].map(id => JSON.stringify(record(id)));
+    const { files, uploads } = fakeDrive(contents, undefined, '0');
+    const drive = new DriveAdapter('test-token-good');
+    const read = await drive.read(ROADMAP_FILE_NAME);
+    const erased = { ...record('X', 1), measurements: [] };
+    await expect(drive.write(ROADMAP_FILE_NAME, erased, read.version, undefined, { everyCopy: true })).rejects.toThrow(/update failed/);
+    expect(uploads).toEqual([]);
+    expect(files.map((file) => file.content)).toEqual(contents);
+  });
+
+  it('the erase writes a copy another device missed even when the merged epoch already equals its own', async () => {
+    const erased = { ...record('X', 1), measurements: [] };
+    const contents = [JSON.stringify(erased), JSON.stringify(record('B'))];
+    const { files, uploads } = fakeDrive(contents);
+    const drive = new DriveAdapter('test-token-good');
+    const read = await drive.read(ROADMAP_FILE_NAME);
+    const result = await drive.write(ROADMAP_FILE_NAME, read.body as object, read.version, undefined, { everyCopy: true });
+    expect(result.warning).toBeUndefined();
+    expect(uploads).toEqual(['0', '1']);
+    expect(files[1].content).toBe(files[0].content);
   });
 
   it('an ordinary save writes the winner only and leaves the other copies as they were', async () => {
@@ -85,21 +131,36 @@ describe('US-10 AC4a Drive record erase', () => {
     const drive = new DriveAdapter('test-token-good');
     const read = await drive.read(ROADMAP_FILE_NAME);
     const result = await drive.write(ROADMAP_FILE_NAME, read.body as object, read.version);
-    expect(result.warning).toBeUndefined();
+    expect(result).not.toHaveProperty('warning');
+    expect(result).toHaveProperty('fileId', '0');
     expect(uploads).toEqual(['0']);
     expect(files[1].content).toBe(contents[1]);
-    expect(JSON.parse(files[0].content).measurements.map((m: { id: string }) => m.id).sort()).toEqual(['A', 'B']);
+    expect(ids(files[0].content)).toEqual(['A', 'B']);
   });
 
-  it('reports a copy whose readback does not confirm the erase', async () => {
+  it('a record erased on this device, then edited, saves its new data to the winner only', async () => {
     const contents = ['A', 'B'].map(id => JSON.stringify(record(id)));
-    const { files } = fakeDrive(contents, (copies, id) => {
-      if (id === '1') copies[1].content = contents[1];
-    });
-    const result = await (await open()).deleteAllData();
-    expect(result).toMatchObject({ success: true, warning: UNREACHABLE_HINT });
-    expect(JSON.parse(files[0].content).measurements).toEqual([]);
+    const { files, uploads } = fakeDrive(contents);
+    const session = await open();
+    session.edit((file) => {
+      file.meta.eraseEpoch = 3;
+      file.measurements.push(createMeasurement({ id: 'N', metricType: 'weight', value: 81, recordedAt: '2026-11-30', createdAt: now }));
+    }, session.shownErase);
+    await session.flush();
+    expect(uploads).toEqual(['0']);
     expect(files[1].content).toBe(contents[1]);
+    expect(ids(files[0].content)).toContain('N');
+  });
+
+  it('an ordinary save with a raised epoch is refused while a copy is unreadable, and writes nothing', async () => {
+    const contents = ['{', JSON.stringify(record('B'))];
+    const { files, uploads } = fakeDrive(contents);
+    const drive = new DriveAdapter('test-token-good');
+    const read = await drive.read(ROADMAP_FILE_NAME);
+    const body = { ...(read.body as RoadmapFile), meta: { ...(read.body as RoadmapFile).meta, eraseEpoch: 4 } };
+    await expect(drive.write(ROADMAP_FILE_NAME, body, read.version)).rejects.toThrow(/saving is paused/);
+    expect(uploads).toEqual([]);
+    expect(files.map((file) => file.content)).toEqual(contents);
   });
 
   it.each([

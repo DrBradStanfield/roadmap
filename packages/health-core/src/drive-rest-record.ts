@@ -29,7 +29,6 @@ import { counterOf, MAX_COUNTER, RecordShapeError, SchemaTooNewError } from './m
 import { ROADMAP_DOC } from './roadmap-doc';
 import { CURRENT_SCHEMA_VERSION, type RoadmapFile } from './roadmap-file';
 import { verifyPersistedFile } from './sync-manager';
-import { mayHaveLanded } from './write-refusal';
 
 // --- The health record (US-10 AC4a) -------------------------------------------
 // Drive allows two files with one name, and two first saves can race to make
@@ -223,17 +222,16 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
   return { body: merged, version: JSON.stringify({ driveRecord: 1, winner: state.copies[0].id, ...copies }) };
 }
 
-/** An ordinary save goes to the winner only. An erase (an epoch past the
- *  readable copies') goes to every readable copy, never an unreadable one;
- *  its epoch goes past every epoch any copy showed, and at the counter cap it
- *  refuses. A copy that fails its check, upload or verify stays as it was and
- *  the result's warning says so, once any copy holds the erase. */
-export async function writeDriveRecord(token: string, body: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal): Promise<WriteResult & { fileId: string }> {
+/** Every save goes to the winner. Only the erase's own save (`everyCopy`,
+ *  said by its caller) also goes to every other readable copy, never an
+ *  unreadable one, and only it passes an unreadable copy's hold: its epoch
+ *  goes past every epoch any copy showed, and at the counter cap it refuses. */
+export async function writeDriveRecord(token: string, body: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal, everyCopy = false): Promise<WriteResult & { fileId: string }> {
   const context = recordContext();
   const copies: Copies | null = expected?.startsWith('{') ? JSON.parse(expected) : null;
   if (copies?.refuse !== undefined) {
     const epoch = ROADMAP_DOC.migrate(body, context).meta.eraseEpoch ?? 0;
-    if (epoch <= copies.readable || copies.seen >= MAX_COUNTER) {
+    if (!everyCopy || epoch <= copies.readable || copies.seen >= MAX_COUNTER) {
       if (typeof copies.refuse === 'number') throw new SchemaTooNewError(copies.refuse, CURRENT_SCHEMA_VERSION);
       throw new StorageError(`A copy of the record in ${PROVIDER} could not be read, so saving is paused.`, DAMAGED_HINT, undefined, undefined, undefined, 'refused');
     }
@@ -292,11 +290,12 @@ export async function writeDriveRecord(token: string, body: object, expected: st
     return { version, fileId: id };
   }
 
-  const targets = new Set(copies && (intended.meta.eraseEpoch ?? 0) > copies.readable ? copies.targets : [id]);
-  let first: WriteResult & { fileId: string } | undefined;
-  let failure: unknown;
+  // The winner: the oldest readable copy (with no unreadable copy, the oldest).
+  const winner = copies?.targets[0] ?? id;
+  let result: WriteResult & { fileId: string } | undefined;
+  let skipped = false;
   for (const [at, copy] of state.copies.entries()) {
-    if (!targets.has(copy.id)) continue;
+    if (copy.id !== winner && !(everyCopy && copies?.targets.includes(copy.id))) continue;
     try {
       // A last version check before upload; it sends no upload, so its own
       // failure stored nothing (S62b). Only Drive's 400, 403 (not a limit)
@@ -306,16 +305,16 @@ export async function writeDriveRecord(token: string, body: object, expected: st
         throw updateFailed(`${PROVIDER} record update failed.`, error);
       });
       await verify(copy.id);
-      first ??= { version, fileId: copy.id };
+      result ??= { version, fileId: copy.id };
     } catch (error) {
-      if (targets.size === 1) throw error;
-      // If no copy verifies, keep the failure that may have stored the erase.
-      if (!failure || error instanceof LostUpdateError || mayHaveLanded(error)) failure = error;
-      if (signal?.aborted) throw first ? uncertain(`${PROVIDER} record update failed.`, error) : failure;
+      if (!result || signal?.aborted) throw result ? uncertain(`${PROVIDER} record update failed.`, error) : error;
+      // A copy that moved sends the erase round again, past its landed winner:
+      // the retry reads, merges and writes every readable copy again.
+      if (error instanceof ConflictError) throw error instanceof LostUpdateError ? error : new LostUpdateError(`${PROVIDER} a copy of the record moved during the erase; reread and merge`);
+      skipped = true; // refused or unanswered: left as it was, and reported
     }
   }
-  if (!first) throw failure ?? new ConflictError(`${PROVIDER} record membership changed`);
-  if (copies?.refuse !== undefined) first.warning = ERASE_KEPT_COPY;
-  if (failure) first.warning = [first.warning, UNREACHABLE_HINT].filter(Boolean).join(' ');
-  return first;
+  if (!result) throw new ConflictError(`${PROVIDER} record membership changed`);
+  const warning = [copies?.refuse !== undefined && ERASE_KEPT_COPY, skipped && UNREACHABLE_HINT].filter(Boolean).join(' ');
+  return warning ? { ...result, warning } : result;
 }

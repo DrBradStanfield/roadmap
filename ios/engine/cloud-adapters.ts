@@ -4,7 +4,7 @@
 // device mirror. Both are built from the natives Swift supplies. Web twins:
 // widget-src/src/storage/dropbox.ts and drive.ts (the cloud) and
 // local-storage-adapter.ts (the mirror). Also: how a cloud failure is named for Swift.
-import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteResult } from '../../packages/health-core/src/adapter';
+import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteOptions, type WriteResult } from '../../packages/health-core/src/adapter';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
@@ -169,11 +169,11 @@ export class PhoneCloudAdapter implements StorageAdapter {
     return result;
   }
 
-  async write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal): Promise<WriteResult> {
+  async write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult> {
     // Sync status is the record's: the chat file's writes say nothing (adversary R3).
     const record = fileName === ROADMAP_FILE_NAME;
     if (record) __native.notify('saving', '', this.session);
-    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal)).catch((error: unknown) => {
+    const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal, options)).catch((error: unknown) => {
       // Drive's LostUpdateError follows a write that landed; a plain conflict carries no outcome, stored nothing.
       if (record && (error instanceof LostUpdateError || mayHaveLanded(error))) this.writesOut += 1;
       throw error;

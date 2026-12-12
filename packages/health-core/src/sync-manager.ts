@@ -27,6 +27,7 @@ import {
   UNREACHABLE_HINT,
   type StorageAdapter,
   type StorageBackendId,
+  type WriteOptions,
 } from './adapter';
 import { RecordShapeError, SchemaTooNewError } from './migrate';
 import { afterWrite, mayHaveLanded } from './write-refusal';
@@ -123,7 +124,7 @@ export class SyncManager<T extends SyncedFile> {
    * Persist `local`, merging in any concurrent remote changes. Returns the
    * merged file actually written (the new source of truth for this device).
    */
-  async save(local: T, signal?: AbortSignal): Promise<SaveResult<T>> {
+  async save(local: T, signal?: AbortSignal, options?: WriteOptions): Promise<SaveResult<T>> {
     let lastError: unknown;
     let mayHaveWritten = false;
     // The adapter's note on a landed write, kept for a failure that follows it.
@@ -134,7 +135,7 @@ export class SyncManager<T extends SyncedFile> {
         const base = this.doc.migrate(remoteRaw, this.ctx());
         const merged = this.doc.merge(local, base, this.ctx());
         try {
-          const { version: newVersion, warning } = await this.adapter.write(this.doc.fileName, merged, version, signal);
+          const { version: newVersion, warning } = await this.adapter.write(this.doc.fileName, merged, version, signal, options);
           mayHaveWritten = true;
           landedWarning = warning;
           const verified = this.doc.verify !== false ? await this.verifyAfterWrite(merged, signal) : undefined;
