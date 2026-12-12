@@ -249,9 +249,12 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
 
       // Off the critical path: it overlaps the reads below and is awaited at the end.
 
+      /** Files whose model call timed out on less than the whole EXTRACT_TIMEOUT_MS, because other work ran first. */
+      const cutShort = new Set<string>();
       /** One file through the model, inside what is left of the budget. */
       const extractOne = async (name: string, bytes: Uint8Array, mimeType: SniffedType): Promise<ExtractedFile> => {
         const left = ioDeadline - Date.now();
+        const timeoutMs = Math.min(EXTRACT_TIMEOUT_MS, left);
         if (left <= 0) return fail(name, 'skipped', 'time');
         const contentHash = documentKey(sha256Hex(bytes));
         const base = { name, contentHash, mimeType };
@@ -267,12 +270,13 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         try {
           // One HTTP attempt per call, inside what is left: a malformed answer's one re-send shares the deadline.
           // Metadata only for a letter: the connector files no text, so none is asked for.
-          return { ...base, status: 'extracted', result: await extract(pages, { purpose: 'CONNECTOR', timeoutMs: Math.min(EXTRACT_TIMEOUT_MS, left), httpAttempts: 1, documentMode: 'metadata' }) };
+          return { ...base, status: 'extracted', result: await extract(pages, { purpose: 'CONNECTOR', timeoutMs, httpAttempts: 1, documentMode: 'metadata' }) };
         } catch (error) {
           const reason = failureReason(error);
           if (reason === 'time') {
             // The model never answered, so the file was not read: its day's charge comes back.
             refundFile();
+            if (timeoutMs < EXTRACT_TIMEOUT_MS) cutShort.add(name);
           } else if (error instanceof ExtractionStopError) {
             // Declined or cut off: the code and category, as on the website (US-15 AC34).
             reportExtractionStop(error.code, error.refusalCategory, 'connector');
@@ -373,33 +377,34 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         results[i] = await extractOne(unit.name, bytes, mimeType);
       });
       // Runners are topped up to three whenever work joins the queue: counted only at the start, a
-      // ZIP alone in the folder got one runner, and its members went one at a time (AC10).
+      // ZIP alone in the folder got one runner, and its members went one at a time (AC10). Once one
+      // throws, no runner takes more work; the reads already started finish, then the first error is thrown.
       let running = 0;
-      let thrown = false;
+      let thrown: { error: unknown } | undefined;
       const runners: Array<Promise<void>> = [];
       const startRunners = () => {
-        for (let n = thrown ? 0 : Math.min(EXTRACT_CONCURRENCY - running, queue.length); n > 0; n--) {
+        for (let n = Math.min(EXTRACT_CONCURRENCY - running, queue.length); n > 0; n--) {
           running++;
-          const run = (async () => {
-            try { while (queue.length) await queue.shift()!(); } catch (error) { thrown = true; throw error; } finally { running--; }
-          })();
-          run.catch(() => undefined); // awaited below; a second runner's failure is not unhandled
-          runners.push(run);
+          runners.push((async () => {
+            try { while (!thrown && queue.length) await queue.shift()!(); } catch (error) { thrown ??= { error }; } finally { running--; }
+          })());
         }
       };
       startRunners();
       for (let seen = 0; seen < runners.length;) {
         seen = runners.length;
-        await Promise.all(runners);
+        await Promise.allSettled(runners);
       }
+      if (thrown) throw thrown.error;
 
       const files = results.flat();
       // What time cut off is `remaining`, and the assistant is told (AC2): it names those files in `fileNames`.
       // A ZIP's entry is not in the folder root, so the ZIP's own name stands for it (filed entries are
-      // skipped by hash on the re-read).
+      // skipped by hash on the re-read). A member that timed out with the whole model timeout does not
+      // name its ZIP, so asking again for `remaining` is not sent back to the same wait.
       results.forEach((r, i) => {
         for (const f of [r].flat()) {
-          if (f.reason !== 'time' || (f.status !== 'skipped' && !Array.isArray(r))) continue;
+          if (f.reason !== 'time' || (f.status !== 'skipped' && !(Array.isArray(r) && cutShort.has(f.name)))) continue;
           const name = Array.isArray(r) ? units[i].name : f.name;
           if (!remaining.includes(name)) remaining.push(name);
         }
