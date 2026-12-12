@@ -10,7 +10,7 @@ extension MyDataView {
 
     /// What a close names: a binding set to nil closes only what it drew.
     enum Shown: Hashable {
-        case sheet(Plain), entry, addingTest, refusal
+        case sheet(Plain), entry, screening, addingTest, refusal
     }
 
     /// The one thing up.
@@ -19,6 +19,9 @@ extension MyDataView {
         case sheet(Plain)
         /// The entry sheet, for this value (`Entry`).
         case entry(Entry)
+        /// A screening's sheet, by its id (`ScreeningSheet`): here, not in its row, as a sheet held by a row of the list
+        /// closed itself on its first opening (US-73 AC17).
+        case screening(String)
         /// "Add blood test", and the test picked in it (round 7).
         case addingTest(PickedTest?)
         /// Add blood test has gone with a pick: its entry sheet opens next (`handedOff`).
@@ -31,6 +34,7 @@ extension MyDataView {
             switch self {
             case .sheet(let plain): .sheet(plain)
             case .entry: .entry
+            case .screening: .screening
             case .addingTest: .addingTest
             case .refusal: .refusal
             case .none, .handingOff: nil
@@ -107,6 +111,14 @@ extension MyDataView {
         Binding(get: { if case .entry(let entry) = presented.up { entry } else { nil } },
                 set: { if $0 == nil { send(.closed(.entry)) } })
     }
+
+    var screeningShown: Binding<ScreeningShown?> {
+        Binding(get: { if case .screening(let id) = presented.up { ScreeningShown(id: id) } else { nil } },
+                set: { if $0 == nil { send(.closed(.screening)) } })
+    }
+
+    /// The screening sheet's item.
+    struct ScreeningShown: Identifiable { let id: String }
 
     var refusalShown: Binding<String?> {
         Binding(get: { if case .refusal(let words) = presented.up { words } else { nil } },

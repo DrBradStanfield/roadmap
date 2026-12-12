@@ -102,6 +102,13 @@ struct MyDataView: View {
             }) {
                 NavigationStack { MyDataView(engine: engine, store: store, sync: sync, layout: .settings) }
             }
+            // A screening's sheet, held here off the list (US-73 AC17). It saves, so its close asks for a due backup offer (S65).
+            .sheet(item: screeningShown, onDismiss: { gone(asksOffer: true) }) { shown in
+                ScreeningSheet(store: store, screeningId: shown.id, tests: .history(store: store, saved: saved), saved: saved,
+                               suggestions: currentPage.screenings[shown.id] ?? [], openPSA: { if let psa = store.myData?.psa { open(psa) } })
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
             .animation(.spring(duration: 0.35, bounce: 0.2), value: store.myData?.profile.alcohol?.value)
     }
 
@@ -178,7 +185,7 @@ struct MyDataView: View {
             })
             if page.showsScreening {
                 topicSection(.screening, page, rows: {
-                    ScreeningsSection(store: store, data: data, saved: saved, open: open, grouped: page.screenings)
+                    ScreeningsSection(data: data, grouped: page.screenings) { send(.show(.screening($0))) }
                 })
             }
             if !page[.skin].isEmpty { topicSection(.skin, page) }
