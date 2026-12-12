@@ -22,7 +22,6 @@ function Page() {
     ? <ChatSection isLoggedIn={false} onClose={() => setOpen(false)} />
     : <button type="button" className="chat-fab" onClick={() => setOpen(true)}>Open chat</button>;
 }
-const button = <button type="button" className="chat-fab">Open chat</button>;
 const fab = () => screen.getByRole('button', { name: 'Open chat' });
 const title = () => screen.getByRole('heading', { name: 'Discuss your health' });
 const messageBox = () => screen.getByPlaceholderText('Ask a question');
@@ -57,16 +56,6 @@ describe('US-15 AC12a: the pop-up chat takes the focus, closes on Escape and giv
     }
     await act(async () => { fireEvent.keyDown(messageBox(), { key: 'Escape', keyCode: 27 }); });
     expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('an inline panel, drawn beside an Open chat button, takes no focus and does not close on Escape', async () => {
-    const onClose = vi.fn();
-    const { rerender } = render(button);
-    fab().focus();
-    await act(async () => { rerender(<>{button}<ChatSection isLoggedIn={false} inline onClose={onClose} /></>); });
-    expect(document.activeElement).toBe(fab());
-    await act(async () => { fireEvent.keyDown(messageBox(), { key: 'Escape' }); });
-    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('reopening from the button after closing History focuses the conversation title', async () => {

@@ -3914,90 +3914,6 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > history open 1`] = `
 </DocumentFragment>
 `;
 
-exports[`US-64 W1-7 pins: ChatSection DOM in each state > inline and muted 1`] = `
-<DocumentFragment>
-  <div
-    aria-label="Health by Dr Brad Chat"
-    class="chat-section chat-expanded chat-expanded--inline no-print"
-    data-clarity-mask="true"
-    role="dialog"
-  >
-    <div
-      class="chat-header"
-    >
-      <button
-        class="chat-threads-btn"
-      >
-        History
-      </button>
-      <div
-        class="chat-header-title-block"
-      >
-        <h3
-          tabindex="-1"
-        >
-          Discuss your health
-        </h3>
-        <p
-          class="chat-header-sub"
-        >
-          Ask anything about preventative care
-        </p>
-      </div>
-    </div>
-    <div
-      class="chat-body"
-    >
-      <div
-        class="chat-messages"
-      >
-        <div
-          class="chat-empty"
-        >
-          <p>
-            Fill in your details and the answers will be tailored to your numbers.
-          </p>
-        </div>
-      </div>
-    </div>
-    <div
-      class="chat-input-bar"
-    >
-      <div
-        class="chat-input-shell"
-      >
-        <textarea
-          class="chat-input"
-          placeholder="Ask a question"
-          rows="1"
-        />
-        <button
-          aria-label="Send"
-          class="chat-send-btn"
-          disabled=""
-        >
-          ↑
-        </button>
-      </div>
-      <div
-        class="chat-input-meta"
-      >
-        <span
-          class="chat-doctor-note"
-        >
-          Always discuss with your doctor
-        </span>
-        <span
-          class="chat-char-count"
-        >
-          0/8000
-        </span>
-      </div>
-    </div>
-  </div>
-</DocumentFragment>
-`;
-
 exports[`US-64 W1-7 pins: ChatSection DOM in each state > loading a conversation 1`] = `
 <DocumentFragment>
   <div
@@ -4058,6 +3974,96 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > loading a conversation
         <textarea
           class="chat-input"
           disabled=""
+          placeholder="Ask a question"
+          rows="1"
+        />
+        <button
+          aria-label="Send"
+          class="chat-send-btn"
+          disabled=""
+        >
+          ↑
+        </button>
+      </div>
+      <div
+        class="chat-input-meta"
+      >
+        <span
+          class="chat-doctor-note"
+        >
+          Always discuss with your doctor
+        </span>
+        <span
+          class="chat-char-count"
+        >
+          0/8000
+        </span>
+      </div>
+    </div>
+  </div>
+</DocumentFragment>
+`;
+
+exports[`US-64 W1-7 pins: ChatSection DOM in each state > muted 1`] = `
+<DocumentFragment>
+  <div
+    aria-label="Health by Dr Brad Chat"
+    class="chat-section chat-expanded no-print"
+    data-clarity-mask="true"
+    role="dialog"
+  >
+    <div
+      class="chat-header"
+    >
+      <button
+        class="chat-threads-btn"
+      >
+        History
+      </button>
+      <div
+        class="chat-header-title-block"
+      >
+        <h3
+          tabindex="-1"
+        >
+          Discuss your health
+        </h3>
+        <p
+          class="chat-header-sub"
+        >
+          Ask anything about preventative care
+        </p>
+      </div>
+      <button
+        aria-label="Close chat"
+        class="chat-close-btn"
+      >
+        ✕
+      </button>
+    </div>
+    <div
+      class="chat-body"
+    >
+      <div
+        class="chat-messages"
+      >
+        <div
+          class="chat-empty"
+        >
+          <p>
+            Fill in your details and the answers will be tailored to your numbers.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div
+      class="chat-input-bar"
+    >
+      <div
+        class="chat-input-shell"
+      >
+        <textarea
+          class="chat-input"
           placeholder="Ask a question"
           rows="1"
         />

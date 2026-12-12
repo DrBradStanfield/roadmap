@@ -155,9 +155,9 @@ describe('US-64 W1-7 pins: ChatSection DOM in each state', () => {
     const { asFragment } = render(<ChatSection isLoggedIn />);
     expect(dom(asFragment())).toMatchSnapshot();
   });
-  it('inline and muted', () => {
+  it('muted', () => {
     fake.chat = chat();
-    expect(dom(render(<ChatSection isLoggedIn={false} inline muted />).asFragment())).toMatchSnapshot();
+    expect(dom(render(<ChatSection isLoggedIn={false} muted />).asFragment())).toMatchSnapshot();
   });
   it('US-15 AC12a shows the key field again on Back from History', () => {
     fake.chat = chat();

@@ -16,7 +16,6 @@ import type { ChatPrefetchData } from '../hooks/useChatState';
 
 interface ChatSectionProps {
   isLoggedIn: boolean;
-  inline?: boolean;
   onClose?: () => void;
   guestInputs?: ChatContextSource;
   prefetchedData?: ChatPrefetchData | null;
@@ -45,16 +44,16 @@ function dismissesChat(e: React.KeyboardEvent, hasDraft: () => boolean) {
  * A panel drawn with no such button on the page was brought back by the page, not opened by a press
  * (the tool page, after a width change): it takes no focus, so a draft typed in a grid is not saved (US-03 AC5).
  */
-function useChatDialog(inline: boolean | undefined, onClose: (() => void) | undefined, hasDraft: () => boolean) {
+function useChatDialog(onClose: (() => void) | undefined, hasDraft: () => boolean) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [replacesButton] = useState(() => !!document.querySelector('.chat-fab'));
-  useEffect(() => { if (!inline && replacesButton) titleRef.current?.focus(); }, [inline, replacesButton]);
+  useEffect(() => { if (replacesButton) titleRef.current?.focus(); }, [replacesButton]);
   const close = () => {
     onClose?.();
     requestAnimationFrame(() => document.querySelector<HTMLElement>('.chat-fab')?.focus());
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!inline && dismissesChat(e, hasDraft)) close();
+    if (dismissesChat(e, hasDraft)) close();
   };
   return { titleRef, close, onKeyDown };
 }
@@ -68,7 +67,7 @@ export function transition(state: ChatPanelMode, event: 'history' | 'back' | 'se
 
 // Both bubbles mount the panel on open and unmount it on close.
 export function ChatSection({
-  isLoggedIn, inline, onClose, guestInputs, prefetchedData, onProposeEdit, muted, surface, articleHandle,
+  isLoggedIn, onClose, guestInputs, prefetchedData, onProposeEdit, muted, surface, articleHandle,
 }: ChatSectionProps) {
   const [mode, send] = useReducer(transition, { kind: 'conversation' });
   // BYOK gate (standalone build only — null on the Shopify widget).
@@ -83,7 +82,7 @@ export function ChatSection({
   });
   const { state, actions, refs: { messagesContainerRef } } = chat;
   const keyInputRef = useRef<HTMLInputElement>(null);
-  const dialog = useChatDialog(inline, onClose,
+  const dialog = useChatDialog(onClose,
     // The message can outlive its textbox (History); the key lives in the mounted gate.
     () => hasChatDraft(state.inputText, keyInputRef.current));
 
@@ -107,15 +106,13 @@ export function ChatSection({
   }, [actions.startNewChat]);
 
   return (
-    <div className={`chat-section chat-expanded${inline ? ' chat-expanded--inline' : ''} no-print`} role="dialog" aria-label={copy.label} data-clarity-mask="true" onKeyDown={dialog.onKeyDown}>
+    <div className="chat-section chat-expanded no-print" role="dialog" aria-label={copy.label} data-clarity-mask="true" onKeyDown={dialog.onKeyDown}>
       <div className="chat-header">
         <button className="chat-threads-btn" onClick={() => send(mode.kind === 'history' ? 'back' : 'history')}>
           {mode.kind === 'history' ? 'Back' : 'History'}
         </button>
         <ChatHeaderTitle title={copy.title} subtitle={muted ? MUTED_CHAT.subtitle : copy.subtitle} titleRef={dialog.titleRef} />
-        {!inline && (
-          <button className="chat-close-btn" aria-label="Close chat" onClick={dialog.close}>✕</button>
-        )}
+        <button className="chat-close-btn" aria-label="Close chat" onClick={dialog.close}>✕</button>
       </div>
 
       <div className="chat-body">
