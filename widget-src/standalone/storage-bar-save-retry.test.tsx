@@ -88,7 +88,7 @@ async function failedSave(error: Error) {
   await act(async () => { await addMeasurement('weight', 80, '2026-06-01', getShownErase()); });
   await advance(PERSIST_DEBOUNCE_MS);
   expect(cloud.writes).toBe(1);
-  expect(line()).toBe('Not synced yet. Your changes are on this device.');
+  expect(line()).toBe('Not synced yet. Your changes are on this browser.');
   return cloud;
 }
 

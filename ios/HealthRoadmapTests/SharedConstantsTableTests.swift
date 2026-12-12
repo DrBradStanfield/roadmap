@@ -12,7 +12,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// SHA-256 of the table file's bytes these copies were checked against. After a regenerated
     /// table, check the copies against each changed value, then update this pin.
-    static let tableSHA256 = "d720b802917ef123472cd209711010a1fe46f50c749512e7ef134146ea9d9b30"
+    static let tableSHA256 = "fa40b8a3302cad21a8f794ec17a73f36b29772d7c789748391aedcd4ea070ba5"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -76,6 +76,18 @@ final class SharedConstantsTableTests: XCTestCase {
             XCTAssertEqual(SyncStatusText.headline(.saving, provider: provider), try named("saving"), provider.label)
             XCTAssertEqual(SyncStatusText.headline(.synced(.now), provider: provider), try named("synced"), provider.label)
             XCTAssertEqual(SyncStatusText.headline(.problem(SyncProblem(kind: .unreachable)), provider: provider), try named("notSynced"), provider.label)
+        }
+    }
+
+    /// US-09 AC76: the sign-in and not-reached words are the web's, with "this iPhone" for the place.
+    /// (The "Sign in again" rows are inline in SyncView and WelcomeView; shared-constants.test.ts
+    /// reads that source against the table.)
+    @MainActor func testTheSignInAndNotReachedWordsAreTheWebs_US09_AC76() throws {
+        let words = try XCTUnwrap(try table()["syncProblemWords"] as? [String: String])
+        XCTAssertEqual(OAuthClient.Failure.signInAgain.errorDescription, try XCTUnwrap(words["signInDetail"]))
+        for provider in CloudProvider.allCases {
+            let named = try XCTUnwrap(words["notReached"]).replacingOccurrences(of: "{provider}", with: provider.label)
+            XCTAssertEqual(SyncProblem(kind: .unreachable).words(provider), named, provider.label)
         }
     }
 
