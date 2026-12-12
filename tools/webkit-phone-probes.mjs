@@ -144,9 +144,8 @@ export async function probeChatAndTabs(page, where, log = console.log) {
   const measure = () => page.evaluate(collectChatPlace);
   const y = await page.evaluate(() => window.scrollY);
   await advisory(where, 'chat message box', log, async () => {
+    // The gate already read the place at the switch and a second later (US-20 AC10); no second wait here.
     const data = { 'at the switch': await measure() };
-    await page.waitForTimeout(1000);
-    data['a second after the switch'] = await measure();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.waitForTimeout(300);
     data['with the page at its top'] = await measure();
