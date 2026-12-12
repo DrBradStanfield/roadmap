@@ -52,10 +52,10 @@ import type { MEASUREMENT_REFUSAL_REASONS } from './product-events';
 /**
  * What the writer's clock means. `now` stamps the row; `latestDay` is the
  * latest calendar day this writer will accept as not-future, and defaults to
- * the writer's own LOCAL day — right where the writer runs on the user's
- * machine (the CLI, the widget). A server in UTC cannot know the user's
- * timezone and passes `latestDayOnEarth(now)` instead, so it does not refuse
- * the day an Auckland user is living in (US-31 AC6/AC11).
+ * the writer's own LOCAL day: a screen's today (the widget, the iPhone engine,
+ * US-03 AC18). A writer with no screen (the agent tools, the CLI, the hosted
+ * server) passes `latestDayOnEarth(now)`, so it does not refuse the day an
+ * Auckland user is living in (US-31 AC6/AC11).
  */
 export interface EditContext {
   /** ISO 8601 write clock — stamped on the row AND on `meta.updatedAt`. */

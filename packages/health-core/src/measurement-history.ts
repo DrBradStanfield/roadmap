@@ -62,9 +62,10 @@ export function isClinicalDay(recordedAt: unknown): recordedAt is string {
 }
 
 /**
- * US-03 AC18: the one day rule for every write. A day may take a value once it
- * has begun somewhere on Earth (UTC+14), wherever the writer runs, so a day
- * another of the person's devices may already be living is never refused.
+ * US-03 AC18, the record's layer: a day may take a value once it has begun
+ * somewhere on Earth (UTC+14). It is the backstop under bulk saves, the web
+ * store's saves and the agent paths; appendMeasurement, appendLabValue and a
+ * move's target rely on the caller's `EditContext` (a screen's own today).
  */
 export function canWriteDay(day: string, now: string): boolean {
   return day <= latestDayOnEarth(now);
