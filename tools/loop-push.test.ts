@@ -641,13 +641,22 @@ describe('loop-push: line caps (US-64 AC48)', () => {
     expectRefused(run(work), before, /over a line cap .*docs\/loops\/x\/2026-W50\.md: 151 lines \(cap 150\)/);
   });
 
-  it('refuses a 501-line note and a LEARNINGS.md one byte over 25 KB on one line', () => {
+  it('refuses a 501-line note and a LEARNINGS.md one byte over 25 KB on one line, counting bytes, not characters', () => {
     const before = remoteMain();
     commit(work, { 'docs/loops/x/notes/topic.md': nLines(501) });
     expectRefused(run(work), before, /docs\/loops\/x\/notes\/topic\.md: 501 lines \(cap 500\)/);
     g(work, 'reset', '-q', '--hard', before);
     commit(work, { 'docs/loops/x/LEARNINGS.md': `${'x'.repeat(25 * 1024)}\n` });
     expectRefused(run(work), before, /docs\/loops\/x\/LEARNINGS\.md: 25601 bytes \(cap 25600\)/);
+    expect(capProblems(['docs/loops/x/LEARNINGS.md'], () => Buffer.from('é'.repeat(12801))), 'bytes, not characters')
+      .toEqual(['docs/loops/x/LEARNINGS.md: 25602 bytes (cap 25600)']);
+  });
+
+  it('reads the net change against main, not the last commit: a 151-line report then a LEARNINGS.md-only commit is refused', () => {
+    const before = remoteMain();
+    commit(work, { 'docs/loops/x/2026-W50.md': nLines(151) });
+    commit(work, { 'docs/loops/x/LEARNINGS.md': 'l\nm\n' });
+    expectRefused(run(work), before, /docs\/loops\/x\/2026-W50\.md: 151 lines \(cap 150\)/);
   });
 
   it('reads the file as pushed: a report over its cap in one commit and trimmed to it in the next lands', () => {
@@ -709,7 +718,7 @@ describe('loop-push: line caps (US-64 AC48)', () => {
     expect(at('ios/CLAUDE.md', 101)).toEqual(['ios/CLAUDE.md: 101 lines (cap 100)']);
   });
 
-  it('every other cap passes at the cap and names one over; an unterminated last line counts', () => {
+  it('every other cap passes at the cap and names one over; an unterminated last line counts, a CR does not', () => {
     const caps: [string, number][] = [
       ['.claude/skills/a/SKILL.md', 500], ['docs/reference.md', 500], ['docs/deploy-runbook.md', 500],
       ['docs/loops/LOOP.md', 200], ['docs/loops/x/LOOP.md', 200], ['docs/loops/x/RULES.md', 200],
@@ -721,6 +730,7 @@ describe('loop-push: line caps (US-64 AC48)', () => {
     }
     expect(capProblems(['docs/loops/x/2026-W50.md'], () => Buffer.from(`${nLines(150)}y`)))
       .toEqual(['docs/loops/x/2026-W50.md: 151 lines (cap 150)']);
+    expect(capProblems(['docs/loops/x/2026-W50.md'], () => Buffer.from('x\r\n'.repeat(150))), 'CRLF lines').toEqual([]);
   });
 
   it('changelogs, CSVs, dated run reports and docs/user-stories.md have no cap', () => {
