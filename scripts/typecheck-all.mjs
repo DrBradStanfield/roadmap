@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -18,7 +19,7 @@ export async function runChecks(commands, log = console.log) {
     for (const input of [child.stdout, child.stderr]) {
       createInterface({ input }).on('line', print);
     }
-    child.on('error', error => print(error.message));
+    child.on('error', error => { print(error.message); resolve(1); });
     child.on('close', (code, signal) => {
       if (signal) print(signal);
       resolve(code);
@@ -27,6 +28,7 @@ export async function runChecks(commands, log = console.log) {
   return codes.every(code => code === 0) ? 0 : 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Compared by real path: run through a symlinked folder, the two spellings differ and nothing would run.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = await runChecks(checks);
 }
