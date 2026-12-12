@@ -5,7 +5,7 @@ behaves and how to improve it. Maintained by the retrieval loop (see
 [LOOP.md](LOOP.md)) and by build sessions. Dated, tagged, newest at the bottom.
 Read before appending — no duplicates.
 
-Tags: `[retrieval] [classifier] [latency] [content] [loop]`
+Tags: `[retrieval] [classifier] [latency] [content] [loop]`. Weekly lint (US-43): [notes/weekly-lint.md](notes/weekly-lint.md).
 
 - **2026-08-07 [retrieval]** The 08-07 experiments are the charter's Ground
   truth 1–5 (one string per entry; keywords unread, and appended to the index
@@ -54,7 +54,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   list-shaped paraphrase (harness L3), scored a silent ∅. Fixed 10-12 (US-15 AC28,
   `app/lib/router-reply.ts`): router and harness take the last object that parses and holds a `handles` list.
   W43: a third shape, prose reasoning ("per rule 7 …") that hit the 200-token cap
-  before any JSON; replay 10/10 clean. Parsing the last object does not save it.
+  before any JSON; replay 10/10 clean. Parsing the last object does not save it; AC102 (v6, 12-11) made the shape
+  structural: both W50 full arms held their v5 totals (Sonnet 297, Haiku 291 of 328), 0 v6 errors in 25 rows.
 - **2026-08-10 [retrieval]** YouTube empty-handles are structurally different
   from web ones: the bot pre-loads the video's companion blog into the reply
   context (`findBlogByVideoId`), so an empty router result on an on-topic
@@ -70,7 +71,7 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   14, three replies); SPAM label from 10-29T22:01Z (AC41). Check commit times
   before reading a label count: W44's book-promo trio came 10 h before it. From
   11-02 a company speaking as itself is SPAM too. W45: empties tripled (19 → 55) when
-  the per-video cap rose 10 → 30 at an unchanged 24% YouTube empty rate: read the rate. Dedupe YouTube turns on `followUpCommentId || commentId`: `commentId` is the thread's (W47: 22 false repeats).
+  the per-video cap rose 10 → 30 at an unchanged 24% YouTube empty rate: read the rate. Dedupe YouTube turns on `followUpCommentId || commentId`: `commentId` is the thread's (W47: 22 false repeats). W50: four thank-you follow-ups to Brad were ROUTE in production, GREETING 3/3 on replay without parent text; the main model skipped all four.
 - **2026-08-10 [retrieval]** Term presence in the visible summary is necessary
   but NOT sufficient: before any summary edit, check what the router picked
   INSTEAD. On the Haiku router, steals (a theme neighbour beating the named
@@ -150,7 +151,6 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   sentry-fix ledger): check the cap first. 212 ERROR rows at ~130 ms.
   They collapse the all-rows median to 134.5 ms: report latency and cache hit on
   non-error rows. YouTube retries each failed comment every tick (64 → 209 rows).
-- **2026-09-29 [content]** Weekly knowledge lint (US-43): steps, rules, schemas, cost and baseline in [notes/weekly-lint.md](notes/weekly-lint.md).
 - **2026-10-03 [loop]** A non-miss bucket needs a run against rule 7, not a judgment: W40 called a
   lab paste "no defensible handle" and "search again" "unjudgeable"; both were misses (W48 again: an
   own-data ask in a new bucket, AFib called a gap). Widget rows drop `first`/`recent`; a conversation_id
@@ -158,9 +158,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   first, so set `ANTHROPIC_API_KEY_CHAT` (or `_YOUTUBE`) from `ANTHROPIC_TEST_API_KEY` and unset
   `ANTHROPIC_API_KEY` for that command (`env -u`); if the test key is empty, stop and report a data gap (charter). A YouTube
   follow-up's message row is ~1 s older than its event: filter it out of history (W48: 3/3 became 1/3).
-- **2026-10-18 [loop]** Own-data X3 ("can you analyze my data") failed upstream until US-15 AC36
-  (production sent '{}'); it now sends saved values and `missingInputs`, so a miss is real. Partner
-  fixture `us-15-ac36-2026-10-18` checks the answer asks for height; neither measured yet.
+- **2026-10-18 [loop]** Own-data X3 ("can you analyze my data") failed upstream until US-15 AC36 (production
+  sent '{}'); it now sends saved values and `missingInputs`, so a miss is real (partner `us-15-ac36-2026-10-18`).
 - **2026-10-18 [classifier]** A classifier model swap moves labels with no
   prompt change. Replayed with thread context, Haiku 5.5 labelled six
   mid-thread value corrections ROUTE 30/30; Haiku 4.5 said MEASUREMENT 12/12.
@@ -175,4 +174,3 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`
   rewritten in the same change, so the cause is unattributed. Pre-v4 arms are not comparable: 42 fixtures were deleted and 146
   re-pointed to ∅ on 10-22. Baseline any v4 change against a v4 arm.
   The replacement landed as US-70's 11 condition guides (ruling: RULES.md).
-- **2026-11-03 [loop]** YouTube assistant rows are not all replies: from US-15 AC52 a fallback or refusal stores its unposted line, and SKIP_NO_REPLY was always stored; filter them out of reply metrics (Gather step).
