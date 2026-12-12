@@ -70,7 +70,7 @@ describe('US-09 AC48: the bar and the panel change in place when the sign-in end
     expect(stateText()).toBe('Synced to Google Drive');
     act(() => signInEnded('google-drive', null));
     expect(view.container.isConnected).toBe(true); // the same mount
-    expect(bar()).toBe('Sign in to Google again');
+    expect(bar()).toBe('Sign in to Google Drive again');
     expect(status()).toBe('Google Drive is signed out');
     expect(panelButton()?.textContent).toBe('Reconnect Google Drive');
     expect(preloadGis).toHaveBeenCalled(); // the signed-out panel's preload, stubbed
@@ -86,7 +86,7 @@ describe('US-09 AC48: the bar and the panel change in place when the sign-in end
     expect(bar()).toBe('Sign in to Dropbox again');
     expect(status()).toBe('Dropbox is signed out');
     expect(panelButton()?.textContent).toBe('Reconnect Dropbox');
-    expect(detail()).toBe('Your record is safe in your Dropbox. Sign in again to keep it in step. Anything you change meanwhile is kept in this browser and merges when you reconnect.');
+    expect(detail()).toBe('Your record is safe in your Dropbox. Sign in again to keep syncing. Anything you change meanwhile is kept in this browser and merges when you reconnect.');
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -126,6 +126,25 @@ describe('US-09 AC48: the bar and the panel change in place when the sign-in end
   });
 });
 
+describe('US-09 AC76: the sync words, one set with the iPhone\'s, each state drawn in full', () => {
+  const ROWS = [
+    [{ kind: 'signedOut', provider: 'google-drive' }, 'Sign in to Google Drive again', 'Google Drive is signed out',
+      'Your record is safe in your Google Drive. Sign in again to keep syncing. Anything you change meanwhile is kept in this browser and merges when you reconnect.'],
+    [{ kind: 'signedOut', provider: 'dropbox' }, 'Sign in to Dropbox again', 'Dropbox is signed out',
+      'Your record is safe in your Dropbox. Sign in again to keep syncing. Anything you change meanwhile is kept in this browser and merges when you reconnect.'],
+    [{ kind: 'unreachable', provider: 'google-drive' }, 'Retry', 'Google Drive could not be reached',
+      'Your record is safe in your Google Drive. Your changes are on this browser, and go up when it answers.'],
+    [{ kind: 'unreachable', provider: 'dropbox' }, 'Retry', 'Dropbox could not be reached',
+      'Your record is safe in your Dropbox. Your changes are on this browser, and go up when it answers.'],
+  ] as const;
+
+  it.each(ROWS)('%o', (lost, barWords, statusWords, detailWords) => {
+    bootSignIn(lost);
+    mount('local');
+    expect([bar(), status(), detail()]).toEqual([barWords, statusWords, detailWords]);
+  });
+});
+
 describe('US-09 AC49 (lead A28): the question before an empty exit names where the record stays, for every provider', () => {
   const ROWS = [
     [{ kind: 'signedOut', provider: 'google-drive' }, 'This browser has no copy of your record yet. It stays safe in your Google Drive. Start empty in this browser?'],
@@ -144,8 +163,8 @@ describe('US-09 AC49 (lead A28): the question before an empty exit names where t
   });
 
   const DETAIL_ROWS = [
-    [{ kind: 'signedOut', provider: 'google-drive' }, 'Your record is safe in your Google Drive. Sign in again to keep it in step.'],
-    [{ kind: 'signedOut', provider: 'dropbox' }, 'Your record is safe in your Dropbox. Sign in again to keep it in step.'],
+    [{ kind: 'signedOut', provider: 'google-drive' }, 'Your record is safe in your Google Drive. Sign in again to keep syncing.'],
+    [{ kind: 'signedOut', provider: 'dropbox' }, 'Your record is safe in your Dropbox. Sign in again to keep syncing.'],
     [{ kind: 'unreachable', provider: 'github' }, 'Your record is safe in your GitHub.'],
     [{ kind: 'unreachable', provider: 'self-host' }, 'Your record is safe on your own server.'],
   ] as const;
@@ -153,7 +172,7 @@ describe('US-09 AC49 (lead A28): the question before an empty exit names where t
   it.each(DETAIL_ROWS)('the panel\'s detail line, %o', (lost, start) => {
     bootSignIn(lost);
     mount('local');
-    expect(detail()).toMatch(new RegExp(`^${start.replace(/\./g, '\\.')}( Anything|$)`));
+    expect(detail()).toMatch(new RegExp(`^${start.replace(/\./g, '\\.')}( Anything| Your changes|$)`));
   });
 });
 
