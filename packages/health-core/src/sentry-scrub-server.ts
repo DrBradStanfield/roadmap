@@ -96,6 +96,8 @@ function keepHeaders(headers: Record<string, unknown>): Record<string, unknown> 
 const CLIENT_ADDRESS_KEY = /client_ip|client\.address|(^|\.)peer\.|ip_address/i;
 
 export function scrubSpanData(data: Loose, urlRule: (url: string) => string | undefined): Record<string, unknown> {
+  // Data of any other shape is left for the text pass (US-09 AC75); none stays {}.
+  if (data != null && (typeof data !== 'object' || Array.isArray(data))) return data;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries<unknown>(data ?? {})) {
     if (/query$/i.test(key) || CLIENT_ADDRESS_KEY.test(key)) continue;

@@ -168,6 +168,26 @@ describe('US-09 AC75: trace and navigation URL fields use the request URL rule',
       expect(JSON.stringify(sent)).toContain('page for [email], item 12');
     }
   });
+
+  // Trace and span data that is not a plain object gets the text pass alone, as
+  // the same value in any other context does.
+  type Ctx = { contexts: Record<string, { data: unknown }> };
+  it.each(hooks)('%s: trace data that is a string or an array gets the text pass only', (_name, hook) => {
+    for (const op of ['http.server', 'http.client']) {
+      for (const data of [TEXT, [TEXT, 'item 7']]) {
+        const sent = (hook({ contexts: { trace: { op, data }, other: { data } } }) as Ctx).contexts;
+        expect(sent.trace.data, op).toEqual(sent.other.data);
+        expect(JSON.stringify(sent.trace.data), op).toContain('page for [email], item 12');
+      }
+    }
+  });
+
+  it.each(hooks.slice(1))('%s: child span data that is a string or an array gets the text pass only', (_name, hook) => {
+    expect((hook({ spans: [{ op: 'db', data: TEXT }] }) as { spans: Array<{ data: unknown }> }).spans[0].data)
+      .toBe('page for [email], item 12');
+    expect((hook({ spans: [{ op: 'db', data: [TEXT, 'item 7'] }] }) as { spans: Array<{ data: unknown }> }).spans[0].data)
+      .toEqual(['page for [email], item 12', 'item 7']);
+  });
 });
 
 // ---------------------------------------------------------------------------

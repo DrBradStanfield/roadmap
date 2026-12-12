@@ -1262,6 +1262,7 @@ function keepHeaders(headers) {
 }
 var CLIENT_ADDRESS_KEY = /client_ip|client\.address|(^|\.)peer\.|ip_address/i;
 function scrubSpanData(data, urlRule) {
+  if (data != null && (typeof data !== "object" || Array.isArray(data))) return data;
   const out = {};
   for (const [key, value] of Object.entries(data ?? {})) {
     if (/query$/i.test(key) || CLIENT_ADDRESS_KEY.test(key)) continue;
