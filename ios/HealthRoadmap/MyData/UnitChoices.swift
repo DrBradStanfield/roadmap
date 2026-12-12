@@ -29,15 +29,12 @@ struct UnitChoices: Equatable {
 
     private static let key = "unitChoices.v1"
 
-    /// The tests with a unit choice, the engine's `SWITCHABLE` (UnitChoicesTableTests pins the copy).
-    static let switchable: Set<String> = ["weight", "waist", "hba1c", "creatinine", "apob", "ldl", "total_cholesterol", "hdl", "triglycerides"]
-
-    /// The saved choices, kept only where they are a switchable test and a real system, as the engine's
-    /// `readUnitChoices` keeps them.
+    /// The saved choices, kept only where they name a real system. The engine decides which tests
+    /// switch (`row.switchable`), so a choice for a test it does not list is kept.
     static func saved(_ defaults: UserDefaults = .app) -> UnitChoices {
         var choices = UnitChoices()
         choices.byMetric = (defaults.dictionary(forKey: key) ?? [:]).compactMapValues { $0 as? String }
-            .filter { switchable.contains($0.key) && ["si", "conventional"].contains($0.value) }
+            .filter { ["si", "conventional"].contains($0.value) }
         return choices
     }
 

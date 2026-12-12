@@ -1,15 +1,4 @@
 {
-  "switchable": [
-    "weight",
-    "waist",
-    "hba1c",
-    "creatinine",
-    "apob",
-    "ldl",
-    "total_cholesterol",
-    "hdl",
-    "triglycerides"
-  ],
   "cases": [
     {
       "name": "missing",
@@ -90,22 +79,34 @@
       "expected": "conventional"
     },
     {
-      "name": "test with no unit choice",
+      "name": "a test with a choice beside one without",
+      "saved": {
+        "retired": "conventional",
+        "weight": "conventional"
+      },
+      "metric": "weight",
+      "record": "si",
+      "expected": "conventional"
+    },
+    {
+      "name": "difference 1 (test with no unit choice)",
       "saved": {
         "retired": "conventional"
       },
       "metric": "retired",
       "record": "si",
-      "expected": "si"
+      "expected": "si",
+      "phone": "conventional"
     },
     {
-      "name": "Lp(a) has its own unit control",
+      "name": "difference 2 (Lp(a) has its own unit control)",
       "saved": {
         "lpa": "si"
       },
       "metric": "lpa",
       "record": "conventional",
-      "expected": "conventional"
+      "expected": "conventional",
+      "phone": "si"
     }
   ]
 }
