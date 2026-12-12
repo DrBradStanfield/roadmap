@@ -180,12 +180,28 @@ export function reportConnectFailure(error: unknown, backend: 'dropbox' | 'googl
  * log-off id the move began under; the adapter was built with it too.
  */
 export async function finishFormConnect(adapter: GitHubAdapter | WebDavAdapter, backend: CloudBackend, gen: LogOffId): Promise<void> {
-  if (rememberSignIn(await adapter.signIn(), backend, gen)) {
+  const wrote = await adapter.signIn();
+  const kept = wrote === 'saved' ? await keepSignIn(adapter, backend, gen) : wrote;
+  if (kept === 'storage-full') throw new Error(SIGN_IN_STORAGE_FULL);
+  if (kept === 'saved') {
     markSyncPending();
     await liftLocalInto(adapter, backend);
     trackProductEvent('cloud_connect_success', { provider: PROVIDERS[backend].event });
   }
   location.reload();
+}
+
+/** Remember `backend` for an adapter that just saved its own sign-in under `gen` (US-09 AC45). A refused write
+ *  for a provider not already chosen takes that sign-in back through the adapter's own `disconnect()`, which
+ *  removes only that provider's keys (AC72, AC77); a full store then answers `storage-full`, for AC71's line.
+ *  For the provider already chosen (a Reconnect, AC48) any refusal answers `refused` and keeps the fresh sign-in. */
+export async function keepSignIn(adapter: SignInAdapter, backend: CloudBackend, gen: LogOffId): Promise<SignInWrite> {
+  const chosen = rememberedBackend();
+  const kept = rememberBackend(backend, gen);
+  if (kept === 'saved' || chosen === backend) return kept === 'saved' ? 'saved' : 'refused';
+  // A take-back that fails still ends with the refusal: the choice stays the old one, so the next load never opens this sign-in.
+  await adapter.disconnect().catch(() => undefined);
+  return kept;
 }
 
 /** A sign-in this browser's full store could not keep opens as a guest and says so (US-09 AC71, lead C34;
