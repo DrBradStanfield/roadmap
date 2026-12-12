@@ -2279,7 +2279,7 @@ review round 2), with the two series below, and `MyDataView` only maps the page 
 is drawn (each suggestion exactly once; an urgent one in its card and on its row). An unknown
 topic goes under Other, and with no layout every card does, so nothing is dropped. An urgent
 card leads its section and the red banner scrolls to it. The waist-to-height row reads
-`historyJson`'s `whtr` series; the eGFR row is the plan's current eGFR (its tile, on the day and
+`historyJson`'s `whtr` series with metric `whtr-summary` for the newest two rows and the trend (US-25 AC61). Older engines ignore the metric and return all rows. The eGFR row is the plan's current eGFR (its tile, on the day and
 from the source the `egfr` series' `plan` names, a lab limit included), the series giving only
 the previous value and the trend. Both series read the plan for the day drawn, so
 `RecordStore.chart` keeps them per draw as well as per `revision` (review round 3); until the
