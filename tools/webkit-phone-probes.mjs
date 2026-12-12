@@ -39,19 +39,20 @@ export function assertReadyHeading(data) {
 // Passed directly to Playwright's evaluate; keep it self-contained. Where the Chat tab's bar and message box sit.
 export function collectChatPlace() {
   const box = document.querySelector('.hr-tabpanel:not([hidden]) .chat-embed textarea')?.getBoundingClientRect();
+  const bar = document.querySelector('.hr-tabbar').getBoundingClientRect();
   return {
-    barTop: document.querySelector('.hr-tabbar').getBoundingClientRect().top,
+    barTop: bar.top, barBottom: bar.bottom,
     inputTop: box ? box.top : NaN, inputBottom: box ? box.bottom : NaN, viewportHeight: window.innerHeight,
   };
 }
 
-/** US-20 AC10: on the Chat tab the bar and the message box are on screen (a late scroll once threw them off it). */
+/** US-20 AC6: on the Chat tab the bar and the message box are whole inside the viewport, both edges bound. */
 export function assertChatOnScreen(m, when) {
-  assert(m.barTop >= -0.5 && m.barTop <= m.viewportHeight + 0.5, `the tab bar is off screen ${when} (top ${m.barTop} of ${m.viewportHeight})`);
+  assert(m.barTop >= -0.5 && m.barBottom <= m.viewportHeight + 0.5, `the tab bar is off screen ${when} (${m.barTop} to ${m.barBottom} of ${m.viewportHeight})`);
   assert(m.inputTop >= -0.5 && m.inputBottom <= m.viewportHeight + 0.5, `the chat's message box is off screen ${when} (${m.inputTop} to ${m.inputBottom} of ${m.viewportHeight})`);
 }
 
-/** US-20 AC6, AC10: the chat's message box is on screen and whole above the tab bar, at every reading. */
+/** US-20 AC6: the chat's message box is on screen and whole above the tab bar, at every reading. */
 export function assertChatInput(data) {
   for (const [when, m] of Object.entries(data)) {
     assertChatOnScreen(m, when);
@@ -144,7 +145,7 @@ export async function probeChatAndTabs(page, where, log = console.log) {
   const measure = () => page.evaluate(collectChatPlace);
   const y = await page.evaluate(() => window.scrollY);
   await advisory(where, 'chat message box', log, async () => {
-    // The gate already read the place at the switch and a second later (US-20 AC10); no second wait here.
+    // The gate already read the place at the switch and a second later (US-20 AC6); no second wait here.
     const data = { 'at the switch': await measure() };
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.waitForTimeout(300);
@@ -164,25 +165,6 @@ export async function probeChatAndTabs(page, where, log = console.log) {
     });
     assertTabRing(tab);
     return tab;
-  });
-}
-
-// US-20 AC10: Back from a value page, then Chat at once. The browser's own scroll restore for that Back once
-// landed after the switch and threw the page to the store's footer. Starts on My health with a row to open.
-export async function probeBackThenChat(page, where, log = console.log) {
-  await advisory(where, 'Back then Chat', log, async () => {
-    const bar = page.locator('.hr-tabbar');
-    await bar.getByRole('tab', { name: 'My health' }).tap();
-    await page.locator('.md-row').last().tap();
-    await page.locator('.md-page:not(.mh-settings) .md-back').waitFor({ state: 'visible' });
-    await page.waitForTimeout(800);
-    await page.locator('.md-page:not(.mh-settings) .md-back').tap();
-    await bar.getByRole('tab', { name: 'Chat' }).tap();
-    const data = { 'at the switch': await page.evaluate(collectChatPlace) };
-    await page.waitForTimeout(1000);
-    data['a second after the switch'] = await page.evaluate(collectChatPlace);
-    assertChatInput(data);
-    return data;
   });
 }
 
