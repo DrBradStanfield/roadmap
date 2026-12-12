@@ -32,20 +32,20 @@ This file adds only what is specific to the iPhone app.
 
 ## xcodebuild and simulators (shared by every session on this Mac)
 
-- One simulator for every session (US-71 AC7): "HR Shared iPhone", reached only through
-  `ios/scripts/sim-run.sh [--reset-app] -- <command>` (xcodebuild test, build-for-testing, test-without-building;
-  simctl device commands; `{udid}` in the command is the device). It queues on a lock, adds the device and
-  `-parallel-testing-enabled NO`, time-limits the run and keeps the device booted; its header lists every
-  setting and exit code. Check your work and let the command finish; never hold it while coding.
+- Two shared simulators for every session (US-71 AC7; Brad raised it from one, 2026-12-13): "HR Shared iPhone"
+  and "HR Shared iPhone 2", reached only through `ios/scripts/sim-run.sh [--reset-app] -- <command>` (xcodebuild
+  test, build-for-testing, test-without-building; simctl device commands; `{udid}` in the command is the device,
+  `{slot}` its slot). A run takes the free slot or queues, adds the device and `-parallel-testing-enabled NO`,
+  time-limits the run and keeps the device booted; its header lists every setting and exit code. Give each slot
+  its own `-derivedDataPath` (`{slot}`, `SIM_SLOT`). Check your work and let the command finish; never hold it while coding.
 - `--reset-app` uninstalls the app and clears its simulator settings, so no data leaks between sessions.
 - A wait can outlast the Bash tool's 10-minute limit, which would kill it. Run a sim-run command that may
   wait in the background (`run_in_background`).
 - Demos and the iOS Simulator MCP tool (outside the guard) use the demo device, "HR Demo iPhone", never
   the shared one: `ALLOW_EXTRA_SIMULATOR=other-device ios/scripts/fresh-sim.sh` makes, boots and fills it.
   Or wrap all the steps in one script run through sim-run. Shut the demo device down when done: sim-run refuses (75) while it is up.
-- `ios/scripts/sim-run.sh status` gives the holder, leftover processes and the cleanup commands for Brad
-  (never kill simulator processes yourself). Its tests need macOS, so CI skips them: run
-  `npx vitest run ios/scripts/sim-run.test.ts` after changing it.
+- `ios/scripts/sim-run.sh status` gives both holders, leftover processes and Brad's cleanup commands (never kill
+  simulator processes yourself). Its tests need macOS (CI skips them): run `npx vitest run ios/scripts/sim-run.test.ts`.
 - Any other `xcodebuild` (archive, plain build): `pgrep -fl xcodebuild` first; if one runs, report
   back. Time-limit it: `perl -e 'alarm shift; exec @ARGV' 1200 xcodebuild ...`. A long-open Xcode app
   is the likely cause of hung builds; quit it.

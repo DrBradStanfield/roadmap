@@ -1,5 +1,6 @@
-# One booted simulator (US-71 AC7), sourced by sim-run.sh after its settings and die().
-# After taking the lock, a run refuses at once (75) while any other device is booted, in the default set
+# No simulator but the shared ones (US-71 AC7; two since 2026-12-13), sourced by sim-run.sh after its
+# settings and die(). After taking a lock, a run refuses at once (75) while any device but the two shared
+# ones is booted, in the default set
 # or in --set testing (parallel-test clones), the demo device included. A device left booted makes every
 # later run refuse until someone shuts it down; the refusal names it and prints the command (xcrun simctl
 # shutdown <udid>, or --set testing for a clone). While the command runs, a watchdog checks every
@@ -25,17 +26,20 @@ bounded() {
     alarm $t; waitpid($p, 0); my $rc = $? >> 8; kill "KILL", -$p; exit $rc' "$LIST_SECONDS" "$@"
 }
 
-# The first booted device other than the shared one (the recorded UDID, else any named HR Shared iPhone),
-# in the default set then the testing set, as "<name> (<udid>)|<shutdown command>". $1=1 spares the demo
+# A shared slot's recorded UDID (slot 1: udid, slot 2: udid2), empty if none. fresh-sim.sh reads it too.
+shared_udid() { cat "$HOME_DIR/udid${1#1}" 2>/dev/null || true; }
+
+# The first booted device other than the two shared ones (each slot's recorded UDID, else any with its
+# name: HR Shared iPhone, HR Shared iPhone 2), in the default set then the testing set, as "<name> (<udid>)|<shutdown command>". $1=1 spares the demo
 # device. Fails open: a list that cannot be read finds nothing; returns 2, not 1, if one timed out.
 other_booted() {
-  local set hit shared rc=1
-  shared=$(cat "$HOME_DIR/udid" 2>/dev/null)
+  local set hit me1 me2 rc=1
+  me1=$(shared_udid 1) me2=$(shared_udid 2)
   for set in "" testing; do
-    hit=$(set -o pipefail; bounded xcrun simctl ${set:+--set $set} list devices booted 2>/dev/null | awk -v set="$set" -v me="$shared" \
-        -v name="$NAME" -v demo="$([ "${1:-0}" = 1 ] && echo "$DEMO")" 'match($0, / \([0-9A-F-]+\) \(Booted\)/) {
+    hit=$(set -o pipefail; bounded xcrun simctl ${set:+--set $set} list devices booted 2>/dev/null | awk -v set="$set" -v me1="$me1" -v me2="$me2" \
+        -v name="$BASE" -v demo="$([ "${1:-0}" = 1 ] && echo "$DEMO")" 'match($0, / \([0-9A-F-]+\) \(Booted\)/) {
       u = substr($0, RSTART + 2, RLENGTH - 12); n = substr($0, 1, RSTART - 1); sub(/^ +/, "", n)
-      if (set == "" && (u == me || (me == "" && n == name) || n == demo)) next
+      if (set == "" && (u == me1 || u == me2 || (me1 == "" && n == name) || (me2 == "" && n == name " 2") || n == demo)) next
       print n " (" u ")|xcrun simctl " (set == "" ? "" : "--set testing ") "shutdown " u; exit }')
     [ $? = 124 ] && rc=2
     [ -n "$hit" ] && { echo "$hit"; return 0; }
@@ -47,7 +51,7 @@ refuse_second() {
   local hit
   hit=$(other_booted 0)
   case $? in 1) return 0;; 2) echo "$SKIPPED" >&2; return 0;; esac
-  die "refused: another simulator is booted, ${hit%%|*}; one at a time. Shut it down (${hit#*|}) or set HR_SIM_ALLOW_SECOND=1 to run beside it" 75
+  die "refused: another simulator is booted, ${hit%%|*}; the shared ones only. Shut it down (${hit#*|}) or set HR_SIM_ALLOW_SECOND=1 to run beside it" 75
 }
 
 # The watchdog, in the background in its own process group, without fd 9 or 7: a device booted during the run is written to FOUND
@@ -89,9 +93,9 @@ end_watch() {
   hit=$(cat "$FOUND" 2>/dev/null) && [ -n "$hit" ] || return 0
   rm -f "$FOUND"
   if [ "$RC" = 143 ]; then
-    echo "sim-run: stopped the command (exit 76): another simulator booted during the run, ${hit%%|*}; one at a time. Shut it down: ${hit#*|}" >&2
+    echo "sim-run: stopped the command (exit 76): another simulator booted during the run, ${hit%%|*}; the shared ones only. Shut it down: ${hit#*|}" >&2
   else
-    echo "sim-run: another simulator booted during the run (exit 76), ${hit%%|*}, found after the command ended; one at a time. Shut it down: ${hit#*|}" >&2
+    echo "sim-run: another simulator booted during the run (exit 76), ${hit%%|*}, found after the command ended; the shared ones only. Shut it down: ${hit#*|}" >&2
   fi
   RC=76
 }
