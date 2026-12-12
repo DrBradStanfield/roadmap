@@ -60,11 +60,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.error('Usage: npm run check:clinical-sync -- <base commit SHA>');
     process.exitCode = 2;
   } else {
-    const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
-    // Include both paths of a rename.
-    const files = git('diff', '--no-renames', '--name-only', '-z', base, 'HEAD', '--').split('\0');
-    const trailers = git('log', '--format=%(trailers:key=clinical-sync-skip)', base + '..HEAD', '--');
-    const errors = checkClinicalSync(files, trailers, readFileSync(page, 'utf8'));
+    const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const hasHistory = () => { try { git('merge-base', base, 'HEAD'); return true; } catch { return false; } };
+    // The diff runs from the merge base, so changes the base made since are not counted. Include both paths of a rename.
+    const errors = hasHistory()
+      ? checkClinicalSync(git('diff', '--no-renames', '--name-only', '-z', `${base}...HEAD`, '--').split('\0'),
+        git('log', '--format=%(trailers:key=clinical-sync-skip)', `${base}..HEAD`, '--'), readFileSync(page, 'utf8'))
+      : [`Base commit ${base} or its merge base with HEAD is not in this clone. ` +
+        'The check needs the history from the merge base to HEAD (in CI, a checkout with fetch-depth: 0).'];
     for (const error of errors) console.error(error);
     process.exitCode = errors.length ? 1 : 0;
   }
