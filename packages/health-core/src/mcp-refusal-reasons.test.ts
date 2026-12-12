@@ -2,10 +2,11 @@
  * US-32 AC29: a refusal says why, in the closed vocabulary. The `update_profile`
  * refusals and the import commit's refusals carried no reason, so the counter
  * filed every one of them under `other`. Each now carries a word the list
- * already has; no word is added. Synthetic record, in-memory sync, no provider.
+ * already has (AC29a); no word is added. Synthetic record, in-memory sync, no provider.
  */
 import { describe, expect, it } from 'vitest';
 import { ROADMAP_FILE_NAME } from './adapter';
+import { createCoreRow } from './blood-tests';
 import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import type { ImportPayload, ImportSurface } from './mcp-import';
 import { runToolOverSync } from './mcp-tools';
@@ -19,12 +20,15 @@ const LATEST_DAY = '2026-09-01';
 function setup() {
   const file = createEmptyFile({ deviceId: 'mc01', now: NOW });
   Object.assign(file.profile, { sex: 'male', birthYear: 1971, heightCm: 178, unitSystem: 'si' });
+  // An LDL past the 90-day rule, for the too-old replace below.
+  file.labValues.push(createCoreRow({ id: 'm1', metric: 'ldl', value: 3.0, recordedAt: '2025-01-01', createdAt: '2025-01-01T08:00:00Z', source: 'lab_import' }));
   const cloud = new MemoryCloud();
   cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 1 });
   const sync = recordSync(new MemoryAdapter(cloud), 'test', NOW);
   const parked = new Map<string, ImportPayload>();
   const importer: ImportSurface = {
     budgetMs: 40_000,
+    maxCorrectionAgeDays: 90,
     async stash(payload) { parked.set('r1', payload); return { receipt: 'r1', expiresAt: '2026-09-01T10:00:00Z' }; },
     async open(commit) { return parked.get(commit.receipt) ?? { refusal: 'No such receipt. Nothing was written.' }; },
     async discard() {},
@@ -47,6 +51,13 @@ describe('US-32 AC29: update_profile refusals carry a word of the closed list, n
     expect(answer.text).toContain('Nothing was written.');
   });
 
+  // Over MCP a value of the wrong kind never reaches `updateProfile`: the tool's schema refuses it.
+  it('a value of the wrong kind, over the tool, is malformed', async () => {
+    const { sync } = setup();
+    const answer = await runToolOverSync(sync, 'update_profile', { sex: 'x' }, NOW);
+    expect(answer).toMatchObject({ isError: true, reason: 'malformed' });
+  });
+
   // The tool's schema refuses these as malformed before `updateProfile` runs, so
   // only a direct caller (the iPhone engine, the CLI) meets them; the word is the record layer's.
   it.each([
@@ -58,18 +69,23 @@ describe('US-32 AC29: update_profile refusals carry a word of the closed list, n
   });
 });
 
-describe('US-32 AC29: an import commit refusal is counted as import, like the import tools\' other refusals', () => {
-  async function extracted() {
+describe('US-32 AC29: an import commit refusal is too-old for the 90-day rule, otherwise import', () => {
+  const FERRITIN = { collectedOn: '2026-08-20', values: [{ metric: 'ferritin', printedName: 'Ferritin', value: 85, unit: 'ug/L' }] };
+  async function extracted(source: { collectedOn: string; values: object[] } = FERRITIN) {
     const { sync, importer } = setup();
     const options = { importer, latestDay: LATEST_DAY };
-    const extract = await runToolOverSync(sync, 'file_results', {
-      sourceFileName: 'labs.pdf', classification: 'lab_report', collectedOn: '2026-08-20',
-      values: [{ metric: 'ferritin', printedName: 'Ferritin', value: 85, unit: 'ug/L' }],
-    }, NOW, options);
+    const extract = await runToolOverSync(sync, 'file_results', { sourceFileName: 'labs.pdf', classification: 'lab_report', ...source }, NOW, options);
     expect(extract.isError).toBe(false);
-    const commit = (accept: string[]) => runToolOverSync(sync, 'file_results', { commit: { receipt: 'r1', accept, replace: [] } }, NOW, options);
+    const commit = (accept: string[], replace: string[] = []) => runToolOverSync(sync, 'file_results', { commit: { receipt: 'r1', accept, replace } }, NOW, options);
     return { sync, commit };
   }
+
+  it('a replace of a value past the 90-day rule', async () => {
+    const { commit } = await extracted({ collectedOn: '2025-01-01', values: [{ metric: 'ldl', printedName: 'LDL', value: 3.6, unit: 'mmol/L' }] });
+    const answer = await commit([], ['c1']);
+    expect(answer).toMatchObject({ isError: true, reason: 'too-old' });
+    expect(answer.text).toContain('is too old to replace here');
+  });
 
   it('an id the receipt does not hold', async () => {
     const { commit } = await extracted();
