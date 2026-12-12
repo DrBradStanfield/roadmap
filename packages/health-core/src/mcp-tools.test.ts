@@ -916,6 +916,7 @@ describe('US-34 — update_profile changes who the record is about', () => {
     // The agent's words name the field; the person's words (US-54 AC5c) ride beside them.
     expect(updateProfile(base(), { birthYear: 2026, birthMonth: 10 }, NOW)).toEqual({
       status: 'rejected',
+      reason: 'out-of-range',
       text: 'birthMonth: Your birth month cannot be in the future. Nothing was written.',
       message: 'Your birth month cannot be in the future.',
     });
@@ -926,6 +927,7 @@ describe('US-34 — update_profile changes who the record is about', () => {
     const december = ok(updateProfile(base(), { birthYear: 2025, birthMonth: 12 }, NOW)).file!;
     expect(updateProfile(december, { birthYear: 2026 }, NOW)).toEqual({
       status: 'rejected',
+      reason: 'out-of-range',
       text: 'birthYear: Your birth month cannot be in the future. Nothing was written.',
       message: 'Your birth month cannot be in the future.',
     });
@@ -954,6 +956,7 @@ describe('US-34 — update_profile changes who the record is about', () => {
     const born2026 = ok(updateProfile(base(), { birthYear: 2026, birthMonth: 1 }, NOW)).file!;
     expect(updateProfile(born2026, { birthMonth: 12, expected: { birthYear: 1980 } }, NOW)).toEqual({
       status: 'rejected',
+      reason: 'value-changed',
       text: 'The record does not hold the birthYear you expected. Read the record, then update. Nothing was written.',
     });
     // A right expectation still meets the future-month rule.
