@@ -1,202 +1,59 @@
 {
-  "AlcoholWords": {
-    "type": "object",
-    "fields": [{"name":"title","type":"string"},{"name":"message","type":"string"},{"name":"stillDrinks","type":"string"}]
+  "doors": {
+    "chatEditsJson": {"type":"ref","ref":"ChatEditsPreview"},
+    "historyJson": {"type":"ref","ref":"MetricHistory"},
+    "remindersJson": {"type":"ref","ref":"PhoneReminders"},
+    "screenJson": {"type":"ref","ref":"ScreenAnswer"}
   },
-  "ChatEditLine": {
-    "type": "object",
-    "fields": [{"name":"text","type":"string"},{"name":"replaces","type":"string","optional":true,"nullable":true}]
-  },
-  "ChatEditMedications": {
-    "type": "object",
-    "fields": [{"name":"lines","type":"array","items":{"type":"ref","ref":"ChatEditLine"}},{"name":"undo","type":"unknown","optional":true,"nullable":true},{"name":"refusal","type":"string","optional":true,"nullable":true}]
-  },
-  "ChatEditReview": {
-    "type": "object",
-    "fields": [{"name":"lines","type":"array","items":{"type":"ref","ref":"ChatEditLine"}},{"name":"refusal","type":"string","optional":true,"nullable":true},{"name":"seen","type":"unknown","optional":true,"nullable":true}]
-  },
-  "ChatEditsPreview": {
-    "type": "object",
-    "fields": [{"name":"medications","type":"ref","ref":"ChatEditMedications","optional":true,"nullable":true},{"name":"review","type":"ref","ref":"ChatEditReview","optional":true,"nullable":true}]
-  },
-  "DocumentFile": {
-    "type": "object",
-    "fields": [{"name":"name","type":"string"},{"name":"mimeType","type":"string"},{"name":"previewName","type":"string","optional":true,"nullable":true}]
-  },
-  "EgfrRow": {
-    "type": "object",
-    "fields": [{"name":"value","type":"string"},{"name":"unit","type":"string"},{"name":"day","type":"string"},{"name":"source","type":"string"},{"name":"previous","type":"string","optional":true,"nullable":true},{"name":"trend","type":"array","items":{"type":"number"}}]
-  },
-  "FormField": {
-    "type": "union",
-    "discriminator": "kind",
-    "cases": [{"tag":"choice","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"options","type":"array","items":{"type":"ref","ref":"FormOption"}},{"name":"value","type":"string"}]},{"tag":"month","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"value","type":"string"},{"name":"when","type":"string"},{"name":"min","type":"string","optional":true,"nullable":true}]},{"tag":"number","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"hint","type":"string","optional":true,"nullable":true},{"name":"value","type":"string"}]},{"tag":"measurement","fields":[{"name":"metric","type":"string"},{"name":"label","type":"string"}]}],
-    "open": true
-  },
-  "FormGroup": {
-    "type": "object",
-    "fields": [{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"notes","type":"array","items":{"type":"string"}},{"name":"fields","type":"array","items":{"type":"ref","ref":"FormField"}}]
-  },
-  "FormOption": {
-    "type": "object",
-    "fields": [{"name":"value","type":"string"},{"name":"label","type":"string"},{"name":"disabled","type":"bool","optional":true,"nullable":true}]
-  },
-  "FormSection": {
-    "type": "object",
-    "fields": [{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"intro","type":"string"},{"name":"groups","type":"array","items":{"type":"ref","ref":"FormGroup"}}]
-  },
-  "HeightFeetInches": {
-    "type": "object",
-    "fields": [{"name":"feet","type":"int"},{"name":"inches","type":"int"}]
-  },
-  "HistoryMarker": {
-    "type": "object",
-    "fields": [{"name":"id","type":"string"},{"name":"day","type":"string"},{"name":"label","type":"string"}]
-  },
-  "LatestValue": {
-    "type": "object",
-    "fields": [{"name":"id","type":"string"},{"name":"value","type":"string"},{"name":"day","type":"string"}]
-  },
-  "MetricHistory": {
-    "type": "object",
-    "fields": [{"name":"metric","type":"string"},{"name":"label","type":"string"},{"name":"unit","type":"string"},{"name":"rows","type":"array","items":{"type":"ref","ref":"MetricHistoryRow"}},{"name":"unitsNote","type":"string","optional":true,"nullable":true},{"name":"trend","type":"array","items":{"type":"number"},"optional":true,"nullable":true},{"name":"excluded","type":"bool"},{"name":"markers","type":"array","items":{"type":"ref","ref":"HistoryMarker"},"optional":true,"nullable":true}]
-  },
-  "MetricHistoryRow": {
-    "type": "object",
-    "fields": [{"name":"id","type":"string"},{"name":"value","type":"string"},{"name":"day","type":"string"},{"name":"status","type":"string"},{"name":"current","type":"bool"},{"name":"correction","type":"bool"},{"name":"systolic","type":"string","optional":true,"nullable":true},{"name":"diastolic","type":"string","optional":true,"nullable":true},{"name":"systolicLimit","type":"string","optional":true,"nullable":true},{"name":"diastolicLimit","type":"string","optional":true,"nullable":true},{"name":"systolicValue","type":"number","optional":true,"nullable":true},{"name":"diastolicValue","type":"number","optional":true,"nullable":true},{"name":"pairIds","type":"array","items":{"type":"string"},"optional":true,"nullable":true},{"name":"bound","type":"number","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true},{"name":"number","type":"number","optional":true,"nullable":true}]
-  },
-  "MetricInputRange": {
-    "type": "object",
-    "fields": [{"name":"min","type":"number"},{"name":"max","type":"number"},{"name":"minExclusive","type":"bool","optional":true,"nullable":true},{"name":"above","type":"string","optional":true,"nullable":true},{"name":"below","type":"string","optional":true,"nullable":true}]
-  },
-  "MyData": {
-    "type": "object",
-    "fields": [{"name":"unitSystem","type":"string"},{"name":"lpaUnit","type":"string","optional":true,"nullable":true},{"name":"eraseEpoch","type":"int","optional":true,"nullable":true},{"name":"unreadableNote","type":"string","optional":true,"nullable":true},{"name":"profile","type":"ref","ref":"MyDataProfile"},{"name":"vitals","type":"array","items":{"type":"ref","ref":"MyDataRow"}},{"name":"bloodTests","type":"array","items":{"type":"ref","ref":"MyDataRow"}},{"name":"psa","type":"ref","ref":"MyDataRow"},{"name":"labTests","type":"array","items":{"type":"ref","ref":"MyDataRow"},"optional":true,"nullable":true},{"name":"medications","type":"array","items":{"type":"ref","ref":"FormSection"}},{"name":"medicines","type":"array","items":{"type":"ref","ref":"RecordMedicineRow"},"optional":true,"nullable":true},{"name":"egfr","type":"ref","ref":"EgfrRow","optional":true,"nullable":true},{"name":"screeningHistory","type":"map","items":{"type":"array","items":{"type":"ref","ref":"ScreeningHistoryEntry"}},"optional":true,"nullable":true},{"name":"screeningResults","type":"map","items":{"type":"array","items":{"type":"ref","ref":"FormOption"}},"optional":true,"nullable":true},{"name":"screeningResultQuestions","type":"map","items":{"type":"string"},"optional":true,"nullable":true},{"name":"screenings","type":"array","items":{"type":"ref","ref":"FormSection"}},{"name":"screeningNote","type":"string","optional":true,"nullable":true},{"name":"supplements","type":"ref","ref":"SupplementsView"},{"name":"months","type":"ref","ref":"ScreeningMonths"},{"name":"vo2Bands","type":"ref","ref":"Vo2MaxBands","optional":true,"nullable":true},{"name":"inputRanges","type":"map","items":{"type":"map","items":{"type":"ref","ref":"MetricInputRange"}},"optional":true,"nullable":true},{"name":"documents","type":"ref","ref":"ShelfDocuments","optional":true,"nullable":true}]
-  },
-  "MyDataProfile": {
-    "type": "object",
-    "fields": [{"name":"sex","type":"string","optional":true,"nullable":true},{"name":"birthYear","type":"int","optional":true,"nullable":true},{"name":"birthMonth","type":"int","optional":true,"nullable":true},{"name":"height","type":"string","optional":true,"nullable":true},{"name":"heightUnit","type":"string"},{"name":"feetInches","type":"ref","ref":"HeightFeetInches","optional":true,"nullable":true},{"name":"heightText","type":"string","optional":true,"nullable":true},{"name":"alcohol","type":"string","optional":true,"nullable":true}]
-  },
-  "MyDataRow": {
-    "type": "object",
-    "fields": [{"name":"metric","type":"string"},{"name":"label","type":"string"},{"name":"unit","type":"string"},{"name":"latest","type":"ref","ref":"LatestValue","optional":true,"nullable":true},{"name":"trend","type":"array","items":{"type":"number"},"optional":true,"nullable":true},{"name":"switchable","type":"bool","optional":true,"nullable":true},{"name":"target","type":"string","optional":true,"nullable":true},{"name":"previous","type":"string","optional":true,"nullable":true},{"name":"series","type":"string","optional":true,"nullable":true}]
-  },
-  "PhoneReminders": {
-    "type": "object",
-    "fields": [{"name":"eraseEpoch","type":"int"},{"name":"upcoming","type":"array","items":{"type":"ref","ref":"ReminderItem"}},{"name":"notifications","type":"array","items":{"type":"ref","ref":"ReminderNotification"}},{"name":"firstSeen","type":"map","items":{"type":"string"},"optional":true,"nullable":true}]
-  },
-  "PlacedSuggestions": {
-    "type": "object",
-    "fields": [{"name":"group","type":"string","optional":true,"nullable":true},{"name":"suggestions","type":"array","items":{"type":"ref","ref":"Suggestion"}}]
-  },
-  "PlanCard": {
-    "type": "object",
-    "fields": [{"name":"category","type":"string"},{"name":"priority","type":"string"},{"name":"suggestions","type":"array","items":{"type":"ref","ref":"Suggestion"}}]
-  },
-  "PlanReference": {
-    "type": "object",
-    "fields": [{"name":"label","type":"string"},{"name":"url","type":"string"}]
-  },
-  "PlanSection": {
-    "type": "object",
-    "fields": [{"name":"key","type":"string"},{"name":"title","type":"string"},{"name":"cards","type":"array","items":{"type":"ref","ref":"PlanCard"}},{"name":"ownershipLine","type":"string","optional":true,"nullable":true}]
-  },
-  "RecordMedicineChoice": {
-    "type": "object",
-    "fields": [{"name":"value","type":"string"},{"name":"label","type":"string"},{"name":"doses","type":"array","items":{"type":"number"}}]
-  },
-  "RecordMedicineRow": {
-    "type": "object",
-    "fields": [{"name":"key","type":"string"},{"name":"topic","type":"string"},{"name":"label","type":"string"},{"name":"status","type":"string","optional":true,"nullable":true},{"name":"summary","type":"string","optional":true,"nullable":true},{"name":"drug","type":"string","optional":true,"nullable":true},{"name":"dose","type":"number","optional":true,"nullable":true},{"name":"choices","type":"array","items":{"type":"ref","ref":"RecordMedicineChoice"}},{"name":"typedDose","type":"bool"}]
-  },
-  "ReminderItem": {
-    "type": "object",
-    "fields": [{"name":"category","type":"string"},{"name":"group","type":"string"},{"name":"label","type":"string"},{"name":"dueAt","type":"string"},{"name":"overdue","type":"bool"},{"name":"dueText","type":"string"}]
-  },
-  "ReminderNotification": {
-    "type": "object",
-    "fields": [{"name":"id","type":"string"},{"name":"fireDay","type":"string"},{"name":"categories","type":"array","items":{"type":"string"}},{"name":"hour","type":"int","optional":true,"nullable":true}]
-  },
-  "ScreenAnswer": {
-    "type": "object",
-    "fields": [{"name":"myData","type":"ref","ref":"MyData"},{"name":"plan","type":"ref","ref":"ScreenPlan"},{"name":"movedRecord","type":"string","optional":true,"nullable":true}]
-  },
-  "ScreeningHistoryEntry": {
-    "type": "object",
-    "fields": [{"name":"id","type":"string","optional":true,"nullable":true},{"name":"method","type":"string"},{"name":"methodLabel","type":"string"},{"name":"date","type":"string"},{"name":"dateLabel","type":"string"},{"name":"result","type":"string","optional":true,"nullable":true},{"name":"resultLabel","type":"string","optional":true,"nullable":true},{"name":"derived","type":"bool"},{"name":"current","type":"bool","optional":true,"nullable":true}]
-  },
-  "ScreeningMonths": {
-    "type": "object",
-    "fields": [{"name":"past","type":"array","items":{"type":"string"}},{"name":"future","type":"array","items":{"type":"string"}}]
-  },
-  "ScreeningView": {
-    "type": "object",
-    "fields": [{"name":"screening","type":"string"},{"name":"label","type":"string"},{"name":"paragraphs","type":"array","items":{"type":"string"}}]
-  },
-  "ScreenPlan": {
-    "type": "object",
-    "fields": [{"name":"sections","type":"array","items":{"type":"ref","ref":"PlanSection"},"optional":true,"nullable":true},{"name":"tiles","type":"array","items":{"type":"ref","ref":"StatTile"},"optional":true,"nullable":true},{"name":"error","type":"string","optional":true,"nullable":true},{"name":"planError","type":"bool","optional":true,"nullable":true},{"name":"usProducts","type":"array","items":{"type":"ref","ref":"PlanSection"},"optional":true,"nullable":true},{"name":"topics","type":"ref","ref":"TopicLayout","optional":true,"nullable":true},{"name":"screeningViews","type":"array","items":{"type":"ref","ref":"ScreeningView"},"optional":true,"nullable":true}]
-  },
-  "ShelfBlock": {
-    "type": "union",
-    "discriminator": "kind",
-    "cases": [{"tag":"heading","fields":[{"name":"level","type":"int"},{"name":"text","type":"string"}]},{"tag":"paragraph","fields":[{"name":"text","type":"string"}]},{"tag":"bullets","fields":[{"name":"items","type":"array","items":{"type":"string"}}]},{"tag":"numbered","fields":[{"name":"items","type":"array","items":{"type":"ref","ref":"ShelfNumberedItem"}}]},{"tag":"table","fields":[{"name":"rows","type":"array","items":{"type":"array","items":{"type":"string"}}}]}],
-    "open": true
-  },
-  "ShelfDocument": {
-    "type": "object",
-    "fields": [{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"typeLabel","type":"string"},{"name":"day","type":"string","optional":true,"nullable":true},{"name":"content","type":"string"},{"name":"blocks","type":"array","items":{"type":"ref","ref":"ShelfBlock"},"optional":true,"nullable":true},{"name":"sourceFileName","type":"string","optional":true,"nullable":true},{"name":"original","type":"ref","ref":"DocumentFile","optional":true,"nullable":true}]
-  },
-  "ShelfDocuments": {
-    "type": "object",
-    "fields": [{"name":"scans","type":"array","items":{"type":"ref","ref":"ShelfDocument"}},{"name":"others","type":"array","items":{"type":"ref","ref":"ShelfDocument"}}]
-  },
-  "ShelfNumberedItem": {
-    "type": "object",
-    "fields": [{"name":"marker","type":"string"},{"name":"text","type":"string"}]
-  },
-  "StatTile": {
-    "type": "object",
-    "fields": [{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"value","type":"string"},{"name":"unit","type":"string"},{"name":"status","type":"ref","ref":"TileStatus","optional":true,"nullable":true},{"name":"about","type":"string"}]
-  },
-  "Suggestion": {
-    "type": "object",
-    "fields": [{"name":"id","type":"string"},{"name":"category","type":"string"},{"name":"priority","type":"string"},{"name":"title","type":"string"},{"name":"description","type":"string"},{"name":"link","type":"string","optional":true,"nullable":true},{"name":"reason","type":"string","optional":true,"nullable":true},{"name":"guidelines","type":"array","items":{"type":"string"},"optional":true,"nullable":true},{"name":"references","type":"array","items":{"type":"ref","ref":"PlanReference"},"optional":true,"nullable":true},{"name":"ingredients","type":"array","items":{"type":"string"},"optional":true,"nullable":true},{"name":"usProduct","type":"ref","ref":"USProduct","optional":true,"nullable":true},{"name":"alcoholQuestion","type":"ref","ref":"AlcoholWords","optional":true,"nullable":true},{"name":"authority","type":"string","optional":true,"nullable":true}]
-  },
-  "SupplementChoice": {
-    "type": "object",
-    "fields": [{"name":"key","type":"string"},{"name":"name","type":"string"},{"name":"featured","type":"bool"},{"name":"dose","type":"number","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true}]
-  },
-  "SupplementEntry": {
-    "type": "object",
-    "fields": [{"name":"key","type":"string"},{"name":"name","type":"string"},{"name":"dose","type":"number","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true},{"name":"startedDay","type":"string"},{"name":"stoppedDay","type":"string","optional":true,"nullable":true}]
-  },
-  "SupplementsView": {
-    "type": "object",
-    "fields": [{"name":"active","type":"array","items":{"type":"ref","ref":"SupplementEntry"}},{"name":"stopped","type":"array","items":{"type":"ref","ref":"SupplementEntry"}},{"name":"choices","type":"array","items":{"type":"ref","ref":"SupplementChoice"}},{"name":"units","type":"array","items":{"type":"string"}},{"name":"takenNames","type":"array","items":{"type":"string"},"optional":true,"nullable":true}]
-  },
-  "TileStatus": {
-    "type": "object",
-    "fields": [{"name":"label","type":"string"}]
-  },
-  "TopicLayout": {
-    "type": "object",
-    "fields": [{"name":"sections","type":"array","items":{"type":"ref","ref":"TopicSection"}},{"name":"screenings","type":"array","items":{"type":"ref","ref":"PlacedSuggestions"}}]
-  },
-  "TopicSection": {
-    "type": "object",
-    "fields": [{"name":"topic","type":"string"},{"name":"cards","type":"array","items":{"type":"ref","ref":"PlanCard"}},{"name":"ownershipLine","type":"string","optional":true,"nullable":true}]
-  },
-  "USProduct": {
-    "type": "object",
-    "fields": [{"name":"name","type":"string"},{"name":"line","type":"string"},{"name":"url","type":"string"}]
-  },
-  "Vo2MaxBand": {
-    "type": "object",
-    "fields": [{"name":"band","type":"string"},{"name":"label","type":"string"},{"name":"from","type":"number","optional":true,"nullable":true},{"name":"below","type":"number","optional":true,"nullable":true}]
-  },
-  "Vo2MaxBands": {
-    "type": "object",
-    "fields": [{"name":"sex","type":"string"},{"name":"fromAge","type":"int"},{"name":"toAge","type":"int"},{"name":"bands","type":"array","items":{"type":"ref","ref":"Vo2MaxBand"}},{"name":"note","type":"string"}]
+  "types": {
+    "AlcoholWords": {"type":"object","fields":[{"name":"title","type":"string"},{"name":"message","type":"string"},{"name":"stillDrinks","type":"string"}]},
+    "ChatEditLine": {"type":"object","fields":[{"name":"text","type":"string"},{"name":"replaces","type":"string","optional":true,"nullable":true}]},
+    "ChatEditMedications": {"type":"object","fields":[{"name":"lines","type":"array","items":{"type":"ref","ref":"ChatEditLine"}},{"name":"undo","type":"unknown","optional":true,"nullable":true},{"name":"refusal","type":"string","optional":true,"nullable":true}]},
+    "ChatEditReview": {"type":"object","fields":[{"name":"lines","type":"array","items":{"type":"ref","ref":"ChatEditLine"}},{"name":"refusal","type":"string","optional":true,"nullable":true},{"name":"seen","type":"unknown","optional":true,"nullable":true}]},
+    "ChatEditsPreview": {"type":"object","fields":[{"name":"medications","type":"ref","ref":"ChatEditMedications","optional":true,"nullable":true},{"name":"review","type":"ref","ref":"ChatEditReview","optional":true,"nullable":true}]},
+    "DocumentFile": {"type":"object","fields":[{"name":"name","type":"string"},{"name":"mimeType","type":"string"},{"name":"previewName","type":"string","optional":true,"nullable":true}]},
+    "EgfrRow": {"type":"object","fields":[{"name":"value","type":"string"},{"name":"unit","type":"string"},{"name":"day","type":"string"},{"name":"source","type":"string"},{"name":"previous","type":"string","optional":true,"nullable":true},{"name":"trend","type":"array","items":{"type":"number"}}]},
+    "FormField": {"type":"union","discriminator":"kind","cases":[{"tag":"choice","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"options","type":"array","items":{"type":"ref","ref":"FormOption"}},{"name":"value","type":"string"}]},{"tag":"month","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"value","type":"string"},{"name":"when","type":"string"},{"name":"min","type":"string","optional":true,"nullable":true}]},{"tag":"number","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"hint","type":"string","optional":true,"nullable":true},{"name":"value","type":"string"}]},{"tag":"measurement","fields":[{"name":"metric","type":"string"},{"name":"label","type":"string"}]}],"open":true},
+    "FormGroup": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"notes","type":"array","items":{"type":"string"}},{"name":"fields","type":"array","items":{"type":"ref","ref":"FormField"}}]},
+    "FormOption": {"type":"object","fields":[{"name":"value","type":"string"},{"name":"label","type":"string"},{"name":"disabled","type":"bool","optional":true,"nullable":true}]},
+    "FormSection": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"intro","type":"string"},{"name":"groups","type":"array","items":{"type":"ref","ref":"FormGroup"}}]},
+    "HeightFeetInches": {"type":"object","fields":[{"name":"feet","type":"int"},{"name":"inches","type":"int"}]},
+    "HistoryMarker": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"day","type":"string"},{"name":"label","type":"string"}]},
+    "LatestValue": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"value","type":"string"},{"name":"day","type":"string"}]},
+    "MetricHistory": {"type":"object","fields":[{"name":"metric","type":"string"},{"name":"label","type":"string"},{"name":"unit","type":"string"},{"name":"rows","type":"array","items":{"type":"ref","ref":"MetricHistoryRow"}},{"name":"unitsNote","type":"string","optional":true,"nullable":true},{"name":"trend","type":"array","items":{"type":"number"},"optional":true,"nullable":true},{"name":"excluded","type":"bool"},{"name":"markers","type":"array","items":{"type":"ref","ref":"HistoryMarker"},"optional":true,"nullable":true}]},
+    "MetricHistoryRow": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"value","type":"string"},{"name":"day","type":"string"},{"name":"status","type":"string"},{"name":"current","type":"bool"},{"name":"correction","type":"bool"},{"name":"systolic","type":"string","optional":true,"nullable":true},{"name":"diastolic","type":"string","optional":true,"nullable":true},{"name":"systolicLimit","type":"string","optional":true,"nullable":true},{"name":"diastolicLimit","type":"string","optional":true,"nullable":true},{"name":"systolicValue","type":"number","optional":true,"nullable":true},{"name":"diastolicValue","type":"number","optional":true,"nullable":true},{"name":"pairIds","type":"array","items":{"type":"string"},"optional":true,"nullable":true},{"name":"bound","type":"number","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true},{"name":"number","type":"number","optional":true,"nullable":true}]},
+    "MetricInputRange": {"type":"object","fields":[{"name":"min","type":"number"},{"name":"max","type":"number"},{"name":"minExclusive","type":"bool","optional":true,"nullable":true},{"name":"above","type":"string","optional":true,"nullable":true},{"name":"below","type":"string","optional":true,"nullable":true}]},
+    "MyData": {"type":"object","fields":[{"name":"unitSystem","type":"string"},{"name":"lpaUnit","type":"string","optional":true,"nullable":true},{"name":"eraseEpoch","type":"int","optional":true,"nullable":true},{"name":"unreadableNote","type":"string","optional":true,"nullable":true},{"name":"profile","type":"ref","ref":"MyDataProfile"},{"name":"vitals","type":"array","items":{"type":"ref","ref":"MyDataRow"}},{"name":"bloodTests","type":"array","items":{"type":"ref","ref":"MyDataRow"}},{"name":"psa","type":"ref","ref":"MyDataRow"},{"name":"labTests","type":"array","items":{"type":"ref","ref":"MyDataRow"},"optional":true,"nullable":true},{"name":"medications","type":"array","items":{"type":"ref","ref":"FormSection"}},{"name":"medicines","type":"array","items":{"type":"ref","ref":"RecordMedicineRow"},"optional":true,"nullable":true},{"name":"egfr","type":"ref","ref":"EgfrRow","optional":true,"nullable":true},{"name":"screeningHistory","type":"map","items":{"type":"array","items":{"type":"ref","ref":"ScreeningHistoryEntry"}},"optional":true,"nullable":true},{"name":"screeningResults","type":"map","items":{"type":"array","items":{"type":"ref","ref":"FormOption"}},"optional":true,"nullable":true},{"name":"screeningResultQuestions","type":"map","items":{"type":"string"},"optional":true,"nullable":true},{"name":"screenings","type":"array","items":{"type":"ref","ref":"FormSection"}},{"name":"screeningNote","type":"string","optional":true,"nullable":true},{"name":"supplements","type":"ref","ref":"SupplementsView"},{"name":"months","type":"ref","ref":"ScreeningMonths"},{"name":"vo2Bands","type":"ref","ref":"Vo2MaxBands","optional":true,"nullable":true},{"name":"inputRanges","type":"map","items":{"type":"map","items":{"type":"ref","ref":"MetricInputRange"}},"optional":true,"nullable":true},{"name":"documents","type":"ref","ref":"ShelfDocuments","optional":true,"nullable":true}]},
+    "MyDataProfile": {"type":"object","fields":[{"name":"sex","type":"string","optional":true,"nullable":true},{"name":"birthYear","type":"int","optional":true,"nullable":true},{"name":"birthMonth","type":"int","optional":true,"nullable":true},{"name":"height","type":"string","optional":true,"nullable":true},{"name":"heightUnit","type":"string"},{"name":"feetInches","type":"ref","ref":"HeightFeetInches","optional":true,"nullable":true},{"name":"heightText","type":"string","optional":true,"nullable":true},{"name":"alcohol","type":"string","optional":true,"nullable":true}]},
+    "MyDataRow": {"type":"object","fields":[{"name":"metric","type":"string"},{"name":"label","type":"string"},{"name":"unit","type":"string"},{"name":"latest","type":"ref","ref":"LatestValue","optional":true,"nullable":true},{"name":"trend","type":"array","items":{"type":"number"},"optional":true,"nullable":true},{"name":"switchable","type":"bool","optional":true,"nullable":true},{"name":"target","type":"string","optional":true,"nullable":true},{"name":"previous","type":"string","optional":true,"nullable":true},{"name":"series","type":"string","optional":true,"nullable":true}]},
+    "PhoneReminders": {"type":"object","fields":[{"name":"eraseEpoch","type":"int"},{"name":"upcoming","type":"array","items":{"type":"ref","ref":"ReminderItem"}},{"name":"notifications","type":"array","items":{"type":"ref","ref":"ReminderNotification"}},{"name":"firstSeen","type":"map","items":{"type":"string"},"optional":true,"nullable":true}]},
+    "PlacedSuggestions": {"type":"object","fields":[{"name":"group","type":"string","optional":true,"nullable":true},{"name":"suggestions","type":"array","items":{"type":"ref","ref":"Suggestion"}}]},
+    "PlanCard": {"type":"object","fields":[{"name":"category","type":"string"},{"name":"priority","type":"string"},{"name":"suggestions","type":"array","items":{"type":"ref","ref":"Suggestion"}}]},
+    "PlanReference": {"type":"object","fields":[{"name":"label","type":"string"},{"name":"url","type":"string"}]},
+    "PlanSection": {"type":"object","fields":[{"name":"key","type":"string"},{"name":"title","type":"string"},{"name":"cards","type":"array","items":{"type":"ref","ref":"PlanCard"}},{"name":"ownershipLine","type":"string","optional":true,"nullable":true}]},
+    "RecordMedicineChoice": {"type":"object","fields":[{"name":"value","type":"string"},{"name":"label","type":"string"},{"name":"doses","type":"array","items":{"type":"number"}}]},
+    "RecordMedicineRow": {"type":"object","fields":[{"name":"key","type":"string"},{"name":"topic","type":"string"},{"name":"label","type":"string"},{"name":"status","type":"string","optional":true,"nullable":true},{"name":"summary","type":"string","optional":true,"nullable":true},{"name":"drug","type":"string","optional":true,"nullable":true},{"name":"dose","type":"number","optional":true,"nullable":true},{"name":"choices","type":"array","items":{"type":"ref","ref":"RecordMedicineChoice"}},{"name":"typedDose","type":"bool"}]},
+    "ReminderItem": {"type":"object","fields":[{"name":"category","type":"string"},{"name":"group","type":"string"},{"name":"label","type":"string"},{"name":"dueAt","type":"string"},{"name":"overdue","type":"bool"},{"name":"dueText","type":"string"}]},
+    "ReminderNotification": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"fireDay","type":"string"},{"name":"categories","type":"array","items":{"type":"string"}},{"name":"hour","type":"int","optional":true,"nullable":true}]},
+    "ScreenAnswer": {"type":"object","fields":[{"name":"myData","type":"ref","ref":"MyData"},{"name":"plan","type":"ref","ref":"ScreenPlan"},{"name":"movedRecord","type":"string","optional":true,"nullable":true}]},
+    "ScreeningHistoryEntry": {"type":"object","fields":[{"name":"id","type":"string","optional":true,"nullable":true},{"name":"method","type":"string"},{"name":"methodLabel","type":"string"},{"name":"date","type":"string"},{"name":"dateLabel","type":"string"},{"name":"result","type":"string","optional":true,"nullable":true},{"name":"resultLabel","type":"string","optional":true,"nullable":true},{"name":"derived","type":"bool"},{"name":"current","type":"bool","optional":true,"nullable":true}]},
+    "ScreeningMonths": {"type":"object","fields":[{"name":"past","type":"array","items":{"type":"string"}},{"name":"future","type":"array","items":{"type":"string"}}]},
+    "ScreeningView": {"type":"object","fields":[{"name":"screening","type":"string"},{"name":"label","type":"string"},{"name":"paragraphs","type":"array","items":{"type":"string"}}]},
+    "ScreenPlan": {"type":"object","fields":[{"name":"sections","type":"array","items":{"type":"ref","ref":"PlanSection"},"optional":true,"nullable":true},{"name":"tiles","type":"array","items":{"type":"ref","ref":"StatTile"},"optional":true,"nullable":true},{"name":"error","type":"string","optional":true,"nullable":true},{"name":"planError","type":"bool","optional":true,"nullable":true},{"name":"usProducts","type":"array","items":{"type":"ref","ref":"PlanSection"},"optional":true,"nullable":true},{"name":"topics","type":"ref","ref":"TopicLayout","optional":true,"nullable":true},{"name":"screeningViews","type":"array","items":{"type":"ref","ref":"ScreeningView"},"optional":true,"nullable":true}]},
+    "ShelfBlock": {"type":"union","discriminator":"kind","cases":[{"tag":"heading","fields":[{"name":"level","type":"int"},{"name":"text","type":"string"}]},{"tag":"paragraph","fields":[{"name":"text","type":"string"}]},{"tag":"bullets","fields":[{"name":"items","type":"array","items":{"type":"string"}}]},{"tag":"numbered","fields":[{"name":"items","type":"array","items":{"type":"ref","ref":"ShelfNumberedItem"}}]},{"tag":"table","fields":[{"name":"rows","type":"array","items":{"type":"array","items":{"type":"string"}}}]}],"open":true},
+    "ShelfDocument": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"typeLabel","type":"string"},{"name":"day","type":"string","optional":true,"nullable":true},{"name":"content","type":"string"},{"name":"blocks","type":"array","items":{"type":"ref","ref":"ShelfBlock"},"optional":true,"nullable":true},{"name":"sourceFileName","type":"string","optional":true,"nullable":true},{"name":"original","type":"ref","ref":"DocumentFile","optional":true,"nullable":true}]},
+    "ShelfDocuments": {"type":"object","fields":[{"name":"scans","type":"array","items":{"type":"ref","ref":"ShelfDocument"}},{"name":"others","type":"array","items":{"type":"ref","ref":"ShelfDocument"}}]},
+    "ShelfNumberedItem": {"type":"object","fields":[{"name":"marker","type":"string"},{"name":"text","type":"string"}]},
+    "StatTile": {"type":"object","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"value","type":"string"},{"name":"unit","type":"string"},{"name":"status","type":"ref","ref":"TileStatus","optional":true,"nullable":true},{"name":"about","type":"string"}]},
+    "Suggestion": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"category","type":"string"},{"name":"priority","type":"string"},{"name":"title","type":"string"},{"name":"description","type":"string"},{"name":"link","type":"string","optional":true,"nullable":true},{"name":"reason","type":"string","optional":true,"nullable":true},{"name":"guidelines","type":"array","items":{"type":"string"},"optional":true,"nullable":true},{"name":"references","type":"array","items":{"type":"ref","ref":"PlanReference"},"optional":true,"nullable":true},{"name":"ingredients","type":"array","items":{"type":"string"},"optional":true,"nullable":true},{"name":"usProduct","type":"ref","ref":"USProduct","optional":true,"nullable":true},{"name":"alcoholQuestion","type":"ref","ref":"AlcoholWords","optional":true,"nullable":true},{"name":"authority","type":"string","optional":true,"nullable":true}]},
+    "SupplementChoice": {"type":"object","fields":[{"name":"key","type":"string"},{"name":"name","type":"string"},{"name":"featured","type":"bool"},{"name":"dose","type":"number","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true}]},
+    "SupplementEntry": {"type":"object","fields":[{"name":"key","type":"string"},{"name":"name","type":"string"},{"name":"dose","type":"number","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true},{"name":"startedDay","type":"string"},{"name":"stoppedDay","type":"string","optional":true,"nullable":true}]},
+    "SupplementsView": {"type":"object","fields":[{"name":"active","type":"array","items":{"type":"ref","ref":"SupplementEntry"}},{"name":"stopped","type":"array","items":{"type":"ref","ref":"SupplementEntry"}},{"name":"choices","type":"array","items":{"type":"ref","ref":"SupplementChoice"}},{"name":"units","type":"array","items":{"type":"string"}},{"name":"takenNames","type":"array","items":{"type":"string"},"optional":true,"nullable":true}]},
+    "TileStatus": {"type":"object","fields":[{"name":"label","type":"string"}]},
+    "TopicLayout": {"type":"object","fields":[{"name":"sections","type":"array","items":{"type":"ref","ref":"TopicSection"}},{"name":"screenings","type":"array","items":{"type":"ref","ref":"PlacedSuggestions"}}]},
+    "TopicSection": {"type":"object","fields":[{"name":"topic","type":"string"},{"name":"cards","type":"array","items":{"type":"ref","ref":"PlanCard"}},{"name":"ownershipLine","type":"string","optional":true,"nullable":true}]},
+    "USProduct": {"type":"object","fields":[{"name":"name","type":"string"},{"name":"line","type":"string"},{"name":"url","type":"string"}]},
+    "Vo2MaxBand": {"type":"object","fields":[{"name":"band","type":"string"},{"name":"label","type":"string"},{"name":"from","type":"number","optional":true,"nullable":true},{"name":"below","type":"number","optional":true,"nullable":true}]},
+    "Vo2MaxBands": {"type":"object","fields":[{"name":"sex","type":"string"},{"name":"fromAge","type":"int"},{"name":"toAge","type":"int"},{"name":"bands","type":"array","items":{"type":"ref","ref":"Vo2MaxBand"}},{"name":"note","type":"string"}]}
   }
 }

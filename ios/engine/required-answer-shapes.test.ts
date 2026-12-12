@@ -6,13 +6,24 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DOORS as CONTRACT_DOORS, type Door } from './contract';
 import { groupedJson, type Named, type WireField, type WireType } from './contract-json';
 import { contractSchema } from './contract-swift';
 
-const DOORS = ['screenJson', 'historyJson', 'chatEditsJson', 'remindersJson'];
+/** The doors whose answer is declared outside the hash: those with `unhashedResult`. */
+const DOORS = (Object.entries(CONTRACT_DOORS) as [string, Door][]).filter(([, door]) => door.unhashedResult).map(([name]) => name);
 const path = join(__dirname, '__fixtures__/required-answer-shapes.json');
 
-/** Every named type the four answers reach, by name. */
+/** The frozen file: each unhashed door's answer type, and every named type those answers reach. */
+type Frozen = { doors: Record<string, WireType>; types: Record<string, Named> };
+
+/** Each unhashed door's answer wire, by door. */
+function declaredDoors(): Record<string, WireType> {
+  const doors = contractSchema().doors as Record<string, { result?: WireType }>;
+  return Object.fromEntries(DOORS.map((door) => [door, doors[door].result!]));
+}
+
+/** Every named type the answers reach, by name. */
 function declaredShapes(): Record<string, Named> {
   const schema = contractSchema();
   const types = schema.types as Record<string, Named>;
@@ -59,14 +70,49 @@ export function answerBreaks(frozen: Record<string, Named>, now: Record<string, 
   return breaks;
 }
 
-describe('US-25 AC64: the required answers are declared outside the hash and frozen', () => {
-  const shapes = declaredShapes();
-  if (process.env.WRITE_REQUIRED_SHAPES) writeFileSync(path, groupedJson(shapes));
-  const frozen = JSON.parse(readFileSync(path, 'utf8')) as Record<string, Named>;
+/** A frozen door whose answer type is gone or changed (two doors swapping answers included). */
+export function doorBreaks(frozen: Record<string, WireType>, now: Record<string, WireType>): string[] {
+  return Object.entries(frozen).filter(([door, type]) => JSON.stringify(now[door]) !== JSON.stringify(type))
+    .map(([door]) => `${door}: ${now[door] ? 'answer type changed' : 'removed'}`);
+}
 
-  it('every declared shape keeps what it froze, and every addition is recorded', () => {
-    expect(answerBreaks(frozen, shapes)).toEqual([]);
-    expect(shapes, 'append the new optional field or type to __fixtures__/required-answer-shapes.json').toEqual(frozen);
+/** What the write switch may do: write only an append; with any break it writes nothing. */
+export function freeze(frozen: Frozen, now: Frozen): { breaks: string[]; text: string | null } {
+  const breaks = [...doorBreaks(frozen.doors, now.doors), ...answerBreaks(frozen.types, now.types)];
+  return { breaks, text: breaks.length ? null : groupedJson(now) };
+}
+
+describe('US-25 AC64: the required answers are declared outside the hash and frozen', () => {
+  // Read first: the switch writes only an append, so it can never unfreeze a shape.
+  const frozen = JSON.parse(readFileSync(path, 'utf8')) as Frozen;
+  const now: Frozen = { doors: declaredDoors(), types: declaredShapes() };
+  const { breaks, text } = freeze(frozen, now);
+  if (process.env.WRITE_REQUIRED_SHAPES && text) writeFileSync(path, text);
+
+  it('every declared shape and door answer keeps what it froze, and every addition is recorded', () => {
+    expect(breaks).toEqual([]);
+    expect(now, 'set WRITE_REQUIRED_SHAPES=1 to append the new optional field or type').toEqual(JSON.parse(readFileSync(path, 'utf8')));
+  });
+
+  it('every door with a typed answer is hashed or frozen here', () => {
+    const hashed = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8'));
+    for (const [name, door] of Object.entries(CONTRACT_DOORS) as [string, Door][]) {
+      if (!door.result || door.optionalDoor) continue;
+      expect(!!hashed.doors[name]?.wire.result !== name in frozen.doors, name).toBe(true);
+    }
+    expect([...DOORS].sort()).toEqual(['chatEditsJson', 'historyJson', 'remindersJson', 'screenJson']);
+  });
+
+  it('the write switch refuses a removal, a changed answer type or two doors swapping answers, and writes an append', () => {
+    const types: Record<string, Named> = { A: { type: 'object', fields: [{ name: 'id', type: 'string' }] }, B: { type: 'object', fields: [] } };
+    const was: Frozen = { doors: { one: { type: 'ref', ref: 'A' }, two: { type: 'ref', ref: 'B' } }, types };
+    expect(freeze(was, { ...was, types: { ...types, A: { type: 'object', fields: [] } } })).toEqual({ breaks: ['A.id: removed'], text: null });
+    expect(freeze(was, { ...was, doors: { one: was.doors.two, two: was.doors.one } }))
+      .toEqual({ breaks: ['one: answer type changed', 'two: answer type changed'], text: null });
+    expect(freeze(was, { ...was, doors: { one: was.doors.one } }).breaks).toEqual(['two: removed']);
+    const added: Frozen = { doors: { ...was.doors, three: { type: 'string' } },
+      types: { ...types, B: { type: 'object', fields: [{ name: 'extra', type: 'int', optional: true }] } } };
+    expect(freeze(was, added)).toEqual({ breaks: [], text: groupedJson(added) });
   });
 
   it('none of the four doors puts its answer in the hashed file', () => {

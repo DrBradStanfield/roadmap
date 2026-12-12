@@ -122,7 +122,7 @@ it('the synthetic records send every declared field at least once', () => {
   const types = contractSchema().types as Record<string, Named>;
   const declared = Object.entries(types).flatMap(([name, shape]) => shape.type === 'object' ? shape.fields.map((f) => `${name}.${f.name}`)
     : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields.map((f) => `${name}.${c.tag}.${f.name}`)) : []);
-  const reached = new Set(Object.keys(JSON.parse(readFileSync(join(__dirname, '__fixtures__/required-answer-shapes.json'), 'utf8'))));
+  const reached = new Set(Object.keys(JSON.parse(readFileSync(join(__dirname, '__fixtures__/required-answer-shapes.json'), 'utf8')).types));
   const sent = sentFields();
   expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path))).toEqual([]);
 });
