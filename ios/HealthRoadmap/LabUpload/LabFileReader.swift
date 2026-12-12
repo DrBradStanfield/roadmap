@@ -190,7 +190,7 @@ enum LabFileReader {
     /// JavaScript's `[\d.,]`.
     private static func isNumberPart(_ unit: UInt16) -> Bool { (48...57).contains(unit) || unit == 46 || unit == 44 }
 
-    /// Cap the request before PDFKit draws the page (US-12 AC22).
+    /// A scanned page, its size capped before PDFKit draws it, at the engine's JPEG quality (US-12 AC22).
     private static func scanPage(_ page: PDFPage, limits: Limits) -> Page? {
         let size = page.bounds(for: .mediaBox).size
         guard size.width > 0, size.height > 0 else { return nil }
@@ -198,14 +198,13 @@ enum LabFileReader {
         return jpegPage(image, longSide: min(limits.photoPx, limits.pdfMaxRenderSide), quality: CGFloat(limits.pdfJpegQuality))
     }
 
-    private static let photoQuality: CGFloat = 0.8
-
-    static func jpegPage(_ image: UIImage, longSide: Int = Limits.today.photoPx, quality: CGFloat = photoQuality) -> Page? {
+    /// A JPEG at `quality`, the long side at most `longSide` points (the engine's photoPx), as base64.
+    static func jpegPage(_ image: UIImage, longSide: Int = Limits.today.photoPx, quality: CGFloat = 0.8) -> Page? {
         jpeg(image, longSide: CGFloat(longSide), quality: quality).map { Page(type: "image", content: $0.base64EncodedString(), mimeType: "image/jpeg") }
     }
 
-    /// Redraw at most the requested long side and encode the result as JPEG.
-    static func jpeg(_ image: UIImage, longSide: CGFloat = 2000, quality: CGFloat = photoQuality) -> Data? {
+    /// The picture as a JPEG at `quality` (0.8), the long side at most `longSide` (2,000) points.
+    static func jpeg(_ image: UIImage, longSide: CGFloat = 2000, quality: CGFloat = 0.8) -> Data? {
         let longest = max(image.size.width, image.size.height)
         let scale = longest > longSide ? longSide / longest : 1
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)

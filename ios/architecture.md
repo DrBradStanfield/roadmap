@@ -373,7 +373,7 @@ A signature means "the key holder approved this bundle", nothing more.
   nothing (`Rules.none`). No floor bump: builds 12 and 13 keep their own copy.
   Since 2026-12-03 (US-52 AC19) it also answers `fileTypes` (health-core `PHONE_FILE_TYPES`), which a folder's walk keeps, held to the kinds the reader reads; the reader takes `pdfPages`, `textPageChars`, `photoPx` and `filesPerPick` from `limits`, each kept within 1 and `LabFileReader.Limits.today`, the values an engine before them reads as.
   Since 2026-12-11 (US-52 AC24) `limits` also carries `textPageThreshold` (health-core `UPLOAD_LIMITS`, the web's too): a PDF page with more characters is read as text; an engine before it reads as 50.
-  For scanned PDF pages (US-12 AC22), `pdfRenderScale` and `pdfMaxRenderSide` bound the PDFKit thumbnail request. `pdfJpegQuality` sets its JPEG quality. Missing fields use 1.5, 2,000 and 0.8 respectively.
+  Since 2026-12-13 (US-52 AC26), for scanned PDF pages, `pdfRenderScale` and `pdfMaxRenderSide` bound the PDFKit thumbnail request. `pdfJpegQuality` sets its JPEG quality. Missing fields use 1.5, 2,000 and 0.8 respectively.
   Fourth (2026-11-15, import review series PRs 5-6, US-13 AC13): `labReviewGroupsJson(recordJson,
   extractionJson, refsJson, reportDay, nowIso, deviceId)`, one report's groups (sure, unsure, saved,
   not saved), every word the review shows and the refs Save sends, from health-core `import-review.ts`
