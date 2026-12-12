@@ -12,8 +12,9 @@ import { answerOutcome, ConflictError, StorageError, UNREACHABLE_HINT } from '..
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { eraseFailure, nativeOutcome } from './cloud-adapters';
 import { NativeError, type NativeFailure } from './shim';
+import { transition } from './owed-erase';
 import { HOLD_MS, holdsStill } from './cloud';
-import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
+import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith, relaunch } from './cloud.test-helpers';
 
 interface Erased { success: boolean; erased: boolean; view: { erase: string } | null }
 
@@ -35,6 +36,25 @@ async function eraseNotSent(refuse: (dropbox: FakeDropbox) => void) {
   expect(parts.dropbox.record.meta.eraseEpoch ?? 0).toBe(0);
   return { ...parts, shown: result.view!.erase };
 }
+
+describe('US-25 AC16i: only a verified save covering the owed epoch releases it', () => {
+  const none = { kind: 'none' } as const;
+  const failed = { type: 'failed', failure: 'transient', writes: 0 } as const;
+  const unsent = { type: 'unsent', provider: 'dropbox', epoch: 2, since: 100, writes: 0 } as const;
+  const owed = { kind: 'owed', provider: 'dropbox', epoch: 2, since: 100, failure: 'transient', delivery: 'refused' } as const;
+  it.each([
+    [none, failed, { ...none, failure: 'transient' }],
+    [{ ...none, failure: 'transient' }, unsent, owed],
+    [owed, { ...unsent, epoch: 3, since: 200 }, { ...owed, epoch: 3 }],
+    [owed, { ...failed, writes: 1 }, { ...owed, delivery: 'possible' }],
+    [none, { type: 'verified', epoch: 2 }, none],
+    [owed, { type: 'verified', epoch: 1 }, owed],
+    [owed, { type: 'verified', epoch: 2 }, none],
+    [owed, { type: 'verified', epoch: 3 }, none],
+    [owed, { type: 'cleared' }, none],
+    [{ ...none, failure: 'transient' }, { type: 'cleared' }, { ...none, failure: 'transient' }],
+  ] as const)('%j with %j', (state, event, next) => expect(transition(state, event)).toEqual(next));
+});
 
 describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
   it('an erase whose uploads fail with a 500 is held: transient', async () => {
@@ -105,6 +125,46 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     engine.cloudEdit(add('2026-10-05'), erase, 'si', NOW);
     expect(await engine.cloudFlush()).toBe('failed');
     expect(await engine.cloudEraseHeld()).toBe('none');
+  });
+
+  it('US-25 AC16i: a relaunch keeps the first failure time through a failed open', async () => {
+    const { dropbox, state } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    expect(state).toMatchObject({ pending: true, owed: expect.stringContaining('"owed"') });
+    const next = await relaunch(dropbox, state);
+    dropbox.online = false;
+    next.advance(HOLD_MS - 60_000);
+    expect(JSON.parse(await next.engine.cloudOpen('dropbox', 'ios-1', false, false))).toMatchObject({ reason: 'unreachable' });
+    expect(await next.engine.cloudEraseHeld()).toBe('transient');
+    next.advance(60_000);
+    expect(await next.engine.cloudEraseHeld()).toBe('expired');
+    dropbox.online = dropbox.uploadsWork = true;
+    await next.engine.cloudOpen('dropbox', 'ios-1', false, false);
+    expect(await next.engine.cloudEraseHeld()).toBe('none');
+    expect(dropbox.record.meta.eraseEpoch).toBe(1);
+    expect(next.state.owed).toBe('');
+  });
+
+  it('US-25 AC34: a possible write stays uncertain after a relaunch and a refused retry', async () => {
+    const { dropbox, state } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    expect(state).toMatchObject({ pending: true, owed: expect.stringContaining('"owed"') });
+    const next = await relaunch(dropbox, state);
+    expect(await next.engine.cloudEraseHeld()).toBe('transient');
+    dropbox.uploadsWork = dropbox.full = true;
+    await next.engine.cloudOpen('dropbox', 'ios-1', false, false);
+    expect(await next.engine.cloudEraseHeld()).toBe('unknown');
+  });
+
+  it('US-25 AC16i: the first connect lift verifies the erase before a later edit waits', async () => {
+    const { dropbox, state } = await eraseNotSent((d) => { d.uploadsWork = false; });
+    expect(state).toMatchObject({ pending: true, owed: expect.stringContaining('"owed"') });
+    const next = await relaunch(dropbox, state);
+    dropbox.uploadsWork = true;
+    dropbox.beforeNextUpload = () => { dropbox.uploadsWork = false; };
+    await next.engine.cloudOpen('dropbox', 'ios-1', true, false);
+    expect(dropbox.record.meta.eraseEpoch).toBe(1);
+    expect(await next.engine.cloudFlush()).toBe('failed');
+    expect(await next.engine.cloudEraseHeld()).toBe('none');
+    expect(next.state.owed).toBe('');
   });
 
   it('no session open: none', async () => {

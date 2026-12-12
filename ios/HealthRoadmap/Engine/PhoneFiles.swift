@@ -10,12 +10,24 @@ import os
 final class PhoneFiles: Sendable {
     let record: URL?
     let pending: URL?
+    private let sync: SyncFiles?
+    private struct Marker: Codable, Equatable {
+        var generation = 0
+        var erase: Erase?
+    }
+    private struct Erase: Codable, Equatable {
+        let provider: String
+        let account: String?
+        let state: String
+    }
+
     /// In memory: the record (a quarantined engine has no files), the marker's
     /// generation when there is no marker file, and the highest generation set, so
     /// one set after a clear is still higher than any before it.
-    private let memory = OSAllocatedUnfairLock(initialState: (record: String?.none, marker: 0, highest: 0))
+    private let memory = OSAllocatedUnfairLock(initialState: (record: String?.none, marker: Marker(), highest: 0))
 
-    init(record: URL?, pending: URL?) {
+    init(record: URL?, pending: URL?, sync: SyncFiles? = nil) {
+        self.sync = sync
         self.record = record
         self.pending = pending
     }
@@ -45,10 +57,10 @@ final class PhoneFiles: Sendable {
         marker { marker, highest in
             switch op {
             case "set":
-                highest = max(highest, marker) + 1
-                marker = highest
-            case "clear-if:\(marker)":
-                marker = 0
+                highest = max(highest, marker.generation) + 1
+                marker.generation = highest
+            case "clear-if:\(marker.generation)":
+                marker.generation = 0
             default:
                 break
             }
@@ -60,28 +72,54 @@ final class PhoneFiles: Sendable {
     /// still clear it. Swift's own; never a native the engine can call.
     func restore(_ previous: Int, ifStill generation: Int) {
         _ = marker { marker, _ in
-            if marker == generation { marker = previous }
+            if marker.generation == generation { marker.generation = previous }
         }
     }
 
-    /// Reads the marker, lets `change` move it, and keeps what it became.
-    private func marker(_ change: (inout Int, inout Int) -> Void) -> Int {
+    /// Only the connected account reads its erase. The account stays on the phone.
+    func pendingErase(_ write: String? = nil, replacing expected: String? = nil) -> String {
+        guard let sync, let provider = sync.read(sync.provider) else { return "" }
+        let account = sync.read(sync.account)
+        var answer = ""
+        _ = marker { marker, _ in
+            guard marker.generation > 0 else { return }
+            if let saved = marker.erase, saved.provider != provider || saved.account != account { return }
+            if let write, expected == (marker.erase?.state ?? "") {
+                marker.erase = write.isEmpty ? nil : Erase(provider: provider, account: account, state: write)
+            }
+            answer = marker.erase?.state ?? ""
+        }
+        return answer
+    }
+
+    private func readMarker(_ url: URL) -> Marker {
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return Marker() }
+        guard let data = try? Data(contentsOf: url) else { return Marker(generation: 1) }
+        if let generation = Int(String(decoding: data, as: UTF8.self)) { return Marker(generation: generation) }
+        return (try? JSONDecoder().decode(Marker.self, from: data)) ?? Marker(generation: 1)
+    }
+
+    /// An ordinary marker stays a number. An erase travels with it across later edits.
+    private func marker(_ change: (inout Marker, inout Int) -> Void) -> Int {
         // Unchecked: `change` runs here, under the lock, and escapes nowhere.
         memory.withLockUnchecked { state in
-            var marker = state.marker
-            if let pending {
-                marker = FileManager.default.fileExists(atPath: pending.path(percentEncoded: false))
-                    ? (try? String(contentsOf: pending, encoding: .utf8)).flatMap { Int($0) } ?? 1 : 0
-            }
+            var marker = pending.map(readMarker) ?? state.marker
             let found = marker
             change(&marker, &state.highest)
-            guard marker != found else { return marker }
+            if marker.generation == 0 { marker.erase = nil } // a cleared marker carries no erase
+            guard marker != found else { return marker.generation }
             if let pending {
-                if marker == 0 { try? FileManager.default.removeItem(at: pending) } else { try? Data(String(marker).utf8).write(to: pending, options: .atomic) }
+                if marker.generation == 0 {
+                    try? FileManager.default.removeItem(at: pending)
+                } else if marker.erase == nil {
+                    try? Data(String(marker.generation).utf8).write(to: pending, options: .atomic)
+                } else {
+                    try? JSONEncoder().encode(marker).write(to: pending, options: .atomic)
+                }
             } else {
                 state.marker = marker
             }
-            return marker
+            return marker.generation
         }
     }
 }

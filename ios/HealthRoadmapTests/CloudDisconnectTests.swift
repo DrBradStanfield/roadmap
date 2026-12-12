@@ -413,6 +413,34 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         (dropbox.record["meta"] as? [String: Any])?["eraseEpoch"] as? Int
     }
 
+    func testOfflineRelaunchKeepsTheErase_US25_AC16i() async throws {
+        _ = try await eraseNotSent()
+        dropbox.online = false
+        let next = try relaunch()
+        await next.start()
+        XCTAssertFalse(next.recordOpen)
+        let outcome = await next.disconnectOutcome()
+        XCTAssertEqual(outcome, .eraseUnsent)
+        XCTAssertNotNil(tokens.load(.dropbox))
+        XCTAssertTrue(exists("sync-pending"))
+        XCTAssertEqual(text("sync-provider"), "dropbox")
+    }
+
+    /// No session open after the relaunch, and the cloud answers again: the Disconnect's ask sends
+    /// the erase before it answers, so the Disconnect goes ahead with the cloud erased.
+    func testAnOfflineRelaunchSendsTheEraseAtTheAsk_US25_AC16i() async throws {
+        _ = try await eraseNotSent()
+        dropbox.online = false
+        let next = try relaunch()
+        await next.start()
+        XCTAssertFalse(next.recordOpen)
+        dropbox.online = true
+        dropbox.uploadsWork = true
+        let outcome = await next.disconnectOutcome()
+        guard case .done = outcome else { return XCTFail("expected done, got \(outcome)") }
+        XCTAssertEqual(cloudEpoch(), 1)
+    }
+
     /// A Disconnect while the erase is unsent over a passing failure waits: still open, the
     /// provider file and tokens kept. Once uploads work, the next Disconnect sends it and lands.
     func testADisconnectWaitsWhileAnEraseIsUnsentOverAPassingFailure_US25_AC16i() async throws {
@@ -489,7 +517,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         await sync.background()
         XCTAssertEqual(sync.status, derived())
         await sync.disconnect()
-        XCTAssertEqual(sync.connection, .phone(attempt: 2))
+        XCTAssertEqual(sync.connection, .phone(attempt: 2, copiedFrom: .dropbox))
         XCTAssertEqual(sync.status, derived())
     }
 }

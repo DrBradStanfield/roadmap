@@ -167,10 +167,10 @@ the tree strands the report commit. A loop with no code grant leaves no code.
 
 Externally, exactly two things: post a comment under the Public speech rules,
 and close a spam issue. **You never add or remove a LABEL, and never act on a
-pull request.** `hold` and `ship` drive `auto-ship.yml` — removing `hold`
-inside its 30-minute window merges an agent's PR and dispatches a production
-deploy. `hold` is Brad's own documented veto; touching either label is a code
-grant under another name.
+pull request.** `hold` and `auto-ship` drive `auto-ship.yml` — adding
+`auto-ship` or removing `hold` can merge an agent's PR after its 30-minute
+window and dispatch a production deploy. `hold` is Brad's own documented veto;
+touching either label is a code grant under another name.
 
 ## Delivery
 

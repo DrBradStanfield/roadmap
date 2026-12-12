@@ -255,6 +255,18 @@ describe("deploy job: the suite is skipped only for the proven commit (US-64 AC4
     expect(wf.jobs.deploy.steps.indexOf(decideStep)).toBeLessThan(wf.jobs.deploy.steps.indexOf(suite));
     expect(decideStep.env).toEqual({ PROVEN_SHA: "${{ needs.ci-proof.outputs.proven_sha }}" });
   });
+  // US-64 AC49: the deploy's typecheck repeats CI's `checks` job on the same commit, which the
+  // proof requires green, so it is skipped exactly when the suite is; the builds the deploy ships still run.
+  it("the typecheck step is skipped on the suite's condition only, and the widget builds always run", () => {
+    const steps = wf.jobs.deploy.steps;
+    const typecheck = steps.find((s) => s.run === "npm run typecheck:all")!;
+    expect(typecheck.if).toBe("steps.suite.outputs.skip != 'true'");
+    expect(steps.indexOf(decideStep)).toBeLessThan(steps.indexOf(typecheck));
+    expect(proofStep.run).toContain('["checks", "test",');
+    const builds = steps.find((s) => s.run?.includes("npm run build:shopify-prod"))!;
+    expect(builds.if).toBeUndefined();
+    expect(builds.run).toContain("npm run build:widget");
+  });
   it("deploy waits on ci-proof, which reads actions only and holds no secret", () => {
     expect(wf.jobs.deploy.needs).toEqual(expect.arrayContaining(["gate", "pages-smoke", "ci-proof"]));
     expect(wf.jobs["ci-proof"].needs).toBe("gate");
