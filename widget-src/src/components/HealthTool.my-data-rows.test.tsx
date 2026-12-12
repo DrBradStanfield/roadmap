@@ -389,7 +389,7 @@ describe('US-62 AC11: All results as a table', () => {
   // with a sliver of its newest saved column beside the names.
   // `quick`: the table opens while the grids' own mount scroll is still pending, read once it is over.
   async function openedAt(view: ReturnType<typeof render>, scrollWidth: number, clientWidth: number, quick = false) {
-    const wait = () => new Promise(r => setTimeout(r, 600)); // the hidden grids' mount scroll has given up
+    const wait = () => new Promise(r => setTimeout(r, 600)); // long enough for any scroll at mount to have run
     if (!quick) await wait();
     const scrollers = new Map<string, HTMLElement>();
     for (const sel of ['.bt-vitals-card .bt-timeline-scroll', '.bt-timeline:not(.bt-vitals-card) .bt-timeline-scroll']) {
