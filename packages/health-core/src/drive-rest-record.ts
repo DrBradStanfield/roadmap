@@ -222,22 +222,24 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
   return { body: merged, version: JSON.stringify({ driveRecord: 1, winner: state.copies[0].id, ...copies }) };
 }
 
-/** Every save goes to the winner. Only the erase's own save (`everyCopy`,
- *  said by its caller) also goes to every other readable copy, never an
- *  unreadable one, and only it passes an unreadable copy's hold: its epoch
- *  goes past every epoch any copy showed, and at the counter cap it refuses. */
+/** Every save goes to the winner. A save whose erase epoch is past the
+ *  readable copies' passes an unreadable copy's hold: its epoch goes past
+ *  every epoch any copy showed, and at the counter cap it refuses. The erase's
+ *  own save (`everyCopy`, said by its caller) also goes to every other
+ *  readable copy, never an unreadable one. */
 export async function writeDriveRecord(token: string, body: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal, everyCopy = false): Promise<WriteResult & { fileId: string }> {
   const context = recordContext();
   const copies: Copies | null = expected?.startsWith('{') ? JSON.parse(expected) : null;
   if (copies?.refuse !== undefined) {
     const epoch = ROADMAP_DOC.migrate(body, context).meta.eraseEpoch ?? 0;
-    // An erase save may equal the readable copies' epoch: its own retry, after its winner landed. Only
+    // An erase save may also equal the readable copies' epoch: its own retry, after its winner landed. Only
     // the record session's erasing-and-writing phase sets everyCopy, so that is never an ordinary save.
-    if (!everyCopy || epoch < copies.readable || copies.seen >= MAX_COUNTER) {
+    if (epoch < copies.readable || (epoch === copies.readable && !everyCopy) || copies.seen >= MAX_COUNTER) {
       if (typeof copies.refuse === 'number') throw new SchemaTooNewError(copies.refuse, CURRENT_SCHEMA_VERSION);
       throw new StorageError(`A copy of the record in ${PROVIDER} could not be read, so saving is paused.`, DAMAGED_HINT, undefined, undefined, undefined, 'refused');
     }
-    if (epoch <= copies.seen) body = { ...body, meta: { ...(body as RoadmapFile).meta, eraseEpoch: copies.seen + 1 } };
+    // That retry, already past every copy (epoch, readable and seen all equal), keeps its epoch.
+    if (epoch < copies.seen || (epoch === copies.seen && epoch > copies.readable)) body = { ...body, meta: { ...(body as RoadmapFile).meta, eraseEpoch: copies.seen + 1 } };
   }
   const state = await recordSnapshot(token, known, signal);
   if (state.token !== (copies ? copies.of : expected)) throw new ConflictError(`${PROVIDER} record membership or contributing version changed`);
