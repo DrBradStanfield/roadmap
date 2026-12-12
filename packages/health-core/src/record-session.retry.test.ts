@@ -236,7 +236,7 @@ it('RecordSession.retry: never due on the device tier, even with its files open'
   expect(session.retry()).toBeNull();
 });
 
-describe('the session tells the host when a retry becomes owed or stops being owed (US-09 AC30)', () => {
+describe('the session tells the host when a retry starts or stops being able to help (US-09 AC30)', () => {
   async function told(error: Error) {
     const store = new TestCloud(new MemoryCloud());
     const calls: unknown[][] = [];
@@ -247,7 +247,7 @@ describe('the session tells the host when a retry becomes owed or stops being ow
     return { calls, session, store };
   }
 
-  it('a failed save (offline) tells its status with a retry owed, and the session says so', async () => {
+  it('a failed save (offline) tells its status with a retry that can help, and the session says so', async () => {
     const { calls, session } = await told(OFFLINE());
     expect(calls.at(-1)).toEqual(['not-saved-on-device', true]);
     expect(session.retryDue).toBe(true);
@@ -257,6 +257,19 @@ describe('the session tells the host when a retry becomes owed or stops being ow
     const { calls, session } = await told(REVOKED());
     expect(calls.at(-1)).toEqual(['not-saved-on-device', false]);
     expect(session.retryDue).toBe(false);
+  });
+
+  // W2-17: a retry still due but no longer able to help is told, so Settings drops its sentence.
+  it('US-09 AC30: offline, then a retry refused: the host hears that the retry can no longer help', async () => {
+    const { calls, session, store } = await told(OFFLINE());
+    expect(calls.at(-1)).toEqual(['not-saved-on-device', true]);
+    store.fail = new StorageError('access', undefined, undefined, 403, undefined, 'refused');
+    expect(await session.retry()).toBe(false);
+    expect(session.retryDue).toBe(true);
+    expect(calls.at(-1)).toEqual(['not-saved-on-device', false]);
+    store.fail = OFFLINE();
+    expect(await session.retry()).toBe(false);
+    expect(calls.at(-1)).toEqual(['not-saved-on-device', true]);
   });
 
   it('an erase over a failed save tells the same status with no retry owed while it runs', async () => {

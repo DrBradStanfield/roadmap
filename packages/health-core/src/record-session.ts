@@ -383,7 +383,7 @@ export class RecordSession {
       const fire = () => { this.persistTimer = null; void this.persist(); };
       this.persistTimer = effect.type === 'arm' ? this.host.timers.set(fire, PERSIST_DEBOUNCE_MS) : null;
     }
-    this.told = tellSaveStatus(this.host, this.told, { status: saveStatus(this.mode), retry: this.retryDue }); // once the effects run
+    this.told = tellSaveStatus(this.host, this.told, { status: saveStatus(this.mode), retry: this.retryCanHelp }); // once the effects run
     return pass;
   }
 
