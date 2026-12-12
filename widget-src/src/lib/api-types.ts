@@ -23,6 +23,7 @@ export interface ApiReminderPreference {
 
 /** Result from loading latest measurements: pre-fill inputs + raw measurements for "Previous:" labels. */
 export interface LatestMeasurementsResult {
+  history: ApiMeasurement[];
   /** Only demographic/height fields for pre-filling the form. */
   inputs: Partial<HealthInputs>;
   /** Raw latest measurements with dates, for "Previous:" labels and results fallback. */

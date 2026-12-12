@@ -1,0 +1,11 @@
+{
+  "about": "uploadUsageJson synthetic answers",
+  "answers": {
+    "choosing": {},
+    "open": {
+      "known": 0,
+      "failedFinal": 1,
+      "firstReadSeconds": 4
+    }
+  }
+}

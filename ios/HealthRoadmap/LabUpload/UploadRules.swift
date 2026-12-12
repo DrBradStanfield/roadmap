@@ -8,9 +8,7 @@ extension LabFileReader {
     }
 
     /// health-core's FileVerdict (upload-rules.ts).
-    enum Verdict: String, Decodable, Sendable {
-        case keep, tooLarge, unsupported, hidden
-    }
+    typealias Verdict = UploadVerdict
 
     /// The reader's limits and kinds, from the engine's answer (US-52 AC19): pages per PDF, characters
     /// per text page, a picture's long side, files per folder, and each kind a picked file is read as,
@@ -55,17 +53,7 @@ extension LabFileReader {
         /// reader reads (`mimeTypes`), so a later engine's new kind is never collected. A file or member not asked keeps
         /// nothing: never expected, since each read asks for what it then checks.
         init(answer: String?, files: [UploadFile], members: [String]) {
-            struct Answer: Decodable {
-                struct Limits: Decodable {
-                    let fileBytes: Int, zipMembers: Int, folderBytes: Int
-                    let pdfPages: Int?, textPageChars: Int?, photoPx: Int?, filesPerPick: Int?, textPageThreshold: Int?
-                }
-                let limits: Limits
-                let files: [Verdict]
-                let zipMembers: [Verdict]
-                let fileTypes: [String: String]?
-            }
-            guard let answer, let read = try? JSONDecoder().decode(Answer.self, from: Data(answer.utf8)),
+            guard let answer, let read = try? HealthEngine.readUploadVerdictsJson(answer),
                   read.files.count == files.count, read.zipMembers.count == members.count,
                   (1...maxFileBytes).contains(read.limits.fileBytes), (1...maxFolderFiles).contains(read.limits.zipMembers),
                   (1...maxFolderBytes).contains(read.limits.folderBytes)

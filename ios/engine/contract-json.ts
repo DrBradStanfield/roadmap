@@ -93,7 +93,7 @@ export function bridgeOptionalJson(): string {
 }
 
 /** A wire type, neutral: what any platform's generator reads. */
-export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
+export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'stringMap' | 'array' | 'ref'; items?: WireType; ref?: string; enum?: string[] }
 /** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
 export type WireField = WireType & { name: string; optional?: true; nullable?: true; const?: string | boolean };
 /** An `open` enum or union reads a value or case it does not list as unknown, so an engine may add one later. */
@@ -136,6 +136,9 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
     case 'unknown': return { type: 'unknown' };
     case 'custom':
       if (meta?.wire === 'bytes' || meta?.wire === 'callback') return { type: meta.wire };
+      break;
+    case 'record':
+      if (defOf(def.keyType as z.ZodMiniType).type === 'string' && defOf(def.valueType as z.ZodMiniType).type === 'string') return { type: 'stringMap' };
       break;
     case 'array': return { type: 'array', items: wireType(def.element as z.ZodMiniType, named) };
     case 'object':
