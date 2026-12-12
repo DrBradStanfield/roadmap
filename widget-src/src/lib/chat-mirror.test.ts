@@ -4,19 +4,21 @@
  * values, its derived fields (the lab eGFR, the PSA and its `raisedBefore`)
  * worked out there for every writer. Synthetic data only.
  */
+import { saveGuestMirror } from '../testing/guest-mirror';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiMeasurement, ApiScreening } from '@roadmap/health-core/mappings';
 import type { ApiLabValue } from './api-types';
 
 const store = vi.hoisted(() => ({ latest: null as unknown, labRows: null as unknown, history: [] as unknown[] }));
 vi.mock('./roadmap-data', () => ({
+  getEraseIdentity: () => '[0,null]',
   loadLatestMeasurementsSync: () => store.latest,
   loadLabValuesSync: () => store.labRows,
   loadAllHistorySync: () => store.history,
 }));
 
 import { mirrorOf, NO_RECORD, writeMirror, type MirrorSources } from './chat-mirror';
-import { loadFromLocalStorage, MIRROR_KEY, saveToLocalStorage } from './storage';
+import { loadFromLocalStorage, MIRROR_KEY } from './storage';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 const psa = (id: string, value: number, day: string, comparator?: '<'): ApiMeasurement =>
@@ -56,7 +58,7 @@ describe('writeMirror: what a writer leaves out (US-34 AC11)', () => {
   afterEach(() => { localStorage.clear(); });
 
   it('the profile and lists from the mirror, the measurements and lab rows from the store; the flag from both', () => {
-    saveToLocalStorage({ sex: 'male', birthYear: 1962 }, [], [], RAISED_ANSWERS);
+    saveGuestMirror({ sex: 'male', birthYear: 1962 }, [], [], RAISED_ANSWERS);
     store.latest = { previousMeasurements: [VAGUE] };
     store.history = [VAGUE];
     store.labRows = [egfr(55, '2026-11-01')];
@@ -76,7 +78,7 @@ describe('writeMirror: what a writer leaves out (US-34 AC11)', () => {
   });
 
   it('NO_RECORD empties every field, whatever the store holds', () => {
-    saveToLocalStorage({ sex: 'male' }, [VAGUE], [], RAISED_ANSWERS, null, { ...VAGUE, raisedBefore: true });
+    saveGuestMirror({ sex: 'male' }, [VAGUE], [], RAISED_ANSWERS, null, { ...VAGUE, raisedBefore: true });
     store.history = [VAGUE];
     store.labRows = [egfr(55, '2026-11-01')];
     writeMirror(NO_RECORD);

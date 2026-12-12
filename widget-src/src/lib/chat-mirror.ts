@@ -3,8 +3,8 @@ import { screeningsToInputs, type ApiMeasurement, type ApiMedication, type ApiSc
 import { labEgfrOf } from '@roadmap/health-core/plan';
 import { planPsa } from '@roadmap/health-core/measurement-history';
 import type { ApiLabValue } from './api-types';
-import { loadAllHistorySync, loadLabValuesSync, loadLatestMeasurementsSync } from './roadmap-data';
-import { loadFromLocalStorage, saveToLocalStorage } from './storage';
+import { getEraseIdentity, loadAllHistorySync, loadLabValuesSync, loadLatestMeasurementsSync } from './roadmap-data';
+import { tabMirror, saveToLocalStorage } from './storage';
 
 /** The saved values the chat mirror is made from (US-15 AC10). */
 export interface MirrorSources {
@@ -38,13 +38,15 @@ export function mirrorOf(saved: MirrorSources, now: Date) {
 }
 
 /** The one writer of the chat mirror. A source the caller leaves out is taken as
- *  it stands now: the profile and the lists from the mirror (the page's saved
+ *  it stands now: the profile and the lists from this tab (the page's saved
  *  ones, which a held change does not reach, US-34 AC9, AC10), the measurements
  *  and lab rows from the store (none before it opens). Every derived field is
  *  worked out again. It never throws: the save that writes it still settles. */
-export function writeMirror(saved: Partial<MirrorSources>): void {
+export function writeMirror(saved: Partial<MirrorSources>, savedUnder?: string): void {
   try {
-    const cached = loadFromLocalStorage();
+    const erase = getEraseIdentity();
+    if (!erase || (savedUnder !== undefined && erase !== savedUnder)) return;
+    const cached = tabMirror(erase);
     const record = saved.latest ? null : loadLatestMeasurementsSync();
     const m = mirrorOf({
       profile: saved.profile ?? cached?.inputs ?? {},
@@ -54,7 +56,7 @@ export function writeMirror(saved: Partial<MirrorSources>): void {
       labRows: saved.labRows ?? loadLabValuesSync() ?? [],
       history: saved.history ?? record?.history ?? loadAllHistorySync(),
     }, new Date());
-    saveToLocalStorage(m.inputs, m.previousMeasurements, m.medications, m.screenings, m.labEgfr, m.psa);
+    saveToLocalStorage(erase, m);
   } catch (error) {
     console.warn('Failed to write the chat mirror:', error);
   }

@@ -21,7 +21,7 @@ import { RecordSession } from './record-session';
 import type { RecordHost } from './record-host';
 import { ROADMAP_DOC } from './roadmap-doc';
 import { createMeasurement } from './roadmap-file';
-import { saveFailureCause } from './save-state';
+import { classifySaveFailure } from './save-state';
 import { describeStorageFailure, SyncManager } from './sync-manager';
 import { mayHaveLanded } from './write-refusal';
 
@@ -147,7 +147,7 @@ describe('US-10 AC12 (S62b): what a failed Drive record save tells its caller', 
     expect(/landed/i.test(told.hint)).toBe(outcome === 'may-have-landed');
     // A rate limit passes: it is never worded as an access refusal, and the save is retried.
     expect(/refused this connection/.test(told.message)).toBe(reason === 'auth' || reason === 'forbidden');
-    if (reason === 'rate-limited') expect(saveFailureCause(error)).toBe('other');
+    if (reason === 'rate-limited') expect(classifySaveFailure(error).cause).toBe('other');
   });
 });
 

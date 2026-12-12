@@ -52,7 +52,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
   /** The record's copies as last found or made, winner first (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
 
-  constructor(private readonly config: GoogleDriveConfig, readonly gen: LogOffId = logOffId()) {
+  constructor(private readonly config: GoogleDriveConfig, readonly gen: LogOffId = logOffId(), private readonly expectedId?: string) {
     this.stored = getSignIn<Stored>(CONFIG_KEY);
     this.tokens = getSignIn<DriveTokens>(TOKENS_KEY);
     // One-time normalization: fold the legacy single-file `fileId` slot into
@@ -256,7 +256,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
 
   private async readFile(fileName: string, signal?: AbortSignal): Promise<ReadResult> {
     if (fileName === ROADMAP_FILE_NAME) {
-      const result = await readDriveRecord(await this.getToken(), this.recordIds, signal);
+      const result = await readDriveRecord(await this.getToken(), this.recordIds, signal, this.expectedId);
       this.rememberRecord();
       return result;
     }
@@ -279,7 +279,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
 
   private async writeFile(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult> {
     if (fileName === ROADMAP_FILE_NAME) {
-      const { fileId, ...result } = await writeDriveRecord(await this.getToken(), body, expectedVersion, () => this.ensureFolderId(), this.recordIds, signal, options?.everyCopy);
+      const { fileId, ...result } = await writeDriveRecord(await this.getToken(), body, expectedVersion, () => this.ensureFolderId(), this.recordIds, signal, { expectedId: this.expectedId, everyCopy: options?.everyCopy });
       this.rememberRecord();
       // Cosmetic, never blocks the save, and never on a read (reads do not
       // mutate Drive): adopt the copy just written, never an unreadable one,

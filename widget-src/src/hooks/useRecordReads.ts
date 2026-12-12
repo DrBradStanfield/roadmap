@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { labEgfrOf } from '@roadmap/health-core/plan';
 import type { ApiLabValue, LatestMeasurementsResult } from '../lib/api-types';
 import { getEraseIdentity, loadLabValues, loadLatestMeasurements } from '../lib/roadmap-data';
-import { loadFromLocalStorage } from '../lib/storage';
+import { tabMirror } from '../lib/storage';
 import { writeMirror } from '../lib/chat-mirror';
 import type { useRecordState } from './useRecordState';
 
@@ -44,7 +44,7 @@ export function useRecordReads({ setPreviousMeasurements, setHistory, setLabValu
       if (rows && read === labReads.current && getEraseIdentity() === erase) {
         setLabValueHistory(rows);
         // A lab eGFR added by hand reaches the other chats too (US-07 AC7).
-        const cached = loadFromLocalStorage();
+        const cached = tabMirror(erase);
         if (cached && JSON.stringify(cached.labEgfr) !== JSON.stringify(labEgfrOf(rows))) writeMirror({ labRows: rows });
       }
     }).catch(() => {});

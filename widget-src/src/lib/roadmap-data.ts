@@ -133,10 +133,9 @@ export function currentSaveStatus(): SaveStatus {
   return store?.saveStatus ?? 'saved';
 }
 
-/** True while a failed save will be retried (US-09 AC30), for Settings' waiting line; it
- *  follows SAVE_STATUS_EVENT too. False while no record is open. */
-export function currentRetryDue(): boolean {
-  return store?.retryDue ?? false;
+/** US-09 AC30: Settings follows SAVE_STATUS_EVENT for this session. */
+export function currentRetryCanHelp(): boolean {
+  return store?.retryCanHelp ?? false;
 }
 
 // --- synchronous prefill seed for HealthTool's initial inputs state ---
