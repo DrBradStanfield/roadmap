@@ -1192,6 +1192,15 @@ function finalPasses(scrubbed, maxDepth = 10, currentDepth = 0) {
   for (const [k, v] of Object.entries(scrubbed)) out[k] = finalPasses(v, maxDepth, currentDepth + 1);
   return out;
 }
+var ID_SHAPE = { trace_id: /^[0-9a-f]{32}$/, span_id: /^[0-9a-f]{16}$/, parent_span_id: /^[0-9a-f]{16}$/ };
+var isObject = (v) => typeof v === "object" && v !== null;
+function keepIds(raw, out, keys) {
+  if (!isObject(raw) || !isObject(out)) return;
+  for (const key of keys) {
+    const id = raw[key];
+    if (typeof id === "string" && typeof out[key] === "string" && ID_SHAPE[key].test(id)) out[key] = id;
+  }
+}
 function dropLongStrings(input, max = 200) {
   if (Array.isArray(input)) {
     return input.map((v) => typeof v === "string" && v.length > max ? REDACTED : dropLongStrings(v, max));
@@ -1220,15 +1229,6 @@ function scrubSensitiveData(input, maxDepth = 10, currentDepth = 0) {
     result[key] = isSensitiveKey(key) ? REDACTED : typeof value === "object" && value !== null ? scrubSensitiveData(value, maxDepth, currentDepth + 1) : value;
   }
   return result;
-}
-var ID_SHAPE = { trace_id: /^[0-9a-f]{32}$/, span_id: /^[0-9a-f]{16}$/, parent_span_id: /^[0-9a-f]{16}$/ };
-var isObject = (v) => typeof v === "object" && v !== null;
-function keepIds(raw, out, keys) {
-  if (!isObject(raw) || !isObject(out)) return;
-  for (const key of keys) {
-    const id = raw[key];
-    if (typeof id === "string" && typeof out[key] === "string" && ID_SHAPE[key].test(id)) out[key] = id;
-  }
 }
 function scrubContexts(contexts) {
   const out = scrubStrings(contexts);

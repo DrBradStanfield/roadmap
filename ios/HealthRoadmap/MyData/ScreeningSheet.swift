@@ -33,10 +33,7 @@ struct ScreeningSheet: View {
                 }
             }
             .firmTopEdge()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .doneToolbar(dismiss)
             .navigationDestination(item: $route) { route in
                 switch route {
                 case .new: RecordScreeningTestView(store: store, screeningId: screeningId, tests: tests, saved: saved)
