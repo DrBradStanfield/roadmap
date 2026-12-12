@@ -114,11 +114,16 @@ struct MyDataView: View {
                 if let supplements = store.myData?.supplements {
                     SupplementSheet(row: row, units: supplements.units) { edit in saved(await store.apply(.form(edit))) }
                         .partSheetDetents([.medium, .large])
+                } else {
+                    // The record no longer draws: the sheet closes rather than stay up empty.
+                    Color.clear.onAppear { send(.closed(.supplement)) }
                 }
             }
             .sheet(isPresented: showing(.sheet(.addSupplement)), onDismiss: { gone(asksOffer: true) }) {
                 if let supplements = store.myData?.supplements {
                     AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? []) { edit in saved(await store.apply(.form(edit))) }
+                } else {
+                    Color.clear.onAppear { send(.closed(.sheet(.addSupplement))) }
                 }
             }
             .sheet(item: shown(.medicine) { if case .medicine(let row) = $0 { row } else { nil } }, onDismiss: { gone(asksOffer: true) }) { row in

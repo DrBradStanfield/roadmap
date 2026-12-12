@@ -201,6 +201,18 @@ final class MyHealthPresentedTests: XCTestCase {
         }
     }
 
+    /// US-73 AC17: a supplement sheet whose record stops drawing sends its own close (MyDataView), which frees the page:
+    /// the next row's sheet opens, so no row tap is dropped behind a sheet with nothing in it.
+    func testASupplementSheetWithNothingToDrawClosesAndFreesThePage_US73_AC17() {
+        for (up, shown) in [(U.supplement(Self.creatine), MyDataView.Shown.supplement), (.sheet(.addSupplement), .sheet(.addSupplement))] {
+            var state = MyDataView.transition(P(up: up), .closed(shown))
+            XCTAssertEqual(name(state), "none", name(up))
+            state = MyDataView.transition(state, .gone)
+            state = MyDataView.transition(state, .show(.medicine(Self.statin)))
+            XCTAssertEqual(name(state), "medicine.statin", "\(name(up)): the next row's sheet opens")
+        }
+    }
+
     /// What the tour's cover reads, as main's fields read it: up while a sheet or the alert is, or a refusal
     /// waits; not while only a pick is on its way to its entry sheet.
     func testSheetUpIsTheTourCover_US73_AC16() {
