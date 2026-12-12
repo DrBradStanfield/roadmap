@@ -38,7 +38,7 @@ export interface CloudNatives {
    *  generation: 0 when it is not set, and a higher number at every 'set'.
    *  'clear-if:<n>' clears it only while it is still at generation n, so a session
    *  never clears a marker set after it read the phone. Answers the generation after. */
-  pending(op: 'get' | 'set' | `clear-if:${number}`): number;
+  pending(op: 'get' | 'set' | `clear-if:${number}`, erase?: { read?: string } | { expected: string; write: string }): number;
   /** Tells Swift what happened in session `session`: 'saving', 'saved',
    *  'synced', 'failed' or 'changed'. Swift drops news from any session but the
    *  one it shows. Never a log: 'changed' carries the record, which Swift only shows. */
@@ -150,8 +150,7 @@ export class PhoneCloudAdapter implements StorageAdapter {
   /** Drive's record copies, kept across token refreshes (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
 
-  /** Record writes that reached or may have reached the cloud, landed or not: only ever counts up.
-   *  An erase held by cloud.ts compares it with the count before the erase (US-25 AC34). */
+  /** Record writes that reached or may have reached the cloud since the erase began (US-25 AC34). */
   writesOut = 0;
 
   constructor(private readonly provider: Provider, private readonly session: number) {

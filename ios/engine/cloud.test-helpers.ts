@@ -137,7 +137,7 @@ export interface Server {
 }
 
 export async function phone(dropbox: Server, phoneText: string | null = null) {
-  const state = { phoneText, pending: false, generation: 1, events: [] as Array<[string, string]>, tokenRefreshes: 0, signedOut: false, phoneWriteError: '', sessions: [] as number[],
+  const state = { phoneText, owed: '', pending: false, generation: 1, events: [] as Array<[string, string]>, tokenRefreshes: 0, signedOut: false, phoneWriteError: '', sessions: [] as number[],
     /** The token Swift holds, and what a forced refresh replaces it with (null: unchanged). */
     token: 'token-1', refreshedToken: null as string | null,
     /** True: a forced refresh is refused (sign in again), while the token held is still handed out. */
@@ -147,7 +147,9 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
     /** Set: why Swift gave no token, sent beside `tokenError` (US-25 AC16i). Unset: none, as builds 11 to 13. */
     tokenCause: undefined as string | undefined,
     /** Phone writes that fail before one works (lead S54); `phoneRemoveFails`: removes that leave the file. */
-    phoneWriteFailures: 0, phoneRemoveFails: 0 };
+    phoneWriteFailures: 0, phoneRemoveFails: 0,
+    /** True: the marker native ignores the erase argument, as apps before US-25 AC16i's persisted erase. */
+    eraseIgnored: false };
   const encode = (text: string) => new Uint8Array(Buffer.from(text, 'utf8')).buffer;
   const decode = (bytes: ArrayBuffer) => Buffer.from(new Uint8Array(bytes)).toString('utf8');
   let next = 1;
@@ -189,7 +191,11 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
       state.phoneText = null;
     },
     // The marker as Swift keeps it (PhoneFiles): a generation that rises at every set.
-    pending(op: string) {
+    pending(op: string, erase?: { read?: string; expected?: string; write?: string }) {
+      if (erase && !state.eraseIgnored) {
+        if (erase.write !== undefined && erase.expected === state.owed) state.owed = erase.write;
+        erase.read = state.owed;
+      }
       if (op === 'set') {
         state.pending = true;
         state.generation += 1;

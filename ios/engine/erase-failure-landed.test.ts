@@ -134,17 +134,20 @@ describe('US-25 AC34: across the saves of one erase', () => {
     expect(await engine.cloudEraseHeld()).toBe('definite');
   });
 
-  it('B: a pass carries the erase and lands, an edit made meanwhile is refused in the next pass: unknown', async () => {
-    const { dropbox, engine } = await dropboxOpen();
+  it.each(['full', '500'])('US-25 AC16i: verified erase, later edit pending (%s): none', async (failure) => {
+    const { dropbox, engine, state } = await dropboxOpen();
     dropbox.full = true; // the erase is refused, nothing written: held
     const result = JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased;
     expect(result).toMatchObject({ success: false, erased: true });
     dropbox.full = false;
     dropbox.beforeNextUpload = () => {
       expect((JSON.parse(engine.cloudEdit(add('2026-10-05'), result.view!.erase, 'si', NOW)) as { ok: boolean }).ok).toBe(true);
-      dropbox.full = true; // the next pass, the edit's, is refused
+      if (failure === 'full') dropbox.full = true;
+      else dropbox.uploadsWork = false;
     };
-    expect(await engine.cloudEraseHeld()).toBe('unknown');
+    expect(await engine.cloudEraseHeld()).toBe('none');
+    expect(state.pending).toBe(true);
+    expect(state.owed).toBe('');
     expect(dropbox.record.meta.eraseEpoch).toBe(1); // the erase is in the cloud
   });
 
@@ -216,5 +219,19 @@ describe('US-25 AC34: Google Drive', () => {
     expect(state.events.some(([event, payload]) => event === 'failed' && /conflict/i.test(payload))).toBe(true);
     state.signedOut = true;
     expect(await engine.cloudEraseHeld()).toBe('definite');
+  });
+});
+
+describe('US-25 AC16i: an app whose marker native ignores the erase argument', () => {
+  it('holds the unsent erase in the open session, and a relaunch reads none, as before', async () => {
+    const { dropbox, engine, state } = await dropboxOpen();
+    state.eraseIgnored = true;
+    dropbox.uploadsWork = false;
+    expect(JSON.parse(await engine.cloudErase(null, NOW, () => ''))).toMatchObject({ success: false, erased: true });
+    expect(await engine.cloudEraseHeld()).toBe('transient');
+    expect(state.owed).toBe('');
+    const next = await phone(dropbox, state.phoneText);
+    Object.assign(next.state, { pending: true, eraseIgnored: true });
+    expect(await next.engine.cloudEraseHeld()).toBe('none');
   });
 });

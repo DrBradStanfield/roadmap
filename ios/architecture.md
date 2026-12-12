@@ -651,7 +651,14 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   read at Disconnect does not stop it (the web stops a switch then): the phone already
   holds every edit made here, and the Sync screen says the newest changes from other
   devices may be missing. Before Disconnect closes anything it asks the engine about an erase
-  made here (`cloudEraseHeld`, US-25 AC16i, AC35). The Sync screen asks it at the tap, then the
+  made here (`cloudEraseHeld`, US-25 AC16i, AC35). The pending marker keeps the erase epoch,
+  first failure time and delivery status for the connected provider and account. The optional
+  argument to `pending` lets the engine read that state even without an open session. Each
+  verified cloud save releases the erase it covers. Later edits keep their own pending generation.
+  The marker file stays a plain number unless an erase is owed; then it is JSON, which an older
+  app reads as generation 1 (pending), and a `clear-if` leaves it set until the erase is released.
+  An engine on an older app gets no answer from the argument and holds the erase in its session only.
+  The Sync screen asks it at the tap, then the
   Disconnect row itself becomes the ordinary confirm or, when the engine says the erase never
   reached the cloud, a question in its place, whose yes asks the engine again before going on.
   No pop-up: the row shows its state (`DisconnectAsk`), so nothing waits on a presentation.

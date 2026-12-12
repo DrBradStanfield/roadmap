@@ -18,6 +18,49 @@ final class PhoneFilesTests: XCTestCase {
     private var marker: URL { folder.appending(path: "sync-pending") }
     private func files() -> PhoneFiles { PhoneFiles(record: folder.appending(path: "health-roadmap.json"), pending: marker) }
 
+    func testPendingEraseFollowsTheAccountAndSurvivesLaterEdits_US25_AC16i() throws {
+        let sync = SyncFiles(folder: folder)
+        try sync.write("dropbox", to: sync.provider)
+        try sync.write("first", to: sync.account)
+        let phone = PhoneFiles(record: nil, pending: marker, sync: sync)
+        _ = phone.pending("set")
+        _ = phone.pendingErase("owed", replacing: "")
+        let later = phone.pending("set")
+        let next = PhoneFiles(record: nil, pending: marker, sync: sync)
+        XCTAssertEqual(next.pending("clear-if:\(later)"), later)
+        XCTAssertEqual(next.pendingErase(), "owed")
+        try sync.write("second", to: sync.account)
+        XCTAssertEqual(next.pendingErase(), "")
+        try sync.write("first", to: sync.account)
+        try sync.write("google-drive", to: sync.provider)
+        XCTAssertEqual(next.pendingErase(), "")
+        try sync.write("dropbox", to: sync.provider)
+        XCTAssertEqual(next.pendingErase(), "owed")
+        XCTAssertEqual(next.pendingErase("", replacing: "earlier"), "owed")
+        _ = next.pendingErase("", replacing: "owed")
+        XCTAssertEqual(next.pending("get"), later)
+        XCTAssertEqual(next.pending("clear-if:\(later)"), 0)
+    }
+
+    /// Both directions of an app update (US-25 AC16i). An older app reads the marker as
+    /// `Int(text) ?? 1`: a marker carrying an erase still reads as pending. A plain number, or
+    /// no marker, names no erase to this app.
+    func testTheMarkerReadsAcrossAppVersions_US25_AC16i() throws {
+        let sync = SyncFiles(folder: folder)
+        try sync.write("dropbox", to: sync.provider)
+        let phone = PhoneFiles(record: nil, pending: marker, sync: sync)
+        XCTAssertEqual(phone.pendingErase(), "")
+        XCTAssertEqual(phone.pending("get"), 0)
+        try Data("7".utf8).write(to: marker)
+        XCTAssertEqual(phone.pendingErase(), "")
+        XCTAssertEqual(phone.pending("get"), 7)
+        _ = phone.pendingErase("owed", replacing: "")
+        let text = try String(contentsOf: marker, encoding: .utf8)
+        XCTAssertGreaterThan(Int(text) ?? 1, 0)
+        XCTAssertEqual(phone.pending("get"), 7)
+        XCTAssertEqual(phone.pendingErase(), "owed")
+    }
+
     func testAGenerationOnDiskIsRaisedAfterARelaunch() throws {
         try Data("7".utf8).write(to: marker)
         let relaunched = files()

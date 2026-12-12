@@ -95,7 +95,7 @@ final class CloudSync: CloudPort {
         self.store = store
         self.oauth = oauth
         files = SyncFiles(folder: store.file.deletingLastPathComponent())
-        phone = PhoneFiles(record: store.file, pending: files.pending)
+        phone = PhoneFiles(record: store.file, pending: files.pending, sync: files)
         let onFile = files.read(files.provider).flatMap(CloudProvider.init(rawValue:))
         // The provider file is the decision; without it, what a Disconnect or a failed
         // connect left behind goes now (AC11m).
@@ -253,7 +253,7 @@ final class CloudSync: CloudPort {
         // Asked before anything closes; it flushes, so a cloud that answers now takes the erase.
         // A refused erase that never reached the cloud: Disconnect and a switch ask the person first
         // and a yes asks again (AC35, AC36).
-        switch try? await engine.eraseHeld() {
+        switch await eraseHeld() {
         case .transient?: return .eraseUnsent
         case .definite? where !acknowledging: return .eraseRefused
         default: break
