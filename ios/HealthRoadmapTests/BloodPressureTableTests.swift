@@ -114,7 +114,7 @@ final class BloodPressureTableTests: XCTestCase {
             for top in ["1", "12", "13", "9"] { XCTAssertNil(line(top, "80", .systolic), "\(top) over 80 may become 1xx or 9x\(older)") }
             XCTAssertNil(line("2", "150", .systolic), "200 to 250 would do over 150\(older)")
             XCTAssertEqual(line("100", "120", .systolic), order, "no digit after 100 stays in range\(older)")
-            XCTAssertEqual(line("130", "120", .diastolic), order, "a longer bottom number only grows\(older)")
+            XCTAssertEqual(line("120", "130", .diastolic), order, "a longer bottom number only grows\(older)")
             XCTAssertEqual(line("1", "80", nil), ranges.systolic == nil ? order : "Min 60 mmHg", "shown once the box is left\(older)")
         }
     }
