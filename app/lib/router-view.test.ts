@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { routerView, routerIndexBlock, preferMasters, namedArticles, openArticle } from './router-view';
 import type { BlogIndexEntry } from './blog-index.server';
+import { expectLinearGrowth } from '../../packages/health-core/src/linear-growth.test-helpers';
 
 const post = (handle: string, over: Partial<BlogIndexEntry> = {}): BlogIndexEntry => ({
   title: handle, handle, url: `https://x/${handle}`, tags: [], publishedAt: '2025-03-12T00:00:00Z', ...over,
@@ -315,18 +316,9 @@ describe('namedArticles (US-50 AC14)', () => {
   });
 
   // Round 2, N1: the bare-word pattern was quadratic on a long alphanumeric run (about 520 ms on 8,000 characters).
-  // Timed as growth, not speed (an absolute budget fails on a loaded machine, docs/gotchas.md 2026-11-13, lead
-  // TA-3): each 4x step must take under 10x the time (linear about 4, quadratic about 16), fastest of three runs.
-  // Under 1 ms is timer noise; 10 s is a last-resort backstop.
-  it('stays fast on a long alphanumeric run (round 2, N1)', () => {
-    let previous = Infinity;
-    for (const n of [2_000, 8_000, 32_000]) {
-      const text = 'a'.repeat(n);
-      const took = Math.min(...[0, 1, 2].map(() => { const t0 = performance.now(); expect(namedArticles(index, text).size).toBe(0); return performance.now() - t0; }));
-      expect(took, `at ${n}`).toBeLessThan(10_000);
-      expect(took / Math.max(previous, 1), `growth to ${n}`).toBeLessThan(10);
-      previous = took;
-    }
+  // Timed as growth, not speed: 16x the text must take under 64x the time (linear-growth.test-helpers.ts).
+  it('stays fast on a long alphanumeric run (round 2, N1)', async () => {
+    await expectLinearGrowth('letters', 2_000, (n) => 'a'.repeat(n), (text) => expect(namedArticles(index, text).size).toBe(0));
   });
 });
 

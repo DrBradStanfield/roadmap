@@ -15,7 +15,8 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGis, SAVE_STATUS_EVENT, savePopupGrant, SYNC_PENDING_EVENT } from '../src/storage';
 import { currentRetryDue, currentSaveStatus } from '../src/lib/roadmap-data';
-import { deviceCopyReadable, driveRecordMissing, driveSignInNow } from '../src/storage/drive-reconnect-check';
+import { trackProductEvent } from '../src/lib/server-api';
+import { checkDriveRecord, deviceCopyReadable, driveSignInNow } from '../src/storage/drive-reconnect-check';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
 import { googleDriveConfig } from './google-config';
 import { adapterFor, connectRefusal, copySessionToDevice, flushBeforeExit, exitChoice, forgetBackend, liftLocalInto, rememberSignIn, storageState, type Backend } from './connect';
@@ -209,10 +210,13 @@ function useReconnect(lost?: LostSignIn) {
           throw error;
         });
       if (!isCurrentRun(run)) return; // a popup answer after the reconnect stopped saves nothing
-      const missing = !!token && !!signIn.fileId && unchanged() && await driveRecordMissing(token.accessToken, signIn.fileId);
+      const result = !token || !unchanged() ? 'incomplete'
+        : signIn.fileId ? await checkDriveRecord(token.accessToken, signIn.fileId) : 'skipped';
       if (!isCurrentRun(run)) return;
       const current = unchanged();
-      if (current && missing) {
+      const outcome = current ? result : 'incomplete';
+      trackProductEvent('drive_reconnect_check', { outcome });
+      if (outcome === 'missing') {
         await copySessionToDevice('google-drive'); // this browser keeps the page's record; nothing is sent
         if (!deviceCopyReadable()) throw new Error(FULL); // the way on named must find the record here
         throw new Error(CANNOT_OPEN_RECORD);

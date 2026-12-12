@@ -15,6 +15,7 @@ import { UNIT_DEFS } from './units';
 import { METRIC_TYPES } from './validation';
 import { METRIC_LABELS } from './mappings';
 import { foldName, LAB_CATALOG, normalizeLabUnit } from './lab-catalog';
+import { expectLinearGrowth } from './linear-growth.test-helpers';
 // @ts-expect-error -- plain .mjs script with no declarations; this parity test
 // only needs its runtime exports.
 import * as copy from '../../../instrument-scrub.mjs';
@@ -479,41 +480,13 @@ describe('free-text scrub parity', () => {
   });
 
   // The value and email rules backtracked from every position inside a long
-  // run: about 0.8 s for 40,000 digits or letters. Linear now. The test times
-  // growth, not speed (an absolute budget fails on a loaded machine,
-  // docs/gotchas.md). One 16x step, not 4x steps: linear grows about 16x,
-  // quadratic about 256x, and the limit of 64 sits 4x from each. Each size is
-  // the fastest of seven runs, taken in turn after a warm-up, so a slow spell
-  // on a shared runner slows both sizes and noise, which only adds time, drops out.
-  it('US-09 AC7f — long runs of digits or letters scrub in linear time, on both copies', () => {
-    const SMALL = 5_000;
-    const LARGE = 80_000; // 16x SMALL
-    const GROWTH_LIMIT = 64; // linear ~16, quadratic ~256
-    const ROUNDS = 7;
-    const FLOOR_MS = 1; // below this a timer reading is noise, not a cost
-    const HANG_MS = 10_000; // last-resort backstop, whatever the machine
-    const SLOW_MS = 1_000; // a linear run takes about 12 ms
+  // run: about 0.8 s for 40,000 digits or letters. Linear now: 5,000 to 80,000
+  // characters must take under 64x the time (linear-growth.test-helpers.ts).
+  it('US-09 AC7f — long runs of digits or letters scrub in linear time, on both copies', async () => {
     for (const impl of [source, copy]) {
       for (const char of ['1', 'a']) {
         const name = `${impl === copy ? 'copy' : 'source'} ${char}`;
-        const small = char.repeat(SMALL);
-        const large = char.repeat(LARGE);
-        const time = (run: string) => {
-          const start = performance.now();
-          expect(impl.scrubText(run), name).toBe(run);
-          return performance.now() - start;
-        };
-        time(small); // warm-up: the first call compiles the patterns
-        let bestSmall = Infinity;
-        let bestLarge = Infinity;
-        for (let round = 0; round < ROUNDS; round += 1) {
-          bestSmall = Math.min(bestSmall, time(small));
-          bestLarge = Math.min(bestLarge, time(large));
-          expect(bestLarge, `${name} at ${LARGE}`).toBeLessThan(HANG_MS);
-          if (bestLarge > SLOW_MS) break; // far past linear already: fail on the ratio now, not on the timeout
-        }
-        expect(bestLarge / Math.max(bestSmall, FLOOR_MS), `${name}: growth from ${SMALL} to ${LARGE} characters`)
-          .toBeLessThan(GROWTH_LIMIT);
+        await expectLinearGrowth(name, 5_000, (n) => char.repeat(n), (run) => expect(impl.scrubText(run), name).toBe(run));
       }
     }
   }, 60_000);

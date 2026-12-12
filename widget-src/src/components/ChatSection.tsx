@@ -30,7 +30,6 @@ interface ChatSectionProps {
   startExpanded?: boolean;
   inline?: boolean;
   onClose?: () => void;
-  onExpand?: () => void;
   guestInputs?: ChatContextSource;
   prefetchedData?: ChatPrefetchData | null;
   onProposeEdit?: ChatEditTarget;
@@ -73,9 +72,42 @@ function useChatDialog(isExpanded: boolean, inline: boolean | undefined, hide: (
   return { titleRef, close, onKeyDown };
 }
 
-export function ChatSection({ isLoggedIn, startExpanded, inline, onClose, onExpand, guestInputs, prefetchedData, onProposeEdit, muted, surface, articleHandle }: ChatSectionProps) {
-  const [isExpanded, setIsExpanded] = useState(startExpanded ?? false);
+// Only the tool can keep a closed panel mounted. The storefront loader owns its bubble.
+export function ChatSection(props: ChatSectionProps) {
+  return <ChatWindow {...props} Collapsed={CollapsedChat} />;
+}
+
+function CollapsedChat({ expand, label, isLoggedIn }: { expand: () => void; label: string; isLoggedIn: boolean }) {
   const [showFeedback, setShowFeedback] = useState(false);
+  return (
+    <div className="chat-section no-print" data-clarity-mask="true">
+      <div className="chat-collapsed-row">
+        <div className="chat-collapsed" onClick={expand} role="button" tabIndex={0}>
+          <span className="chat-icon">💬</span>
+          <span className="chat-placeholder">{label}</span>
+        </div>
+        {/* Feedback posts to Brad's server; the Pages build has none. */}
+        {!isLoggedIn && SHOPIFY_SURFACE && (
+          <button
+            type="button"
+            className="chat-feedback-link"
+            onClick={() => setShowFeedback(f => !f)}
+          >
+            Send feedback
+          </button>
+        )}
+      </div>
+      {showFeedback && (
+        <FeedbackForm initialExpanded showSourceLink={false} onClose={() => setShowFeedback(false)} />
+      )}
+    </div>
+  );
+}
+
+export function ChatWindow({
+  Collapsed, isLoggedIn, startExpanded, inline, onClose, guestInputs, prefetchedData, onProposeEdit, muted, surface, articleHandle,
+}: ChatSectionProps & { Collapsed?: typeof CollapsedChat }) {
+  const [isExpanded, setIsExpanded] = useState(startExpanded ?? false);
   const [showThreads, setShowThreads] = useState(false);
   // BYOK gate (standalone build only — null on the Shopify widget).
   const [, refreshGate] = useReducer((x: number) => x + 1, 0);
@@ -109,11 +141,9 @@ export function ChatSection({ isLoggedIn, startExpanded, inline, onClose, onExpa
 
   const handleExpand = useCallback(() => {
     trackProductEvent('chat_opened');
-    if (onExpand) { onExpand(); return; }
     setIsExpanded(true);
-    setShowFeedback(false);
     actions.loadConversationsIfNeeded();
-  }, [onExpand, actions.loadConversationsIfNeeded]);
+  }, [actions.loadConversationsIfNeeded]);
 
   const handleSelectConversation = useCallback((id: string) => {
     actions.selectConversation(id);
@@ -126,32 +156,7 @@ export function ChatSection({ isLoggedIn, startExpanded, inline, onClose, onExpa
     setShowThreads(false);
   }, [actions.startNewChat]);
 
-  // ----- COLLAPSED STATE -----
-  if (!isExpanded) {
-    return (
-      <div className="chat-section no-print" data-clarity-mask="true">
-        <div className="chat-collapsed-row">
-          <div className="chat-collapsed" onClick={handleExpand} role="button" tabIndex={0}>
-            <span className="chat-icon">💬</span>
-            <span className="chat-placeholder">{copy.collapsed}</span>
-          </div>
-          {/* Feedback posts to Brad's server; the Pages build has none. */}
-          {!isLoggedIn && SHOPIFY_SURFACE && (
-            <button
-              type="button"
-              className="chat-feedback-link"
-              onClick={() => setShowFeedback(f => !f)}
-            >
-              Send feedback
-            </button>
-          )}
-        </div>
-        {showFeedback && (
-          <FeedbackForm initialExpanded showSourceLink={false} onClose={() => setShowFeedback(false)} />
-        )}
-      </div>
-    );
-  }
+  if (!isExpanded) return Collapsed ? <Collapsed expand={handleExpand} label={copy.collapsed} isLoggedIn={isLoggedIn} /> : null;
 
   // ----- EXPANDED STATE -----
   return (
