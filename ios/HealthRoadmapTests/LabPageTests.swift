@@ -35,7 +35,9 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(ChartPoint.points(history).map(\.limit), [true, false])
     }
 
-    func testChartNumbersAndOlderEngineFallback_US25_AC62() throws {
+    /// US-25 AC62; US-25 AC74: only the engine's numbers are plotted. A row without them (an engine older
+    /// than the app's own) plots nothing, never its printed text read as a number.
+    func testChartNumbersAreTheEnginesOnly_US25_AC62_AC74() throws {
         func points(_ metric: String, _ fields: String) throws -> [ChartPoint] {
             let json = """
             {"metric":"\(metric)","label":"","unit":"","excluded":false,"rows":[
@@ -45,14 +47,16 @@ final class LabPageTests: XCTestCase {
         }
         XCTAssertEqual(try points("weight", #""value":"72.6","number":72.57"#).map(\.value), [72.57])
         XCTAssertEqual(try points("weight", #""value":"160","number":159.98927339999997"#).map(\.value), [72.57 * 2.20462])
-        XCTAssertEqual(try points("weight", #""value":"72.6""#).map(\.value), [72.6])
+        XCTAssertEqual(try points("weight", #""value":"72.6""#).map(\.value), [], "no number: no point")
         let limit = try points("ldl", #""value":"< 0.5","bound":0.5"#)
         XCTAssertEqual(limit.map(\.value), [0.5])
         XCTAssertEqual(limit.map(\.limit), [true])
-        let pair = try points("blood_pressure", #""value":"128/82","systolic":"128","diastolic":"82","systolicValue":128.4"#)
+        let pair = try points("blood_pressure", #""value":"128/82","systolic":"128","diastolic":"82","systolicValue":128.4,"diastolicValue":82"#)
         XCTAssertEqual(pair.map(\.value), [128.4, 82])
         let single = try points("blood_pressure", #""value":"128/–","systolic":"128","systolicValue":128.4"#)
         XCTAssertEqual(single.map(\.value), [128.4])
+        let unstored = try points("blood_pressure", #""value":"128/82","systolic":"128","diastolic":"82","systolicValue":128.4"#)
+        XCTAssertEqual(unstored.map(\.value), [128.4], "a half without its stored value plots nothing")
     }
 
     /// VoiceOver's audio graph speaks each point as its row prints it, with the unit, while the point sits at the
@@ -195,13 +199,6 @@ final class LabPageTests: XCTestCase {
         let text = try record(engine, labs: [lab("t1", "tsh", 0.001, "mIU/L", "2026-08-01"), lab("t2", "tsh", 0.004, "mIU/L", "2026-09-01")])
         let history = try engine.blocking { [now] in try $0.history(recordJSON: text, metric: "tsh", now: now, deviceId: "test", series: "lab") }
         XCTAssertEqual(ChartPoint.points(history).map(\.value).sorted(), [0.001, 0.004])
-    }
-
-    /// Review R7: a lab correction does not hang on the record's units.
-    func testALabCorrectionDoesNotDependOnTheRecordsUnits_US25_AC25() {
-        XCTAssertFalse(RecordStore.dependsOnUnits(.labCorrect(id: "f1", value: 1)))
-        XCTAssertFalse(RecordStore.dependsOnUnits(.labAdd(series: "ferritin", value: 1, day: "2026-10-01", unit: "µg/L")))
-        XCTAssertTrue(RecordStore.dependsOnUnits(.correct(id: "w1", value: 1)))
     }
 
     /// Review N1: a lab test filed as "lpa" is read in its own unit, never the record's Lp(a)

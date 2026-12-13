@@ -310,7 +310,7 @@ final class RecordStore {
             guard case .phone(let link) = self.source else { return .unreadable }
             let (file, deviceId, readable, phoneOnly) = (self.file, self.deviceId, self.problem == nil, link == nil)
             // The file is read on the engine's queue, in the same step as the erase.
-            let result: HealthEngine.PhoneErase
+            let result: PhoneEraseAnswer
             do {
                 result = try await self.engine.perform { try $0.readForErase(file, historyJSON: historyJSON, deviceId: deviceId, readable: readable, phoneOnly: phoneOnly, confirmed: confirmed) }
             } catch { return error as? PhoneErase ?? .unreadable }
@@ -414,7 +414,7 @@ final class RecordStore {
             let choices = Self.clearsChoices(edit) ? UnitChoices() : unitChoices
             // One engine call: the edit checked against the units and Lp(a) unit the sheet showed
             // (guarded-edit.ts, as the cloud session checks it), My health and the atomic write, off the main thread.
-            let answer = try await engine.applyOnPhone(edit, to: recordJSON, seen: seen, current: screen, shownIn: choices.json, file: file, marking: source.link?.pending, deviceId: deviceId)
+            let answer = try await engine.applyOnPhone(edit, to: recordJSON, seen: seen, shownIn: choices.json, file: file, marking: source.link?.pending, deviceId: deviceId)
             switch answer {
             // An edit that changed nothing (an Apple Health batch with nothing new) writes nothing.
             case .unchanged(let counts):
@@ -459,16 +459,6 @@ final class RecordStore {
     /// file and in the cloud alike.
     static func clearsChoices(_ edit: RecordEdit) -> Bool {
         if case .units = edit { true } else { false }
-    }
-
-    /// An edit whose number is read in the record's units, as guarded-edit.ts `dependsOnUnits`.
-    /// Not feet and inches: they mean the same height in either units.
-    nonisolated static func dependsOnUnits(_ edit: RecordEdit) -> Bool {
-        switch edit {
-        case .add, .correct: true
-        case .profile(_, _, _, let height): height != nil
-        default: false
-        }
     }
 
     /// The choices now in force, kept on the phone. An erase and the master switch publish

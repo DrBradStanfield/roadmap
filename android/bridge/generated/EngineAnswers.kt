@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: ae2b4ed39ad990ac
+// contractHash: f6a10206939f6bb1
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -293,11 +293,23 @@ data class MetricHistoryRow(
 )
 
 @Serializable
+data class PhoneEraseAnswer(
+    val record: String,
+    val chatHistory: String? = null
+)
+
+@Serializable
 data class PhoneReminders(
     val eraseEpoch: Long,
     val upcoming: List<ReminderItem>,
     val notifications: List<ReminderNotification>,
     val firstSeen: Map<String, String>? = null
+)
+
+@Serializable
+data class ReminderHeader(
+    val schemaVersion: Long,
+    val eraseEpoch: Long
 )
 
 @Serializable
@@ -316,6 +328,11 @@ data class ReminderNotification(
     val fireDay: String,
     val categories: List<String>,
     val hour: Long? = null
+)
+
+@Serializable
+data class ReminderRefusal(
+    val reminderHeader: ReminderHeader? = null
 )
 
 @Serializable
@@ -354,6 +371,9 @@ fun readChatMessagesJson(success: JsonObject): List<ChatMessage> =
 
 fun readChatRecordExchangeJson(success: JsonObject): ChatRecorded =
     answers.decodeFromJsonElement(success)
+
+fun readErasePhoneJson(success: JsonObject): PhoneEraseAnswer =
+    answers.decodeFromJsonElement(success.getValue("value"))
 
 fun readFailedEvent(text: String): FailedEvent? {
     val fields = runCatching { answers.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null

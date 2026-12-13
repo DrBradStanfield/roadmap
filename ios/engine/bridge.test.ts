@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { contractSchema } from './contract-swift';
 import { DOORS, EDIT_OUTCOME, type Door } from './contract';
 import * as entry from './entry';
 import { engine } from './bundle';
@@ -244,6 +245,12 @@ describe('bridge contract (US-25 AC18)', () => {
       abort: { type: 'string', run: 'number', ids: ['string'] }, forget: { type: 'string', run: 'number', ids: ['string'] }, save: { type: 'string', run: 'number', attempt: 'number' },
     };
     expect([...new Set(effects.map((x: { type: string }) => x.type))].sort()).toEqual(Object.keys(EFFECTS).sort());
+    // US-25 AC76. The generated reader keeps each field the runner uses.
+    // It ignores run on abort and forget, even if absent.
+    const stepAnswer = DOORS.uploadStepJson.result.parse({ effects });
+    expect(stepAnswer.effects).toEqual(effects.map((effect: { type: string; ids?: string[] }) =>
+      ['abort', 'forget'].includes(effect.type) ? { type: effect.type, ids: effect.ids } : effect));
+    expect(contractSchema().types.UploadEffect).toMatchObject({ type: 'union', discriminator: 'type', open: true });
     for (const effect of effects) expect(shapeFaults(EFFECTS[effect.type], effect), effect.type).toEqual([]);
 
     expect(shapeFaults({ known: 'number', failedFinal: 'number', firstReadSeconds: 'number' }, call('uploadUsageJson', JSON.stringify(open)))).toEqual([]);

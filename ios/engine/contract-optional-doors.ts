@@ -2,6 +2,7 @@
 // out of the hashed file, so adding one keeps the bridge id. DOORS spreads them in at this place.
 import type { Door } from './contract';
 import { callback, flag, text } from './contract-wire';
+import { UPLOAD_STEP } from './contract-upload-step';
 import { UPLOAD_VIEW } from './contract-upload-view';
 import { LAB_SEARCH } from './contract-lab-search';
 import { UPLOAD_VERDICTS } from './contract-upload-verdicts';
@@ -69,6 +70,7 @@ export const OPTIONAL_DOORS = {
     returns: "Shared upload (US-52 AC8c): a new upload's state JSON (health-core initialUpload) for platform \"web\" or \"phone\"; any other platform is refused (\"invalid-platform\").",
   },
   uploadStepJson: {
+    result: UPLOAD_STEP,
     kind: 'sync',
     envelope: true,
     optionalDoor: true,

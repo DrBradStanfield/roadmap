@@ -1,9 +1,9 @@
 /**
  * My health's rows built from the plan (US-62 AC21, AC49; US-73 AC7): waist-to-height,
  * non-HDL and the one eGFR row, weight's BMI target line, and the tiles each row's page
- * explains. Plain data, no drawing: the web draws these (MyDataRows.tsx, ValuePage.tsx);
- * the iPhone still keeps its own copy (TopicPlan.swift HealthPage, PlanTiles), pinned to
- * this one by a fixture. Which rows a topic lists is `planTopics`'.
+ * explains. Plain data, no drawing: the web draws these (MyDataRows.tsx, ValuePage.tsx); the
+ * iPhone draws what the engine's screen answer sends from them (`myData.planRows`,
+ * ios/engine/phone-plan-rows.ts). Which rows a topic lists is `planTopics`'.
  */
 import { METRIC_TINT as TINT } from './metric-tint';
 import type { EgfrPoint, WhtrPoint } from './plan-series';
@@ -68,6 +68,11 @@ function nonHdlRow(tile: StatTile | undefined, totalDay: string | null): PlanRow
   };
 }
 
+/** The page the eGFR row opens: the lab eGFR's when the value is the lab's and the record holds that
+ *  series, else creatinine's. */
+export const egfrSubject = (lab: boolean, labEgfrHeld: boolean): ValueSubject =>
+  (lab && labEgfrHeld ? { kind: 'lab', seriesKey: LAB_EGFR } : { kind: 'core', metric: 'creatinine' });
+
 /** The day and source of the plan's eGFR (the plan's own pick, withLabEgfr). */
 export type EgfrCurrent = { day: string; source: 'lab' | 'calculated' };
 
@@ -84,7 +89,7 @@ function egfrRow(series: EgfrPoint[], tile: StatTile | undefined, current: EgfrC
   const lab = current.source === 'lab';
   return {
     key: 'egfr',
-    subject: lab && labEgfrHeld ? { kind: 'lab', seriesKey: LAB_EGFR } : { kind: 'core', metric: 'creatinine' },
+    subject: egfrSubject(lab, labEgfrHeld),
     label: 'eGFR', target: [tile.status?.label, lab ? 'Lab result' : 'Calculated'].filter(Boolean).join(' · '),
     day: current.day, latest: tile.value, previous: older[0] ? String(older[0].value) : null, unit: tile.unit,
     // The plan's point and up to six before it.

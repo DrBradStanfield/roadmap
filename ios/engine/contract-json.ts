@@ -27,6 +27,7 @@ export function doorWire(door: Door, named: Map<string, Named>, optional: boolea
     args: argFields(door.args, named), ...(optional && door.optionalArgs && { optionalArgs: argFields(door.optionalArgs, named) }),
     // A settle handle has no immediate result. Its answer comes from settledJson.
     ...(result && door.kind === 'settle' && { settled: { ...result, ...(metaOf(door.result!)?.wire === 'whole' && { whole: true as const }) } }),
+    ...(optional && door.refusal && { refusal: wireType(door.refusal, named) }),
     ...(result && door.kind !== 'settle' && { result }),
   };
 }

@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: ae2b4ed39ad990ac
+// contractHash: f6a10206939f6bb1
 
 import Foundation
 
@@ -77,6 +77,90 @@ struct LabSearchMatch: Codable, Equatable, Hashable, Sendable {
     let key: String
     let kind: String
     let units: [String]
+}
+
+enum UploadEffect: Codable, Equatable, Hashable, Sendable {
+    case list(run: Int, id: String)
+    case hash(run: Int, id: String)
+    case convert(run: Int, id: String)
+    case send(run: Int, id: String, attempt: Int, flags: UploadFlags)
+    case abort(ids: [String])
+    case forget(ids: [String])
+    case save(run: Int, attempt: Int)
+    /// A case this build does not list (a later engine added it), by its tag.
+    case unknown(String)
+
+    private enum Key: String, CodingKey {
+        case type, run, id, attempt, flags, ids
+    }
+
+    init(from decoder: Decoder) throws {
+        let json = try decoder.container(keyedBy: Key.self)
+        switch try json.decode(String.self, forKey: .type) {
+        case "list":
+            self = try .list(run: json.decode(Int.self, forKey: .run), id: json.decode(String.self, forKey: .id))
+        case "hash":
+            self = try .hash(run: json.decode(Int.self, forKey: .run), id: json.decode(String.self, forKey: .id))
+        case "convert":
+            self = try .convert(run: json.decode(Int.self, forKey: .run), id: json.decode(String.self, forKey: .id))
+        case "send":
+            self = try .send(run: json.decode(Int.self, forKey: .run), id: json.decode(String.self, forKey: .id), attempt: json.decode(Int.self, forKey: .attempt), flags: json.decode(UploadFlags.self, forKey: .flags))
+        case "abort":
+            self = try .abort(ids: json.decode([String].self, forKey: .ids))
+        case "forget":
+            self = try .forget(ids: json.decode([String].self, forKey: .ids))
+        case "save":
+            self = try .save(run: json.decode(Int.self, forKey: .run), attempt: json.decode(Int.self, forKey: .attempt))
+        case let tag:
+            self = .unknown(tag)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.container(keyedBy: Key.self)
+        switch self {
+        case .list(let run, let id):
+            try json.encode("list", forKey: .type)
+            try json.encode(run, forKey: .run)
+            try json.encode(id, forKey: .id)
+        case .hash(let run, let id):
+            try json.encode("hash", forKey: .type)
+            try json.encode(run, forKey: .run)
+            try json.encode(id, forKey: .id)
+        case .convert(let run, let id):
+            try json.encode("convert", forKey: .type)
+            try json.encode(run, forKey: .run)
+            try json.encode(id, forKey: .id)
+        case .send(let run, let id, let attempt, let flags):
+            try json.encode("send", forKey: .type)
+            try json.encode(run, forKey: .run)
+            try json.encode(id, forKey: .id)
+            try json.encode(attempt, forKey: .attempt)
+            try json.encode(flags, forKey: .flags)
+        case .abort(let ids):
+            try json.encode("abort", forKey: .type)
+            try json.encode(ids, forKey: .ids)
+        case .forget(let ids):
+            try json.encode("forget", forKey: .type)
+            try json.encode(ids, forKey: .ids)
+        case .save(let run, let attempt):
+            try json.encode("save", forKey: .type)
+            try json.encode(run, forKey: .run)
+            try json.encode(attempt, forKey: .attempt)
+        case .unknown(let tag):
+            try json.encode(tag, forKey: .type)
+        }
+    }
+}
+
+struct UploadEffects: Codable, Equatable, Hashable, Sendable {
+    let effects: [UploadEffect]
+}
+
+struct UploadFlags: Codable, Equatable, Hashable, Sendable {
+    let ownDates: Bool
+    let undatedPrev: Bool
+    let refusedRows: Bool
 }
 
 struct UploadLetter: Codable, Equatable, Hashable, Sendable {

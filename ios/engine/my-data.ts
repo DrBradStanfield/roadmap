@@ -6,6 +6,7 @@
 // RoadmapStore.
 import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
+import type { ReminderHeader } from './contract-reminder-refusal';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { appendMeasurement, correctValue, validDay } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
@@ -139,7 +140,7 @@ export const TOO_NEW_RECORD = 'A newer version of this app wrote this record. Up
  */
 export class Refusal extends Error {
   override name = 'Refusal';
-  constructor(readonly reason: RefusalReason, message: string, readonly existingId?: string) { super(message); }
+  constructor(readonly reason: RefusalReason, message: string, readonly existingId?: string, readonly reminderHeader?: ReminderHeader) { super(message); }
 }
 
 /** An edit door's refusal, thrown as a Refusal with its words. */

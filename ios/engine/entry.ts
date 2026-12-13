@@ -21,7 +21,9 @@ import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
 import { editPhoneRecord } from './phone-edit';
-import { movedRecord, myData, newRecord, readRecord, readView } from './my-data';
+import { movedRecord, myData, newRecord, readRecord, readView, Refusal } from './my-data';
+import { newerRecord } from './contract-reminder-refusal';
+import { phonePlanRows } from './phone-plan-rows';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
 import { recordTiles } from './record-tiles';
@@ -161,7 +163,12 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
   // And each screening's tests, newest first (screening-tests.ts).
-  const data = { ...myData(file, nowIso, choices, derived), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
+  // And the rows My health builds from the plan, by the phone's row ids (phone-plan-rows.ts).
+  const rows = myData(file, nowIso, choices, derived);
+  const data = {
+    ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
+    planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : []),
+  };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);
@@ -452,6 +459,16 @@ export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson
  *  reminder (US-77 AC17), so the answer's firstSeen is empty and the app's entries clear. An app before it sends none. */
 export function remindersJson(recordJson: string, nowIso: string, deviceId: string, firstSeenJson?: string): string {
   checkArgs('remindersJson', arguments);
-  return JSON.stringify(phoneReminders(readView(recordJson, nowIso, deviceId), new Date(nowIso), undefined, firstSeenJson !== undefined));
+  let file: RoadmapFile;
+  try {
+    file = readView(recordJson, nowIso, deviceId);
+  } catch (error) {
+    // US-25 AC76: only this door's refusal carries the newer record's checked header.
+    if (!(error instanceof Refusal) || error.reason !== 'record-too-new') throw error;
+    const record = newerRecord.safeParse(JSON.parse(recordJson)).data;
+    const header = record && { schemaVersion: record.schemaVersion, eraseEpoch: record.meta.eraseEpoch };
+    throw new Refusal(error.reason, error.message, undefined, header);
+  }
+  return JSON.stringify(phoneReminders(file, new Date(nowIso), undefined, firstSeenJson !== undefined));
 }
 

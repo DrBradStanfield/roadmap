@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: ae2b4ed39ad990ac
+// contractHash: f6a10206939f6bb1
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -52,6 +52,90 @@ data class LabSearchMatch(
     val key: String,
     val kind: String,
     val units: List<String>
+)
+
+@Serializable(with = UploadEffectSerializer::class)
+sealed interface UploadEffect {
+
+    @Serializable
+    @SerialName("list")
+    data class List(
+        val run: Long,
+        val id: String
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("hash")
+    data class Hash(
+        val run: Long,
+        val id: String
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("convert")
+    data class Convert(
+        val run: Long,
+        val id: String
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("send")
+    data class Send(
+        val run: Long,
+        val id: String,
+        val attempt: Long,
+        val flags: UploadFlags
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("abort")
+    data class Abort(
+        val ids: List<String>
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("forget")
+    data class Forget(
+        val ids: List<String>
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("save")
+    data class Save(
+        val run: Long,
+        val attempt: Long
+    ) : UploadEffect
+
+    /** A case this build does not list (a later engine added it), by its tag. */
+    @Serializable
+    data class Unknown(val type: String) : UploadEffect
+}
+
+/** UploadEffect read by its "type": a tag this build does not list reads as Unknown. */
+object UploadEffectSerializer : JsonContentPolymorphicSerializer<UploadEffect>(UploadEffect::class) {
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<UploadEffect> =
+        when (element.jsonObject["type"]?.jsonPrimitive?.contentOrNull) {
+            "list" -> UploadEffect.List.serializer()
+            "hash" -> UploadEffect.Hash.serializer()
+            "convert" -> UploadEffect.Convert.serializer()
+            "send" -> UploadEffect.Send.serializer()
+            "abort" -> UploadEffect.Abort.serializer()
+            "forget" -> UploadEffect.Forget.serializer()
+            "save" -> UploadEffect.Save.serializer()
+            else -> UploadEffect.Unknown.serializer()
+        }
+}
+
+@Serializable
+data class UploadEffects(
+    val effects: List<UploadEffect>
+)
+
+@Serializable
+data class UploadFlags(
+    val ownDates: Boolean,
+    val undatedPrev: Boolean,
+    val refusedRows: Boolean
 )
 
 @Serializable

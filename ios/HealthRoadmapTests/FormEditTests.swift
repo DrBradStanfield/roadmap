@@ -202,10 +202,10 @@ final class FormEditTests: XCTestCase {
         XCTAssertEqual(points.first?.label, "< 2.0", "VoiceOver reads it as printed")
     }
 
-    /// US-12 AC20: an older engine sends no bound, so a limit's text is no number: the point is
-    /// left off the chart, never plotted as an exact value, and the page still draws.
-    func testALimitFromAnOlderEngineIsLeftOffTheChart_US12AC20() throws {
-        let json = #"{"metric":"ldl","label":"LDL","unit":"mmol/L","excluded":false,"rows":[{"id":"l","value":"< 2.0","day":"2026-10-01","status":"active","current":true,"correction":false},{"id":"e","value":"2.9","day":"2026-09-15","status":"active","current":false,"correction":false}]}"#
+    /// US-12 AC20, US-25 AC74: the chart plots only the engine's numbers. A limit with no bound and a row
+    /// with no number are left off, never read from their text, and the page still draws.
+    func testARowWithoutTheEnginesNumberIsLeftOffTheChart_US12AC20() throws {
+        let json = #"{"metric":"ldl","label":"LDL","unit":"mmol/L","excluded":false,"rows":[{"id":"l","value":"< 2.0","day":"2026-10-01","status":"active","current":true,"correction":false},{"id":"e","value":"2.9","number":2.9,"day":"2026-09-15","status":"active","current":false,"correction":false},{"id":"t","value":"3.1","day":"2026-09-01","status":"active","current":false,"correction":false}]}"#
         let history = try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8))
         XCTAssertEqual(ChartData(history).points.map(\.id), ["e"])
     }

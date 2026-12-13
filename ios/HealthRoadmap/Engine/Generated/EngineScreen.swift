@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: ae2b4ed39ad990ac
+// contractHash: f6a10206939f6bb1
 
 import Foundation
 
@@ -155,6 +155,7 @@ struct MyData: Decodable, Equatable, Sendable {
     var inputRanges: Lenient<[String: [String: MetricInputRange]]>?
     var documents: Lenient<ShelfDocuments>?
     var alcoholAnswers: Lenient<AlcoholAnswers>?
+    var planRows: Lenient<PhonePlanRows>?
 }
 
 struct MyDataProfile: Decodable, Equatable, Sendable {
@@ -178,6 +179,15 @@ struct MyDataRow: Decodable, Hashable, Sendable {
     var target: String?
     var previous: String?
     var series: String?
+}
+
+struct PhonePlanRows: Decodable, Equatable, Sendable {
+    var weightTarget: String?
+    let cholesterol: [String]
+    var nonHdlOpens: String?
+    var egfrOpens: String?
+    var egfrHides: String?
+    let tilePages: [String: [String]]
 }
 
 struct PlacedSuggestions: Decodable, Equatable, Sendable {

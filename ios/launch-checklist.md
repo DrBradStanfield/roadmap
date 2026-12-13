@@ -92,7 +92,11 @@ by the orchestrator, not a fresh reviewer.
      `node ios/scripts/build-engine.mjs`: the project has no build phase that runs it, so an
      archive made without it bundles whatever engine was last built (US-25 AC32). The Settings
      Alcohol row and the plan card's Dismiss come from the bundled engine (US-60 AC8), so a stale
-     bundle hides both. Then the shell
+     bundle hides both, and refuses every edit to the phone's file (no `phoneEdit` door, US-25 AC75).
+     It also hides, since US-25 AC74, a new record's phone units (none written), the chart's points
+     (none without the engine's numbers) and a US height's 5'10" (shown as "5 ft 10 in").
+     Check before archiving: `version` in `ios/HealthRoadmap/Engine/health-engine.json` equals
+     `TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M`. Then the shell
      archives (`xcodebuild archive … -allowProvisioningUpdates` into
      ~/Library/Developer/Xcode/Archives), then the session clicks Organizer › Distribute App ›
      App Store Connect › Distribute. Xcode at the click tier is enough: background clicks, no

@@ -30,6 +30,27 @@ final class UploadDoorEnvelopeTests: XCTestCase {
         XCTAssertEqual(refusal(view), UploadDoors.Refusal(reason: .invalidRecord, message: "Your record could not be read."))
     }
 
+    func testOpaqueStateAndOpenEffects_US25_AC76() async throws {
+        let engine = try engine(#"""
+        HealthEngine.uploadStepJson = (state, event) => ({ ok: true, value: JSON.stringify({
+            state: {z: 1.2345678901234567, a: state}, effects: JSON.parse(event)
+        }) });
+        """#)
+        try await engine.perform { engine in
+            let event = #"[{"type":"later","run":false},{"type":"abort","ids":["a"]}]"#
+            guard case .answered(let step)? = try engine.uploadStep(state: "start", event: event, record: "", deviceId: "test")
+            else { return XCTFail("Missing step") }
+            XCTAssertEqual(Array(step.state.utf8), Array(#"{"z":1.2345678901234567,"a":"start"}"#.utf8))
+            XCTAssertEqual(step.effects, [.unknown("later"), .abort(ids: ["a"])])
+            guard case .answered(let next)? = try engine.uploadStep(state: step.state, event: "[]", record: "", deviceId: "test")
+            else { return XCTFail("Missing next step") }
+            XCTAssertEqual(Array(next.state.utf8), Array(#"{"z":1.2345678901234567,"a":"{\"z\":1.2345678901234567,\"a\":\"start\"}"}"#.utf8))
+            for bad in [#"[{}]"#, #"[{"type":1}]"#, #"[{"type":"hash","run":1}]"#, #"[{"type":"save","attempt":false,"run":1}]"#] {
+                XCTAssertThrowsError(try engine.uploadStep(state: step.state, event: bad, record: "", deviceId: "test"))
+            }
+        }
+    }
+
     /// The usage and save-plan readers answer a value for a state that reads, and nil for one refused.
     /// Mutation: drop the refused catch, and the refused calls throw instead of answering nil.
     func testTheUsageAndSavePlanReadersCountNothingForARefusal_US25_AC50() async throws {

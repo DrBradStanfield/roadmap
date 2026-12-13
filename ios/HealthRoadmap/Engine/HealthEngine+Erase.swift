@@ -4,19 +4,11 @@ import Foundation
 /// for the phone's own file, cloud.ts `cloudErase` with a cloud open. The erase is
 /// health-core's; these only carry text across. DataEraser decides which to call.
 extension HealthEngine {
-    /// The phone's record erased, and the chat history tombstoned.
-    struct PhoneErase: Decodable {
-        /// The erased record, to write over the phone's file.
-        let record: String
-        /// The tombstoned chat file to write; nil when there is none, or the engine could not
-        /// read it: the erase then removes whatever file is there (US-52 AC27).
-        let chatHistory: String?
-    }
-
     /// Erases the phone's record. Throws, and nothing is erased, when the record
-    /// cannot be read: an erase lists the rows it removes.
-    func eraseOnPhone(recordJSON: String, historyJSON: String?, now: Date, deviceId: String) throws -> PhoneErase {
-        try doorErasePhoneJson(PhoneErase.self, recordText: recordJSON, historyText: historyJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
+    /// cannot be read: an erase lists the rows it removes. `chatHistory` is nil when there is
+    /// none, or the engine could not read it: the erase then removes whatever file is there (US-52 AC27).
+    func eraseOnPhone(recordJSON: String, historyJSON: String?, now: Date, deviceId: String) throws -> PhoneEraseAnswer {
+        try doorErasePhoneJson(recordText: recordJSON, historyText: historyJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
     /// What `cloudErase` answers.

@@ -21,7 +21,7 @@ final class RequiredAnswersTests: XCTestCase {
     }
 
     private func captures() throws -> [Capture] {
-        let data = try fixture("required-answers", hash: "d0d94d2b91673b6f864649d8696e519efe873565b13873d8124817fb591ff19e")
+        let data = try fixture("required-answers", hash: "209221b1acbc34e24be358b0f5f3da433a39ffb289c3a4a8dba83eef83299f89")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows
@@ -53,6 +53,15 @@ final class RequiredAnswersTests: XCTestCase {
             XCTAssertEqual(refused.value, deleted)
             XCTAssertFalse(refused.holdsReply)
         }
+    }
+
+    func testPhoneEraseFields_US25_AC76() throws {
+        XCTAssertEqual(try read(PhoneEraseAnswer.self, #"{"record":"file","chatHistory":"chat"}"#), PhoneEraseAnswer(record: "file", chatHistory: "chat"))
+        XCTAssertEqual(try read(PhoneEraseAnswer.self, #"{"record":"file"}"#).record, "file")
+        XCTAssertNil(try read(PhoneEraseAnswer.self, #"{"record":"file"}"#).chatHistory)
+        XCTAssertNil(try read(PhoneEraseAnswer.self, #"{"record":"file","chatHistory":null}"#).chatHistory)
+        XCTAssertThrowsError(try read(PhoneEraseAnswer.self, #"{"record":"file","chatHistory":false}"#))
+        XCTAssertThrowsError(try read(PhoneEraseAnswer.self, #"{"chatHistory":"file"}"#))
     }
 
     func testChatFields_US25_AC72() throws {
@@ -116,6 +125,7 @@ final class RequiredAnswersTests: XCTestCase {
         let full = try read(ScreenAnswer.self, try XCTUnwrap(captures().first { $0.name == "full" }).screenJson).myData
         XCTAssertEqual(full.profile.alcohol?.value, .drinks)
         XCTAssertNotNil(full.egfr?.value?.previous)
+        XCTAssertEqual(full.planRows?.value?.nonHdlOpens, "total_cholesterol")
         XCTAssertNotNil(full.psa.latest)
         XCTAssertEqual(full.supplements.active.count, 1)
         XCTAssertNotNil(full.supplements.stopped.first?.stoppedDay)
