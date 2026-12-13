@@ -135,7 +135,7 @@ final class ChatHistoryStore {
     /// The file's text for "Delete all my data"; nil when there is none or it is not text,
     /// which the erase then removes (`writeErased`, US-52 AC27).
     func textForErase() -> String? {
-        Self.text(file)
+        (try? Self.stored(file)) ?? nil
     }
 
     /// The file's text; nil when there is none. Throws when it is there but cannot be read.
