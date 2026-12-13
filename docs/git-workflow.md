@@ -75,7 +75,8 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
      main; the PR body pastes the `Executed N tests` line. The full suite still runs once per batch. Why: on
      2026-12-13 five Swift PRs reviewed by reading reached the compiler first in the batch, and batch 2891's suite
      failed three times, one compile error per 12-minute run (docs/gotchas.md). The per-batch-only rule made the
-     batch the first compiler;
+     batch the first compiler. This touched-test-class run is the exception this step defines to CLAUDE.md's
+     "simulator run … wait for the checkpoint", like a bridge PR's run (§ Checkpoints);
    - one review where the class needs one (§ Reviews below), and clinical citation numbering checked;
    - the owner thread's word on that sha. A conditional word counts ("merge if the prod diff is exactly X and CI
      is green").
