@@ -38,8 +38,8 @@ extension HealthEngine {
     }
 }
 
-/// A settle door's answer read from the whole envelope (HealthEngine.settled): its value and the optional
-/// fields beside it (bridge-optional.json).
+/// A settle door's answer read from the whole envelope (HealthEngine.settled): its value and the fields beside it.
+/// The generator adds the conformance for an answer declared `wire: 'whole'` (contract-reader-answers.ts).
 protocol SettledWhole: Decodable {}
 
 /// chatRecordExchangeJson's answer: the file's text, and `saved` (US-15 AC108), false when the file does not

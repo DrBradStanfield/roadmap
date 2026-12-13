@@ -131,11 +131,12 @@ function doorProblems(text: string): string[] {
   const rows = text.split('\n').filter((line) => /^ {4}[A-Z_]+\(/.test(line));
   const problems: string[] = [];
   if (rows.length !== Object.keys(schema.doors).length) problems.push(`${rows.length} rows for ${Object.keys(schema.doors).length} doors`);
-  for (const [name, door] of Object.entries(schema.doors) as [string, { kind: string; optionalDoor?: true; envelope?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType }][]) {
+  for (const [name, door] of Object.entries(schema.doors) as [string, { kind: string; optionalDoor?: true; envelope?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType; settled?: WireType }][]) {
+    const result = door.result ?? door.settled;
     const mine = rows.filter((row) => row.includes(`("${name}", `));
     if (mine.length !== 1) { problems.push(`${name}: ${mine.length} rows`); continue; }
     const want = [constant(name), name, door.kind.toUpperCase(), String(!!door.optionalDoor), String(!!door.envelope), String(!!door.bytes),
-      names(door.args), names(door.optionalArgs), door.result ? JSON.stringify(kotlin(door.result) + (door.result.nullable ? '?' : '')) : 'null'];
+      names(door.args), names(door.optionalArgs), result ? JSON.stringify(kotlin(result) + (result.nullable ? '?' : '')) : 'null'];
     const got = mine[0].match(ROW)?.slice(1);
     if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${name}: ${JSON.stringify(got)} is not ${JSON.stringify(want)}`);
   }
@@ -172,12 +173,13 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     expect(doorProblems(read(DOORS))).toEqual([]);
   });
 
-  it('reads the settled value except when saved travels beside it', () => {
+  it('US-25 AC72 names and reads the settled value, the whole envelope when saved travels beside it', () => {
     for (const [name, type] of Object.entries({
       ChatListJson: 'List<ChatConversation>', ChatMessagesJson: 'List<ChatMessage>', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
     })) {
       const source = name === 'ChatRecordExchangeJson' ? 'success' : 'success.getValue("value")';
       expect(allTypes).toContain(`fun read${name}(success: JsonObject): ${type} =\n    answers.decodeFromJsonElement(${source})`);
+      expect(read(DOORS)).toMatch(new RegExp(`\\("chat${name.slice(4)}", DoorKind\\.SETTLE, .*, ${JSON.stringify(type).replace(/[<>]/g, '\\$&')}\\),`));
     }
   });
 
@@ -185,7 +187,10 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     expect(allTypes).toContain('fun readSyncedEvent(text: String): SyncedEvent = SyncedEvent(text)');
     expect(allTypes).toContain('fun readFailedEvent(text: String): FailedEvent?');
     expect(allTypes).toContain('kind = (fields["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::SyncFailureKind)');
-    expect(allTypes).toContain('eraseEpoch = (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull');
+    // As Swift's JSONDecoder: 3.0 and 1e2 read as an int; "3", 3.5 and an overflow do not.
+    expect(allTypes).toContain('eraseEpoch = runCatching { (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }'
+      + '?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull(),');
+    expect(allTypes).not.toContain('longOrNull');
     expect(allTypes).toContain('phase = (fields["phase"] as? JsonPrimitive)?.takeIf { it.isString }?.content');
   });
 

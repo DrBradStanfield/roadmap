@@ -272,10 +272,7 @@ function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, deco
 export function engineDoorsSwift(): string {
   const schema = contractSchema();
   const lines = [HEADER(contractHash()), 'import Foundation', 'import JavaScriptCore', '', 'extension HealthEngine {'];
-  // Preserve the original methods. Typed overloads supply the decoder to those same calls.
-  for (const [name, { settled, ...door }] of Object.entries(schema.doors)) lines.push(...swiftDoor(name, door));
-  lines.push('}', '', 'extension HealthEngine {');
-  for (const [name, door] of Object.entries(schema.doors)) if (door.settled) lines.push(...swiftDoor(name, door));
+  for (const [name, door] of Object.entries(schema.doors)) lines.push(...swiftDoor(name, door));
   for (const [name, payload] of Object.entries(schema.eventPayloads)) {
     const method = `read${name[0].toUpperCase()}${name.slice(1)}Event`;
     const type = swiftType(payload);
@@ -320,10 +317,10 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
     `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
     `        try JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }'] : [];
   if (door.kind === 'settle') {
+    // A declared answer has its one reader; an undeclared one is read as the caller's type.
     if (door.settled) {
       const answer = swiftType(door.settled);
-      const labels = [...door.args, ...(door.optionalArgs ?? [])].map(a => `${a.name}: ${a.name}`);
-      return ['', signature('', '', answer, 'throws'), `        try ${method}(${[`${answer}.self`, ...labels].join(', ')})`, '    }'];
+      return ['', doc, signature('', '', answer, 'throws'), ...body, `        ${ret}try settled(${answer}.self, ${quote(name)}, ${args})`, '    }'];
     }
     return ['', doc, signature('<T: Decodable>', '_ type: T.Type', 'T', 'throws'), ...body, `        ${ret}try settled(type, ${quote(name)}, ${args})`, '    }'];
   }

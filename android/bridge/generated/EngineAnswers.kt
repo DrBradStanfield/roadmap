@@ -16,7 +16,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
@@ -341,7 +340,7 @@ value class SyncFailureKind(val value: String) {
     }
 }
 
-// The host checks ok before reading a settled answer.
+// Each reader takes a success envelope: its caller checks ok first.
 private val answers = Json { ignoreUnknownKeys = true }
 
 fun readChatDeleteJson(success: JsonObject): String =
@@ -360,7 +359,7 @@ fun readFailedEvent(text: String): FailedEvent? {
     val fields = runCatching { answers.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null
     return FailedEvent(
         kind = (fields["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::SyncFailureKind),
-        eraseEpoch = (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull,
+        eraseEpoch = runCatching { (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull(),
         phase = (fields["phase"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
     )
 }

@@ -20,8 +20,8 @@ struct SyncProblem: Equatable {
     private(set) var eraseEpoch: Int?
     private(set) var phase: String?
 
-    /// The 'failed' news's JSON: `{"kind": "...", "detail": "..."}`, with `eraseEpoch` and `phase`
-    /// when the engine sends them. Each optional field reads alone: a wrong type drops that field, never the kind.
+    /// The 'failed' news's JSON (`FailedEvent`): `kind`, with `eraseEpoch` and `phase` when the engine sends them.
+    /// Each field reads alone: a wrong type drops that field, never the kind. Nothing reads the engine's `detail`.
     init(json: String) {
         let report = HealthEngine.readFailedEvent(json)
         kind = report?.kind.flatMap { Kind(rawValue: $0.rawValue) } ?? .unreachable

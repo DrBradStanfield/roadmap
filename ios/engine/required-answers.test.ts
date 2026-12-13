@@ -120,8 +120,12 @@ it('US-25 AC72 gives each Swift chat call its decoder and reads saved beside val
   for (const [name, type] of Object.entries({
     ChatListJson: '[ChatConversation]', ChatMessagesJson: '[ChatMessage]', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
   })) {
-    expect(swift).toContain(`throws -> ${type} {\n        try door${name}(${type}.self, historyText: historyText`);
+    const door = name[0].toLowerCase() + name.slice(1);
+    expect(swift).toContain(`throws -> ${type} {\n        try settled(${type}.self, "${door}", [historyText`);
+    expect(swift).not.toContain(`func door${name}<`);
   }
+  // Its answer is not declared yet, so the caller still names the type.
+  expect(swift).toContain('func doorErasePhoneJson<T: Decodable>(_ type: T.Type');
   expect(generatedFiles()['HealthRoadmap/Engine/Generated/EngineAnswers.swift']).toContain('extension ChatRecorded: SettledWhole {}');
 });
 
