@@ -234,7 +234,7 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     const words = 'Your cloud storage could not be reached, so nothing was deleted. Try again once it answers.';
     expect(JSON.parse(erase.value!)).toEqual({
       success: false, error: words, chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null,
-      reason: 'unreachable', outcome: { record: 'failed', chat: null, cloudChat: null },
+      reason: 'unreachable', outcome: { record: 'failed', chat: null, cloudChat: null }, words,
     });
   }, 60_000);
 });

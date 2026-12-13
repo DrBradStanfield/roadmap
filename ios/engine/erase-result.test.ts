@@ -20,21 +20,23 @@ describe('US-25 AC16, US-11 AC13: cloud erase answers', () => {
     expect(JSON.parse(await engine.cloudErase(chat, NOW))).toEqual({
       success: false, error: unreachable, erased: false, view: null,
       chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null,
-      reason: 'unreachable', outcome: { record: 'failed', chat: null, cloudChat: null },
+      reason: 'unreachable', outcome: { record: 'failed', chat: null, cloudChat: null }, words: unreachable,
     });
   });
 
   // The same words can accompany a different reason. Only the typed result decides.
   for (const cloudChat of ['erased', 'unread', 'unreached'] as const) {
-    it.each(['erased', 'unopened', 'write-failed'])(`failed, website ${cloudChat}, phone %s`, (step) => {
+    it.each(['erased', 'unopened', 'write-failed'] as const)(`failed, website ${cloudChat}, phone %s`, (step) => {
       const failure = { success: false, reason: 'failed', error: unreachable, chatErased: step === 'erased' } as const;
       const result = JSON.parse(eraseResult(failure, cloudChat, step === 'unopened' ? null : chat, null));
       expect(result).toMatchObject({ ...failure, erased: false, view: null, outcome: { record: 'failed', chat: step, cloudChat } });
-      if (step !== 'write-failed') {
-        expect(eraseOutcomeWords({ ...result.outcome, reason: result.error })).toBe(step === 'erased'
-          ? `${unreachable} Your chat history was deleted.`
-          : `${unreachable} Your chat history could not be read, so it was not deleted.`);
-      }
+      // US-11 AC13 (lead S58a): the shared sentence for the phone's chat step; a file it could not write is not named.
+      expect(result.words).toBe({
+        erased: `${unreachable} Your chat history was deleted.`,
+        unopened: `${unreachable} Your chat history could not be read, so it was not deleted.`,
+        'write-failed': unreachable,
+      }[step]);
+      expect(result.words).toBe(eraseOutcomeWords({ record: 'failed', reason: unreachable, chat: step === 'write-failed' ? null : step }));
     });
   }
 
@@ -65,11 +67,12 @@ describe('US-25 AC16, US-11 AC13: cloud erase answers', () => {
         expect(legacy.view === null).toBe(record === 'not-saved');
         expect(reason).toBe(record === 'not-saved' ? 'not-saved' : record === 'pending' ? 'failed' : undefined);
         expect(outcome).toMatchObject({ record, chat: step, cloudChat });
-        if (record === 'not-saved' && step !== 'write-failed') {
-          expect(eraseOutcomeWords(outcome)).toBe(step === 'erased'
-            ? 'Your health record was not deleted: the erase could not be saved. Your chat history was deleted. Try again.'
-            : 'Your health record was not deleted: the erase could not be saved. Your chat history could not be read, so it was not deleted. Try again.');
-        }
+        // US-11 AC13 (lead S58a): only an erase that did not land carries words; a landed one keeps the phone's own.
+        expect(result.words).toBe(record !== 'not-saved' ? undefined : {
+          erased: 'Your health record was not deleted: the erase could not be saved. Your chat history was deleted. Try again.',
+          unopened: 'Your health record was not deleted: the erase could not be saved. Your chat history could not be read, so it was not deleted. Try again.',
+          'write-failed': 'Your health record was not deleted: the erase could not be saved. Try again.',
+        }[step]);
       });
     }
   }

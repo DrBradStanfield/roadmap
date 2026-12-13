@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: e4bf9a4dc0583581
+// contractHash: 55a66ed6e5ff3606
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -57,7 +57,17 @@ data class CloudEraseAnswer(
     val cloudChatErased: Boolean? = null,
     val cloudChatProblem: String? = null,
     val warning: String? = null,
-    val view: CloudRecordView? = null
+    val view: CloudRecordView? = null,
+    val reason: EraseReason? = null,
+    val outcome: CloudEraseOutcome? = null,
+    val words: String? = null
+)
+
+@Serializable
+data class CloudEraseOutcome(
+    val record: String,
+    val chat: String? = null,
+    val cloudChat: String? = null
 )
 
 @Serializable
@@ -67,6 +77,17 @@ data class CloudRecordView(
     val session: Long,
     val eraseEpoch: Long? = null
 )
+
+@Serializable
+@JvmInline
+value class EraseReason(val value: String) {
+    companion object {
+        val UNREACHABLE = EraseReason("unreachable")
+        val NOT_SAVED = EraseReason("not-saved")
+        val FAILED = EraseReason("failed")
+        val KNOWN: List<EraseReason> = listOf(UNREACHABLE, NOT_SAVED, FAILED)
+    }
+}
 
 @Serializable
 data class HealthWrite(

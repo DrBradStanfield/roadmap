@@ -406,11 +406,36 @@ final class DataEraserTests: XCTestCase {
         dropbox.online = false
 
         guard case .refused(let message) = await app.eraser.eraseAll() else { return XCTFail("nothing may be deleted") }
-        XCTAssertTrue(message.contains("could not be reached"), message)
+        XCTAssertEqual(message, EraseText.unreachable(.dropbox), "the engine's typed reason picks the words, never its sentence")
         XCTAssertEqual(dropbox.file!.text, cloudBefore)
         XCTAssertEqual(try String(contentsOf: chatFile, encoding: .utf8), chatBefore)
         XCTAssertEqual(rows(object(app.store.recordJSON)), 1)
         XCTAssertEqual(app.store.erasures, 0)
+    }
+
+    /// US-11 AC13, US-25 AC16 (leads M6, S58a): an erase that did not land says what the engine's typed
+    /// answer names. The reason, not the engine's sentence, picks the unreachable words; any other
+    /// says the shared sentence the engine sends, then the website's chat when that step deleted it.
+    func testARefusedCloudEraseSaysTheEnginesTypedOutcome_US11_AC13() throws {
+        let notSaved = "Your health record was not deleted: the erase could not be saved. Your chat history was deleted. Try again."
+        let unreachable = "Your cloud storage could not be reached, so nothing was deleted. Try again once it answers."
+        func words(_ json: String, chatErased: Bool = false) throws -> String {
+            EraseText.refused(try HealthEngine.readCloudErase(json), chatErased: chatErased, provider: .dropbox)
+        }
+        // Unreachable: the app's own words, whatever the engine's sentence says.
+        XCTAssertEqual(try words(#"{"success":false,"erased":false,"error":"Reworded.","reason":"unreachable","words":"Reworded.","outcome":{"record":"failed","chat":null,"cloudChat":null}}"#),
+                       EraseText.unreachable(.dropbox))
+        // Put back after the chat step: the shared sentence, then the website's chat.
+        XCTAssertEqual(try words(#"{"success":false,"erased":false,"chatErased":true,"cloudChatErased":true,"reason":"not-saved","words":"\#(notSaved)","outcome":{"record":"not-saved","chat":"erased","cloudChat":"erased"}}"#, chatErased: true),
+                       notSaved + " Any website chat history in Dropbox was deleted.")
+        XCTAssertEqual(try words(#"{"success":false,"erased":false,"chatErased":true,"reason":"not-saved","words":"\#(notSaved)","outcome":{"record":"not-saved","chat":"erased","cloudChat":"unreached"}}"#, chatErased: true),
+                       notSaved)
+        // Words that merely contain "could not be reached" under another reason are said as sent.
+        XCTAssertEqual(try words(#"{"success":false,"erased":false,"error":"\#(unreachable)","reason":"failed","words":"\#(unreachable)","outcome":{"record":"failed","chat":null,"cloudChat":null}}"#),
+                       unreachable)
+        // An answer with none of the typed fields: the words before them.
+        XCTAssertEqual(try words(#"{"success":false,"erased":false,"error":"Saving failed.","chatErased":true}"#, chatErased: true),
+                       "Your record was not erased. Saving failed. Your chat history was deleted.")
     }
 
     func testConnectedWithNoOpenSessionRefusesAsTheWebDoes() async throws {

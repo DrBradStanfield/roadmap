@@ -82,9 +82,11 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
   function failure(reason: EraseReason, error?: string): EraseResult {
     return { success: false, error, reason };
   }
-  if (s.cloudUnreachable) return failure('unreachable', ERASE_UNREACHABLE);
-  if (host.ownsOffFileData?.() === false) return failure('failed', ERASE_STALE_TAB);
-  if (s.saveMode === 'erasing') return failure('failed', ERASE_BUSY);
+  // One expression, so `saveMode` is not narrowed for the code below: eraseBegan moves it to 'erasing'.
+  const refused = s.cloudUnreachable ? failure('unreachable', ERASE_UNREACHABLE)
+    : host.ownsOffFileData?.() === false ? failure('failed', ERASE_STALE_TAB)
+    : s.saveMode === 'erasing' ? failure('failed', ERASE_BUSY) : null;
+  if (refused) return refused;
   // The observed set begins with this copy's opt-in, before any await; every
   // copy read and every merge taken in joins it through the final save (US-11 AC15, I1).
   const seen = { optIn: s.current.reminderOptIn };

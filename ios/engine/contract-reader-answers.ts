@@ -22,9 +22,16 @@ const page = z.object({
 const view = z.object({
   record: text, erase: text, session: z.int(), eraseEpoch: maybe(z.int()),
 }).check(z.meta({ id: 'CloudRecordView' }));
+// US-11 AC13, US-25 AC16 (leads M6, S58a): what each step did, typed, and the shared words for an
+// erase that did not land. Optional, so an older app reads the answer as before.
+const eraseReason = z.enum(['unreachable', 'not-saved', 'failed']).check(z.meta({ id: 'EraseReason', open: true }));
+const eraseOutcome = z.object({
+  record: text, chat: maybe(text), cloudChat: maybe(text),
+}).check(z.meta({ id: 'CloudEraseOutcome' }));
 const erase = z.object({
   success: flag, error: maybe(text), erased: flag, chatErased: maybe(flag), cloudChatErased: maybe(flag),
   cloudChatProblem: maybe(text), warning: maybe(text), view: maybe(view),
+  reason: maybe(eraseReason), outcome: maybe(eraseOutcome), words: maybe(text),
 }).check(z.meta({ id: 'CloudEraseAnswer' }));
 
 const write = z.object({
