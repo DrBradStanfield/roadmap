@@ -60,11 +60,16 @@ extension MyDataView {
             .disabled(store.unitSwitches > 0)
 
             // US-60: the answer the reduce-alcohol card's Dismiss asks for; "Not answered" clears it.
-            Picker("Alcohol", selection: binding(data.profile.alcohol?.value) { .alcohol($0) }) {
-                Text("Not answered").tag(MyData.Alcohol?.none)
-                ForEach(MyData.Alcohol.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+            // The words are the engine's (health-core ALCOHOL_OPTIONS, lead M22); an older engine sends none, so no row.
+            if let answers = data.alcoholAnswers?.value {
+                Picker("Alcohol", selection: binding(data.profile.alcohol?.value) { .alcohol($0) }) {
+                    Text(answers.unanswered).tag(MyData.Alcohol?.none)
+                    ForEach(answers.options, id: \.value) { option in
+                        if let answer = MyData.Alcohol(rawValue: option.value) { Text(option.label).tag(Optional(answer)) }
+                    }
+                }
+                .disabled(picking)
             }
-            .disabled(picking)
 
             LabeledContent("Units") { units(data) }
         } header: {

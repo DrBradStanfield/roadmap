@@ -27,6 +27,7 @@ import { labTestSeries } from '../../packages/health-core/src/lab-series';
 import { addByName, addSeriesValue } from './lab-adds';
 import { dayReadings, pressureReadings, trendReadings, type DayReading } from '../../packages/health-core/src/day-readings';
 import { isAlcoholAnswer, type AlcoholAnswer } from '../../packages/health-core/src/types';
+import { ALCOHOL_OPTIONS, ALCOHOL_UNANSWERED } from '../../packages/health-core/src/alcohol-question-words';
 import { readableView, unreadableNote } from '../../packages/health-core/src/readable-rows';
 import type { PlanInputs } from '../../packages/health-core/src/plan-inputs';
 import {
@@ -104,6 +105,8 @@ export interface MyData {
    *  three. What a typed "1,234" is read against (US-02 AC7); input bounds, not targets. With the
    *  words a number past each end is refused with, where `add` and `correct` refuse it (US-02 AC19). */
   inputRanges: Record<string, Record<string, { min: number; max: number; minExclusive?: boolean; above?: string; below?: string }>>;
+  /** About you's Alcohol choices and its unanswered word, the web's (health-core ALCOHOL_OPTIONS, lead M22). */
+  alcoholAnswers: { unanswered: string; options: ReadonlyArray<{ value: AlcoholAnswer; label: string }> };
 }
 
 /** Every change the tab can ask for: contract.ts's EDIT, the one source (I-2). */
@@ -280,6 +283,7 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
     inputRanges: Object.fromEntries((Object.keys(UNIT_DEFS) as MetricType[]).map((metric) => [metric, Object.fromEntries(
       [...(['si', 'conventional'] as const), ...(metric === 'lpa' ? LPA_UNITS : [])].map((unit) => [unit, { ...cellRange(metric, unit), ...typedRangeWords(metric, unit) }]),
     )])),
+    alcoholAnswers: { unanswered: ALCOHOL_UNANSWERED, options: ALCOHOL_OPTIONS },
     ...formsOf(file, now, derived),
   };
 }

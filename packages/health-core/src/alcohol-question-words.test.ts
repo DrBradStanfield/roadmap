@@ -1,7 +1,7 @@
 // US-60 AC3, AC4, AC7: one copy of the "Reduce alcohol intake" Dismiss question's words (lead M10).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { alcoholQuestionMessage, alcoholQuestionTitle, appAlcoholQuestion, stillDrinkLine } from './alcohol-question-words';
+import { alcoholChoices, alcoholQuestionMessage, alcoholQuestionTitle, appAlcoholQuestion, stillDrinkLine } from './alcohol-question-words';
 
 const KEPT = 'Your answer is kept in your record, so your plan follows it on every device.';
 const STAYS = 'This stays on your plan because the advice applies to anyone who drinks.';
@@ -31,13 +31,13 @@ describe('US-60 AC3, AC4: the alcohol question\'s words', () => {
   it('US-60 AC7: with a cloud open, the phone app gets the words the iPhone showed before, byte for byte, by answer', () => {
     // Copied from main's ios/HealthRoadmap/Plan/PlanCardView.swift before this change (2026-12-02).
     const stillDrinks = 'This stays on your plan because the advice applies to anyone who drinks. You can change your answer in About you.';
-    expect(appAlcoholQuestion(undefined, true)).toEqual({ title: 'Do you drink alcohol?', message: 'Your answer is kept in your record, so your plan follows it on every device. You can change it in Settings, under About you.', stillDrinks });
-    expect(appAlcoholQuestion('drinks', true)).toEqual({ title: 'Do you still drink alcohol?', message: 'Tell us if this has changed.', stillDrinks });
+    expect(appAlcoholQuestion(undefined, true)).toEqual({ title: 'Do you drink alcohol?', message: 'Your answer is kept in your record, so your plan follows it on every device. You can change it in Settings, under About you.', stillDrinks, choices: alcoholChoices(false), dismiss: 'Dismiss' });
+    expect(appAlcoholQuestion('drinks', true)).toEqual({ title: 'Do you still drink alcohol?', message: 'Tell us if this has changed.', stillDrinks, choices: alcoholChoices(true), dismiss: 'Dismiss' });
   });
 
   it('US-60 AC7: a record on this phone alone claims no other device; the drinker\'s words do not change', () => {
     const stillDrinks = 'This stays on your plan because the advice applies to anyone who drinks. You can change your answer in About you.';
-    expect(appAlcoholQuestion(undefined, false)).toEqual({ title: 'Do you drink alcohol?', message: 'Your answer is kept in your record. You can change it in Settings, under About you.', stillDrinks });
+    expect(appAlcoholQuestion(undefined, false)).toEqual({ title: 'Do you drink alcohol?', message: 'Your answer is kept in your record. You can change it in Settings, under About you.', stillDrinks, choices: alcoholChoices(false), dismiss: 'Dismiss' });
     expect(appAlcoholQuestion('drinks', false)).toEqual(appAlcoholQuestion('drinks', true));
   });
 
