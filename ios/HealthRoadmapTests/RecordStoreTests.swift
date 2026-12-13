@@ -125,7 +125,7 @@ final class RecordStoreTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.add(metric: "ldl", value: 2.9, day: "2026-10-20")))
         _ = await store.chart(for: "ldl")
         XCTAssertNotNil(store.shownChart(for: "ldl"), "kept")
-        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) else { return XCTFail("not erased") }
+        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         XCTAssertNil(store.shownChart(for: "ldl"), "nothing from before the erase")
 
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")))
@@ -636,7 +636,7 @@ final class RecordStoreTests: XCTestCase {
         let store = try store()
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-01")))
         store.pinScreen() // a sheet opens on the pre-erase record
-        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) else { return XCTFail("not erased") }
+        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         let erased = try String(contentsOf: file, encoding: .utf8)
         guard case .refused = await store.apply(.add(metric: "weight", value: 81, day: "2026-10-02")) else {
             return XCTFail("the old sheet's value must not land in the erased record")
@@ -660,7 +660,7 @@ final class RecordStoreTests: XCTestCase {
         drive.read("lab", UploadPageTests.lab(values: UploadPageTests.ldl))
         drive.read("letter", UploadPageTests.letter())
         drive.step(UploadAction.saveEvent(promised: try drive.page().reviewed))
-        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) else { return XCTFail("not erased") }
+        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         let erased = try String(contentsOf: file, encoding: .utf8)
         guard case .failure(let refusal) = await store.saveUpload(state: drive.state, originals: [:], read: { _ in nil }, as: opened) else {
             return XCTFail("the old upload's values must not land in the erased record")
@@ -712,7 +712,7 @@ final class RecordStoreTests: XCTestCase {
         let (_, other) = otherUnits(store)
         let weight = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" })
         await store.switchUnits(for: weight, to: other).value
-        let erased = await store.erasePhone(historyJSON: nil) { _, _ in true }
+        let erased = await store.erasePhone(historyJSON: nil) { _ in true }
         XCTAssertEqual(erased, .erased(chatErased: true))
         XCTAssertTrue(store.unitChoices.isEmpty)
     }

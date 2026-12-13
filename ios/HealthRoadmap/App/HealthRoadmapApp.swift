@@ -176,12 +176,12 @@ struct AppParts {
         #else
         let (oauth, center) = (OAuthClient(), UNUserNotificationCenter.current())
         #endif
-        sync = CloudSync(engine: engine, store: store, oauth: oauth)
         let (engine, store) = (engine, store)
         reminders = ReminderScheduler(center: center, folder: folder, erasures: { store.erasures }) { firstSeen in
             guard let json = store.readable?.json else { throw NoRecord() }
             return try await engine.reminders(recordJSON: json, now: .now, deviceId: store.deviceId, firstSeen: firstSeen)
         }
+        sync = CloudSync(engine: engine, store: store, oauth: oauth, reminders: reminders)
         let sync = self.sync
         health = AppleHealthSync(store: store, engine: engine, client: client, live: live) { await sync.syncNow() }
         health.start()

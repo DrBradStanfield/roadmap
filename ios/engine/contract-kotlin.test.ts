@@ -121,7 +121,7 @@ function typeProblems(text: string): string[] {
   return problems;
 }
 
-const ROW = /^ {4}([A-Z_]+)\("(\w+)", DoorKind\.(\w+), (true|false), (true|false), (true|false), listOf\(([^)]*)\), listOf\(([^)]*)\), (null|"[\w<>]+")\)[,;]$/;
+const ROW = /^ {4}([A-Z_]+)\("(\w+)", DoorKind\.(\w+), (true|false), (true|false), (true|false), listOf\(([^)]*)\), listOf\(([^)]*)\), (null|"[\w<>?]+")\)[,;]$/;
 const names = (fields?: WireField[]) => (fields ?? []).map((f) => JSON.stringify(f.name)).join(', ');
 
 /** Every way EngineDoors.kt differs from contractSchema()'s doors: each door once, each column its own. */
@@ -133,7 +133,7 @@ function doorProblems(text: string): string[] {
     const mine = rows.filter((row) => row.includes(`("${name}", `));
     if (mine.length !== 1) { problems.push(`${name}: ${mine.length} rows`); continue; }
     const want = [constant(name), name, door.kind.toUpperCase(), String(!!door.optionalDoor), String(!!door.envelope), String(!!door.bytes),
-      names(door.args), names(door.optionalArgs), door.result ? JSON.stringify(kotlin(door.result)) : 'null'];
+      names(door.args), names(door.optionalArgs), door.result ? JSON.stringify(kotlin(door.result) + (door.result.nullable ? '?' : '')) : 'null'];
     const got = mine[0].match(ROW)?.slice(1);
     if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${name}: ${JSON.stringify(got)} is not ${JSON.stringify(want)}`);
   }

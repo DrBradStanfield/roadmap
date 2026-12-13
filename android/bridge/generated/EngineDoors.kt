@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: d01c5cf4d7f77737
+// contractHash: e4bf9a4dc0583581
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -33,23 +33,23 @@ enum class EngineDoor(
     CHAT_RECORD_EXCHANGE_JSON("chatRecordExchangeJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "exchangeJson", "nowIso", "deviceId"), listOf(), null),
     CLOUD_CLOSE("cloudClose", DoorKind.PROMISE, false, true, false, listOf("copyDown"), listOf(), null),
     CLOUD_EDIT("cloudEdit", DoorKind.SYNC, false, true, false, listOf("editJson", "erase", "shownUnits", "nowIso", "unitsJson", "shownLpaUnit"), listOf(), "EditOutcome"),
-    CLOUD_ERASE("cloudErase", DoorKind.PROMISE, false, true, false, listOf("historyText", "nowIso", "keepChat"), listOf(), null),
+    CLOUD_ERASE("cloudErase", DoorKind.PROMISE, false, true, false, listOf("historyText", "nowIso", "keepChat"), listOf(), "CloudEraseAnswer"),
     CLOUD_FLUSH("cloudFlush", DoorKind.PROMISE, false, true, false, listOf(), listOf(), null),
     CLOUD_HIDDEN("cloudHidden", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
-    CLOUD_OPEN("cloudOpen", DoorKind.PROMISE, false, true, false, listOf("provider", "deviceId", "firstConnect", "mergePhone"), listOf(), null),
+    CLOUD_OPEN("cloudOpen", DoorKind.PROMISE, false, true, false, listOf("provider", "deviceId", "firstConnect", "mergePhone"), listOf(), "CloudRecordView"),
     CLOUD_REFRESH("cloudRefresh", DoorKind.PROMISE, false, true, false, listOf(), listOf(), null),
     CLOUD_VISIBLE("cloudVisible", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
     DOCUMENT_SAVE("documentSave", DoorKind.PROMISE, false, true, false, listOf("recordJson", "extractionJson", "choiceJson", "original", "erase", "nowIso", "deviceId"), listOf(), null),
     ERASE_PHONE_JSON("erasePhoneJson", DoorKind.SETTLE, false, true, false, listOf("recordText", "historyText", "nowIso", "deviceId"), listOf(), null),
-    HEALTH_WRITES_JSON("healthWritesJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf(), null),
+    HEALTH_WRITES_JSON("healthWritesJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf(), "List<HealthWrite>"),
     HISTORY_JSON("historyJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "metric", "nowIso", "deviceId", "unitsJson"), listOf("series"), "MetricHistory"),
     MERGE_JSON("mergeJson", DoorKind.SYNC, false, true, false, listOf("localJson", "remoteJson", "nowIso", "deviceId"), listOf(), null),
     NEW_RECORD_JSON("newRecordJson", DoorKind.SYNC, false, true, false, listOf("nowIso", "deviceId", "locale", "timeZone"), listOf(), null),
     NUMBER_JSON("numberJson", DoorKind.SYNC, false, true, false, listOf("text"), listOf(), null),
     CONVERT_JSON("convertJson", DoorKind.SYNC, false, true, false, listOf("metric", "value", "from", "to"), listOf(), "UnitConversion"),
     PLAN_JSON("planJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf(), null),
-    LIBRARY_INDEX_JSON("libraryIndexJson", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
-    LIBRARY_PAGE_JSON("libraryPageJson", DoorKind.SYNC, false, true, false, listOf("id"), listOf(), null),
+    LIBRARY_INDEX_JSON("libraryIndexJson", DoorKind.SYNC, false, true, false, listOf(), listOf(), "LibraryIndex"),
+    LIBRARY_PAGE_JSON("libraryPageJson", DoorKind.SYNC, false, true, false, listOf("id"), listOf(), "LibraryPage?"),
     ABOUT_PAGE_FOR("aboutPageFor", DoorKind.SYNC, false, true, false, listOf("metricKey"), listOf(), null),
     REMINDERS_JSON("remindersJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf("firstSeenJson"), "PhoneReminders"),
     SCREEN_JSON("screenJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf("isUS"), "ScreenAnswer"),

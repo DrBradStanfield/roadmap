@@ -332,7 +332,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         memory.eraseSeen = EraseSeen(epoch: 0, source: "phone")
         memory.setAnchor(Data("before-the-erase".utf8), for: .weight)
         let app = try app(cloud: false)
-        guard case .erased = await app.store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) else {
+        guard case .erased = await app.store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else {
             return XCTFail("the record was not erased")
         }
         XCTAssertEqual(epoch(object(app.store.recordJSON)), 1)

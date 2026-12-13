@@ -32,16 +32,8 @@ extension HealthSample {
 }
 
 /// One value the engine says to write to Apple Health (`DeviceWrite` in device-export.ts).
-struct HealthWrite: Codable, Equatable, Sendable {
-    /// The root id of the row's correction chain: the same for every correction of one value.
-    let syncId: String
-    /// Rises with each correction (the active row's write time, in ms), so Health replaces our sample.
-    let version: Int64
-    /// YYYY-MM-DD
-    let day: String
-    /// SI values by metric: one metric, or both halves of a blood pressure.
-    let values: [String: Double]
-
+/// Corrections share a syncId. The write time in milliseconds is the version.
+extension HealthWrite {
     var kind: HealthKind? {
         if values["systolic_bp"] != nil, values["diastolic_bp"] != nil { return .bloodPressure }
         if values["weight"] != nil { return .weight }

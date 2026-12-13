@@ -1,18 +1,39 @@
 /// The reminders switch, as one named mode (US-25 AC12b, iPhone survey S7), changed only by
-/// `transition`. Off, asking iOS (under the attempt that asked), or on under the record's
-/// erase epoch. iOS's permission is not a mode: iOS owns it and the user changes it in
-/// Settings with no word to us, so it stays a value read from iOS.
+/// `transition`. iOS owns permission. Read it again after a change in Settings.
 ///
-/// Only `on` is kept across a launch (`ReminderScheduler` saves its epoch); a launch mid-ask
+/// Consent and a cloud pause survive a launch. A launch mid-ask
 /// starts off. While asking, a second tap asks nothing more, and an answer that lands after
 /// the user turned reminders off, or for an attempt not current, is dropped.
 enum ReminderMode: Equatable {
     case off
     case asking(attempt: Int)
     case on(epoch: Int)
+    /// A newer cloud schema whose erase count is not known pauses delivery; a higher count ends consent.
+    case paused(epoch: Int?)
+
+    nonisolated var consent: Int? {
+        switch self {
+        case .on(let epoch): epoch
+        case .paused(let epoch): epoch
+        case .off, .asking: nil
+        }
+    }
 
     nonisolated static func transition(_ mode: ReminderMode, _ event: ReminderEvent) -> (ReminderMode, ReminderEffect?) {
         switch (mode, event) {
+        // A newer schema with no erase count to read: delivery pauses, consent kept.
+        case (_, .incompatible(.none)): (.paused(epoch: mode.consent), nil)
+        // A known count: a higher one is an erase and ends the opt-in; an equal or lower one rules
+        // an erase out, so reminders stay on (from the phone's copy) or a pause lifts.
+        case (.on(let saved), .incompatible(.some(let epoch))) where epoch > saved,
+             (.paused(.some(let saved)), .incompatible(.some(let epoch))) where epoch > saved: (.paused(epoch: nil), nil)
+        case (.paused(.some(let saved)), .incompatible(.some(_))): (.on(epoch: saved), nil)
+        case (_, .incompatible(.some(_))): (mode, nil)
+        case (.paused(let epoch), .compatible): (epoch.map { .on(epoch: $0) } ?? .off, nil)
+        case (_, .compatible): (mode, nil)
+        case (.paused, .tappedOff): (.paused(epoch: nil), .refresh)
+        case (.paused(let saved?), .read(let epoch?)) where epoch > saved: (.paused(epoch: nil), nil)
+        case (.paused, .tappedOn), (.paused, .asked), (.paused, .read): (mode, nil)
         // An erase here or taken in, even one held with no record to read: the opt-in ends (US-11).
         case (_, .erased): (.off, nil)
         // An erase before this tap is one the person opts in after: the next refresh must not end it.
@@ -42,6 +63,8 @@ enum ReminderMode: Equatable {
 }
 
 enum ReminderEvent: Equatable {
+    case incompatible(epoch: Int?)
+    case compatible
     /// The switch turned on, or "Allow notifications"; the attempt is the scheduler's token.
     case tappedOn(attempt: Int)
     case tappedOff

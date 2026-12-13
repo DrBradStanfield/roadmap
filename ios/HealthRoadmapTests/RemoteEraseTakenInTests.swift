@@ -474,7 +474,7 @@ final class RemoteEraseTakenInTests: XCTestCase {
     func testAnEraseWithNoRecordIsStillCountedAndPredatesAfterAPhoneErase_AC16g() async throws {
         let engine = try engine()
         let store = try store(engine)
-        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true }) else { return XCTFail("not erased") }
+        guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         XCTAssertEqual(store.erasures, 1)
 
         await store.showErased(nil).value

@@ -373,6 +373,7 @@ A signature means "the key holder approved this bundle", nothing more.
   nothing (`Rules.none`). No floor bump: builds 12 and 13 keep their own copy.
   Since 2026-12-03 (US-52 AC19) it also answers `fileTypes` (health-core `PHONE_FILE_TYPES`), which a folder's walk keeps, held to the kinds the reader reads; the reader takes `pdfPages`, `textPageChars`, `photoPx` and `filesPerPick` from `limits`, each kept within 1 and `LabFileReader.Limits.today`, the values an engine before them reads as.
   Since 2026-12-11 (US-52 AC24) `limits` also carries `textPageThreshold` (health-core `UPLOAD_LIMITS`, the web's too): a PDF page with more characters is read as text; an engine before it reads as 50.
+  Since 2026-12-13 (US-52 AC26), for scanned PDF pages, `pdfRenderScale` and `pdfMaxRenderSide` bound the PDFKit thumbnail request. `pdfJpegQuality` sets its JPEG quality. Missing fields use 1.5, 2,000 and 0.8 respectively.
   Fourth (2026-11-15, import review series PRs 5-6, US-13 AC13): `labReviewGroupsJson(recordJson,
   extractionJson, refsJson, reportDay, nowIso, deviceId)`, one report's groups (sure, unsure, saved,
   not saved), every word the review shows and the refs Save sends, from health-core `import-review.ts`
@@ -819,15 +820,26 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
     same file, and there is no device mirror). A cloud open: `RecordSession.deleteAllData`
     (`cloudErase`), so the cloud file keeps the erase and the web's guard applies. A cloud
     connected but not open: refused, as the web refuses in its on-device fallback.
-  - **An unreadable phone record refuses the erase.** The web's guest erase replaces a record
+  - **An unreadable phone record refuses the erase, unless the person confirms removing it
+    (2026-12-13, US-25 AC68, lead H122, owner-approved).** The web's guest erase replaces a record
     it cannot read with the erased record, at the revision it found unreadable (US-11 AC9); the
-    app has no working copy then, and never writes over a record it cannot read (US-25 AC4).
-    The user sees why.
+    app has no working copy then, so an ordinary erase never writes over it (US-25 AC4). A
+    phone-only file the engine calls `invalid-record` (or bytes that are not text) gets its own
+    question instead: `DataEraser.Phase.confirmingLocal` holds the file's SHA-256 digest, and the
+    confirmed step (`HealthEngine.readForErase`, in the store's line) checks the bytes, the
+    classification and that no cloud is linked again before a fresh record replaces the file. Why
+    a fresh record (epoch 0) and not the engine's erased one: an erase with no readable record has
+    no rows to list, and a raised epoch with an empty list would carry a claim into a cloud merge
+    that no one designed; the question says cloud copies may return instead. A newer app's record
+    keeps its refusal: `ios/engine/erase.ts` reads the raw `schemaVersion` before calling a row
+    failure uninterpretable. A storage failure, an engine fault or a cloud connection refuses.
   - **After a cloud erase the phone copy is the erased record**, not absent: the session wipes
     the pre-erase copy and the pending marker, then the erased record goes in its place, so an
     offline launch opens on it, as every other cloud change reaches the phone copy.
   - **Chat history** (a phone-only file) is tombstoned by the engine's `ChatSession.eraseAll`
-    and written only when that step ran. With a cloud open, the `chat-history.json` the
+    and written only when that step ran. A file the erase cannot read (not text, or not a chat
+    file) is removed, in either erase, so History works again (2026-12-13, US-52 AC27); before, it
+    was left and the words said so. Only an erase removes it. With a cloud open, the `chat-history.json` the
     website saved there is tombstoned first, by `ChatSession` on the cloud host, as the web's
     erase does (2026-10-22). The cloud chat erase also writes an erase mark (US-11 AC2h); the
     phone's own chat file gets none. It is best effort and reported on its own (`cloudChatErased`):
@@ -1362,12 +1374,12 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   is per device anyway. If Brad wants one switch for both, it needs its own field in the
   schema (a merge and schema call, so the orchestrator's).
 - **The switch is one mode (2026-11-13, US-25 AC12b, iPhone survey S7).** `ReminderMode` is
-  off, `asking(attempt:)` or `on(epoch:)`, changed only by the pure `ReminderMode.transition`
-  (3 modes by 5 events, no default arm, `ReminderModeTests`), which also names the effect:
+  off, `asking(attempt:)`, `on(epoch:)` or `paused(epoch:)`, changed only by the pure `ReminderMode.transition`
+  (`ReminderModeTests`), which also names the effect:
   ask iOS, or refresh. `erased` (S52) ends the opt-in from any mode: the scheduler sends it when
   the store's erase count moved since it last looked (at a refresh or a tap made while off), so an erase held
   with no record to read still ends reminders. A kill before that refresh resets the count; the
-  next good read's moved epoch ends them then. Since lead S63 an erase taken in from another device moves the count too: `land` counts one it lands on evidence (`Mark.erased(by:)`), drawn or held undrawn. A relaunch's or connect's first record (`handOver`, from the phone's copy) at another eraseEpoch than the one drawn is held undrawn too, and `draw(_ view:)` tells `land` to count it, since a held record carries no drawn epoch for `Mark.erased(by:)` to see (lead H200; the engine's view carries `eraseEpoch`, nil from an older engine: no hold). One this phone cannot read at all does not count (H200 shapes b and c). Each tap mints an attempt (a counter, a token, not a mode). A tap while
+  next good read's moved epoch ends them then. Since lead S63 an erase taken in from another device moves the count too: `land` counts one it lands on evidence (`Mark.erased(by:)`), drawn or held undrawn. A relaunch's or connect's first record (`handOver`, from the phone's copy) at another eraseEpoch than the one drawn is held undrawn too, and `draw(_ view:)` tells `land` to count it, since a held record carries no drawn epoch for `Mark.erased(by:)` to see (lead H200; the engine's view carries `eraseEpoch`, nil from an older engine: no hold). A schema refusal affects reminders alone (H200). Each tap mints an attempt (a counter, a token, not a mode). A tap while
   asking is swallowed, and an answer that lands off, or for another attempt, is dropped:
   before, a double tap asked iOS twice, and the second grant could turn reminders back on
   after the user turned them off. The ask reads the erase epoch as it begins and again after a grant; if
@@ -1397,10 +1409,16 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   a refresh that read the record before an erase can land `read(old)` after a grant set
   `on(new)` and end the opt-in; ignoring older reads is unsafe, since a record switch can lower
   the epoch. iOS's permission stays a value read from iOS, never a case:
-  the user changes it in Settings with no event to us. Only `on` is written to the opt-in
-  file, same format as before. The switch still reads off until the grant lands. Known gap,
+  the user changes it in Settings with no event to us. The opt-in file holds the consent epoch while on or paused. The switch still reads off until the grant lands. Known gap,
   left for words: when permission is already decided the ask shows no alert, and the switch
   stays off and tappable for that moment.
+- **Newer schema (US-25 AC12b, AC16j, H200).** The engine sends a bounded erase epoch
+  with `too-new` news when available. The phone checks the same header on a local
+  schema refusal. A higher epoch ends consent; an equal or lower one keeps reminders on
+  (or lifts a pause). Only a newer record with no epoch to read pauses delivery: an empty
+  `reminders-paused` file (`SyncFiles.remindersPaused`) keeps the pause across launches until a
+  compatible read or disconnect, and only while `SyncFiles.linkedProvider` names a cloud; a
+  leftover goes at launch. A skipped poll or a network error supplies no evidence.
 - **No per-category switches.** The web has none since its v1 settings went; the schedule
   still honours any `reminderPreferences` already in the record.
 - **Erase (US-11).** When the record's erase epoch moves (an erase here or one synced in),
@@ -1906,7 +1924,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   `engine/bridge-contract.json` is the native bridge's contract; its hash is the bridge id.
   `engine/bridge-optional.json` holds the both-way additions that keep it (D3, D14).
   The bridge id moves when a door or an answer's wire shape changes, not when an existing answer gains a
-  declaration (US-25 AC64): the screen, history, chat edits and reminders answers are declared for the
+  declaration (US-25 AC64). Required answers outside the hash are declared for the
   generated readers (`unhashedResult`) and frozen, append-only, in `engine/__fixtures__/required-answer-shapes.json`.
   Both are generated from `engine/contract.ts`, the one source (I-2, 2026-11-13):
   edit it, then `npx tsx ios/scripts/gen-contract.ts`; `engine/contract.test.ts` fails
@@ -1953,8 +1971,9 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   "You can use two simulators"): "HR Shared iPhone 2" has its own lock, holder, udid and idle files beside
   slot 1's unchanged ones; a run takes slot 1, else slot 2, through one queue, a lease call stays on its
   slot, and the scripts give each slot its own DerivedData (`{slot}`, `SIM_SLOT`) so two runs in one
-  checkout never share one. Never more than two simulators booted in total (two shared, or one shared and
-  the demo device): `fresh-sim.sh` refuses (75) while both shared devices are booted.
+  checkout never share one. The limit is two shared simulators, plus the demo device when a demo is run
+  with its documented hatch (Brad 2026-12-13: "a third is fine"); sim-run still refuses or stops a run
+  while the demo device is booted.
 - `scripts/sim-guard.sh`: sim-run's one-booted-simulator guard, sourced by it (US-71 AC7, 2026-11-12): the
   refusal (75) while a device other than the shared ones is booted and the watchdog that stops a run (76) when one boots. Every
   `simctl list` call is bounded, and its whole process group is killed when it ends, however it ends; the
@@ -2419,8 +2438,8 @@ app" (Brad 2026-11-23). Pinned by
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
   its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. The step still separates opaque state from effects.
-  US-25 AC64 types the screen, history, chat edits and reminders answers. Their wire is unchanged, so the bridge id
-  stays; the declarations sit outside the hashed file. The record format stays the same.
+  US-25 AC64 types the screen, history, chat edits and reminders. The generators also read `contract-reader-answers.ts`
+  for the library index and page, Health writes, cloud open and cloud erase. Swift stamps cloud replies before decoding.
 
 ## Phases
 

@@ -67,6 +67,17 @@ private struct EraseView: View {
         } message: {
             Text(EraseText.finalMessage)
         }
+        // A phone-only record the app cannot interpret goes only after its own question (US-25 AC68).
+        // Delete everything moves the phase at once. Any other close is a Cancel (`seen`), sent once the
+        // tap's own action has run, so a dismissal reported before the button's action never drops it.
+        .alert(EraseText.finalTitle, isPresented: Binding(get: { eraser.localRemoval != nil }, set: { shown in
+            if !shown { Task { @MainActor in if eraser.localRemoval != nil { eraser.seen() } } }
+        })) {
+            Button(EraseText.deleteButton, role: .destructive) { eraser.removeLocal() }
+            Button("Cancel", role: .cancel) { eraser.seen() }
+        } message: {
+            Text(EraseText.confirmLocal)
+        }
         // The eraser's words, so an erase finished while this page was gone shows here next time.
         .alert(EraseText.title, isPresented: Binding(get: { eraser.outcome != nil }, set: { if !$0 { finish() } })) {
             Button("OK", role: .cancel) {}

@@ -17,6 +17,9 @@ struct SyncFiles {
     let history: URL
     /// Present while the phone holds changes the cloud lacks (US-09 AC4).
     let pending: URL
+    /// Present while reminders wait for a cloud record this app can read (US-25 AC12b, H200).
+    /// A leftover goes with the other sync files when no cloud is connected.
+    let remindersPaused: URL
 
     init(folder: URL) {
         provider = folder.appending(path: "sync-provider")
@@ -24,7 +27,11 @@ struct SyncFiles {
         email = folder.appending(path: "sync-account-email")
         history = folder.appending(path: "sync-history")
         pending = folder.appending(path: "sync-pending")
+        remindersPaused = folder.appending(path: "reminders-paused")
     }
+
+    /// The connected cloud: nil when the provider file is absent, empty or not a cloud's id.
+    var linkedProvider: CloudProvider? { read(provider).flatMap(CloudProvider.init(rawValue:)) }
 
     func read(_ file: URL) -> String? {
         try? String(contentsOf: file, encoding: .utf8)

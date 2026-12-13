@@ -26,8 +26,8 @@ bounded() {
     alarm $t; waitpid($p, 0); my $rc = $? >> 8; kill "KILL", -$p; exit $rc' "$LIST_SECONDS" "$@"
 }
 
-# A shared slot's recorded UDID (slot 1: udid, slot 2: udid2), empty if none. fresh-sim.sh reads it too.
-shared_udid() { cat "$HOME_DIR/udid${1#1}" 2>/dev/null || true; }
+# A shared slot's recorded UDID (slot 1: udid, slot 2: udid2), empty if none.
+shared_udid() { cat "$HOME_DIR/udid${1#1}" 2>/dev/null; }
 
 # The first booted device other than the two shared ones (each slot's recorded UDID, else any with its
 # name: HR Shared iPhone, HR Shared iPhone 2), in the default set then the testing set, as "<name> (<udid>)|<shutdown command>". $1=1 spares the demo

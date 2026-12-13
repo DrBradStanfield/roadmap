@@ -137,6 +137,44 @@ enum OnboardingSteps {
         return .profile(sex: sex, birthYear: birth, birthMonth: birth == nil ? nil : given.birthMonth)
     }
 
+    /// `typed`: a typed weight, in the record's units, which "Replace it" would write.
+    enum Change: Equatable { case stay, unchanged, edit(RecordEdit, typed: Double? = nil) }
+
+    /// Read the answer, units and day at the point of use, including after conversion (US-54 AC5).
+    /// Only an untouched stale weight needs the Apple Health edit.
+    @MainActor
+    static func change(
+        for step: OnboardingStep, answers: @autoclosure () -> OnboardingView.Answers, profile: MyData.Profile?,
+        recordWeight: Double?, recordUnits: @autoclosure () -> String, staleWeight: Bool,
+        confirmedWeight: @autoclosure () -> RecordEdit?, today: @autoclosure () -> String,
+        convert: @Sendable (Double, String, String, String) async -> UnitConversion?
+    ) async -> Change {
+        let answer = answers()
+        switch step {
+        case .health, .review:
+            return .stay
+        case .sex:
+            guard let sex = answer.sex else { return .stay }
+            return profile?.sex == sex ? .unchanged : .edit(.profile(sex: sex))
+        case .birth:
+            return profile?.birthYear == answer.birthYear && profile?.birthMonth == answer.birthMonth
+                ? .unchanged : .edit(.profile(birthYear: answer.birthYear, birthMonth: answer.birthMonth))
+        case .height:
+            // An untouched height saves nothing in either unit (AC6).
+            guard answer.height.edited else { return .unchanged }
+            return await answer.height.edit(recordUnits: recordUnits(), convert: convert).map { Change.edit($0) } ?? .stay
+        case .weight:
+            guard answer.weight.edited else {
+                guard staleWeight else { return .unchanged }
+                return confirmedWeight().map { Change.edit($0) } ?? .stay
+            }
+            if await answer.weight.repeats(recordWeight, recordUnits: recordUnits(), convert: convert) { return .unchanged }
+            // A replacement writes this same number (AC5).
+            let typed = await answers().weight.saved(recordUnits: recordUnits(), convert: convert)
+            return typed.map { Change.edit(.add(metric: "weight", value: $0, day: today()), typed: $0) } ?? .stay
+        }
+    }
+
     /// Health's year-old weight, confirmed in onboarding, as today's Apple Health reading
     /// (AC3b, orchestrator 2026-10-26): an `apple_health` row, so it is never written back.
     static func confirmedWeight(kilograms: Double, now: Date, timeZone: TimeZone = .current) -> RecordEdit {

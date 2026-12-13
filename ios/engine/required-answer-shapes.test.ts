@@ -1,4 +1,4 @@
-// US-25 AC64. The screen, history, chat edits and reminders answers are declared for the generated
+// US-25 AC64. These required answers are declared for the generated
 // readers but kept out of bridge-contract.json, since their wire did not change and the bridge id
 // stays. Each declared shape is frozen here instead, append-only: a field may be added as optional,
 // an open list may gain a value or case; a declared field is never removed, renamed, retyped or made
@@ -6,12 +6,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DOORS as CONTRACT_DOORS, type Door } from './contract';
-import { groupedJson, type Named, type WireField, type WireType } from './contract-json';
+import { doors as contractDoors, groupedJson, type Named, type WireField, type WireType } from './contract-json';
 import { contractSchema } from './contract-swift';
 
 /** The doors whose answer is declared outside the hash: those with `unhashedResult`. */
-const DOORS = (Object.entries(CONTRACT_DOORS) as [string, Door][]).filter(([, door]) => door.unhashedResult).map(([name]) => name);
+const DOORS = contractDoors.filter(([, door]) => door.unhashedResult).map(([name]) => name);
 const path = join(__dirname, '__fixtures__/required-answer-shapes.json');
 
 /** The frozen file: each unhashed door's answer type, and every named type those answers reach. */
@@ -96,11 +95,14 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
 
   it('every door with a typed answer is hashed or frozen here', () => {
     const hashed = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8'));
-    for (const [name, door] of Object.entries(CONTRACT_DOORS) as [string, Door][]) {
+    for (const [name, door] of contractDoors) {
       if (!door.result || door.optionalDoor) continue;
       expect(!!hashed.doors[name]?.wire.result !== name in frozen.doors, name).toBe(true);
     }
-    expect([...DOORS].sort()).toEqual(['chatEditsJson', 'historyJson', 'remindersJson', 'screenJson']);
+    expect([...DOORS].sort()).toEqual([
+      'chatEditsJson', 'cloudErase', 'cloudOpen', 'healthWritesJson', 'historyJson',
+      'libraryIndexJson', 'libraryPageJson', 'remindersJson', 'screenJson',
+    ]);
   });
 
   it('the write switch refuses a removal, a changed answer type or two doors swapping answers, and writes an append', () => {
@@ -115,9 +117,13 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
     expect(freeze(was, added)).toEqual({ breaks: [], text: groupedJson(added) });
   });
 
-  it('none of the four doors puts its answer in the hashed file', () => {
+  it('none of the frozen doors puts its answer in the hashed file', () => {
     const hashed = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8'));
-    for (const name of ['ScreenAnswer', 'MetricHistory', 'ChatEditsPreview', 'PhoneReminders']) expect(hashed.types[name], name).toBeUndefined();
+    for (const result of Object.values(now.doors)) {
+      const name = result.ref ?? result.items?.ref;
+      expect(name).toBeDefined();
+      expect(hashed.types[name!], name).toBeUndefined();
+    }
     for (const door of DOORS) expect(hashed.doors[door].wire.result, door).toBeUndefined();
   });
 

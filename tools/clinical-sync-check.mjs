@@ -1,7 +1,7 @@
 // US-07 AC1. Reviewers judge the reason and the clinical meaning.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
 const page = 'roadmap_text.html';
@@ -54,7 +54,9 @@ export function checkClinicalSync(changedFiles, trailers, html) {
   return errors;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// Both sides resolved, so a start through a symlinked folder still runs (as tools/get-plan.ts does).
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
+if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   const base = process.argv[2];
   if (process.argv.length !== 3 || !/^[0-9a-f]{40}$/.test(base)) {
     console.error('Usage: npm run check:clinical-sync -- <base commit SHA>');

@@ -13,6 +13,7 @@ export const UPLOAD_VERDICTS = z.object({
   limits: z.object({
     fileBytes: z.int(), zipMembers: z.int(), folderBytes: z.int(),
     pdfPages: limit, textPageChars: limit, photoPx: limit, filesPerPick: limit, textPageThreshold: limit,
+    pdfRenderScale: maybe(z.number()), pdfMaxRenderSide: limit, pdfJpegQuality: maybe(z.number()),
   }).check(z.meta({ id: 'UploadLimits' })),
   files: z.array(verdict), zipMembers: z.array(verdict),
   fileTypes: maybe(z.record(z.string(), z.string())),
