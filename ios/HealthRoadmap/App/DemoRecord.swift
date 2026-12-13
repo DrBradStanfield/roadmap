@@ -87,6 +87,55 @@ enum DemoRecord {
     static let tokens = TokenStore(service: "com.drstanfield.healthroadmap.oauth.demo")
 }
 
+/// The demo's Apple Health (US-72 AC20): absent, unless a launch asks for Health Records. With
+/// `--demo-health-records` it offers them and holds three fictional lab results; with
+/// `--demo-health-records-empty` it offers them and holds none. Neither touches the phone's Health.
+extension DemoRecord {
+    static let healthRecordsArgument = "--demo-health-records"
+    static let emptyHealthRecordsArgument = "--demo-health-records-empty"
+
+    @MainActor static func health(arguments: [String] = ProcessInfo.processInfo.arguments) -> HealthStoreClient {
+        if arguments.contains(healthRecordsArgument) { return DemoHealthRecords(records: DemoHealthRecords.labResults) }
+        if arguments.contains(emptyHealthRecordsArgument) { return DemoHealthRecords(records: []) }
+        return NoHealth()
+    }
+}
+
+/// Health Records with no HealthKit behind it: no vitals, nothing written, the same lab results
+/// handed over on every read, as a provider's account keeps them (the record's dedup keeps one copy).
+@MainActor
+final class DemoHealthRecords: HealthStoreClient {
+    let records: [HealthRecord]
+    init(records: [HealthRecord]) { self.records = records }
+
+    /// An LDL, an HbA1c and a creatinine, fictional values, in the shape of AppleHealthRecordsTests' `hba1c` fixture.
+    static let labResults: [HealthRecord] = [
+        ("demo-ldl", "13457-7", "2.6", "mmol/L"), ("demo-hba1c", "4548-4", "5.4", "%"), ("demo-creatinine", "2160-0", "80", "umol/L"),
+    ].map { id, loinc, value, unit in
+        let json = """
+        {"resourceType":"Observation","id":"\(id)","meta":{"versionId":"1"},"status":"final",\
+        "code":{"coding":[{"system":"http://loinc.org","code":"\(loinc)"}]},\
+        "effectiveDateTime":"2026-12-01T09:00:00Z",\
+        "valueQuantity":{"value":\(value),"unit":"\(unit)"}}
+        """
+        return HealthRecord(sourceId: "com.apple.health.clinical.demo|Demo Clinic", resourceType: "Observation", fhirVersion: "4.0.1", json: json)
+    }
+
+    let isAvailable = true
+    let supportsHealthRecords = true
+    func requestAuthorization() async throws -> Bool { false }
+    func requestLabResults() async throws -> Bool { false }
+    func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch { HealthBatch(samples: [], anchor: nil) }
+    func labResults(after anchor: Data?) async throws -> HealthRecordBatch { HealthRecordBatch(records: records, anchor: Data("demo".utf8)) }
+    func canWrite(_ kind: HealthKind) -> Bool { false }
+    func save(_ write: HealthWrite) async throws {}
+    func observe(_ kinds: [HealthKind], onChange: @escaping @MainActor () async -> Void) {}
+    func stopObserving() {}
+    func deleteOwnSamples() async throws -> Set<HealthKind> { [] }
+    func deleteSamples(syncIds: [String]) async throws -> HealthDeletion { HealthDeletion(deleted: [], asked: []) }
+    func characteristics() -> HealthCharacteristics { .none }
+}
+
 /// Apple Health, absent: AppleHealthSync shows it unavailable and never observes, reads or writes.
 @MainActor
 final class NoHealth: HealthStoreClient {

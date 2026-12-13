@@ -71,8 +71,10 @@ struct HealthRecordBatch: Sendable {
 /// shape generated (Engine/Generated/EngineContract.swift). Counts only: they never leave the
 /// phone, not even to Clarity (D9).
 extension HealthRecordCounts {
+    /// The rows that landed: new results and amended ones (AC6). The Apple Health page says how many.
+    var rows: Int { added + corrected }
     /// At least one row landed: "Health Records imported" (AC13).
-    var landed: Bool { added + corrected > 0 }
+    var landed: Bool { rows > 0 }
     /// At least one result was skipped for a bad date (AC18); an engine before it sends no count.
     var skippedUndated: Bool { (undated ?? 0) > 0 }
 }

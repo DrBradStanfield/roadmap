@@ -119,13 +119,26 @@ final class TextSizeLayoutTests: XCTestCase {
     /// on an SE and a 17e, from the default size to accessibility XL; the page scrolls instead.
     func testTheAppleHealthPageNeverCutsItsWords_US54_AC8b() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
-        let page = NavigationStack { OnboardingView.healthPage(connecting: false, allow: {}) }
+        let page = NavigationStack { OnboardingView.healthPage(connecting: false, labResults: true, allow: {}) }
         let cases = screens.flatMap { screen in sizes.map { (screen, $0) } }
         let drawn = try drawnTexts(cases.map { (page, $0.1, $0.0.size) })
         for ((screen, category), texts) in zip(cases, drawn) {
             // A guard that the page drew: five texts at the largest sizes since "Not now" went (2026-11-09).
             XCTAssertGreaterThanOrEqual(texts.drawn, 5, "\(screen.name) \(category.rawValue): the page drew its words")
             XCTAssertEqual(texts.cut, 0, "\(screen.name) \(category.rawValue): no words end in …")
+        }
+    }
+
+    /// US-72 AC20: Add medical records' Apple Health page cuts no words short in any of its states,
+    /// on an SE at the largest size; the list scrolls instead.
+    func testTheHealthRecordsPageNeverCutsItsWords_US72_AC20() throws {
+        guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
+        let states: [HealthRecordsImport] = [.idle, .asking, .importing, .imported(3), .nothingFound, .failed(HealthRecordsText.failed)]
+        let se = screens[0]
+        let drawn = try drawnTexts(states.map { state in (NavigationStack { HealthRecordsList(state: state) {} }, largest, se.size) })
+        for (state, texts) in zip(states, drawn) {
+            XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(state): the page drew its words")
+            XCTAssertEqual(texts.cut, 0, "\(state): no words end in …")
         }
     }
 
@@ -141,7 +154,7 @@ final class TextSizeLayoutTests: XCTestCase {
                 let window = UIWindow(windowScene: scene)
                 window.frame = CGRect(origin: .zero, size: room)
                 window.traitOverrides.preferredContentSizeCategory = category
-                let host = UIHostingController(rootView: NavigationStack { OnboardingView.healthPage(connecting: false, allow: {}) })
+                let host = UIHostingController(rootView: NavigationStack { OnboardingView.healthPage(connecting: false, labResults: true, allow: {}) })
                 host.safeAreaRegions = []
                 window.rootViewController = host
                 window.makeKeyAndVisible()
@@ -166,7 +179,7 @@ final class TextSizeLayoutTests: XCTestCase {
             for category in sizes + [.accessibilityLarge, .accessibilityExtraExtraLarge] {
                 let columns = CGFloat(HealthFillScene.columns(at: DynamicTypeSize(category) ?? .large))
                 let tile = (screen.size.width - 48 - HealthFillScene.spacing * (columns - 1)) / columns // the page's margins
-                for item in HealthFillScene.items {
+                for item in HealthFillScene.items(labResults: true) {
                     let name = try measure(Text(item.name).font(.caption.weight(.medium)).fixedSize(), at: category).width
                     XCTAssertLessThanOrEqual(name * 0.8, tile, "\(screen.name) \(category.rawValue): \(item.name) fits \(Int(columns)) columns")
                 }

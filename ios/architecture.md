@@ -1148,6 +1148,21 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   Brad's rule:** an erase admits the lower-epoch side's rows written after it, so the merge
   can return results drawn before an erase (AC10); the fix is merge-class work, Brad's call.
   US-72 AC5, AC8, AC9 and AC10 claim their own rules only on a phone that already holds the record.
+- **Named in the app (US-72 AC20, 2026-12-14).** Where `supportsHealthRecords` is true,
+  Add medical records offers "Apple Health" as its first source, in the shared `SourceRow`,
+  and pushes `HealthRecordsPage` inside the same sheet; Settings' "Health Records" row opens
+  the sheet at that page (`LabUploadSheet(appleHealth: true)`), and onboarding names lab
+  results; each shows on `supportsHealthRecords` alone, never on a connected or asked state.
+  `AppleHealthSync.importHealthRecords`: connected, `askForLabResults` then `refresh`; not
+  connected, `importLabResultsAlone`, the lab results request alone and then the existing lab
+  results step read from the start with no anchor kept, so Apple Health stays not connected
+  and an erase leaves no anchor behind (dedup, AC5, makes a re-read safe). Its count is the rise
+  in `labResultsLanded`, a launch tally of `added + corrected` that every Health Records
+  batch adds to; a background pass that lands meanwhile counts too, which matches what Blood
+  tests shows. The page's state is `HealthRecordsImport`, one union with a pure transition.
+  The upload sheet's picture is unchanged: a third card beside the papers would crowd it on
+  a 320-point phone, and its scan does not describe a Health Records read. DEBUG demo:
+  `DemoHealthRecords` (`--demo-health-records`, `--demo-health-records-empty`).
 - **Gotcha:** an onboarding UI test that waits for the vitals sheet
   (`UIA.Health.AuthSheet.AllCategoryButton`) meets the Health Records sheet first on a
   simulator where `supportsHealthRecords()` is true (a US region, or an account added).

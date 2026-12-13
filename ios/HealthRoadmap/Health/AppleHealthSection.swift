@@ -7,6 +7,8 @@ struct AppleHealthSection: View {
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
     /// US-56: the live cards' disclosure lives here now (My health, round 4), said once.
     @Environment(LiveHealth.self) private var live: LiveHealth?
+    /// Settings' Health Records row: Add medical records at Apple Health's page (US-72 AC20).
+    let openHealthRecords: () -> Void
 
     var body: some View {
         if let health, health.status != .unavailable {
@@ -28,6 +30,16 @@ struct AppleHealthSection: View {
                     } label: {
                         Label("Connect Apple Health", systemImage: "heart.text.square")
                     }
+                }
+                if health.offersHealthRecords {
+                    Button(action: openHealthRecords) {
+                        LabeledContent {
+                            Text(HealthRecordsText.settingsStatus)
+                        } label: {
+                            Label(HealthRecordsText.settingsRow, systemImage: "list.clipboard")
+                        }
+                    }
+                    .accessibilityIdentifier("settings.healthRecords")
                 }
             } header: {
                 SectionTitle.appleHealth()

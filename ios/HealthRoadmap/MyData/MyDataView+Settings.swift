@@ -11,7 +11,7 @@ extension MyDataView {
             if let data {
                 aboutYou(data)
                 RemindersSection()
-                AppleHealthSection()
+                AppleHealthSection { send(.show(.sheet(.healthRecords))) }
                 // US-65: entries the engine could not read are kept unchanged; one calm line says how many.
                 if let note = data.unreadableNote {
                     Section {

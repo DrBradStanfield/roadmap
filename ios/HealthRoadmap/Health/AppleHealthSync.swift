@@ -54,6 +54,8 @@ final class AppleHealthSync {
     /// Settings' footer says lab results were skipped for a bad date (US-72 AC18): a cache of
     /// `memory.labResultsUndated`, written only by `setUndated`, so it survives a restart until seen.
     private(set) var undatedFooter = false
+    /// Lab result rows landed since launch (US-72 AC20): the Apple Health page counts its import's rise. Never stored.
+    private(set) var labResultsLanded = 0
 
     private let store: RecordStore
     private let engine: HealthEngine
@@ -167,8 +169,11 @@ final class AppleHealthSync {
         await refresh()
     }
 
+    /// Health Records works on this phone, connected or not: every place that names it reads this (US-72 AC20).
+    var offersHealthRecords: Bool { client.isAvailable && client.supportsHealthRecords }
+
     /// Settings' "Share new lab results" row is offered (US-72 AC14).
-    var offersLabResults: Bool { connected && client.isAvailable && client.supportsHealthRecords }
+    var offersLabResults: Bool { connected && offersHealthRecords }
 
     /// The row's tap (US-72 AC14): Health's lab results sheet when HealthKit says one is
     /// needed ("Ask Before Sharing" and new results), then the import. Otherwise nothing.
@@ -178,7 +183,7 @@ final class AppleHealthSync {
 
     /// Health's lab results sheet, when HealthKit says one is needed; true when it showed.
     /// Nothing of ours comes before it (guideline 5.1.1).
-    private func askForLabResults() async -> Bool {
+    func askForLabResults() async -> Bool {
         guard memory.connected, client.isAvailable, client.supportsHealthRecords, !asking else { return false }
         asking = true
         defer { asking = false }
@@ -205,20 +210,6 @@ final class AppleHealthSync {
             }
         }
         watchRecord()
-    }
-
-    /// Apple asks for HealthKit's observer queries and background delivery to be set up
-    /// as the process starts, before `application(_:didFinishLaunchingWithOptions:)`
-    /// returns: when iOS wakes the app for new Health data, a query registered later may
-    /// miss that delivery (adversary R1). So the app's `Launch` calls this from its init,
-    /// synchronously, while its parts are still being built off the main thread. A
-    /// delivery then waits for the parts (`sync`) and refreshes; the handler returns, and
-    /// HealthKit's completion is called, only after that refresh, or at once if the parts
-    /// never come (nil: the launch failed).
-    static func observeAtLaunch(client: HealthStoreClient, memory: HealthSyncMemory = HealthSyncMemory(),
-                                sync: @escaping @MainActor () async -> AppleHealthSync?) {
-        guard memory.connected, client.isAvailable else { return }
-        client.observe(HealthKind.allCases) { await sync()?.refresh() }
     }
 
     /// Reads what is new, then writes what is typed. A call made while a refresh runs
@@ -381,9 +372,24 @@ final class AppleHealthSync {
         try await importLabResults(on: pass)
     }
 
+    /// Not connected (never, or after an erase): Health's lab results sheet alone when HealthKit says one is
+    /// needed, then lab results alone (US-72 AC20), Apple Health left not connected. Read from the start, no anchor
+    /// kept, so an erase leaves none behind; AC5's dedup keeps a second read safe. `answered`: the sheet is done.
+    func importLabResultsAlone(answered: () -> Void) async throws {
+        guard client.isAvailable, client.supportsHealthRecords, !memory.connected else { return }
+        if try await client.requestLabResults() {
+            memory.labResultsAsked = .now
+            analytics?.event(.healthRecordsAsked)
+        }
+        answered()
+        guard followErase() else { return }
+        try await importLabResults(on: Pass(mark: store.mark, generation: generation), anchored: false)
+    }
+
     /// Lab results (US-72), as a kind: no anchor until a batch brought some (a refused read
     /// looks like an empty one), and the anchor moves only once the record holding them is saved.
-    private func importLabResults(on pass: Pass) async throws {
+    /// Not `anchored` (`importLabResultsAlone`): read from the start, no anchor kept.
+    private func importLabResults(on pass: Pass, anchored: Bool = true) async throws {
         guard client.supportsHealthRecords else { return }
         // An engine that reads results the last one refused reads them all again; AC5's dedup keeps that
         // safe. The version is the engine's (lead M1); an engine without the door moves nothing.
@@ -393,20 +399,21 @@ final class AppleHealthSync {
             memory.labResultsAnchor = nil
             memory.labResultsRules = rules
         }
-        let anchor = memory.labResultsAnchor
+        let anchor = anchored ? memory.labResultsAnchor : nil
         let batch = try await client.labResults(after: anchor)
         try still(pass)
         if anchor == nil, batch.records.isEmpty { return }
         var undated = false
         if !batch.records.isEmpty, let counts = try await save(.healthRecords(batch.records), on: pass) {
             if counts.landed { analytics?.event(.healthRecordsImported) }
+            labResultsLanded += counts.rows
             undated = counts.skippedUndated
         }
         try still(pass)
         // AC18: a result skipped for a bad date is said until seen, set only while the pass holds (an
         // erase's disconnect clears it); a clean batch clears nothing.
         if undated { setUndated(true) }
-        memory.labResultsAnchor = batch.anchor
+        if anchored { memory.labResultsAnchor = batch.anchor }
     }
 
     /// Through the same door as a typed value (in the cloud: the session, the merge and
