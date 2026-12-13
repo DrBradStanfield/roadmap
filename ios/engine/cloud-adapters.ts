@@ -7,6 +7,7 @@
 import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteOptions, type WriteResult } from '../../packages/health-core/src/adapter';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
+import { eraseHeldWords, heldErase } from '../../packages/health-core/src/erase-held';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { describeStorageFailure } from '../../packages/health-core/src/sync-manager';
 import { mayHaveLanded } from '../../packages/health-core/src/write-refusal';
@@ -369,10 +370,11 @@ function dropboxFull(error: unknown): boolean {
 
 /** A cloud failure as a door throws it: its kind, and health-core's words for it. */
 export function cloudFailure(provider: Provider, error: unknown): CloudFailure {
-  return new CloudFailure(failureKind(error), describeStorageFailure(error, `The record in ${LABELS[provider]}`).message);
+  const held = heldErase(error);
+  return new CloudFailure(failureKind(error), describeStorageFailure(error, `The record in ${LABELS[provider]}`).message, held ? eraseHeldWords(held, LABELS[provider]) : undefined);
 }
 
 export function failed(failure: CloudFailure, record: unknown, phase?: 'open'): string {
   const eraseEpoch = failure.reason === 'too-new' ? newerRecord.safeParse(record).data?.meta.eraseEpoch : undefined;
-  return JSON.stringify({ kind: failure.reason, detail: failure.message, eraseEpoch, phase });
+  return JSON.stringify({ kind: failure.reason, detail: failure.message, eraseEpoch, phase, eraseHeldWords: failure.eraseHeldWords });
 }

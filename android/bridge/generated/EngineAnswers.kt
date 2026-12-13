@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: f6a10206939f6bb1
+// contractHash: c612cf7a0399dbd7
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -144,7 +144,8 @@ value class EraseReason(val value: String) {
 data class FailedEvent(
     val kind: SyncFailureKind? = null,
     val eraseEpoch: Long? = null,
-    val phase: String? = null
+    val phase: String? = null,
+    val eraseHeldWords: String? = null
 )
 
 @Serializable
@@ -381,6 +382,7 @@ fun readFailedEvent(text: String): FailedEvent? {
         kind = (fields["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::SyncFailureKind),
         eraseEpoch = runCatching { (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull(),
         phase = (fields["phase"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
+        eraseHeldWords = (fields["eraseHeldWords"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
     )
 }
 

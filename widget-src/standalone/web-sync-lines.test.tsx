@@ -18,7 +18,7 @@ const save = vi.hoisted(() => ({ status: 'saved' as SaveStatus }));
 vi.mock('../src/lib/roadmap-data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/lib/roadmap-data')>()),
   currentSaveStatus: () => save.status,
-  currentRetryCanHelp: () => false,
+  currentRetryCanHelp: () => false, currentEraseHeld: () => null,
 }));
 
 const CLOUD_STOPPED = 'This browser was logged off in another tab. Your latest changes show here but are not saved.';

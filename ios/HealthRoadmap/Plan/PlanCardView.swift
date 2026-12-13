@@ -280,7 +280,7 @@ struct SuggestionDetails: View {
                 .font(.subheadline)
             }
             EvidenceDetails(reason: suggestion.reason, guidelines: suggestion.guidelines ?? [], references: suggestion.references ?? [],
-                            heading: "Why is this here?")
+                            heading: PlanCardWords.why)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -352,13 +352,20 @@ private struct BulletLabelStyle: LabelStyle {
     }
 }
 
+/// The plan card's words, the web's (US-60 AC9): a copy of packages/health-core/src/plan-card-words.ts,
+/// pinned to it by ios/engine/plan-card-words.test.ts.
+enum PlanCardWords {
+    static let why = "Why this suggestion?"
+    static let priority = ["urgent": "Urgent", "attention": "Next step"]
+}
+
 /// The badge on a grouped card when it holds something above "info": "attention" (the record plan holds no urgent card, US-77 AC15).
 private struct PriorityBadge: View {
     let priority: String
 
     var body: some View {
-        if priority != "info" {
-            StatusCapsule(label: "Attention", tone: priority)
+        if let label = PlanCardWords.priority[priority] {
+            StatusCapsule(label: label, tone: priority)
         }
     }
 }

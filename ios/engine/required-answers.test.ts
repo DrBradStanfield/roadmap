@@ -7,7 +7,7 @@ import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { buildErasedFile } from '../../packages/health-core/src/erase';
 import { MAX_COUNTER } from '../../packages/health-core/src/migrate';
 import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
-import { add, FakeDropbox, FakeDrive, phone, recordWith } from './cloud.test-helpers';
+import { add, damagedCopy, FakeDropbox, FakeDrive, heldEraseNews, phone, recordWith, withOtherCopy } from './cloud.test-helpers';
 import { settledJson } from './app-doors';
 import { eventPayloads, readerAnswers } from './contract-reader-answers';
 import { DOORS } from './contract';
@@ -204,6 +204,8 @@ async function sentFields(): Promise<Set<string>> {
   walk(schema.doors.remindersJson.refusal!, DOORS.remindersJson.refusal.parse(refusal));
   const { failed } = await cloudEvents();
   walk(schema.eventPayloads.failed, eventPayloads.failed.parse(JSON.parse(failed)));
+  // US-10 AC23: an erase held by a copy that cannot be read sends its words.
+  walk(schema.eventPayloads.failed, eventPayloads.failed.parse((await heldEraseNews(damagedCopy(1))).at(-1)));
   const chat = await chatAnswers();
   const erased = await settle('erasePhoneJson', JSON.stringify(records.empty), JSON.parse(chat.recorded).value);
   const result = readerAnswers.erasePhoneJson.parse(JSON.parse(erased).value);
@@ -224,19 +226,11 @@ async function sentFields(): Promise<Set<string>> {
   expect(check('libraryPageJson', answeredText('libraryPageJson', 'missing'))).toBeNull();
 
   // A second unreadable copy exercises the warning on an erase that lands (US-10 AC4a).
-  const drive = new FakeDrive();
+  const drive = withOtherCopy(new FakeDrive(), '{');
   drive.put(await recordWith(['2026-10-01'], 'web'));
   const answer = drive.answer.bind(drive);
-  drive.answer = (url, headers, body, method) => {
-    const u = new URL(url);
-    if (u.searchParams.get('q')?.includes('chat-history.json')) return { status: 500, headers: {}, body: '' };
-    if (u.pathname.endsWith('/files/other')) {
-      return { status: 200, headers: {}, body: u.searchParams.has('alt') ? '{' : '{"version":"1"}' };
-    }
-    const response = answer(url, headers, body, method);
-    if (u.searchParams.get('q')?.includes('health-roadmap.json')) response.body = '{"files":[{"id":"file-1"},{"id":"other"}]}';
-    return response;
-  };
+  drive.answer = (url, headers, body, method) => (new URL(url).searchParams.get('q')?.includes('chat-history.json')
+    ? { status: 500, headers: {}, body: '' } : answer(url, headers, body, method));
   const { engine } = await phone(drive);
   expect(check('cloudErase', await engine.cloudErase(null, now))).toMatchObject({ success: false });
   check('cloudOpen', await engine.cloudOpen('google-drive', deviceId, false, false));

@@ -8,9 +8,10 @@ import type * as z from '../../packages/health-core/src/zod';
 
 type Failure = z.infer<typeof FAILURE> & z.infer<typeof REMINDER_REFUSAL>;
 
-/** A cloud door's failure, which the envelope answers as `cloud` with this reason (US-25 AC52). */
+/** A cloud door's failure, which the envelope answers as `cloud` with this reason (US-25 AC52).
+ *  `eraseHeldWords`: only for the failed news (US-10 AC23); the envelope never sends it. */
 export class CloudFailure extends Error {
-  constructor(readonly reason: z.infer<typeof CLOUD_REASON>, message: string) {
+  constructor(readonly reason: z.infer<typeof CLOUD_REASON>, message: string, readonly eraseHeldWords?: string) {
     super(message);
   }
 }
