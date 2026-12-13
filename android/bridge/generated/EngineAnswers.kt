@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 85fd24ec39cf7c67
+// contractHash: ae2b4ed39ad990ac
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -12,6 +12,10 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
@@ -21,6 +25,14 @@ import kotlinx.serialization.json.jsonPrimitive
 
 // Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.
 
+
+@Serializable
+data class ChatConversation(
+    val id: String,
+    val title: String,
+    val createdAt: String,
+    val updatedAt: String
+)
 
 @Serializable
 data class ChatEditLine(
@@ -46,6 +58,21 @@ data class ChatEditReview(
 data class ChatEditsPreview(
     val medications: ChatEditMedications? = null,
     val review: ChatEditReview? = null
+)
+
+@Serializable
+data class ChatMessage(
+    val id: String,
+    val role: String,
+    val content: String,
+    val createdAt: String,
+    val isFallback: Boolean? = null
+)
+
+@Serializable
+data class ChatRecorded(
+    val value: String,
+    val saved: Boolean? = null
 )
 
 @Serializable
@@ -112,6 +139,13 @@ value class EraseReason(val value: String) {
         val KNOWN: List<EraseReason> = listOf(UNREACHABLE, NOT_SAVED, FAILED)
     }
 }
+
+@Serializable
+data class FailedEvent(
+    val kind: SyncFailureKind? = null,
+    val eraseEpoch: Long? = null,
+    val phase: String? = null
+)
 
 @Serializable
 data class HealthWrite(
@@ -283,3 +317,51 @@ data class ReminderNotification(
     val categories: List<String>,
     val hour: Long? = null
 )
+
+@Serializable
+@JvmInline
+value class SyncedEvent(val value: String) {
+    companion object {
+        val NO_READ = SyncedEvent("")
+        val READ = SyncedEvent("read")
+        val KNOWN: List<SyncedEvent> = listOf(NO_READ, READ)
+    }
+}
+
+@Serializable
+@JvmInline
+value class SyncFailureKind(val value: String) {
+    companion object {
+        val SIGN_IN = SyncFailureKind("sign-in")
+        val TOO_NEW = SyncFailureKind("too-new")
+        val STORAGE_FULL = SyncFailureKind("storage-full")
+        val UNREACHABLE = SyncFailureKind("unreachable")
+        val KNOWN: List<SyncFailureKind> = listOf(SIGN_IN, TOO_NEW, STORAGE_FULL, UNREACHABLE)
+    }
+}
+
+// Each reader takes a success envelope: its caller checks ok first.
+private val answers = Json { ignoreUnknownKeys = true }
+
+fun readChatDeleteJson(success: JsonObject): String =
+    answers.decodeFromJsonElement(success.getValue("value"))
+
+fun readChatListJson(success: JsonObject): List<ChatConversation> =
+    answers.decodeFromJsonElement(success.getValue("value"))
+
+fun readChatMessagesJson(success: JsonObject): List<ChatMessage> =
+    answers.decodeFromJsonElement(success.getValue("value"))
+
+fun readChatRecordExchangeJson(success: JsonObject): ChatRecorded =
+    answers.decodeFromJsonElement(success)
+
+fun readFailedEvent(text: String): FailedEvent? {
+    val fields = runCatching { answers.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null
+    return FailedEvent(
+        kind = (fields["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::SyncFailureKind),
+        eraseEpoch = runCatching { (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull(),
+        phase = (fields["phase"] as? JsonPrimitive)?.takeIf { it.isString }?.content,
+    )
+}
+
+fun readSyncedEvent(text: String): SyncedEvent = SyncedEvent(text)

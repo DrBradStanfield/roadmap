@@ -3,7 +3,8 @@
 // built: a clean clone builds with no generation step, and a review sees the Swift diff.
 // contract-drift.test.ts fails when a checked-in file differs from what this writes.
 import { createHash } from 'node:crypto';
-import { EDIT, EVENTS, FAILURE, NATIVES, VALUES, type Door } from './contract';
+import { EDIT, EVENTS, FAILURE, NATIVES, VALUES } from './contract';
+import { eventPayloads } from './contract-reader-answers';
 import { doors as contractDoors, groupedJson, bridgeContractJson, bridgeOptionalJson, caseName, doorWire, metaOf, wireType, type Named, type WireField, type WireType } from './contract-json';
 
 /** Every file generated from contract.ts, by its path under ios/. */
@@ -29,6 +30,7 @@ export function contractSchema() {
   return {
     about: 'Generated from ios/engine/contract.ts (npx tsx ios/scripts/gen-contract.ts): the bridge, neutral, for each platform\'s generator.',
     bridge: bridgeId(), natives: Object.keys(NATIVES), events: EVENTS, values: Object.keys(VALUES), doors,
+    eventPayloads: Object.fromEntries(Object.entries(eventPayloads).map(([name, payload]) => [name, wireType(payload, named)])),
     types: Object.fromEntries([...named].sort(([a], [b]) => a.localeCompare(b))),
   };
 }
@@ -86,10 +88,10 @@ export function engineOptionalAnswersSwift(schema = contractSchema()): string {
 
 type Schema = ReturnType<typeof contractSchema>;
 const typedAnswers = (schema: Schema, optional: boolean) => Object.values(schema.doors)
-  .flatMap((door) => ('result' in door && door.result && !!door.optionalDoor === optional ? [door.result] : []));
+  .flatMap((door) => !!door.optionalDoor === optional ? (door.result ?? door.settled ?? []) : []);
 /** The named types no contract door's argument or answer nor the failure reaches: an optional door's alone. */
 export function optionalOnly(schema: Schema): Set<string> {
-  const contract = reached([metaOf(EDIT)!.id!, metaOf(FAILURE)!.id!, ...typedAnswers(schema, false)], schema.types);
+  const contract = reached([metaOf(EDIT)!.id!, metaOf(FAILURE)!.id!, ...typedAnswers(schema, false), ...Object.values(schema.eventPayloads)], schema.types);
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
@@ -104,13 +106,15 @@ export function typeGroup(schema: Schema) {
 }
 
 function answerFile(group: Group, schema = contractSchema()): string {
-  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(schema, group)].join('\n') + '\n';
+  const whole = group === 'answers' ? Object.values(schema.doors).flatMap(({ settled }) =>
+    settled?.whole ? ['', `extension ${swiftType(settled)}: SettledWhole {}`] : []) : [];
+  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(schema, group), ...whole].join('\n') + '\n';
 }
 
 function swiftTypes(schema: Schema, group: Group): string[] {
   const file = typeGroup(schema);
   // Unions reached from a result or the failure need a decoder.
-  const read = reached([metaOf(FAILURE)!.id!, ...typedAnswers(schema, false), ...typedAnswers(schema, true)], schema.types);
+  const read = reached([metaOf(FAILURE)!.id!, ...typedAnswers(schema, false), ...typedAnswers(schema, true), ...Object.values(schema.eventPayloads)], schema.types);
   // A type holding opaque JSON, at any depth, is not Hashable: OpaqueJSON is not.
   const hashable = (name: string) => !reached([name], schema.types).has(OPAQUE);
   return Object.entries(schema.types).filter(([name]) => file(name) === group).flatMap(([name, shape]) => {
@@ -169,12 +173,13 @@ function answerStruct(name: string, fields: WireField[]): string[] {
     return `    ${field.optional ? 'var' : 'let'} ${field.name}: ${type}${!fallback && (field.optional || field.nullable) ? '?' : ''}`;
   });
   // US-25 AC16h. An erase may have landed even when its view cannot be read.
-  if (name === 'CloudEraseAnswer') properties.push('',
+  // A bad epoch or phase must not hide a sign-in failure.
+  if (name === 'CloudEraseAnswer' || name === 'FailedEvent') properties.push('',
     `    private enum Key: String, CodingKey { case ${fields.map((f) => f.name).join(', ')} }`,
     '    init(from decoder: Decoder) throws {', '        let c = try decoder.container(keyedBy: Key.self)',
     ...fields.map((f) => {
       const read = `c.decode(${swiftType(f)}.self, forKey: .${f.name})`;
-      const value = !f.optional ? `try ${read}` : f.type === 'bool' ? `(try? ${read}) ?? false` : `try? ${read}`;
+      const value = !f.optional ? `try ${read}` : name === 'CloudEraseAnswer' && f.type === 'bool' ? `(try? ${read}) ?? false` : `try? ${read}`;
       return `        ${f.name} = ${value}`;
     }), '    }');
   // Swift stamps each view before handing it to the screen.
@@ -267,12 +272,18 @@ function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, deco
 export function engineDoorsSwift(): string {
   const schema = contractSchema();
   const lines = [HEADER(contractHash()), 'import Foundation', 'import JavaScriptCore', '', 'extension HealthEngine {'];
-  for (const [name, door] of Object.entries(schema.doors)) lines.push(...swiftDoor(name, door as DoorSchema));
+  for (const [name, door] of Object.entries(schema.doors)) lines.push(...swiftDoor(name, door));
+  for (const [name, payload] of Object.entries(schema.eventPayloads)) {
+    const method = `read${name[0].toUpperCase()}${name.slice(1)}Event`;
+    const type = swiftType(payload);
+    lines.push('', `    static func ${method}(_ text: String) -> ${type}${payload.word ? '' : '?'} {`,
+      payload.word ? `        ${type}(rawValue: text)` : `        try? JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }');
+  }
   lines.push('}');
   return lines.join('\n') + '\n';
 }
 
-export type DoorSchema = { kind: Door['kind']; envelope?: true; optionalDoor?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType };
+export type DoorSchema = Schema['doors'][string];
 
 function swiftDoor(name: string, door: DoorSchema): string[] {
   const method = `door${name[0].toUpperCase()}${name.slice(1)}`;
@@ -294,9 +305,7 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   const doc = `    /// \`${name}\`: ${door.kind === 'settle' ? 'a settle door, read through settledJson' : door.kind === 'promise' ? 'answers a Promise' : 'answers at once'}${door.optionalDoor ? '; nil from an engine without it' : ''}.`;
   const signature = (generic: string, extra: string, returns: string, effects: string) =>
     `    func ${method}${generic}(${[...(extra.startsWith('_') ? [extra] : []), ...params, ...(extra && !extra.startsWith('_') ? [extra] : [])].join(', ')}) ${effects} -> ${returns} {`;
-  if (door.result && door.kind !== 'sync' && !(door.kind === 'promise' && !door.bytes)) {
-    throw new Error(`${name}: only sync doors and text promises support typed answers`);
-  }
+  if (door.result && door.bytes) throw new Error(`${name}: bytes have no text reader`);
   const type = door.result && swiftType(door.result) + (door.result.nullable ? '?' : '');
   // A bare word is not JSON: its open enum reads the text itself.
   const word = door.result?.word;
@@ -308,6 +317,11 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
     `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
     `        try JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }'] : [];
   if (door.kind === 'settle') {
+    // A declared answer has its one reader; an undeclared one is read as the caller's type.
+    if (door.settled) {
+      const answer = swiftType(door.settled);
+      return ['', doc, signature('', '', answer, 'throws'), ...body, `        ${ret}try settled(${answer}.self, ${quote(name)}, ${args})`, '    }'];
+    }
     return ['', doc, signature('<T: Decodable>', '_ type: T.Type', 'T', 'throws'), ...body, `        ${ret}try settled(type, ${quote(name)}, ${args})`, '    }'];
   }
   if (door.kind === 'promise') {

@@ -20,11 +20,14 @@ const entries = (rows: string[]) => rows.join(',\n');
 /** A door's wire, neutral: its kind, whether it answers the failure envelope, its typed arguments
  *  and answer. `optional`: with bridge-optional.json's additions, which the hashed file leaves out. */
 export function doorWire(door: Door, named: Map<string, Named>, optional: boolean) {
+  const result = door.result && (optional || !door.unhashedResult) ? wireType(door.result, named) : undefined;
   return {
     kind: door.kind, ...(door.envelope && { envelope: true }), ...(optional && door.optionalDoor && { optionalDoor: true }),
     ...(optional && door.bytes && { bytes: true }),
     args: argFields(door.args, named), ...(optional && door.optionalArgs && { optionalArgs: argFields(door.optionalArgs, named) }),
-    ...(door.result && (optional || !door.unhashedResult) && { result: wireType(door.result, named) }),
+    // A settle handle has no immediate result. Its answer comes from settledJson.
+    ...(result && door.kind === 'settle' && { settled: { ...result, ...(metaOf(door.result!)?.wire === 'whole' && { whole: true as const }) } }),
+    ...(result && door.kind !== 'settle' && { result }),
   };
 }
 
@@ -111,7 +114,7 @@ export function groupedJson(file: Record<string, unknown>): string {
 
 /** A wire type, neutral: what any platform's generator reads. */
 /** `word`: a door's whole answer is the enum's bare value, not JSON (US-25 AC70). */
-export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'map' | 'ref'; items?: WireType; ref?: string; enum?: string[]; nullable?: true; word?: true }
+export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'map' | 'ref'; items?: WireType; ref?: string; enum?: string[]; nullable?: true; word?: true; whole?: true }
 /** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
 export type WireField = WireType & { name: string; optional?: true; const?: string | boolean };
 /** An `open` enum or union reads a value or case it does not list as unknown, so an engine may add one later.

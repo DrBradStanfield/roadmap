@@ -1,6 +1,10 @@
 {
   "doors": {
     "chatEditsJson": {"type":"ref","ref":"ChatEditsPreview"},
+    "chatDeleteJson": {"type":"string"},
+    "chatListJson": {"type":"array","items":{"type":"ref","ref":"ChatConversation"}},
+    "chatMessagesJson": {"type":"array","items":{"type":"ref","ref":"ChatMessage"}},
+    "chatRecordExchangeJson": {"type":"ref","ref":"ChatRecorded","whole":true},
     "cloudClose": {"type":"ref","ref":"CloudCloseAnswer","word":true},
     "cloudErase": {"type":"ref","ref":"CloudEraseAnswer"},
     "cloudFlush": {"type":"ref","ref":"CloudFlushAnswer","word":true},
@@ -16,15 +20,22 @@
     "bpSysAdvance": {"type":"ref","ref":"BpAdvance","word":true},
     "cloudEraseHeld": {"type":"ref","ref":"EraseHeldAnswer","word":true}
   },
+  "eventPayloads": {
+    "failed": {"type":"ref","ref":"FailedEvent"},
+    "synced": {"type":"ref","ref":"SyncedEvent","word":true}
+  },
   "types": {
     "AlcoholAnswers": {"type":"object","fields":[{"name":"unanswered","type":"string"},{"name":"options","type":"array","items":{"type":"ref","ref":"FormOption"}}]},
     "AlcoholChoice": {"type":"object","fields":[{"name":"label","type":"string"},{"name":"answer","type":"string","optional":true,"nullable":true}]},
     "AlcoholWords": {"type":"object","fields":[{"name":"title","type":"string"},{"name":"message","type":"string"},{"name":"stillDrinks","type":"string"},{"name":"choices","type":"array","items":{"type":"ref","ref":"AlcoholChoice"},"optional":true,"nullable":true},{"name":"dismiss","type":"string","optional":true,"nullable":true}]},
     "BpAdvance": {"type":"enum","values":["advance","defer","stay"],"open":true},
+    "ChatConversation": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"createdAt","type":"string"},{"name":"updatedAt","type":"string"}]},
     "ChatEditLine": {"type":"object","fields":[{"name":"text","type":"string"},{"name":"replaces","type":"string","optional":true,"nullable":true}]},
     "ChatEditMedications": {"type":"object","fields":[{"name":"lines","type":"array","items":{"type":"ref","ref":"ChatEditLine"}},{"name":"undo","type":"unknown","optional":true,"nullable":true},{"name":"refusal","type":"string","optional":true,"nullable":true}]},
     "ChatEditReview": {"type":"object","fields":[{"name":"lines","type":"array","items":{"type":"ref","ref":"ChatEditLine"}},{"name":"refusal","type":"string","optional":true,"nullable":true},{"name":"seen","type":"unknown","optional":true,"nullable":true}]},
     "ChatEditsPreview": {"type":"object","fields":[{"name":"medications","type":"ref","ref":"ChatEditMedications","optional":true,"nullable":true},{"name":"review","type":"ref","ref":"ChatEditReview","optional":true,"nullable":true}]},
+    "ChatMessage": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"role","type":"string"},{"name":"content","type":"string"},{"name":"createdAt","type":"string"},{"name":"isFallback","type":"bool","optional":true,"nullable":true}]},
+    "ChatRecorded": {"type":"object","fields":[{"name":"value","type":"string"},{"name":"saved","type":"bool","optional":true,"nullable":true}]},
     "CloudCloseAnswer": {"type":"enum","values":["none","closed","copied","unreachable"],"open":true,"names":{"none":"notOpen"}},
     "CloudEraseAnswer": {"type":"object","fields":[{"name":"success","type":"bool"},{"name":"error","type":"string","optional":true,"nullable":true},{"name":"erased","type":"bool"},{"name":"chatErased","type":"bool","optional":true,"nullable":true},{"name":"cloudChatErased","type":"bool","optional":true,"nullable":true},{"name":"cloudChatProblem","type":"string","optional":true,"nullable":true},{"name":"warning","type":"string","optional":true,"nullable":true},{"name":"view","type":"ref","ref":"CloudRecordView","optional":true,"nullable":true},{"name":"reason","type":"ref","ref":"EraseReason","optional":true,"nullable":true},{"name":"words","type":"string","optional":true,"nullable":true}]},
     "CloudFlushAnswer": {"type":"enum","values":["saved","failed"],"open":true},
@@ -34,6 +45,7 @@
     "EgfrRow": {"type":"object","fields":[{"name":"value","type":"string"},{"name":"unit","type":"string"},{"name":"day","type":"string"},{"name":"source","type":"string"},{"name":"previous","type":"string","optional":true,"nullable":true},{"name":"trend","type":"array","items":{"type":"number"}}]},
     "EraseHeldAnswer": {"type":"enum","values":["none","transient","definite","unknown","expired"],"open":true,"names":{"none":"notHeld","unknown":"deliveryUnknown"}},
     "EraseReason": {"type":"enum","values":["unreachable","not-saved","failed"],"open":true},
+    "FailedEvent": {"type":"object","fields":[{"name":"kind","type":"ref","ref":"SyncFailureKind","optional":true,"nullable":true},{"name":"eraseEpoch","type":"int","optional":true,"nullable":true},{"name":"phase","type":"string","optional":true,"nullable":true}]},
     "FormField": {"type":"union","discriminator":"kind","cases":[{"tag":"choice","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"options","type":"array","items":{"type":"ref","ref":"FormOption"}},{"name":"value","type":"string"}]},{"tag":"month","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"value","type":"string"},{"name":"when","type":"string"},{"name":"min","type":"string","optional":true,"nullable":true}]},{"tag":"number","fields":[{"name":"key","type":"string"},{"name":"label","type":"string"},{"name":"hint","type":"string","optional":true,"nullable":true},{"name":"value","type":"string"}]},{"tag":"measurement","fields":[{"name":"metric","type":"string"},{"name":"label","type":"string"}]}],"open":true},
     "FormGroup": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"notes","type":"array","items":{"type":"string"}},{"name":"fields","type":"array","items":{"type":"ref","ref":"FormField"}}]},
     "FormOption": {"type":"object","fields":[{"name":"value","type":"string"},{"name":"label","type":"string"},{"name":"disabled","type":"bool","optional":true,"nullable":true}]},
@@ -79,6 +91,8 @@
     "SupplementChoice": {"type":"object","fields":[{"name":"key","type":"string"},{"name":"name","type":"string"},{"name":"featured","type":"bool"},{"name":"dose","type":"number","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true}]},
     "SupplementEntry": {"type":"object","fields":[{"name":"key","type":"string"},{"name":"name","type":"string"},{"name":"dose","type":"number","optional":true,"nullable":true},{"name":"unit","type":"string","optional":true,"nullable":true},{"name":"startedDay","type":"string"},{"name":"stoppedDay","type":"string","optional":true,"nullable":true}]},
     "SupplementsView": {"type":"object","fields":[{"name":"active","type":"array","items":{"type":"ref","ref":"SupplementEntry"}},{"name":"stopped","type":"array","items":{"type":"ref","ref":"SupplementEntry"}},{"name":"choices","type":"array","items":{"type":"ref","ref":"SupplementChoice"}},{"name":"units","type":"array","items":{"type":"string"}},{"name":"takenNames","type":"array","items":{"type":"string"},"optional":true,"nullable":true}]},
+    "SyncedEvent": {"type":"enum","values":["","read"],"open":true,"names":{"":"noRead"}},
+    "SyncFailureKind": {"type":"enum","values":["sign-in","too-new","storage-full","unreachable"],"open":true},
     "TileStatus": {"type":"object","fields":[{"name":"label","type":"string"}]},
     "TopicLayout": {"type":"object","fields":[{"name":"sections","type":"array","items":{"type":"ref","ref":"TopicSection"}},{"name":"screenings","type":"array","items":{"type":"ref","ref":"PlacedSuggestions"}}]},
     "TopicSection": {"type":"object","fields":[{"name":"topic","type":"string"},{"name":"cards","type":"array","items":{"type":"ref","ref":"PlanCard"}},{"name":"ownershipLine","type":"string","optional":true,"nullable":true}]},

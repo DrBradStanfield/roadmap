@@ -70,6 +70,8 @@ function engineContractKotlin(group: Group): string {
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
+    ...(group === 'answers' ? ['import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive',
+      'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
     'import kotlinx.serialization.json.JsonClassDiscriminator',
     ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
     ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
@@ -91,6 +93,39 @@ function engineContractKotlin(group: Group): string {
     '}');
   for (const [name, shape] of types) {
     lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open, shape.names) : kotlinUnion(name, shape)));
+  }
+  if (group === 'answers') {
+    lines.push('', '// Each reader takes a success envelope: its caller checks ok first.', 'private val answers = Json { ignoreUnknownKeys = true }');
+    for (const [name, { settled }] of Object.entries(schema.doors)) {
+      if (!settled) continue;
+      lines.push('', `fun read${pascal(name)}(success: JsonObject): ${kotlinType(settled)} =`,
+        `    answers.decodeFromJsonElement(${settled.whole ? 'success' : 'success.getValue("value")'})`);
+    }
+    for (const [name, payload] of Object.entries(schema.eventPayloads)) {
+      const type = kotlinType(payload);
+      const head = `fun read${pascal(name)}Event(text: String): ${type}`;
+      if (payload.word) {
+        lines.push('', `${head} = ${type}(text)`);
+        continue;
+      }
+      const shape = schema.types[type];
+      if (shape.type !== 'object' || shape.fields.some(f => !f.optional)) throw new Error(`${name}: expected optional event fields`);
+      // Read as Swift's JSONDecoder does: a quoted number is not an int, and an int is any integral
+      // number that fits (3.0 and 1e2 read, 3.5 does not).
+      const field = (f: WireField) => {
+        const token = `        ${f.name} = (fields[${quote(f.name)}] as? JsonPrimitive)`;
+        if (f.type === 'int') return `        ${f.name} = runCatching { (fields[${quote(f.name)}] as? JsonPrimitive)`
+          + '?.takeUnless { it.isString }?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull(),';
+        const text = token + '?.takeIf { it.isString }?.content';
+        if (f.type === 'string') return text + ',';
+        const shape = f.ref && schema.types[f.ref];
+        if (shape && shape.type === 'enum' && shape.open) return text + `?.let(::${f.ref}),`;
+        throw new Error(`${name}.${f.name}: unsupported event field`);
+      };
+      lines.push('', `${head}? {`, '    val fields = runCatching { answers.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null',
+        `    return ${type}(`, ...shape.fields.map(field),
+        '    )', '}');
+    }
   }
   return lines.join('\n') + '\n';
 }
@@ -144,8 +179,10 @@ export function engineDoorsKotlin(): string {
   const schema = contractSchema();
   const entries = Object.entries(schema.doors) as [string, DoorSchema][];
   const names = (args: WireField[] | undefined) => `listOf(${(args ?? []).map((a) => quote(a.name)).join(', ')})`;
+  // A settle door's declared answer is its result too: readXxx in EngineAnswers.kt reads it.
+  const result = (door: DoorSchema) => door.result ?? door.settled;
   const rows = entries.map(([name, door], at) => `    ${constant(name)}(${quote(name)}, DoorKind.${door.kind.toUpperCase()}, ${!!door.optionalDoor}, `
-    + `${!!door.envelope}, ${!!door.bytes}, ${names(door.args)}, ${names(door.optionalArgs)}, ${door.result ? quote(kotlinType(door.result) + (door.result.nullable ? '?' : '')) : 'null'})${at < entries.length - 1 ? ',' : ';'}`);
+    + `${!!door.envelope}, ${!!door.bytes}, ${names(door.args)}, ${names(door.optionalArgs)}, ${result(door) ? quote(kotlinType(result(door)!) + (result(door)!.nullable ? '?' : '')) : 'null'})${at < entries.length - 1 ? ',' : ';'}`);
   if (new Set(entries.map(([name]) => constant(name))).size !== entries.length) throw new Error('two doors share a Kotlin constant');
   return [HEADER(contractHash()), `package ${PACKAGE}`, '',
     '/** How a door answers: SYNC at once, PROMISE a Promise, SETTLE a value read through settledJson. */',

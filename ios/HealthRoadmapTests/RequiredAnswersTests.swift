@@ -13,11 +13,15 @@ final class RequiredAnswersTests: XCTestCase {
         let remindersJson: String
     }
 
-    private func captures() throws -> [Capture] {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "required-answers", withExtension: "json"))
+    private func fixture(_ name: String, hash: String) throws -> Data {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "json"))
         let data = try Data(contentsOf: url)
-        XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
-                       "d0d94d2b91673b6f864649d8696e519efe873565b13873d8124817fb591ff19e")
+        XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), hash)
+        return data
+    }
+
+    private func captures() throws -> [Capture] {
+        let data = try fixture("required-answers", hash: "d0d94d2b91673b6f864649d8696e519efe873565b13873d8124817fb591ff19e")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows
@@ -25,6 +29,68 @@ final class RequiredAnswersTests: XCTestCase {
 
     private func read<T: Decodable>(_ type: T.Type, _ text: String) throws -> T {
         try JSONDecoder().decode(type, from: Data(text.utf8))
+    }
+
+    func testSettledChatAnswers_US25_AC72() async throws {
+        let data = try fixture("chat-answers", hash: "a5c6de51862d13a0a7fbd84a60d8dfcf92a3e849b76b7b7a151bfa444243f274")
+        let rows = try JSONDecoder().decode([String: String].self, from: data)
+        let replies = try ["recorded", "list", "messages", "deleted", "refused"].map { try XCTUnwrap(rows[$0]) }
+        let queue = String(decoding: try JSONEncoder().encode(replies), as: UTF8.self)
+        let bundle = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let source = try String(contentsOf: bundle, encoding: .utf8) + "\nHealthEngine.settledJson = (() => { const q = \(queue); return () => q.shift(); })();"
+        let engine = try HealthEngine(source: source, sourceURL: nil, session: StubHTTP.session())
+        try await engine.perform { engine in
+            let exchange = ChatExchange(conversationId: "c1", isNew: true, userText: "Question", assistantText: "Answer", isFallback: true)
+            let first = try engine.recordChatExchange(historyJSON: nil, exchange: exchange, now: .now, deviceId: "phone")
+            XCTAssertTrue(first.holdsReply)
+            let list = try engine.chatConversations(historyJSON: first.value, now: .now, deviceId: "phone")
+            XCTAssertEqual(list.map(\.title), ["Question"])
+            let messages = try engine.chatMessages(historyJSON: first.value, conversationId: "c1", now: .now, deviceId: "phone")
+            XCTAssertEqual(messages.map(\.content), ["Question", "Answer"])
+            XCTAssertEqual(messages.map(\.isFallback), [nil, true])
+            let deleted = try engine.deleteChat(historyJSON: first.value, conversationId: "c1", now: .now, deviceId: "phone")
+            let refused = try engine.recordChatExchange(historyJSON: deleted, exchange: exchange, now: .now, deviceId: "phone")
+            XCTAssertEqual(refused.value, deleted)
+            XCTAssertFalse(refused.holdsReply)
+        }
+    }
+
+    func testChatFields_US25_AC72() throws {
+        let message = #"{"id":"1","role":"later","content":"A","createdAt":"","isFallback":null,"notSaved":"left"}"#
+        XCTAssertNil(try read(ChatMessage.self, message).isFallback)
+        XCTAssertThrowsError(try read(ChatMessage.self, message.replacingOccurrences(of: "null", with: "1")))
+        XCTAssertThrowsError(try read(ChatMessage.self, #"{"id":"1","content":"A","createdAt":""}"#))
+        XCTAssertThrowsError(try read(ChatConversation.self, #"{"id":"1","title":"Q","createdAt":""}"#))
+        XCTAssertTrue(try read(ChatRecorded.self, #"{"value":"file","extra":1}"#).holdsReply)
+        XCTAssertTrue(try read(ChatRecorded.self, #"{"value":"file","saved":null}"#).holdsReply)
+        XCTAssertThrowsError(try read(ChatRecorded.self, #"{"value":"file","saved":1}"#))
+        XCTAssertThrowsError(try read(ChatRecorded.self, #"{"saved":true}"#))
+    }
+
+    func testCloudNews_US25_AC72() throws {
+        struct Events: Decodable {
+            let failed: String
+            let synced: [String]
+        }
+        let data = try fixture("event-answers", hash: "e83b6cd97f99b50234c7bc996f70cd1bcd4cc296fb00b0a57b9cfc87f092761d")
+        let events = try JSONDecoder().decode(Events.self, from: data)
+        typealias News = HealthEngine.CloudNews
+        guard case .failed(let problem) = News("failed", events.failed, order: 1) else { return XCTFail("Lost failure") }
+        XCTAssertEqual(problem.kind, .tooNew)
+        XCTAssertEqual(problem.eraseEpoch, 3)
+        XCTAssertEqual(problem.phase, "open")
+        XCTAssertEqual(events.synced.map { News("synced", $0, order: 2) }, [.synced, .syncedRead])
+        XCTAssertEqual(News("synced", "later", order: 3), .synced)
+        XCTAssertEqual(HealthEngine.readSyncedEvent("later"), .unknown("later"))
+        let later = SyncProblem(json: #"{"kind":"later","eraseEpoch":4,"phase":false,"extra":1}"#)
+        XCTAssertEqual(later.kind, .unreachable)
+        XCTAssertEqual(later.eraseEpoch, 4)
+        XCTAssertNil(later.phase)
+        XCTAssertEqual(SyncProblem(json: #"{"kind":"busy"}"#).kind, .busy)
+        let malformed = SyncProblem(json: #"{"kind":"sign-in","eraseEpoch":"4","phase":"open"}"#)
+        XCTAssertEqual(malformed.kind, .signIn)
+        XCTAssertNil(malformed.eraseEpoch)
+        XCTAssertEqual(malformed.phase, "open")
     }
 
     func testAboutPageFor() throws {
