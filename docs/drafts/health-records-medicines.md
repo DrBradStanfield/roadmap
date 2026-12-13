@@ -8,8 +8,9 @@ separate so an overnight read cannot change the plan.
 
 D1 and D4 cover the full list and directions. D2 covers the person's choice.
 D3 limits recognition to approved entries. D5 covers stops and withdrawals.
-D6 covers background reads and the quiet invitation. The final questions mark
-the proposed defaults and choices beyond those decisions.
+D6 covers background reads and the quiet invitation. The owner's 14 December
+rulings cover names (R1), PCSK9 (R2), semaglutide (R3), privacy (R4),
+metformin (R5), strength (R6) and no AI matching in 0.7 (R7).
 
 ## The record (AC1 to AC5, AC14, AC19)
 
@@ -52,6 +53,7 @@ interface FileMedicationDecision {
   id: string
   createdAt: string
   externalId: string
+  medicationKey: string
   action: 'confirmed' | 'kept' | 'stopped' | 'dismissed' | 'removed'
 }
 
@@ -69,78 +71,31 @@ with offsets and original precision. Qualifiers hold negation, intent and route.
 Accept only the paths below. Keep provider text as plain text. Never save the
 whole resource, patient, prescriber or institution name.
 
-### Published schema sketch
+### Schema and readers (AC5, AC18 to AC21)
 
-Add these optional properties and definitions to the existing maps in
-[the file schema](../health-roadmap-file.schema.json). Append the condition to
-`allOf`. Allow extra keys as elsewhere. Admit 5 in the root enum and existing
-floors for erase lists, tokens and core rows. Change screening history's
-`const: 4` to `enum: [4, 5]`.
+In [the file schema](../health-roadmap-file.schema.json) add both optional arrays.
+Define their items as above. Require every item field, including nullable ones.
+Allow extra keys as elsewhere. Admit 5 in the root enum and the existing
+erase list, token and core row rules. Allow 4 and 5 for screening history.
+In `allOf`, require 5 if either new array has at least one row, even an error.
+Test each array alone, both together and all earlier floors.
 
-```json
-{
-  "properties": {
-    "medicationRecords": { "type": "array", "items": { "$ref": "#/$defs/FileMedicationRecord" } },
-    "medicationDecisions": { "type": "array", "items": { "$ref": "#/$defs/FileMedicationDecision" } }
-  },
-  "allOf": [{
-    "if": { "anyOf": [
-      { "required": ["medicationRecords"], "properties": { "medicationRecords": { "minItems": 1 } } },
-      { "required": ["medicationDecisions"], "properties": { "medicationDecisions": { "minItems": 1 } } }
-    ] },
-    "then": { "properties": { "schemaVersion": { "const": 5 } } }
-  }],
-  "$defs": {
-    "MaybeText": { "type": ["string", "null"] },
-    "Details": { "type": "array", "items": {
-      "type": "object", "required": ["path", "value"],
-      "properties": { "path": { "type": "string" }, "value": { "type": ["string", "number", "boolean"] } }
-    } },
-    "FileMedicationRecord": {
-      "type": "object",
-      "required": ["id", "createdAt", "source", "status", "correctsId", "externalId", "sourceId",
-        "resourceType", "fhirId", "fhirVersion", "lastUpdated", "versionId", "displayName",
-        "codes", "providerStatus", "dates", "directions", "qualifiers"],
-      "properties": {
-        "id": { "type": "string" }, "createdAt": { "type": "string" },
-        "source": { "const": "health_records" }, "status": { "enum": ["active", "entered-in-error"] },
-        "correctsId": { "$ref": "#/$defs/MaybeText" }, "externalId": { "type": "string" },
-        "sourceId": { "type": "string" }, "fhirId": { "type": "string" }, "fhirVersion": { "type": "string" },
-        "resourceType": { "enum": ["MedicationStatement", "MedicationRequest", "MedicationOrder", "MedicationDispense"] },
-        "lastUpdated": { "$ref": "#/$defs/MaybeText" }, "versionId": { "$ref": "#/$defs/MaybeText" },
-        "displayName": { "$ref": "#/$defs/MaybeText" }, "providerStatus": { "$ref": "#/$defs/MaybeText" },
-        "codes": { "type": "array", "items": {
-          "type": "object", "required": ["system", "code", "display"],
-          "properties": { "system": { "$ref": "#/$defs/MaybeText" }, "code": { "$ref": "#/$defs/MaybeText" },
-            "display": { "$ref": "#/$defs/MaybeText" } }
-        } },
-        "dates": { "$ref": "#/$defs/Details" }, "directions": { "$ref": "#/$defs/Details" },
-        "qualifiers": { "$ref": "#/$defs/Details" }
-      }
-    },
-    "FileMedicationDecision": {
-      "type": "object", "required": ["id", "createdAt", "externalId", "action"],
-      "properties": {
-        "id": { "type": "string" }, "createdAt": { "type": "string" }, "externalId": { "type": "string" },
-        "action": { "enum": ["confirmed", "kept", "stopped", "dismissed", "removed"] }
-      }
-    }
-  }
-}
-```
+Default absent arrays to empty at creation and migration. Validate both.
+Register both as `appended`. Include both creation times in `ROW_STAMPS`,
+`CREATED_STAMPS` and `migrate.ts`'s `recoveredClock`. Test each as the only
+valid clock. Use `recordSchemaVersion` on writes. Empty arrays add no floor.
+Ordinary writes preserve the version. Delete all my data builds a fresh
+empty file with the erase list stamp **2**, even from 5. Test this beside
+`buildErasedFile` in `schema-version.test.ts` against `erase.ts`.
 
-Use the same schema names in migration and validation. Default absent arrays to empty at creation and migration. Register both as
-`appended` and add their `createdAt` to `ROW_STAMPS` and `CREATED_STAMPS`.
-Use `recordSchemaVersion` on every write. A first row in either array, even a
-withdrawal, sets a floor of 5. Keep a higher existing floor after deletion.
-US-77 AC5 and [iPhone architecture](../../ios/architecture.md) did this at
-4 for `screeningHistory`. A reader that spreads unknown keys can overwrite a
-newer array on conflict. Require `SchemaTooNewError` from old readers.
-Deploy website, CLI and connector readers first, including hosted and local
-writers. Verify their read, unrelated edit, conflict and re-read before enabling
-any iPhone writer. Include the engine update path in that gate.
+In the same PR, remove both keys explicitly before the rest spread in
+`mcp-read-tools.ts`'s `redactRecord`. Test every connector answer and chat
+request with distinct markers in both arrays. Neither keys nor values leave
+through those paths. Test unrelated edits, conflicts and rereads on the
+website, CLI and hosted and local connector writers. Check version 4 readers
+refuse 5 with `SchemaTooNewError`. See the release order below.
 
-## Identity, corrections and erase
+## Identity, corrections and erase (AC2 to AC5)
 
 Follow [the lab importer](../../packages/health-core/src/health-records-import.ts)
 for source scope. Encode tuples as canonical JSON, with explicit nulls and
@@ -166,26 +121,31 @@ on a HealthKit sample UUID, name, class, date or import time.
    is itself born in error. Keep it as withdrawal evidence even without a name.
    Show that latest withdrawal under Past, using a prior name for context if
    available. Never treat a missing sample or HealthKit deletion as a stop.
-4. Union surviving versions by `externalId`. OR their error flags. For concurrent
-   copies choose one complete import envelope by a fixed order (linked first,
-   then smallest link, creation stamp and id). Resolve links through the version
-   key where possible. Never follow a dangling link to decide status. Recompute
-   supersession across all versions, including errors, on load, import and merge.
-   Only a strictly newer row can be active again. Quarantine conflicting immutable
-   payloads under a reused id as in `merge-rows.ts`. Union decisions with `unionLog`.
-   Any matching decision suppresses the offer. Only class writes decide the plan.
+4. In merge, union by (id, content). Include external id and all immutable
+   provider fields in the signature. Exclude file status, `createdAt` and
+   `correctsId`. OR the error flags permanently. Keep the earlier creation
+   time and the smallest non-null link independently. Two phones importing
+   the same version in one epoch produce one row even with different links.
+   Preserve every surviving id. Quarantine distinct content under a reused
+   id as in `merge-rows.ts`, retaining the base id. Union decisions by id
+   and content with `unionLog`. Only class writes decide the plan.
+5. Only the importer and view collapse copies by `externalId`, OR their errors
+   and compute supersession per resource identity across all versions.
+   The importer marks older rows as in step 3. The view derives this even
+   immediately after sync. Ignore dangling links. Merge never chooses a
+   winner by provider identity or marks a row superseded.
 
-**What converges.** For a fixed epoch and valid rows with stable roots, set union,
-minimum and error OR are associative. Compare within the two ordered groups
-(dated or numeric-only). A witness that a row is older stays in the union.
-A tie with no order changes only the view. For a fixed set of erased roots,
-filtering distributes over union. Union erase lists first. Call `withoutListed`
-on both inputs before selecting versions. Apply the same filter in migration.
+`roadmap-doc.ts` collects every appended id in `rowIds`. After writing,
+`sync-manager.ts`'s `verifyAfterWrite` checks that the reread contains each
+expected id. Test two ids for one external version in both save orders.
+Both remain, so deduplication cannot cause a missing-id refusal.
 
-**What the merge PR must show.** The paragraph above covers each collection, not
-the whole file. The merge PR tests both groupings and every order of three copies
-with partial erase lists, concurrent imports, withdrawals and reconnects, and the
-writer does not ship until they agree. No test is made to pass by clearing an error.
+For fixed roots and epoch, union, minimum and error OR are associative.
+Union erase lists first. Apply `withoutListed` to both inputs and on migration.
+For fixed listed roots this filter distributes over union. Test the whole
+file in both groupings and every order of three copies with partial erase
+lists, concurrent imports, withdrawals and reconnects. Require agreement
+before enabling writes. Never clear an error to make a test pass.
 
 Keep US-09 AC23's epoch gate. The higher epoch wins. Rescue unlisted rows from
 the lower epoch if the list covers every missed erase. Otherwise rescue only
@@ -246,68 +206,104 @@ same medicine. Two identical labels can share a heading without sharing an answe
 Keep the section readable when disconnected or unsupported. Hide empty groups.
 Use AC7's empty text on both clients.
 
-## Recognition (AC8, AC11)
+## Recognition (AC8, AC22)
 
-Put a small table beside `HEALTH_RECORDS_LOINC` in health-core. Start empty.
-Each approved row supplies either an exact pair or one exact name and a target.
-Require a unique target across all matching codings and names. Match whole
-strings only. Distinguish formulations and combination products. Never derive
-an ingredient from a brand, strip a suffix, use a model or bundle a catalogue.
+Start with an empty table beside `HEALTH_RECORDS_LOINC`. In 0.7 match only
+owner-approved generic or brand names inside the provider medicine name.
+Ignore case. Each end must touch a string end or a non-letter (Unicode).
+Test “ATORVASTATIN 20”, “(atorvastatin)” and “atorvastatin20”. Reject
+“xatorvastatin”, “atorvastatins” and “éatorvastatin”. No word inside
+another word. No code matching, suffix guessing, catalogue, remote lookup
+or AI. Test unknown codes, code-only rows and conflicting names.
 
-```ts
-// system | code | exactName | medicationKey | drugName
-// null | null | "Atorvastatin" | "statin" | "atorvastatin"  (example, not approved)
-```
+Only an active order to take a medicine can start a taking offer. Check
+eligibility before matching. Verify these fields and values on a device.
+
+| Version (verify) | Exclude from taking offers |
+|---|---|
+| DSTU2 | MedicationStatement.wasNotTaken true. Require active status for MedicationOrder. Neither has R4 request intent. |
+| R4 | MedicationStatement.status `not-taken`. MedicationRequest.doNotPerform true or intent other than `order`, including `proposal`, `plan`, missing or unknown. |
+| Both | A statement or dispense alone, a negated record, unclear evidence or anything outside Current. |
+
+The owner can approve these exclusions as whole words anywhere in the name.
+Ignore case when checking “no”, “not”, “never”, “avoid”, “hold”, “held”, “stop”, “stopped”, “discontinue”,
+“discontinued”, “allergy”, “allergies”, “allergic”, “intolerant”. Test each
+and each field above. Keep excluded rows visible. Name text alone never
+triggers a stop.
+
+Match approved combinations and brands before single ingredients. Consume
+their words once. Recognise approved ingredient pairs in either order even
+with strengths between. Coalesce agreeing brand and generic hits. Withhold
+unresolved conflicts and unknown combinations. Test each mapping below.
+
+* Bempedoic acid + ezetimibe or Nexlizet gives one combination answer.
+* Ezetimibe + simvastatin or Vytorin gives two separate offers.
+* An approved SGLT2 inhibitor + metformin gives just the SGLT2 offer.
+* All combinations leave doses blank. Never offer their components again.
+* Evolocumab, alirocumab and inclisiran each give PCSK9 `yes`, without dose.
+* Use an approved form-specific brand or explicit route or form word for
+  semaglutide (“injection”, “subcutaneous”, “oral”, “tablet”). If missing
+  or conflicting, ask “Injection or tablet?” before choosing a target.
+  A brand shared by forms cannot decide. Test both answers and Back. Never select a form by strength.
 
 ### Candidates for the owner
 
-These are identifiers from [the options](../../packages/health-core/src/medication-options.ts),
-not approved matches. Blank cells await the owner. Approve each external name
-and each system and code separately. `yes` is a form answer. The options name
-no individual PCSK9 inhibitor. Never match the word “yes”. Omit `other`,
-negative, unanswered, escalation and intolerance answers.
+[Option identifiers](../../packages/health-core/src/medication-options.ts) and
+proposed names follow. Each generic and each US brand needs separate approval.
+Brands are from general knowledge. Verify each name and form. Codes stay blank.
+Never match `yes`, other, negative, unanswered, escalation or intolerance options.
 
-| Class key | Option identifier | Exact provider name | System | Code |
-|---|---|---|---|---|
-| statin | atorvastatin | | | |
-| statin | pitavastatin | | | |
-| statin | pravastatin | | | |
-| statin | rosuvastatin | | | |
-| statin | simvastatin | | | |
-| ezetimibe | yes | | | |
-| bempedoic_acid | bempedoic_acid | | | |
-| bempedoic_acid | bempedoic_acid_ezetimibe | | | |
-| pcsk9i | yes | | | |
-| glp1 | tirzepatide | | | |
-| glp1 | semaglutide_injection | | | |
-| glp1 | semaglutide_oral | | | |
-| glp1 | dulaglutide | | | |
-| sglt2i | empagliflozin | | | |
-| sglt2i | dapagliflozin | | | |
-| sglt2i | canagliflozin | | | |
-| metformin | ir_500 | | | |
-| metformin | ir_1000 | | | |
-| metformin | ir_1500 | | | |
-| metformin | ir_2000 | | | |
-| metformin | xr_500 | | | |
-| metformin | xr_1000 | | | |
-| metformin | xr_1500 | | | |
-| metformin | xr_2000 | | | |
+| Class key | Option identifier | Exact provider name (proposed) | US brands (proposed, not approved) | System | Code |
+|---|---|---|---|---|---|
+| statin | atorvastatin | atorvastatin | Lipitor (verify) | | |
+| statin | pitavastatin | pitavastatin | Livalo (verify), Zypitamag (verify) | | |
+| statin | pravastatin | pravastatin | Pravachol (verify) | | |
+| statin | rosuvastatin | rosuvastatin | Crestor (verify), Ezallor Sprinkle (verify) | | |
+| statin | simvastatin | simvastatin | Zocor (verify), FloLipid (verify) | | |
+| ezetimibe | yes | ezetimibe | Zetia (verify) | | |
+| ezetimibe + statin | yes + simvastatin | ezetimibe + simvastatin | Vytorin (verify) | | |
+| bempedoic_acid | bempedoic_acid | bempedoic acid | Nexletol (verify) | | |
+| bempedoic_acid | bempedoic_acid_ezetimibe | bempedoic acid + ezetimibe | Nexlizet (verify) | | |
+| pcsk9i | yes | evolocumab | Repatha (verify) | | |
+| pcsk9i | yes | alirocumab | Praluent (verify) | | |
+| pcsk9i | yes | inclisiran | Leqvio (verify) | | |
+| glp1 | tirzepatide | tirzepatide | Mounjaro (verify), Zepbound (verify) | | |
+| glp1 | semaglutide_injection | semaglutide | Ozempic (verify), Wegovy (verify) | | |
+| glp1 | semaglutide_oral | semaglutide | Rybelsus (verify) | | |
+| glp1 | dulaglutide | dulaglutide | Trulicity (verify) | | |
+| sglt2i | empagliflozin | empagliflozin | Jardiance (verify) | | |
+| sglt2i | dapagliflozin | dapagliflozin | Farxiga (verify) | | |
+| sglt2i | canagliflozin | canagliflozin | Invokana (verify) | | |
 
-## What the person decides (AC9 to AC14)
+**List only.** Metformin stays visible with its directions. No iPhone plan
+choice or stop question for it in 0.7.
 
-Offer recognised Current rows. Exclude negation, unknown intent where intent
-is needed, ambiguous routes and conflicts. Count distinct proposed targets.
-Show all supporting versions and conflicting instructions together. Require
-one choice per affected class. Never pick the newest prescription across
-different identities. Leave a competing choice pending unless explicitly dismissed.
+## What the person decides (AC9 to AC14, AC23)
 
-For an explicit stop or withdrawal, match the same identity's prior recognised
-version if the update omits the medicine. Ask only about the matching current
-class and medicine. Show other active evidence. If only a class is known, ask
-about the class explicitly. Never silently change a typed answer. “Yes” keeps
-the answer. “No” takes an explicit Save and uses the existing not-taking value.
-A completed dispense, an expired order or silence alone never triggers a stop.
+Offer eligible Current rows on iPhone. Count distinct targets. Show supporting
+records, conflicting instructions and existing answers together. Require one
+choice per affected class. Never choose by newest prescription across identities.
+Leave competing choices pending unless explicitly dismissed.
+
+Skip “taking” if the plan already names the same drug and form and doses
+agree where both are known. Compare PCSK9 at class level. Apply this across
+sources and refill ids. For decided medicines compare consecutive resolved
+states across renewals. Only a change of drug, form, offered dose (including
+to or from blank) or crossing Current/Past is material. Test each, including
+a reversal after a stop. New ids, metadata, renewal dates or reworded directions
+alone never reopen a decision. Recompute after sync. Test the same drug
+with no known dose, a matching dose and a different offered dose. Test
+saving one Vytorin choice while leaving the other pending.
+
+Ask about an explicit stop or withdrawal only for a matching current plan
+answer, even a typed one. Use the same identity's prior recognised drug
+for a sparse withdrawal. Require no current active record for that drug
+across all sources. For a class-only answer check the whole class and ask
+by class. Require a dated stop (explicit end or withdrawal time) strictly
+after the answer's `updatedAt`. Withhold if uncertain. Test active siblings,
+older, equal, missing and later dates, expiry, completed supplies and silence.
+Only the later explicit event without active evidence qualifies. “Yes” keeps
+the answer. “No” requires Save and writes the existing not-taking value.
 
 ```ts
 type Review =
@@ -320,6 +316,7 @@ type Review =
 
 type Choice =
   | { kind: 'untouched' }
+  | { kind: 'chooseForm' }
   | { kind: 'taking', dose: DoseChoice }
   | { kind: 'keep' }
   | { kind: 'stop' }
@@ -327,7 +324,6 @@ type Choice =
 type DoseChoice =
   | { kind: 'unconfirmed' }
   | { kind: 'confirmed', answer: MedicineAnswer }
-  | { kind: 'metformin', option: MetforminValue }
   | { kind: 'notAsked' }
 ```
 
@@ -339,21 +335,49 @@ completions. A save error preserves the draft for retry. A stale answer requires
 a fresh comparison and confirmation. Success returns via saved to pending or
 empty. An erase clears the draft in every case. Table-test each event in each state.
 
-Use [the record sheet](../../packages/health-core/src/record-medicine-rows.ts)
-for its six classes. Suggest an exact, single supported structured mg dose.
-Leave blank for ranges, conflicts, directions alone or an incompatible unit.
-Never use `medicationWrites`' drug picker, which takes `doses[0]`. Allow the
-sheet's validated typed dose or explicit “Not sure” where applicable. Confirm
-fixed doses too. `recordMedicineWrite` stores ezetimibe by name. A PCSK9
-answer stores `yes` without dose. A combination stays one bempedoic acid answer.
-Keep directions on the provider row alone.
+### Dose examples and tests (AC6, AC11)
 
-Metformin is in `MEDICATION_KEYS` and the full form, absent from
-`recordMedicineRows`. Offer the full form's IR/XR daily options explicitly.
-Only suggest an exact supplied formulation and daily amount. Never multiply
-tablet strength by frequency. Validate a taking option against the eight above.
-Use `medicationWrites`' metformin branch for that option or `no` on a confirmed
-stop. It stores the option in `drugName` with null dose fields.
+Always show the provider's dose and directions as sent on the list row.
+For the plan use [the six classes](../../packages/health-core/src/record-medicine-rows.ts).
+Offer strength only if all these checks pass.
+
+1. One ingredient and one clear mg strength in the name. No range, volume,
+   per-dose denominator, concentration, mg/mL, pen or vial.
+2. The class takes a dose and lists that exact value for that drug.
+   Never round. Never offer a dose for PCSK9 or any GLP-1, including tablets.
+3. Directions are absent or consistent with one unit once per usual interval
+   for that drug. Reject unclear or conflicting instructions, “2 tablets”,
+   “half”, “twice daily” and “every other day”. Never calculate a total.
+
+Label an offer “Strength from your record: confirm your dose”. Never pre-confirm
+even a fixed dose. Otherwise leave the dose blank. Show “Tablet strength {n} mg”
+for each clear tablet strength as information only. Keep other forms in their
+original units. Let the person pick a listed dose or “Not sure” where a dose
+applies. Never default to `doses[0]`. Test these names assuming approved matches.
+
+| Provider name | Directions | Plan offer |
+|---|---|---|
+| Bempedoic acid 180 mg + ezetimibe 10 mg tablet | One daily | One combination, blank dose |
+| Ezetimibe 10 mg + simvastatin 20 mg tablet | One daily | Two offers, both doses blank |
+| Empagliflozin 5 mg + metformin 500 mg tablet | One daily | Empagliflozin only, blank dose |
+| Ozempic semaglutide 2 mg/3 mL injection pen | Weekly | Injection, blank dose |
+| Wegovy semaglutide 2.4 mg/0.75 mL injection pen | Weekly | Injection, blank dose |
+| Semaglutide 1 mg/dose subcutaneous pen | Weekly | Injection, blank dose |
+| Semaglutide 7 mg tablet | One daily | Tablet, blank dose |
+| Atorvastatin 20 mg tablet | 2 tablets daily | Atorvastatin, blank dose |
+| Rosuvastatin 10 mg tablet | Half a tablet daily | Rosuvastatin, blank dose |
+| Evolocumab 140 mg/mL pen | None supplied | PCSK9 yes, no dose |
+| Atorvastatin 20 MG Oral Tablet | None supplied | Atorvastatin, confirm 20 mg |
+| Lipitor | None supplied | Atorvastatin, blank dose |
+| Atorvastatin 15 mg tablet | One daily | Atorvastatin, blank dose |
+
+Also test ranges, unclear or conflicting directions, vials, twice daily,
+alternate days, a fixed dose, an unknown dose and a missing strength.
+
+### Save
+
+`recordMedicineWrite` stores ezetimibe by name. Keep directions on the
+provider row alone.
 
 In one ordered save, re-read the record. Check identity, epoch, versions,
 outstanding decisions and every affected answer including reset fields.
@@ -361,18 +385,15 @@ Validate the entire draft before applying it to a working copy. Pass each
 confirmed write through `saveRecordMedication`. It skips an identical answer,
 resets an answered escalation where required and calls `upsertMedication`.
 That function classifies a meaningful change before appending history.
-Commit the file once with one decision per resolved version. Never give
-provider dates to history. On failure publish no partial changes.
+Commit the file once with one decision per resolved target and version.
+Never give provider dates to history. On failure publish no partial changes.
 
 Dismiss or remove a proposal without touching the plan. Back and untouched
 items leave no decision. When someone removes an accepted answer, retain
-the original decision. Suppress the same identity and version on every device.
-Also suppress successive metadata-only revisions by comparing content with
-the resolved predecessor. A change of medicine, formulation, dose, directions,
-effective dates or status can reopen it. A reversal after a stop counts even
-when the original dose returns. Recompute from the record after each merge.
+the original decision. Suppress that target and version on every device.
+Test dismissal, removal and untouched choices across devices and refill ids.
 
-## iPhone reads and bridge (AC15 to AC18)
+## iPhone reads and bridge (AC15 to AC18, AC24)
 
 Follow [US-72](../user-stories.md) AC1, AC10, AC14, AC19 and AC20.
 `HealthKitClient` checks `supportsHealthRecords()` and asks only for read
@@ -388,13 +409,15 @@ medicine queries. A locked read waits. An empty first read may mean hidden
 refusal. Keep no first anchor until data arrives. Advance only after the ordered
 record save succeeds. Give medicines their own engine rules version and anchor.
 Reread from the start when parsing coverage grows. Recompute matches from
-stored rows when only the table changes.
+stored rows when only the table changes. Extend `AppleHealthSync.noAccess`
+to also require `memory.medicationRecordsAnchor == nil`. Test that a medicine
+anchor alone on a connected phone rules out “Not connected”.
 
 Amend the lab-only wording in Add medical records > Apple Health, Settings >
 Health Records and onboarding. Both routes open the same page. Put “Import
 medicines” directly below “Import lab results”. A tap asks only for medicines
 if needed and reads from the start without touching either anchor or observers.
-Join repeated taps. Keep AC20's single operation through navigation. Announce
+Join repeated taps. Keep US-72 AC20's single operation through navigation. Announce
 success, failure or lock, nothing found, already present or nothing new, in
 that order. Offer retry on failure or empty reads. Never infer permission denial.
 A lab tap still reads only labs.
@@ -406,30 +429,28 @@ record mark the existing erase seen. A later remote erase disconnects like a
 local one. Only a deliberate Connect or fresh tap can read again. Never delete
 provider resources from Apple Health.
 
-Swift passes `{sourceId, resourceType, fhirVersion, json}[]` from clinical
-samples. It does no FHIR parsing. Propose optional `medicationRecordsJson`
-with the current file, batch and write time. Return the proposed file and
-counts of new versions, repeats and unread resources. Use optional view,
-decision and rules calls for the groups and offers, validated draft save and
-rules version. Route writes through `RecordStore`'s ordered line. An absent
-door disables its action and leaves the file, anchor and rules version alone.
+Swift sends `{sourceId, resourceType, fhirVersion, json}[]` or the draft.
+It never parses FHIR or pushes a proposed file into a cloud session.
+Follow `uploadSaveJson` in `ios/engine/contract-optional-doors.ts` for two
+optional doors, import and choice save (AC24). Use RecordStore's ordered
+queue. Bind to the open session and erase identity. Run each edit against
+the live session file at commit time. Use `cloud.ts`'s `commit` path, phone
+copy and pending marker first, then `at.session.edit`. Refuse a changed
+session or erase. Without a cloud session, edit the phone record. Return the saved record
+and outcome, including new, repeat and unread counts for import.
 
-**Bridge id stays the same for this design.** [gen-contract.ts](../../ios/scripts/gen-contract.ts)
-calls `generatedFiles()` and `kotlinFiles()`. [contract-swift.ts](../../ios/engine/contract-swift.ts)
-takes the first 16 hex characters of SHA-256 over `bridgeContractJson()`.
-[contract-json.ts](../../ios/engine/contract-json.ts) excludes `optionalDoor`
-calls from that file. Keep new inputs and answers reachable only through those
-calls, like `labResultsRulesJson`. Regenerate `bridge-optional.json` and clients.
-Assert byte equality of `bridge-contract.json`. A required edit variant or
-changed hashed answer would need a new id. File version 5 is a separate gate.
+Keep view, rules and all new types behind optional doors. Missing doors leave
+file, anchor and rules unchanged. Regenerate `bridge-optional.json` and clients.
+`contract-json.ts` omits optional doors. Test byte equality of `bridge-contract.json`
+and the unchanged bridge id (first 16 SHA-256 hex characters).
 
 ## Risks and checks
 
 | Risk | How to catch it |
 |---|---|
 | Wrong plan | Compare confirmed writes and history with typed answers. Reject stale drafts, conflicting matches and unconfirmed doses. Prove background reads leave both plan arrays unchanged. |
-| Duplicates | Replay the same batch on two phones. Expect one version per identity and one choice per target. Keep separate sources and supplies visible. |
-| Return after erase | Race deletion with reads and Save. Check root lists, both epoch paths and the merge counterexample above before enabling writes. |
+| Duplicates | Replay the same batch on two phones. Expect one visible copy per version and one choice per target. Keep separate sources and supplies visible. |
+| Return after erase | Race deletion with reads and Save. Check root lists, both epoch paths and the merge permutations above before enabling writes. |
 | Stale active medicine | Deliver a withdrawal first, then a stale active copy, then a proven reinstatement. Try missing stamps, a sparse withdrawal and an unreadable update. Never promote uncertainty. |
 | Privacy | Keep the import local to the record and the person's cloud. Exclude raw rows from chat context and connector responses. Mask screens in recordings. Test hostile text and inspect logs, errors and analytics for leaks. |
 
@@ -442,55 +463,36 @@ The two totals measure use. They cannot establish permission or adherence.
 
 ## Small PRs in order
 
-Use [the repository classes](../git-workflow.md). Each high-risk class below
-gets a fresh adversary and Neon. Include design checks for visible changes,
-with iPhone captures and real WebKit for the website. Keep writing disabled
-until the readers and permission wording are live.
+**Release rule (AC21).** `EngineManifest.swift` accepts over-the-air engines
+only at the installed build's schema version. Raise the schema only with
+the iPhone build carrying it. Merge PRs 1 to 7 into a held integration branch.
+Use [repository classes](../git-workflow.md), a fresh adversary and Neon for
+high-risk work, iPhone captures and real WebKit for visible changes.
 
 | PR | Scope | Tests before moving on | Class |
 |---|---|---|---|
-| 1 | Engine arrays, migration, merge, erase and published schema | AC1 to AC5, AC14, AC19. Extend `schema-version-history.test.ts` patterns. Check empty files, version refusal, id collisions, permutations and erase races. | Record save, merge, FHIR |
-| 2 | Deploy website, CLI and connector readers | AC19. Round-trip a version-5 fixture through each writer and conflict path. Check old-reader refusal and absence from responses. | Record save, agent contract, privacy |
-| 3 | Parser, approved table, view and decision engine | AC2 to AC14. Synthetic DSTU2 and R4 fixtures, exact matches, absent names, replay, stale versions, dose and history parity for all seven classes. | Clinical, FHIR, record save |
-| 4 | Swift query and optional bridge | AC5, AC15 to AC17. Contract drift and hash tests, missing door, fake HealthKit lock, anchor failure, concurrent tap, remote erase and reconnect. Check actual resources on a device. | FHIR, record save, privacy |
+| 1 | Add `medicationRecords` and `medicationDecisions` to the file, published schema, migration’s `recoveredClock` and connector `redactRecord` together. Merge and erase | AC1 to AC5, AC14, AC18 to AC20. Test both clocks and absence from every connector answer. Extend `schema-version-history.test.ts` patterns. Check empty files, version refusal, id collisions, permutations and erase races. | Record save, merge, FHIR |
+| 2 | Prepare website, CLI and connector readers | AC19. Round-trip a version-5 fixture through each writer and conflict path. Check old-reader refusal and absence from responses. | Record save, agent contract, privacy |
+| 3 | Parser, approved table, view and decision engine | AC2 to AC14. Synthetic DSTU2 and R4 fixtures, whole words, combinations, exclusions, absent names, replay, stale versions, dose and history parity for six classes, metformin list only (AC22, AC23). | Clinical, FHIR, record save |
+| 4 | Swift query and optional bridge | AC5, AC15 to AC17, AC24. Contract drift and hash tests, missing door, fake HealthKit lock, anchor failure, concurrent tap, remote erase and reconnect. Check actual resources on a device. | FHIR, record save, privacy |
 | 5 | iPhone list, quiet row, choice sheet and events | AC6 to AC14, AC18. Transition table, real engine save, retry, VoiceOver, large text, event payloads and erase during Save. | UI, clinical, record save, privacy |
 | 6 | Website list | AC6 to AC8. Same fixture and groups, empty state, escaped directions, no import control, desktop and real WebKit. | UI, security, privacy |
-| 7 | Permission request, both manual routes, onboarding, privacy page and public listing text | AC15 to AC19. Verify scope, one ask, disconnected tap, background refresh, masking, lab isolation and all reader deployments. | UI, privacy, security |
+| 7 | Permission request, both manual routes, onboarding, privacy page and public listing text | AC15 to AC19. Verify scope, one ask, disconnected tap, background refresh, masking, lab isolation and medicines-only status. | UI, privacy, security |
+| Release 1 | Ship any interim engine fix from main before landing the train. | Check the installed schema. | Engine |
+| Release 2 | Land all seven together on main just before cutting the build. Deploy web, CLI and connector readers with the train. | Verify live round trips and permission wording before enabling writes. | Record save |
+| Release 3 | Cut and release the iPhone build itself as writer. | Test older iPhone refusal per US-25 AC6b, “A newer version of this app wrote this record. Update the app to open it.” | Engine |
 
 No threshold, formula, suggestion or clinical advice changes in this design.
+
 The owner approves each mapping before use. If a later PR changes clinical
 logic or advice, update `health_roadmap_algorithm.md`, `packages/health-core/src/evidence*.ts`
 and `roadmap_text.html` together and check citation numbers. Otherwise explain
 in that PR why all three remain unchanged.
 
-## Open questions (owner to confirm)
+## Open questions for the owner
 
-1. Should the iPhone add only `.medicationRecord` and put “Import medicines”
-   below the lab button on both routes? This keeps the permission narrow and
-   makes a disconnected tap read just one type.
-2. Should all non-active, negated, expired and uncertain records appear under
-   Past with their supplied status? This keeps uncertain evidence visible.
-   I suggest exact code-set or name grouping and labelled dates so separate
-   supplies remain distinguishable.
-3. Should missing or conflicting version evidence hold back a choice until
-   the order is clear? I recommend this even if it delays a genuine correction.
-   Use provider timestamps first and numeric versions only for undated pairs.
-4. Which exact names and code pairs in the candidate table can the engine use?
-   I recommend leaving each blank until approved. PCSK9 has only a class answer.
-   A combination should fill just its existing combination option.
-5. Should the iPhone alone offer choices, grouped by target, with one answer
-   per class? I suggest the website show the list only. Include active orders
-   as questions. Require explicit metformin formulation and daily dose because
-   the iPhone sheet currently omits that class.
-6. Should a stop ask only about a matching current answer, including one the
-   person typed? I suggest asking explicitly about the class if that is all
-   the answer records. A completed supply alone should never ask about stopping.
-7. Should a separate decision log remember removal, dismissal and confirmation
-   by version across devices? I suggest leaving untouched items pending and
-   reopening only for changed medicine details, effective dates or status.
-8. Should deletion follow US-72 AC10, including its offline limits? I recommend
-   no read until a new connection or tap, then allowing a fresh full import.
-9. Should raw provider rows stay out of chat and connector output? I recommend
-   that limit and no health details in logs, errors or analytics. Are the two
-   fixed event names and triggers above right, including withdrawals on import
-   and excluding dismissal alone on Save?
+1. Which proposed generic names, brands, form words and exclusion words may the iPhone use in 0.7?
+2. Should the website show only the list while the iPhone collects choices?
+3. Should both lists group by exact code set, then by name when codes are absent?
+4. Should both Apple Health routes put “Import medicines” directly below “Import lab results”?
+5. Should the two fixed events count withdrawals on import and exclude dismissal alone on Save?
