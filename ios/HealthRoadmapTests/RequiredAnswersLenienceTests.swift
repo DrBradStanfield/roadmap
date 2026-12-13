@@ -58,6 +58,7 @@ final class RequiredAnswersLenienceTests: XCTestCase {
             ("vo2Bands", [String: Any](), { $0.vo2Bands?.value == nil }),
             ("inputRanges", ["weight": ["kg": [String: Any]()]], { $0.inputRanges?.value == nil }),
             ("documents", [Any](), { $0.documents?.value == nil }),
+            ("planRows", ["cholesterol": 1], { $0.planRows?.value == nil }),
         ]
         for (key, value, isNone) in bad {
             let drawn = try screen(myData: [key: value])

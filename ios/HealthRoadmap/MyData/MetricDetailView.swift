@@ -97,10 +97,10 @@ struct MetricDetailView: View {
                     NavigationLink(other.title) { MetricDetailView(store: store, row: other.row, saved: saved) }
                 }
             }
-            // The plan's plain numbers on their row's page (US-73 AC9, `PlanTiles.pages`): the value,
-            // the height it is for, and what it is.
+            // The plan's plain numbers on their row's page (US-73 AC9, the engine's `myData.planRows.tilePages`):
+            // the value, the height it is for, and what it is.
             let tiles = PlanTiles(store.plan)
-            ForEach(PlanTiles.pages[row.id, default: []].compactMap { tiles[$0] }) { tile in
+            ForEach((store.myData?.planRows?.value?.tilePages[row.id] ?? []).compactMap { tiles[$0] }) { tile in
                 Section {
                     LabeledContent {
                         Text("\(tile.value) \(tile.unit)").font(.body.weight(.semibold)).monospacedDigit()

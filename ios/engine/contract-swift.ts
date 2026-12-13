@@ -159,7 +159,7 @@ const native: Record<string, string> = {
   'MetricHistory.markers': 'Lenient<[Lenient<HistoryMarker>]>',
   'Suggestion.link': 'URL', 'USProduct.url': 'URL', 'PlanReference.url': 'URL',
 };
-const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers']);
+const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows']);
 function answerStruct(name: string, fields: WireField[]): string[] {
   const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments', 'USProduct'].includes(name);
   const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',

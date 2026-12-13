@@ -4,10 +4,11 @@
  * tests Blood tests lists, and the plan tiles each row's page shows. One table the phone's drawing is held to
  * (PhonePlanRowsTableTests.swift replays it through HealthPage).
  *
- * Characterised on main's code before the move: `drawnToday` states, in TypeScript, the rules
- * TopicPlan.swift held then (HealthPage.init, isLabEgfr, PlanTiles.pages), over the engine's screen answer
- * for each record at the table's instant. Never written by hand: packages/health-core/src/__fixtures__/
- * phone-plan-rows-cases.json, copied to the app's tests by ios/scripts/build-engine.mjs.
+ * Characterised on main's code before the move (commit "Tests: characterise the rows the iPhone builds from the
+ * plan"), when the generator stated the rules TopicPlan.swift held (HealthPage.init, isLabEgfr, PlanTiles.pages).
+ * Since the move it reads the engine's `myData.planRows` and the table is unchanged byte for byte. Never written
+ * by hand: packages/health-core/src/__fixtures__/phone-plan-rows-cases.json, copied to the app's tests by
+ * ios/scripts/build-engine.mjs.
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) `git diff` the table: any change is
  * a change to what the phone draws; (3) set `tableSHA256` and `checkedCases` in PhonePlanRowsTableTests.swift;
@@ -26,37 +27,34 @@ const TABLE = join(__dirname, '../../packages/health-core/src/__fixtures__/phone
 type Row = { metric: string; series?: string | null };
 type Tile = { key: string };
 type Screen = {
-  myData: { vitals: Row[]; bloodTests: Row[]; psa: Row; labTests?: Row[] | null; egfr?: { source: string } | null };
+  myData: {
+    vitals: Row[]; bloodTests: Row[]; psa: Row; labTests?: Row[] | null; egfr?: { source: string } | null;
+    planRows?: { weightTarget: string | null; cholesterol: string[]; nonHdlOpens: string | null; egfrOpens: string | null; egfrHides: string | null; tilePages: Record<string, string[]> };
+  };
   plan: { sections?: unknown; tiles?: Tile[] | null };
 };
 
 /** A row's id as the phone keys it (MyData.swift `MyDataRow.id`). */
 const idOf = (row: Row) => (row.series ? `${row.series}:${row.metric}` : row.metric);
 
-/** What the phone drew from one screen answer on main before the move (TopicPlan.swift). */
-function drawnToday(screen: Screen) {
+/** What the phone draws from one screen answer: the engine's `myData.planRows` (phone-plan-rows.ts), each id
+ *  looked up among the answer's rows and tiles as HealthPage does (TopicPlan.swift). */
+function drawn(screen: Screen) {
   const data = screen.myData;
+  const given = data.planRows;
   // PlanTiles: tiles only while the plan has sections; the first tile of a key.
   const tiles = screen.plan.sections ? screen.plan.tiles ?? [] : [];
   const tile = (key: string) => tiles.find((t) => t.key === key);
-  const bmi = tiles.find((t) => t.key === 'bmi') as (Tile & { label: string; value: string }) | undefined;
-  const lipids = ['apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa']
-    .flatMap((metric) => data.bloodTests.filter((r) => r.metric === metric).slice(0, 1));
-  const nonHdl = !!tile('nonHdl') && lipids.some((r) => r.metric === 'total_cholesterol') && lipids.some((r) => r.metric === 'hdl');
-  const isLabEgfr = (row: Row) => row.series === 'lab' && row.metric === 'egfr';
-  const creatinine = data.bloodTests.find((r) => r.metric === 'creatinine');
-  const opens = creatinine && data.egfr
-    ? (data.egfr.source === 'lab' ? data.labTests?.find(isLabEgfr) ?? creatinine : creatinine)
-    : null;
-  const pages: Record<string, string[]> = { weight: ['bmi', 'ibw', 'protein'], waist: ['whtr'], total_cholesterol: ['nonHdl'] };
   const rows = [...data.vitals, ...data.bloodTests, data.psa, ...(data.labTests ?? [])];
+  const row = (id: string | null | undefined) => rows.find((r) => idOf(r) === id);
+  const opens = data.egfr ? row(given?.egfrOpens) : undefined;
   return {
-    weightTarget: bmi ? `${bmi.label} ${bmi.value}` : null,
-    cholesterol: lipids.flatMap((r) => (r.metric === 'hdl' && nonHdl ? [idOf(r), 'nonHdl'] : [idOf(r)])),
+    weightTarget: given?.weightTarget ?? null,
+    cholesterol: (given?.cholesterol ?? []).filter((id) => (id === 'nonHdl' ? tile(id) && row(given?.nonHdlOpens) : data.bloodTests.some((r) => idOf(r) === id))),
     egfrOpens: opens ? idOf(opens) : null,
-    labs: (data.labTests ?? []).filter((r) => !(opens && isLabEgfr(r))).map(idOf),
+    labs: (data.labTests ?? []).map(idOf).filter((id) => id !== given?.egfrHides),
     tilePages: Object.fromEntries(rows.flatMap((r) => {
-      const shown = (pages[idOf(r)] ?? []).filter((key) => tile(key));
+      const shown = (given?.tilePages[idOf(r)] ?? []).filter((key) => tile(key));
       return shown.length ? [[idOf(r), shown]] : [];
     })),
   };
@@ -68,7 +66,7 @@ describe('the rows the iPhone builds from the plan (lead SH-PLANROWS)', () => {
       // The edits draw random row ids; numbered in order of first use, the table is the same on every run.
       const ids = new Map<string, string>();
       const record = JSON.stringify(build()).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (id) => ids.get(id) ?? ids.set(id, `row-${ids.size + 1}`).get(id)!);
-      return { name, record, ...drawnToday(JSON.parse(screenJson(record, NOW, DEVICE)) as Screen) };
+      return { name, record, ...drawn(JSON.parse(screenJson(record, NOW, DEVICE)) as Screen) };
     });
     // The table reaches each rule: a BMI line and none, non-HDL, the eGFR row opening the lab's page and
     // creatinine's while a lab eGFR is held, no eGFR row, and a tile on each page the phone shows tiles on.

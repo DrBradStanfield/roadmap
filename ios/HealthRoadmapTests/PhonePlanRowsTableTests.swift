@@ -42,15 +42,13 @@ final class PhonePlanRowsTableTests: XCTestCase {
     }
 
     /// The cholesterol rows as cholesterolRows (MyDataView+Sections.swift) draws them, by id.
-    private func cholesterol(_ page: HealthPage) -> [String] {
-        page.lipids.flatMap { row in row.metric == "hdl" && page.nonHdl != nil ? [row.id, "nonHdl"] : [row.id] }
-    }
+    private func cholesterol(_ page: HealthPage) -> [String] { page.lipids.map(\.id) }
 
     /// The tiles each row's page draws (MetricDetailView.swift), by row id, for pages with any.
     private func tilePages(_ page: HealthPage, _ data: MyData) -> [String: [String]] {
         let rows = data.vitals + data.bloodTests + [data.psa] + (data.labTests ?? [])
         return Dictionary(rows.compactMap { row in
-            let keys = PlanTiles.pages[row.id, default: []].compactMap { page.tiles[$0]?.key }
+            let keys = (data.planRows?.value?.tilePages[row.id] ?? []).compactMap { page.tiles[$0]?.key }
             return keys.isEmpty ? nil : (row.id, keys)
         }, uniquingKeysWith: { first, _ in first })
     }

@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: ae2b4ed39ad990ac
+// contractHash: 5faf0c3d813ba1da
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -178,7 +178,8 @@ data class MyData(
     val vo2Bands: Vo2MaxBands? = null,
     val inputRanges: Map<String, Map<String, MetricInputRange>>? = null,
     val documents: ShelfDocuments? = null,
-    val alcoholAnswers: AlcoholAnswers? = null
+    val alcoholAnswers: AlcoholAnswers? = null,
+    val planRows: PhonePlanRows? = null
 )
 
 @Serializable
@@ -204,6 +205,16 @@ data class MyDataRow(
     val target: String? = null,
     val previous: String? = null,
     val series: String? = null
+)
+
+@Serializable
+data class PhonePlanRows(
+    val weightTarget: String? = null,
+    val cholesterol: List<String>,
+    val nonHdlOpens: String? = null,
+    val egfrOpens: String? = null,
+    val egfrHides: String? = null,
+    val tilePages: Map<String, List<String>>
 )
 
 @Serializable

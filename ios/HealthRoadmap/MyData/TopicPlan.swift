@@ -94,9 +94,20 @@ struct HealthPage {
     private(set) var egfr: (data: EgfrRow, page: MyData.Row)?
     private(set) var pressureColumn = ValueRow.Column([])
     // Cholesterol.
-    private(set) var lipids: [MyData.Row] = []
-    /// Non-HDL after HDL, as on main: the engine's plain number (total less HDL); it opens total cholesterol's page.
-    private(set) var nonHdl: (tile: StatTile, total: MyData.Row)?
+    /// A cholesterol row: a lipid, or non-HDL (the plan's tile), which opens the row the engine names.
+    enum Lipid: Identifiable {
+        case row(MyData.Row)
+        case nonHdl(tile: StatTile, opens: MyData.Row)
+
+        var id: String {
+            switch self {
+            case .row(let row): row.id
+            case .nonHdl: "nonHdl"
+            }
+        }
+    }
+    /// In the engine's order (`myData.planRows`, health-core cholesterolRows).
+    private(set) var lipids: [Lipid] = []
     private(set) var lipidColumn = ValueRow.Column([])
     // Blood tests.
     private(set) var bloodTests: [MyData.Row] = []
@@ -144,41 +155,47 @@ struct HealthPage {
         }
         guard let data else { return }
         let reading = { (row: MyData.Row) -> Reading in (row.latest?.value, row.previous, row.unit, nil) }
+        // The rows the engine builds from the plan (`myData.planRows`, health-core planRows); none when it sends none.
+        let given = data.planRows?.value
+        let rows = data.vitals + data.bloodTests + [data.psa] + (data.labTests ?? [])
+        let row = { (id: String?) in rows.first { $0.id == id } }
 
         whtr = DerivedRow(whtrHistory)
         waist = data.vitals.first { $0.metric == "waist" }
         weight = data.vitals.first { $0.metric == "weight" }
         hba1c = data.bloodTests.first { $0.metric == "hba1c" }
-        weightTarget = tiles["bmi"].map { "\($0.label) \($0.value)" }
+        weightTarget = given?.weightTarget
         // The first row's reading: the ratio, or with none (no waist yet, or no height) the waist itself.
         let first: [Reading] = whtr.map { [($0.latest.value, $0.previous, "", nil)] } ?? waist.map { [reading($0)] } ?? []
         weightColumn = ValueRow.Column(first + [weight, hba1c].compactMap { $0 }.map(reading))
 
         pressure = data.vitals.first { $0.metric == MyData.bloodPressure }
         creatinine = data.bloodTests.first { $0.metric == "creatinine" }
-        // The eGFR row under creatinine, as on main: the lab's or ours, a tap opening its source's page.
-        if let creatinine, let shown = data.egfr?.value {
-            egfr = (shown, shown.source == "lab" ? data.labTests?.first(where: Self.isLabEgfr) ?? creatinine : creatinine)
+        // The eGFR row under creatinine, as on main: the lab's or ours, a tap opening the page the engine names.
+        if creatinine != nil, let shown = data.egfr?.value, let page = row(given?.egfrOpens) {
+            egfr = (shown, page)
         }
         let egfrReading: [Reading] = egfr.map { [($0.data.value, $0.data.previous, $0.data.unit, nil)] } ?? []
         pressureColumn = ValueRow.Column((creatinine.map { [reading($0)] } ?? []) + egfrReading)
 
-        lipids = ["apob", "ldl", "total_cholesterol", "hdl", "triglycerides", "lpa"].compactMap { metric in data.bloodTests.first { $0.metric == metric } }
-        if let tile = tiles["nonHdl"], let total = lipids.first(where: { $0.metric == "total_cholesterol" }), lipids.contains(where: { $0.metric == "hdl" }) {
-            nonHdl = (tile, total)
+        lipids = (given?.cholesterol ?? []).compactMap { (id: String) -> Lipid? in
+            if id == "nonHdl", let tile = tiles[id], let opens = row(given?.nonHdlOpens) { return .nonHdl(tile: tile, opens: opens) }
+            return data.bloodTests.first { $0.id == id }.map(Lipid.row)
         }
-        lipidColumn = ValueRow.Column(lipids.map(reading) + (nonHdl.map { [($0.tile.value, nil, $0.tile.unit, nil)] } ?? []))
+        lipidColumn = ValueRow.Column(lipids.map { (lipid: Lipid) -> Reading in
+            switch lipid {
+            case .row(let row): return reading(row)
+            case .nonHdl(let tile, _): return (tile.value, nil, tile.unit, nil)
+            }
+        })
 
         // A recorded PSA is a plain row like any lab value while no prostate screening question shows it (US-77).
         bloodTests = data.bloodTests + (data.psa.latest == nil || Self.asksProstate(data) ? [] : [data.psa])
-        labs = (data.labTests ?? []).filter { !(egfr != nil && Self.isLabEgfr($0)) }
+        labs = (data.labTests ?? []).filter { $0.id != given?.egfrHides }
         bloodColumn = ValueRow.Column((bloodTests + labs).map(reading) + egfrReading)
 
         showsScreening = data.screeningNote != nil || !data.screenings.isEmpty || !self[.screening].isEmpty
     }
-
-    /// The lab's own eGFR row.
-    static func isLabEgfr(_ row: MyData.Row) -> Bool { row.series == "lab" && row.metric == "egfr" }
 
     /// Whether the screening questions include prostate, where PSA is asked for and shown.
     static func asksProstate(_ data: MyData) -> Bool {
@@ -214,9 +231,6 @@ struct PlanTiles {
     }
 
     subscript(key: String) -> StatTile? { byKey[key] }
-
-    /// Each tile on its row's page (US-73 AC9): by the page's row id. Protein follows weight, as its target does.
-    static let pages: [String: [String]] = ["weight": ["bmi", "ibw", "protein"], "waist": ["whtr"], "total_cholesterol": ["nonHdl"]]
 }
 
 /// A worked-out series' row (the engine's `historyJson` series `whtr`, US-73 AC7): the newest

@@ -22,6 +22,7 @@ import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
 import { editPhoneRecord } from './phone-edit';
 import { movedRecord, myData, newRecord, readRecord, readView } from './my-data';
+import { phonePlanRows } from './phone-plan-rows';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
 import { recordTiles } from './record-tiles';
@@ -161,7 +162,12 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
   // And each screening's tests, newest first (screening-tests.ts).
-  const data = { ...myData(file, nowIso, choices, derived), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
+  // And the rows My health builds from the plan, by the phone's row ids (phone-plan-rows.ts).
+  const rows = myData(file, nowIso, choices, derived);
+  const data = {
+    ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
+    planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : []),
+  };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);
