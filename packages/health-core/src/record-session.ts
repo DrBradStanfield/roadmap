@@ -38,7 +38,7 @@ export const PERSIST_DEBOUNCE_MS = 800;
 export const REMOTE_POLL_MS = 60_000;
 export { REMOTE_THROTTLE_MS } from './refresh-pause'; // the pause; a pressed Sync now skips it (H31)
 
-export { ERASE_BUSY, ERASE_STALE_TAB, ERASE_UNREACHABLE, type EraseResult, type EraseSteps } from './record-session-erase';
+export { ERASE_BUSY, ERASE_STALE_TAB, ERASE_UNREACHABLE, type EraseReason, type EraseResult, type EraseSteps } from './record-session-erase';
 
 /** What an awaited save that failed says. */
 const SAVE_FAILED = 'Cloud sync failed — your latest changes are still on this device.';

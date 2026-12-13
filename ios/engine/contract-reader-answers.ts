@@ -3,7 +3,7 @@ import * as z from '../../packages/health-core/src/zod';
 import type { DoorName } from './contract';
 import { flag, number, text } from './contract-wire';
 import { maybe } from './contract-upload-view';
-import type { EraseReason } from '../../packages/health-core/src/record-session-erase';
+import type { EraseReason } from '../../packages/health-core/src/record-session';
 
 const summary = z.object({ id: text, title: text, summary: text }).check(z.meta({ id: 'LibrarySummary' }));
 const group = z.object({ title: text, pages: z.array(summary) }).check(z.meta({ id: 'LibraryGroup' }));
