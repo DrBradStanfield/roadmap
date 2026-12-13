@@ -167,13 +167,14 @@ final class DataEraser {
         // refused erase that got as far as the chat step.
         await chat.refresh()
         if case .refused = outcome { return step }
+        // The erase has landed and been counted: the reminders end before the slow Health step (S68).
+        await reminders?.refresh()
         // After the record: an erase refused there must change nothing (Health stays connected,
         // its anchors where they were), and Health's copies of typed values are only copies (D6).
         // Then Health disconnects (US-72 AC10).
         let healthErased = await health?.erased(wasConnected: healthWasConnected, epoch: epoch) ?? true
         await live?.forget()
         await keepUnits(units)
-        await reminders?.refresh()
         let after = (healthWasConnected ? EraseText.healthDisconnected : "") + (healthErased ? "" : EraseText.healthNotErased)
         switch outcome {
         case .erased(let text): return .finished(.erased(text + after))

@@ -8,7 +8,7 @@ import XCTest
 /// engine call keeps nothing. Erases and sign-ins are held with gates, never a fixed delay.
 @MainActor
 final class EraseGateTests: XCTestCase, CloudFixtures {
-    /// Holds the erase at its last step, the reminders' refresh, once armed: the cloud's
+    /// Holds the erase at the reminders' refresh (its last step here: no Apple Health, no units kept), once armed: the cloud's
     /// part of the erase is over, the erase itself is not.
     @MainActor
     final class LastStep {
