@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c0305d027f82ace7
+// contractHash: 00ab95ef39a7c331
 
 import Foundation
 
@@ -26,18 +26,37 @@ struct ChatEditsPreview: Decodable, Equatable, Sendable {
     var review: ChatEditReview?
 }
 
-enum CloudCloseAnswer: Equatable, Sendable {
-    case none, closed, copied, unreachable
+enum CloudCloseAnswer: Codable, Hashable, Sendable {
+    case notOpen
+    case closed
+    case copied
+    case unreachable
+    /// A value this build does not list (a later engine added it), as it was sent.
     case unknown(String)
 
-    init(_ text: String) {
-        switch text {
-        case "none": self = .none
-        case "closed": self = .closed
-        case "copied": self = .copied
-        case "unreachable": self = .unreachable
-        default: self = .unknown(text)
+    static let allCases: [CloudCloseAnswer] = [.notOpen, .closed, .copied, .unreachable]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .notOpen: return "none"
+        case .closed: return "closed"
+        case .copied: return "copied"
+        case .unreachable: return "unreachable"
+        case .unknown(let text): return text
         }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
     }
 }
 
@@ -65,16 +84,33 @@ struct CloudEraseAnswer: Decodable, Equatable, Sendable {
     }
 }
 
-enum CloudFlushAnswer: Equatable, Sendable {
-    case saved, failed
+enum CloudFlushAnswer: Codable, Hashable, Sendable {
+    case saved
+    case failed
+    /// A value this build does not list (a later engine added it), as it was sent.
     case unknown(String)
 
-    init(_ text: String) {
-        switch text {
-        case "saved": self = .saved
-        case "failed": self = .failed
-        default: self = .unknown(text)
+    static let allCases: [CloudFlushAnswer] = [.saved, .failed]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .saved: return "saved"
+        case .failed: return "failed"
+        case .unknown(let text): return text
         }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
     }
 }
 
@@ -86,16 +122,33 @@ struct CloudRecordView: Decodable, Equatable, Sendable {
     var eraseEpoch: Int?
 }
 
-enum CloudRefreshAnswer: Equatable, Sendable {
-    case changed, same
+enum CloudRefreshAnswer: Codable, Hashable, Sendable {
+    case changed
+    case same
+    /// A value this build does not list (a later engine added it), as it was sent.
     case unknown(String)
 
-    init(_ text: String) {
-        switch text {
-        case "changed": self = .changed
-        case "same": self = .same
-        default: self = .unknown(text)
+    static let allCases: [CloudRefreshAnswer] = [.changed, .same]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .changed: return "changed"
+        case .same: return "same"
+        case .unknown(let text): return text
         }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
     }
 }
 

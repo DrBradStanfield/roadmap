@@ -2439,7 +2439,7 @@ app" (Brad 2026-11-23). Pinned by
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
   its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. The step still separates opaque state from effects.
   US-25 AC64 types the screen, history, chat edits and reminders. The generators also read `contract-reader-answers.ts`
-  for library pages, index and links, Health writes, cloud open and erase, and five raw word lists (AC70). Swift stamps cloud replies before decoding.
+  for library pages, index and links, Health writes, cloud open and erase, and five bare-word answers, each an open enum read from the raw text with any case name its declaration gives (AC70). Swift stamps cloud replies before decoding.
 
 ## Phases
 

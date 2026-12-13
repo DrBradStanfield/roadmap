@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: c0305d027f82ace7
+// contractHash: 00ab95ef39a7c331
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -48,21 +48,15 @@ data class ChatEditsPreview(
     val review: ChatEditReview? = null
 )
 
-sealed interface CloudCloseAnswer {
-    object None : CloudCloseAnswer
-    object Closed : CloudCloseAnswer
-    object Copied : CloudCloseAnswer
-    object Unreachable : CloudCloseAnswer
-    data class Unknown(val text: String) : CloudCloseAnswer
-
+@Serializable
+@JvmInline
+value class CloudCloseAnswer(val value: String) {
     companion object {
-        fun read(text: String): CloudCloseAnswer = when (text) {
-            "none" -> None
-            "closed" -> Closed
-            "copied" -> Copied
-            "unreachable" -> Unreachable
-            else -> Unknown(text)
-        }
+        val NOT_OPEN = CloudCloseAnswer("none")
+        val CLOSED = CloudCloseAnswer("closed")
+        val COPIED = CloudCloseAnswer("copied")
+        val UNREACHABLE = CloudCloseAnswer("unreachable")
+        val KNOWN: List<CloudCloseAnswer> = listOf(NOT_OPEN, CLOSED, COPIED, UNREACHABLE)
     }
 }
 
@@ -78,17 +72,13 @@ data class CloudEraseAnswer(
     val view: CloudRecordView? = null
 )
 
-sealed interface CloudFlushAnswer {
-    object Saved : CloudFlushAnswer
-    object Failed : CloudFlushAnswer
-    data class Unknown(val text: String) : CloudFlushAnswer
-
+@Serializable
+@JvmInline
+value class CloudFlushAnswer(val value: String) {
     companion object {
-        fun read(text: String): CloudFlushAnswer = when (text) {
-            "saved" -> Saved
-            "failed" -> Failed
-            else -> Unknown(text)
-        }
+        val SAVED = CloudFlushAnswer("saved")
+        val FAILED = CloudFlushAnswer("failed")
+        val KNOWN: List<CloudFlushAnswer> = listOf(SAVED, FAILED)
     }
 }
 
@@ -100,17 +90,13 @@ data class CloudRecordView(
     val eraseEpoch: Long? = null
 )
 
-sealed interface CloudRefreshAnswer {
-    object Changed : CloudRefreshAnswer
-    object Same : CloudRefreshAnswer
-    data class Unknown(val text: String) : CloudRefreshAnswer
-
+@Serializable
+@JvmInline
+value class CloudRefreshAnswer(val value: String) {
     companion object {
-        fun read(text: String): CloudRefreshAnswer = when (text) {
-            "changed" -> Changed
-            "same" -> Same
-            else -> Unknown(text)
-        }
+        val CHANGED = CloudRefreshAnswer("changed")
+        val SAME = CloudRefreshAnswer("same")
+        val KNOWN: List<CloudRefreshAnswer> = listOf(CHANGED, SAME)
     }
 }
 

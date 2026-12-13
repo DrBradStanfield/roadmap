@@ -16,7 +16,8 @@ enum SystolicAdvance: Equatable {
     enum Event: Equatable {
         /// The systolic changed; `diastolic` is the diastolic's text at that moment.
         case typed(systolic: String, diastolic: String)
-        /// The engine's word for that pair; nil from an engine without the door.
+        /// The engine's word for that pair (health-core `BpAdvance`); nil from an engine without the
+        /// door. A word this build does not know (`unknown`) moves nothing, as `stay`.
         case judged(systolic: String, diastolic: String, word: BpAdvance?)
         /// The pause for `systolic` ran out; `focused`: the systolic has the focus now.
         case pauseEnded(systolic: String, focused: Bool)

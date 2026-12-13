@@ -87,20 +87,19 @@ extension HealthEngine {
         Self.readCloudFlush(try await doorCloudFlush()) == .saved
     }
 
-    typealias CloudClose = CloudCloseAnswer
-    typealias EraseHeld = EraseHeldAnswer
-
     /// Close the session. With `copyDown`, merge the cloud record onto the phone first.
     /// An answer this build does not know reads as `unreachable`: no copy is claimed.
     @discardableResult
-    func cloudClose(copyDown: Bool) async throws -> CloudClose {
+    func cloudClose(copyDown: Bool) async throws -> CloudCloseAnswer {
         let answer = Self.readCloudClose(try await doorCloudClose(copyDown: copyDown))
         if case .unknown = answer { return .unreachable }
         return answer
     }
 
-    /// An unlisted word or an absent door lets Disconnect proceed as before.
-    func eraseHeld() async throws -> EraseHeld? {
+    /// What `cloudEraseHeld` (which flushes first) says of an erase made here (US-25 AC16i, AC35);
+    /// the words: ios/engine/cloud-words.ts. Nil for an unlisted word and for an engine without the
+    /// door: Disconnect runs as before.
+    func eraseHeld() async throws -> EraseHeldAnswer? {
         guard let text = try await doorCloudEraseHeld() else { return nil }
         let answer = Self.readCloudEraseHeld(text)
         if case .unknown = answer { return nil }

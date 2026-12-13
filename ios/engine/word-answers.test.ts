@@ -6,6 +6,9 @@ import { answeredText } from './bundle.test-helpers';
 import { add, FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
 import { HOLD_MS } from './cloud';
 import { contractSchema, generatedFiles } from './contract-swift';
+import { kotlinFiles } from './contract-kotlin';
+import { wireType, type Named } from './contract-json';
+import * as z from '../../packages/health-core/src/zod';
 
 const schema = contractSchema();
 const files = generatedFiles();
@@ -19,12 +22,38 @@ it('keeps both bridge files byte-identical', () => {
 });
 
 function check(door: string, answers: string[]) {
-  const name = schema.doors[door].result?.ref;
+  const result = schema.doors[door].result;
+  const name = result?.ref;
   if (!name) throw new Error(`${door} has no named answer`);
+  expect(result, door).toEqual({ type: 'ref', ref: name, word: true });
   const method = 'read' + door[0].toUpperCase() + door.slice(1);
-  expect(swift).toContain(`static func ${method}(_ text: String) -> ${name} { ${name}(text) }`);
-  expect(schema.types[name], door).toEqual({ type: 'enum', open: true, word: true, values: answers });
+  expect(swift).toContain(`static func ${method}(_ text: String) -> ${name} { ${name}(rawValue: text) }`);
+  const { names: _, ...shape } = schema.types[name] as Extract<Named, { type: 'enum' }>;
+  expect(shape, door).toEqual({ type: 'enum', open: true, values: answers });
 }
+
+it('the generators refuse a word they cannot name or read as a whole answer', () => {
+  const named = new Map<string, Named>();
+  const word = (values: [string, ...string[]], names?: Record<string, string>) =>
+    z.enum(values).check(z.meta({ id: 'Word', wire: 'word', open: true, ...(names && { names }) }));
+  expect(() => wireType(word(['none']), named)).toThrow('"none" needs a declared case name');
+  expect(() => wireType(word(['unknown']), named)).toThrow('"unknown" needs a declared case name');
+  expect(() => wireType(word(['a'], { a: 'not_camel' }), named)).toThrow('is not a camel-case');
+  expect(() => wireType(z.nullable(word(['a'])), named)).toThrow('never null');
+  expect(() => wireType(z.object({ a: word(['a']) }).check(z.meta({ id: 'Holder' })), named)).toThrow("a door's whole answer");
+  expect(wireType(word(['none'], { none: 'notOpen' }), named)).toEqual({ type: 'ref', ref: 'Word', word: true });
+  expect(named.get('Word')).toEqual({ type: 'enum', values: ['none'], open: true, names: { none: 'notOpen' } });
+});
+
+it('both clients share the declared case names, and a Swift keyword is quoted', () => {
+  const swiftTypes = Object.values(files).join('\n');
+  const kotlin = Object.values(kotlinFiles()).join('\n');
+  for (const [value, swiftCase, kotlinCase] of [['none', 'notOpen', 'NOT_OPEN'], ['none', 'notHeld', 'NOT_HELD'], ['unknown', 'deliveryUnknown', 'DELIVERY_UNKNOWN']]) {
+    expect(swiftTypes).toContain(`case .${swiftCase}: return "${value}"`);
+    expect(kotlin).toMatch(new RegExp(`val ${kotlinCase} = \\w+\\("${value}"\\)`));
+  }
+  expect(swiftTypes).toContain('    case `defer`\n');
+});
 
 async function session() {
   const box = new FakeDropbox();

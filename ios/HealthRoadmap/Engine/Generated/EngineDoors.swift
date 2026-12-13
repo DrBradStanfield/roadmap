@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c0305d027f82ace7
+// contractHash: 00ab95ef39a7c331
 
 import Foundation
 import JavaScriptCore
@@ -52,7 +52,7 @@ extension HealthEngine {
         try await callAsync("cloudClose", [copyDown], read: read)
     }
 
-    static func readCloudClose(_ text: String) -> CloudCloseAnswer { CloudCloseAnswer(text) }
+    static func readCloudClose(_ text: String) -> CloudCloseAnswer { CloudCloseAnswer(rawValue: text) }
 
     /// `cloudEdit`: answers at once.
     func doorCloudEdit(editJson: String, erase: String, shownUnits: String, nowIso: String, unitsJson: String, shownLpaUnit: String) throws -> EditOutcome {
@@ -84,7 +84,7 @@ extension HealthEngine {
         try await callAsync("cloudFlush", [], read: read)
     }
 
-    static func readCloudFlush(_ text: String) -> CloudFlushAnswer { CloudFlushAnswer(text) }
+    static func readCloudFlush(_ text: String) -> CloudFlushAnswer { CloudFlushAnswer(rawValue: text) }
 
     /// `cloudHidden`: answers at once.
     func doorCloudHidden() throws -> String {
@@ -116,7 +116,7 @@ extension HealthEngine {
         try await callAsync("cloudRefresh", [], read: read)
     }
 
-    static func readCloudRefresh(_ text: String) -> CloudRefreshAnswer { CloudRefreshAnswer(text) }
+    static func readCloudRefresh(_ text: String) -> CloudRefreshAnswer { CloudRefreshAnswer(rawValue: text) }
 
     /// `cloudVisible`: answers at once.
     func doorCloudVisible() throws -> String {
@@ -234,7 +234,7 @@ extension HealthEngine {
         try optionalCall("bpSysAdvance", [systolic, diastolic])
     }
 
-    static func readBpSysAdvance(_ text: String) -> BpAdvance { BpAdvance(text) }
+    static func readBpSysAdvance(_ text: String) -> BpAdvance { BpAdvance(rawValue: text) }
 
     /// `documentOriginal`, its settled value read by `read` on the engine's queue.
     func doorDocumentOriginal<T: Sendable>(id: String, read: @escaping (JSValue) throws -> T) async throws -> T? {
@@ -266,7 +266,7 @@ extension HealthEngine {
         try await optionalCall("cloudEraseHeld", [], read: read)
     }
 
-    static func readCloudEraseHeld(_ text: String) -> EraseHeldAnswer { EraseHeldAnswer(text) }
+    static func readCloudEraseHeld(_ text: String) -> EraseHeldAnswer { EraseHeldAnswer(rawValue: text) }
 
     /// `uploadStartJson`: answers at once; nil from an engine without it.
     func doorUploadStartJson(platform: String) throws -> String? {

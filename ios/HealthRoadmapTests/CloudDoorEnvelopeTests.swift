@@ -59,7 +59,7 @@ final class CloudDoorEnvelopeTests: XCTestCase {
 
     func testCloseWords() async throws {
         let rows: [(String, CloudCloseAnswer, CloudCloseAnswer)] = [
-            ("none", .none, .none), ("closed", .closed, .closed), ("copied", .copied, .copied),
+            ("none", .notOpen, .notOpen), ("closed", .closed, .closed), ("copied", .copied, .copied),
             ("unreachable", .unreachable, .unreachable), ("later", .unknown("later"), .unreachable)
         ]
         let e = try words("cloudClose", rows.map { $0.0 })
@@ -85,7 +85,7 @@ final class CloudDoorEnvelopeTests: XCTestCase {
 
     func testSystolicWords() throws {
         let rows: [(String, BpAdvance, BpAdvance?)] = [
-            ("advance", .advance, .advance), ("defer", .`defer`, .`defer`), ("stay", .stay, .stay), ("later", .unknown("later"), nil)
+            ("advance", .advance, .advance), ("defer", .`defer`, .`defer`), ("stay", .stay, .stay), ("later", .unknown("later"), .unknown("later"))
         ]
         let e = try words("bpSysAdvance", rows.map { $0.0 }, promise: false)
         for (text, word, advance) in rows {
@@ -122,7 +122,7 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         let saved = try await engine.cloudFlush()
         XCTAssertTrue(saved, "'saved' with nothing open")
         let closed = try await engine.cloudClose(copyDown: true)
-        XCTAssertEqual(closed, HealthEngine.CloudClose.none)
+        XCTAssertEqual(closed, .notOpen)
         let held = try await engine.eraseHeld()
         XCTAssertEqual(held, .notHeld)
     }

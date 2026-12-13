@@ -54,7 +54,9 @@ export function answerBreaks(frozen: Record<string, Named>, now: Record<string, 
     if (!is || is.type !== was.type) breaks.push(`${name}: ${is ? 'kind changed' : 'removed'}`);
     else if (was.type === 'object' && is.type === 'object') fieldsBreak(name, was.fields, is.fields);
     else if (was.type === 'enum' && is.type === 'enum') {
-      const kept = was.values.every((v) => is.values.includes(v)) && !!was.open === !!is.open && was.word === is.word;
+      // A declared case name (US-25 AC70) is the callers' name: it stays.
+      const named = Object.entries(was.names ?? {}).every(([v, n]) => is.names?.[v] === n);
+      const kept = was.values.every((v) => is.values.includes(v)) && !!was.open === !!is.open && named;
       if (!kept || (!was.open && is.values.length !== was.values.length)) breaks.push(`${name}: values changed`);
     } else if (was.type === 'union' && is.type === 'union') {
       if (was.discriminator !== is.discriminator || !!was.open !== !!is.open) breaks.push(`${name}: union changed`);
@@ -137,7 +139,7 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
     expect(answerBreaks(was, was)).toEqual([]);
     expect(answerBreaks(was, row([...(was.Row as { fields: WireField[] }).fields, { name: 'extra', type: 'int', optional: true }]))).toEqual([]);
     expect(answerBreaks(was, { ...was, Kind: { type: 'enum', values: ['a', 'b'], open: true } })).toEqual([]);
-    expect(answerBreaks({ Kind: { type: 'enum', values: ['a'], open: true, word: true } }, was)).toEqual(['Kind: values changed']);
+    expect(answerBreaks({ Kind: { type: 'enum', values: ['a'], open: true, names: { a: 'first' } } }, was)).toEqual(['Kind: values changed']);
     const block = was.Block as Extract<Named, { type: 'union' }>;
     expect(answerBreaks(was, { ...was, Block: { ...block, cases: [...block.cases, { tag: 'image', fields: [] }] } })).toEqual([]);
     expect(answerBreaks(was, row([{ name: 'note', type: 'string', optional: true }]))).toEqual(['Row.id: removed']);

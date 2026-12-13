@@ -298,7 +298,7 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
 
     /// The tap asks the same door the Disconnect asks; an unknown word reads as nothing.
     func testTheTapReadsTheDoor_US25_AC35() async throws {
-        for (answer, read) in [("definite", .definite), ("transient", .transient), ("a-word-this-build-does-not-know", nil)] as [(String, HealthEngine.EraseHeld?)] {
+        for (answer, read) in [("definite", .definite), ("transient", .transient), ("a-word-this-build-does-not-know", nil)] as [(String, EraseHeldAnswer?)] {
             let sync = try await open([answer])
             let held = await sync.eraseHeld()
             XCTAssertEqual(held, read, answer)

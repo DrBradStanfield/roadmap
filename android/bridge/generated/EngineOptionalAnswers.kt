@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: c0305d027f82ace7
+// contractHash: 00ab95ef39a7c331
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -22,39 +22,27 @@ import kotlinx.serialization.json.jsonPrimitive
 // Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.
 
 
-sealed interface BpAdvance {
-    object Advance : BpAdvance
-    object Defer : BpAdvance
-    object Stay : BpAdvance
-    data class Unknown(val text: String) : BpAdvance
-
+@Serializable
+@JvmInline
+value class BpAdvance(val value: String) {
     companion object {
-        fun read(text: String): BpAdvance = when (text) {
-            "advance" -> Advance
-            "defer" -> Defer
-            "stay" -> Stay
-            else -> Unknown(text)
-        }
+        val ADVANCE = BpAdvance("advance")
+        val DEFER = BpAdvance("defer")
+        val STAY = BpAdvance("stay")
+        val KNOWN: List<BpAdvance> = listOf(ADVANCE, DEFER, STAY)
     }
 }
 
-sealed interface EraseHeldAnswer {
-    object None : EraseHeldAnswer
-    object Transient : EraseHeldAnswer
-    object Definite : EraseHeldAnswer
-    object DeliveryUnknown : EraseHeldAnswer
-    object Expired : EraseHeldAnswer
-    data class Unknown(val text: String) : EraseHeldAnswer
-
+@Serializable
+@JvmInline
+value class EraseHeldAnswer(val value: String) {
     companion object {
-        fun read(text: String): EraseHeldAnswer = when (text) {
-            "none" -> None
-            "transient" -> Transient
-            "definite" -> Definite
-            "unknown" -> DeliveryUnknown
-            "expired" -> Expired
-            else -> Unknown(text)
-        }
+        val NOT_HELD = EraseHeldAnswer("none")
+        val TRANSIENT = EraseHeldAnswer("transient")
+        val DEFINITE = EraseHeldAnswer("definite")
+        val DELIVERY_UNKNOWN = EraseHeldAnswer("unknown")
+        val EXPIRED = EraseHeldAnswer("expired")
+        val KNOWN: List<EraseHeldAnswer> = listOf(NOT_HELD, TRANSIENT, DEFINITE, DELIVERY_UNKNOWN, EXPIRED)
     }
 }
 

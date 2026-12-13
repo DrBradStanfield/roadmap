@@ -110,15 +110,17 @@ export function groupedJson(file: Record<string, unknown>): string {
 }
 
 /** A wire type, neutral: what any platform's generator reads. */
-export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'map' | 'ref'; items?: WireType; ref?: string; enum?: string[]; nullable?: true }
+/** `word`: a door's whole answer is the enum's bare value, not JSON (US-25 AC70). */
+export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknown' | 'bytes' | 'callback' | 'array' | 'map' | 'ref'; items?: WireType; ref?: string; enum?: string[]; nullable?: true; word?: true }
 /** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
 export type WireField = WireType & { name: string; optional?: true; const?: string | boolean };
-/** An `open` enum or union reads a value or case it does not list as unknown, so an engine may add one later. */
-export type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true; word?: true }
+/** An `open` enum or union reads a value or case it does not list as unknown, so an engine may add one later.
+ *  An enum's `names`: the case name both generators use for a value that cannot be one (US-25 AC70). */
+export type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true; names?: Record<string, string> }
   | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }>; open?: true };
 
 const defOf = (schema: z.core.$ZodType) => (schema as unknown as { _zod: { def: Record<string, unknown> & { type: string } } })._zod.def;
-export const metaOf = (schema: z.ZodMiniType) => z.globalRegistry.get(schema) as { id?: string; wire?: string; open?: boolean } | undefined;
+export const metaOf = (schema: z.ZodMiniType) => z.globalRegistry.get(schema) as { id?: string; wire?: string; open?: boolean; names?: Record<string, string> } | undefined;
 
 /** Optional, nullable and default peeled off a schema, and what they said. */
 function peel(schema: z.ZodMiniType): { inner: z.ZodMiniType; optional: boolean; nullable: boolean } {
@@ -136,7 +138,11 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
   const def = defOf(schema);
   const meta = metaOf(schema);
   switch (def.type) {
-    case 'nullable': return { ...wireType(def.innerType as z.ZodMiniType, named), nullable: true };
+    case 'nullable': {
+      const inner = wireType(def.innerType as z.ZodMiniType, named);
+      if (inner.word) throw new Error(`${inner.ref}: a bare-word answer is never null`);
+      return { ...inner, nullable: true };
+    }
     case 'string': return { type: 'string' };
     case 'number': {
       // z.int() carries its format on its own def; a number checked with z.int() on that check's. Classic read the
@@ -148,15 +154,16 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
     case 'enum': {
       const values = Object.values(def.entries as Record<string, string>);
       if (!meta?.id) return { type: 'string', enum: values };
-      named.set(meta.id, { type: 'enum', values, ...(meta.open && { open: true as const }), ...(meta.wire === 'word' && { word: true as const }) });
-      return { type: 'ref', ref: meta.id };
+      for (const value of values) caseName(meta.id, value, meta.names);
+      named.set(meta.id, { type: 'enum', values, ...(meta.open && { open: true as const }), ...(meta.names && { names: meta.names }) });
+      return { type: 'ref', ref: meta.id, ...(meta.wire === 'word' && { word: true as const }) };
     }
     case 'unknown': return { type: 'unknown' };
     case 'custom':
       if (meta?.wire === 'bytes' || meta?.wire === 'callback') return { type: meta.wire };
       break;
-    case 'record': return { type: 'map', items: wireType(def.valueType as z.ZodMiniType, named) };
-    case 'array': return { type: 'array', items: wireType(def.element as z.ZodMiniType, named) };
+    case 'record': return { type: 'map', items: inside(wireType(def.valueType as z.ZodMiniType, named)) };
+    case 'array': return { type: 'array', items: inside(wireType(def.element as z.ZodMiniType, named)) };
     case 'object':
     case 'union':
       if (!meta?.id) break;
@@ -177,12 +184,27 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
   throw new Error(`contract.ts: no wire type for a ${def.type}${meta?.id ? '' : ' (an object or union needs .meta({ id }))'}`);
 }
 
+/** An enum value's case name in both generators: its declared name, else the value in camel case.
+ *  `none` and `unknown` need a declared one: Swift's Optional and the open enum's `unknown(text)` take them. */
+export function caseName(type: string, value: string, names?: Record<string, string>): string {
+  const name = names?.[value];
+  if (!name && (value === 'none' || value === 'unknown')) throw new Error(`${type}: "${value}" needs a declared case name`);
+  if (!/^[a-z][a-zA-Z]*(-[a-z]+)*$/.test(name ?? value)) throw new Error(`${type}: "${name ?? value}" is not a camel-case or dashed name`);
+  return (name ?? value).replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+}
+
+/** A bare word is a door's whole answer: never a field, an argument or an item. */
+function inside(type: WireType): WireType {
+  if (type.word) throw new Error(`${type.ref}: a bare-word answer is a door's whole answer`);
+  return type;
+}
+
 function fields(object: z.ZodMiniType, named: Map<string, Named>): WireField[] {
   return Object.entries((object as z.ZodMiniObject).shape).map(([name, schema]) => {
     const { inner, optional, nullable } = peel(schema as z.ZodMiniType);
     const def = defOf(inner);
     const value = def.type === 'literal' ? (def.values as Array<string | boolean>)[0] : undefined;
-    const literal = value === undefined ? wireType(inner, named) : { type: typeof value === 'boolean' ? 'bool' as const : 'string' as const, const: value };
+    const literal = value === undefined ? inside(wireType(inner, named)) : { type: typeof value === 'boolean' ? 'bool' as const : 'string' as const, const: value };
     return { name, ...literal, ...(optional && { optional: true as const }), ...(nullable && { nullable: true as const }) };
   });
 }
@@ -190,5 +212,5 @@ function fields(object: z.ZodMiniType, named: Map<string, Named>): WireField[] {
 const argFields = (args: readonly Arg[] | undefined, named: Map<string, Named>): WireField[] =>
   (args ?? []).map(([name, schema]) => {
     const { inner, optional, nullable } = peel(schema);
-    return { name, ...wireType(inner, named), ...(optional && { optional: true as const }), ...(nullable && { nullable: true as const }) };
+    return { name, ...inside(wireType(inner, named)), ...(optional && { optional: true as const }), ...(nullable && { nullable: true as const }) };
   });
