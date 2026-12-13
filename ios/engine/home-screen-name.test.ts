@@ -59,7 +59,7 @@ const permissionPrompts: Record<string, string> = {
   NSCameraUsageDescription:
     "This app uses the camera to scan a paper lab report. With your agreement, the pages are sent to Dr Brad's server and an AI service to be read.",
   NSHealthShareUsageDescription:
-    'This app reads your sex, month and year of birth, weight, height, waist and blood pressure from Apple Health, so your record and your plan stay up to date without typing. It never keeps your day of birth. Those go only into your record, on this iPhone or in the Dropbox or Google Drive you connect. It also reads your resting heart rate, sleep, VO2 max and steps, which it shows you and keeps only on this iPhone, never in your record.',
+    'This app reads your sex, month and year of birth, weight, height, waist and blood pressure from Apple Health, so your record stays up to date without typing. It never keeps your day of birth. Those go only into your record, on this iPhone or in the Dropbox or Google Drive you connect. It also reads your resting heart rate, sleep, VO2 max and steps, which it shows you and keeps only on this iPhone, never in your record.',
   NSHealthUpdateUsageDescription:
     'This app saves the weight, waist and blood pressure you type into the app to Apple Health.',
   NSHealthClinicalHealthRecordsShareUsageDescription:
