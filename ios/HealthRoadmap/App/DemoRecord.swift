@@ -47,10 +47,13 @@ enum DemoRecord {
 
     /// With `--unreadable-record` too, the record is a newer app's file, written at each launch in its
     /// own folder so the demo record stays as it was: My health cannot open it (UI test, US-11 H114).
-    nonisolated static var unreadable: Bool { ProcessInfo.processInfo.arguments.contains("--unreadable-record") }
+    /// With `--uninterpretable-record` instead, the file there is not JSON at all (UI test, US-25 AC68).
+    nonisolated static var unreadable: Bool { ProcessInfo.processInfo.arguments.contains("--unreadable-record") || uninterpretable }
+    nonisolated static var uninterpretable: Bool { ProcessInfo.processInfo.arguments.contains("--uninterpretable-record") }
     nonisolated static func writeUnreadable(in folder: URL) throws {
         guard isOn, unreadable else { return }
-        try Data(#"{"schemaVersion": 999, "measurements": []}"#.utf8).write(to: RecordStore.file(in: folder))
+        let bytes = uninterpretable ? "not a record" : #"{"schemaVersion": 999, "measurements": []}"#
+        try Data(bytes.utf8).write(to: RecordStore.file(in: folder))
     }
 
     /// With `--demo-sample` too, an empty Demo folder gets the synthetic record (DemoSample.swift), so the

@@ -198,7 +198,7 @@ extension PlanCard {
     var anchor: String { "card.\(id)" }
 
     /// The reduce-alcohol card's question (US-60) goes only to the card holding it; the rest get nil.
-    func asking(_ question: AlcoholQuestion?) -> AlcoholQuestion? {
+    func asking(_ question: AlcoholQuestion) -> AlcoholQuestion? {
         suggestions.contains { $0.id == Suggestion.reduceAlcohol } ? question : nil
     }
 }

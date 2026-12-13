@@ -13,8 +13,9 @@ export type EraseChatStep = 'erased' | 'unreached' | 'unread' | 'unopened';
 export type EraseOutcome =
   /** The record is erased. */
   | { record: 'erased'; chat: EraseChatStep }
-  /** The erase landed nowhere, after the chat step: the record is as it was (lead S57). */
-  | { record: 'not-saved'; chat: EraseChatStep }
+  /** The erase landed nowhere, after the chat step: the record is as it was (lead S57). `chat` is null
+   *  on the iPhone when it could not write its own chat file, so nothing is said of it (lead S58a). */
+  | { record: 'not-saved'; chat: EraseChatStep | null }
   /** The record erase stopped with words of its own; `chat` is null when it stopped before the chat step ran. */
   | { record: 'failed'; reason: string; chat: EraseChatStep | null };
 
@@ -46,7 +47,7 @@ export function eraseOutcomeWords(outcome: EraseOutcome): string {
     case 'erased':
       return CHAT_AFTER_ERASE[outcome.chat];
     case 'not-saved':
-      return `Your health record was not deleted: the erase could not be saved. ${CHAT_AFTER_FAILURE[outcome.chat]} Try again.`;
+      return `Your health record was not deleted: the erase could not be saved.${outcome.chat ? ` ${CHAT_AFTER_FAILURE[outcome.chat]}` : ''} Try again.`;
     case 'failed':
       return outcome.chat ? `${outcome.reason} ${CHAT_AFTER_FAILURE[outcome.chat]}` : outcome.reason;
   }

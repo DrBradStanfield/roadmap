@@ -51,7 +51,7 @@ final class OnboardingChangeTests: XCTestCase {
         for (step, answers, expected) in rows {
             let result = await OnboardingSteps.change(
                 for: step, answers: answers, profile: profile, recordWeight: 70, recordUnits: "si",
-                staleWeight: false, confirmedWeight: unexpectedConfirmation(), today: today,
+                staleWeight: false, confirmedWeight: unexpectedConfirmation, today: today,
                 convert: { try? await engine.convert($0, metric: $1, from: $2, to: $3) })
             XCTAssertEqual(result, expected, "\(step)")
         }
@@ -76,7 +76,7 @@ final class OnboardingChangeTests: XCTestCase {
         for (answers, row, expected) in rows {
             let result = await OnboardingSteps.change(
                 for: .weight, answers: answers, profile: nil, recordWeight: 160, recordUnits: "conventional",
-                staleWeight: true, confirmedWeight: row, today: today, convert: { _, _, _, _ in nil })
+                staleWeight: true, confirmedWeight: { row }, today: today, convert: { _, _, _, _ in nil })
             XCTAssertEqual(result, expected)
         }
     }

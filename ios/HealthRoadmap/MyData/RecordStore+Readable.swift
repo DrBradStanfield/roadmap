@@ -8,6 +8,8 @@ extension RecordStore {
     struct Readable {
         let json: String
         let drawn: HealthEngine.Drawn?
+        /// The landed record's eraseEpoch, drawn or not (`landedEpoch`, H113); nil when unknown.
+        let eraseEpoch: Int?
     }
 
     /// Whether the record can be read or written (lead S55, US-25 AC16f, AC21): one answer, checked in
@@ -44,7 +46,7 @@ extension RecordStore {
     var readable: Readable? {
         switch hold {
         case .predatesErase, .empty, .unreadable(kept: false): nil
-        case .readable, .heldUndrawn, .unreadable(kept: true): Readable(json: recordJSON, drawn: drawn)
+        case .readable, .heldUndrawn, .unreadable(kept: true): Readable(json: recordJSON, drawn: drawn, eraseEpoch: landedEpoch)
         }
     }
     /// My health's rows and forms; nil while the record cannot be read.
@@ -55,6 +57,7 @@ extension RecordStore {
     var topics: TopicLayout? { readable?.drawn?.topics }
     /// Dr Brad's screening views, from the same call (US-77).
     var screeningViews: [ScreeningView] { readable?.drawn?.screeningViews ?? [] }
-    /// The rows the store holds, read or not: its own sheet pins, marks and units keep reading them.
+    /// The drawing the store holds, read or not: a sheet's pin (`screen`) reads its units and Lp(a) unit here.
+    /// Its eraseEpoch is read from `landedEpoch`, never from here (H113).
     var heldData: MyData? { drawn?.myData }
 }

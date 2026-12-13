@@ -2,7 +2,7 @@
 import { flushSync } from 'react-dom';
 import { useRef, useState, type ReactNode } from 'react';
 import { errorAria, focusById, type FormKit } from './form-kit';
-import { ALCOHOL_OPTIONS } from './AlcoholQuestion';
+import { ALCOHOL_OPTIONS, ALCOHOL_UNANSWERED } from '@roadmap/health-core/alcohol-question-words';
 import { MONTHS_FULL } from '../lib/constants';
 import { blockNonIntegerKeys } from '../lib/blood-test-cell';
 import { SEXES } from '@roadmap/health-core/types';
@@ -197,7 +197,7 @@ export function AboutRows(props: AboutRowsProps) {
       missing: !inputs.birthYear || !!allErrors.birthMonth || !!allErrors.birthYear },
     // US-60 AC4: unanswered is an answer here, so it never opens itself.
     { key: 'alcohol', label: 'Alcohol', editor: editors.alcohol, missing: false,
-      value: ALCOHOL_OPTIONS.find(o => o.value === inputs.alcohol)?.label ?? 'Not answered' },
+      value: ALCOHOL_OPTIONS.find(o => o.value === inputs.alcohol)?.label ?? ALCOHOL_UNANSWERED },
   ];
   const open = (key: AboutKey) => {
     setAboutOpen(prev => new Set(prev).add(key));

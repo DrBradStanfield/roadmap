@@ -95,7 +95,7 @@ describe('US-11 AC6 — an out-of-date tab cannot delete data; it is told to rel
     const remote = cloudBody(cloud);
     const run = steps();
 
-    expect(await stale.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, chatErased: false });
+    expect(await stale.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, reason: 'failed', chatErased: false });
 
     expect(run.teardown).not.toHaveBeenCalled();
     expect(run.chat).not.toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe('US-11 AC6 — an out-of-date tab cannot delete data; it is told to rel
     const device = snapshot();
     const run = steps();
 
-    expect(await guest.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, chatErased: false });
+    expect(await guest.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, reason: 'failed', chatErased: false });
 
     expect(run.teardown).not.toHaveBeenCalled();
     expect(run.chat).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ describe('US-11 AC6 — an out-of-date tab cannot delete data; it is told to rel
     const read = vi.spyOn(frozenPage.PageDevice.prototype, 'read');
     const run = steps();
 
-    expect(await frozen.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, chatErased: false });
+    expect(await frozen.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, reason: 'failed', chatErased: false });
 
     expect(read).not.toHaveBeenCalled(); // the device copy is not read
     read.mockRestore();
@@ -193,7 +193,7 @@ describe('US-11 AC6 — an out-of-date tab cannot delete data; it is told to rel
     const remote = cloudBody(cloud);
     const run = steps();
 
-    expect(await frozen.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, chatErased: false });
+    expect(await frozen.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, reason: 'failed', chatErased: false });
 
     expect(run.teardown).not.toHaveBeenCalled();
     expect(snapshot()).toEqual(device);
@@ -209,7 +209,7 @@ describe('US-11 AC6 — an out-of-date tab cannot delete data; it is told to rel
     const device = snapshot();
     const run = steps();
 
-    expect(await guest.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, chatErased: false });
+    expect(await guest.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, reason: 'failed', chatErased: false });
 
     expect(run.teardown).not.toHaveBeenCalled();
     expect(run.chat).not.toHaveBeenCalled();
@@ -227,7 +227,7 @@ describe('US-11 AC6 — an out-of-date tab cannot delete data; it is told to rel
     const device = snapshot();
     const run = steps();
 
-    expect(await stale.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, chatErased: false });
+    expect(await stale.deleteAllData(run)).toEqual({ success: false, error: ERASE_STALE_TAB, reason: 'failed', chatErased: false });
 
     expect(run.teardown).not.toHaveBeenCalled(); // the guest's reminder row on the server is not cancelled
     expect(run.chat).not.toHaveBeenCalled();
@@ -272,7 +272,7 @@ describe('US-11 AC6 — an out-of-date tab cannot delete data; it is told to rel
     const device = snapshot();
     const remote = cloudBody(cloud);
 
-    expect(await tab.deleteAllData(steps())).toEqual({ success: false, error: ERASE_STALE_TAB, chatErased: false });
+    expect(await tab.deleteAllData(steps())).toEqual({ success: false, error: ERASE_STALE_TAB, reason: 'failed', chatErased: false });
     expect(snapshot()).toEqual(device);
     expect(cloudBody(cloud)).toBe(remote);
   });

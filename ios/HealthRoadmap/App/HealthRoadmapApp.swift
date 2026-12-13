@@ -9,10 +9,10 @@ struct HealthRoadmapApp: App {
 
     var body: some Scene {
         WindowGroup {
-            switch launch.parts {
-            case nil:
+            switch launch.state {
+            case .building:
                 LaunchView()
-            case .success(let parts)?:
+            case .ready(let parts):
                 RootView(engine: parts.engine, store: parts.store, sync: parts.sync, chat: parts.chat)
                     .environment(parts.reminders).environment(parts.reminderTaps).environment(parts.health).environment(parts.eraser).environment(parts.live)
                     .task { await parts.sync.start() }
@@ -22,8 +22,18 @@ struct HealthRoadmapApp: App {
                     .onAppear { LaunchClock.mark("app shown") }
                     .defaultAppStorage(.app)
                     #endif
-            case .failure(let error)?:
-                ContentUnavailableView("The app could not start", systemImage: "exclamationmark.triangle", description: Text(error.localizedDescription))
+            case .failed(let error):
+                // No delete or disconnect here: both need the parts that failed to start (US-25 AC69).
+                ContentUnavailableView {
+                    Label("The app could not start", systemImage: "exclamationmark.triangle")
+                } description: {
+                    VStack(spacing: 8) {
+                        Text(error.localizedDescription)
+                        Text(EraseText.deleteTheApp)
+                    }
+                }
+                // Not initial: one try per return to the foreground, never a loop while in front (US-25 AC69).
+                .onChange(of: scenePhase) { _, phase in if phase == .active { launch.foreground() } }
             }
         }
     }
@@ -32,13 +42,22 @@ struct HealthRoadmapApp: App {
 /// Builds the app's parts as the process starts, without holding the main thread
 /// (US-25 AC21): the launch view shows until they are ready. Started from the app's
 /// init, not a view, so a background launch (a Health delivery) builds them too.
+/// A failed build is tried again when the app next comes to the foreground (US-25 AC69).
 @MainActor
 @Observable
 final class Launch {
-    /// Nil while the parts are built.
-    private(set) var parts: Result<AppParts, Error>?
+    private(set) var state = LaunchState<AppParts>.building
+    /// The build now running or last run: a Health delivery awaits it.
+    @ObservationIgnored private var building: Task<AppParts, Error>?
+    /// What builds the parts: `AppParts.build` in the app, a stand-in in tests.
+    private let build: @MainActor () async throws -> AppParts
 
-    init() {
+    init(build: @escaping @MainActor () async throws -> AppParts) {
+        self.build = build
+        start()
+    }
+
+    convenience init() {
         #if DEBUG
         MainThreadWatchdog.start()
         LaunchClock.mark("app init")
@@ -57,21 +76,62 @@ final class Launch {
         #else
         let health = HealthKitClient()
         #endif
-        let building = Task { try await AppParts.build(reminderTaps: reminderTaps, health: health) }
+        self.init { try await AppParts.build(reminderTaps: reminderTaps, health: health) }
         // Now, in the app's init, which runs as the process starts: Apple wants Health's
         // observer queries in place before launch finishes, or a background wake for new
         // Health data can be missed. The parts are still being built, so a delivery
-        // awaits them before it refreshes (adversary R1).
-        AppleHealthSync.observeAtLaunch(client: health) { try? await building.value.health }
+        // awaits them, or their retry, before it refreshes (adversary R1).
+        AppleHealthSync.observeAtLaunch(client: health) { [self] in try? await building?.value.health }
+    }
+
+    /// The app came to the foreground: after a failed build, build again.
+    func foreground() { send(.foreground) }
+
+    private func send(_ event: LaunchState<AppParts>.Event) {
+        let (next, build) = LaunchState<AppParts>.transition(state, event)
+        state = next
+        if build { start() }
+    }
+
+    /// Runs one build and lands its outcome in the state.
+    private func start() {
+        let task = Task { try await self.build() }
+        building = task
         Task {
             do {
-                parts = .success(try await building.value)
+                send(.built(try await task.value))
             } catch {
-                parts = .failure(error)
+                send(.failed(error))
             }
             #if DEBUG
             LaunchClock.mark("parts built")
             #endif
+        }
+    }
+}
+
+/// The launch's one state (US-25 AC69). Only a failure builds again, at a return to the
+/// foreground: never a second build while one runs, never a rebuild of built parts.
+/// Running the build twice is safe: the files' folder and the install's id are reused,
+/// and the first record is made only when none exists (RecordFile.swift).
+enum LaunchState<Parts> {
+    case building
+    case ready(Parts)
+    case failed(Error)
+
+    enum Event {
+        case built(Parts)
+        case failed(Error)
+        case foreground
+    }
+
+    /// The next state, and whether it starts a build.
+    static func transition(_ state: LaunchState, _ event: Event) -> (LaunchState, build: Bool) {
+        switch (state, event) {
+        case (.building, .built(let parts)): return (LaunchState.ready(parts), build: false)
+        case (.building, .failed(let error)): return (LaunchState.failed(error), build: false)
+        case (.failed, .foreground): return (LaunchState.building, build: true)
+        default: return (state, build: false)
         }
     }
 }

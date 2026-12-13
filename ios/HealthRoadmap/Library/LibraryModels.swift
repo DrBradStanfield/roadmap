@@ -41,10 +41,3 @@ extension LibrarySource {
         return url
     }
 }
-
-/// A measure's "About" page: the same link for every reader, whatever the value.
-struct LibraryLink: Decodable, Equatable, Sendable, Hashable {
-    let id: String
-    let title: String
-}
-

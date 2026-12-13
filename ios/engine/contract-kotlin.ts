@@ -3,7 +3,7 @@
 // in, never built here: no Kotlin compiler runs in this repo, so the output keeps to plain
 // kotlinx.serialization and contract-kotlin.test.ts checks its structure.
 import { contractHash, contractSchema, chunk, typeGroup, requiredDoors, type DoorSchema, type Group } from './contract-swift';
-import type { Named, WireField, WireType } from './contract-json';
+import { caseName, type Named, type WireField, type WireType } from './contract-json';
 
 const PACKAGE = 'com.drstanfield.healthroadmap.bridge';
 const FOLDER = 'android/bridge/generated';
@@ -90,7 +90,7 @@ function engineContractKotlin(group: Group): string {
     '    val VALUES: List<String> = listOf(', ...list(schema.values), '    )',
     '}');
   for (const [name, shape] of types) {
-    lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open) : kotlinUnion(name, shape)));
+    lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open, shape.names) : kotlinUnion(name, shape)));
   }
   return lines.join('\n') + '\n';
 }
@@ -102,12 +102,13 @@ function kotlinClass(name: string, fields: WireField[]): string[] {
 
 /** A closed enum as an enum class; an open one as a string value class, so a value a later engine
  *  adds still decodes, with the values this build knows as constants. */
-function kotlinEnum(name: string, values: string[], open?: true): string[] {
-  for (const value of values) if (!/^[a-z][a-zA-Z]*(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not a camel-case or dashed name`);
-  if (!open) return ['@Serializable', `enum class ${name} {`, ...values.map((v, at) => `    @SerialName(${quote(v)}) ${constant(v)}${at < values.length - 1 ? ',' : ''}`), '}'];
+function kotlinEnum(name: string, values: string[], open?: true, names?: Record<string, string>): string[] {
+  // Swift's case name, in Kotlin's constant case: both clients name a value alike.
+  const member = (value: string) => constant(caseName(name, value, names));
+  if (!open) return ['@Serializable', `enum class ${name} {`, ...values.map((v, at) => `    @SerialName(${quote(v)}) ${member(v)}${at < values.length - 1 ? ',' : ''}`), '}'];
   return ['@Serializable', '@JvmInline', `value class ${name}(val value: String) {`, '    companion object {',
-    ...values.map((v) => `        val ${constant(v)} = ${name}(${quote(v)})`),
-    `        val KNOWN: List<${name}> = listOf(${values.map(constant).join(', ')})`, '    }', '}'];
+    ...values.map((v) => `        val ${member(v)} = ${name}(${quote(v)})`),
+    `        val KNOWN: List<${name}> = listOf(${values.map(member).join(', ')})`, '    }', '}'];
 }
 
 /** A discriminated union as a sealed interface, each case a class nested in it under its tag. An open

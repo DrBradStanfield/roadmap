@@ -315,7 +315,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         let (store, sync, _) = try parts(health)
         await sync.refresh()
         XCTAssertEqual(health.recordAnchors, [nil], "read from the start")
-        XCTAssertEqual(memory.labResultsRules, HealthSyncMemory.labResultsRulesVersion)
+        XCTAssertEqual(memory.labResultsRules, 4, "the engine's version, kept")
         XCTAssertEqual(try rows(store).count, 1)
 
         await sync.refresh()
@@ -351,7 +351,8 @@ final class AppleHealthRecordsTests: XCTestCase {
     /// Rules version 4 (a result HealthKit took out of a panel now lands, AC17): a phone whose
     /// anchor was kept under version 3, past every such result it refused, reads every result again.
     func testAnAnchorKeptUnderRulesVersion3IsReadAgain_US72() async throws {
-        XCTAssertEqual(HealthSyncMemory.labResultsRulesVersion, 4)
+        let answered = try await HealthEngine().labResultsRulesVersion()
+        XCTAssertEqual(answered, 4, "the engine's version equals build 18's constant, so no phone reads its results again on release (M1)")
         memory.connected = true
         memory.labResultsAnchor = Data("version 3 build".utf8)
         memory.labResultsRules = 3
@@ -362,6 +363,27 @@ final class AppleHealthRecordsTests: XCTestCase {
         await sync.refresh()
         XCTAssertEqual(health.recordAnchors, [nil], "read from the start")
         XCTAssertEqual(memory.labResultsRules, 4)
+    }
+
+    /// US-72 AC19 (lead M1): the version is the engine's. An engine without the `labResultsRulesJson` door,
+    /// which the app never runs, moves nothing: the anchor and the kept version stay.
+    func testAnEngineWithoutTheRulesDoorKeepsTheAnchor_US72_AC19() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let strip = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.labResultsRulesJson; return o; })(HealthEngine);"
+        let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
+        let answered = try await engine.labResultsRulesVersion()
+        XCTAssertNil(answered)
+        memory.connected = true
+        memory.labResultsAnchor = Data("kept".utf8)
+        memory.labResultsRules = 3
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.pendingRecords = [Self.hba1c()]
+        let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
+        let sync = AppleHealthSync(store: store, engine: engine, client: health, memory: memory)
+        await sync.refresh()
+        XCTAssertEqual(health.recordAnchors, [Data("kept".utf8)], "read on from the kept anchor")
+        XCTAssertEqual(memory.labResultsRules, 3)
     }
 
     // MARK: AC2, AC5: the edit sent

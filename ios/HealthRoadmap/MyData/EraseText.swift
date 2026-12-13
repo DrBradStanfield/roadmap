@@ -87,10 +87,18 @@ enum EraseText {
         return text
     }
 
-    /// The engine refused: its own words, unless they are the plain "could not be reached".
-    static func refusal(_ engineWords: String?, provider: CloudProvider) -> String {
-        guard let engineWords, !engineWords.contains("could not be reached") else { return unreachable(provider) }
-        return "Nothing was deleted. \(engineWords)"
+    /// The cloud erase did not land (US-11 AC19; leads M6, S58a). The engine's typed reason picks the
+    /// words: an unreachable record keeps the app's own, which name the provider; any other says the
+    /// engine's sentence from the shared table, then the website's chat when that step deleted it.
+    /// The engine names the phone's chat as deleted only when the phone's own write said so
+    /// (`keepChat` true, the same answer `chatErased` holds here), so the two never disagree.
+    static func refused(_ answer: CloudEraseAnswer, chatErased: Bool, provider: CloudProvider) -> String {
+        if answer.reason == .unreachable { return unreachable(provider) }
+        // The engine this build bundles sends both, and an over-the-air one is never older; this is only a floor.
+        guard let words = answer.words else {
+            return failed(answer.error ?? "", chatErased: chatErased, cloudChatErased: answer.cloudChatErased, provider: provider)
+        }
+        return answer.cloudChat == .erased ? words + websiteChatDeleted(provider) : words
     }
 
     /// The erase failed after its chat step: a chat file may already be gone (re-check N2, L1).
@@ -98,8 +106,12 @@ enum EraseText {
         guard chatErased || cloudChatErased else { return "Nothing was deleted. \(reason)" }
         var text = "Your record was not erased. \(reason)"
         if chatErased { text += " Your chat history was deleted." }
-        if cloudChatErased { text += " Any website chat history in \(provider.label) was deleted." }
+        if cloudChatErased { text += websiteChatDeleted(provider) }
         return text
+    }
+
+    private static func websiteChatDeleted(_ provider: CloudProvider) -> String {
+        " Any website chat history in \(provider.label) was deleted."
     }
 
     /// Apple Health was connected: the erase disconnected it (US-72 AC10).
@@ -126,7 +138,10 @@ enum EraseText {
     static let confirmLocal = "This app can't read your record. Deleting it from this iPhone can't be undone. Copies in a cloud account may return if you reconnect."
 
     /// Nothing is erased; the one way left is named (review R4).
-    static let unreadable = "Your record on this iPhone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this iPhone."
+    static let unreadable = "Your record on this iPhone could not be read, so nothing was deleted. " + deleteTheApp
+
+    /// The one way left to delete when nothing in the app can (`unreadable`; the cannot-start screen, US-25 AC69).
+    static let deleteTheApp = "Deleting the app removes everything it keeps on this iPhone."
 
     /// The phone refused to write the erased record.
     static func notWritten(_ reason: String, chatErased: Bool) -> String {

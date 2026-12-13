@@ -20,7 +20,9 @@ import { cloudFailure, eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter
 import { eraseChatText } from './app-doors';
 import { movedBloodTests, parseEdit, refused } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
+import { eraseResult, type CloudChatStep } from './erase-result';
 import { eraseFor, readErase } from './owed-erase';
+import type { CloudWord } from './cloud-words';
 import { checkArgs } from './contract';
 
 declare const __native: CloudNatives;
@@ -270,12 +272,13 @@ function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
 export async function cloudErase(historyText: string | null, nowIso: string, keepChat?: (text: string) => string): Promise<string> {
   checkArgs('cloudErase', arguments);
   const at = open;
-  if (!at) return JSON.stringify({ success: false, error: ERASE_UNREACHABLE, chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null });
+  if (!at) return eraseResult({ success: false, reason: 'unreachable', error: ERASE_UNREACHABLE, chatErased: false }, null, null, null, false);
   const before = at.session.eraseIdentity;
   if (at.host.erase().kind === 'none') at.host.store.writesOut = 0;
   let chatHistory: string | null = null;
-  let cloudChatErased = false;
-  let cloudChatProblem: 'unreachable' | 'unreadable' | null = null;
+  let cloudChat: CloudChatStep = null;
+  // Only the phone's own write of its erased chat file (keepChat asked, and true) names its chat in the words.
+  let phoneChatWritten = false;
   const result = await at.session.deleteAllData({
     chat: async () => ({
       eraseAll: async () => {
@@ -285,15 +288,16 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
         // phone's chat erase, on this try or a retry (adversary R1).
         try {
           await (await ChatSession.open(at.host)).eraseAll();
-          cloudChatErased = true;
+          cloudChat = 'erased';
         } catch (error) {
           // Why, so the words fit (adversary M1): a file the app cannot read will
           // not mend on a retry; a provider that did not answer may.
-          cloudChatProblem = unreadable(error) ? 'unreadable' : 'unreachable';
+          cloudChat = unreadable(error) ? 'unread' : 'unreached';
         }
         chatHistory = await eraseChatText(historyText, nowIso, at.host.deviceId());
         const refused = chatHistory === null ? '' : keepChat?.(chatHistory);
         if (refused) throw new Error(refused);
+        phoneChatWritten = chatHistory !== null && keepChat !== undefined;
       },
     }),
   });
@@ -306,7 +310,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
     at.host.erase({ type: 'unsent', provider: at.provider, epoch: at.session.file.meta.eraseEpoch ?? 0,
       since: at.host.clock.now(), writes: at.host.store.writesOut });
   }
-  return JSON.stringify({ ...result, cloudChatErased, cloudChatProblem, chatHistory, erased, view: erased ? JSON.parse(view(at)) : null });
+  return eraseResult(result, cloudChat, chatHistory, erased ? view(at) : null, phoneChatWritten);
 }
 
 /** The erased record onto the phone, in place of the mirror the session removed
@@ -344,7 +348,7 @@ export function cloudHidden(): string {
 
 /** Re-read now ("Sync now"): answers 'changed' or 'same'. A pressed read skips the five-second
  *  pause (lead H31). A failure throws its kind, as an open does: the envelope's cloud failure. */
-export async function cloudRefresh(): Promise<string> {
+export async function cloudRefresh(): Promise<CloudWord<'cloudRefresh'>> {
   checkArgs('cloudRefresh', arguments);
   if (!open) return 'same';
   return (await reread(open, 'pressed')) ? 'changed' : 'same';
@@ -373,7 +377,7 @@ async function reread(at: Open, reason: RefreshReason = 'automatic'): Promise<bo
 }
 
 /** Save what is waiting, now (the app is going to the background). */
-export async function cloudFlush(): Promise<string> {
+export async function cloudFlush(): Promise<CloudWord<'cloudFlush'>> {
   checkArgs('cloudFlush', arguments);
   return open?.unflushed ? flush(open) : 'saved';
 }
@@ -387,7 +391,7 @@ export async function cloudFlush(): Promise<string> {
  * answers 'expired' (holdsStill), and the Disconnect goes ahead as before.
  * With none open and an erase owed, it first tries to send the phone's copy (`sendOwed`).
  */
-export async function eraseHeld(): Promise<'none' | 'transient' | 'definite' | 'unknown' | 'expired'> {
+export async function eraseHeld(): Promise<CloudWord<'cloudEraseHeld'>> {
   const at = open;
   if (at) {
     if (at.host.erase().kind === 'none') return 'none';
@@ -424,7 +428,7 @@ export function holdsStill(since: number, now: number): boolean {
   return now - since < HOLD_MS;
 }
 
-async function flush(at: Open): Promise<'saved' | 'failed'> {
+async function flush(at: Open): Promise<CloudWord<'cloudFlush'>> {
   const edits = at.unflushed;
   at.unflushed = 0;
   try {
@@ -444,7 +448,7 @@ async function flush(at: Open): Promise<'saved' | 'failed'> {
  * cannot be read leaves the phone's own copy, which already holds every edit
  * made here: answers 'unreachable'. The cloud file is never written.
  */
-export async function cloudClose(copyDown: boolean): Promise<string> {
+export async function cloudClose(copyDown: boolean): Promise<CloudWord<'cloudClose'>> {
   checkArgs('cloudClose', arguments);
   latest += 1; // an open still reading gives way (see `latest`)
   const at = open;
@@ -453,7 +457,7 @@ export async function cloudClose(copyDown: boolean): Promise<string> {
   return closeAt(at, copyDown);
 }
 
-async function closeAt(at: Open, copyDown: boolean): Promise<string> {
+async function closeAt(at: Open, copyDown: boolean): Promise<CloudWord<'cloudClose'>> {
   if (open === at) open = null;
   at.live.stop();
   if (at.unflushed) await flush(at);

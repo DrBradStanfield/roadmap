@@ -76,23 +76,37 @@ struct CardRows<Item: Identifiable, Row: View>: View {
     }
 }
 
-/// A Dismiss button: the question's choices and the engine's words for it (US-60 AC7).
+/// A Dismiss button: the question and the engine's words for it (US-60 AC7), its own word and
+/// the dialog's buttons included (health-core ALCOHOL_DISMISS and alcoholChoices, lead M22).
 struct AlcoholDismiss {
     let question: AlcoholQuestion
     let words: AlcoholWords
+    let label: String
+    /// The dialog's buttons in order: an answer saves it; no answer ("I still drink") saves nothing.
+    let choices: [(label: String, action: AlcoholQuestion.Action)]
+
+    /// Nil when the engine sent no word or no buttons (an older engine): no Dismiss shows.
+    init?(question: AlcoholQuestion, words: AlcoholWords) {
+        guard let label = words.dismiss else { return nil }
+        let choices = (words.choices ?? []).compactMap { choice -> (label: String, action: AlcoholQuestion.Action)? in
+            guard let raw = choice.answer else { return (label: choice.label, action: .explain) }
+            guard let answer = MyData.Alcohol(rawValue: raw) else { return nil }
+            return (label: choice.label, action: .save(answer))
+        }
+        guard !choices.isEmpty else { return nil }
+        (self.question, self.words, self.label, self.choices) = (question, words, label, choices)
+    }
 }
 
 /// The reduce-alcohol card's question (US-60 AC3). Unanswered, it asks "Do you drink
-/// alcohol?"; a drinker is asked "Do you still drink alcohol?"; a non-drinker has no card,
-/// so no question. `ask`, called at Dismiss's tap, records the screen then and returns the
-/// save for the answer. Web twin: widget-src/src/components/AlcoholQuestion.tsx.
+/// alcohol?"; a drinker is asked "Do you still drink alcohol?"; a non-drinker has no card
+/// (the engine's plan), so no question. `ask`, called at Dismiss's tap, records the screen
+/// then and returns the save for the answer. Web twin: widget-src/src/components/AlcoholQuestion.tsx.
 struct AlcoholQuestion {
     let drinks: Bool
     let ask: @MainActor () -> (MyData.Alcohol) -> Void
 
-    /// Nil for a non-drinker (Brad 2026-11-01: a drinker can still say they've stopped).
-    init?(answered: MyData.Alcohol?, ask: @escaping @MainActor () -> (MyData.Alcohol) -> Void) {
-        guard answered != .noDrinking else { return nil }
+    init(answered: MyData.Alcohol?, ask: @escaping @MainActor () -> (MyData.Alcohol) -> Void) {
         drinks = answered == .drinks
         self.ask = ask
     }
@@ -100,11 +114,8 @@ struct AlcoholQuestion {
     /// What a choice does: save an answer, or explain why the card stays ("I still drink").
     enum Action: Equatable { case save(MyData.Alcohol), explain }
 
+    /// VoiceOver's hint on Dismiss; the iPhone's alone, as the web's button has none.
     var hint: String { drinks ? "Asks whether you still drink alcohol" : "Asks whether you drink alcohol" }
-    /// The dialog's buttons; "I still drink" saves nothing.
-    var choices: [(label: String, action: Action)] {
-        drinks ? [("I've stopped", .save(.noDrinking)), ("I still drink", .explain)] : MyData.Alcohol.allCases.map { ($0.label, .save($0)) }
-    }
 }
 
 /// A suggestion's title and two lines; a tap opens everything the web shows:
@@ -189,12 +200,12 @@ private struct SuggestionRow: View {
             }
 
             if let dismiss {
-                Button("Dismiss") { send(.tap(save: dismiss.question.ask())) }
+                Button(dismiss.label) { send(.tap(save: dismiss.question.ask())) }
                     .font(.subheadline.weight(.medium))
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .confirmationDialog(dismiss.words.title, isPresented: Binding(get: { dismissFlow.asking != nil }, set: { if !$0 { send(.dialogClosed) } }), titleVisibility: .visible, presenting: dismissFlow.asking) { save in
-                        ForEach(dismiss.question.choices, id: \.label) { choice in
+                        ForEach(dismiss.choices, id: \.label) { choice in
                             Button(choice.label) { send(.choose(choice.action, stillDrinks: dismiss.words.stillDrinks), save: save) }
                         }
                     } message: { _ in

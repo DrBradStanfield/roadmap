@@ -1,8 +1,76 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: e4bf9a4dc0583581
+// contractHash: 85fd24ec39cf7c67
 
 import Foundation
+
+enum BpAdvance: Codable, Hashable, Sendable {
+    case advance
+    case `defer`
+    case stay
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [BpAdvance] = [.advance, .`defer`, .stay]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .advance: return "advance"
+        case .`defer`: return "defer"
+        case .stay: return "stay"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
+}
+
+enum EraseHeldAnswer: Codable, Hashable, Sendable {
+    case notHeld
+    case transient
+    case definite
+    case deliveryUnknown
+    case expired
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [EraseHeldAnswer] = [.notHeld, .transient, .definite, .deliveryUnknown, .expired]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .notHeld: return "none"
+        case .transient: return "transient"
+        case .definite: return "definite"
+        case .deliveryUnknown: return "unknown"
+        case .expired: return "expired"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
+}
 
 struct LabSearchMatch: Codable, Equatable, Hashable, Sendable {
     let name: String
