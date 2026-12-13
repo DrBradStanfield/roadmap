@@ -78,7 +78,7 @@ it('drops listed roots and descendants on load and on both sides even after a fr
   }
 });
 
-it('rescues unseen rows across a covered erase, otherwise uses only true creation times', () => {
+it('rescues unseen rows across a covered erase; past an erase with no list only decisions made after it stay', () => {
   const erased = buildErasedFile({ own: createEmptyFile(ctx), stored: null, device: null, ctx });
   const stale = versionFive();
   expect(merge(stale, erased).medicationRecords).toEqual([provider]);
@@ -87,7 +87,7 @@ it('rescues unseen rows across a covered erase, otherwise uses only true creatio
   erased.meta.erasedAt = ctx.now;
   stale.medicationRecords.push({ ...provider, id: 'before', createdAt: earlier, lastUpdated: later });
   stale.medicationDecisions.push({ ...decision, id: 'before-d', createdAt: earlier });
-  expect(merge(stale, erased)).toMatchObject({ medicationRecords: [provider], medicationDecisions: [decision] });
+  expect(merge(stale, erased)).toMatchObject({ medicationRecords: [], medicationDecisions: [decision] });
   delete erased.meta.erasedAt;
   expect(merge(erased, stale)).toMatchObject({ medicationRecords: [], medicationDecisions: [] });
 });
@@ -118,16 +118,18 @@ it('all orders agree on concurrent imports, withdrawal and reconnect across two 
   for (const result of results) expect(result).toEqual(results[0]);
 });
 
-it('all orders must agree when two imports of one id straddle an erase without list coverage', () => {
-  const imported = (createdAt: string): RoadmapFile => ({
-    ...createEmptyFile(ctx), schemaVersion: 5, medicationRecords: [{ ...provider, createdAt }],
+it('all orders agree when two imports of one id, differing in status and link, straddle an erase without a list', () => {
+  const imported = (createdAt: string, status: 'active' | typeof error, correctsId: string): RoadmapFile => ({
+    ...createEmptyFile(ctx), schemaVersion: 5, medicationRecords: [{ ...provider, createdAt, status, correctsId }],
   });
   const erased = createEmptyFile(ctx);
   erased.meta.eraseEpoch = 1;
-  erased.meta.erasedAt = ctx.now;
-  const results = groupings(imported(earlier), imported(later), erased);
-  // Compare ids first so a disagreement does not print provider content.
-  const ids = results.map((file) => file.medicationRecords.map((row) => row.id));
-  expect(ids[1]).toEqual(ids[0]);
+  erased.meta.erasedAt = '2026-08-01T12:00:00.000Z';
+  const results = groupings(imported(earlier, error, 'a'), imported(later, 'active', 'b'), erased);
+  // No import time rescues a provider row past an erase that listed nothing: every order ends empty.
+  expect(results[0].medicationRecords).toEqual([]);
   for (const result of results) expect(result).toEqual(results[0]);
+  // Without the erase the two copies still fold to one row.
+  expect(merge(imported(earlier, error, 'a'), imported(later, 'active', 'b')).medicationRecords)
+    .toEqual([{ ...provider, createdAt: later, status: error, correctsId: 'a' }]);
 });

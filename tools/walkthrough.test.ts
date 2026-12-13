@@ -19,7 +19,7 @@ import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { RoadmapStore } from '../widget-src/src/storage/roadmap-store';
 import { MemoryAdapter, MemoryCloud } from '../packages/health-core/src/memory-adapter';
 import { ROADMAP_FILE_NAME } from '../packages/health-core/src/adapter';
-import { REPO_ROOT } from './test-helpers';
+import { REPO_ROOT, localCommand } from './test-helpers';
 
 const GUIDE = readFileSync(join(REPO_ROOT, 'docs/guides/command-line.md'), 'utf8');
 const SAMPLE = join(REPO_ROOT, 'docs/examples/health-roadmap.sample.json');
@@ -34,10 +34,11 @@ const GUIDE_PATH = '~/health-roadmap.json';
  */
 function guideRun(command: string, record: string, htmlOut: string) {
   expect(GUIDE, `guide no longer contains: ${command}`).toContain(command);
-  // Load the local tsx without the CLI's IPC socket so the walkthrough also runs offline in a sandbox.
-  const args = command.replace(GUIDE_PATH, record).replace('~/plan.html', htmlOut).split(' ');
-  expect(args.slice(0, 2)).toEqual(['npx', 'tsx']);
-  const result = spawnSync(process.execPath, ['--import', 'tsx', ...args.slice(2)], { cwd: REPO_ROOT, encoding: 'utf8' });
+  // The guide says `npx tsx …`; the run uses the repo-local tsx instead, so no
+  // spawn here reaches npm's network or its shared npx cache.
+  const [bin, args] = localCommand(
+    command.replace(GUIDE_PATH, record).replace('~/plan.html', htmlOut).split(' '));
+  const result = spawnSync(bin, args, { cwd: REPO_ROOT, encoding: 'utf8' });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 

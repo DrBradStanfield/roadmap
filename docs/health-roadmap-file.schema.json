@@ -126,7 +126,7 @@
         "lamport": { "type": "number", "description": "File-level logical clock, monotonic per device." },
         "eraseEpoch": {
           "type": "number",
-          "description": "\"Delete All My Data\" counter. A file with a higher epoch wins a merge; the other copy keeps the rows no erase listed in `erasedRows`, or, past an erase that listed nothing, only the measurements, lab values, documents, screening history, provider medicine versions and decisions it created at or after the winner's `erasedAt`. Absent reads as 0."
+          "description": "\"Delete All My Data\" counter. A file with a higher epoch wins a merge; the other copy keeps the rows no erase listed in `erasedRows`, or, past an erase that listed nothing, only the measurements, lab values, documents, screening history and medicine decisions it created (provider medicine versions are not kept past such an erase; they are read again from their source) at or after the winner's `erasedAt`. Absent reads as 0."
         },
         "erasedAt": {
           "type": "string",

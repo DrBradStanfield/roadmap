@@ -218,8 +218,8 @@ export function unionLog<T extends { id: string }>(local: T[], remote: T[]): T[]
 export function mergeMedicationRecords(local: FileMedicationRecord[], remote: FileMedicationRecord[]): FileMedicationRecord[] {
   return unionRows([...remote, ...local], ['status', 'createdAt', 'correctsId'], (target, source) => {
     if (source.status === 'entered-in-error') target.status = source.status;
-    // The LATER import time is kept: the erase gate asks "was this imported after the erase?", and "any copy was"
-    // gives one answer whatever order three copies meet in; the earlier time does not.
+    // The later import time is kept so every order of copies gives one row. No erase rule reads it:
+    // an erase that listed nothing drops these rows from the lower epoch (merge.ts CREATED_STAMPS).
     target.createdAt = latestStamp(target.createdAt, source.createdAt);
     const link = source.correctsId;
     if (link != null && (target.correctsId == null || link < target.correctsId)) target.correctsId = link;

@@ -128,9 +128,12 @@ type StampedArray = keyof typeof ROW_STAMPS;
  * rescues past an erase that listed nothing (US-09 AC20, AC23). The rest are
  * stamped by `updatedAt`, which a stale copy bumps on a row that predates the
  * erase (a removed supplement, a statin cascade), so their stamp is no proof
- * the row was created after it.
+ * the row was created after it. Provider medicine rows stay out too: two
+ * phones give one provider version one id at two import times, and the merged
+ * row takes its status and link from both, so no single time says which side
+ * of the erase it belongs to (US-78 AC4). They are read again from the source.
  */
-const CREATED_STAMPS: readonly StampedArray[] = ['measurements', 'labValues', 'documents', 'screeningHistory', 'medicationRecords', 'medicationDecisions'];
+const CREATED_STAMPS: readonly StampedArray[] = ['measurements', 'labValues', 'documents', 'screeningHistory', 'medicationDecisions'];
 
 /** The root an app from before US-04 AC5a gives a row: only `#dup-…`, `#si`
  *  and `#core` stripped, so a moved row's is its own id. */
