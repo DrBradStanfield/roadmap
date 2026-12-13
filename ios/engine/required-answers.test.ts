@@ -46,6 +46,7 @@ const full = {
   labValues: [...sample.labValues, lab('ldl-limit', 'ldl', 1, 'mmol/L', '2026-08-01', { comparator: '<' }), lab('ldl-today', 'ldl', 2.5, 'mmol/L', '2026-10-21'),
     lab('creatinine-1', 'creatinine', 80, 'µmol/L', '2026-09-01'), lab('creatinine-0', 'creatinine', 85, 'µmol/L', '2026-03-01'),
     lab('psa-1', 'psa', 1.2, 'ng/mL', '2026-09-01'),
+    lab('total-1', 'total_cholesterol', 5.2, 'mmol/L', '2026-09-01'), lab('hdl-1', 'hdl', 1.3, 'mmol/L', '2026-09-01'),
     lab('ferritin-1', 'ferritin', 120, 'µg/L', '2026-09-01', { core: undefined, referenceLow: 30, referenceHigh: 300 }),
     lab('ferritin-0', 'ferritin', 110, 'mmol/L', '2026-03-01', { core: undefined })],
   medications: sample.medications.map((row: object) => ({ ...row, doseValue: null, doseUnit: null })),

@@ -84,6 +84,10 @@ const MEDICATION_TOPIC: Readonly<Record<string, TopicId>> = { 'weight-medication
 
 const core = (metric: string): TopicRow => ({ kind: 'core', metric });
 
+/** Cholesterol's rows: the lipids in order, non-HDL after HDL when the plan works it out. */
+export const cholesterolRows = (nonHdl: boolean): TopicRow[] =>
+  LIPID_ROW_METRICS.flatMap((m) => (m === 'hdl' && nonHdl ? [core(m), { kind: 'nonHdl' } as const] : [core(m)]));
+
 /** Each topic's rows (US-62 AC21). */
 function topicRows(facts: PlanTopicFacts): Partial<Record<TopicId, TopicRow[]>> {
   const shows = (row: DerivedRow) => facts.derived[row];
@@ -97,7 +101,7 @@ function topicRows(facts: PlanTopicFacts): Partial<Record<TopicId, TopicRow[]>> 
     sleep: device,
     fitness: device,
     bloodPressure: [{ kind: 'bp' }, core('creatinine'), ...egfr],
-    cholesterol: LIPID_ROW_METRICS.flatMap((m) => (m === 'hdl' && shows('nonHdl') ? [core(m), { kind: 'nonHdl' } as const] : [core(m)])),
+    cholesterol: cholesterolRows(shows('nonHdl')),
     bloodTests: [...BLOOD_ROW_METRICS.flatMap((m) => (m === 'creatinine' ? [core(m), ...egfr] : [core(m)])), ...labs],
   };
 }

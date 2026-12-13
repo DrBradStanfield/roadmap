@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, plan-topics.ts, upload-events.ts, erase.ts, erase-outcome.ts, sync-words.ts",
+  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, erase.ts, erase-outcome.ts, sync-words.ts",
   "birthYearMin": 1900,
   "latestBirthMonth": [
     {
@@ -103,14 +103,6 @@
     "weight",
     "cholesterol",
     "bloodTests"
-  ],
-  "lipidRows": [
-    "apob",
-    "ldl",
-    "total_cholesterol",
-    "hdl",
-    "triglycerides",
-    "lpa"
   ],
   "syncWords": {
     "saving": "Saving to {provider}…",

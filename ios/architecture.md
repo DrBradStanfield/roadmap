@@ -2329,7 +2329,7 @@ the previous value and the trend. Both series read the plan for the day drawn, s
 page's task reads them again, the page draws the last ones. It opens its source's page, and creatinine's and the lab
 eGFR's pages link to each other; the lab's own eGFR row leaves Blood tests only while the eGFR
 row stands for it. The tiles are gone: each tile's explainer sits on its row's page
-(`PlanTiles.pages`). The add sheet searches through the optional door `labSearchJson` and adds
+(the engine's `myData.planRows.tilePages`; the rows built from the plan come from that field too, US-62 AC60). The add sheet searches through the optional door `labSearchJson` and adds
 by name in one place (`RecordEdit.labAddName`); an engine without the door lists the record's
 own tests only. About you, units, alcohol, reminders, Apple Health and the record sit in a
 settings sheet behind the person button; its close lets a due backup offer show (US-57 AC8).
