@@ -6,8 +6,10 @@ import SwiftUI
 /// Three scenes, looping, each under its own heading. Under Reduce Motion the
 /// scenes cross-fade and their rows appear at once. VoiceOver reads one sentence
 /// saying all three (App Review 1.4.1 asks the welcome to say where data lives).
-/// The values are made up, in the region's units, and no scene gives advice.
+/// The values are made up, in the units a new record would start in, and no scene gives advice.
 struct WelcomeStory: View {
+    /// The engine's starting units for this phone (`RecordStore.regionUnits`, lead M16); nil if it cannot say.
+    var regionUnits: @MainActor () async -> String? = { nil }
     /// The story in words: what VoiceOver reads, and what the welcome screen shows in its
     /// place wherever the scenes cannot fit (larger text, a narrow phone).
     static let summary = "Add your numbers: Apple Health and lab reports can fill them in. Keep your health record in one place, with general information from published guidelines. Your data stays yours: on this iPhone or in your own Dropbox or Google Drive, never on our servers."
@@ -15,16 +17,20 @@ struct WelcomeStory: View {
     static let height = 236.0
     /// All three scenes at once, fully shown: the size the card needs. WelcomeView shows
     /// the story only where this fits, so no row is cut or wrapped.
+    /// The first scene is measured in both units, since the engine's answer can swap them.
     static var needs: some View {
-        ZStack { NumbersScene(still: true); PlanScene(still: true); PrivateScene(still: true) }.fixedSize()
+        ZStack { NumbersScene(still: true, us: true); NumbersScene(still: true, us: false); PlanScene(still: true); PrivateScene(still: true) }.fixedSize()
     }
     @State private var scene = 0
+    /// The first frame's units are the locale's guess; the engine's answer replaces it, so a phone
+    /// where the two agree sees no change.
+    @State private var us = Locale.current.measurementSystem == .us
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             switch scene {
-            case 0: NumbersScene().transition(move)
+            case 0: NumbersScene(us: us).transition(move)
             case 1: PlanScene().transition(move)
             default: PrivateScene().transition(move)
             }
@@ -38,12 +44,18 @@ struct WelcomeStory: View {
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.summary)
+        .task { us = Self.usUnits(engine: await regionUnits(), guess: us) }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(reduceMotion ? 4.5 : 3.6))
                 withAnimation(.smooth(duration: 0.5)) { scene = (scene + 1) % 3 }
             }
         }
+    }
+
+    /// US units when the engine says "conventional", metric when it says "si"; the guess when it cannot say.
+    static func usUnits(engine: String?, guess: Bool) -> Bool {
+        engine.map { $0 == "conventional" } ?? guess
     }
 
     private var move: AnyTransition {
@@ -71,11 +83,13 @@ private struct Heading: View {
 private struct NumbersScene: View {
     /// Every row at once, without the reveal: the size the scene needs.
     var still = false
+    /// US units, else metric (WelcomeStory.usUnits).
+    let us: Bool
     @State private var shown = 0
     /// The icon column grows with the text, as SourceRow's (US-52 AC10b).
     @ScaledMetric(relativeTo: .subheadline) private var iconWidth = 22.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let rows = Sample.rows
+    private var rows: [WelcomeStory.Sample.Row] { WelcomeStory.Sample.rows(us: us) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -228,23 +242,24 @@ private func reveal(_ shown: Binding<Int>, count: Int, at reduceMotion: Bool, fi
     }
 }
 
-/// Made-up values for the first scene, in the units this region reads.
-private enum Sample {
-    struct Row {
-        let symbol: String
-        let tint: Color
-        let label: String
-        let value: String
-        let unit: String
-    }
+extension WelcomeStory {
+    /// Made-up values for the first scene, in US units or metric.
+    enum Sample {
+        struct Row {
+            let symbol: String
+            let tint: Color
+            let label: String
+            let value: String
+            let unit: String
+        }
 
-    static var rows: [Row] {
-        let us = Locale.current.measurementSystem == .us
-        return [
-            Row(symbol: "scalemass.fill", tint: .purple, label: "Weight", value: us ? "164" : "74.2", unit: us ? "lb" : "kg"),
-            Row(symbol: "heart.fill", tint: .red, label: "Blood pressure", value: "124/80", unit: "mmHg"),
-            Row(symbol: "drop.fill", tint: .blue, label: "LDL", value: us ? "112" : "2.9", unit: us ? "mg/dL" : "mmol/L"),
-        ]
+        static func rows(us: Bool) -> [Row] {
+            [
+                Row(symbol: "scalemass.fill", tint: .purple, label: "Weight", value: us ? "164" : "74.2", unit: us ? "lb" : "kg"),
+                Row(symbol: "heart.fill", tint: .red, label: "Blood pressure", value: "124/80", unit: "mmHg"),
+                Row(symbol: "drop.fill", tint: .blue, label: "LDL", value: us ? "112" : "2.9", unit: us ? "mg/dL" : "mmol/L"),
+            ]
+        }
     }
 }
 

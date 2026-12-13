@@ -101,6 +101,8 @@ describe('bridge contract (US-25 AC18)', () => {
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
+    measurementValueJson: { args: ['recordJson', 'rowId', 'nowIso', 'deviceId'], call: [SAMPLE, 'sample-diastolic_bp-2026-05-12', NOW, 'phone'], shape: { value: 'number' }, envelope: true }, // lead I-5
+    labResultsRulesJson: { args: [], call: [], shape: { version: 'number' }, envelope: true }, // lead M1, US-72
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read
     cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'], envelope: true }, // S50b: 'none' with no cloud open

@@ -157,10 +157,10 @@ extension OnboardingView {
         }
     }
 
-    /// Confirm the stored kilograms, even when the screen shows rounded pounds (AC3b).
-    private var confirmedWeight: RecordEdit? {
+    /// Confirm the stored kilograms, even when the screen shows rounded pounds (AC3b), read by the engine (lead I-5).
+    private func confirmedWeight() async -> RecordEdit? {
         guard let id = weightRow?.latest?.id, let json = store.readable?.json,
-              let kg = OnboardingSteps.kilograms(rowId: id, recordJSON: json) else { return nil }
+              let kg = try? await store.engine.storedValue(rowId: id, recordJSON: json, deviceId: store.deviceId) else { return nil }
         return OnboardingSteps.confirmedWeight(kilograms: kg, now: .now)
     }
 

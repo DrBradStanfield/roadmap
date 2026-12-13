@@ -146,7 +146,7 @@ enum OnboardingSteps {
     static func change(
         for step: OnboardingStep, answers: @autoclosure () -> OnboardingView.Answers, profile: MyData.Profile?,
         recordWeight: Double?, recordUnits: @autoclosure () -> String, staleWeight: Bool,
-        confirmedWeight: @autoclosure () -> RecordEdit?, today: @autoclosure () -> String,
+        confirmedWeight: @MainActor () async -> RecordEdit?, today: @autoclosure () -> String,
         convert: @Sendable (Double, String, String, String) async -> UnitConversion?
     ) async -> Change {
         let answer = answers()
@@ -166,7 +166,7 @@ enum OnboardingSteps {
         case .weight:
             guard answer.weight.edited else {
                 guard staleWeight else { return .unchanged }
-                return confirmedWeight().map { Change.edit($0) } ?? .stay
+                return await confirmedWeight().map { Change.edit($0) } ?? .stay
             }
             if await answer.weight.repeats(recordWeight, recordUnits: recordUnits(), convert: convert) { return .unchanged }
             // A replacement writes this same number (AC5).
@@ -179,12 +179,6 @@ enum OnboardingSteps {
     /// (AC3b, orchestrator 2026-10-26): an `apple_health` row, so it is never written back.
     static func confirmedWeight(kilograms: Double, now: Date, timeZone: TimeZone = .current) -> RecordEdit {
         .appleHealth([HealthSample(id: UUID(), metric: "weight", value: kilograms, at: now, timeZone: timeZone)])
-    }
-
-    /// A row's stored value, in SI (kilograms for weight), from the record itself: the
-    /// screens' values are rounded for display, so 72.57 kg would come back as 160 lb.
-    static func kilograms(rowId: String, recordJSON: String) -> Double? {
-        EngineSelfTest.rows(recordJSON, "measurements")?.first { $0["id"] as? String == rowId }?["value"] as? Double
     }
 
     /// What VoiceOver reads for a summary line: its name, then the answer, a US height in words.

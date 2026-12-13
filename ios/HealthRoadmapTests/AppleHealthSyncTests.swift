@@ -167,11 +167,33 @@ final class AppleHealthSyncTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.units("conventional")))
         let row = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.latest)
         XCTAssertNotEqual(row.value, "72.57", "shown in pounds")
-        let kg = try XCTUnwrap(OnboardingSteps.kilograms(rowId: row.id, recordJSON: store.recordJSON))
-        XCTAssertEqual(kg, 72.57, accuracy: 1e-9)
+        let stored = try await engine.storedValue(rowId: row.id, recordJSON: store.recordJSON, deviceId: "test")
+        let kg = try XCTUnwrap(stored)
+        XCTAssertEqual(kg, 72.57, accuracy: 1e-9, "the engine's measurementValueJson, lead I-5")
         await XCTAssertSaved(await store.apply(OnboardingSteps.confirmedWeight(kilograms: kg, now: Date(timeIntervalSince1970: 1_792_972_800), timeZone: .gmt)))
         let today = try XCTUnwrap(try activeRows(store).first { ($0["recordedAt"] as? String)?.hasPrefix("2026-10-26") == true })
         XCTAssertEqual(today["value"] as? Double ?? 0, 72.57, accuracy: 1e-9)
+    }
+
+    /// US-54 AC12 (lead I-5): the stored value comes from the engine's door; an unknown row is none, and an engine
+    /// without the door reads the same value from the record itself.
+    func testTheStoredWeightIsTheEnginesAnswer_US54_AC12() async throws {
+        let (store, engine) = try parts()
+        await XCTAssertSaved(await store.apply(.units("conventional")))
+        await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 160, day: "2026-10-20")))
+        let row = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.latest)
+        let door = try await engine.doorMeasurementValueJson(recordJson: store.recordJSON, rowId: row.id, nowIso: Date.now.formatted(HealthEngine.iso), deviceId: "test")
+        let stored = try await engine.storedValue(rowId: row.id, recordJSON: store.recordJSON, deviceId: "test")
+        let kg = try XCTUnwrap(stored)
+        XCTAssertNotNil(door, "the bundled engine has the door")
+        XCTAssertEqual(kg, 72.57, accuracy: 0.01, "160 lb stored in kilograms")
+        let unknown = try await engine.storedValue(rowId: "no-such-row", recordJSON: store.recordJSON, deviceId: "test")
+        XCTAssertNil(unknown)
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let strip = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.measurementValueJson; return o; })(HealthEngine);"
+        let older = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
+        let fallback = try await older.storedValue(rowId: row.id, recordJSON: store.recordJSON, deviceId: "test")
+        XCTAssertEqual(fallback, kg)
     }
 
     func testTypedValuesGoToHealthOncePerVersion() async throws {

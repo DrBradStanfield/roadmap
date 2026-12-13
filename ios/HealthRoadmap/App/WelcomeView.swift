@@ -11,6 +11,8 @@ struct WelcomeView: View {
     let start: () -> Void
     /// A cloud connected from the welcome screen.
     var connected: () -> Void = {}
+    /// The engine's starting units, for the story's first scene (lead M16).
+    var regionUnits: @MainActor () async -> String? = { nil }
     @State private var shown = false
     /// The cloud sheet and the connect error it holds: held here, since its row can hide
     /// mid-sign-in (US-25 AC11j). Changed only through `send` (WelcomeConnect.transition).
@@ -43,7 +45,7 @@ struct WelcomeView: View {
                 heading
                 Spacer(minLength: 16)
                 // What the app does and where the data lives, told as a story (Brad 2026-10-23).
-                WelcomeStory()
+                WelcomeStory(regionUnits: regionUnits)
                     .opacity(shown ? 1 : 0)
                     .offset(y: shown || reduceMotion ? 0 : 20)
                 Spacer(minLength: 16)

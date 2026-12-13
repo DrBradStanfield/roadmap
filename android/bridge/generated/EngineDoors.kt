@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: e4bf9a4dc0583581
+// contractHash: 873ce530800da2df
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -69,5 +69,7 @@ enum class EngineDoor(
     UPLOAD_USAGE_JSON("uploadUsageJson", DoorKind.SYNC, true, true, false, listOf("stateJson"), listOf(), "UploadUsage"),
     UPLOAD_SAVE_JSON("uploadSaveJson", DoorKind.PROMISE, true, true, false, listOf("stateJson", "recordJson", "erase", "nowIso", "deviceId", "originalsJson", "readOriginal"), listOf(), "UploadSaveResult"),
     PHONE_UNIT_SYSTEM("phoneUnitSystem", DoorKind.SYNC, true, true, false, listOf("locale", "timeZone", "measurement", "regionMeasurement"), listOf(), null),
+    MEASUREMENT_VALUE_JSON("measurementValueJson", DoorKind.SYNC, true, true, false, listOf("recordJson", "rowId", "nowIso", "deviceId"), listOf(), null),
+    LAB_RESULTS_RULES_JSON("labResultsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),
     PHONE_EDIT("phoneEdit", DoorKind.SYNC, true, true, false, listOf("recordJson", "editJson", "shownEpoch", "shownUnits", "shownLpaUnit", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome");
 }

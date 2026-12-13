@@ -390,10 +390,11 @@ final class AppleHealthSync {
     /// looks like an empty one), and the anchor moves only once the record holding them is saved.
     private func importLabResults(on pass: Pass) async throws {
         guard client.supportsHealthRecords else { return }
-        // A build that reads results the last one refused reads them all again; AC5's dedup keeps that safe.
-        if memory.labResultsRules != HealthSyncMemory.labResultsRulesVersion {
+        // An engine that reads results the last one refused reads them all again; AC5's dedup keeps that
+        // safe. The version is the engine's (lead M1); an engine without the door moves nothing.
+        if let rules = try? await engine.labResultsRulesVersion(), memory.labResultsRules != rules {
             memory.labResultsAnchor = nil
-            memory.labResultsRules = HealthSyncMemory.labResultsRulesVersion
+            memory.labResultsRules = rules
         }
         let anchor = memory.labResultsAnchor
         let batch = try await client.labResults(after: anchor)

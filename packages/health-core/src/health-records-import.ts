@@ -57,6 +57,16 @@ export interface ClinicalRecordInput { sourceId: string; resourceType: string; f
 export interface HealthRecordsCounts { added: number; corrected: number; withdrawn: number; alreadyInRecord: number; notRead: number; undated?: number }
 
 /**
+ * These rules' version (US-72, lead M1): bumped when the import starts reading results it used to
+ * refuse (a new code, unit or shape). A phone whose lab results anchor was kept under an older
+ * version reads every result again; AC5's dedup keeps that safe. The iPhone reads it through the
+ * engine's `labResultsRulesJson` door. 2: results dated by `issued`, the MDRD eGFR and the import
+ * winning a conflict. 3: results contained in a DiagnosticReport. 4: a result HealthKit took out of
+ * a panel, id `DiagnosticReport/<report>#<result>` (AC17). health-records-rules-version.test.ts pins it.
+ */
+export const HEALTH_RECORDS_RULES_VERSION = 4;
+
+/**
  * LOINC code → a core blood test (`CORE_BLOOD_UNITS`) or a lab catalogue key. Many
  * codes to one test; the printed unit, not the code, chooses the conversion
  * (HL7's own lipid example files HDL under the mass code 2085-9 in mmol/L).

@@ -175,6 +175,8 @@ struct RootView: View {
                 send(.started(needs: needsQuestions))
             } connected: {
                 send(.connected(needs: needsQuestions))
+            } regionUnits: {
+                await store.regionUnits()
             }
         case .questions(let run):
             if let health {
