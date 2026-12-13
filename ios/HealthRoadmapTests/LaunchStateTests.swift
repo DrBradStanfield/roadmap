@@ -48,6 +48,39 @@ final class LaunchStateTests: XCTestCase {
         XCTAssertEqual(name(state), "ready(3)")
     }
 
+    /// Launch's own wiring (`send`, `start`) over a build that always fails: one build at launch,
+    /// one per return to the foreground, none while one runs, none while the app stays in front.
+    /// A landing build is not driven here: it needs real AppParts.
+    @MainActor
+    func testLaunchBuildsAgainOncePerForeground_US25_AC69() async throws {
+        var calls = 0
+        let launch = Launch { calls += 1; throw Failed() }
+        try await settle(launch)
+        XCTAssertEqual(calls, 1)
+
+        launch.foreground()
+        launch.foreground()
+        try await settle(launch)
+        XCTAssertEqual(calls, 2, "a foreground while the retry runs starts nothing")
+
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(calls, 2, "a failed retry waits for the next return, no loop")
+
+        launch.foreground()
+        try await settle(launch)
+        XCTAssertEqual(calls, 3)
+    }
+
+    /// Waits, up to two seconds, for the running build to land as a failure.
+    @MainActor
+    private func settle(_ launch: Launch) async throws {
+        for _ in 0..<200 {
+            if case .failed = launch.state { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTFail("the build never landed")
+    }
+
     /// The cannot-start screen's one way to delete is the erase's existing sentence, word for word.
     func testTheCannotStartSentenceIsTheErasesOwn_US25_AC69() {
         XCTAssertEqual(EraseText.deleteTheApp, "Deleting the app removes everything it keeps on this iPhone.")

@@ -48,11 +48,16 @@ struct HealthRoadmapApp: App {
 final class Launch {
     private(set) var state = LaunchState<AppParts>.building
     /// The build now running or last run: a Health delivery awaits it.
-    @ObservationIgnored private var building: Task<AppParts, Error>
-    private let reminderTaps: ReminderTaps
-    private let health: HealthStoreClient
+    @ObservationIgnored private var building: Task<AppParts, Error>?
+    /// What builds the parts: `AppParts.build` in the app, a stand-in in tests.
+    private let build: @MainActor () async throws -> AppParts
 
-    init() {
+    init(build: @escaping @MainActor () async throws -> AppParts) {
+        self.build = build
+        start()
+    }
+
+    convenience init() {
         #if DEBUG
         MainThreadWatchdog.start()
         LaunchClock.mark("app init")
@@ -71,14 +76,12 @@ final class Launch {
         #else
         let health = HealthKitClient()
         #endif
-        (self.reminderTaps, self.health) = (reminderTaps, health)
-        building = Task { try await AppParts.build(reminderTaps: reminderTaps, health: health) }
+        self.init { try await AppParts.build(reminderTaps: reminderTaps, health: health) }
         // Now, in the app's init, which runs as the process starts: Apple wants Health's
         // observer queries in place before launch finishes, or a background wake for new
         // Health data can be missed. The parts are still being built, so a delivery
         // awaits them, or their retry, before it refreshes (adversary R1).
-        AppleHealthSync.observeAtLaunch(client: health) { [self] in try? await building.value.health }
-        land(building)
+        AppleHealthSync.observeAtLaunch(client: health) { [self] in try? await building?.value.health }
     }
 
     /// The app came to the foreground: after a failed build, build again.
@@ -87,15 +90,16 @@ final class Launch {
     private func send(_ event: LaunchState<AppParts>.Event) {
         let (next, build) = LaunchState<AppParts>.transition(state, event)
         state = next
-        guard build else { return }
-        building = Task { try await AppParts.build(reminderTaps: self.reminderTaps, health: self.health) }
-        land(building)
+        if build { start() }
     }
 
-    private func land(_ build: Task<AppParts, Error>) {
+    /// Runs one build and lands its outcome in the state.
+    private func start() {
+        let task = Task { try await self.build() }
+        building = task
         Task {
             do {
-                send(.built(try await build.value))
+                send(.built(try await task.value))
             } catch {
                 send(.failed(error))
             }
