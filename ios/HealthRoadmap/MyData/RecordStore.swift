@@ -278,9 +278,12 @@ final class RecordStore {
     // MARK: Erase (US-25 AC16)
 
     /// What erasing the phone's own file did.
-    enum PhoneErase: Equatable, Sendable {
+    enum PhoneErase: Error, Equatable, Sendable {
         /// The record could not be read: nothing was erased.
         case unreadable
+        /// A phone-only file the app cannot interpret: nothing was erased, and it goes only once
+        /// the person confirms removing it (`removing`, US-25 AC68).
+        case uninterpretable(LocalRemoval)
         /// Erased, but the phone refused the write. `chatErased`: the chat history was.
         case notWritten(String, chatErased: Bool)
         case erased(chatErased: Bool)
@@ -292,17 +295,18 @@ final class RecordStore {
     /// edit asked for meanwhile lands after it, never under it (Codex R1). `keepChat` runs
     /// on the engine's queue, where the chat history's own read-modify-writes run, so
     /// neither lands between the other's read and write (ChatHistoryStore).
-    func erasePhone(historyJSON: String?, keepChat: @escaping @Sendable (_ chatHistory: String?, _ engineErased: Bool) -> Bool) async -> PhoneErase {
+    /// `removing`: the confirmed removal of a file the app cannot interpret (HealthEngine.readForErase).
+    func erasePhone(historyJSON: String?, removing confirmed: LocalRemoval? = nil, keepChat: @escaping @Sendable (_ chatHistory: String?) -> Bool) async -> PhoneErase {
         await chain {
             // Never on a cloud record: DataEraser takes those through the session.
-            guard case .phone = self.source, self.problem == nil else { return .unreadable }
-            let (file, deviceId) = (self.file, self.deviceId)
+            guard case .phone(let link) = self.source else { return .unreadable }
+            let (file, deviceId, readable, phoneOnly) = (self.file, self.deviceId, self.problem == nil, link == nil)
             // The file is read on the engine's queue, in the same step as the erase.
-            guard let result = try? await self.engine.perform({ engine -> HealthEngine.PhoneErase? in
-                guard let record = try? ChatHistoryStore.stored(file) else { return nil }
-                return try engine.eraseOnPhone(recordJSON: record, historyJSON: historyJSON, now: .now, deviceId: deviceId)
-            }) else { return .unreadable }
-            let chatErased = await self.engine.perform { _ in keepChat(result.chatHistory, result.chatErased) }
+            let result: HealthEngine.PhoneErase
+            do {
+                result = try await self.engine.perform { try $0.readForErase(file, historyJSON: historyJSON, deviceId: deviceId, readable: readable, phoneOnly: phoneOnly, confirmed: confirmed) }
+            } catch { return error as? PhoneErase ?? .unreadable }
+            let chatErased = await self.engine.perform { _ in keepChat(result.chatHistory) }
             do {
                 // A fresh start: no per-test choice, published only once the erase is on disk (Codex R1).
                 // Marked and counted as any phone edit is: a connect in flight that lifted

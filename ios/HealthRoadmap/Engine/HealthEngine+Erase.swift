@@ -8,9 +8,8 @@ extension HealthEngine {
     struct PhoneErase: Decodable {
         /// The erased record, to write over the phone's file.
         let record: String
-        /// False when the chat file could not be read; it is left as it was.
-        let chatErased: Bool
-        /// The tombstoned chat file to write; nil when there is none.
+        /// The tombstoned chat file to write; nil when there is none, or the engine could not
+        /// read it: the erase then removes whatever file is there (US-52 AC27).
         let chatHistory: String?
     }
 
@@ -21,7 +20,8 @@ extension HealthEngine {
     }
 
     /// What `cloudErase` answers.
-    /// CloudSync sets chatErased from the phone once the erase lands (US-25 AC16h).
+    /// Its `chatErased` is left unread: the phone's chat outcome is DataEraser's own, and a chat file
+    /// the erase cannot read is removed (US-52 AC27).
     typealias CloudErase = CloudEraseAnswer
 
     /// Erases the open cloud record: the cloud file is read first, and one that

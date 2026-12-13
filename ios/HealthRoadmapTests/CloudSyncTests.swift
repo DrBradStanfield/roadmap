@@ -295,7 +295,7 @@ final class CloudSyncTests: XCTestCase, CloudFixtures {
         var erase: Task<RecordStore.PhoneErase, Never>?
         dropbox.onDownload = {
             guard erase == nil else { return }
-            erase = Task { await store.erasePhone(historyJSON: nil) { _, _ in true } } // the lift has read the phone
+            erase = Task { await store.erasePhone(historyJSON: nil) { _ in true } } // the lift has read the phone
         }
         try await sync.connect(.dropbox, authenticate: signIn())
         dropbox.onDownload = nil

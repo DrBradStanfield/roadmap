@@ -121,6 +121,10 @@ enum EraseText {
         "\(provider.label) could not be reached, so nothing was deleted. An erase must read the record it erases. Try again once you are online."
     }
 
+    /// The separate question before a phone-only record the app cannot interpret is removed
+    /// (US-25 AC68; owner-approved words). Its buttons are `deleteButton` and "Cancel".
+    static let confirmLocal = "This app can't read your record. Deleting it from this iPhone can't be undone. Copies in a cloud account may return if you reconnect."
+
     /// Nothing is erased; the one way left is named (review R4).
     static let unreadable = "Your record on this iPhone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this iPhone."
 
