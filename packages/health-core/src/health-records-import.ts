@@ -193,7 +193,7 @@ const isMarkerId = (externalId: string) =>
 const versionKeyOf = (externalId: string) => (isMarkerId(externalId) ? externalId.slice(0, -MARKER.length - 1) : externalId);
 
 /** Two whole numbers written in digits, compared without Number's precision limit. */
-function compareDigits(a: string, b: string): number {
+export function compareDigits(a: string, b: string): number {
   const x = a.replace(/^0+(?=\d)/, '');
   const y = b.replace(/^0+(?=\d)/, '');
   return x.length !== y.length ? Math.sign(x.length - y.length) : x < y ? -1 : x > y ? 1 : 0;

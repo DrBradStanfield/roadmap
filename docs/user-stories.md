@@ -1346,7 +1346,7 @@ Decided 14 December 2026. [Design and points for the owner to confirm](drafts/he
 - AC24 (D1, D2, D6) Import and choice save use separate optional doors like `uploadSaveJson`. Edit the live session record in order. Swift never submits a proposed cloud file. Test a concurrent edit, changed session, erase, phone write failure and missing door. Keep `bridge-contract.json` and its hash unchanged.
 - **Usage signal (D2, D6)** Count “Medicine list imported” once per saved batch with a new provider version and “Medicines reviewed and saved” once per saved review with a confirmed answer. Use the same Clarity path as “Health Records imported”. Neither event carries metadata.
 - **Limits** The plan still holds one answer per class. A provider record cannot establish what someone takes. Background delivery depends on Apple Health. US-72 AC10's offline and first-connect limits apply.
-- Tests: Engine and readers (held). In `packages/health-core/src/`, `schema-version-medications.test.ts`, `schema-version.test.ts`, `merge-medications.test.ts`, `record-arrays.test.ts`, `mcp-hosted-t9-pins.test.ts`, `mcp-tools.test.ts`. Also `widget-src/src/storage/roadmap-store-medications.test.ts`, `tools/medication-readers.test.ts` and `ios/engine/medication-readers.test.ts`.
+- Tests: Engine and readers (held). In `packages/health-core/src/`, `health-records-medications.test.ts`, `medication-recognition.test.ts`, `medication-review.test.ts`, `schema-version-medications.test.ts`, `schema-version.test.ts`, `merge-medications.test.ts`, `record-arrays.test.ts`, `mcp-hosted-t9-pins.test.ts`, `mcp-tools.test.ts`. Also `widget-src/src/storage/roadmap-store-medications.test.ts`, `tools/medication-readers.test.ts` and `ios/engine/medication-readers.test.ts`.
 
 ## Epic E — Chat
 

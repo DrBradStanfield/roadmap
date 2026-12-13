@@ -1,6 +1,6 @@
 # Medicines from Health Records
 
-[US-78](../user-stories.md#us-78--i-see-all-my-medicines-from-health-records-and-choose-what-goes-into-my-plan) · Design, 14 December 2026. Nothing built.
+[US-78](../user-stories.md#us-78--i-see-all-my-medicines-from-health-records-and-choose-what-goes-into-my-plan) · Design, 14 December 2026. Record readers and engine held for integration.
 
 A provider can send an order, a statement of use and a supply for the same medicine.
 Show all three. Only the person can say which medicine they take. Keep that answer
@@ -149,8 +149,9 @@ before enabling writes. Never clear an error to make a test pass.
 
 Keep US-09 AC23's epoch gate. The higher epoch wins. Rescue unlisted rows from
 the lower epoch if the list covers every missed erase. Otherwise rescue only
-true creation stamps at or after `erasedAt`, none without a valid cut-off.
-Use import time here, never a prescription date. A phone offline during deletion
+decisions created at or after `erasedAt`, none without a valid cut-off.
+Provider rows are not rescued by time: one id can hold two import times, so
+they are dropped there and read again from the source. A phone offline during deletion
 can still contribute unseen rows. First connection can do the same. US-72 AC10
 describes those limits. A listed root must never return.
 
@@ -208,7 +209,7 @@ Use AC7's empty text on both clients.
 
 ## Recognition (AC8, AC22)
 
-Start with an empty table beside `HEALTH_RECORDS_LOINC`. In 0.7 match only
+Use `HEALTH_RECORDS_MEDICATIONS` beside the lab importer. In 0.7 match only
 owner-approved generic or brand names inside the provider medicine name.
 Ignore case. Each end must touch a string end or a non-letter (Unicode).
 Test “ATORVASTATIN 20”, “(atorvastatin)” and “atorvastatin20”. Reject
@@ -225,7 +226,7 @@ eligibility before matching. Verify these fields and values on a device.
 | R4 | MedicationStatement.status `not-taken`. MedicationRequest.doNotPerform true or intent other than `order`, including `proposal`, `plan`, missing or unknown. |
 | Both | A statement or dispense alone, a negated record, unclear evidence or anything outside Current. |
 
-The owner can approve these exclusions as whole words anywhere in the name.
+Apply these exclusions as whole words anywhere in the name.
 Ignore case when checking “no”, “not”, “never”, “avoid”, “hold”, “held”, “stop”, “stopped”, “discontinue”,
 “discontinued”, “allergy”, “allergies”, “allergic”, “intolerant”. Test each
 and each field above. Keep excluded rows visible. Name text alone never
@@ -242,38 +243,36 @@ unresolved conflicts and unknown combinations. Test each mapping below.
 * All combinations leave doses blank. Never offer their components again.
 * Evolocumab, alirocumab and inclisiran each give PCSK9 `yes`, without dose.
 * Use an approved form-specific brand or explicit route or form word for
-  semaglutide (“injection”, “subcutaneous”, “oral”, “tablet”). If missing
+  semaglutide (“injection”, “pen”, “subcutaneous”, “oral”, “tablet”). If missing
   or conflicting, ask “Injection or tablet?” before choosing a target.
   A brand shared by forms cannot decide. Test both answers and Back. Never select a form by strength.
 
-### Candidates for the owner
+### Approved names (owner approved 2026-12-14)
 
-[Option identifiers](../../packages/health-core/src/medication-options.ts) and
-proposed names follow. Each generic and each US brand needs separate approval.
-Brands are from general knowledge. Verify each name and form. Codes stay blank.
-Never match `yes`, other, negative, unanswered, escalation or intolerance options.
+Match by name only. [Sheet choices](../../packages/health-core/src/record-medicine-rows.ts)
+store ezetimibe by name. Never match yes, other, negative or escalation answers.
 
-| Class key | Option identifier | Exact provider name (proposed) | US brands (proposed, not approved) | System | Code |
-|---|---|---|---|---|---|
-| statin | atorvastatin | atorvastatin | Lipitor (verify) | | |
-| statin | pitavastatin | pitavastatin | Livalo (verify), Zypitamag (verify) | | |
-| statin | pravastatin | pravastatin | Pravachol (verify) | | |
-| statin | rosuvastatin | rosuvastatin | Crestor (verify), Ezallor Sprinkle (verify) | | |
-| statin | simvastatin | simvastatin | Zocor (verify), FloLipid (verify) | | |
-| ezetimibe | yes | ezetimibe | Zetia (verify) | | |
-| ezetimibe + statin | yes + simvastatin | ezetimibe + simvastatin | Vytorin (verify) | | |
-| bempedoic_acid | bempedoic_acid | bempedoic acid | Nexletol (verify) | | |
-| bempedoic_acid | bempedoic_acid_ezetimibe | bempedoic acid + ezetimibe | Nexlizet (verify) | | |
-| pcsk9i | yes | evolocumab | Repatha (verify) | | |
-| pcsk9i | yes | alirocumab | Praluent (verify) | | |
-| pcsk9i | yes | inclisiran | Leqvio (verify) | | |
-| glp1 | tirzepatide | tirzepatide | Mounjaro (verify), Zepbound (verify) | | |
-| glp1 | semaglutide_injection | semaglutide | Ozempic (verify), Wegovy (verify) | | |
-| glp1 | semaglutide_oral | semaglutide | Rybelsus (verify) | | |
-| glp1 | dulaglutide | dulaglutide | Trulicity (verify) | | |
-| sglt2i | empagliflozin | empagliflozin | Jardiance (verify) | | |
-| sglt2i | dapagliflozin | dapagliflozin | Farxiga (verify) | | |
-| sglt2i | canagliflozin | canagliflozin | Invokana (verify) | | |
+| Class key | Option identifier | Generic | US brands |
+|---|---|---|---|
+| statin | atorvastatin | atorvastatin | Lipitor |
+| statin | pitavastatin | pitavastatin | Livalo, Zypitamag |
+| statin | pravastatin | pravastatin | Pravachol |
+| statin | rosuvastatin | rosuvastatin | Crestor, Ezallor Sprinkle |
+| statin | simvastatin | simvastatin | Zocor, FloLipid |
+| ezetimibe | ezetimibe | ezetimibe | Zetia |
+| ezetimibe + statin | ezetimibe + simvastatin | ezetimibe + simvastatin | Vytorin |
+| bempedoic_acid | bempedoic_acid | bempedoic acid | Nexletol |
+| bempedoic_acid | bempedoic_acid_ezetimibe | bempedoic acid + ezetimibe | Nexlizet |
+| pcsk9i | yes | evolocumab | Repatha |
+| pcsk9i | yes | alirocumab | Praluent |
+| pcsk9i | yes | inclisiran | Leqvio |
+| glp1 | tirzepatide | tirzepatide | Mounjaro, Zepbound |
+| glp1 | semaglutide_injection | semaglutide | Ozempic, Wegovy |
+| glp1 | semaglutide_oral | semaglutide | Rybelsus |
+| glp1 | dulaglutide | dulaglutide | Trulicity |
+| sglt2i | empagliflozin | empagliflozin | Jardiance |
+| sglt2i | dapagliflozin | dapagliflozin | Farxiga |
+| sglt2i | canagliflozin | canagliflozin | Invokana |
 
 **List only.** Metformin stays visible with its directions. No iPhone plan
 choice or stop question for it in 0.7.
@@ -491,8 +490,7 @@ in that PR why all three remain unchanged.
 
 ## Open questions for the owner
 
-1. Which proposed generic names, brands, form words and exclusion words may the iPhone use in 0.7?
-2. Should the website show only the list while the iPhone collects choices?
-3. Should both lists group by exact code set, then by name when codes are absent?
-4. Should both Apple Health routes put “Import medicines” directly below “Import lab results”?
-5. Should the two fixed events count withdrawals on import and exclude dismissal alone on Save?
+1. Should the website show only the list while the iPhone collects choices?
+2. Should both lists group by exact code set, then by name when codes are absent?
+3. Should both Apple Health routes put “Import medicines” directly below “Import lab results”?
+4. Should the two fixed events count withdrawals on import and exclude dismissal alone on Save?

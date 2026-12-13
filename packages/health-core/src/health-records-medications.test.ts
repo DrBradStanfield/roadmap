@@ -1,0 +1,143 @@
+import { createHash } from 'node:crypto';
+import { expect, it } from 'vitest';
+import { importHealthRecordMedications as apply, medicationList } from './health-records-medications';
+import { medicationDigest } from './medication-digest';
+import { medicationOffers } from './medication-offers';
+import { ctx, now, read, sample, empty, version } from './medication-provider.fixtures';
+import { computePlan } from './plan';
+import { baseRecord } from './record-plan.fixtures';
+import { stableStringify } from './roadmap-file';
+
+const lines = (...batch: unknown[]) => medicationList(read(...batch), now);
+const quantity = { value: 20, unit: 'mg', system: 'fiction', code: 'mg' };
+const start = '2026-01-01T00:00:00+12:00';
+for (const legacy of [false, true]) {
+  for (const type of [legacy ? 'MedicationOrder' : 'MedicationRequest', 'MedicationStatement', 'MedicationDispense']) {
+    it('retains labelled dates, dose and repeat for ' + type + (legacy ? ' DSTU2' : ' R4'), () => {
+      const statement = type === 'MedicationStatement';
+      const path = statement ? 'dosage' : 'dosageInstruction';
+      const dose = legacy ? { [statement ? 'quantityQuantity' : 'doseQuantity']: quantity } : { doseAndRate: [{ doseQuantity: quantity }] };
+      const repeat = { frequency: 1, period: 1, [legacy ? 'periodUnits' : 'periodUnit']: 'd' };
+      const date = statement ? { effectivePeriod: { start }, dateAsserted: start } : type === 'MedicationDispense'
+        ? { whenHandedOver: start, whenPrepared: start }
+        : { [legacy ? 'dateWritten' : 'authoredOn']: start, dispenseRequest: { validityPeriod: { start } } };
+      const input = sample('Fiction', { ...date, quantity: { value: 90 }, [path]: [
+        { ...dose, timing: { repeat }, text: 'First', route: { text: 'Oral' }, asNeededBoolean: false }, { text: 'Second' },
+      ] }, type, legacy ? '1.0.2' : '4.0.1');
+      const line = lines(input).current[0][0];
+      expect(line.directions).toContain('20 mg, once daily');
+      expect(line.directions).toContain('Second');
+      expect(line.date).toContain(start);
+      expect(line.row.dates).toHaveLength(2);
+      expect(line.row.directions).toContainEqual({ path: path + '[1].text', value: 'Second' });
+      expect(JSON.stringify(line.row)).not.toMatch(/fictional subject|":90/);
+    });
+  }
+}
+it('bounds outside text, ignores unrelated data and counts malformed resources without exposing them', () => {
+  const good = sample('fiction\u0000\ntext', { medicationCodeableConcept: { text: 'A\nB', coding: [{ display: 'C', code: 'x' }] } });
+  const bad = [null, {}, { ...good, json: '{' }, { ...good, json: 'null' }, { ...good, sourceId: '' },
+    { ...good, resourceType: 'MedicationStatement' }, { ...good, fhirVersion: '1.0.2' }, sample('X', {}, 'Observation'),
+    sample('X', {}, 'MedicationOrder'), sample('X', { id: 'bad#id' }), sample('X', { dosageInstruction: 1 }),
+    sample('X'.repeat(4097)), { ...good, fhirVersion: '5.0.1' }];
+  const result = apply(empty(), [...bad, good], ctx);
+  expect(result.counts).toEqual({ added: 1, alreadyInRecord: 0, withdrawn: 0, notRead: bad.length });
+  expect(result.incomplete).toBe(true);
+  expect(result.file.medicationRecords[0]).toMatchObject({ displayName: 'A B', codes: [{ system: null, code: 'x', display: 'C' }] });
+  expect(medicationOffers(read(sample()), { ...ctx, incomplete: result.incomplete })).toEqual([]);
+});
+it('keeps sparse rows and prefers concept text, then coding, resolving only a unique local reference', () => {
+  const item = { id: 'local', resourceType: 'Medication', code: { text: 'Inline' },
+    ingredient: [{ strength: { numerator: quantity, denominator: { value: 1, unit: 'tablet' } } }] };
+  const props = { medicationReference: { reference: '#local', display: 'Fallback' }, contained: [item] };
+  const row = (patch: object) => read(sample('', { ...props, ...patch })).medicationRecords[0];
+  expect(row({}).displayName).toBe('Inline');
+  expect(row({}).directions).toContainEqual({ path: 'contained[0].ingredient[0].strength.numerator.value', value: 20 });
+  expect(row({ medicationCodeableConcept: { coding: [{ display: 'Coding' }] } }).displayName).toBe('Coding');
+  expect(row({ contained: [item, item] }).displayName).toBe('Fallback');
+  expect(row({ medicationReference: { reference: 'Medication/local' } }).displayName).toBeNull();
+  expect(lines(sample('')).current[0][0]).toMatchObject({ displayName: 'Not supplied', date: 'Not supplied', directions: 'Not supplied' });
+  expect(lines().empty).toBe('No medicines from Health Records yet.');
+});
+it('uses canonical SHA-256 on Unicode, padding boundaries and ordered instruction content', () => {
+  for (const n of [0, 50, 51, 52, 55, 56, 60, 4096]) {
+    const tuple = [{ z: '🧪é'.repeat(n), a: 'A'.repeat(n) }];
+    expect(medicationDigest(tuple)).toBe(createHash('sha256').update(stableStringify(tuple)).digest('hex'));
+  }
+  const a = sample('x', { dosageInstruction: [{ text: 'a' }, { text: 'b' }] });
+  const b = sample('x', { dosageInstruction: [{ text: 'b' }, { text: 'a' }] });
+  expect(lines(a, b).past.flat()).toHaveLength(2);
+  const changed = apply({ ...empty(), meta: { ...empty().meta, eraseEpoch: 1 } }, [a], ctx).file;
+  expect(changed.medicationRecords[0].id).not.toBe(read(a).medicationRecords[0].id);
+});
+it('links the proven predecessor in either batch order and preserves sticky withdrawal evidence', () => {
+  const first = version('2'), second = version('10'), withdrawal = version('11', { status: 'entered-in-error' }, '');
+  const batch = [withdrawal, first, second];
+  const { file, counts } = apply(empty(), batch, ctx);
+  const [w, a, b] = file.medicationRecords;
+  expect(counts).toEqual({ added: 2, withdrawn: 1, alreadyInRecord: 0, notRead: 0 });
+  expect([w.correctsId, b.correctsId, a.correctsId]).toEqual([b.id, a.id, null]);
+  expect(file.medicationRecords.every((r) => r.status === 'entered-in-error')).toBe(true);
+  expect(apply(file, batch, ctx).file).toBe(file);
+  expect(apply(file, batch, ctx).counts.alreadyInRecord).toBe(3);
+  const stale = apply(read(withdrawal), [second], ctx).file;
+  expect(stale.medicationRecords[0].correctsId).toBeNull();
+  expect(medicationList(stale, now).past[0][0]).toMatchObject({ displayName: 'Lipitor', withdrawn: true });
+  expect(medicationOffers(stale, ctx)).toEqual([]);
+  expect(medicationOffers(apply(stale, [version('12')], ctx).file, ctx)).toHaveLength(1);
+});
+it('withholds ties, a lone timestamp and opaque ids even after sync, until a proven successor', () => {
+  const stamp = (lastUpdated: string, name = 'Lipitor') => sample(name, { meta: { lastUpdated } });
+  const a = stamp(start), b = stamp('2025-12-31T12:00:00Z', 'Other');
+  for (const pair of [[a, b], [a, version('1')], [version('x'), version('y')]]) {
+    const file = { ...empty(), medicationRecords: pair.flatMap((s) => read(s).medicationRecords) };
+    expect(medicationList(file, now).past.flat().map((l) => l.note)).toEqual(['Order unclear', 'Order unclear']);
+    expect(medicationOffers(file, ctx)).toEqual([]);
+  }
+  expect(lines(a, b, stamp('2026-01-02T00:00:00Z')).current.flat()).toHaveLength(1);
+});
+it('collapses external duplicates without deleting roots and ORs errors even before replay', () => {
+  const file = read(sample());
+  file.medicationRecords.push({ ...file.medicationRecords[0], id: 'other', status: 'entered-in-error' });
+  expect(medicationList(file, now).past.flat()).toHaveLength(1);
+  expect(apply(file, [sample()], ctx).file.medicationRecords.map((r) => r.status)).toEqual(['entered-in-error', 'entered-in-error']);
+});
+it('groups by exact code set before name and preserves different sources and resource types in stable order', () => {
+  const coding = [{ system: 'f', code: 'a' }, { system: 'g', code: 'b' }];
+  const batch = [sample('X', { medicationCodeableConcept: { text: 'X', coding } }),
+    sample('Y', { medicationCodeableConcept: { text: 'Y', coding: [...coding].reverse() } }, 'MedicationRequest', '4.0.1', 'other'),
+    sample('X', {}, 'MedicationStatement'), sample('X', {}, 'MedicationDispense')];
+  expect(lines(...batch).current.map((g) => g.length)).toEqual([2, 2]);
+  expect(lines(...batch)).toEqual(lines(...batch.reverse()));
+});
+it('leaves all plan inputs, answers and history unchanged on import alone', () => {
+  const file = baseRecord();
+  const before = computePlan(file, new Date(now)).inputs;
+  const after = apply(file, [sample(), sample('Metformin', {}, 'MedicationStatement')], ctx).file;
+  expect(after.schemaVersion).toBe(5);
+  expect(after.medications).toBe(file.medications);
+  expect(after.medicationHistory).toBe(file.medicationHistory);
+  expect(computePlan(after, new Date(now)).inputs).toEqual(before);
+});
+
+it('shows negations, expiry, unknown status and withdrawals under Past', () => {
+  const negated = sample('X', { wasNotTaken: true }, 'MedicationStatement', '1.0.2');
+  for (const input of [negated, sample('X', { doNotPerform: true }), sample('X', { status: 'unknown' }),
+    sample('X', { status: 'entered-in-error' }), sample('X', { status: undefined }),
+    sample('X', { dispenseRequest: { validityPeriod: { end: '2026-01-01' } } })]) {
+    expect(lines(input).past.flat()).toHaveLength(1);
+  }
+});
+it('preserves legacy ingredient ratios, conditional ranges and timing bounds without inferring a dose', () => {
+  const item = { id: 'local', resourceType: 'Medication', code: { text: 'Lipitor 20 mg' },
+    product: { ingredient: [{ amount: { numerator: quantity, denominator: { value: 1, unit: 'tablet' } } }] } };
+  const row = sample('', { medicationReference: { reference: '#local' }, contained: [item],
+    dosageInstruction: [{ doseRange: { low: quantity, high: quantity }, asNeededCodeableConcept: { text: 'Conditional' },
+      timing: { repeat: { boundsPeriod: { start } } } }] }, 'MedicationOrder', '1.0.2');
+  const file = read(row);
+  const paths = file.medicationRecords[0].directions.map((d) => d.path);
+  expect(paths).toContain('contained[0].product.ingredient[0].amount.denominator.unit');
+  expect(paths).toContain('dosageInstruction[0].doseRange.high.value');
+  expect(paths).toContain('dosageInstruction[0].timing.repeat.boundsPeriod.start');
+  expect(medicationOffers(file, ctx)[0].dose).toBeNull();
+});
