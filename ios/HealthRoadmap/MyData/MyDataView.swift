@@ -49,6 +49,7 @@ struct MyDataView: View {
     @State private var page: HealthPage?
     @State private var pageBuiltFor: Int?
     @State private var saves = 0
+    @State private var medicines = MedicationPage()
     /// A picker's edit is landing: the pickers wait, so a quick change back is never lost.
     @State var picking = false
     /// US-56: Apple Health's sleep and fitness metrics, read live; the one whose page is pushed.
@@ -71,6 +72,7 @@ struct MyDataView: View {
         ScrollViewReader { proxy in
             editing(content { healthList($0, proxy: proxy) })
         }
+            .modifier(MedicationPresentation(page: medicines))
             .toolbar(.hidden, for: .navigationBar)
             .solidStatusBar()
             .navigationDestination(item: $detail) { row in
@@ -207,6 +209,7 @@ struct MyDataView: View {
             })
             topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
                 MedicationsSection(rows: data.medicineRows("cholesterol")) { send(.show(.medicine($0))) }
+                ProviderMedicineSection(page: medicines)
                 questionCards(.cholesterol)
             })
             if page.showsScreening {

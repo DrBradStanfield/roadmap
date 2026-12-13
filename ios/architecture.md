@@ -1790,10 +1790,12 @@ health tool (`data-clarity-mask` on `HealthTool.tsx`'s root). The app matches th
   "My plan" went with the merged tab), "Chat", "Apple Health metric".
 - `AnalyticsMaskingTests` (US-25 AC19) fails if the window is not masked first, if any code
   unmasks, if a text input lacks its mask, or if any file but Analytics.swift calls Clarity.
-- **Custom events, exactly twenty-nine fixed words (Brad 2026-10-25, US-57's usage signal; "Guide seen" and "Guide opened" added 2026-10-26 for US-58; "Alcohol answered" for US-60; "Chat edit proposed" and "Chat edit saved" for US-67; "Health Records asked" and "Health Records imported" 2026-11-02 for US-72 AC13; "Tile explainer opened" dropped and "Jump pill tapped" and "Blood test added" added 2026-11-05 for US-73, Brad; "Lab save all" and "Lab save one" added 2026-11-11 for US-52 AC8b, Fable on Brad's hand-over; the three "Lab review" words for US-13 AC13 and two "Lab upload" words for US-12 AC30; "Upload labs weight", "Upload labs cholesterol" and "Upload labs blood tests" added 2026-11-23 for US-73 AC14, Brad):**
+- **Custom events, fixed words only (Brad 2026-10-25, US-57's usage signal; "Guide seen" and "Guide opened" added 2026-10-26 for US-58; "Alcohol answered" for US-60; "Chat edit proposed" and "Chat edit saved" for US-67; "Health Records asked" and "Health Records imported" 2026-11-02 for US-72 AC13; "Tile explainer opened" dropped and "Jump pill tapped" and "Blood test added" added 2026-11-05 for US-73, Brad; "Lab save all" and "Lab save one" added 2026-11-11 for US-52 AC8b, Fable on Brad's hand-over; the three "Lab review" words for US-13 AC13 and two "Lab upload" words for US-12 AC30; "Upload labs weight", "Upload labs cholesterol" and "Upload labs blood tests" added 2026-11-23 for US-73 AC14, Brad):**
   `Analytics.event` sends `ClaritySDK.sendCustomEvent` with a word from one enum,
   `Analytics.Event`: "Tour started", "Tour tip closed 1/2/3", "Tour skipped 1/2/3",
   "Cloud prompt shown", "Cloud prompt back up", "Cloud prompt not now", "Guide seen", "Guide opened", "Alcohol answered", "Chat edit proposed", "Chat edit saved", "Health Records asked", "Health Records imported", "Jump pill tapped" (any of My health's jump pills, never which), "Blood test added" (a save from the Add blood test sheet, never which test or value), "Lab save all" (the upload page's one Save, for two or more files, once a pick), "Lab save one" (the same for one file; neither carries a count or a name), "Upload labs weight", "Upload labs cholesterol", "Upload labs blood tests" (a heading's "Upload labs", naming the heading, never a value).
+  US-78 adds "Medicine list imported" once per saved batch with a new version, including a withdrawal,
+  and "Medicines reviewed and saved" once per save with a taking, keep or stop answer. Neither carries metadata.
   Never a value, a tile's name, a test's name, a count or any other text; nothing before Clarity starts.
   An event fired before Clarity starts (a launch finish's "Tour started", S44) is held, the newest 20, and sent
   just after the start's screen name; never under the tests, without an id or after a refused start.
@@ -2499,6 +2501,15 @@ app" (Brad 2026-11-23). Pinned by
   (`medicationRecords`) and choices (`medicationDecisions`) inside the record. The first row in either log requires
   version 5. Both stay out of chat and connector answers. The required bridge and its id stay unchanged. Hold this
   engine for the matching app build because installed builds accept only their own schema version over the air.
+  Under Cholesterol's Medications card, `ProviderMedicineSection` draws the groups from `medicationListJson`
+  once for both topics, even when disconnected. An empty or unavailable list hides the card. The review row
+  counts `medicationReviewJson` offers. Each offer uses its supporting lines and the same class rows as
+  `MedicineSheet`. No strength starts selected. The stop question asks whether the person stopped.
+  No optional door exposes the reducer. `MedicationReview.transition` mirrors health-core's table, pinned by
+  `MedicationReviewTests`. The sheet follows that state alone. Save sends the original snapshot and choices
+  through `medicationReviewSaveJson` in the store's turn. A changed target clears the draft. A stale answer
+  needs a fresh review. A failed write keeps the choices. With `--demo-record --demo-sample --demo-health-records`
+  on a fresh simulator, Connect Apple Health reads three fictional current orders and one dated stop.
 - **Screening history and schema version 4:** recorded tests live in `screeningHistory`, append-only, one active row
   per (screening, method, date). A record that holds a row is written as version 4; one without keeps its version, so
   older readers still open it. **Release order:** the readers (web, connector, command line) deploy before the phone

@@ -93,7 +93,7 @@ extension DemoRecord {
     static let emptyHealthRecordsArgument = "--demo-health-records-empty"
 
     @MainActor static func health(arguments: [String] = ProcessInfo.processInfo.arguments) -> HealthStoreClient {
-        if arguments.contains(healthRecordsArgument) { return DemoHealthRecords(records: DemoHealthRecords.labResults) }
+        if arguments.contains(healthRecordsArgument) { return DemoHealthRecords(records: DemoHealthRecords.labResults, medicines: DemoHealthRecords.orders) }
         if arguments.contains(emptyHealthRecordsArgument) { return DemoHealthRecords(records: []) }
         if arguments.contains("--demo-health-records-unreadable") {
             return DemoHealthRecords(records: [HealthRecord(sourceId: "demo", resourceType: "Observation", fhirVersion: "4.0.1",
@@ -108,7 +108,32 @@ extension DemoRecord {
 @MainActor
 final class DemoHealthRecords: HealthStoreClient {
     let records: [HealthRecord]
-    init(records: [HealthRecord]) { self.records = records }
+    let medicines: [HealthRecord]
+    init(records: [HealthRecord], medicines: [HealthRecord] = []) {
+        self.records = records
+        self.medicines = medicines
+    }
+
+    // The sample already holds atorvastatin and semaglutide. Different medicines
+    // let the demo show both replacements and the existing answers.
+    static let orders: [HealthRecord] = [
+        ("demo-tablet", "Rosuvastatin 10 mg tablet", "One daily"),
+        ("demo-pen", "Tirzepatide injection pen", "Weekly"),
+        ("demo-other", "Metformin", "With food")
+    ].map { id, name, directions in
+        let json = """
+        {"resourceType":"MedicationRequest","id":"\(id)","status":"active","intent":"order",
+        "authoredOn":"2026-12-02","medicationCodeableConcept":{"text":"\(name)"},
+        "dosageInstruction":[{"text":"\(directions)"}]}
+        """
+        return HealthRecord(sourceId: "demo", resourceType: "MedicationRequest", fhirVersion: "4.0.1", json: json)
+    } + [
+        // A dated end after the sample's typed answer can ask the stop question.
+        HealthRecord(sourceId: "demo", resourceType: "MedicationOrder", fhirVersion: "1.0.2", json: """
+        {"resourceType":"MedicationOrder","id":"demo-past","status":"stopped","dateEnded":"2026-12-03",
+        "medicationCodeableConcept":{"text":"Ezetimibe"}}
+        """)
+    ]
 
     /// An LDL, an HbA1c and a creatinine, fictional values, in the shape of AppleHealthRecordsTests' `hba1c` fixture.
     static let labResults: [HealthRecord] = [
@@ -130,7 +155,7 @@ final class DemoHealthRecords: HealthStoreClient {
     func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch { HealthBatch(samples: [], anchor: nil) }
     private(set) var recordReads = 0
     func records(_ kind: ClinicalKind, after anchor: Data?) async throws -> HealthRecordBatch {
-        guard kind == .labs else { return HealthRecordBatch(records: [], anchor: nil) }
+        if kind == .medicines { return HealthRecordBatch(records: medicines, anchor: Data("demo".utf8)) }
         recordReads += 1
         return HealthRecordBatch(records: records, anchor: Data("demo".utf8))
     }

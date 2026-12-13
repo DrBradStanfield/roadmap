@@ -91,7 +91,7 @@ struct MedicationMemory {
 }
 
 enum MedicationFailure: LocalizedError {
-    case unavailable, moved, stale, save
+    case unavailable, moved, stale, invalid, save
     var errorDescription: String? { HealthRecordsText.failed }
 }
 
@@ -216,11 +216,14 @@ extension AppleHealthSync {
                         self.manualClinicalRevision = self.store.revision
                     }
                 }
+                if let event = saved.outcome.event { self.analytics?.event(event) }
                 return .success(saved.outcome)
             } catch let failure as MedicationFailure {
                 return .failure(failure)
             } catch HealthEngine.EngineError.refused(_, .erased?, _), HealthEngine.EngineError.refused(_, .notOpen?, _) {
                 return .failure(.moved)
+            } catch HealthEngine.EngineError.refused(_, .invalidEdit?, _) {
+                return .failure(.invalid)
             } catch HealthEngine.EngineError.refused(_, .recordChanged?, _) {
                 return .failure(.stale)
             } catch {
@@ -249,6 +252,14 @@ enum MedicationEdit: Sendable {
 enum MedicationOutcome: Equatable, Sendable {
     case imported(MedicationImportCounts)
     case reviewed(MedicationReviewCounts)
+
+    var event: Analytics.Event? {
+        switch self {
+        case .imported(let counts) where counts.added + counts.withdrawn > 0: .medicineListImported
+        case .reviewed(let counts) where counts.confirmed > 0: .medicinesReviewed
+        default: nil
+        }
+    }
 }
 
 extension HealthEngine {

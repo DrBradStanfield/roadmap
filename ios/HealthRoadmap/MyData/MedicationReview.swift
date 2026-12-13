@@ -1,0 +1,309 @@
+import Foundation
+import Observation
+
+/// Both screens use the same lines. Only medicationListJson chooses their groups and order.
+struct ProviderMedicine: Decodable, Equatable, Identifiable {
+    struct Resource: Decodable, Equatable {
+        let externalId, resourceType: String
+    }
+
+    let row: Resource
+    let displayName, directions, providerStatus, date: String
+    let note: String?
+    var id: String { row.externalId }
+}
+
+enum ProviderMedicines: Equatable {
+    case unavailable, empty, listed([Group], [Group])
+
+    struct Group: Equatable, Identifiable {
+        let lines: [ProviderMedicine]
+        var id: String { lines.first?.id ?? "" }
+    }
+
+    static func read(_ json: String) throws -> Self {
+        struct Answer: Decodable {
+            let current, past: [[ProviderMedicine]]
+        }
+        let answer = try JSONDecoder().decode(Answer.self, from: Data(json.utf8))
+        if answer.current.isEmpty && answer.past.isEmpty { return .empty }
+        return .listed(answer.current.map(Group.init), answer.past.map(Group.init))
+    }
+
+    var lines: [ProviderMedicine] {
+        guard case .listed(let current, let past) = self else { return [] }
+        return (current + past).flatMap(\.lines)
+    }
+}
+
+/// US-78 AC10. The optional doors read a snapshot and save a draft. There is no
+/// transition door. MedicationReviewTests follows medication-review.test.ts in order.
+enum MedicationReview: Equatable {
+    case empty
+    case pending(Snapshot)
+    case reviewing(Draft, Problem? = nil)
+    case saving(Draft, String)
+    case failed(Draft, Failure)
+    case saved(Snapshot)
+
+    enum Problem { case invalid }
+    enum Failure { case stale, save }
+    enum Event {
+        case refresh(Snapshot), open, back, erase, finish
+        case edit(Int, Choice), save(String)
+        case success(String, Snapshot), failure(String, Failure)
+        case invalid(String)
+    }
+
+    struct Snapshot: Equatable {
+        let target: AppleHealthSync.ClinicalTarget
+        // Keep the complete offer, including the version keys and every original
+        // answer. Re-encoding just the displayed fields would fail the stale check.
+        let json: String
+        let offers: [Offer]
+    }
+
+    struct Offer: Equatable {
+        enum Kind: String, Decodable { case taking, stop }
+        let kind: Kind
+        let row: MyData.MedicineRow
+        let drugs: [MyData.MedicineChoice]
+        let records: [ProviderMedicine]
+        let information: [String]
+        let label: String?
+        let dose: Double?
+    }
+
+    enum Choice: Equatable, Encodable {
+        case untouched, chooseForm, keep, stop, dismiss, remove
+        case taking(String, Dose)
+
+        enum Dose: Equatable {
+            case unconfirmed, listed(Double), unknown
+        }
+
+        private enum CodingKeys: String, CodingKey { case kind, drug, dose }
+
+        func encode(to encoder: Encoder) throws {
+            var values = encoder.container(keyedBy: CodingKeys.self)
+            let kind: String
+            switch self {
+            case .untouched: kind = "untouched"
+            case .chooseForm: kind = "chooseForm"
+            case .keep: kind = "keep"
+            case .stop: kind = "stop"
+            case .dismiss: kind = "dismiss"
+            case .remove: kind = "remove"
+            case .taking(let drug, let dose):
+                kind = "taking"
+                try values.encode(drug, forKey: .drug)
+                switch dose {
+                case .unconfirmed: try values.encode("unconfirmed", forKey: .dose)
+                case .listed(let mg): try values.encode(mg, forKey: .dose)
+                case .unknown: try values.encodeNil(forKey: .dose)
+                }
+            }
+            try values.encode(kind, forKey: .kind)
+        }
+    }
+
+    struct Draft: Equatable {
+        let snapshot: Snapshot
+        var choices: [Choice]
+
+        func encoded() throws -> String {
+            // The door returns a JSON object. Append choices without round-tripping
+            // the provider's numbers through Foundation.
+            guard snapshot.json.last == "}" else { throw MedicationFailure.save }
+            let data = try JSONEncoder().encode(choices)
+            return String(snapshot.json.dropLast()) + ",\"choices\":" + String(decoding: data, as: UTF8.self) + "}"
+        }
+
+        var correction: String? {
+            guard choices.count == snapshot.offers.count else { return "Review your choices." }
+            var answered = Set<String>()
+            var resolved = false
+            for (choice, offer) in zip(choices, snapshot.offers) {
+                if choice == .untouched { continue }
+                resolved = true
+                if choice == .dismiss || choice == .remove { continue }
+                guard answered.insert(offer.row.key).inserted else {
+                    return "Choose only one medicine for \(offer.row.label)."
+                }
+                switch (offer.kind, choice) {
+                case (.stop, .keep), (.stop, .stop): continue
+                case (.taking, .chooseForm): return "Choose the injection or the tablet."
+                case (.taking, .taking(let drug, let dose)):
+                    guard let option = offer.drugs.first(where: { $0.value == drug }) else { return "Review your choices." }
+                    if dose == .unknown { continue }
+                    guard case .listed(let mg) = dose, option.doses.contains(mg) else {
+                        return "Choose your dose for \(option.label) or say you do not know it."
+                    }
+                default: return "Review your choices."
+                }
+            }
+            return resolved ? nil : "Choose at least one medicine to review."
+        }
+    }
+
+    private static func pendingOrEmpty(_ snapshot: Snapshot) -> Self {
+        snapshot.offers.isEmpty ? .empty : .pending(snapshot)
+    }
+
+    static func transition(_ state: Self, _ event: Event) -> Self {
+        switch (state, event) {
+        case (_, .erase): return .empty
+        case (.saving(_, let id), .success(let reply, let next)) where reply == id: return .saved(next)
+        case (.saving(let draft, let id), .failure(let reply, let reason)) where reply == id: return .failed(draft, reason)
+        case (.saving(let draft, let id), .invalid(let reply)) where reply == id: return .reviewing(draft, .invalid)
+        case (.saving, _), (.reviewing, .refresh), (.failed(_, .save), .refresh): return state
+        case (_, .refresh(let snapshot)): return pendingOrEmpty(snapshot)
+        case (.saved(let next), .finish): return pendingOrEmpty(next)
+        case (.pending(let snapshot), .open):
+            return .reviewing(Draft(snapshot: snapshot, choices: snapshot.offers.map { _ in .untouched }))
+        case (.failed(_, .stale), .back): return .empty
+        case (.failed(_, .stale), _): return state
+        case (.reviewing(let draft, _), .back), (.failed(let draft, _), .back):
+            return pendingOrEmpty(draft.snapshot)
+        case (.reviewing(var draft, _), .edit(let i, let choice)), (.failed(var draft, _), .edit(let i, let choice)):
+            guard draft.choices.indices.contains(i) else { return state }
+            draft.choices[i] = choice
+            return .reviewing(draft)
+        case (.reviewing(let draft, _), .save(let id)), (.failed(let draft, _), .save(let id)):
+            return draft.correction == nil ? .saving(draft, id) : .reviewing(draft, .invalid)
+        default: return state
+        }
+    }
+
+    var rowTitle: String? {
+        guard case .pending(let snapshot) = self else { return nil }
+        let count = snapshot.offers.count
+        return count == 1 ? "1 medicine from Health Records to review" : "\(count) medicines from Health Records to review"
+    }
+
+    var draft: Draft? {
+        switch self {
+        case .reviewing(let draft, _), .saving(let draft, _), .failed(let draft, _): draft
+        default: nil
+        }
+    }
+
+    var busy: Bool {
+        if case .saving = self { return true }
+        return false
+    }
+
+    var message: String? {
+        switch self {
+        case .reviewing(let draft, .invalid): draft.correction ?? "Review your choices."
+        case .failed(_, .save): "Your choices could not be saved. Try again."
+        case .failed(_, .stale): "Your record changed. Reload the medicines and check your choices again."
+        default: nil
+        }
+    }
+}
+
+extension MedicationReview.Snapshot {
+    static func read(_ json: String, target: AppleHealthSync.ClinicalTarget, list: ProviderMedicines,
+                     rows: [MyData.MedicineRow]) throws -> Self {
+        struct Proposal: Decodable {
+            let kind: MedicationReview.Offer.Kind
+            let key: String
+            let drugs, versions, information: [String]
+            let label: String?
+            let dose: Double?
+        }
+        struct Answer: Decodable { let offers: [Proposal] }
+        let answer = try JSONDecoder().decode(Answer.self, from: Data(json.utf8))
+        let lines = list.lines
+        let offers = try answer.offers.map { proposal in
+            guard let row = rows.first(where: { $0.key == proposal.key }) else { throw MedicationFailure.unavailable }
+            let drugs = proposal.drugs.compactMap { drug in row.choices.first { $0.value == drug } }
+            let records = proposal.versions.compactMap { version in lines.first { $0.id == version } }
+            guard drugs.count == proposal.drugs.count, records.count == proposal.versions.count else {
+                throw MedicationFailure.unavailable
+            }
+            return MedicationReview.Offer(kind: proposal.kind, row: row, drugs: drugs, records: records,
+                                          information: proposal.information, label: proposal.label, dose: proposal.dose)
+        }
+        return Self(target: target, json: json, offers: offers)
+    }
+}
+
+/// Held above the scrolling list so recycling a row cannot lose a draft.
+@MainActor @Observable final class MedicationPage {
+    typealias Review = MedicationReview
+    struct Screen: Equatable {
+        let target: AppleHealthSync.ClinicalTarget
+        let draws: Int
+        @MainActor init(_ health: AppleHealthSync) {
+            target = health.clinicalTarget
+            draws = health.store.draws
+        }
+    }
+
+    private(set) var list = ProviderMedicines.unavailable
+    private(set) var review = Review.empty
+
+    func send(_ event: Review.Event) {
+        review = Review.transition(review, event)
+        if case .erase = event { list = .unavailable }
+    }
+
+    /// Only publish answers from one draw. A refresh while editing never replaces
+    /// the draft's supporting lines or the class summaries the person saw.
+    private func read(_ health: AppleHealthSync, on screen: Screen) async throws -> Review.Snapshot {
+        let provider: ProviderMedicines
+        do {
+            let json = try await health.medicationView(.list, on: screen.target)
+            provider = try ProviderMedicines.read(json)
+        } catch {
+            if !Task.isCancelled, screen == Screen(health) { list = .unavailable }
+            throw error
+        }
+        guard screen == Screen(health), !Task.isCancelled else { throw CancellationError() }
+        list = provider
+        let snapshot = try await health.medicationView(.review, on: screen.target)
+        guard screen == Screen(health), !Task.isCancelled else { throw CancellationError() }
+        return try Review.Snapshot.read(snapshot, target: screen.target, list: provider,
+                                        rows: health.store.myData?.medicines?.value ?? [])
+    }
+
+    func refresh(_ health: AppleHealthSync) async {
+        let screen = Screen(health)
+        do {
+            let snapshot = try await read(health, on: screen)
+            send(.refresh(snapshot))
+        } catch {
+            guard !Task.isCancelled, screen == Screen(health), review.draft == nil else { return }
+            // An older engine can have a list without a review door.
+            review = Review.transition(review, .erase)
+        }
+    }
+
+    func save(_ health: AppleHealthSync) async {
+        let id = UUID().uuidString
+        send(.save(id))
+        guard case .saving(let draft, let claim) = review, claim == id else { return }
+        let target = draft.snapshot.target
+        guard let json = try? draft.encoded() else { send(.failure(id, .save)); return }
+        let result = await health.saveMedicines(.review(json), on: target)
+        guard case .saving(_, let current) = review, current == id else { return }
+        switch result {
+        case .failure(.moved): send(.erase)
+        case .failure(.invalid): send(.invalid(id))
+        case .failure(.stale): send(.failure(id, .stale))
+        case .failure: send(.failure(id, .save))
+        case .success:
+            // A completed write must never be retried if the next read fails.
+            do {
+                let next = try await read(health, on: Screen(health))
+                send(.success(id, next))
+                send(.finish)
+            } catch {
+                send(.erase)
+                await refresh(health)
+            }
+        }
+    }
+}
