@@ -175,8 +175,9 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertEqual(today["value"] as? Double ?? 0, 72.57, accuracy: 1e-9)
     }
 
-    /// US-54 AC12 (lead I-5): the stored value comes from the engine's door; an unknown row is none, and an engine
-    /// without the door reads the same value from the record itself.
+    /// US-54 AC12 (lead I-5): the stored value comes from the engine's door; an unknown row is none. An engine
+    /// without the door (never run: the bundled floor) gives none, so an untouched stale weight stays on its step.
+    @MainActor
     func testTheStoredWeightIsTheEnginesAnswer_US54_AC12() async throws {
         let (store, engine) = try parts()
         await XCTAssertSaved(await store.apply(.units("conventional")))
@@ -192,8 +193,20 @@ final class AppleHealthSyncTests: XCTestCase {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let strip = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.measurementValueJson; return o; })(HealthEngine);"
         let older = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
-        let fallback = try await older.storedValue(rowId: row.id, recordJSON: store.recordJSON, deviceId: "test")
-        XCTAssertEqual(fallback, kg)
+        let none = try await older.storedValue(rowId: row.id, recordJSON: store.recordJSON, deviceId: "test")
+        XCTAssertNil(none, "no Swift read of the record behind the door")
+        let json = store.recordJSON
+        func change(on engine: HealthEngine) async -> OnboardingSteps.Change {
+            await OnboardingSteps.change(
+                for: .weight, answers: OnboardingView.Answers(), profile: nil, recordWeight: 160, recordUnits: "conventional",
+                staleWeight: true, confirmedWeight: {
+                    guard let stored = try? await engine.storedValue(rowId: row.id, recordJSON: json, deviceId: "test") else { return nil }
+                    return OnboardingSteps.confirmedWeight(kilograms: stored, now: .now)
+                }, today: "2026-10-26", convert: { _, _, _, _ in nil })
+        }
+        guard case .edit = await change(on: engine) else { return XCTFail("the engine's kilograms confirm the stale weight") }
+        let stays = await change(on: older)
+        XCTAssertEqual(stays, .stay, "a door-less engine: the stale weight stays on its step")
     }
 
     func testTypedValuesGoToHealthOncePerVersion() async throws {

@@ -174,13 +174,11 @@ actor HealthEngine {
 
     /// A measurement row's stored value, in SI (kilograms for a weight), by the engine's
     /// `measurementValueJson` (lead I-5): the screens' values are rounded for display, so
-    /// 72.57 kg would come back as 160 lb. nil for no such row. Only an engine without the
-    /// door (a broken one, as for `regionUnits`) has the row read from the record itself.
+    /// 72.57 kg would come back as 160 lb. nil for no such row, and from an engine without the
+    /// door, which the app never runs (EngineBoot takes only an over-the-air engine above the bundled one).
     func storedValue(rowId: String, recordJSON: String, now: Date = .now, deviceId: String) throws -> Double? {
         struct Stored: Decodable { let value: Double? }
-        guard let json = try? doorMeasurementValueJson(recordJson: recordJSON, rowId: rowId, nowIso: now.formatted(Self.iso), deviceId: deviceId) else {
-            return EngineSelfTest.rows(recordJSON, "measurements")?.first { $0["id"] as? String == rowId }?["value"] as? Double
-        }
+        guard let json = try doorMeasurementValueJson(recordJson: recordJSON, rowId: rowId, nowIso: now.formatted(Self.iso), deviceId: deviceId) else { return nil }
         return try JSONDecoder().decode(Stored.self, from: Data(json.utf8)).value
     }
 
