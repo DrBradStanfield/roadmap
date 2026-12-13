@@ -21,6 +21,7 @@ import { eraseChatText } from './app-doors';
 import { movedBloodTests, parseEdit, refused } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
 import { eraseFor, readErase } from './owed-erase';
+import type { CloudWord } from './cloud-words';
 import { checkArgs } from './contract';
 
 declare const __native: CloudNatives;
@@ -344,7 +345,7 @@ export function cloudHidden(): string {
 
 /** Re-read now ("Sync now"): answers 'changed' or 'same'. A pressed read skips the five-second
  *  pause (lead H31). A failure throws its kind, as an open does: the envelope's cloud failure. */
-export async function cloudRefresh(): Promise<string> {
+export async function cloudRefresh(): Promise<CloudWord<'cloudRefresh'>> {
   checkArgs('cloudRefresh', arguments);
   if (!open) return 'same';
   return (await reread(open, 'pressed')) ? 'changed' : 'same';
@@ -373,7 +374,7 @@ async function reread(at: Open, reason: RefreshReason = 'automatic'): Promise<bo
 }
 
 /** Save what is waiting, now (the app is going to the background). */
-export async function cloudFlush(): Promise<string> {
+export async function cloudFlush(): Promise<CloudWord<'cloudFlush'>> {
   checkArgs('cloudFlush', arguments);
   return open?.unflushed ? flush(open) : 'saved';
 }
@@ -387,7 +388,7 @@ export async function cloudFlush(): Promise<string> {
  * answers 'expired' (holdsStill), and the Disconnect goes ahead as before.
  * With none open and an erase owed, it first tries to send the phone's copy (`sendOwed`).
  */
-export async function eraseHeld(): Promise<'none' | 'transient' | 'definite' | 'unknown' | 'expired'> {
+export async function eraseHeld(): Promise<CloudWord<'cloudEraseHeld'>> {
   const at = open;
   if (at) {
     if (at.host.erase().kind === 'none') return 'none';
@@ -424,7 +425,7 @@ export function holdsStill(since: number, now: number): boolean {
   return now - since < HOLD_MS;
 }
 
-async function flush(at: Open): Promise<'saved' | 'failed'> {
+async function flush(at: Open): Promise<CloudWord<'cloudFlush'>> {
   const edits = at.unflushed;
   at.unflushed = 0;
   try {
@@ -444,7 +445,7 @@ async function flush(at: Open): Promise<'saved' | 'failed'> {
  * cannot be read leaves the phone's own copy, which already holds every edit
  * made here: answers 'unreachable'. The cloud file is never written.
  */
-export async function cloudClose(copyDown: boolean): Promise<string> {
+export async function cloudClose(copyDown: boolean): Promise<CloudWord<'cloudClose'>> {
   checkArgs('cloudClose', arguments);
   latest += 1; // an open still reading gives way (see `latest`)
   const at = open;
@@ -453,7 +454,7 @@ export async function cloudClose(copyDown: boolean): Promise<string> {
   return closeAt(at, copyDown);
 }
 
-async function closeAt(at: Open, copyDown: boolean): Promise<string> {
+async function closeAt(at: Open, copyDown: boolean): Promise<CloudWord<'cloudClose'>> {
   if (open === at) open = null;
   at.live.stop();
   if (at.unflushed) await flush(at);

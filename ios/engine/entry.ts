@@ -251,7 +251,7 @@ export function labSearchJson(text: string): string {
 /** Whether the typed systolic moves the focus to the diastolic, as one bare word (health-core
  *  bpSysAdvance, US-02 AC6, AC12): "advance" at once, "defer" after the pause, or "stay". The
  *  blood pressure sheet asks it for each systolic typed. An optional door, like labSearchJson. */
-export function bpSysAdvance(systolic: string, diastolic: string): string {
+export function bpSysAdvance(systolic: string, diastolic: string): ReturnType<typeof sysAdvance> {
   checkArgs('bpSysAdvance', arguments);
   return sysAdvance(systolic, diastolic);
 }
@@ -393,7 +393,7 @@ export function cloudOnline(): string {
 /** Is an erase made here still unsent over a failure that may pass (S50b, US-25 AC16i)? Swift asks
  *  before Disconnect or a switch, and holds only on 'transient' (cloud.ts eraseHeld). Optional,
  *  like cloudOnline: an app before it never calls it. */
-export async function cloudEraseHeld(): Promise<string> {
+export async function cloudEraseHeld(): ReturnType<typeof eraseHeld> {
   checkArgs('cloudEraseHeld', arguments);
   return eraseHeld();
 }

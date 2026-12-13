@@ -215,7 +215,7 @@ final class CloudSync: CloudPort {
 
     /// What the engine says of an erase made here, asked at a Disconnect tap (US-25 AC35); nil
     /// for an unknown word, an engine without the door, or a throw: Disconnect runs as before.
-    func eraseHeld() async -> HealthEngine.EraseHeld? {
+    func eraseHeld() async -> EraseHeldAnswer? {
         try? await engine.eraseHeld()
     }
 
@@ -235,14 +235,17 @@ final class CloudSync: CloudPort {
     /// `acknowledging`: the person said yes to `eraseRefused`'s question (US-25 AC35, a switch's AC36).
     /// `forSwitch` (US-25 AC11n, owner D1 a): an unreachable copy-down with a session open, or an
     /// engine throw, stops it as connected as before (`unreachable`); never with no session
-    /// ('none'). It also skips the wait for the phone's draw, so the caller's connect follows
+    /// (`notOpen`, the engine's 'none': an open still in flight or none, so nothing to copy, review F6).
+    /// It also skips the wait for the phone's draw, so the caller's connect follows
     /// with no await between them.
     func disconnectOutcome(forSwitch: Bool = false, acknowledging: Bool = false) async -> DisconnectOutcome {
         guard provider != nil else { return .done(copied: true) }
         guard !eraseRunning() else { return .refused }
         // Asked before anything closes; it flushes, so a cloud that answers now takes the erase.
         // A refused erase that never reached the cloud: Disconnect and a switch ask the person first
-        // and a yes asks again (AC35, AC36).
+        // and a yes asks again (AC35, AC36). Only `transient` (unsent over a failure that may pass)
+        // holds; `definite` (refused, none of it reached the cloud) asks; `deliveryUnknown` (it may
+        // have reached it), `expired` (unsent for 24 hours) and `notHeld` let it run.
         switch try? await engine.eraseHeld() {
         case .transient?: return .eraseUnsent
         case .definite? where !acknowledging: return .eraseRefused

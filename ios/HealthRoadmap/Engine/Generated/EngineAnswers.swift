@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: bc3c6256efefb438
+// contractHash: 48d0095a504adf7e
 
 import Foundation
 
@@ -24,6 +24,40 @@ struct ChatEditReview: Decodable, Equatable, Sendable {
 struct ChatEditsPreview: Decodable, Equatable, Sendable {
     var medications: ChatEditMedications?
     var review: ChatEditReview?
+}
+
+enum CloudCloseAnswer: Codable, Hashable, Sendable {
+    case notOpen
+    case closed
+    case copied
+    case unreachable
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [CloudCloseAnswer] = [.notOpen, .closed, .copied, .unreachable]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .notOpen: return "none"
+        case .closed: return "closed"
+        case .copied: return "copied"
+        case .unreachable: return "unreachable"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
 }
 
 struct CloudEraseAnswer: Decodable, Equatable, Sendable {
@@ -50,12 +84,72 @@ struct CloudEraseAnswer: Decodable, Equatable, Sendable {
     }
 }
 
+enum CloudFlushAnswer: Codable, Hashable, Sendable {
+    case saved
+    case failed
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [CloudFlushAnswer] = [.saved, .failed]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .saved: return "saved"
+        case .failed: return "failed"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
+}
+
 struct CloudRecordView: Decodable, Equatable, Sendable {
     let record: String
     let erase: String
     let session: Int
     var order: Int? = nil
     var eraseEpoch: Int?
+}
+
+enum CloudRefreshAnswer: Codable, Hashable, Sendable {
+    case changed
+    case same
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [CloudRefreshAnswer] = [.changed, .same]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .changed: return "changed"
+        case .same: return "same"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
 }
 
 struct HealthWrite: Codable, Equatable, Sendable {
@@ -108,6 +202,11 @@ struct LibraryGroup: Decodable, Equatable, Sendable {
 
 struct LibraryIndex: Decodable, Equatable, Sendable {
     let groups: [LibraryGroup]
+}
+
+struct LibraryLink: Decodable, Hashable, Sendable {
+    let id: String
+    let title: String
 }
 
 struct LibraryPage: Decodable, Equatable, Sendable {

@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: bc3c6256efefb438
+// contractHash: 48d0095a504adf7e
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -21,6 +21,30 @@ import kotlinx.serialization.json.jsonPrimitive
 
 // Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.
 
+
+@Serializable
+@JvmInline
+value class BpAdvance(val value: String) {
+    companion object {
+        val ADVANCE = BpAdvance("advance")
+        val DEFER = BpAdvance("defer")
+        val STAY = BpAdvance("stay")
+        val KNOWN: List<BpAdvance> = listOf(ADVANCE, DEFER, STAY)
+    }
+}
+
+@Serializable
+@JvmInline
+value class EraseHeldAnswer(val value: String) {
+    companion object {
+        val NOT_HELD = EraseHeldAnswer("none")
+        val TRANSIENT = EraseHeldAnswer("transient")
+        val DEFINITE = EraseHeldAnswer("definite")
+        val DELIVERY_UNKNOWN = EraseHeldAnswer("unknown")
+        val EXPIRED = EraseHeldAnswer("expired")
+        val KNOWN: List<EraseHeldAnswer> = listOf(NOT_HELD, TRANSIENT, DEFINITE, DELIVERY_UNKNOWN, EXPIRED)
+    }
+}
 
 @Serializable
 data class LabSearchMatch(

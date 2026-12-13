@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: bc3c6256efefb438
+// contractHash: 48d0095a504adf7e
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -49,6 +49,18 @@ data class ChatEditsPreview(
 )
 
 @Serializable
+@JvmInline
+value class CloudCloseAnswer(val value: String) {
+    companion object {
+        val NOT_OPEN = CloudCloseAnswer("none")
+        val CLOSED = CloudCloseAnswer("closed")
+        val COPIED = CloudCloseAnswer("copied")
+        val UNREACHABLE = CloudCloseAnswer("unreachable")
+        val KNOWN: List<CloudCloseAnswer> = listOf(NOT_OPEN, CLOSED, COPIED, UNREACHABLE)
+    }
+}
+
+@Serializable
 data class CloudEraseAnswer(
     val success: Boolean,
     val error: String? = null,
@@ -61,12 +73,32 @@ data class CloudEraseAnswer(
 )
 
 @Serializable
+@JvmInline
+value class CloudFlushAnswer(val value: String) {
+    companion object {
+        val SAVED = CloudFlushAnswer("saved")
+        val FAILED = CloudFlushAnswer("failed")
+        val KNOWN: List<CloudFlushAnswer> = listOf(SAVED, FAILED)
+    }
+}
+
+@Serializable
 data class CloudRecordView(
     val record: String,
     val erase: String,
     val session: Long,
     val eraseEpoch: Long? = null
 )
+
+@Serializable
+@JvmInline
+value class CloudRefreshAnswer(val value: String) {
+    companion object {
+        val CHANGED = CloudRefreshAnswer("changed")
+        val SAME = CloudRefreshAnswer("same")
+        val KNOWN: List<CloudRefreshAnswer> = listOf(CHANGED, SAME)
+    }
+}
 
 @Serializable
 data class HealthWrite(
@@ -144,6 +176,12 @@ data class LibraryGroup(
 @Serializable
 data class LibraryIndex(
     val groups: List<LibraryGroup>
+)
+
+@Serializable
+data class LibraryLink(
+    val id: String,
+    val title: String
 )
 
 @Serializable

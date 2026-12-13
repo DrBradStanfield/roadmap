@@ -14,6 +14,6 @@ extension HealthEngine {
 
     /// A measure's "About" page by the measure's key alone; nil when it has none.
     func aboutPage(for metricKey: String) throws -> LibraryLink? {
-        try JSONDecoder().decode(LibraryLink?.self, from: Data(doorAboutPageFor(metricKey: metricKey).utf8))
+        try doorAboutPageFor(metricKey: metricKey)
     }
 }

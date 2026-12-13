@@ -75,6 +75,7 @@ function capture(name: string, record: string) {
       : name === 'full' ? { field: 'ldlC', value: 2.2, unit: 'mmol/L' } : { field: 'ldlC', value: 130, unit: 'mg/dL' }),
   ];
   return {
+    aboutPageFor: answeredText('aboutPageFor', name === 'empty' ? 'steps' : 'apob'),
     screenJson: answeredText('screenJson', record, now, deviceId, '{}', name === 'conventional').replace(/"ms":\d+/, '"ms":0'),
     historyJson: answeredText('historyJson', record, ...(HISTORY[name] ?? ['weight']).slice(0, 1), now, deviceId, '{}', ...(HISTORY[name] ?? []).slice(1)),
     chatEditsJson: answeredText('chatEditsJson', record, JSON.stringify(edits), now, deviceId, now.slice(0, 10), '{}'),
@@ -124,6 +125,7 @@ async function sentFields(): Promise<Set<string>> {
     return parsed;
   };
   for (const file of Object.values(records)) check('healthWritesJson', answeredText('healthWritesJson', JSON.stringify(file), now, deviceId));
+  for (const row of rows) check('aboutPageFor', row.aboutPageFor);
   const index = readerAnswers.libraryIndexJson.parse(JSON.parse(answeredText('libraryIndexJson')));
   walk((schema.doors.libraryIndexJson as { result: WireType }).result, index);
   for (const { pages } of index.groups) for (const { id } of pages) {
@@ -159,6 +161,12 @@ it('the synthetic records send every declared field at least once', async () => 
   const reached = new Set(Object.keys(JSON.parse(readFileSync(join(__dirname, '__fixtures__/required-answer-shapes.json'), 'utf8')).types));
   const sent = await sentFields();
   expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path))).toEqual([]);
+});
+
+it('aboutPageFor gives the measure’s link or null', () => {
+  const links = rows.map(({ aboutPageFor }) => readerAnswers.aboutPageFor.parse(JSON.parse(aboutPageFor)));
+  expect(links[0]).toBeNull();
+  expect(links[1]).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB' });
 });
 
 it('screenJson keeps My health when the plan needs details', () => {

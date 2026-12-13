@@ -4,7 +4,7 @@
 // contract-drift.test.ts fails when a checked-in file differs from what this writes.
 import { createHash } from 'node:crypto';
 import { EDIT, EVENTS, FAILURE, NATIVES, VALUES, type Door } from './contract';
-import { doors as contractDoors, groupedJson, bridgeContractJson, bridgeOptionalJson, doorWire, metaOf, wireType, type Named, type WireField, type WireType } from './contract-json';
+import { doors as contractDoors, groupedJson, bridgeContractJson, bridgeOptionalJson, caseName, doorWire, metaOf, wireType, type Named, type WireField, type WireType } from './contract-json';
 
 /** Every file generated from contract.ts, by its path under ios/. */
 export function generatedFiles(): Record<string, string> {
@@ -114,7 +114,7 @@ function swiftTypes(schema: Schema, group: Group): string[] {
   // A type holding opaque JSON, at any depth, is not Hashable: OpaqueJSON is not.
   const hashable = (name: string) => !reached([name], schema.types).has(OPAQUE);
   return Object.entries(schema.types).filter(([name]) => file(name) === group).flatMap(([name, shape]) => {
-    if (shape.type === 'enum') return ['', ...swiftEnum(name, shape.values, shape.open)];
+    if (shape.type === 'enum') return ['', ...swiftEnum(name, shape.values, shape.open, shape.names)];
     if (shape.type === 'union') return ['', ...swiftUnion(name, shape, read.has(name), hashable(name))];
     if (group === 'screen' || group === 'answers') return ['', ...answerStruct(name, shape.fields)];
     return ['', ...swiftStruct(name, shape.fields, hashable(name))];
@@ -158,7 +158,7 @@ const native: Record<string, string> = {
 const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers']);
 function answerStruct(name: string, fields: WireField[]): string[] {
   const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments', 'USProduct'].includes(name);
-  const hashable = ['LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
+  const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
     'RecordMedicineRow', 'ScreeningHistoryEntry', 'ScreeningView', 'Vo2MaxBand', 'ShelfNumberedItem'].includes(name);
   const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem'].includes(name) ? 'Codable' : 'Decodable',
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
@@ -189,19 +189,25 @@ function swiftStruct(name: string, fields: WireField[], hashable: boolean): stri
   return [`struct ${name}: Codable, Equatable, ${hashable ? 'Hashable, ' : ''}Sendable {`, ...fields.map((field) => `    let ${field.name}: ${fieldType(field)}`), '}'];
 }
 
+const SWIFT_KEYWORDS = new Set(['associatedtype', 'break', 'case', 'catch', 'class', 'continue', 'default', 'defer', 'deinit', 'do', 'else',
+  'enum', 'extension', 'fallthrough', 'false', 'fileprivate', 'for', 'func', 'guard', 'if', 'import', 'in', 'init', 'inout', 'internal',
+  'is', 'let', 'nil', 'operator', 'private', 'protocol', 'public', 'repeat', 'rethrows', 'return', 'self', 'static', 'struct', 'subscript',
+  'super', 'switch', 'throw', 'throws', 'true', 'try', 'typealias', 'var', 'where', 'while']);
+
 /** A named string enum: each value a case, its Swift name the value in camel case. An open one
  *  also has `unknown(text)` for any value it does not list; `allCases` lists the known ones. */
-function swiftEnum(name: string, values: string[], open?: true): string[] {
-  const caseName = (value: string) => {
-    if (!/^[a-z][a-zA-Z]*(-[a-z]+)*$/.test(value)) throw new Error(`${name}: "${value}" is not a camel-case or dashed name`);
-    return value.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+function swiftEnum(name: string, values: string[], open?: true, names?: Record<string, string>): string[] {
+  // A Swift keyword (`defer`) is a case name in backticks.
+  const swiftCase = (value: string) => {
+    const plain = caseName(name, value, names);
+    return SWIFT_KEYWORDS.has(plain) ? `\`${plain}\`` : plain;
   };
-  if (!open) return [`enum ${name}: String, Codable, CaseIterable, Sendable {`, ...values.map((v) => `    case ${caseName(v)} = ${quote(v)}`), '}'];
-  return [`enum ${name}: Codable, Hashable, Sendable {`, ...values.map((v) => `    case ${caseName(v)}`),
+  if (!open) return [`enum ${name}: String, Codable, CaseIterable, Sendable {`, ...values.map((v) => `    case ${swiftCase(v)} = ${quote(v)}`), '}'];
+  return [`enum ${name}: Codable, Hashable, Sendable {`, ...values.map((v) => `    case ${swiftCase(v)}`),
     '    /// A value this build does not list (a later engine added it), as it was sent.', '    case unknown(String)', '',
-    `    static let allCases: [${name}] = [${values.map((v) => `.${caseName(v)}`).join(', ')}]`, '',
+    `    static let allCases: [${name}] = [${values.map((v) => `.${swiftCase(v)}`).join(', ')}]`, '',
     '    init(rawValue: String) {', '        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)', '    }', '',
-    '    var rawValue: String {', '        switch self {', ...values.map((v) => `        case .${caseName(v)}: return ${quote(v)}`),
+    '    var rawValue: String {', '        switch self {', ...values.map((v) => `        case .${swiftCase(v)}: return ${quote(v)}`),
     '        case .unknown(let text): return text', '        }', '    }', '',
     '    init(from decoder: Decoder) throws {', '        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))', '    }', '',
     '    func encode(to encoder: Encoder) throws {', '        var json = encoder.singleValueContainer()', '        try json.encode(rawValue)', '    }', '}'];
@@ -292,7 +298,11 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
     throw new Error(`${name}: only sync doors and text promises support typed answers`);
   }
   const type = door.result && swiftType(door.result) + (door.result.nullable ? '?' : '');
-  const reader = type && (door.optionalDoor || door.kind === 'promise') ? [
+  // A bare word is not JSON: its open enum reads the text itself.
+  const word = door.result?.word;
+  const reader = word ? [
+    '', `    static func read${method.slice(4)}(_ text: String) -> ${type} { ${type}(rawValue: text) }`,
+  ] : type && (door.optionalDoor || door.kind === 'promise') ? [
     '', door.optionalDoor ? `    /// \`${name}\`'s answer read as ${type}: a field this build does not know is ignored, an optional one left out is nil.`
       : `    /// Read the stamped reply from \`${name}\`.`,
     `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
@@ -307,6 +317,7 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
       '', `    /// \`${name}\`, its settled value read by \`read\` on the engine's queue.`,
       signature('<T: Sendable>', 'read: @escaping (JSValue) throws -> T', `T${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}, read: read)`, '    }', ...reader];
   }
+  if (word && !door.optionalDoor) throw new Error(`${name}: a bare word from a required sync door is not generated yet`);
   if (type && !door.optionalDoor) {
     return ['', doc, signature('', '', type, 'throws'), ...body, `        ${ret}try JSONDecoder().decode(${type}.self, from: Data(call(${quote(name)}, ${args}).utf8))`, '    }'];
   }

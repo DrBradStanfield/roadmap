@@ -1,5 +1,7 @@
 // US-25 AC64. Only the generators need these declarations. The engine sends the same text.
 import * as z from '../../packages/health-core/src/zod';
+import { BP_ADVANCE_WORDS } from '../../packages/health-core/src/bp-advance';
+import { cloudWords } from './cloud-words';
 import type { DoorName } from './contract';
 import { flag, number, text } from './contract-wire';
 import { maybe } from './contract-upload-view';
@@ -31,9 +33,19 @@ const write = z.object({
   syncId: text, version: z.int(), day: text, values: z.record(text, number),
 }).check(z.meta({ id: 'HealthWrite' }));
 
+/** A door that answers one bare word, read as an open enum. `names`: a case name for a value that cannot be one. */
+const word = (id: string, values: readonly string[], names?: Record<string, string>) =>
+  z.enum(values).check(z.meta({ id, wire: 'word', open: true, ...(names && { names }) }));
+
 export const readerAnswers = {
   libraryIndexJson: z.object({ groups: z.array(group) }).check(z.meta({ id: 'LibraryIndex' })),
   libraryPageJson: z.nullable(page),
+  aboutPageFor: z.nullable(z.object({ id: text, title: text }).check(z.meta({ id: 'LibraryLink' }))),
+  cloudRefresh: word('CloudRefreshAnswer', cloudWords.cloudRefresh),
+  cloudFlush: word('CloudFlushAnswer', cloudWords.cloudFlush),
+  cloudClose: word('CloudCloseAnswer', cloudWords.cloudClose, { none: 'notOpen' }),
+  cloudEraseHeld: word('EraseHeldAnswer', cloudWords.cloudEraseHeld, { none: 'notHeld', unknown: 'deliveryUnknown' }),
+  bpSysAdvance: word('BpAdvance', BP_ADVANCE_WORDS),
   cloudOpen: view,
   cloudErase: erase,
   healthWritesJson: z.array(write),
