@@ -77,7 +77,7 @@ function cloudPage(state: Partial<Page['state']> = {}): Page {
   const s = page.state;
   page.host = {
     tier: 'cloud', store: page.cloud,
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     deviceId: () => 'laptop', clock: { now: () => (clock += 1000) },
     timers: { set: (run: () => void) => { page.timers.push(run); return page.timers.length; }, clear: () => {} },
     remoteChanged: () => {}, failureCause: () => 'other', report: () => {},

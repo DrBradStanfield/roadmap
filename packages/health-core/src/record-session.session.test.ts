@@ -69,8 +69,7 @@ interface Fake {
   reports: Array<{ op?: string; cause?: string; repeat: boolean }>;
   mirrorCloud: MemoryCloud;
   pending: { value: boolean };
-  /** The originals each off-file clear was told to keep. */
-  kept: string[][];
+  clears: Array<{ erase: string; keep: string[] }>;
 }
 
 let clock = Date.parse('2026-10-21T10:00:00.000Z');
@@ -81,12 +80,13 @@ function fakeHost(store: TestStore, tier: 'device' | 'cloud' = 'cloud'): Fake {
   const reports: Fake['reports'] = [];
   const mirrorCloud = new MemoryCloud();
   const pending = { value: false };
-  const kept: string[][] = [];
+  const clears: Fake['clears'] = [];
   const base = {
     store,
-    clearOffFileData: (keep: ReadonlySet<string>) => { calls.push('clearOffFileData'); kept.push([...keep].sort()); },
-    clearedErase: () => null, // none kept: each open adopts its record's erase (US-11 AC6)
-    noteCleared: () => {},
+    clearOffFileData: (keep: ReadonlySet<string>, erase: string) => {
+      calls.push('clearOffFileData');
+      clears.push({ erase, keep: [...keep].sort() });
+    },
     deviceId: () => 'phone',
     clock: { now: () => clock },
     timers: {
@@ -115,7 +115,7 @@ function fakeHost(store: TestStore, tier: 'device' | 'cloud' = 'cloud'): Fake {
           opened: () => calls.push('opened'),
         },
       };
-  return { host, timers, calls, reports, mirrorCloud, pending, kept };
+  return { host, timers, calls, reports, mirrorCloud, pending, clears };
 }
 
 const weight = (id: string, value: number, day: string) =>
@@ -134,7 +134,7 @@ describe('RecordSession: saves', () => {
     const store = new TestStore();
     const fake = fakeHost(store);
     const session = await RecordSession.open(fake.host);
-    expect(fake.calls).toEqual(['opened']);
+    expect(fake.calls).toEqual(['opened', 'clearOffFileData']);
     add(session, 'a');
     add(session, 'b');
     expect(fake.timers.map((t) => t.ms)).toEqual([PERSIST_DEBOUNCE_MS]); // the burst is one save
@@ -809,7 +809,8 @@ describe('RecordSession: erase (US-09 AC23, US-11)', () => {
     expect(erased.meta.eraseEpoch).toBe(1);
     expect(erased.erasedRows?.ids).toEqual(['a']);
     expect(erased.measurements).toEqual([]);
-    expect(fake.calls).toEqual(expect.arrayContaining(['clearOffFileData', 'pending.clear', 'wipe']));
+    expect(fake.calls.slice(-3)).toEqual(['clearOffFileData', 'pending.clear', 'wipe']);
+    expect(fake.clears.at(-1)?.erase).toBe(session.eraseIdentity);
   });
 
   it('bumps past the device copy\'s epoch too, so a higher-epoch device copy cannot keep its profile (US-11 AC9)', async () => {
@@ -844,7 +845,8 @@ describe('RecordSession: erase (US-09 AC23, US-11)', () => {
       expect(erased.meta.eraseEpoch).toBe(1);
       expect(erased.erasedRows?.ids).toEqual(['a']);
       expect(erased.measurements).toEqual([]);
-      expect(fake.calls).toEqual(['clearOffFileData', 'clearNamedFiles']);
+      expect(fake.calls.slice(-2)).toEqual(['clearOffFileData', 'clearNamedFiles']);
+      expect(fake.clears.at(-1)?.erase).toBe(session.eraseIdentity);
     }
   });
 
@@ -914,7 +916,8 @@ describe('RecordSession: erase (US-09 AC23, US-11)', () => {
     const fake = fakeHost(store, 'device');
     const session = await RecordSession.open(fake.host);
     expect((await session.erase()).success).toBe(true);
-    expect(fake.calls).toEqual(['clearOffFileData', 'clearNamedFiles']);
+    expect(fake.calls.slice(-2)).toEqual(['clearOffFileData', 'clearNamedFiles']);
+    expect(fake.clears.at(-1)?.erase).toBe(session.eraseIdentity);
   });
 
   it('refuses every edit while its own erase writes, and one stamped for an erase the copy is no longer at (US-16 AC2a)', async () => {
@@ -939,7 +942,7 @@ describe('RecordSession: erase (US-09 AC23, US-11)', () => {
 });
 
 describe('RecordSession: an erase made elsewhere (US-11 AC6, O5)', () => {
-  it('clears the off-file data once, and announces the erase, on a re-read', async () => {
+  it('clears the off-file data for the new erase, and announces it once, on a re-read', async () => {
     const store = new TestStore();
     const fake = fakeHost(store);
     const session = await RecordSession.open(fake.host);
@@ -948,14 +951,16 @@ describe('RecordSession: an erase made elsewhere (US-11 AC6, O5)', () => {
     const other = await RecordSession.open(fakeHost(new TestStore(store.cloud)).host);
     clock += 60_000;
     expect((await other.erase()).success).toBe(true);
-    fake.calls.length = 0;
+    fake.calls.length = fake.clears.length = 0;
     expect(await session.refreshFromRemote()).toBe(true);
     expect(fake.calls).toEqual(['clearOffFileData', 'remoteChanged']);
+    expect(fake.clears.map((c) => c.erase)).toEqual([other.eraseIdentity]);
     expect(session.file.measurements).toEqual([]);
-    // Nothing new: no second clear.
+    // Nothing new: the clear runs again for the same erase, which leaves what is not older, and nothing is announced.
     clock += 60_000;
     expect(await session.refreshFromRemote()).toBe(false);
-    expect(fake.calls).toEqual(['clearOffFileData', 'remoteChanged']);
+    expect(fake.calls).toEqual(['clearOffFileData', 'remoteChanged', 'clearOffFileData']);
+    expect(fake.clears.map((c) => c.erase)).toEqual([other.eraseIdentity, other.eraseIdentity]);
   });
 
   it('keeps the originals of documents the erase did not remove (US-11 AC6, US-09 AC20)', async () => {
@@ -974,7 +979,7 @@ describe('RecordSession: an erase made elsewhere (US-11 AC6, O5)', () => {
     clock += 60_000;
     expect(await session.refreshFromRemote()).toBe(true);
     expect(session.file.documents.map((d) => d.id)).toEqual(['after']);
-    expect(fake.kept).toEqual([['Lab results/after.pdf']]);
+    expect(fake.clears.at(-1)).toEqual({ erase: session.eraseIdentity, keep: ['Lab results/after.pdf'] });
   });
 });
 
@@ -994,15 +999,16 @@ describe("RecordSession: the device's own record copy (US-11 AC6, US-09 AC23)", 
     fake.host.deviceRecord = () => deviceRecord.call(null) ?? device;
     clock += 60_000;
     expect(await session.refreshFromRemote()).toBe(true);
-    return fake.kept;
+    expect(fake.clears.at(-1)?.erase).toBe(session.eraseIdentity);
+    return fake.clears.at(-1)?.keep;
   }
 
   it('keeps the originals its unseen documents name, never the ones the erase listed', async () => {
-    expect(await erasedWithDeviceCopy(() => undefined)).toEqual([['Lab results/unseen.pdf']]);
+    expect(await erasedWithDeviceCopy(() => undefined)).toEqual(['Lab results/unseen.pdf']);
   });
 
   it('names nothing when that copy cannot be read', async () => {
-    expect(await erasedWithDeviceCopy(() => { throw new Error('corrupt'); })).toEqual([[]]);
+    expect(await erasedWithDeviceCopy(() => { throw new Error('corrupt'); })).toEqual([]);
   });
 });
 
@@ -1551,15 +1557,15 @@ describe("RecordSession: an edit made while another device's erase is taken in (
     expect(ids(record)).toContain('c');
   });
 
-  describe('a clear that throws keeps the erased copy, announces the erase, and stays owed', () => {
+  describe('a clear that throws keeps the erased copy, announces the erase, and is tried again', () => {
     /** The host's off-file clear, failing its first `fails` calls; counts every call. */
     function clearThatThrows(fake: Fake, fails = Infinity) {
       const clears = { calls: 0 };
       const real = fake.host.clearOffFileData;
-      fake.host.clearOffFileData = (keep) => {
+      fake.host.clearOffFileData = (keep, erase, shown) => {
         clears.calls += 1;
         if (clears.calls <= fails) throw new Error('clear refused');
-        real(keep);
+        real(keep, erase, shown);
       };
       return clears;
     }
@@ -1606,34 +1612,38 @@ describe("RecordSession: an edit made while another device's erase is taken in (
       expect(ids(session.file)).not.toContain('a');
     });
 
-    it('the next save retries the clear, which then runs once, and nothing pre-erase is left', async () => {
-      const { store, fake, session } = await erasedElsewhere();
+    it('the next save retries the clear for the erase, and nothing pre-erase is left', async () => {
+      const { store, fake, session, erased } = await erasedElsewhere();
       const clears = clearThatThrows(fake, 1);
       add(session, 'b', 81, '2026-10-02');
       await session.flush();
+      fake.clears.length = 0;
       add(session, 'd', 83, '2026-10-04');
       await session.flush();
       expect(clears.calls).toBe(2);
-      expect(fake.kept).toEqual([[]]); // the clear that ran kept no pre-erase original
+      expect(fake.clears).toEqual([{ erase: erased, keep: [] }]); // the clear that ran kept no pre-erase original
       add(session, 'e', 84, '2026-10-05');
       await session.flush();
-      expect(clears.calls).toBe(2); // none is owed now
+      expect(clears.calls).toBe(3); // each save clears again; what is not older than the erase stays
+      expect(fake.reports).toEqual([{ op: 'clear-off-file', repeat: false }]);
       expect(ids(session.file)).not.toContain('a');
       expect(ids(stored(store.cloud))).not.toContain('a');
     });
 
     it('the next re-read retries the clear though nothing new came in', async () => {
-      const { fake, session } = await erasedElsewhere();
+      const { fake, session, erased } = await erasedElsewhere();
       const clears = clearThatThrows(fake, 1);
       const changes = heard(fake);
       expect(await session.refreshFromRemote()).toBe(true);
+      fake.clears.length = 0;
       clock += 60_000;
       expect(await session.refreshFromRemote()).toBe(false);
       expect(clears.calls).toBe(2);
-      expect(fake.kept).toEqual([[]]);
+      expect(fake.clears).toEqual([{ erase: erased, keep: [] }]);
       clock += 60_000;
       expect(await session.refreshFromRemote()).toBe(false);
-      expect(clears.calls).toBe(2);
+      expect(clears.calls).toBe(3);
+      expect(fake.reports).toEqual([{ op: 'clear-off-file', repeat: false }]);
       expect(changes).toHaveLength(1);
     });
 
@@ -1689,7 +1699,7 @@ describe("RecordSession: an edit made while another device's erase is taken in (
       expect(fake.reports.slice(3)).toEqual([{ op: 'clear-off-file', repeat: false }]);
     });
 
-    it('once the clear lands, it is neither tried nor reported again', async () => {
+    it('once the clear lands, it is tried at each save and re-read and never reported again', async () => {
       const { fake, session } = await erasedElsewhere();
       const clears = clearThatThrows(fake, 2);
       add(session, 'b', 81, '2026-10-02');
@@ -1703,7 +1713,7 @@ describe("RecordSession: an edit made while another device's erase is taken in (
       expect(await session.refreshFromRemote()).toBe(false);
       add(session, 'e', 84, '2026-10-05');
       await session.flush();
-      expect(clears.calls).toBe(3);
+      expect(clears.calls).toBe(5);
       expect(fake.reports).toEqual([
         { op: 'clear-off-file', repeat: false },
         { op: 'clear-off-file', repeat: true },

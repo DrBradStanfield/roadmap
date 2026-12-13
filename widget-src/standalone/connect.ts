@@ -26,7 +26,7 @@ import { getChatGate } from '../src/lib/chat-api'; // byok-chat on Pages; null o
 import { clearAutoEnrolBlock } from './reminders';
 import { didNotConnect, signInRefused, switchStopCause, switchStopMessage } from './switch-stop';
 import { PROVIDERS, SIGN_IN_KEYS, providerOf, type CloudBackend } from './providers';
-import { clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
+import { carryEntries, clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
 import { CLEARED_ERASE_KEY } from '../src/lib/cleared-erase';
 import { failureTags, recordFailure } from '../src/lib/error-diagnostics';
 import { deviceRecordStored, FULL } from '../src/storage/local-storage-adapter';
@@ -130,7 +130,10 @@ export function storageState(backend: Backend, signIn: SignIn = currentSignIn())
 export async function migrateLocalInto(adapter: StorageAdapter): Promise<void> {
   const host = webRecordHost(adapter);
   if (host.tier !== 'cloud') return;
-  if ((await liftDeviceCopy(host)) === 'unreadable') console.warn('On-device data unreadable — connecting without the lift');
+  const lift = await liftDeviceCopy(host);
+  if (lift === 'unreadable') console.warn('On-device data unreadable — connecting without the lift');
+  // The record moved up, so the drafts and kept answers written for it on this browser move with it (US-11 AC6).
+  if (lift === 'lifted') carryEntries('local', adapter.id);
 }
 
 /**
@@ -314,7 +317,7 @@ export async function logOff(backend: Backend): Promise<void> {
   // HealthTool source still writes these), so a shared device leaks nothing.
   clearLocalStorage();
   clearOffFileHealthData();
-  safeRemoveItem(CLEARED_ERASE_KEY); // the next sign-in's record adopts its own erase (US-11 AC6)
+  safeRemoveItem(CLEARED_ERASE_KEY); // the erase kept for the storefront mirror (US-11 AC6)
   removeByPrefix(IDENTITY_DAY_KEY); // a sign-in after this log-off is measured the same day (US-09 AC67)
   // The chat's guest session, a connect's lift record and the Anthropic key (US-09 AC68).
   clearGuestSessionToken();
@@ -345,6 +348,7 @@ export async function prepareSwitch(current: Backend): Promise<void> {
     // connect it went on saving to the old cloud; its record holds those
     // saves, and any still waiting (US-09 AC2g).
     await copyRecordToDevice();
+    carryEntries(current, 'local'); // the record came down, and this browser's entries for it with it (US-11 AC6)
   } catch (error) {
     const stop = switchStopCause(error, healthWritesAllowed());
     // A log-off elsewhere is not a defect, so it is not reported (as US-09 AC58, AC59 keep it out).
@@ -374,6 +378,7 @@ export async function flushBeforeExit(): Promise<void> {
 export async function copySessionToDevice(provider: CloudBackend): Promise<void> {
   try {
     await (getBackendKind() === 'local' ? flushRoadmapStore() : copyRecordToDevice());
+    carryEntries(provider, 'local'); // the record came down, and this browser's entries for it with it (US-11 AC6)
   } catch (error) {
     if (!healthWritesAllowed()) return; // a log-off refused it: a WritesStoppedError, or a flush it failed
     console.warn('Copy to this browser before leaving the cloud failed');

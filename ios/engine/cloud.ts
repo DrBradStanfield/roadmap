@@ -69,9 +69,8 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
       opened: () => {},
     },
     // The app keeps no health data outside the record yet (Apple Health samples
-    // and notifications join here, D5-D7), so it keeps no erase cleared for.
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
-    deviceRecord: () => phone.body(),
+    // and notifications join here, D5-D7), so it has nothing to clear.
+    clearOffFileData: () => {},
     deviceId: () => deviceId,
     clock,
     timers: {

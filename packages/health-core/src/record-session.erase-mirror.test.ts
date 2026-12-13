@@ -56,8 +56,6 @@ function setup() {
     tier: 'cloud',
     store: cloud,
     clearOffFileData: () => { calls.push('clearOffFileData'); },
-    clearedErase: () => null,
-    noteCleared: () => {},
     deviceId: () => 'phone',
     clock: { now: () => clock },
     timers: { set: () => ({}), clear: () => {} },
@@ -101,6 +99,7 @@ describe('RecordSession.erase when neither the cloud nor the device takes it (le
     const before = session.eraseIdentity;
     const file = structuredClone(session.file);
     device.failWrites = true;
+    calls.length = 0; // the clears at open and at each save, for the erase the record is at
     const result = await session.erase();
     expect(result).toEqual({ success: false, reason: 'not-saved' });
     // Nothing moved in memory: the same record, at the same erase, and edits under it are taken.
@@ -366,8 +365,6 @@ function deviceSetup() {
     tier: 'device', store, sync: store,
     clearNamedFiles: () => { calls.push('clearNamedFiles'); }, eraseFence: () => null,
     clearOffFileData: () => { calls.push('clearOffFileData'); },
-    clearedErase: () => null,
-    noteCleared: () => {},
     deviceId: () => 'laptop',
     clock: { now: () => clock },
     timers: { set: () => ({}), clear: () => {} },
@@ -396,6 +393,7 @@ describe('S69, US-11 AC4c: an erase the device tier refused outright is put back
     const file = structuredClone(session.file);
     store.failWrites = true;
     store.failure = failure;
+    calls.length = 0; // the clears at open and at each save, for the erase the record is at
     const result = await session.erase();
     expect(result).toEqual({ success: false, reason: 'not-saved' });
     expect(session.eraseIdentity).toBe(before);

@@ -39,7 +39,7 @@ class RacedCloud extends MemoryAdapter {
 function host(store: MemoryAdapter): RecordHost {
   return {
     store,
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     deviceId: () => 'tab',
     clock: { now: () => (tick += 60_000) },
     timers: { set: () => 0, clear: () => {} },

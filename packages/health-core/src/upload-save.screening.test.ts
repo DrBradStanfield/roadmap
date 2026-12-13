@@ -326,7 +326,7 @@ describe('US-13 AC6: a letter\'s screening box, written by the shared Save (web 
 
   it('the screening date lands in the same record edit as the letter, so an erase between plan and commit refuses both (US-16 AC2a)', async () => {
     const host = (c: MemoryCloud): RecordHost => ({
-      store: new MemoryAdapter(c), clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {}, deviceId: () => 'tab',
+      store: new MemoryAdapter(c), clearOffFileData: () => {}, deviceId: () => 'tab',
       clock: { now: () => Date.parse(NOW) }, timers: { set: () => 0, clear: () => {} }, remoteChanged: () => {}, failureCause: () => 'x', report: () => {},
       tier: 'cloud',
       mirror: { adapter: new MemoryAdapter(new MemoryCloud()), pending: { get: () => false, set: () => {}, clear: () => {} }, writesStopped: () => false, wipe: async () => {}, opened: () => {} },

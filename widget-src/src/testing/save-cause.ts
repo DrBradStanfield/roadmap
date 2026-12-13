@@ -18,7 +18,7 @@ export async function saveCauseOf(error: unknown): Promise<'auth' | 'other'> {
   const store = new FailingCloud(error);
   const host: RecordHost = {
     tier: 'cloud', store,
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     deviceId: () => 'phone', clock: { now: () => Date.now() },
     timers: { set: () => ({}), clear: () => {} }, remoteChanged: () => {},
     failureCause: () => 'synthetic', report: () => {},
