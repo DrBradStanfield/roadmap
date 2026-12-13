@@ -10,7 +10,7 @@ final class PDFRenderTableTests: XCTestCase {
         let expected: [CGFloat]
     }
 
-    func testThumbnailRequests_US12_AC22() throws {
+    func testThumbnailRequests_US52_AC26() throws {
         let rows = try RuleTable.rows(Row.self, in: Bundle(for: Self.self), named: "pdf-render-cases",
                                       count: 5, sha256: Self.tableSHA256)
         for row in rows {

@@ -33,7 +33,7 @@ describe('uploadVerdictsJson (optional door)', () => {
     expect(answer.limits).toMatchObject({ pdfPages: 20, textPageChars: 100_000, photoPx: 2000, filesPerPick: 200 });
   });
 
-  it('US-52 AC19 sends the scanned PDF limits with the photo limit', () => {
+  it('US-52 AC26 sends the scanned PDF limits with the photo limit', () => {
     expect(JSON.parse(uploadVerdictsJson('{}')).limits).toMatchObject({
       pdfRenderScale: 1.5, pdfMaxRenderSide: 2000, pdfJpegQuality: 0.8, photoPx: 2000,
     });

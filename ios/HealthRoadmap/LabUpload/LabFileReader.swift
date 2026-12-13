@@ -190,9 +190,11 @@ enum LabFileReader {
     /// JavaScript's `[\d.,]`.
     private static func isNumberPart(_ unit: UInt16) -> Bool { (48...57).contains(unit) || unit == 46 || unit == 44 }
 
-    /// A scanned page, its size capped before PDFKit draws it, at the engine's JPEG quality (US-12 AC22).
+    /// A scanned page, its size capped before PDFKit draws it, at the engine's JPEG quality (US-52 AC26).
+    /// The cap is taken on the page as shown: a page turned 90 or 270 degrees swaps its sides.
     private static func scanPage(_ page: PDFPage, limits: Limits) -> Page? {
-        let size = page.bounds(for: .mediaBox).size
+        let box = page.bounds(for: .mediaBox).size
+        let size = page.rotation % 180 == 0 ? box : CGSize(width: box.height, height: box.width)
         guard size.width > 0, size.height > 0 else { return nil }
         let image = page.thumbnail(of: limits.thumbnailSize(size), for: .mediaBox)
         return jpegPage(image, longSide: min(limits.photoPx, limits.pdfMaxRenderSide), quality: CGFloat(limits.pdfJpegQuality))

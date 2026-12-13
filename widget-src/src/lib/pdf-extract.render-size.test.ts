@@ -47,7 +47,7 @@ beforeAll(() => {
 afterAll(() => Object.assign(proto, original));
 beforeEach(() => { encoded.length = 0; });
 
-it('US-12 AC22 uses the scale and JPEG quality passed to the PDF chunk', async () => {
+it('US-52 AC26 uses the scale and JPEG quality passed to the PDF chunk', async () => {
   Object.assign(box, { width: 600, height: 800 });
   await read(new File([], 'scan.pdf'), { ...PDF_READ_RULES, renderScale: () => 0.5, pdfJpegQuality: 0.6 });
   expect(encoded).toEqual([[300, 400, 'image/jpeg', 0.6]]);

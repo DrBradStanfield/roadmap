@@ -2,7 +2,7 @@ import { it } from 'vitest';
 import { checkTable } from './case-table.test-helpers';
 import { PDF_READ_RULES } from './pdf-read-rules';
 
-it('US-12 AC22 shares the requested scan size before pixel rounding', async () => {
+it('US-52 AC26 shares the requested scan size before pixel rounding', async () => {
   const pages = [
     { name: 'Letter', width: 612, height: 792 },
     { name: 'A4', width: 595, height: 842 },
