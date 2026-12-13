@@ -1,8 +1,15 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 85fd24ec39cf7c67
+// contractHash: ae2b4ed39ad990ac
 
 import Foundation
+
+struct ChatConversation: Decodable, Equatable, Sendable {
+    let id: String
+    let title: String
+    let createdAt: String
+    let updatedAt: String
+}
 
 struct ChatEditLine: Decodable, Equatable, Sendable {
     let text: String
@@ -24,6 +31,19 @@ struct ChatEditReview: Decodable, Equatable, Sendable {
 struct ChatEditsPreview: Decodable, Equatable, Sendable {
     var medications: ChatEditMedications?
     var review: ChatEditReview?
+}
+
+struct ChatMessage: Decodable, Equatable, Sendable {
+    let id: String
+    let role: String
+    let content: String
+    let createdAt: String
+    var isFallback: Bool?
+}
+
+struct ChatRecorded: Decodable, Equatable, Sendable {
+    let value: String
+    var saved: Bool?
 }
 
 enum CloudCloseAnswer: Codable, Hashable, Sendable {
@@ -188,6 +208,20 @@ enum EraseReason: Codable, Hashable, Sendable {
     }
 }
 
+struct FailedEvent: Decodable, Equatable, Sendable {
+    var kind: SyncFailureKind?
+    var eraseEpoch: Int?
+    var phase: String?
+
+    private enum Key: String, CodingKey { case kind, eraseEpoch, phase }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        kind = try? c.decode(SyncFailureKind.self, forKey: .kind)
+        eraseEpoch = try? c.decode(Int.self, forKey: .eraseEpoch)
+        phase = try? c.decode(String.self, forKey: .phase)
+    }
+}
+
 struct HealthWrite: Codable, Equatable, Sendable {
     let syncId: String
     let version: Int64
@@ -322,3 +356,69 @@ struct ReminderNotification: Decodable, Equatable, Sendable {
     let categories: [String]
     var hour: Int?
 }
+
+enum SyncedEvent: Codable, Hashable, Sendable {
+    case noRead
+    case read
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [SyncedEvent] = [.noRead, .read]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .noRead: return ""
+        case .read: return "read"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
+}
+
+enum SyncFailureKind: Codable, Hashable, Sendable {
+    case signIn
+    case tooNew
+    case storageFull
+    case unreachable
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [SyncFailureKind] = [.signIn, .tooNew, .storageFull, .unreachable]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .signIn: return "sign-in"
+        case .tooNew: return "too-new"
+        case .storageFull: return "storage-full"
+        case .unreachable: return "unreachable"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
+}
+
+extension ChatRecorded: SettledWhole {}

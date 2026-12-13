@@ -1,8 +1,10 @@
 // US-25 AC64. Only the generators need these declarations. The engine sends the same text.
 import * as z from '../../packages/health-core/src/zod';
 import { BP_ADVANCE_WORDS } from '../../packages/health-core/src/bp-advance';
-import { cloudWords } from './cloud-words';
-import type { DoorName } from './contract';
+import { cloudWords, FAILURE_KINDS } from './cloud-words';
+import type { ChatConversationSummary } from '../../packages/health-core/src/chat-session';
+import type { ChatFileMessage } from '../../packages/health-core/src/chat-history';
+import type { DoorName, EVENTS } from './contract';
 import { flag, number, text } from './contract-wire';
 import { maybe } from './contract-upload-view';
 import type { EraseReason } from '../../packages/health-core/src/record-session';
@@ -45,7 +47,21 @@ const write = z.object({
 const word = (id: string, values: readonly string[], names?: Record<string, string>) =>
   z.enum(values).check(z.meta({ id, wire: 'word', open: true, ...(names && { names }) }));
 
+// Keep the fields tied to health-core. Swift accepts any role string and either boolean.
+type ChatFields<T> = { [K in keyof T]-?: T[K] extends string ? typeof text : T[K] extends true | undefined ? typeof fallback : never };
+const fallback = maybe(flag);
+const conversation = z.object({
+  id: text, title: text, createdAt: text, updatedAt: text,
+} satisfies ChatFields<ChatConversationSummary>).check(z.meta({ id: 'ChatConversation' }));
+const message = z.object({
+  id: text, role: text, content: text, createdAt: text, isFallback: fallback,
+} satisfies ChatFields<Omit<ChatFileMessage, 'notSaved'>>).check(z.meta({ id: 'ChatMessage' }));
+
 export const readerAnswers = {
+  chatListJson: z.array(conversation),
+  chatMessagesJson: z.array(message),
+  chatDeleteJson: text,
+  chatRecordExchangeJson: z.object({ value: text, saved: maybe(flag) }).check(z.meta({ id: 'ChatRecorded', wire: 'whole' })),
   libraryIndexJson: z.object({ groups: z.array(group) }).check(z.meta({ id: 'LibraryIndex' })),
   libraryPageJson: z.nullable(page),
   aboutPageFor: z.nullable(z.object({ id: text, title: text }).check(z.meta({ id: 'LibraryLink' }))),
@@ -58,3 +74,10 @@ export const readerAnswers = {
   cloudErase: erase,
   healthWritesJson: z.array(write),
 } satisfies Partial<Record<DoorName, z.ZodMiniType>>;
+
+// The host uses its own words for a failure. It never reads the engine's detail.
+const problem = z.enum(FAILURE_KINDS).check(z.meta({ id: 'SyncFailureKind', open: true }));
+export const eventPayloads = {
+  failed: z.object({ kind: maybe(problem), eraseEpoch: maybe(z.int()), phase: maybe(text) }).check(z.meta({ id: 'FailedEvent' })),
+  synced: word('SyncedEvent', cloudWords.synced, { '': 'noRead' }),
+} satisfies Partial<Record<typeof EVENTS[number], z.ZodMiniType>>;

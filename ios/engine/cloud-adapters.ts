@@ -14,6 +14,7 @@ import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import * as z from '../../packages/health-core/src/zod';
 import { CURRENT_SCHEMA_VERSION, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { NativeError, readTokenCause } from './shim';
+import type { CloudWord, FAILURE_KINDS } from './cloud-words';
 import { CloudFailure } from './failure';
 
 export type Provider = 'dropbox' | 'google-drive';
@@ -43,7 +44,8 @@ export interface CloudNatives {
   /** Tells Swift what happened in session `session`: 'saving', 'saved',
    *  'synced', 'failed' or 'changed'. Swift drops news from any session but the
    *  one it shows. Never a log: 'changed' carries the record, which Swift only shows. */
-  notify(event: 'saving' | 'saved' | 'synced' | 'failed' | 'changed', payload: string, session: number): void;
+  notify(...args: [event: 'synced', payload: CloudWord<'synced'>, session: number]
+    | [event: 'saving' | 'saved' | 'failed' | 'changed', payload: string, session: number]): void;
 }
 
 declare const __native: CloudNatives;
@@ -291,8 +293,6 @@ export class PhoneFileAdapter implements StorageAdapter {
   }
 }
 
-/** Every word `failureKind` answers. SyncProblem.Kind holds each one (sync-problem-kinds.test.ts). */
-export const FAILURE_KINDS = ['sign-in', 'too-new', 'storage-full', 'unreachable'] as const;
 type FailureKind = (typeof FAILURE_KINDS)[number];
 
 /** What went wrong, as one word Swift turns into plain words (SyncProblem.swift). */

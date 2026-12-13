@@ -157,7 +157,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/shared-constants.json'), join(fixtures, 'shared-constants.json'));
   copyCaseTables(join(repo, 'packages/health-core/src/__fixtures__'), fixtures);
   // Door answers for the generated readers (US-25 AC59, AC60 and AC64).
-  for (const name of ['required', 'upload-view', 'lab-search', 'upload-verdicts', 'upload-save-plan', 'upload-usage', 'upload-save']) {
+  for (const name of ['required', 'chat', 'event', 'upload-view', 'lab-search', 'upload-verdicts', 'upload-save-plan', 'upload-usage', 'upload-save']) {
     const file = `${name}-answers.json`;
     copyFileSync(join(ios, 'engine/__fixtures__', file), join(fixtures, file));
   }

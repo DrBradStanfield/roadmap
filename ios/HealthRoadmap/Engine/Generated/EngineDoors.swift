@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 85fd24ec39cf7c67
+// contractHash: ae2b4ed39ad990ac
 
 import Foundation
 import JavaScriptCore
@@ -341,5 +341,32 @@ extension HealthEngine {
     /// `phoneEdit`'s answer read as EditOutcome: a field this build does not know is ignored, an optional one left out is nil.
     static func readPhoneEdit(_ text: String) throws -> EditOutcome {
         try JSONDecoder().decode(EditOutcome.self, from: Data(text.utf8))
+    }
+}
+
+extension HealthEngine {
+
+    func doorChatDeleteJson(historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> String {
+        try doorChatDeleteJson(String.self, historyText: historyText, conversationId: conversationId, nowIso: nowIso, deviceId: deviceId)
+    }
+
+    func doorChatListJson(historyText: String?, nowIso: String, deviceId: String) throws -> [ChatConversation] {
+        try doorChatListJson([ChatConversation].self, historyText: historyText, nowIso: nowIso, deviceId: deviceId)
+    }
+
+    func doorChatMessagesJson(historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> [ChatMessage] {
+        try doorChatMessagesJson([ChatMessage].self, historyText: historyText, conversationId: conversationId, nowIso: nowIso, deviceId: deviceId)
+    }
+
+    func doorChatRecordExchangeJson(historyText: String?, exchangeJson: String, nowIso: String, deviceId: String) throws -> ChatRecorded {
+        try doorChatRecordExchangeJson(ChatRecorded.self, historyText: historyText, exchangeJson: exchangeJson, nowIso: nowIso, deviceId: deviceId)
+    }
+
+    static func readFailedEvent(_ text: String) -> FailedEvent? {
+        try? JSONDecoder().decode(FailedEvent.self, from: Data(text.utf8))
+    }
+
+    static func readSyncedEvent(_ text: String) -> SyncedEvent {
+        SyncedEvent(rawValue: text)
     }
 }

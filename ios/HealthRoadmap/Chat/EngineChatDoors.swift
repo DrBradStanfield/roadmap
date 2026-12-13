@@ -10,24 +10,24 @@ extension HealthEngine {
 
     /// The live conversations in `chat-history.json`, newest first.
     func chatConversations(historyJSON: String?, now: Date, deviceId: String) throws -> [ChatConversation] {
-        try doorChatListJson([ChatConversation].self, historyText: historyJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
+        try doorChatListJson(historyText: historyJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
     /// One conversation's messages, in reading order.
     func chatMessages(historyJSON: String?, conversationId: String, now: Date, deviceId: String) throws -> [ChatMessage] {
-        try doorChatMessagesJson([ChatMessage].self, historyText: historyJSON, conversationId: conversationId, nowIso: now.formatted(Self.iso), deviceId: deviceId)
+        try doorChatMessagesJson(historyText: historyJSON, conversationId: conversationId, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
     /// Records one question and answer by the web's rule (title, cap, tombstones). Returns the new file's text
     /// and whether it holds the reply.
     func recordChatExchange(historyJSON: String?, exchange: ChatExchange, now: Date, deviceId: String) throws -> ChatRecorded {
         let exchangeJSON = String(decoding: try JSONEncoder().encode(exchange), as: UTF8.self)
-        return try doorChatRecordExchangeJson(ChatRecorded.self, historyText: historyJSON, exchangeJson: exchangeJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
+        return try doorChatRecordExchangeJson(historyText: historyJSON, exchangeJson: exchangeJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
     /// Deletes a conversation (a tombstone, as on the web). Returns the new file's text.
     func deleteChat(historyJSON: String?, conversationId: String, now: Date, deviceId: String) throws -> String {
-        try doorChatDeleteJson(String.self, historyText: historyJSON, conversationId: conversationId, nowIso: now.formatted(Self.iso), deviceId: deviceId)
+        try doorChatDeleteJson(historyText: historyJSON, conversationId: conversationId, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
     /// What a chat reply's edits come to against `recordJSON` (US-67): the engine parses
@@ -44,8 +44,6 @@ protocol SettledWhole: Decodable {}
 
 /// chatRecordExchangeJson's answer: the file's text, and `saved` (US-15 AC108), false when the file does not
 /// hold the reply. An engine before it sends no saved, read as saved, as before.
-struct ChatRecorded: SettledWhole {
-    let value: String
-    private let saved: Bool?
+extension ChatRecorded {
     var holdsReply: Bool { saved ?? true }
 }

@@ -23,21 +23,10 @@ struct SyncProblem: Equatable {
     /// The 'failed' news's JSON: `{"kind": "...", "detail": "..."}`, with `eraseEpoch` and `phase`
     /// when the engine sends them. Each optional field reads alone: a wrong type drops that field, never the kind.
     init(json: String) {
-        let report = try? JSONDecoder().decode(Report.self, from: Data(json.utf8))
-        kind = report?.kind.flatMap(Kind.init(rawValue:)) ?? .unreachable
+        let report = HealthEngine.readFailedEvent(json)
+        kind = report?.kind.flatMap { Kind(rawValue: $0.rawValue) } ?? .unreachable
         eraseEpoch = report?.eraseEpoch
         phase = report?.phase
-    }
-
-    private struct Report: Decodable {
-        let kind: String?, eraseEpoch: Int?, phase: String?
-        private enum Keys: String, CodingKey { case kind, eraseEpoch, phase }
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: Keys.self)
-            kind = try? c.decode(String.self, forKey: .kind)
-            eraseEpoch = try? c.decode(Int.self, forKey: .eraseEpoch)
-            phase = try? c.decode(String.self, forKey: .phase)
-        }
     }
 
     /// An engine call that failed: a cloud door's cloud failure by its reason (US-25 AC52);

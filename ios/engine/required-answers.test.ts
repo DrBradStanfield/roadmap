@@ -5,11 +5,13 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { buildErasedFile } from '../../packages/health-core/src/erase';
-import { FakeDrive, phone, recordWith } from './cloud.test-helpers';
-import { readerAnswers } from './contract-reader-answers';
+import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
+import { add, FakeDropbox, FakeDrive, phone, recordWith } from './cloud.test-helpers';
+import { settledJson } from './app-doors';
+import { eventPayloads, readerAnswers } from './contract-reader-answers';
 import { DOORS } from './contract';
 import type { Named, WireType } from './contract-json';
-import { contractSchema } from './contract-swift';
+import { contractSchema, engineDoorsSwift, generatedFiles } from './contract-swift';
 import { answeredText } from './bundle.test-helpers';
 import { newRecord, readRecord } from './my-data';
 
@@ -84,13 +86,81 @@ function capture(name: string, record: string) {
 }
 const rows = Object.entries(records).map(([name, file]) => ({ name, ...capture(name, JSON.stringify(file)) }));
 
-it('US-25 AC64 captures the same answers for XCTest', () => {
-  const path = join(__dirname, '__fixtures__/required-answers.json');
-  const text = JSON.stringify(rows, null, 2) + '\n';
+async function chatAnswers() {
+  async function settle(name: keyof typeof readerAnswers, ...args: unknown[]) {
+    expect(answeredText(name, ...args, now, deviceId)).toBe('');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const text = settledJson();
+    expect(JSON.parse(text).ok).toBe(true);
+    return text;
+  }
+  const exchange = JSON.stringify({ conversationId: 'c1', isNew: true, userText: 'Question', assistantText: 'Answer', isFallback: true });
+  const recorded = await settle('chatRecordExchangeJson', null, exchange);
+  const { value } = readerAnswers.chatRecordExchangeJson.parse(JSON.parse(recorded));
+  const list = await settle('chatListJson', value);
+  const messages = await settle('chatMessagesJson', value, 'c1');
+  const deleted = await settle('chatDeleteJson', value, 'c1');
+  const refused = await settle('chatRecordExchangeJson', JSON.parse(deleted).value, exchange);
+  return { recorded, list, messages, deleted, refused };
+}
+
+function replay(name: string, capture: unknown) {
+  const path = join(__dirname, `__fixtures__/${name}-answers.json`);
+  const text = JSON.stringify(capture, null, 2) + '\n';
   if (process.env.WRITE_REQUIRED_ANSWERS) writeFileSync(path, text);
   expect(readFileSync(path, 'utf8') === text).toBe(true);
   const hash = createHash('sha256').update(text).digest('hex');
   expect(readFileSync(join(__dirname, '../HealthRoadmapTests/RequiredAnswersTests.swift'), 'utf8')).toContain(hash);
+}
+
+it('US-25 AC64 captures the same answers for XCTest', () => replay('required', rows));
+
+it('US-25 AC72 gives each Swift chat call its decoder and reads saved beside value', () => {
+  const swift = engineDoorsSwift();
+  for (const [name, type] of Object.entries({
+    ChatListJson: '[ChatConversation]', ChatMessagesJson: '[ChatMessage]', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
+  })) {
+    expect(swift).toContain(`throws -> ${type} {\n        try door${name}(${type}.self, historyText: historyText`);
+  }
+  expect(generatedFiles()['HealthRoadmap/Engine/Generated/EngineAnswers.swift']).toContain('extension ChatRecorded: SettledWhole {}');
+});
+
+it('US-25 AC72 records a reply but cannot put it back after deletion', async () => {
+  const chat = await chatAnswers();
+  const deleted = readerAnswers.chatDeleteJson.parse(JSON.parse(chat.deleted).value);
+  expect(JSON.parse(deleted).conversations[0]).toMatchObject({ deleted: true, messages: [] });
+  expect(readerAnswers.chatRecordExchangeJson.parse(JSON.parse(chat.recorded)).saved).toBe(true);
+  expect(readerAnswers.chatRecordExchangeJson.parse(JSON.parse(chat.refused))).toEqual({ value: deleted, saved: false });
+  expect(readerAnswers.chatListJson.parse(JSON.parse(chat.list).value)).toEqual([{ id: 'c1', title: 'Question', createdAt: now, updatedAt: now }]);
+  expect(readerAnswers.chatMessagesJson.parse(JSON.parse(chat.messages).value)).toMatchObject([
+    { role: 'user', content: 'Question' }, { role: 'assistant', content: 'Answer', isFallback: true },
+  ]);
+  replay('chat', chat);
+});
+
+async function cloudEvents() {
+  const box = new FakeDropbox();
+  const record = await recordWith([], 'web');
+  const { engine, state } = await phone(box, JSON.stringify(record));
+  box.put({ ...record, schemaVersion: CURRENT_SCHEMA_VERSION + 1, meta: { ...record.meta, eraseEpoch: 3 } });
+  await engine.cloudOpen('dropbox', deviceId, false, false);
+  const [failure, failed] = state.events[0];
+  expect(failure).toBe('failed');
+  box.put(record);
+  const { erase } = JSON.parse(await engine.cloudOpen('dropbox', deviceId, false, false));
+  engine.cloudEdit(add('2026-10-07'), erase, 'si', now);
+  await engine.cloudFlush();
+  box.put(await recordWith(['2026-10-09'], 'web'));
+  await engine.cloudRefresh();
+  const synced = state.events.filter(([event]) => event === 'synced').map(([, payload]) => payload);
+  return { failed, synced: [...new Set(synced)] };
+}
+
+it('US-25 AC72 reports a newer record, a save and a fresh read', async () => {
+  const events = await cloudEvents();
+  expect(eventPayloads.failed.parse(JSON.parse(events.failed))).toEqual({ kind: 'too-new', eraseEpoch: 3, phase: 'open' });
+  expect(events.synced.map(word => eventPayloads.synced.parse(word))).toEqual(['', 'read']);
+  replay('event', events);
 });
 
 /** Each declared field the answers send as a value, `Type.field` (a union's `Type.case.field`). */
@@ -124,6 +194,14 @@ async function sentFields(): Promise<Set<string>> {
     walk((schema.doors[name] as { result: WireType }).result, parsed);
     return parsed;
   };
+  const { failed } = await cloudEvents();
+  walk(schema.eventPayloads.failed, eventPayloads.failed.parse(JSON.parse(failed)));
+  const chat = await chatAnswers();
+  for (const [name, text] of [['chatListJson', chat.list], ['chatMessagesJson', chat.messages], ['chatRecordExchangeJson', chat.recorded]] as const) {
+    const type = schema.doors[name].settled!;
+    const envelope = JSON.parse(text);
+    walk(type, readerAnswers[name].parse(type.whole ? envelope : envelope.value));
+  }
   for (const file of Object.values(records)) check('healthWritesJson', answeredText('healthWritesJson', JSON.stringify(file), now, deviceId));
   for (const row of rows) check('aboutPageFor', row.aboutPageFor);
   const index = readerAnswers.libraryIndexJson.parse(JSON.parse(answeredText('libraryIndexJson')));

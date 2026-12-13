@@ -211,7 +211,7 @@ export const NATIVES: Record<string, string> = {
 };
 
 /** What notify sends. */
-export const EVENTS: readonly string[] = ['changed', 'failed', 'saved', 'saving', 'synced'];
+export const EVENTS = ['changed', 'failed', 'saved', 'saving', 'synced'] as const;
 
 /** Values the engine exports beside its doors. */
 export const VALUES: Record<string, string> = {

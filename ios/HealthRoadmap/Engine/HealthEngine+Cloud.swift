@@ -27,7 +27,7 @@ extension HealthEngine {
             switch event {
             case "saving": self = .saving
             case "saved": self = .saved
-            case "synced": self = payload == "read" ? .syncedRead : .synced
+            case "synced": self = HealthEngine.readSyncedEvent(payload) == .read ? .syncedRead : .synced
             case "failed": self = .failed(SyncProblem(json: payload))
             case "changed":
                 guard var view = try? HealthEngine.readCloudOpen(payload) else { self = .other; return }

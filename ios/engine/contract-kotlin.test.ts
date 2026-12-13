@@ -37,7 +37,7 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
   /\bstatic let\b/, /\bcase \./, /\?\?/, /\bself\b/, /\[String\]/];
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
-const BUILT_IN = new Set(['String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
+const BUILT_IN = new Set(['JsonObject', 'String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
   'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
@@ -170,6 +170,23 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     expect(optional.length).toBeGreaterThan(5);
     expect(Object.keys(schema.doors).sort()).toEqual([...required, ...optional].sort());
     expect(doorProblems(read(DOORS))).toEqual([]);
+  });
+
+  it('reads the settled value except when saved travels beside it', () => {
+    for (const [name, type] of Object.entries({
+      ChatListJson: 'List<ChatConversation>', ChatMessagesJson: 'List<ChatMessage>', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
+    })) {
+      const source = name === 'ChatRecordExchangeJson' ? 'success' : 'success.getValue("value")';
+      expect(allTypes).toContain(`fun read${name}(success: JsonObject): ${type} =\n    answers.decodeFromJsonElement(${source})`);
+    }
+  });
+
+  it('US-25 AC72 reads each failure field alone and keeps a bare sync word', () => {
+    expect(allTypes).toContain('fun readSyncedEvent(text: String): SyncedEvent = SyncedEvent(text)');
+    expect(allTypes).toContain('fun readFailedEvent(text: String): FailedEvent?');
+    expect(allTypes).toContain('kind = (fields["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::SyncFailureKind)');
+    expect(allTypes).toContain('eraseEpoch = (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull');
+    expect(allTypes).toContain('phase = (fields["phase"] as? JsonPrimitive)?.takeIf { it.isString }?.content');
   });
 
   it('every hashed and named type is declared, @Serializable, with exactly its fields in its own block', () => {

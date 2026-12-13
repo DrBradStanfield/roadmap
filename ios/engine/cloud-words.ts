@@ -2,6 +2,7 @@
 // and declares its generated reader (contract-reader-answers.ts), so the two cannot drift. Its own
 // file so the generators read the lists without loading the cloud session and all it imports.
 export const cloudWords = {
+  synced: ['', 'read'],
   cloudRefresh: ['changed', 'same'],
   cloudFlush: ['saved', 'failed'],
   // 'none': no open session (an open still in flight, or none), so nothing to copy (review F6);
@@ -16,3 +17,6 @@ export const cloudWords = {
 } as const;
 
 export type CloudWord<K extends keyof typeof cloudWords> = typeof cloudWords[K][number];
+
+/** Every word `failureKind` answers. SyncProblem.Kind holds each one (sync-problem-kinds.test.ts). */
+export const FAILURE_KINDS = ['sign-in', 'too-new', 'storage-full', 'unreachable'] as const;

@@ -70,6 +70,8 @@ function engineContractKotlin(group: Group): string {
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
+    ...(group === 'answers' ? ['import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive',
+      'import kotlinx.serialization.json.decodeFromJsonElement', 'import kotlinx.serialization.json.longOrNull'] : []),
     'import kotlinx.serialization.json.JsonClassDiscriminator',
     ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
     ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
@@ -91,6 +93,37 @@ function engineContractKotlin(group: Group): string {
     '}');
   for (const [name, shape] of types) {
     lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open, shape.names) : kotlinUnion(name, shape)));
+  }
+  if (group === 'answers') {
+    lines.push('', '// The host checks ok before reading a settled answer.', 'private val answers = Json { ignoreUnknownKeys = true }');
+    for (const [name, { settled }] of Object.entries(schema.doors)) {
+      if (!settled) continue;
+      lines.push('', `fun read${pascal(name)}(success: JsonObject): ${kotlinType(settled)} =`,
+        `    answers.decodeFromJsonElement(${settled.whole ? 'success' : 'success.getValue("value")'})`);
+    }
+    for (const [name, payload] of Object.entries(schema.eventPayloads)) {
+      const type = kotlinType(payload);
+      const head = `fun read${pascal(name)}Event(text: String): ${type}`;
+      if (payload.word) {
+        lines.push('', `${head} = ${type}(text)`);
+        continue;
+      }
+      const shape = schema.types[type];
+      if (shape.type !== 'object' || shape.fields.some(f => !f.optional)) throw new Error(`${name}: expected optional event fields`);
+      // Kotlin accepts a quoted integer. Swift drops it, so check the JSON token first.
+      const field = (f: WireField) => {
+        const token = `        ${f.name} = (fields[${quote(f.name)}] as? JsonPrimitive)`;
+        if (f.type === 'int') return token + '?.takeUnless { it.isString }?.longOrNull,';
+        const text = token + '?.takeIf { it.isString }?.content';
+        if (f.type === 'string') return text + ',';
+        const shape = f.ref && schema.types[f.ref];
+        if (shape && shape.type === 'enum' && shape.open) return text + `?.let(::${f.ref}),`;
+        throw new Error(`${name}.${f.name}: unsupported event field`);
+      };
+      lines.push('', `${head}? {`, '    val fields = runCatching { answers.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null',
+        `    return ${type}(`, ...shape.fields.map(field),
+        '    )', '}');
+    }
   }
   return lines.join('\n') + '\n';
 }
