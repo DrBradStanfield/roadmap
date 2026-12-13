@@ -75,11 +75,15 @@ const data = z.object({
   screenings: forms, screeningNote: word, supplements,
   months: z.object({ past: strings, future: strings }).check(z.meta({ id: 'ScreeningMonths' })),
   vo2Bands: maybe(bands), inputRanges: maybe(map(map(range))), documents: maybe(documents),
+  alcoholAnswers: maybe(z.object({ unanswered: text, options: z.array(option) }).check(z.meta({ id: 'AlcoholAnswers' }))),
 }).check(z.meta({ id: 'MyData' }));
 
 const reference = z.object({ label: text, url: text }).check(z.meta({ id: 'PlanReference' }));
 const product = z.object({ name: text, line: text, url: text }).check(z.meta({ id: 'USProduct' }));
-const question = z.object({ title: text, message: text, stillDrinks: text }).check(z.meta({ id: 'AlcoholWords' }));
+const alcoholChoice = z.object({ label: text, answer: word }).check(z.meta({ id: 'AlcoholChoice' }));
+const question = z.object({
+  title: text, message: text, stillDrinks: text, choices: maybe(z.array(alcoholChoice)), dismiss: word,
+}).check(z.meta({ id: 'AlcoholWords' }));
 const suggestions = z.array(z.object({
   id: text, category: text, priority: text, title: text, description: text, link: word, reason: word, guidelines: maybe(strings),
   references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word,

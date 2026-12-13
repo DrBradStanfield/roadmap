@@ -8,15 +8,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { REDUCE_ALCOHOL_ID } from '@roadmap/health-core/suggestions';
-import { alcoholQuestionMessage, alcoholQuestionTitle, stillDrinkLine } from '@roadmap/health-core/alcohol-question-words';
+import { ALCOHOL_DISMISS, alcoholChoices, alcoholQuestionMessage, alcoholQuestionTitle, stillDrinkLine } from '@roadmap/health-core/alcohol-question-words';
 import type { AlcoholAnswer, Suggestion } from '@roadmap/health-core/types';
 import { getBackendKind } from '../lib/roadmap-data';
-
-/** The two answers, for About you's row and the card's first question. */
-export const ALCOHOL_OPTIONS: ReadonlyArray<{ value: AlcoholAnswer; label: string }> = [
-  { value: 'none', label: "I don't drink" },
-  { value: 'drinks', label: 'I drink' },
-];
 
 /** US-60 AC3: the card's question, with the answer the profile holds now and
  *  whether About you's rows hold the Alcohol row (once About you sits low,
@@ -75,16 +69,14 @@ function AlcoholDismiss({ drinks, onChoose, aboutYouRow }: { drinks: boolean; on
   }, [open]);
 
   const choose = (choice: AlcoholAnswer) => { setOpen(false); onChoose(choice); };
-  // The dialog's buttons; a null answer is "I still drink", which saves nothing.
-  // iOS twin: AlcoholQuestion.choices (PlanCardView.swift).
-  const choices: Array<{ label: string; answer: AlcoholAnswer | null }> = drinks
-    ? [{ label: "I've stopped", answer: 'none' }, { label: 'I still drink', answer: null }]
-    : ALCOHOL_OPTIONS.map(({ value, label }) => ({ label, answer: value }));
+  // The dialog's buttons; a null answer is "I still drink", which saves nothing. The iPhone
+  // app draws the same list, which the engine sends (health-core alcoholChoices).
+  const choices = alcoholChoices(drinks);
 
   return (
     <>
       <button ref={dismissRef} type="button" className="suggestion-dismiss no-print" onClick={(e) => { e.stopPropagation(); setOpen('ask'); }}>
-        Dismiss
+        {ALCOHOL_DISMISS}
       </button>
       {/* Portaled: the plan card is transformed on hover and as it enters, and
           .health-tool is transformed, either of which would pin a fixed backdrop

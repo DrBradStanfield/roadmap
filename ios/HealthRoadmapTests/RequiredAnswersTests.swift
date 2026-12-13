@@ -16,7 +16,7 @@ final class RequiredAnswersTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "required-answers", withExtension: "json"))
         let data = try Data(contentsOf: url)
         XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
-                       "b35dde1a5540b3c50f5f0b3fb0cccd99868a624b08401e74c0b239a8e5b8fddb")
+                       "718c5a200a8869fd6c931f546552a5e3da0658d0e9a9c993d2677a7f83667bde")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows
