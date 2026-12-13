@@ -84,7 +84,7 @@ final class PhoneEditTests: XCTestCase {
 
             // Erase since: a local erase refuses the old sheet, and an erase and a unit change both
             // since the sheet opened give the erase's words, not the units' (the pin is checked first).
-            let erased = await store.erasePhone(historyJSON: nil, keepChat: { _, _ in true })
+            let erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true })
             guard case .erased = erased else { return XCTFail("\(name): \(erased)") }
             let eraseResult = await store.apply(weight, as: seen)
             XCTAssertEqual(eraseResult, .refused(message: changed, existingId: nil), name)
