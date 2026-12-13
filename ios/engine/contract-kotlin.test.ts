@@ -175,11 +175,11 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
 
   it('US-25 AC72 names and reads the settled value, the whole envelope when saved travels beside it', () => {
     for (const [name, type] of Object.entries({
-      ChatListJson: 'List<ChatConversation>', ChatMessagesJson: 'List<ChatMessage>', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
+      ErasePhoneJson: 'PhoneEraseAnswer', ChatListJson: 'List<ChatConversation>', ChatMessagesJson: 'List<ChatMessage>', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
     })) {
       const source = name === 'ChatRecordExchangeJson' ? 'success' : 'success.getValue("value")';
       expect(allTypes).toContain(`fun read${name}(success: JsonObject): ${type} =\n    answers.decodeFromJsonElement(${source})`);
-      expect(read(DOORS)).toMatch(new RegExp(`\\("chat${name.slice(4)}", DoorKind\\.SETTLE, .*, ${JSON.stringify(type).replace(/[<>]/g, '\\$&')}\\),`));
+      expect(read(DOORS)).toMatch(new RegExp(`\\("${name[0].toLowerCase() + name.slice(1)}", DoorKind\\.SETTLE, .*, ${JSON.stringify(type).replace(/[<>]/g, '\\$&')}\\),`));
     }
   });
 

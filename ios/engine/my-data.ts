@@ -6,6 +6,7 @@
 // RoadmapStore.
 import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
+import { newerRecord, type ReminderHeader } from './contract-reminder-refusal';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { appendMeasurement, correctValue, validDay } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
@@ -139,7 +140,7 @@ export const TOO_NEW_RECORD = 'A newer version of this app wrote this record. Up
  */
 export class Refusal extends Error {
   override name = 'Refusal';
-  constructor(readonly reason: RefusalReason, message: string, readonly existingId?: string) { super(message); }
+  constructor(readonly reason: RefusalReason, message: string, readonly existingId?: string, readonly reminderHeader?: ReminderHeader) { super(message); }
 }
 
 /** An edit door's refusal, thrown as a Refusal with its words. */
@@ -155,11 +156,11 @@ export function refused(outcome: Extract<EditOutcome, { ok: false }>): never {
  */
 /** The record as the screens read it (US-65): `readRecord`, less the rows and profile
  *  fields this engine cannot read. They stay in the file; edits and merges take `readRecord`. */
-export function readView(text: string, now: string, deviceId: string): RoadmapFile {
-  return readableView(readRecord(text, now, deviceId)).file;
+export function readView(text: string, now: string, deviceId: string, purpose?: 'reminders'): RoadmapFile {
+  return readableView(readRecord(text, now, deviceId, purpose)).file;
 }
 
-export function readRecord(text: string, now: string, deviceId: string): RoadmapFile {
+export function readRecord(text: string, now: string, deviceId: string, purpose?: 'reminders'): RoadmapFile {
   if (kept && kept.text === text && kept.deviceId === deviceId) return kept.file;
   const raw: unknown = JSON.parse(text);
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -169,7 +170,11 @@ export function readRecord(text: string, now: string, deviceId: string): Roadmap
   try {
     file = ROADMAP_DOC.migrate(raw, { deviceId, now });
   } catch (error) {
-    if (error instanceof SchemaTooNewError) throw new Refusal('record-too-new', TOO_NEW_RECORD);
+    if (error instanceof SchemaTooNewError) {
+      const record = purpose === 'reminders' ? newerRecord.safeParse(raw).data : undefined;
+      const header = record && { schemaVersion: record.schemaVersion, eraseEpoch: record.meta.eraseEpoch };
+      throw new Refusal('record-too-new', TOO_NEW_RECORD, undefined, header);
+    }
     throw error;
   }
   kept = { text, deviceId, file: FREEZE_KEPT ? deepFreeze(file) : file, moved: movedBloodTests(raw, file) };

@@ -10,6 +10,7 @@
 // in that file. An optionalDoor is exported but left out of the hashed file.
 import * as z from '../../packages/health-core/src/zod';
 import { CHAT_EDITS, HEIGHT, HISTORY, REMINDERS, SCREEN } from './contract-required-answers';
+import { REMINDER_REFUSAL } from './contract-reminder-refusal';
 import { OPTIONAL_DOORS } from './contract-optional-doors';
 import { flag, maybeCallback, maybeFlag, maybeText, nullableBytes, nullableText, number, provider, text } from './contract-wire';
 
@@ -25,6 +26,8 @@ export interface Door {
   returns: string;
   /** The answer's wire type, for the generated Swift; left out (opaque text) until it is typed. */
   result?: z.ZodMiniType;
+  /** Optional fields read beside the common refusal, frozen outside the bridge hash. */
+  refusal?: z.ZodMiniType;
   /** The result is declared for the generated readers but kept out of the hashed file, since the
    *  answer's wire is unchanged; required-answer-shapes.test.ts freezes it instead (US-25 AC64). */
   unhashedResult?: true;
@@ -404,6 +407,7 @@ export const DOORS = {
   },
   remindersJson: {
     result: REMINDERS,
+    refusal: REMINDER_REFUSAL,
     unhashedResult: true,
     kind: 'sync',
     envelope: true,
@@ -411,7 +415,7 @@ export const DOORS = {
     returns: "PhoneReminders JSON",
     optionalAt: 3,
     optionalArgs: [['firstSeenJson', maybeText]],
-    optionalReturns: "firstSeen (US-17 AC15): the day each follow-up reminder was first seen on this phone, keyed <category>:<organize|checkin|repeat>:<due day>, so a moved due date starts a new reminder, returned only when the app sent firstSeenJson; the app keeps it on the phone and sends it back, so a follow-up fires the first morning it is seen and then every 90 days from that day. An app before it sends none and gets none, and its follow-ups repeat from the due day as before; an engine before it ignores the argument and sends no firstSeen, and the app leaves what it keeps unchanged. Also notifications[].hour (US-25 AC32): the hour on the phone's clock each notification shows, the engine's NOTIFY_HOUR (9), so the app keeps no copy of it; the list was already cut to iOS's 64, soonest first, and the app keeps no copy of that either. An app before it ignores the field and shows them at its own 9:00, the same hour; an engine before it sends none (a stale bundled engine; anti-rollback keeps older delivered ones off the phone), and the app shows it at its fallback 9:00, kept equal to NOTIFY_HOUR by a test, so no reminder is dropped.",
+    optionalReturns: "firstSeen (US-17 AC15): the day each follow-up reminder was first seen on this phone, keyed <category>:<organize|checkin|repeat>:<due day>, so a moved due date starts a new reminder, returned only when the app sent firstSeenJson; the app keeps it on the phone and sends it back, so a follow-up fires the first morning it is seen and then every 90 days from that day. An app before it sends none and gets none, and its follow-ups repeat from the due day as before; an engine before it ignores the argument and sends no firstSeen, and the app leaves what it keeps unchanged. Also notifications[].hour (US-25 AC32): the hour on the phone's clock each notification shows, the engine's NOTIFY_HOUR (9), so the app keeps no copy of it; the list was already cut to iOS's 64, soonest first, and the app keeps no copy of that either. An app before it ignores the field and shows them at its own 9:00, the same hour; an engine before it sends none (a stale bundled engine; anti-rollback keeps older delivered ones off the phone), and the app shows it at its fallback 9:00, kept equal to NOTIFY_HOUR by a test, so no reminder is dropped. On record-too-new, reminderHeader (US-25 AC76) carries schemaVersion and eraseEpoch when both read. Older apps ignore it.",
   },
   screenJson: {
     result: SCREEN,

@@ -1,11 +1,12 @@
 // A door's failure (contract.ts FAILURE, I-10), for every door that answers the envelope: the
 // sync and Promise doors through bundle.ts, the settle doors through app-doors.ts `settle`.
 import { RecordShapeError } from '../../packages/health-core/src/migrate';
+import type { REMINDER_REFUSAL } from './contract-reminder-refusal';
 import type { CLOUD_REASON, FAILURE } from './contract';
 import { Refusal } from './my-data';
 import type * as z from '../../packages/health-core/src/zod';
 
-type Failure = z.infer<typeof FAILURE>;
+type Failure = z.infer<typeof FAILURE> & z.infer<typeof REMINDER_REFUSAL>;
 
 /** A cloud door's failure, which the envelope answers as `cloud` with this reason (US-25 AC52). */
 export class CloudFailure extends Error {
@@ -22,7 +23,9 @@ export class CloudFailure extends Error {
 export function failureOf(error: unknown): Failure {
   try {
     if (error instanceof Refusal) {
-      return { kind: 'refused', ok: false, reason: error.reason, message: error.message, ...(error.existingId !== undefined && { existingId: error.existingId }) };
+      return { kind: 'refused', ok: false, reason: error.reason, message: error.message,
+        ...(error.existingId !== undefined && { existingId: error.existingId }),
+        ...(error.reminderHeader && { reminderHeader: error.reminderHeader }) };
     }
     if (error instanceof CloudFailure) return { kind: 'cloud', ok: false, reason: error.reason, message: error.message };
     const reason = error instanceof SyntaxError || error instanceof RecordShapeError ? 'invalid-record' : 'engine-error';

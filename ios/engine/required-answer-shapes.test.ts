@@ -19,7 +19,9 @@ type Frozen = { eventPayloads?: Record<string, WireType>; doors: Record<string, 
 /** Each unhashed door's answer wire, by door. */
 function declaredDoors(): Record<string, WireType> {
   const doors = contractSchema().doors;
-  return Object.fromEntries(DOORS.map((door) => [door, doors[door].settled ?? doors[door].result!]));
+  const results = Object.fromEntries(DOORS.map((door) => [door, doors[door].settled ?? doors[door].result!]));
+  for (const [name, door] of Object.entries(doors)) if (door.refusal) results[name + '.refusal'] = door.refusal;
+  return results;
 }
 
 /** Every named type the answers reach, by name. */
@@ -105,7 +107,7 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
     }
     expect([...DOORS].sort()).toEqual([
       'aboutPageFor', 'bpSysAdvance', 'chatDeleteJson', 'chatEditsJson', 'chatListJson', 'chatMessagesJson', 'chatRecordExchangeJson',
-      'cloudClose', 'cloudErase', 'cloudEraseHeld', 'cloudFlush', 'cloudOpen', 'cloudRefresh',
+      'cloudClose', 'cloudErase', 'cloudEraseHeld', 'cloudFlush', 'cloudOpen', 'cloudRefresh', 'erasePhoneJson',
       'healthWritesJson', 'historyJson', 'libraryIndexJson', 'libraryPageJson', 'remindersJson', 'screenJson',
     ]);
   });

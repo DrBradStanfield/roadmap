@@ -88,7 +88,7 @@ export function engineOptionalAnswersSwift(schema = contractSchema()): string {
 
 type Schema = ReturnType<typeof contractSchema>;
 const typedAnswers = (schema: Schema, optional: boolean) => Object.values(schema.doors)
-  .flatMap((door) => !!door.optionalDoor === optional ? (door.result ?? door.settled ?? []) : []);
+  .flatMap((door) => !!door.optionalDoor === optional ? [door.result, door.settled, door.refusal].filter((t): t is WireType => !!t) : []);
 /** The named types no contract door's argument or answer nor the failure reaches: an optional door's alone. */
 export function optionalOnly(schema: Schema): Set<string> {
   const contract = reached([metaOf(EDIT)!.id!, metaOf(FAILURE)!.id!, ...typedAnswers(schema, false), ...Object.values(schema.eventPayloads)], schema.types);
@@ -304,7 +304,7 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   const answer = door.optionalDoor ? '?' : '';
   const doc = `    /// \`${name}\`: ${door.kind === 'settle' ? 'a settle door, read through settledJson' : door.kind === 'promise' ? 'answers a Promise' : 'answers at once'}${door.optionalDoor ? '; nil from an engine without it' : ''}.`;
   const signature = (generic: string, extra: string, returns: string, effects: string) =>
-    `    func ${method}${generic}(${[...(extra.startsWith('_') ? [extra] : []), ...params, ...(extra && !extra.startsWith('_') ? [extra] : [])].join(', ')}) ${effects} -> ${returns} {`;
+    `    func ${method}${generic}(${[...params, ...(extra ? [extra] : [])].join(', ')}) ${effects} -> ${returns} {`;
   if (door.result && door.bytes) throw new Error(`${name}: bytes have no text reader`);
   const type = door.result && swiftType(door.result) + (door.result.nullable ? '?' : '');
   // A bare word is not JSON: its open enum reads the text itself.
@@ -317,12 +317,9 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
     `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
     `        try JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }'] : [];
   if (door.kind === 'settle') {
-    // A declared answer has its one reader; an undeclared one is read as the caller's type.
-    if (door.settled) {
-      const answer = swiftType(door.settled);
-      return ['', doc, signature('', '', answer, 'throws'), ...body, `        ${ret}try settled(${answer}.self, ${quote(name)}, ${args})`, '    }'];
-    }
-    return ['', doc, signature('<T: Decodable>', '_ type: T.Type', 'T', 'throws'), ...body, `        ${ret}try settled(type, ${quote(name)}, ${args})`, '    }'];
+    if (!door.settled) throw new Error(`${name}: missing settled answer`);
+    const answer = swiftType(door.settled);
+    return ['', doc, signature('', '', answer, 'throws'), ...body, `        ${ret}try settled(${answer}.self, ${quote(name)}, ${args})`, '    }'];
   }
   if (door.kind === 'promise') {
     // A bytes door has no text form: its value is an ArrayBuffer, which the text reader refuses.

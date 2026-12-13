@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { buildErasedFile } from '../../packages/health-core/src/erase';
+import { MAX_COUNTER } from '../../packages/health-core/src/migrate';
 import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
 import { add, FakeDropbox, FakeDrive, phone, recordWith } from './cloud.test-helpers';
 import { settledJson } from './app-doors';
@@ -86,14 +87,15 @@ function capture(name: string, record: string) {
 }
 const rows = Object.entries(records).map(([name, file]) => ({ name, ...capture(name, JSON.stringify(file)) }));
 
+async function settle(name: keyof typeof readerAnswers, ...args: unknown[]) {
+  expect(answeredText(name, ...args, now, deviceId)).toBe('');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const text = settledJson();
+  expect(JSON.parse(text).ok).toBe(true);
+  return text;
+}
+
 async function chatAnswers() {
-  async function settle(name: keyof typeof readerAnswers, ...args: unknown[]) {
-    expect(answeredText(name, ...args, now, deviceId)).toBe('');
-    await new Promise(resolve => setTimeout(resolve, 0));
-    const text = settledJson();
-    expect(JSON.parse(text).ok).toBe(true);
-    return text;
-  }
   const exchange = JSON.stringify({ conversationId: 'c1', isNew: true, userText: 'Question', assistantText: 'Answer', isFallback: true });
   const recorded = await settle('chatRecordExchangeJson', null, exchange);
   const { value } = readerAnswers.chatRecordExchangeJson.parse(JSON.parse(recorded));
@@ -124,8 +126,7 @@ it('US-25 AC72 gives each Swift chat call its decoder and reads saved beside val
     expect(swift).toContain(`throws -> ${type} {\n        try settled(${type}.self, "${door}", [historyText`);
     expect(swift).not.toContain(`func door${name}<`);
   }
-  // Its answer is not declared yet, so the caller still names the type.
-  expect(swift).toContain('func doorErasePhoneJson<T: Decodable>(_ type: T.Type');
+  expect(swift).toContain('try settled(PhoneEraseAnswer.self, "erasePhoneJson", [recordText');
   expect(generatedFiles()['HealthRoadmap/Engine/Generated/EngineAnswers.swift']).toContain('extension ChatRecorded: SettledWhole {}');
 });
 
@@ -198,9 +199,15 @@ async function sentFields(): Promise<Set<string>> {
     walk((schema.doors[name] as { result: WireType }).result, parsed);
     return parsed;
   };
+  const refusal = newerReminder(MAX_COUNTER);
+  walk(schema.doors.remindersJson.refusal!, DOORS.remindersJson.refusal.parse(refusal));
   const { failed } = await cloudEvents();
   walk(schema.eventPayloads.failed, eventPayloads.failed.parse(JSON.parse(failed)));
   const chat = await chatAnswers();
+  const erased = await settle('erasePhoneJson', JSON.stringify(records.empty), JSON.parse(chat.recorded).value);
+  const result = readerAnswers.erasePhoneJson.parse(JSON.parse(erased).value);
+  expect(JSON.parse(result.record).meta.eraseEpoch).toBe(1);
+  walk(schema.doors.erasePhoneJson.settled!, result);
   for (const [name, text] of [['chatListJson', chat.list], ['chatMessagesJson', chat.messages], ['chatRecordExchangeJson', chat.recorded]] as const) {
     const type = schema.doors[name].settled!;
     const envelope = JSON.parse(text);
@@ -282,6 +289,22 @@ it('chatEditsJson carries undo and seen unchanged and can refuse the review alon
   expect(edits[5].review?.lines[0].replaces).toBeTruthy();
   expect(edits[6].medications).toMatchObject({ lines: [], undo: null });
   expect(edits[6].medications?.refusal).toBeTruthy();
+});
+
+function newerReminder(eraseEpoch: unknown, schemaVersion = CURRENT_SCHEMA_VERSION + 1, door = 'remindersJson') {
+  const record = JSON.stringify({ ...records.empty, schemaVersion, meta: { ...records.empty.meta, eraseEpoch } });
+  return JSON.parse(answeredText(door, record, now, deviceId));
+}
+
+it('US-25 AC76 only the reminders refusal carries a checked header', () => {
+  const base = newerReminder(3, CURRENT_SCHEMA_VERSION + 1, 'planJson');
+  expect(base).toMatchObject({ ok: false, kind: 'refused', reason: 'record-too-new' });
+  expect(base).not.toHaveProperty('reminderHeader');
+  for (const eraseEpoch of [0, 1, 2, 3, MAX_COUNTER]) {
+    expect(newerReminder(eraseEpoch)).toEqual({ ...base, reminderHeader: { schemaVersion: CURRENT_SCHEMA_VERSION + 1, eraseEpoch } });
+  }
+  for (const bad of [undefined, null, -1, 1.5, '3', true, MAX_COUNTER + 1]) expect(newerReminder(bad)).toEqual(base);
+  expect(newerReminder(3, CURRENT_SCHEMA_VERSION + 1.5)).toEqual(base);
 });
 
 it('remindersJson returns firstSeen only when asked and advances the epoch on erase', () => {

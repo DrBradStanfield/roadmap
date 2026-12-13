@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: ae2b4ed39ad990ac
+// contractHash: fe3c48e2dd911bce
 
 import Foundation
 
@@ -334,11 +334,21 @@ struct MetricHistoryRow: Decodable, Equatable, Sendable {
     var number: Double?
 }
 
+struct PhoneEraseAnswer: Decodable, Equatable, Sendable {
+    let record: String
+    var chatHistory: String?
+}
+
 struct PhoneReminders: Decodable, Equatable, Sendable {
     let eraseEpoch: Int
     let upcoming: [ReminderItem]
     let notifications: [ReminderNotification]
     var firstSeen: [String: String]?
+}
+
+struct ReminderHeader: Decodable, Equatable, Sendable {
+    let schemaVersion: Int
+    let eraseEpoch: Int
 }
 
 struct ReminderItem: Decodable, Equatable, Sendable {
@@ -355,6 +365,10 @@ struct ReminderNotification: Decodable, Equatable, Sendable {
     let fireDay: String
     let categories: [String]
     var hour: Int?
+}
+
+struct ReminderRefusal: Decodable, Equatable, Sendable {
+    var reminderHeader: ReminderHeader?
 }
 
 enum SyncedEvent: Codable, Hashable, Sendable {

@@ -452,6 +452,6 @@ export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson
  *  reminder (US-77 AC17), so the answer's firstSeen is empty and the app's entries clear. An app before it sends none. */
 export function remindersJson(recordJson: string, nowIso: string, deviceId: string, firstSeenJson?: string): string {
   checkArgs('remindersJson', arguments);
-  return JSON.stringify(phoneReminders(readView(recordJson, nowIso, deviceId), new Date(nowIso), undefined, firstSeenJson !== undefined));
+  return JSON.stringify(phoneReminders(readView(recordJson, nowIso, deviceId, 'reminders'), new Date(nowIso), undefined, firstSeenJson !== undefined));
 }
 

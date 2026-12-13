@@ -7,11 +7,7 @@ struct LabReadSender: Sendable {
     static let path = "/api/app/v1/lab-read"
 
     /// What the request asks for, as the effect's `flags` say (health-core requestFlags).
-    struct Flags: Decodable, Sendable {
-        let ownDates: Bool
-        let undatedPrev: Bool
-        let refusedRows: Bool
-    }
+    typealias Flags = UploadFlags
 
     /// How the request ended, as the engine's events take it.
     enum Outcome: Sendable, Equatable {

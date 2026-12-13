@@ -1413,9 +1413,9 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   left for words: when permission is already decided the ask shows no alert, and the switch
   stays off and tappable for that moment.
 - **Newer schema (US-25 AC12b, AC16j, H200).** The engine sends a bounded erase epoch
-  with `too-new` news when available. The phone checks the same header on a local
-  schema refusal. A higher epoch ends consent; an equal or lower one keeps reminders on
-  (or lifts a pause). Only a newer record with no epoch to read pauses delivery: an empty
+  with `too-new` news. On a local `record-too-new` refusal, `remindersJson` sends the checked schema version and epoch in `reminderHeader` (AC76).
+  Only a higher epoch ends consent. A local refusal cancels this round. In the cloud, an equal or lower epoch lifts a pause.
+  An unknown cloud epoch pauses delivery. An empty
   `reminders-paused` file (`SyncFiles.remindersPaused`) keeps the pause across launches until a
   compatible read or disconnect, and only while `SyncFiles.linkedProvider` names a cloud; a
   leftover goes at launch. A skipped poll or a network error supplies no evidence.
@@ -1924,8 +1924,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   `engine/bridge-contract.json` is the native bridge's contract; its hash is the bridge id.
   `engine/bridge-optional.json` holds the both-way additions that keep it (D3, D14).
   The bridge id moves when a door or an answer's wire shape changes, not when an existing answer gains a
-  declaration (US-25 AC64). Event names stay in the hash. Reader declarations (`unhashedResult`) and event payloads
-  (`eventPayloads`) stay outside it. Both are frozen, append-only, in `engine/__fixtures__/required-answer-shapes.json`.
+  declaration (US-25 AC64). Event names stay in the hash. Reader declarations (`unhashedResult`), refusal fields (`refusal`)
+  and event payloads (`eventPayloads`) stay outside it, frozen append-only in `engine/__fixtures__/required-answer-shapes.json`.
   The two bridge files are generated from `engine/contract.ts`, the one source (I-2, 2026-11-13):
   edit it, then `npx tsx ios/scripts/gen-contract.ts`; `engine/contract.test.ts` fails
   when either file differs from what it generates. Its optional doors live in
@@ -2439,10 +2439,10 @@ app" (Brad 2026-11-23). Pinned by
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
-  its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. The step still separates opaque state from effects.
+  its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. JavaScript keeps the step's state as text. The generated readers treat effects as an open union (AC76). Swift skips an unknown tag. A malformed known effect fails the step.
   US-25 AC64 types the screen, history, chat edits and reminders. The generators also read `contract-reader-answers.ts`
   for library pages, index and links, Health writes, cloud open and erase, and five bare-word answers, each an open enum read from the raw text with any case name its declaration gives (AC70). Swift stamps cloud replies before decoding.
-  US-25 AC72 adds `settled` to the schema. Chat list, messages and delete read the success envelope's `value`. `chatRecordExchangeJson` reads the whole envelope for `saved` beside `value`. Missing or null means saved. Phone erase stays generic.
+  US-25 AC72 adds `settled` to the schema. Phone erase (AC76), chat list, messages and delete read the success envelope's `value`. `chatRecordExchangeJson` reads the whole envelope for `saved` beside `value`. Missing or null means saved.
 
 ## Phases
 

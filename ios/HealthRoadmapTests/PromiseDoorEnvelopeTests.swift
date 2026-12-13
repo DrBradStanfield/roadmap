@@ -100,6 +100,22 @@ final class PromiseDoorEnvelopeTests: XCTestCase {
         XCTAssertEqual(conversations.count, 0, "an answered settle door's value")
     }
 
+    func testMissingSettledValue_US25_AC76() async throws {
+        let engine = try engine(#"HealthEngine.settledJson = () => '{"ok":true,"saved":false}';"#)
+        do {
+            _ = try await engine.chatConversations(historyJSON: nil, now: .now, deviceId: "test")
+            XCTFail("Missing value accepted")
+        } catch HealthEngine.EngineError.callFailed(let message, _) {
+            XCTAssertEqual(message, "no answer")
+        }
+        do {
+            _ = try await engine.doorChatRecordExchangeJson(historyText: nil, exchangeJson: "{}", nowIso: "2026-10-21T08:00:00.000Z", deviceId: "test")
+            XCTFail("Missing history accepted")
+        } catch DecodingError.keyNotFound(let key, _) {
+            XCTAssertEqual(key.stringValue, "value")
+        }
+    }
+
     /// A settled failure that is not a refusal throws `callFailed`, never words for the person.
     /// Mutation: read every settled failure as refused, and the fault's text would be shown.
     func testASettledFaultIsNeverARefusal_US25_AC51() async throws {

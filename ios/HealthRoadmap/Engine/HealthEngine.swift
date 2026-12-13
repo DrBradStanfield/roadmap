@@ -264,7 +264,13 @@ actor HealthEngine {
         guard result.isObject, let ok = try reading({ result.objectForKeyedSubscript("ok") }), ok.isBoolean else { return result }
         guard !ok.toBool() else { return try reading { result.objectForKeyedSubscript("value") } ?? JSValue(undefinedIn: context) }
         let json = try reading { context.objectForKeyedSubscript("JSON").invokeMethod("stringify", withArguments: [result]) }
-        throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: Data(try Self.text(json).utf8)))
+        let data = Data(try Self.text(json).utf8)
+        let error = EngineError(try JSONDecoder().decode(EngineFailure.self, from: data))
+        if case .refused(_, .recordTooNew, _) = error,
+           let header = try? JSONDecoder().decode(ReminderRefusal.self, from: data).reminderHeader {
+            throw header
+        }
+        throw error
     }
 
     /// `body`'s answer, or `callFailed` when reading the answer raised a JavaScript exception (a toJSON
