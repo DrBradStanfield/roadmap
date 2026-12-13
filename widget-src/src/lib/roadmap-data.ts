@@ -22,6 +22,7 @@ import { eraseBegan, setChatEraseReader } from './chat-erase';
 import { PROXY_PATH, parseJsonResponse, trackProductEvent } from './server-api';
 import { countRefusedSpellings } from './refused-spellings';
 import { clearLocalStorage } from './storage';
+import { readShownEraseFrom } from './stamped-storage';
 import { SHOPIFY_SURFACE } from './build-flags';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
@@ -101,6 +102,7 @@ export function getEraseIdentity(): string {
 export function getShownErase(): string {
   return store?.shownErase ?? '';
 }
+readShownEraseFrom(getShownErase); // the store layer stamps what it stores with it (US-11 AC6)
 /** The erase a request is asked under: the one the page shows (US-16 AC2a). */
 export const askedUnder = getShownErase;
 /** Whether the record is still at the erase `asked` names, and the page still
@@ -117,7 +119,7 @@ export function stillShown(asked: string): boolean {
  *  legacy v1 blob goes first. The page's forget door and the crash screen's (US-11 AC14). */
 export function clearOffFileAfterErase(): void {
   clearLocalStorage();
-  store?.clearOffFileData(); // a failed clear stays owed: the next load clears again (US-11 AC6)
+  store?.clearOffFileData(); // a failed clear is tried again at the next re-read or load (US-11 AC6)
 }
 export function markEraseShown(identity: string): void {
   store?.showErase(identity);

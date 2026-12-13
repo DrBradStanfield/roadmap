@@ -20,7 +20,7 @@ let clock = Date.parse('2026-11-20T10:00:00.000Z');
 const host = (store: MemoryAdapter) => ({
   store, deviceId: () => 'phone', clock: { now: () => (clock += 1) },
   timers: { set: () => 0, clear: () => {} }, remoteChanged: () => {}, failureCause: () => 'other', report: () => {},
-  clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {}, tier: 'cloud',
+  clearOffFileData: () => {}, tier: 'cloud',
   mirror: { adapter: new MemoryAdapter(), pending: { get: () => false, set: () => {}, clear: () => {} }, writesStopped: () => false, wipe: async () => {}, opened: () => {} },
 }) as RecordHost;
 

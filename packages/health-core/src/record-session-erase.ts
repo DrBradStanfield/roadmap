@@ -97,7 +97,7 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
   const revision = host.sync?.revision(ROADMAP_FILE_NAME) ?? null;
   let readError: unknown = null;
   // What a write that lands nowhere puts back (lead S57).
-  const before = { file: s.current, clearedFor: s.clearedFor, saveWarning: s.saveWarning };
+  const before = { file: s.current, saveWarning: s.saveWarning };
   // From the confirm on every write is refused, or it would answer "saved"
   // for a change the erase removes (lead A6). The debounce is put aside.
   s.dispatch({ type: 'eraseBegan' });
@@ -148,7 +148,6 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
     s.saveWarning = undefined;
     // Any decision observed turns reminders off in the erased file (I2).
     try { s.current = buildErasedFile({ stored, own: s.current, device, observed: seen.optIn, ctx: s.ctx() }); } catch (e) { return failure('failed', (e as Error).message); }
-    s.clearedFor = s.eraseIdentity; // an erase made here owes no clear: its own follows the write, or the page's
     s.dispatch({ type: 'eraseSwapped' });
   } finally {
     s.dispatch({ type: 'eraseAborted' }); // a no-op in the swap's turn: only an erase stopped short gives its save back
@@ -211,7 +210,7 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
     // the write alone. The thrown failure must not be one that may have stored:
     // an unreadable record's replace throws the adapter's own error.
     if (s.writtenNowhere && !mayHaveLanded(e)) {
-      ({ file: s.current, clearedFor: s.clearedFor, saveWarning: s.saveWarning } = before);
+      ({ file: s.current, saveWarning: s.saveWarning } = before);
       return failure('not-saved');
     }
     return failure('failed', message);

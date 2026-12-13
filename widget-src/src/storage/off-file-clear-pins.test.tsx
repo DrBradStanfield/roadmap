@@ -1,8 +1,9 @@
 /**
  * @vitest-environment jsdom
  *
- * Root fix R4, PR 2 (lead A23): what each clear of this browser's off-file health data must still remove, pinned
- * before the stored leftovers carry the erase they were written under (docs/drafts/r4-leftover-stamps-design.md).
+ * Root fix R4 (lead A23): what each clear of this browser's off-file health data removes and keeps. Each leftover
+ * is stored with the erase it was written under (docs/drafts/r4-leftover-stamps-design.md); a clear for an erase
+ * removes the ones written under an earlier erase and keeps the rest (US-11 AC18).
  *
  * - A matrix draft typed before an erase is gone, whichever tab typed it and whichever took the erase in (US-11 AC1,
  *   AC6). A tab that showed the older erase when it typed counts as before.
@@ -294,5 +295,211 @@ describe('US-09 AC2d: log-off removes every off-file leftover, those written aft
     expect(next.restoredDraft()).toBeNull();
     expect(next.lpaAsks(['row-a'])).toEqual(['row-a']);
     expect(await next.readsOriginal(ref)).toBe(false);
+  });
+});
+
+describe('US-11 AC18: what is written under an erase stays, whichever tab clears and when', () => {
+  it('a draft and an Lp(a) answer stored after an erase stay when another tab takes that erase in late', async () => {
+    const cloud = await chosenCloud();
+    const late = await openPage(cloud);
+    await eraseElsewhere(cloud);
+    later();
+    const current = await openPage(cloud);
+    current.typeDraft('after');
+    current.keepLpa('row-after');
+    later();
+    expect(await late.store.refreshFromRemote()).toBe(true); // takes the erase in, and clears for it
+
+    const reload = await openPage(cloud);
+    expect(reload.restoredDraft()).toBe('after');
+    expect(reload.lpaAsks(['row-after'])).toEqual([]);
+  });
+
+  it('this tab erases and both clears fail: the old draft is not restored, and what is typed after survives the next load', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    tab.typeDraft('before');
+    const remove = Storage.prototype.removeItem;
+    const refusal = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
+      if (key !== BT_TIMELINE_DRAFT_KEY) remove.call(this, key);
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect((await tab.store.deleteAllData()).success).toBe(true);
+      tab.store.clearOffFileData(); // the page's own clear after the erase
+      expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toBeNull(); // both removals refused
+      tab.store.showErase(tab.store.eraseIdentity); // the page shows the erase
+      expect(tab.restoredDraft()).toBeNull(); // written under the earlier erase: not this page's
+      tab.typeDraft('after');
+    } finally {
+      refusal.mockRestore();
+    }
+
+    const reload = await openPage(cloud);
+    expect(reload.restoredDraft()).toBe('after');
+  });
+
+  it('a clear at each re-read removes neither the record nor its named files, nor anything written under the erase it is at', async () => {
+    const tab = await openPage(null);
+    const ref = await tab.upload('lipids');
+    tab.typeDraft('kept');
+    tab.keepLpa('row-kept');
+    const record = Object.keys(localStorage).filter((key) => key.startsWith('health_roadmap_file_v2'));
+    expect(record.length).toBeGreaterThan(0);
+    later();
+    await tab.store.refreshFromRemote();
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('health_roadmap_file_v2'))).toEqual(record);
+    expect(tab.restoredDraft()).toBe('kept');
+    expect(tab.lpaAsks(['row-kept'])).toEqual([]);
+    expect(await tab.readsOriginal(ref)).toBe(true);
+  });
+});
+
+describe('US-11 AC18, US-09 AC23: a full store meets a stamped write as it met a plain one', () => {
+  it('a draft stays on screen, an Lp(a) answer is kept on the page, and an original is refused as storage full', async () => {
+    const tab = await openPage(null);
+    const write = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === BT_TIMELINE_DRAFT_KEY || key === LPA_CHECK_KEPT_KEY || key.startsWith(DOC_KEY_PREFIX)) {
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      write.call(this, key, value);
+    });
+    try {
+      expect(() => tab.typeDraft('typed')).not.toThrow();
+      tab.keepLpa('row-a');
+      expect(tab.lpaAsks(['row-a'])).toEqual([]);
+      const { LocalStorageAdapter } = await import('./local-storage-adapter');
+      await expect(new LocalStorageAdapter().writeDocument('pending', pdf('pending'))).rejects.toMatchObject({ reason: 'storage-full' });
+    } finally {
+      full.mockRestore();
+    }
+    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).toBeNull();
+    expect(originalKeys()).toEqual([]);
+  });
+});
+
+describe('US-11 AC18: an entry another record wrote is not this record\'s', () => {
+  /** What a tab on another record of this browser stored, under a later erase than any here. */
+  const elsewhere = () => {
+    const stamp = { erase: JSON.stringify([9, null]), record: JSON.stringify(['local', null]) };
+    localStorage.setItem(BT_TIMELINE_DRAFT_KEY, JSON.stringify({ ...stamp, value: { draft: { values: { ldl: 'other' } }, backfills: {}, meta: {} } }));
+    localStorage.setItem(LPA_CHECK_KEPT_KEY, JSON.stringify([{ id: 'row-other', ...stamp }]));
+    localStorage.setItem(`${DOC_KEY_PREFIX}other.pdf`, JSON.stringify({ ...stamp, value: 'data:application/pdf;base64,AAAA' }));
+  };
+
+  it('a draft it stored is not shown here and does not stop this record\'s page writing its own', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    elsewhere();
+    expect(tab.restoredDraft()).toBeNull();
+    tab.typeDraft('mine');
+    expect(tab.restoredDraft()).toBe('mine');
+  });
+
+  it('"Delete all my data" made here removes its draft, answer and original, though stamped under a later erase', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    elsewhere();
+    expect((await tab.store.deleteAllData()).success).toBe(true);
+    expect(draftKeys()).toEqual([null, null]);
+    expect(localStorage.getItem(LPA_CHECK_KEPT_KEY)).toBeNull();
+    expect(originalKeys()).toEqual([]);
+  });
+
+  it('this record\'s next clear, at a re-read, removes them too', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    elsewhere();
+    later();
+    await tab.store.refreshFromRemote();
+    expect(draftKeys()).toEqual([null, null]);
+    expect(localStorage.getItem(LPA_CHECK_KEPT_KEY)).toBeNull();
+    expect(originalKeys()).toEqual([]);
+  });
+});
+
+describe('US-11 AC6, US-05 AC3: an Lp(a) answer kept on the page only', () => {
+  /** The browser refuses to store the answers while `refuse` runs. */
+  const refusingAnswers = (refuse: () => void) => {
+    const write = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === LPA_CHECK_KEPT_KEY) throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, key, value);
+    });
+    try { refuse(); } finally { full.mockRestore(); }
+  };
+  const storedIds = () => (JSON.parse(localStorage.getItem(LPA_CHECK_KEPT_KEY) ?? '[]') as Array<{ id: string }>).map((a) => a.id);
+
+  it('is written with the next answer once, and not again after it', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    refusingAnswers(() => tab.keepLpa('row-a'));
+    tab.keepLpa('row-b');
+    tab.keepLpa('row-c');
+    expect(storedIds()).toEqual(['row-a', 'row-b', 'row-c']);
+  });
+
+  it('kept before an erase this page takes in, it is never written after it', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    refusingAnswers(() => tab.keepLpa('row-before'));
+    await eraseElsewhere(cloud);
+    later();
+    expect(await tab.store.refreshFromRemote()).toBe(true);
+    tab.store.showErase(tab.store.eraseIdentity); // the page shows the erase
+    tab.keepLpa('row-after');
+    expect(storedIds()).toEqual(['row-after']);
+    expect(tab.lpaAsks(['row-before'])).toEqual(['row-before']);
+  });
+});
+
+describe('US-11 AC6, AC18: a transfer that carries the record carries this browser\'s entries', () => {
+  /** A guest page with a saved record, a draft and a kept Lp(a) answer. */
+  async function guestWithEntries(saved: boolean) {
+    const guest = await openPage(null);
+    if (saved) {
+      guest.store.addMeasurement('weight', 80, '2026-11-01T00:00:00.000Z', guest.store.shownErase);
+      await guest.store.flush();
+    }
+    guest.typeDraft('typed-as-guest');
+    guest.keepLpa('row-guest');
+  }
+  /** The connect: this browser remembers the cloud, then lifts the device record into it. */
+  async function connect(): Promise<MemoryCloudType> {
+    const { MemoryAdapter, MemoryCloud } = await import('@roadmap/health-core/memory-adapter');
+    const cloud = new MemoryCloud();
+    localStorage.setItem(BACKEND_KEY, MEMORY);
+    const { migrateLocalInto } = await import('../../standalone/connect');
+    await migrateLocalInto(new MemoryAdapter(cloud));
+    return cloud;
+  }
+
+  it('a guest\'s connect lifts the record: its draft and kept answer stay on the cloud record', async () => {
+    await guestWithEntries(true);
+    const page = await openPage(await connect());
+    expect(page.restoredDraft()).toBe('typed-as-guest');
+    expect(page.lpaAsks(['row-guest'])).toEqual([]);
+  });
+
+  it('a connect that carried no record carries nothing: they are another record\'s, and go', async () => {
+    await guestWithEntries(false);
+    const page = await openPage(await connect());
+    expect(page.restoredDraft()).toBeNull();
+    expect(draftKeys()).toEqual([null, null]);
+    expect(localStorage.getItem(LPA_CHECK_KEPT_KEY)).toBeNull();
+  });
+
+  it('"Use this browser only" copies the record down: the cloud page\'s draft and kept answer stay on this browser\'s record', async () => {
+    const cloud = await chosenCloud();
+    const tab = await openPage(cloud);
+    tab.typeDraft('typed-on-the-cloud');
+    tab.keepLpa('row-cloud');
+    const { copySessionToDevice } = await import('../../standalone/connect');
+    await copySessionToDevice(MEMORY as Parameters<typeof copySessionToDevice>[0]);
+    localStorage.removeItem(BACKEND_KEY); // the exit forgets the cloud, and the page reloads
+    const page = await openPage(null);
+    expect(page.restoredDraft()).toBe('typed-on-the-cloud');
+    expect(page.lpaAsks(['row-cloud'])).toEqual([]);
   });
 });

@@ -34,7 +34,7 @@ function cloudHost(cloud: MemoryAdapter, device: MemoryAdapter, clock: { now: ()
   return {
     tier: 'cloud', store: cloud, deviceId: () => 'phone', clock,
     timers: { set: () => 0, clear: () => {} }, remoteChanged: () => {}, failureCause: () => 'other', report: () => {},
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     mirror: {
       adapter: device, writesStopped: () => false, wipe: async () => {}, opened: () => {},
       pending: { get: () => false, set: () => {}, clear: () => {} },

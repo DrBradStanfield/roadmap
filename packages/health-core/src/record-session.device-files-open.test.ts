@@ -35,7 +35,7 @@ class DeviceStore extends MemoryAdapter implements SyncStorage {
 
 interface Page {
   host: RecordHost;
-  /** What this page may do: `open` false closes it. The kept erase is the host's own, written only while open. */
+  /** What this page may do: `open` false closes it. `kept`: the erase legacy entries were stamped with, only while open. */
   state: { open: boolean; kept: string | null };
   timers: Array<() => void>;
   reports: string[];
@@ -49,9 +49,8 @@ function devicePage(store: DeviceStore, open: boolean, omitGate = false): Page {
   const owns = () => page.state.open;
   page.host = {
     tier: 'device', store, sync: store, clearNamedFiles: () => {}, eraseFence: () => null,
-    clearOffFileData: () => { page.clears += 1; },
-    clearedErase: () => (owns() ? page.state.kept : null),
-    noteCleared: (identity: string) => { if (owns()) page.state.kept = identity; },
+    clearOffFileData: () => { if (owns()) page.clears += 1; }, // as the web host: a page that does not own clears nothing
+    adoptLegacyOffFile: (erase: string) => { if (owns()) page.state.kept = erase; },
     ...(omitGate ? {} : { ownsOffFileData: owns, deviceFilesOpen: owns }),
     deviceId: () => 'laptop', clock: { now: () => (clock += 1000) },
     timers: { set: (run: () => void) => { page.timers.push(run); return page.timers.length; }, clear: () => {} },
@@ -107,7 +106,7 @@ describe('US-09 AC2c: a device page that may not write this device\'s record rea
     expect(store.readSync).not.toHaveBeenCalled();
     expect(ids(session.file)).toEqual([]);
     expect(session.file.meta.eraseEpoch ?? 0).toBe(0);
-    expect(page.state.kept).toBeNull(); // no erase adopted as cleared up to
+    expect(page.state.kept).toBeNull(); // no legacy entry stamped
     expect(page.clears).toBe(0); // nothing cleared
 
     add(session, 'mine');
@@ -162,7 +161,7 @@ describe('US-09 AC2c: a stopped cloud page still reads its own cloud', () => {
     const cloud = new MemoryCloud();
     const host = {
       tier: 'cloud', store: new MemoryAdapter(cloud),
-      clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {}, ownsOffFileData: () => false,
+      clearOffFileData: () => {}, ownsOffFileData: () => false,
       deviceId: () => 'laptop', clock: { now: () => (clock += 10_000) }, timers: { set: () => 0, clear: () => {} },
       remoteChanged: () => {}, failureCause: () => 'other', report: () => {},
       mirror: {
@@ -189,7 +188,7 @@ describe('US-09 AC2c, US-11 AC6: clearOffFile reads the device record only for a
   ])('$name reads the device record: $reads', ({ owns, reads }) => {
     const deviceRecord = vi.fn(() => null);
     const host = { clearOffFileData: () => {}, deviceRecord, ...(owns === undefined ? {} : { ownsOffFileData: () => owns }) } as unknown as RecordHost;
-    clearOffFile(host, after, ctx);
+    clearOffFile(host, after, ctx, null);
     expect(deviceRecord.mock.calls.length > 0).toBe(reads);
   });
 });

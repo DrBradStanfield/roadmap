@@ -199,17 +199,13 @@ describe('US-16 AC2a, US-11 AC6: another tab\'s erase, heard through the storage
   });
 });
 
-describe('US-11 AC6: another tab of this browser erased and already cleared storage up to its erase', () => {
+describe('US-11 AC6: another tab of this browser erased and already cleared what was stored before its erase', () => {
   it('the page drops its screen copy, and its matrix removes the draft it stored', async () => {
     await seedGuest(PROFILE, [['weight', 82]]);
     const view = await openPage();
     await matrixHoldsDraft(view);
     await act(async () => {
       await anotherWriterErases(new LocalStorageAdapter());
-      // What the erasing tab's clear left: the erase it cleared storage for (cleared-erase.ts).
-      const { body } = await new LocalStorageAdapter().read(ROADMAP_FILE_NAME);
-      const meta = (body as RoadmapFile).meta;
-      localStorage.setItem('health_roadmap_cleared_erase', JSON.stringify({ lineage: 'local', erase: JSON.stringify([meta.eraseEpoch, meta.erasedAt]) }));
       window.dispatchEvent(new StorageEvent('storage', { key: FILE_KEY }));
       await drain();
     });
@@ -342,10 +338,27 @@ describe('US-16 AC2a, US-11 AC6: each DRAFTS_CLEARED listener drops its state on
   });
 });
 
+describe('US-11 AC6: a value page open during this tab\'s erase', () => {
+  it('on a cloud, where several clears run for the erase: it closes, and the page goes back exactly one history entry', async () => {
+    const view = await cloudGuest(new HeldCloud(new MemoryCloud()));
+    fireEvent.click(await waitFor(() => mdRow(view, 'Weight')));
+    expect(valuePage(view)).not.toBeNull();
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {}); // the entry stays until counted
+    try {
+      fireEvent.click(await waitFor(() => deleteButton()));
+      await waitFor(() => expect(alerts).toHaveLength(1), { timeout: 3000 });
+      await settle(50);
+      expect(back).toHaveBeenCalledTimes(1);
+    } finally {
+      back.mockRestore();
+    }
+  });
+});
+
 describe('US-16 AC2a, US-11 AC6: this tab\'s erase whose write fails (useErase eraseAll: the forget door, clearOffFileAfterErase)', () => {
   // What the machine PR must keep. On a failed write the session clears nothing off the file
   // (record-session erase(): clearOffFileData runs only once the flush lands), so the page's own
-  // clearOffFileAfterErase is the ONLY DRAFTS_CLEARED. On success it is the second.
+  // clearOffFileAfterErase is the ONLY DRAFTS_CLEARED. On success the first clear for the erase drops, once.
   it('failed: one DRAFTS_CLEARED, from the page; the draft and the banners go, the screen shows the erased copy, and the failure is said', async () => {
     const cloud = new MemoryCloud();
     const adapter = new HeldCloud(cloud);
@@ -375,7 +388,7 @@ describe('US-16 AC2a, US-11 AC6: this tab\'s erase whose write fails (useErase e
     draftGone(view);
   });
 
-  it('control, the write lands: two DRAFTS_CLEARED, the session\'s then the page\'s', async () => {
+  it('control, the write lands: one DRAFTS_CLEARED for the erase, however many clears run for it', async () => {
     const cloud = new MemoryCloud();
     const view = await cloudGuest(new HeldCloud(cloud));
     await matrixHoldsDraft(view);
@@ -387,7 +400,7 @@ describe('US-16 AC2a, US-11 AC6: this tab\'s erase whose write fails (useErase e
     } finally {
       window.removeEventListener(DRAFTS_CLEARED_EVENT, cleared);
     }
-    expect(cleared).toHaveBeenCalledTimes(2);
+    expect(cleared).toHaveBeenCalledTimes(1); // the web host drops the screen's drafts once per erase
     expect(getShownErase()).toBe(getEraseIdentity());
     draftGone(view);
   });

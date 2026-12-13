@@ -51,7 +51,7 @@ describe('US-02 AC17: half a blood pressure in the vitals table', () => {
     expect(onSave).not.toHaveBeenCalled();
     // The typed half stays, on screen and in the draft kept on the device.
     expect(sys.value).toBe('128');
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).draft.values).toEqual({ sys: '128' });
+    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value.draft.values).toEqual({ sys: '128' });
   });
 
   it('leaving the table with only the bottom number typed shows the sentence and saves nothing', async () => {

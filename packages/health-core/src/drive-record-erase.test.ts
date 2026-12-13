@@ -56,7 +56,7 @@ function once(id: string, change: (files: Copy[]) => void) {
 
 const open = () => RecordSession.open({
   tier: 'cloud', store: new DriveAdapter('test-token-good'),
-  clearOffFileData() {}, clearedErase: () => null, noteCleared() {},
+  clearOffFileData() {},
   deviceId: () => 'test', clock: { now: () => Date.parse(now) },
   timers: { set: () => ({}), clear() {} }, remoteChanged() {},
   failureCause: () => 'unknown', report() {},

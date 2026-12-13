@@ -137,7 +137,7 @@ export function useForgetRecord({ setInputs, clearForErase, cancelPendingSave, p
   // check's answers too: a failed write's store holds the erased copy. Stored
   // originals go by the session's rule, never by the page (US-11 AC6).
   const forgetRecord = useCallback(() => {
-    clearOffFileAfterErase(); // the legacy blob, then the second DRAFTS_CLEARED when the write lands; kept, since on a failed write the session clears nothing
+    clearOffFileAfterErase(); // the legacy blob, then the page's clear: after a failed write the session cleared nothing, so this clears and drops
     setInputs({});
     clearForErase();
     cancelPendingSave();

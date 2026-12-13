@@ -9,6 +9,8 @@ an engine release, so it cannot land on CI alone.
 
 ## Ranked
 
+33 fixes (27 done, 3 blocked, 2 part done, 1 held).
+
 Where each fix stands, last checked 2026-12-12 against `main` at 1db858b6b, each named PR's state (`gh pr view`) and
 the code. Rows R11, R15, R17 and R30 changed state then; R1, R4, R6, R8 and R16 changed what is left. Rows R4, R6, R7,
 R8, R10, R11, R15 and R16 were brought up to 13 Dec at d46dd8e71 (§ Status, 13 Dec 2026). Read this
@@ -22,7 +24,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R2 | report_feedback's value check uses the scrub's rule | done | nothing (lead H70) | 2090 | |
 | R3 | Erase side steps run after the record write lands | part done | steps 1b (the read rule), 2 (the web order), 3 (the iPhone) (lead S59a); `record-session-erase.ts` unchanged since 2 Dec | 2134 | step 1b: a design ruling (orchestrator) |
 | R5 | Every store write takes its erase as an argument | done | nothing (leads H18-H24, H107, H109) | 2070, 2081, 2096, 2104, 2105, 2106, 2128 | |
-| R4 | Off-file leftovers carry the erase they were written under | part done | PR 3 is split in two: its first half, every reader takes both shapes, merged (PR 2849, US-11 AC17, `stamped-storage.ts`); its second half (the writers stamp) and PR 4 (delete the per-browser key) not started (lead A23); PR 2155, whose files overlapped, closed unmerged | 2140, 2182, 2849 | |
+| R4 | Off-file leftovers carry the erase they were written under | held | Readers merged in PR 2849 (US-11 AC17). PR 2853 (AC18, lead A23) in review stamps entries with their record and erase, carries them with a transferred record and clears by stamp. The storefront mirror still uses the browser key. PR 2155 closed unmerged. | 2140, 2182, 2849, 2853 | |
 | R6 | Every storage failure carries a typed reason | done | nothing (web: S62b, S57c, M8 done, H127 closed 2026-12-13; phone: S57d, H134, M8 done, M6 done in PR 2848: `cloudErase` answers typed `EraseReason` in `ios/engine/contract-reader-answers.ts:33-40` and `ios/engine/erase-result.ts:8-29`, read by `EraseText.refused` in `EraseText.swift:95-102`) | 2085, 2108, 2115, 2116, 2118, 2136, 2188, 2366, 2401, 2431, 2848 | |
 | R7 | iPhone keeps the landed record's erase epoch apart from its drawing | done | H113 and H130 (US-25 AC71): `RecordStore.landedEpoch` (set through `MyData/LandedErase.swift`) is read by `mark`, `screen`, `readable` and `draw(view)`; Apple Health's erase stores the higher of the erase answer's epoch and the store's. H200 done: reminders follow a newer record's erase epoch (US-25 AC12b, AC16j) | 2889 (H200); 2900 (H113, H130) | |
 | R8 | The unsent erase is one persisted owed state | done | nothing: H119 and H120 done (US-25 AC16i, AC34; `ios/engine/owed-erase.ts` transition, `eraseHeld` at `ios/engine/cloud.ts:390`); H121 done (US-25 AC36) | 2405, 2407 (H121), 2865 (H119, H120) | |
@@ -54,15 +56,9 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 
 ### Next up, independent
 
-Open fixes that touch no file an open PR edits, in rank order. Checked 2026-12-12 at 1db858b6b against every
-open PR's file list (PRs 2617, 2633, 2635, 2665, 2712, 2728, 2730, 2738 to 2740, 2742, 2743 and 2764). None edits
-an iPhone erase file, `reminders.ts` or `record-session*.ts`. Open PR 2740 edits `drive-rest.ts` and PR 2738
-`file-adapter.ts`. The iPhone erase fixes still open (R6 phone, R7, R12) share
-`DataEraser.swift`, `CloudSync.swift`, `RecordStore` and `ios/engine/cloud.ts`: start one, not several.
+R4 is in review in PR 2853. The remaining independent work is below.
 
-1. **R4** (A23: PR 3's second half, and PR 4): `record-session.ts`, `record-session-erase.ts`, `cleared-erase.ts`, `roadmap-data.ts`,
-   `roadmap-store.ts`. Web only.
-2. **R11**: S71 merged 13 Dec; owes only a simulator run on S16 and S65.
+1. **R11**: S71 merged 13 Dec; owes only a simulator run on S16 and S65.
 
 Done 13 Dec: R6 (M6, PR 2848), R7 (H113, H130, H200), R8 (H119, H120), R10 (H122, H123a, PR 2894), R12 (S68), R15 (A2 iPhone half), R16 (M1, M16, PR 2895).
 
@@ -82,10 +78,10 @@ Not independent today: R1, R3, R19, R33 (blocked above).
    - Design: docs/drafts/s59a-chat-erase-order-design.md
 4. **R5** Every store write takes its erase as a required argument, then the store mark goes; pins first, then types, then delete the mark (3 PRs). Design: docs/drafts/h18-h24-erase-by-type-design.md. [record save/erase] `roadmap-store.ts`, `record-session.ts`, `standalone/reminders.ts`, upload and list-save hooks, `roadmap-data.ts`, `HealthTool.tsx`, `MatrixSavedCells.tsx`
    - H18 H18b H18c H18d H19 H20 H21 H22 H23 H24 H107 H109
-5. **R4** Each off-file leftover (matrix draft, stored original, Lp(a) answer) carries the erase it was written under; a clear removes only older ones; one report per failed clear. [record erase] `record-session.ts`, `record-session-erase.ts`, `cleared-erase.ts`, `roadmap-data.ts`, `roadmap-store.ts`
+5. **R4** Each draft, stored original and kept Lp(a) answer carries its record and erase. Clears remove other records' entries and earlier entries on this record, sparing live originals. Report a failed clear once per erase. [record erase] `record-session.ts`, `record-session-erase.ts`, `cleared-erase.ts`, `roadmap-data.ts`, `roadmap-store.ts`
    - A23
    - Design: docs/drafts/r4-leftover-stamps-design.md
-   - Status: PR 1 done (US-11 AC12); PR 2, test-only pins of what each clear removes, in review (PR 2182); PRs 3 and 4 wait for R5.
+   - PRs 2140 (US-11 AC12), 2182 (pins) and 2849 (readers, AC17) merged. PR 2853 (writers and session, AC18) is in review.
 6. **R6** Every storage failure carries a typed reason, set where it is raised (definite, may have landed, no answer); nothing reads words. Two halves. [record save/merge] health-core: `write-refusal.ts`, `save-state.ts`, `drive-rest-*.ts`, `sync-manager.ts`, `dropbox.ts`; phone: `ios/engine/cloud-adapters.ts`, `shim.ts`, `EngineNatives.swift`, `OAuthClient.swift`
    - health-core half: S62b S57c H127 M8 (web)
    - phone half: H134 M6 M8 (phone) S57d
@@ -272,4 +268,4 @@ blocked 3, held 0.
 - **R10** done: H122 merged in PR 2887; H123a closed by ruling, its retry and sentence merged in PR 2894.
 - **R16** done: M1 and M16's welcome demo units merged in PR 2895.
 - **R11** S71 merged in PR 2863; the simulator run owed on S16 and S65 is left.
-- **R4** PR 3's first half (the readers) merged in PR 2849; its second half and PR 4 are left.
+- **R4** PR 2849 merged the readers. PR 2853 covers the writers and session.

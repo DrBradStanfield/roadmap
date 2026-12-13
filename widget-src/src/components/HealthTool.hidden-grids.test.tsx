@@ -195,7 +195,7 @@ describe('US-62 AC57: the hidden grids draw their saved days once the table firs
         hidePage();
         await settled();
         expect(await rowsOf('waist')).toEqual([]);
-        expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!)).toMatchObject({ backfills: { [SAVED_DAY]: { waist: '90' } } });
+        expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!).value).toMatchObject({ backfills: { [SAVED_DAY]: { waist: '90' } } });
       } finally {
         showPage();
       }

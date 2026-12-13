@@ -41,15 +41,6 @@ export function eraseLater(record: string, kept: string): boolean {
   return r[0] !== k[0] ? r[0] > k[0] : eraseTimeLater(r[1] ?? undefined, k[1] ?? undefined);
 }
 
-/** The one rule for an owed clear, at a session's open and in it (US-11 AC6):
- *  the record's erase is later than the one the off-file data was cleared up
- *  to. `clearedFor` is always readable (a session takes a kept erase only when
- *  it reads, else the record's own); one that is not, like a record identity
- *  that is not, owes nothing, so no unreadable value ever clears. */
-export function clearOwed(record: string, clearedFor: string): boolean {
-  return readErase(clearedFor) != null && eraseLater(record, clearedFor);
-}
-
 /** The identity's erase epoch; -1, the floor, when it cannot be read. */
 export function epochOf(identity: string): number {
   try {
