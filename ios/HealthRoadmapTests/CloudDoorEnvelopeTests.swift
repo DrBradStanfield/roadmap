@@ -19,6 +19,90 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         "HealthEngine.\(door) = function () { return Promise.resolve(\(answer)); };"
     }
 
+    // US-25 AC70. Replay the words in order through the same envelope as the bundled engine.
+    private func words(_ door: String, _ values: [String], promise: Bool = true) throws -> HealthEngine {
+        let list = try String(decoding: JSONEncoder().encode(values), as: UTF8.self)
+        let reply = promise ? "Promise.resolve(answer)" : "answer"
+        return try engine("""
+            HealthEngine.\(door) = (function (words) {
+                return function () {
+                    const answer = { ok: true, value: words.shift() };
+                    return \(reply);
+                };
+            })(\(list));
+            """)
+    }
+
+    func testRefreshWords() async throws {
+        let rows: [(String, CloudRefreshAnswer, Bool)] = [
+            ("changed", .changed, true), ("same", .same, false), ("later", .unknown("later"), false)
+        ]
+        let e = try words("cloudRefresh", rows.map { $0.0 })
+        for (text, word, changed) in rows {
+            XCTAssertEqual(HealthEngine.readCloudRefresh(text), word)
+            let result = try await e.cloudRefresh()
+            XCTAssertEqual(result, changed, text)
+        }
+    }
+
+    func testFlushWords() async throws {
+        let rows: [(String, CloudFlushAnswer, Bool)] = [
+            ("saved", .saved, true), ("failed", .failed, false), ("later", .unknown("later"), false)
+        ]
+        let e = try words("cloudFlush", rows.map { $0.0 })
+        for (text, word, saved) in rows {
+            XCTAssertEqual(HealthEngine.readCloudFlush(text), word)
+            let result = try await e.cloudFlush()
+            XCTAssertEqual(result, saved, text)
+        }
+    }
+
+    func testCloseWords() async throws {
+        let rows: [(String, CloudCloseAnswer, CloudCloseAnswer)] = [
+            ("none", .none, .none), ("closed", .closed, .closed), ("copied", .copied, .copied),
+            ("unreachable", .unreachable, .unreachable), ("later", .unknown("later"), .unreachable)
+        ]
+        let e = try words("cloudClose", rows.map { $0.0 })
+        for (text, word, close) in rows {
+            XCTAssertEqual(HealthEngine.readCloudClose(text), word)
+            let result = try await e.cloudClose(copyDown: true)
+            XCTAssertEqual(result, close, text)
+        }
+    }
+
+    func testEraseHeldWords() async throws {
+        let rows: [(String, EraseHeldAnswer, EraseHeldAnswer?)] = [
+            ("none", .notHeld, .notHeld), ("transient", .transient, .transient), ("definite", .definite, .definite),
+            ("unknown", .deliveryUnknown, .deliveryUnknown), ("expired", .expired, .expired), ("later", .unknown("later"), nil)
+        ]
+        let e = try words("cloudEraseHeld", rows.map { $0.0 })
+        for (text, word, held) in rows {
+            XCTAssertEqual(HealthEngine.readCloudEraseHeld(text), word)
+            let result = try await e.eraseHeld()
+            XCTAssertEqual(result, held, text)
+        }
+    }
+
+    func testSystolicWords() throws {
+        let rows: [(String, BpAdvance, BpAdvance?)] = [
+            ("advance", .advance, .advance), ("defer", .`defer`, .`defer`), ("stay", .stay, .stay), ("later", .unknown("later"), nil)
+        ]
+        let e = try words("bpSysAdvance", rows.map { $0.0 }, promise: false)
+        for (text, word, advance) in rows {
+            XCTAssertEqual(HealthEngine.readBpSysAdvance(text), word)
+            let result = try e.blocking { try $0.bpSysAdvance(systolic: "75", diastolic: "") }
+            XCTAssertEqual(result, advance, text)
+        }
+    }
+
+    func testMissingWordDoors() async throws {
+        let e = try engine("delete HealthEngine.cloudEraseHeld; delete HealthEngine.bpSysAdvance;")
+        let held = try await e.eraseHeld()
+        XCTAssertNil(held)
+        let advance = try await e.perform { try $0.bpSysAdvance(systolic: "75", diastolic: "") }
+        XCTAssertNil(advance)
+    }
+
     private func fails<T>(_ body: () async throws -> T) async -> Error? {
         do {
             let value = try await body()

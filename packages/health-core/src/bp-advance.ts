@@ -11,7 +11,8 @@
  * 'stay': prefix ('12' → 120), out-of-range, or non-numeric; and always while
  *         the diastolic holds text, so a typed diastolic is never jumped into.
  */
-export type BpAdvance = 'advance' | 'defer' | 'stay';
+export const BP_ADVANCE_WORDS = ['advance', 'defer', 'stay'] as const;
+export type BpAdvance = typeof BP_ADVANCE_WORDS[number];
 /** How long a 'defer' waits before it moves (US-25 AC42): the web's every deferred advance
  *  (useAutoAdvance) and the iPhone's `SystolicAdvance.pause`, pinned by __fixtures__/shared-constants.json. */
 export const ADVANCE_PAUSE_MS = 800;

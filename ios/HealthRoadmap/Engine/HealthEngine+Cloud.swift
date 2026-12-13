@@ -79,41 +79,31 @@ extension HealthEngine {
 
     /// Re-read now; true when something changed.
     func cloudRefresh() async throws -> Bool {
-        try await doorCloudRefresh() == "changed"
+        Self.readCloudRefresh(try await doorCloudRefresh()) == .changed
     }
 
     /// Save waiting edits now; true when they reached the cloud.
     func cloudFlush() async throws -> Bool {
-        try await doorCloudFlush() == "saved"
+        Self.readCloudFlush(try await doorCloudFlush()) == .saved
     }
 
-    /// What `cloudClose` did (ios/engine/cloud.ts): `none`, no open session (an open still in
-    /// flight, or none), so nothing to copy (review F6); `closed`, closed without a copy down;
-    /// `copied`, the cloud record was merged onto the phone; `unreachable`, the cloud could not be
-    /// read for it. A cloud switch stops on `unreachable` and never on `none` (US-25 AC11n).
-    enum CloudClose: String {
-        case none, closed, copied, unreachable
-    }
+    typealias CloudClose = CloudCloseAnswer
+    typealias EraseHeld = EraseHeldAnswer
 
     /// Close the session. With `copyDown`, merge the cloud record onto the phone first.
     /// An answer this build does not know reads as `unreachable`: no copy is claimed.
     @discardableResult
     func cloudClose(copyDown: Bool) async throws -> CloudClose {
-        CloudClose(rawValue: try await doorCloudClose(copyDown: copyDown)) ?? .unreachable
+        let answer = Self.readCloudClose(try await doorCloudClose(copyDown: copyDown))
+        if case .unknown = answer { return .unreachable }
+        return answer
     }
 
-    /// What `cloudEraseHeld` (which flushes first) says of an erase made here (US-25 AC16i, AC35):
-    /// `notHeld` ('none'), nothing unsent; `transient`, unsent over a failure that may pass;
-    /// `definite`, the provider refused it and none of it reached the cloud; `unknown`, it may have;
-    /// `expired`, unsent for 24 hours. Not `none`, which an optional of it would shadow.
-    enum EraseHeld: String {
-        case notHeld = "none"
-        case transient, definite, unknown, expired
-    }
-
-    /// The door's answer. Nil for a word this build does not know and for an engine without the
-    /// door (optionalCall's nil): Disconnect runs as before.
+    /// An unlisted word or an absent door lets Disconnect proceed as before.
     func eraseHeld() async throws -> EraseHeld? {
-        EraseHeld(rawValue: try await doorCloudEraseHeld() ?? "")
+        guard let text = try await doorCloudEraseHeld() else { return nil }
+        let answer = Self.readCloudEraseHeld(text)
+        if case .unknown = answer { return nil }
+        return answer
     }
 }

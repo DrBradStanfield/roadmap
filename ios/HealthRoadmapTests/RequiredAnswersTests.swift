@@ -6,6 +6,7 @@ import XCTest
 final class RequiredAnswersTests: XCTestCase {
     private struct Capture: Decodable {
         let name: String
+        let aboutPageFor: String
         let screenJson: String
         let historyJson: String
         let chatEditsJson: String
@@ -16,7 +17,7 @@ final class RequiredAnswersTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "required-answers", withExtension: "json"))
         let data = try Data(contentsOf: url)
         XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
-                       "b35dde1a5540b3c50f5f0b3fb0cccd99868a624b08401e74c0b239a8e5b8fddb")
+                       "77528f6f049112791de4cad9a5e6ef124ef2d39a973c57def63de9477a692e5a")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows
@@ -24,6 +25,12 @@ final class RequiredAnswersTests: XCTestCase {
 
     private func read<T: Decodable>(_ type: T.Type, _ text: String) throws -> T {
         try JSONDecoder().decode(type, from: Data(text.utf8))
+    }
+
+    func testAboutPageFor() throws {
+        let links = try captures().map { try read(LibraryLink?.self, $0.aboutPageFor) }
+        XCTAssertNil(links[0])
+        XCTAssertEqual(links[1], LibraryLink(id: "cholesterol-apob", title: "Cholesterol and ApoB"))
     }
 
     func testScreen() throws {

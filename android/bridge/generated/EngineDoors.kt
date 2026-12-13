@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: e4bf9a4dc0583581
+// contractHash: c0305d027f82ace7
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -31,13 +31,13 @@ enum class EngineDoor(
     CHAT_LIST_JSON("chatListJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "nowIso", "deviceId"), listOf(), null),
     CHAT_MESSAGES_JSON("chatMessagesJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "conversationId", "nowIso", "deviceId"), listOf(), null),
     CHAT_RECORD_EXCHANGE_JSON("chatRecordExchangeJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "exchangeJson", "nowIso", "deviceId"), listOf(), null),
-    CLOUD_CLOSE("cloudClose", DoorKind.PROMISE, false, true, false, listOf("copyDown"), listOf(), null),
+    CLOUD_CLOSE("cloudClose", DoorKind.PROMISE, false, true, false, listOf("copyDown"), listOf(), "CloudCloseAnswer"),
     CLOUD_EDIT("cloudEdit", DoorKind.SYNC, false, true, false, listOf("editJson", "erase", "shownUnits", "nowIso", "unitsJson", "shownLpaUnit"), listOf(), "EditOutcome"),
     CLOUD_ERASE("cloudErase", DoorKind.PROMISE, false, true, false, listOf("historyText", "nowIso", "keepChat"), listOf(), "CloudEraseAnswer"),
-    CLOUD_FLUSH("cloudFlush", DoorKind.PROMISE, false, true, false, listOf(), listOf(), null),
+    CLOUD_FLUSH("cloudFlush", DoorKind.PROMISE, false, true, false, listOf(), listOf(), "CloudFlushAnswer"),
     CLOUD_HIDDEN("cloudHidden", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
     CLOUD_OPEN("cloudOpen", DoorKind.PROMISE, false, true, false, listOf("provider", "deviceId", "firstConnect", "mergePhone"), listOf(), "CloudRecordView"),
-    CLOUD_REFRESH("cloudRefresh", DoorKind.PROMISE, false, true, false, listOf(), listOf(), null),
+    CLOUD_REFRESH("cloudRefresh", DoorKind.PROMISE, false, true, false, listOf(), listOf(), "CloudRefreshAnswer"),
     CLOUD_VISIBLE("cloudVisible", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
     DOCUMENT_SAVE("documentSave", DoorKind.PROMISE, false, true, false, listOf("recordJson", "extractionJson", "choiceJson", "original", "erase", "nowIso", "deviceId"), listOf(), null),
     ERASE_PHONE_JSON("erasePhoneJson", DoorKind.SETTLE, false, true, false, listOf("recordText", "historyText", "nowIso", "deviceId"), listOf(), null),
@@ -50,18 +50,18 @@ enum class EngineDoor(
     PLAN_JSON("planJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf(), null),
     LIBRARY_INDEX_JSON("libraryIndexJson", DoorKind.SYNC, false, true, false, listOf(), listOf(), "LibraryIndex"),
     LIBRARY_PAGE_JSON("libraryPageJson", DoorKind.SYNC, false, true, false, listOf("id"), listOf(), "LibraryPage?"),
-    ABOUT_PAGE_FOR("aboutPageFor", DoorKind.SYNC, false, true, false, listOf("metricKey"), listOf(), null),
+    ABOUT_PAGE_FOR("aboutPageFor", DoorKind.SYNC, false, true, false, listOf("metricKey"), listOf(), "LibraryLink?"),
     REMINDERS_JSON("remindersJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf("firstSeenJson"), "PhoneReminders"),
     SCREEN_JSON("screenJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf("isUS"), "ScreenAnswer"),
     SECTIONS_JSON("sectionsJson", DoorKind.SYNC, false, true, false, listOf("planJson"), listOf(), null),
     FILE_NAMES_JSON("fileNamesJson", DoorKind.SYNC, false, true, false, listOf("filesJson"), listOf(), null),
     SETTLED_JSON("settledJson", DoorKind.SYNC, false, false, false, listOf(), listOf(), null),
     LAB_SEARCH_JSON("labSearchJson", DoorKind.SYNC, true, true, false, listOf("text"), listOf(), "List<LabSearchMatch>"),
-    BP_SYS_ADVANCE("bpSysAdvance", DoorKind.SYNC, true, true, false, listOf("systolic", "diastolic"), listOf(), null),
+    BP_SYS_ADVANCE("bpSysAdvance", DoorKind.SYNC, true, true, false, listOf("systolic", "diastolic"), listOf(), "BpAdvance"),
     DOCUMENT_ORIGINAL("documentOriginal", DoorKind.PROMISE, true, true, true, listOf("id"), listOf(), null),
     UPLOAD_VERDICTS_JSON("uploadVerdictsJson", DoorKind.SYNC, true, true, false, listOf("request"), listOf(), "UploadVerdicts"),
     CLOUD_ONLINE("cloudOnline", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),
-    CLOUD_ERASE_HELD("cloudEraseHeld", DoorKind.PROMISE, true, true, false, listOf(), listOf(), null),
+    CLOUD_ERASE_HELD("cloudEraseHeld", DoorKind.PROMISE, true, true, false, listOf(), listOf(), "EraseHeldAnswer"),
     UPLOAD_START_JSON("uploadStartJson", DoorKind.SYNC, true, true, false, listOf("platform"), listOf(), null),
     UPLOAD_STEP_JSON("uploadStepJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "eventJson", "recordJson", "deviceId"), listOf(), null),
     UPLOAD_VIEW_JSON("uploadViewJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf(), "UploadView"),

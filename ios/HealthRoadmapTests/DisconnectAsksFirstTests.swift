@@ -193,7 +193,7 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
     func testTheAskTransitionTable_US25_AC35() {
         let events: [Ask.Event] = [
             .tapped(p), .tapped(q),
-            .answered(.definite, connected: p), .answered(.transient, connected: p), .answered(.unknown, connected: p),
+            .answered(.definite, connected: p), .answered(.transient, connected: p), .answered(.deliveryUnknown, connected: p),
             .answered(.expired, connected: p), .answered(.notHeld, connected: p), .answered(nil, connected: p),
             .answered(.definite, connected: q), .answered(.notHeld, connected: nil),
             .confirmed, .cancelled,

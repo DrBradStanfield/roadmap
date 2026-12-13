@@ -1,8 +1,38 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: e4bf9a4dc0583581
+// contractHash: c0305d027f82ace7
 
 import Foundation
+
+enum BpAdvance: Equatable, Sendable {
+    case advance, `defer`, stay
+    case unknown(String)
+
+    init(_ text: String) {
+        switch text {
+        case "advance": self = .advance
+        case "defer": self = .`defer`
+        case "stay": self = .stay
+        default: self = .unknown(text)
+        }
+    }
+}
+
+enum EraseHeldAnswer: Equatable, Sendable {
+    case notHeld, transient, definite, deliveryUnknown, expired
+    case unknown(String)
+
+    init(_ text: String) {
+        switch text {
+        case "none": self = .notHeld
+        case "transient": self = .transient
+        case "definite": self = .definite
+        case "unknown": self = .deliveryUnknown
+        case "expired": self = .expired
+        default: self = .unknown(text)
+        }
+    }
+}
 
 struct LabSearchMatch: Codable, Equatable, Hashable, Sendable {
     let name: String

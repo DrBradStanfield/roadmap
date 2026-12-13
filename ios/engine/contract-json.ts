@@ -9,7 +9,7 @@ const answers: Partial<Record<string, z.ZodMiniType>> = readerAnswers;
 export const doors: [string, Door][] = Object.entries(DOORS).map(([name, door]) => {
   const result = answers[name];
   if (!result) return [name, door];
-  if ('result' in door || 'optionalDoor' in door) throw new Error(`${name}: expected an untyped required door`);
+  if ('result' in door) throw new Error(`${name}: answer already declared`);
   return [name, { ...door, result, unhashedResult: true }];
 });
 const names = (args: readonly Arg[]) => args.map(([name]) => name);
@@ -114,7 +114,7 @@ export interface WireType { type: 'string' | 'number' | 'int' | 'bool' | 'unknow
 /** `const`: a literal field's one value (a failure's `ok: false`), written and checked, never a case's parameter. */
 export type WireField = WireType & { name: string; optional?: true; const?: string | boolean };
 /** An `open` enum or union reads a value or case it does not list as unknown, so an engine may add one later. */
-export type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true }
+export type Named = { type: 'object'; fields: WireField[] } | { type: 'enum'; values: string[]; open?: true; word?: true }
   | { type: 'union'; discriminator: string; cases: Array<{ tag: string; fields: WireField[] }>; open?: true };
 
 const defOf = (schema: z.core.$ZodType) => (schema as unknown as { _zod: { def: Record<string, unknown> & { type: string } } })._zod.def;
@@ -148,7 +148,7 @@ export function wireType(schema: z.ZodMiniType, named: Map<string, Named>): Wire
     case 'enum': {
       const values = Object.values(def.entries as Record<string, string>);
       if (!meta?.id) return { type: 'string', enum: values };
-      named.set(meta.id, { type: 'enum', values, ...(meta.open && { open: true as const }) });
+      named.set(meta.id, { type: 'enum', values, ...(meta.open && { open: true as const }), ...(meta.wire === 'word' && { word: true as const }) });
       return { type: 'ref', ref: meta.id };
     }
     case 'unknown': return { type: 'unknown' };

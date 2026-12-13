@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: e4bf9a4dc0583581
+// contractHash: c0305d027f82ace7
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -48,6 +48,24 @@ data class ChatEditsPreview(
     val review: ChatEditReview? = null
 )
 
+sealed interface CloudCloseAnswer {
+    object None : CloudCloseAnswer
+    object Closed : CloudCloseAnswer
+    object Copied : CloudCloseAnswer
+    object Unreachable : CloudCloseAnswer
+    data class Unknown(val text: String) : CloudCloseAnswer
+
+    companion object {
+        fun read(text: String): CloudCloseAnswer = when (text) {
+            "none" -> None
+            "closed" -> Closed
+            "copied" -> Copied
+            "unreachable" -> Unreachable
+            else -> Unknown(text)
+        }
+    }
+}
+
 @Serializable
 data class CloudEraseAnswer(
     val success: Boolean,
@@ -60,6 +78,20 @@ data class CloudEraseAnswer(
     val view: CloudRecordView? = null
 )
 
+sealed interface CloudFlushAnswer {
+    object Saved : CloudFlushAnswer
+    object Failed : CloudFlushAnswer
+    data class Unknown(val text: String) : CloudFlushAnswer
+
+    companion object {
+        fun read(text: String): CloudFlushAnswer = when (text) {
+            "saved" -> Saved
+            "failed" -> Failed
+            else -> Unknown(text)
+        }
+    }
+}
+
 @Serializable
 data class CloudRecordView(
     val record: String,
@@ -67,6 +99,20 @@ data class CloudRecordView(
     val session: Long,
     val eraseEpoch: Long? = null
 )
+
+sealed interface CloudRefreshAnswer {
+    object Changed : CloudRefreshAnswer
+    object Same : CloudRefreshAnswer
+    data class Unknown(val text: String) : CloudRefreshAnswer
+
+    companion object {
+        fun read(text: String): CloudRefreshAnswer = when (text) {
+            "changed" -> Changed
+            "same" -> Same
+            else -> Unknown(text)
+        }
+    }
+}
 
 @Serializable
 data class HealthWrite(
@@ -144,6 +190,12 @@ data class LibraryGroup(
 @Serializable
 data class LibraryIndex(
     val groups: List<LibraryGroup>
+)
+
+@Serializable
+data class LibraryLink(
+    val id: String,
+    val title: String
 )
 
 @Serializable

@@ -13,14 +13,11 @@ enum SystolicAdvance: Equatable {
     case asking(systolic: String, diastolic: String)
     case pausing(systolic: String)
 
-    /// The engine's word (health-core `BpAdvance`).
-    enum Word: String { case advance, `defer`, stay }
-
     enum Event: Equatable {
         /// The systolic changed; `diastolic` is the diastolic's text at that moment.
         case typed(systolic: String, diastolic: String)
         /// The engine's word for that pair; nil from an engine without the door.
-        case judged(systolic: String, diastolic: String, word: Word?)
+        case judged(systolic: String, diastolic: String, word: BpAdvance?)
         /// The pause for `systolic` ran out; `focused`: the systolic has the focus now.
         case pauseEnded(systolic: String, focused: Bool)
     }
@@ -38,7 +35,7 @@ enum SystolicAdvance: Equatable {
             switch word {
             case .advance: return (.idle, true)
             case .`defer`: return (.pausing(systolic: systolic), false)
-            case .stay, nil: return (.idle, false)
+            case .stay, .unknown, nil: return (.idle, false)
             }
         case (.pausing(let s), .pauseEnded(let systolic, let focused)) where s == systolic:
             return (.idle, focused)

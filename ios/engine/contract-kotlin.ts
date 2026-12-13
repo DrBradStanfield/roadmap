@@ -90,6 +90,16 @@ function engineContractKotlin(group: Group): string {
     '    val VALUES: List<String> = listOf(', ...list(schema.values), '    )',
     '}');
   for (const [name, shape] of types) {
+    if (shape.type === 'enum' && shape.word) {
+      const member = (v: string) => v === 'unknown' ? 'DeliveryUnknown' : pascal(v);
+      lines.push('', `sealed interface ${name} {`,
+        ...shape.values.map(v => `    object ${member(v)} : ${name}`),
+        `    data class Unknown(val text: String) : ${name}`, '',
+        '    companion object {', `        fun read(text: String): ${name} = when (text) {`,
+        ...shape.values.map(v => `            ${quote(v)} -> ${member(v)}`),
+        '            else -> Unknown(text)', '        }', '    }', '}');
+      continue;
+    }
     lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open) : kotlinUnion(name, shape)));
   }
   return lines.join('\n') + '\n';

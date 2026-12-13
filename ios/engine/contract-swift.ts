@@ -114,6 +114,7 @@ function swiftTypes(schema: Schema, group: Group): string[] {
   // A type holding opaque JSON, at any depth, is not Hashable: OpaqueJSON is not.
   const hashable = (name: string) => !reached([name], schema.types).has(OPAQUE);
   return Object.entries(schema.types).filter(([name]) => file(name) === group).flatMap(([name, shape]) => {
+    if (shape.type === 'enum' && shape.word) return ['', ...swiftWord(name, shape.values)];
     if (shape.type === 'enum') return ['', ...swiftEnum(name, shape.values, shape.open)];
     if (shape.type === 'union') return ['', ...swiftUnion(name, shape, read.has(name), hashable(name))];
     if (group === 'screen' || group === 'answers') return ['', ...answerStruct(name, shape.fields)];
@@ -158,7 +159,7 @@ const native: Record<string, string> = {
 const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents']);
 function answerStruct(name: string, fields: WireField[]): string[] {
   const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments', 'USProduct'].includes(name);
-  const hashable = ['LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
+  const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
     'RecordMedicineRow', 'ScreeningHistoryEntry', 'ScreeningView', 'Vo2MaxBand', 'ShelfNumberedItem'].includes(name);
   const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem'].includes(name) ? 'Codable' : 'Decodable',
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
@@ -187,6 +188,16 @@ function answerStruct(name: string, fields: WireField[]): string[] {
 function swiftStruct(name: string, fields: WireField[], hashable: boolean): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
   return [`struct ${name}: Codable, Equatable, ${hashable ? 'Hashable, ' : ''}Sendable {`, ...fields.map((field) => `    let ${field.name}: ${fieldType(field)}`), '}'];
+}
+
+function swiftWord(name: string, values: string[]): string[] {
+  // "unknown" is itself a delivery report. Keep it distinct from a later engine's word.
+  const member = (v: string) => v === 'unknown' ? 'deliveryUnknown' : v === 'defer' ? '`defer`'
+    : name === 'EraseHeldAnswer' && v === 'none' ? 'notHeld' : v;
+  return [`enum ${name}: Equatable, Sendable {`, `    case ${values.map(member).join(', ')}`, '    case unknown(String)', '',
+    '    init(_ text: String) {', '        switch text {',
+    ...values.map(v => `        case ${quote(v)}: self = .${member(v)}`),
+    '        default: self = .unknown(text)', '        }', '    }', '}'];
 }
 
 /** A named string enum: each value a case, its Swift name the value in camel case. An open one
@@ -261,14 +272,14 @@ function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, deco
 export function engineDoorsSwift(): string {
   const schema = contractSchema();
   const lines = [HEADER(contractHash()), 'import Foundation', 'import JavaScriptCore', '', 'extension HealthEngine {'];
-  for (const [name, door] of Object.entries(schema.doors)) lines.push(...swiftDoor(name, door as DoorSchema));
+  for (const [name, door] of Object.entries(schema.doors)) lines.push(...swiftDoor(name, door as DoorSchema, schema.types));
   lines.push('}');
   return lines.join('\n') + '\n';
 }
 
 export type DoorSchema = { kind: Door['kind']; envelope?: true; optionalDoor?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType };
 
-function swiftDoor(name: string, door: DoorSchema): string[] {
+function swiftDoor(name: string, door: DoorSchema, types: Record<string, Named>): string[] {
   const method = `door${name[0].toUpperCase()}${name.slice(1)}`;
   // A contract argument is always sent; an optional trailing one only when given.
   const params = [...door.args.map((a) => `${a.name}: ${swiftType(a)}${a.nullable ? '?' : ''}`), ...(door.optionalArgs ?? []).map((a) => `${a.name}: ${swiftType(a)}? = nil`)];
@@ -292,7 +303,11 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
     throw new Error(`${name}: only sync doors and text promises support typed answers`);
   }
   const type = door.result && swiftType(door.result) + (door.result.nullable ? '?' : '');
-  const reader = type && (door.optionalDoor || door.kind === 'promise') ? [
+  const shape = door.result?.ref && types[door.result.ref];
+  const word = shape && shape.type === 'enum' && shape.word;
+  const reader = word ? [
+    '', `    static func read${method.slice(4)}(_ text: String) -> ${type} { ${type}(text) }`,
+  ] : type && (door.optionalDoor || door.kind === 'promise') ? [
     '', door.optionalDoor ? `    /// \`${name}\`'s answer read as ${type}: a field this build does not know is ignored, an optional one left out is nil.`
       : `    /// Read the stamped reply from \`${name}\`.`,
     `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
@@ -306,6 +321,9 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
     return [...text,
       '', `    /// \`${name}\`, its settled value read by \`read\` on the engine's queue.`,
       signature('<T: Sendable>', 'read: @escaping (JSValue) throws -> T', `T${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}, read: read)`, '    }', ...reader];
+  }
+  if (word && !door.optionalDoor) {
+    return ['', doc, signature('', '', type!, 'throws'), ...body, `        ${ret}Self.read${method.slice(4)}(try call(${quote(name)}, ${args}))`, '    }', ...reader];
   }
   if (type && !door.optionalDoor) {
     return ['', doc, signature('', '', type, 'throws'), ...body, `        ${ret}try JSONDecoder().decode(${type}.self, from: Data(call(${quote(name)}, ${args}).utf8))`, '    }'];

@@ -86,6 +86,13 @@ function typeProblems(text: string): string[] {
       if (!b) { problems.push(`${name}: no data class`); continue; }
       annotated(b.at, ['@Serializable'], name);
       compare(name, props(b.body), shape.fields);
+    } else if (shape.type === 'enum' && shape.word) {
+      const body = block(lines, `sealed interface ${name} {`, '}')?.body ?? [];
+      const cases = shape.values.map(v => v === 'unknown' ? 'DeliveryUnknown' : pascal(v));
+      const want = [...cases.map(c => `object ${c} : ${name}`), `data class Unknown(val text: String) : ${name}`,
+        '', 'companion object {', `fun read(text: String): ${name} = when (text) {`,
+        ...shape.values.map((v, i) => `"${v}" -> ${cases[i]}`), 'else -> Unknown(text)', '}', '}'];
+      if (props(body).join('\n') !== want.join('\n')) problems.push(`${name}: raw words`);
     } else if (shape.type === 'enum') {
       const head = shape.open ? `value class ${name}(val value: String) {` : `enum class ${name} {`;
       const b = block(lines, head, '}');
@@ -149,6 +156,13 @@ function mutate(text: string, after: string, from: string, to: string): string {
 }
 
 describe('US-25 AC54: the generated Kotlin matches the contract', () => {
+  it('the generated word readers cover the raw answers, including the literal unknown', () => {
+    const files = kotlinFiles();
+    const types = TYPES.map(path => files[path]).join('\n');
+    expect(typeProblems(types)).toEqual([]);
+    expect(doorProblems(files[DOORS])).toEqual([]);
+  });
+
   it('every Kotlin file is checked in byte for byte, with its header and the contract hash', () => {
     const files = kotlinFiles();
     expect(Object.keys(files).sort()).toEqual([...TYPES, DOORS].sort());
@@ -170,7 +184,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     expect(doorProblems(read(DOORS))).toEqual([]);
   });
 
-  it('every hashed and named type is declared, @Serializable, with exactly its fields in its own block', () => {
+  it('every named type has its declared fields or words and JSON types are serializable', () => {
     const hashed = Object.keys(json('ios/engine/bridge-contract.json').types);
     expect(hashed.length).toBeGreaterThan(5);
     for (const name of hashed) expect(Object.keys(schema.types), name).toContain(name);
@@ -203,6 +217,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       ['an int as Int', (t) => mutate(t, 'data class HeightFeetInches(', 'val feet: Long', 'val feet: Int'), 'HeightFeetInches'],
       ['a union\'s discriminator', (t) => t.replace('("kind")\nsealed interface EngineFailure', '("type")\nsealed interface EngineFailure'), 'EngineFailure'],
       ['@Serializable dropped', (t) => t.replace('@Serializable\ndata class HealthRecordCounts(', 'data class HealthRecordCounts('), 'HealthRecordCounts'],
+      ['a word lost', (t) => t.replace('"unknown" -> DeliveryUnknown', '"unknown" -> Unknown(text)'), 'EraseHeldAnswer'],
       ['an open enum made closed', (t) => t.replace('value class CloudReason(val value: String) {', 'enum class CloudReason {'), 'CloudReason'],
       ['a case\'s tag', (t) => t.replace('@SerialName("refused")', '@SerialName("refusal")'), 'EngineFailure.refused'],
       // US-25 AC59: an open union's serializer and its Unknown case.

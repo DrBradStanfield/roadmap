@@ -206,8 +206,11 @@ actor HealthEngine {
 
     /// Whether a typed systolic moves the focus on (US-02 AC12, the optional door
     /// `bpSysAdvance`); nil from an engine without the door, or a word it does not know: no move.
-    func bpSysAdvance(systolic: String, diastolic: String) throws -> SystolicAdvance.Word? {
-        try doorBpSysAdvance(systolic: systolic, diastolic: diastolic).flatMap(SystolicAdvance.Word.init(rawValue:))
+    func bpSysAdvance(systolic: String, diastolic: String) throws -> BpAdvance? {
+        guard let text = try doorBpSysAdvance(systolic: systolic, diastolic: diastolic) else { return nil }
+        let answer = Self.readBpSysAdvance(text)
+        if case .unknown = answer { return nil }
+        return answer
     }
 
     /// A listed document's original from the open cloud, by the document's id (US-73 AC12,

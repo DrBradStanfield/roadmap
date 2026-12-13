@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: e4bf9a4dc0583581
+// contractHash: c0305d027f82ace7
 
 import Foundation
 
@@ -24,6 +24,21 @@ struct ChatEditReview: Decodable, Equatable, Sendable {
 struct ChatEditsPreview: Decodable, Equatable, Sendable {
     var medications: ChatEditMedications?
     var review: ChatEditReview?
+}
+
+enum CloudCloseAnswer: Equatable, Sendable {
+    case none, closed, copied, unreachable
+    case unknown(String)
+
+    init(_ text: String) {
+        switch text {
+        case "none": self = .none
+        case "closed": self = .closed
+        case "copied": self = .copied
+        case "unreachable": self = .unreachable
+        default: self = .unknown(text)
+        }
+    }
 }
 
 struct CloudEraseAnswer: Decodable, Equatable, Sendable {
@@ -50,12 +65,38 @@ struct CloudEraseAnswer: Decodable, Equatable, Sendable {
     }
 }
 
+enum CloudFlushAnswer: Equatable, Sendable {
+    case saved, failed
+    case unknown(String)
+
+    init(_ text: String) {
+        switch text {
+        case "saved": self = .saved
+        case "failed": self = .failed
+        default: self = .unknown(text)
+        }
+    }
+}
+
 struct CloudRecordView: Decodable, Equatable, Sendable {
     let record: String
     let erase: String
     let session: Int
     var order: Int? = nil
     var eraseEpoch: Int?
+}
+
+enum CloudRefreshAnswer: Equatable, Sendable {
+    case changed, same
+    case unknown(String)
+
+    init(_ text: String) {
+        switch text {
+        case "changed": self = .changed
+        case "same": self = .same
+        default: self = .unknown(text)
+        }
+    }
 }
 
 struct HealthWrite: Codable, Equatable, Sendable {
@@ -108,6 +149,11 @@ struct LibraryGroup: Decodable, Equatable, Sendable {
 
 struct LibraryIndex: Decodable, Equatable, Sendable {
     let groups: [LibraryGroup]
+}
+
+struct LibraryLink: Decodable, Hashable, Sendable {
+    let id: String
+    let title: String
 }
 
 struct LibraryPage: Decodable, Equatable, Sendable {

@@ -34,7 +34,7 @@ extension HealthEngine {
     func runsSharedUpload() async -> Bool {
         guard case .answered(let state)?? = try? uploadStart(platform: "phone"),
               case .answered(let view)?? = try? uploadView(state: state, record: "", now: .now, cloudConnected: false, deviceId: "probe"),
-              view.contains(#""phase""#) else { return false }
+              UploadView.decoded(view)?.phase != nil else { return false }
         let probe = try? await uploadSave(state: state, recordJSON: "", erase: "", now: .now, deviceId: "probe", originals: [:], read: { _ in nil })
         return probe != nil
     }
