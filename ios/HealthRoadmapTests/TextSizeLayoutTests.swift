@@ -133,12 +133,36 @@ final class TextSizeLayoutTests: XCTestCase {
     /// on an SE at the largest size; the list scrolls instead.
     func testTheHealthRecordsPageNeverCutsItsWords_US72_AC20() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
-        let states: [HealthRecordsImport] = [.idle, .asking, .importing, .imported(3), .nothingFound, .failed(HealthRecordsText.failed)]
-        let se = screens[0]
-        let drawn = try drawnTexts(states.map { state in (NavigationStack { HealthRecordsList(state: state) {} }, largest, se.size) })
-        for (state, texts) in zip(states, drawn) {
+        let names = Array(repeating: "LDL cholesterol · 3 Dec 2026", count: 6)
+        let states: [HealthRecordsImport] = [.idle, .asking, .importing, .imported(8, names: names), .upToDate,
+                                              .nothingFound, .failed(HealthRecordsText.failed)]
+        let cases = [screens[0].size, CGSize(width: 320, height: 568)].flatMap { size in states.map { ($0, size) } }
+        let drawn = try drawnTexts(cases.map { state, size in
+            (NavigationStack { HealthRecordsList(state: state) {} }, largest, size)
+        })
+        for ((state, _), texts) in zip(cases, drawn) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(state): the page drew its words")
             XCTAssertEqual(texts.cut, 0, "\(state): no words end in …")
+        }
+    }
+
+    func testUploadAndHealthRecordsPicturesFit_US72_AC20() throws {
+        let states: [HealthRecordsImport?] = [nil, .idle, .importing, .imported(1, names: [])]
+        for state in states {
+            let picture = LabUploadExplainer(healthRecords: state)
+            let size = try measure(picture, at: largest, width: 320 - 64)
+            XCTAssertLessThanOrEqual(size.width, 256)
+            XCTAssertGreaterThan(size.height, 130)
+        }
+    }
+
+    func testHealthRecordsPictureHoldsAllTicksAfterImport_US72_AC20() {
+        for date in [Date(timeIntervalSinceReferenceDate: 0), Date(timeIntervalSinceReferenceDate: 3)] {
+            XCTAssertEqual(LabUploadExplainer.progress(at: date, reduceMotion: true, finished: false), 0.62)
+            for reduce in [false, true] {
+                let end = LabUploadExplainer.progress(at: date, reduceMotion: reduce, finished: true)
+                XCTAssertEqual(LabUploadExplainer.landed(at: end), 3)
+            }
         }
     }
 

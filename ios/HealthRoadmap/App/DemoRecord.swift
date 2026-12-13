@@ -126,7 +126,11 @@ final class DemoHealthRecords: HealthStoreClient {
     func requestAuthorization() async throws -> Bool { false }
     func requestLabResults() async throws -> Bool { false }
     func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch { HealthBatch(samples: [], anchor: nil) }
-    func labResults(after anchor: Data?) async throws -> HealthRecordBatch { HealthRecordBatch(records: records, anchor: Data("demo".utf8)) }
+    private(set) var recordReads = 0
+    func labResults(after anchor: Data?) async throws -> HealthRecordBatch {
+        recordReads += 1
+        return HealthRecordBatch(records: records, anchor: Data("demo".utf8))
+    }
     func canWrite(_ kind: HealthKind) -> Bool { false }
     func save(_ write: HealthWrite) async throws {}
     func observe(_ kinds: [HealthKind], onChange: @escaping @MainActor () async -> Void) {}

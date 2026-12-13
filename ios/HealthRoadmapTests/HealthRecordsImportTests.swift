@@ -33,20 +33,27 @@ final class HealthRecordsImportTests: XCTestCase {
 
     /// Every state against every event: the whole table.
     func testTheTransitionTable_US72_AC20() {
-        let states: [(String, S)] = [("idle", .idle), ("asking", .asking), ("importing", .importing), ("imported", .imported(3)),
-                                     ("nothingFound", .nothingFound), ("failed", .failed("Failed"))]
-        let events: [(String, S.Event)] = [("tapped", .tapped), ("answered", .answered), ("landed0", .ended(.landed(0))),
-                                           ("landed3", .ended(.landed(3))), ("failed", .ended(.failed("New")))]
-        // Anything not listed leaves the state as it was.
-        let moves: [String: S] = [
-            "idle x tapped": .asking, "nothingFound x tapped": .asking, "failed x tapped": .asking,
-            "asking x answered": .importing, "asking x failed": .failed("New"),
-            "importing x landed0": .nothingFound, "importing x landed3": .imported(3), "importing x failed": .failed("New"),
+        let imported = S.imported(1, names: ["Name · Day"])
+        let failure = S.failed("New")
+        let events: [S.Event] = [.tapped, .answered, .ended(.read(rows: 0, already: 0, names: [])),
+                                 .ended(.read(rows: 0, already: 2, names: [])),
+                                 .ended(.read(rows: 1, already: 2, names: ["Name · Day"])), .ended(.failed("New"))]
+        let old = S.failed("Old")
+        let table: [(S, Bool, [S])] = [
+            (.idle, true, [.asking, .idle, .idle, .idle, .idle, .idle]),
+            (.asking, false, [.asking, .importing, .nothingFound, .upToDate, imported, failure]),
+            (.importing, false, [.importing, .importing, .nothingFound, .upToDate, imported, failure]),
+            (imported, false, Array(repeating: imported, count: events.count)),
+            (.upToDate, true, [.asking, .upToDate, .upToDate, .upToDate, .upToDate, .upToDate]),
+            (.nothingFound, true, [.asking, .nothingFound, .nothingFound, .nothingFound, .nothingFound, .nothingFound]),
+            (old, true, [.asking, old, old, old, old, old]),
         ]
-        for (stateName, state) in states {
-            for (eventName, event) in events {
-                let key = "\(stateName) x \(eventName)"
-                XCTAssertEqual(S.transition(state, event), moves[key] ?? state, key)
+        for (state, canStart, expected) in table {
+            XCTAssertEqual(expected.count, events.count)
+            for (event, next) in zip(events, expected) {
+                let move = S.transition(state, event)
+                XCTAssertEqual(move.state, next, "\(state) x \(event)")
+                XCTAssertEqual(move.started, canStart && event == .tapped)
             }
         }
     }
@@ -56,10 +63,19 @@ final class HealthRecordsImportTests: XCTestCase {
     func testEachStateSaysItsWords_US72_AC20() {
         XCTAssertNil(S.idle.outcome)
         XCTAssertNil(S.asking.outcome)
-        XCTAssertEqual(S.importing.outcome?.headline, "Reading Health Records…")
-        XCTAssertEqual(S.imported(3).outcome?.headline, "Imported 3 lab results.")
-        XCTAssertEqual(S.imported(1).outcome?.headline, "Imported 1 lab result.")
-        XCTAssertNil(S.imported(3).outcome?.detail)
+        XCTAssertNil(S.importing.outcome)
+        XCTAssertEqual(HealthRecordsText.reading, "Reading Health Records…")
+        XCTAssertEqual(S.upToDate.outcome?.headline, "Your lab results from Health Records are already in your blood tests.")
+        XCTAssertNil(S.upToDate.outcome?.detail)
+        XCTAssertTrue(S.upToDate.button == ("Done", true))
+        XCTAssertTrue(S.upToDate.complete)
+        XCTAssertTrue(S.upToDate.lines.isEmpty)
+        XCTAssertTrue(S.imported(1, names: ["Name · Day"]).complete)
+        XCTAssertFalse(S.nothingFound.complete)
+        XCTAssertFalse(S.failed("Failed").complete)
+        XCTAssertEqual(S.imported(3, names: []).outcome?.headline, "Imported 3 lab results.")
+        XCTAssertEqual(S.imported(1, names: []).outcome?.headline, "Imported 1 lab result.")
+        XCTAssertNil(S.imported(3, names: []).outcome?.detail)
         XCTAssertEqual(S.nothingFound.outcome?.headline, "No lab results found in Health Records.")
         XCTAssertEqual(S.nothingFound.outcome?.detail,
                        "To add your provider: open the Health app, tap Browse, then Health Records, then Add Account. To let this app read them: Health app › Sharing › Apps › Dr Brad.")
@@ -67,7 +83,7 @@ final class HealthRecordsImportTests: XCTestCase {
 
         for state in [S.idle, .nothingFound, .failed("Failed")] { XCTAssertTrue(state.button == ("Import lab results", true), "\(state)") }
         for state in [S.asking, .importing] { XCTAssertTrue(state.button == ("Import lab results", false), "\(state)") }
-        XCTAssertTrue(S.imported(3).button == ("Done", true))
+        XCTAssertTrue(S.imported(3, names: []).button == ("Done", true))
     }
 
     /// The Sharing path names the app as the Health app lists it.
@@ -123,6 +139,74 @@ final class HealthRecordsImportTests: XCTestCase {
     private var memory: HealthSyncMemory { HealthSyncMemory(defaults: defaults) }
     private static var result: HealthRecord { DemoHealthRecords.labResults[1] }
 
+    private var firstRead: S.Ended {
+        .read(rows: 1, already: 0, names: ["HbA1c · " + DayText.short("2026-12-01")])
+    }
+
+    func testOverlappingImportsWithoutAConnection_US72_AC20() async throws {
+        try await overlappingImports(connected: false)
+    }
+
+    func testOverlappingImportsWithAConnection_US72_AC20() async throws {
+        try await overlappingImports(connected: true)
+    }
+
+    private func overlappingImports(connected: Bool) async throws {
+        memory.connected = connected
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.recordsStayDue = true
+        health.pendingRecords = [Self.result]
+        let (_, sync) = try parts(health)
+        sync.start()
+        var reopened: S.Summary?
+        health.onLabRead = { [weak sync] in
+            reopened = sync?.importPage
+            XCTAssertEqual(reopened?.state, .importing)
+        }
+        let page = sync.importPage
+        let first = try XCTUnwrap(page.tap(in: sync))
+        XCTAssertEqual(first.summary.state, .asking)
+        XCTAssertNil(first.summary.tap(in: sync), "second tap before the task gets a turn")
+        let second = sync.importHealthRecords()
+        XCTAssertTrue(first.task == second.task)
+        XCTAssertTrue(sync.importPage === first.summary)
+        let result = await second.task.value
+        let original = await first.task.value
+        XCTAssertEqual(result, firstRead)
+        XCTAssertEqual(original, result)
+        XCTAssertEqual(reopened?.state, S.transition(.importing, .ended(result)).state)
+        XCTAssertEqual(sync.importPage.state, .idle)
+        XCTAssertEqual(health.labRequests, 1)
+        XCTAssertEqual(health.recordReads, 1)
+    }
+
+    func testConnectedRequestFailureStopsBeforeReading_US72_AC20() async throws {
+        memory.connected = true
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.labRequestError = HealthStoreError.locked
+        let (_, sync) = try parts(health)
+        let result = await sync.importHealthRecords().task.value
+        XCTAssertEqual(result, .failed("Something went wrong inside the app."))
+        XCTAssertEqual(health.recordReads, 0)
+    }
+
+    func testWriteFailureDoesNotHideSavedLabs_US72_AC20() async throws {
+        memory.connected = true
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.pendingRecords = [Self.result]
+        health.saveHold = { throw CocoaError(.featureUnsupported) }
+        let (store, sync) = try parts(health)
+        await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 82, day: "2026-10-20")))
+        let result = await sync.importHealthRecords().task.value
+        XCTAssertEqual(result, firstRead)
+        guard case .failed = sync.status else { return XCTFail("Expected the write failure in Settings") }
+        let retry = await sync.importHealthRecords().task.value
+        XCTAssertEqual(retry, .failed(HealthRecordsText.failed))
+    }
+
     /// Never asked (or the onboarding page skipped): Health's lab results sheet alone, then lab results
     /// alone. No full request, no vitals read, no observer, no anchor, and Apple Health stays not connected.
     func testNeverAskedAsksForLabResultsAloneAndStaysNotConnected_US72_AC20() async throws {
@@ -130,10 +214,10 @@ final class HealthRecordsImportTests: XCTestCase {
         health.supportsHealthRecords = true
         health.pendingRecords = [Self.result]
         let (_, sync) = try parts(health)
-        var answered = 0
-        let ended = await sync.importHealthRecords { answered += 1 }
-        XCTAssertEqual(ended, .landed(1))
-        XCTAssertEqual(answered, 1)
+        let run = sync.importHealthRecords()
+        let ended = await run.task.value
+        XCTAssertEqual(ended, firstRead)
+        XCTAssertTrue(run.summary.state.complete)
         XCTAssertEqual(health.labRequests, 1, "Health's lab results sheet")
         XCTAssertEqual(health.requests, 0, "never the full request")
         XCTAssertEqual(health.reads, health.recordReads, "no vitals read")
@@ -143,10 +227,10 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertNil(memory.labResultsAnchor, "no anchor kept")
         XCTAssertNotNil(memory.labResultsAsked)
 
-        // Again: read from the start, the result already in the record, so none again, and still not connected.
+        // Again: read from the start, the result already in the record, so up to date, and still not connected.
         health.pendingRecords = [Self.result]
-        let again = await sync.importHealthRecords {}
-        XCTAssertEqual(again, .landed(0))
+        let again = await sync.importHealthRecords().task.value
+        XCTAssertEqual(S.transition(.importing, .ended(again)).state, .upToDate)
         XCTAssertEqual(health.recordAnchors.last, .some(nil), "read from the start")
         XCTAssertFalse(sync.everConnected)
     }
@@ -158,15 +242,20 @@ final class HealthRecordsImportTests: XCTestCase {
         let (_, sync) = try parts(health)
         await sync.connect()
         health.pendingRecords = [Self.result]
-        let ended = await sync.importHealthRecords {}
-        XCTAssertEqual(ended, .landed(1))
+        let ended = await sync.importHealthRecords().task.value
+        XCTAssertEqual(ended, firstRead)
         XCTAssertEqual(health.requests, 1, "no second full request")
         XCTAssertEqual(health.labRequests, 0, "HealthKit said no sheet was needed")
         XCTAssertTrue(sync.everConnected)
 
-        let none = await sync.importHealthRecords {}
-        XCTAssertEqual(none, .landed(0))
-        XCTAssertEqual(S.transition(.importing, .ended(none)), .nothingFound)
+        health.pendingRecords = [Self.result]
+        let again = await sync.importHealthRecords().task.value
+        XCTAssertEqual(S.transition(.importing, .ended(again)).state, .upToDate)
+        XCTAssertEqual(health.recordAnchors.last, .some(nil), "a tap reads past the saved anchor")
+        let anchor = memory.labResultsAnchor
+        XCTAssertNotNil(anchor)
+        await sync.refresh()
+        XCTAssertEqual(health.recordAnchors.last, .some(anchor), "automatic reads still use the anchor")
     }
 
     /// Connected before Health Records was asked for: Health's lab results sheet first, then the refresh.
@@ -177,8 +266,8 @@ final class HealthRecordsImportTests: XCTestCase {
         health.supportsHealthRecords = true
         health.recordsNotYetAsked = true
         health.pendingRecords = [Self.result]
-        let ended = await sync.importHealthRecords {}
-        XCTAssertEqual(ended, .landed(1))
+        let ended = await sync.importHealthRecords().task.value
+        XCTAssertEqual(ended, firstRead)
         XCTAssertEqual(health.labRequests, 1)
         XCTAssertEqual(health.requests, 1)
     }
@@ -192,10 +281,12 @@ final class HealthRecordsImportTests: XCTestCase {
         let (_, sync) = try parts(health)
         await sync.connect()
         XCTAssertEqual(sync.status, .notAllowed)
-        let ended = await sync.importHealthRecords {}
-        XCTAssertEqual(ended, .landed(0))
+        let before = health.recordReads
+        let ended = await sync.importHealthRecords().task.value
+        XCTAssertEqual(health.recordReads, before + 1)
+        XCTAssertEqual(ended, .read(rows: 0, already: 0, names: []))
         XCTAssertEqual(health.requests, 1)
-        XCTAssertEqual(S.transition(.importing, .ended(ended)), .nothingFound)
+        XCTAssertEqual(S.transition(.importing, .ended(ended)).state, .nothingFound)
     }
 
     func testAFailedLabResultsRequestSaysTheGenericWords_US72_AC20() async throws {
@@ -203,11 +294,11 @@ final class HealthRecordsImportTests: XCTestCase {
         health.supportsHealthRecords = true
         health.labRequestError = CocoaError(.featureUnsupported)
         let (_, sync) = try parts(health)
-        var answered = 0
-        let ended = await sync.importHealthRecords { answered += 1 }
+        let run = sync.importHealthRecords()
+        let ended = await run.task.value
         XCTAssertEqual(ended, .failed("Something went wrong inside the app."))
-        XCTAssertEqual(answered, 0, "the import never ran")
-        XCTAssertEqual(S.transition(.asking, .ended(ended)), .failed("Something went wrong inside the app."))
+        XCTAssertEqual(health.recordReads, 0, "the import never ran")
+        XCTAssertEqual(S.transition(.asking, .ended(ended)).state, .failed("Something went wrong inside the app."))
     }
 
     func testALockedPhoneSaysSo_US72_AC20() async throws {
@@ -215,13 +306,13 @@ final class HealthRecordsImportTests: XCTestCase {
         health.supportsHealthRecords = true
         health.locked = true
         let (_, notConnected) = try parts(health)
-        let alone = await notConnected.importHealthRecords {}
+        let alone = await notConnected.importHealthRecords().task.value
         XCTAssertEqual(alone, .failed(HealthStoreError.locked.localizedDescription))
 
         health.locked = false
         await notConnected.connect()
         health.locked = true
-        let connected = await notConnected.importHealthRecords {}
+        let connected = await notConnected.importHealthRecords().task.value
         XCTAssertEqual(connected, .failed(HealthStoreError.locked.localizedDescription))
     }
 
@@ -237,18 +328,22 @@ final class HealthRecordsImportTests: XCTestCase {
     }
 
     /// The UI test's "Imported 3 lab results.": the demo's three results all land through the engine,
-    /// then none again; the empty demo lands none.
+    /// then up to date; the empty demo lands none.
     func testTheDemosThreeResultsLand_US72_AC20() async throws {
         let (_, sync) = try parts(DemoRecord.health(arguments: ["--demo-health-records"]))
-        let run4 = await sync.importHealthRecords {}
-        XCTAssertEqual(run4, .landed(3))
-        let run5 = await sync.importHealthRecords {}
-        XCTAssertEqual(run5, .landed(0))
+        let first = await sync.importHealthRecords().task.value
+        let names = ["LDL cholesterol", "HbA1c", "Creatinine"].map { $0 + " · " + DayText.short("2026-12-01") }
+        XCTAssertEqual(first, .read(rows: 3, already: 0, names: names))
+        let again = await sync.importHealthRecords().task.value
+        XCTAssertEqual(again, .read(rows: 0, already: 3, names: []))
     }
 
     func testTheEmptyDemoLandsNone_US72_AC20() async throws {
-        let (_, sync) = try parts(DemoRecord.health(arguments: ["--demo-health-records-empty"]))
-        let run6 = await sync.importHealthRecords {}
-        XCTAssertEqual(run6, .landed(0))
+        let health = try XCTUnwrap(DemoRecord.health(arguments: ["--demo-health-records-empty"]) as? DemoHealthRecords)
+        let (_, sync) = try parts(health)
+        let before = health.recordReads
+        let empty = await sync.importHealthRecords().task.value
+        XCTAssertEqual(health.recordReads, before + 1)
+        XCTAssertEqual(empty, .read(rows: 0, already: 0, names: []))
     }
 }

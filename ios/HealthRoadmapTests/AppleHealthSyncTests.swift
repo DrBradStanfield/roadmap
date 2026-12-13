@@ -445,6 +445,7 @@ final class FakeHealthStore: HealthStoreClient {
     var recordsStayDue = false
     /// The lab results request fails before any sheet shows.
     var labRequestError: Error?
+    var onLabRead: (@MainActor () -> Void)?
     var pendingRecords: [HealthRecord] = []
     private(set) var recordReads = 0
     /// The anchor each lab results read started from.
@@ -478,6 +479,7 @@ final class FakeHealthStore: HealthStoreClient {
     func labResults(after anchor: Data?) async throws -> HealthRecordBatch {
         if locked { throw HealthStoreError.locked }
         await Task.yield()
+        onLabRead?()
         recordReads += 1
         recordAnchors.append(anchor)
         defer { pendingRecords = [] }

@@ -1044,11 +1044,10 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   last shown (by connect, by coming forward or by Settings' row); once set, coming forward
   never asks. Someone upgrading from an earlier build has no date yet, so they may see the
   sheet once more on their first open after the update. "Ask Before Sharing" people get no
-  automatic ask for later results. Settings' "Share new lab results" row (US-72 AC14, shown
-  when connected and `supportsHealthRecords`) can still show Apple's sheet when HealthKit
-  says one is needed, then refreshes. A deliberate connect can still show it too, but once
-  connected the live cards' Turn On shows only while the live types are due. No screen of
-  ours comes before the sheet (guideline 5.1.1).
+  automatic ask for later results. They can tap "Import lab results" (AC14, AC20).
+  A deliberate connect can still show the sheet too, but once connected the live cards'
+  Turn On shows only while the live types are due. The import page and onboarding name
+  lab results. No other explainer comes before Apple's sheet.
 - **Rules version:** the engine's, health-core `HEALTH_RECORDS_RULES_VERSION` through the optional door `labResultsRulesJson` (lead M1, US-72 AC19; until 2026-12-13 a hand-kept Swift constant, `HealthSyncMemory.labResultsRulesVersion`, deleted; an engine without the door moves nothing) (4 since 2026-11-13: a result
   HealthKit took out of a panel, id `DiagnosticReport/<report>#<result>`, US-72 AC17; 3 since
   2026-11-10: results contained in a DiagnosticReport, US-72 AC15; 2 since 2026-11-02: results
@@ -1081,7 +1080,7 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   results could not be read." until seen (Brad, 27 Nov 2026): one stored Bool,
   `HealthSyncMemory.labResultsUndated`, set by any batch whose counts report `undated`, cached for
   the view as `undatedFooter` (as `owedFooter` is), cleared when the drawn line leaves the screen
-  and in `disconnect` beside the lab results anchor. A clean batch keeps it. A batch that changes
+  and in `disconnect` before the connection guard, even after a tap-only import. A clean batch keeps it. A batch that changes
   nothing still returns its counts (`PhoneApply.unchanged`, `RecordStore.shown`). No rules-version
   bump and no schema change.
 - **The import is the source of truth (Brad 2026-11-02, US-72 AC3, AC6, AC8, AC9):** the
@@ -1150,18 +1149,30 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   US-72 AC5, AC8, AC9 and AC10 claim their own rules only on a phone that already holds the record.
 - **Named in the app (US-72 AC20, 2026-12-14).** Where `supportsHealthRecords` is true,
   Add medical records offers "Apple Health" as its first source, in the shared `SourceRow`,
-  and pushes `HealthRecordsPage` inside the same sheet; Settings' "Health Records" row opens
-  the sheet at that page (`LabUploadSheet(appleHealth: true)`), and onboarding names lab
-  results; each shows on `supportsHealthRecords` alone, never on a connected or asked state.
-  `AppleHealthSync.importHealthRecords`: connected, `askForLabResults` then `refresh`; not
-  connected, `importLabResultsAlone`, the lab results request alone and then the existing lab
-  results step read from the start with no anchor kept, so Apple Health stays not connected
-  and an erase leaves no anchor behind (dedup, AC5, makes a re-read safe). Its count is the rise
-  in `labResultsLanded`, a launch tally of `added + corrected` that every Health Records
-  batch adds to; a background pass that lands meanwhile counts too, which matches what Blood
-  tests shows. The page's state is `HealthRecordsImport`, one union with a pure transition.
-  The upload sheet's picture is unchanged: a third card beside the papers would crowd it on
-  a 320-point phone, and its scan does not describe a Health Records read. DEBUG demo:
+  and pushes `HealthRecordsPage` inside the sheet. Settings pushes the same page inside
+  its own stack from "Health Records" (status "Lab results"), replacing the old sharing
+  row and footer. Done closes Add medical records or pops back to Settings. Onboarding
+  names lab results too. None of these entry points depends on connection or permission.
+  The page reuses `LabUploadExplainer` with a heart card in place of the papers.
+  `HealthRecordsImport.transition` starts work only on an accepted tap and accepts an end
+  while asking or importing. `AppleHealthSync.importHealthRecords` claims one task on
+  the main actor before suspension. Both paths share that task and its observable summary
+  with overlapping callers. Back and dismissal leave it running without a prompt. A page
+  opened mid-run observes that same state through completion. A later visit starts idle.
+  A request error fails the tap. Foreground still ignores it and refreshes.
+  A connected tap refreshes from the start for labs so already saved results are visible
+  to the engine. Automatic refreshes use the saved anchor. Without a connection,
+  `importLabResultsAlone` reads labs once, keeps no anchor and starts no observer.
+  The record watcher skips the tap's own lab save only when it alone moved the revision.
+  Inside each ordered save, including a joined pass, compare active Health Records IDs
+  before and after. Keep new IDs and drop retired ones across batches. The engine counts
+  operations for AC13. The page counts surviving IDs, matching up to six to MyData labels
+  and draw days, followed by the remaining count. Saved rows take priority over a later
+  write failure on this page. Settings keeps the pass failure. With no rows, a failed
+  pass shows failure. For a successful read with no new active rows, a positive
+  `alreadyInRecord` means up to date. Zero means nothing found and only then do we
+  show the provider steps. VoiceOver announces the outcome, including a failure.
+  DEBUG demo:
   `DemoHealthRecords` (`--demo-health-records`, `--demo-health-records-empty`).
 - **Gotcha:** an onboarding UI test that waits for the vitals sheet
   (`UIA.Health.AuthSheet.AllCategoryButton`) meets the Health Records sheet first on a

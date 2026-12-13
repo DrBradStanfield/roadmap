@@ -33,11 +33,19 @@ extension RecordStore {
     /// (cloud or phone: lead H28), in its turn: nothing was saved and there is nothing to say;
     /// the import's next pass meets the erase or reads the record now shown. `Mark.holds` alone
     /// stays lenient across a connect or disconnect, for the chat (US-67).
-    func applyNow(_ edit: RecordEdit, on mark: Mark) async -> ApplyResult? {
+    func applyNow(_ edit: RecordEdit, on mark: Mark, summary: HealthRecordsImport.Summary? = nil) async -> ApplyResult? {
         await chain { () -> ApplyResult? in
             let now = self.mark
             guard mark.holds(at: now), (mark.erase == nil) == (now.erase == nil) else { return nil }
-            return await self.applyInTurn(edit, as: self.screen)
+            // Compare inside this turn so another save cannot supply names for this batch.
+            let revision = self.revision
+            let before = self.readable?.json
+            let result = await self.applyInTurn(edit, as: self.screen)
+            if case .saved(let counts?) = result {
+                if self.revision == revision + 1 { summary?.savedRevision = self.revision }
+                summary?.include(counts, before: before, after: self.readable)
+            }
+            return result
         }.value
     }
 

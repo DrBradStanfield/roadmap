@@ -14,17 +14,6 @@ struct LabUploadSheet: View {
     @Environment(\.analytics) private var analytics
     /// Apple Health, the first source where Health Records works (US-72 AC20).
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
-    /// The pages pushed over the sources: Apple Health's, or none.
-    @State private var path: [Page]
-
-    /// `appleHealth`: opened at Apple Health's page (Settings' Health Records row).
-    init(engine: HealthEngine, store: RecordStore, appleHealth: Bool = false) {
-        self.engine = engine
-        self.store = store
-        _path = State(initialValue: appleHealth ? [.appleHealth] : [])
-    }
-
-    enum Page: Hashable { case appleHealth }
     /// The sheet's one named state, moved only by `send(_:)` (LabUploadFlow).
     @State private var step = LabUploadFlow.Step.choose
     /// The source picker on screen, if any: Files, Photos or Scan, never two (`Pick.transition`).
@@ -41,11 +30,8 @@ struct LabUploadSheet: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack {
             content
-                .navigationDestination(for: Page.self) { _ in
-                    if let health { HealthRecordsPage(health: health) { dismiss() } }
-                }
                 .navigationTitle("Add medical records")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -173,9 +159,11 @@ struct LabUploadSheet: View {
             Section { LabUploadExplainer() }
             // US-72 AC20: Apple Health first, in its own card, where Health Records works; the header goes with the first card.
             let appleHealth = health?.offersHealthRecords == true
-            if appleHealth {
+            if let health, appleHealth {
                 Section {
-                    Button { path.append(.appleHealth) } label: {
+                    NavigationLink {
+                        HealthRecordsPage(health: health) { dismiss() }
+                    } label: {
                         SourceRow(title: HealthRecordsText.source, symbol: "heart.text.square", detail: HealthRecordsText.sourceDetail)
                     }
                     .accessibilityIdentifier("labSource.appleHealth")

@@ -6,8 +6,7 @@ import SwiftUI
 /// not a presentation: it is `picking`, beside any sheet.
 extension MyDataView {
     /// A sheet that carries no data. A new one is one case here and its `.sheet` in the view.
-    /// `healthRecords`: Add medical records opened at Apple Health's page, from Settings (US-72 AC20).
-    enum Plain: Hashable { case sync, settings, labs, addSupplement, healthRecords }
+    enum Plain: Hashable { case sync, settings, labs, addSupplement }
 
     /// What a close names: a binding set to nil closes only what it drew.
     enum Shown: Hashable {

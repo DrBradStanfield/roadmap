@@ -7,8 +7,6 @@ struct AppleHealthSection: View {
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
     /// US-56: the live cards' disclosure lives here now (My health, round 4), said once.
     @Environment(LiveHealth.self) private var live: LiveHealth?
-    /// Settings' Health Records row: Add medical records at Apple Health's page (US-72 AC20).
-    let openHealthRecords: () -> Void
 
     var body: some View {
         if let health, health.status != .unavailable {
@@ -16,14 +14,6 @@ struct AppleHealthSection: View {
                 if health.connected {
                     Label(Self.text(health.status), systemImage: "heart.text.square")
                         .foregroundStyle(.secondary)
-                    // US-72 AC14: Apple's sheet only, when HealthKit has results to ask about.
-                    if health.offersLabResults {
-                        Button {
-                            Task { await health.shareNewLabResults() }
-                        } label: {
-                            Label("Share new lab results", systemImage: "list.clipboard")
-                        }
-                    }
                 } else {
                     Button {
                         Task { await health.connect() }
@@ -32,7 +22,9 @@ struct AppleHealthSection: View {
                     }
                 }
                 if health.offersHealthRecords {
-                    Button(action: openHealthRecords) {
+                    NavigationLink {
+                        HealthRecordsPage(health: health, done: nil)
+                    } label: {
                         LabeledContent {
                             Text(HealthRecordsText.settingsStatus)
                         } label: {
@@ -45,7 +37,6 @@ struct AppleHealthSection: View {
                 SectionTitle.appleHealth()
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if health.offersLabResults { Text("Opens Apple Health when your provider has sent new results.") }
                     if case .failed(let why) = health.status { Text(why).foregroundStyle(.red) }
                     if health.status == .notAllowed { Text(LiveFooter.access) }
                     if health.owedFooter { Text(EraseText.healthOwed) }

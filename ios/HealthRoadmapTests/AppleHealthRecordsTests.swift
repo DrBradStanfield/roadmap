@@ -232,11 +232,11 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertNotNil(memory.labResultsAsked)
     }
 
-    // MARK: AC14: Settings' "Share new lab results" row
+    // MARK: AC14: Import lab results from Settings
 
-    /// "Ask Before Sharing" with new results: after the one automatic ask, a tap on the row
+    /// "Ask Before Sharing" with new results: after the one automatic ask, a tap on Import lab results
     /// shows Health's sheet again, counts the ask and imports what was shared.
-    func testTheRowAsksAgainAndImports_US72_AC14() async throws {
+    func testImportAsksAgainAndImports_US72_AC14() async throws {
         memory.connected = true
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -244,21 +244,20 @@ final class AppleHealthRecordsTests: XCTestCase {
         await sync.foreground()
         XCTAssertEqual(health.labRequests, 1)
         await sync.refresh()
-        XCTAssertTrue(sync.offersLabResults)
 
         health.recordsNotYetAsked = true
         await sync.foreground()
         XCTAssertEqual(health.labRequests, 1, "coming forward has had its one ask")
         XCTAssertTrue(try rows(store).isEmpty)
         health.pendingRecords = [Self.hba1c()]
-        await sync.shareNewLabResults()
+        _ = await sync.importHealthRecords().task.value
         XCTAssertEqual(health.labRequests, 2)
         XCTAssertEqual(sdk.events, ["Health Records asked", "Health Records asked", "Health Records imported"])
         XCTAssertEqual(try rows(store).count, 1)
     }
 
-    /// Nothing for HealthKit to ask about: the tap shows nothing, counts nothing, reads nothing.
-    func testTheRowDoesNothingWhenNoRequestIsNeeded_US72_AC14() async throws {
+    /// Nothing for HealthKit to ask about: the tap still reads, without counting an ask.
+    func testThePageReadsWhenNoRequestIsNeeded_US72_AC14() async throws {
         memory.connected = true
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -266,27 +265,11 @@ final class AppleHealthRecordsTests: XCTestCase {
         let (_, sync, sdk) = try parts(health)
         await sync.refresh()
         let reads = health.recordReads
-        await sync.shareNewLabResults()
+        _ = await sync.importHealthRecords().task.value
         XCTAssertEqual(health.labRequests, 0)
-        XCTAssertEqual(health.recordReads, reads)
+        XCTAssertEqual(health.recordReads, reads + 1)
         XCTAssertFalse(sdk.events.contains("Health Records asked"))
         XCTAssertNil(memory.labResultsAsked)
-    }
-
-    /// Offered only when connected where Health Records works.
-    func testTheRowIsOfferedOnlyWhenConnectedWhereRecordsWork_US72_AC14() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
-        let (_, notConnected, _) = try parts(health)
-        XCTAssertFalse(notConnected.offersLabResults)
-
-        memory.connected = true
-        let unsupported = FakeHealthStore()
-        let (_, elsewhere, _) = try parts(unsupported)
-        await elsewhere.refresh()
-        XCTAssertFalse(elsewhere.offersLabResults)
-        await elsewhere.shareNewLabResults()
-        XCTAssertEqual(unsupported.labRequests, 0)
     }
 
     /// A background wake (an observer delivery) imports, and never asks: no sheet can show.
@@ -587,6 +570,67 @@ final class AppleHealthRecordsTests: XCTestCase {
         _ = await sync.erased(wasConnected: true)
         XCTAssertFalse(sync.undatedFooter)
         XCTAssertFalse(memory.labResultsUndated)
+    }
+
+    func testEraseClearsTheNoticeAfterImportWithoutConnecting_US72_AC18() async throws {
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.pendingRecords = [Self.hba1c(drawn: "2026-02-30")]
+        let (_, sync, _) = try parts(health)
+        let result = await sync.importHealthRecords().task.value
+        XCTAssertEqual(HealthRecordsImport.transition(.importing, .ended(result)).state, .nothingFound)
+        XCTAssertTrue(sync.undatedFooter && memory.labResultsUndated)
+        XCTAssertFalse(sync.everConnected)
+        _ = await sync.erased(wasConnected: false)
+        XCTAssertFalse(sync.undatedFooter)
+        XCTAssertFalse(memory.labResultsUndated)
+    }
+
+    func testOneBatchListsOnlyTheSurvivingVersion_US72_AC20() async throws {
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.pendingRecords = [Self.hba1c(), Self.hba1c(version: "2", status: "amended", value: 5.9)]
+        let (_, sync, _) = try parts(health)
+        let run = sync.importHealthRecords()
+        _ = await run.task.value
+        XCTAssertEqual(run.summary.state.outcome?.headline, "Imported 1 lab result.")
+        XCTAssertEqual(run.summary.state.lines, ["HbA1c · " + DayText.short("2026-10-01")])
+    }
+
+    func testOneBatchWithAWithdrawalLeavesNothingToList_US72_AC20() async throws {
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.pendingRecords = [Self.hba1c(), Self.hba1c(version: "2", status: "entered-in-error")]
+        let (_, sync, _) = try parts(health)
+        let run = sync.importHealthRecords()
+        let result = await run.task.value
+        XCTAssertEqual(result, .read(rows: 0, already: 0, names: []))
+        XCTAssertEqual(run.summary.state, .nothingFound)
+    }
+
+    func testImportListsCorrectionsButSkipsVersionMarkers_US72_AC20() async throws {
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.pendingRecords = [Self.hba1c(), Self.hba1c(id: "other", drawn: "2026-10-02")]
+        let (_, sync, _) = try parts(health)
+        _ = await sync.importHealthRecords().task.value
+        health.pendingRecords = [Self.hba1c(version: "2"),
+                                 Self.hba1c(id: "other", version: "2", status: "amended", value: 5.9, drawn: "2026-10-02")]
+        let result = await sync.importHealthRecords().task.value
+        XCTAssertEqual(result, .read(rows: 1, already: 1, names: ["HbA1c · " + DayText.short("2026-10-02")]))
+    }
+
+    func testImportListsSixDrawsOfOneTestAndCountsTheRest_US72_AC20() async throws {
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        let days = (1...8).map { "2026-10-0\($0)" }
+        health.pendingRecords = days.map { Self.hba1c(id: $0, drawn: $0) }
+        let (_, sync, _) = try parts(health)
+        let result = await sync.importHealthRecords().task.value
+        let state = HealthRecordsImport.transition(.importing, .ended(result)).state
+        let names = days.prefix(6).map { "HbA1c · " + DayText.short($0) }
+        XCTAssertEqual(state, .imported(8, names: names))
+        XCTAssertEqual(state.lines, names + ["and 2 more"])
     }
 
     /// Lab results alone count as access: the section never says Health isn't connected.

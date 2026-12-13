@@ -42,8 +42,11 @@ const lineWith = (source: string, marker: string) => {
   if (!line) throw new Error(`no line with ${marker}`);
   return line;
 };
-const liveCards = swift('AppleHealthMetrics/LiveCards.swift');
+const healthRecords = swift('Health/HealthRecordsImport.swift');
+const appName = /static let appName = "([^"]+)"/.exec(healthRecords)?.[1] ?? '';
+const liveCards = swift('AppleHealthMetrics/LiveCards.swift').replaceAll('\\(HealthRecordsText.appName)', appName);
 const named = {
+  'the Health Records sharing path': lineWith(healthRecords, 'static let howToAdd').replace('\\(appName)', appName),
   'the Health settings path (LiveCards healthPath)': lineWith(liveCards, 'Data Access & Devices ›'),
   'the Health access line (LiveCards access)': lineWith(liveCards, 'static var access'),
   'the delete-it-yourself steps (EraseText)': lineWith(swift('MyData/EraseText.swift'), 'healthDeleteSteps ='),

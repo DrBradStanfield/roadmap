@@ -142,9 +142,6 @@ struct MyDataView: View {
         editing(settingsList(store.myData))
             .navigationTitle("Settings")
             .doneToolbar(dismiss)
-            .sheet(isPresented: showing(.sheet(.healthRecords)), onDismiss: { gone(asksOffer: true) }) {
-                LabUploadSheet(engine: engine, store: store, appleHealth: true)
-            }
     }
 
     /// The record's list, or why it cannot be shown with Settings and Sync still in reach (lead H114).
