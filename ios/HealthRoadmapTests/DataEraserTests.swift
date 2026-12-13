@@ -1,4 +1,5 @@
 import UniformTypeIdentifiers
+import UserNotifications
 import XCTest
 @testable import HealthRoadmap
 
@@ -738,6 +739,90 @@ final class DataEraserTests: XCTestCase {
         let app = try app(connected: false)
         guard case .erased = await app.eraser.eraseAll() else { return XCTFail("the erase was refused") }
         XCTAssertEqual(health.ownDeletes, 0)
+    }
+
+    // MARK: Reminders, before the Apple Health step (S68)
+
+    /// US-25 AC73 (lead S68; US-11 AC4): once an erase lands, the pending reminder notifications and
+    /// the opt-in are gone before the Apple Health step starts, not after it. Held on that step here.
+    func testThePhoneEraseClearsTheRemindersBeforeTheAppleHealthStep_S68() async throws {
+        let app = try app(connected: false)
+        await XCTAssertSaved(await app.store.apply(.add(metric: "weight", value: 80, day: "2026-10-01")))
+        try await remindersClearBeforeTheHealthStep(app)
+    }
+
+    func testTheCloudEraseClearsTheRemindersBeforeTheAppleHealthStep_S68() async throws {
+        dropbox.put(try record(days: ["2026-10-01"]))
+        let app = try app(connected: true)
+        await app.sync.start()
+        try await remindersClearBeforeTheHealthStep(app)
+    }
+
+    /// A refused erase changed nothing, so its reminders stay.
+    func testARefusedEraseKeepsTheReminders_S68() async throws {
+        dropbox.put(try record(days: ["2026-10-01"]))
+        let app = try app(connected: true)
+        await app.sync.start()
+        await remindersOn(app)
+        dropbox.online = false
+
+        guard case .refused = await app.eraser.eraseAll() else { return XCTFail("nothing may be deleted") }
+
+        XCTAssertEqual(pendingReminders, [seededReminder], "the reminders are as they were")
+        XCTAssertTrue(exists(optInFile), "the opt-in is kept")
+        XCTAssertTrue(app.reminders.optedIn)
+    }
+
+    /// An erase made here but not yet sent has landed on the phone: its reminders go too.
+    func testAnEraseNotYetSentClearsTheReminders_S68() async throws {
+        dropbox.put(try record(days: ["2026-10-01"]))
+        let app = try app(connected: true)
+        await app.sync.start()
+        await remindersOn(app)
+        let fake = dropbox!
+        StubHTTP.handler = { $0.url.path.hasSuffix("/files/upload") ? .init(offline: true) : fake.answer($0) }
+
+        guard case .notSent = await app.eraser.eraseAll() else { return XCTFail("the erase is made here but not sent") }
+
+        XCTAssertEqual(pendingReminders, [])
+        XCTAssertFalse(exists(optInFile))
+        XCTAssertFalse(app.reminders.optedIn)
+    }
+
+    private var optInFile: URL { folder.appending(path: "reminders-opt-in") }
+    private let seededReminder = ReminderScheduler.prefix + "2026-12-20"
+    private var pendingReminders: [String] { center.pending.map(\.identifier).filter { $0.hasPrefix(ReminderScheduler.prefix) } }
+
+    /// Reminders on, with one of ours pending, as a due check-up leaves it.
+    private func remindersOn(_ app: App, file: StaticString = #filePath, line: UInt = #line) async {
+        let optedIn = await app.reminders.optIn()
+        XCTAssertTrue(optedIn, file: file, line: line)
+        center.pending.append(UNNotificationRequest(identifier: seededReminder, content: UNMutableNotificationContent(), trigger: nil))
+        XCTAssertEqual(pendingReminders, [seededReminder], file: file, line: line)
+        XCTAssertTrue(exists(optInFile), "the opt-in is saved", file: file, line: line)
+    }
+
+    /// Apple Health connected and reminders on; the erase is held where Apple Health deletes.
+    private func remindersClearBeforeTheHealthStep(_ app: App, file: StaticString = #filePath, line: UInt = #line) async throws {
+        await app.health.connect()
+        await remindersOn(app, file: file, line: line)
+        var reached = false, released = false
+        health.ownDeleteBegin = { [health] in
+            health?.ownDeleteBegin = nil
+            reached = true
+            for _ in 0..<500 where !released { try? await Task.sleep(for: .milliseconds(10)) }
+        }
+
+        let erase = Task { await app.eraser.eraseAll() }
+        for _ in 0..<300 where !reached { try? await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(reached, "the Apple Health step is held", file: file, line: line)
+        XCTAssertEqual(pendingReminders, [], "no reminder is pending while Apple Health deletes", file: file, line: line)
+        XCTAssertFalse(exists(optInFile), "the opt-in has ended", file: file, line: line)
+        released = true
+
+        guard case .erased = await erase.value else { return XCTFail("the erase landed", file: file, line: line) }
+        XCTAssertEqual(health.ownDeletes, 1, "the Apple Health step ran", file: file, line: line)
+        XCTAssertEqual(pendingReminders, [], file: file, line: line)
     }
 
     // MARK: Words and export
