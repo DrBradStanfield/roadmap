@@ -170,7 +170,7 @@ extension HealthEngine {
     /// bytes (US-25 AC68, H122): a fresh record replaces it, and the chat history is erased as any erase
     /// erases it. Anything else throws `.unreadable` and changes nothing: a storage failure, a newer
     /// app's record (its own refusal), a cloud connected, or bytes changed since the confirmation.
-    func readForErase(_ file: URL, historyJSON: String?, deviceId: String, readable: Bool, phoneOnly: Bool, confirmed: LocalRemoval?) throws -> PhoneErase {
+    func readForErase(_ file: URL, historyJSON: String?, deviceId: String, readable: Bool, phoneOnly: Bool, confirmed: LocalRemoval?) throws -> PhoneEraseAnswer {
         if readable, confirmed == nil {
             guard let record = try? ChatHistoryStore.stored(file) else { throw RecordStore.PhoneErase.unreadable }
             return try eraseOnPhone(recordJSON: record, historyJSON: historyJSON, now: .now, deviceId: deviceId)
@@ -179,7 +179,7 @@ extension HealthEngine {
         guard found == confirmed else { throw confirmed == nil ? RecordStore.PhoneErase.uninterpretable(found) : .unreadable }
         let fresh = try newRecord(now: .now, deviceId: deviceId)
         let chat = try eraseOnPhone(recordJSON: fresh, historyJSON: historyJSON, now: .now, deviceId: deviceId)
-        return PhoneErase(record: fresh, chatHistory: chat.chatHistory)
+        return PhoneEraseAnswer(record: fresh, chatHistory: chat.chatHistory)
     }
 
     /// The file's bytes, when the engine reads them as invalid-record or they are not text; nil

@@ -163,8 +163,8 @@ final class ReminderScheduler {
         let started = generation
         let next: PhoneReminders?
         do { next = try await compute(firstSeen()) }
-        catch let record as NewerReminderRecord {
-            if generation == started, let epoch = mode.consent, record.meta.eraseEpoch > epoch { _ = send(.erased) }
+        catch let header as ReminderHeader {
+            if generation == started, let epoch = mode.consent, header.eraseEpoch > epoch { _ = send(.erased) }
             next = nil
         } catch { next = nil }
         reminders = next

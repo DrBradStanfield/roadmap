@@ -286,7 +286,7 @@ actor UploadRunner {
     // MARK: Effects
 
     /// Starts one effect; its answer comes back as an event through `submit`.
-    private func carryOut(_ effect: UploadDoors.Effect) {
+    private func carryOut(_ effect: UploadEffect) {
         let (held, rules) = (held, rules)
         switch effect {
         case .list(let run, let id):
@@ -334,7 +334,7 @@ actor UploadRunner {
                 let event = await save(saving, run, attempt)
                 await self?.submit(event)
             }
-        case .other:
+        case .unknown:
             break
         }
     }

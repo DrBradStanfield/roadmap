@@ -310,7 +310,7 @@ final class RecordStore {
             guard case .phone(let link) = self.source else { return .unreadable }
             let (file, deviceId, readable, phoneOnly) = (self.file, self.deviceId, self.problem == nil, link == nil)
             // The file is read on the engine's queue, in the same step as the erase.
-            let result: HealthEngine.PhoneErase
+            let result: PhoneEraseAnswer
             do {
                 result = try await self.engine.perform { try $0.readForErase(file, historyJSON: historyJSON, deviceId: deviceId, readable: readable, phoneOnly: phoneOnly, confirmed: confirmed) }
             } catch { return error as? PhoneErase ?? .unreadable }

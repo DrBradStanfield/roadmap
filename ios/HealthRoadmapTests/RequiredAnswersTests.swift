@@ -55,6 +55,15 @@ final class RequiredAnswersTests: XCTestCase {
         }
     }
 
+    func testPhoneEraseFields_US25_AC76() throws {
+        XCTAssertEqual(try read(PhoneEraseAnswer.self, #"{"record":"file","chatHistory":"chat"}"#), PhoneEraseAnswer(record: "file", chatHistory: "chat"))
+        XCTAssertEqual(try read(PhoneEraseAnswer.self, #"{"record":"file"}"#).record, "file")
+        XCTAssertNil(try read(PhoneEraseAnswer.self, #"{"record":"file"}"#).chatHistory)
+        XCTAssertNil(try read(PhoneEraseAnswer.self, #"{"record":"file","chatHistory":null}"#).chatHistory)
+        XCTAssertThrowsError(try read(PhoneEraseAnswer.self, #"{"record":"file","chatHistory":false}"#))
+        XCTAssertThrowsError(try read(PhoneEraseAnswer.self, #"{"chatHistory":"file"}"#))
+    }
+
     func testChatFields_US25_AC72() throws {
         let message = #"{"id":"1","role":"later","content":"A","createdAt":"","isFallback":null,"notSaved":"left"}"#
         XCTAssertNil(try read(ChatMessage.self, message).isFallback)

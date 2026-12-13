@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: ae2b4ed39ad990ac
+// contractHash: fe3c48e2dd911bce
 
 import Foundation
 import JavaScriptCore
@@ -134,8 +134,8 @@ extension HealthEngine {
     }
 
     /// `erasePhoneJson`: a settle door, read through settledJson.
-    func doorErasePhoneJson<T: Decodable>(_ type: T.Type, recordText: String, historyText: String?, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "erasePhoneJson", [recordText, historyText.map { $0 as Any } ?? NSNull(), nowIso, deviceId])
+    func doorErasePhoneJson(recordText: String, historyText: String?, nowIso: String, deviceId: String) throws -> PhoneEraseAnswer {
+        try settled(PhoneEraseAnswer.self, "erasePhoneJson", [recordText, historyText.map { $0 as Any } ?? NSNull(), nowIso, deviceId])
     }
 
     /// `healthWritesJson`: answers at once.
@@ -194,7 +194,7 @@ extension HealthEngine {
     func doorRemindersJson(recordJson: String, nowIso: String, deviceId: String, firstSeenJson: String? = nil) throws -> PhoneReminders {
         var arguments: [Any] = [recordJson, nowIso, deviceId]
         if let firstSeenJson { arguments.append(firstSeenJson) }
-        return try JSONDecoder().decode(PhoneReminders.self, from: Data(call("remindersJson", arguments).utf8))
+        return try JSONDecoder().decode(PhoneReminders.self, from: Data(call("remindersJson", arguments, refusal: ReminderRefusal.self).utf8))
     }
 
     /// `screenJson`: answers at once.
@@ -276,6 +276,11 @@ extension HealthEngine {
     /// `uploadStepJson`: answers at once; nil from an engine without it.
     func doorUploadStepJson(stateJson: String, eventJson: String, recordJson: String, deviceId: String) throws -> String? {
         try optionalCall("uploadStepJson", [stateJson, eventJson, recordJson, deviceId])
+    }
+
+    /// `uploadStepJson`'s answer read as UploadEffects: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadStepJson(_ text: String) throws -> UploadEffects {
+        try JSONDecoder().decode(UploadEffects.self, from: Data(text.utf8))
     }
 
     /// `uploadViewJson`: answers at once; nil from an engine without it.

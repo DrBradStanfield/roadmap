@@ -58,6 +58,7 @@ const message = z.object({
 } satisfies ChatFields<Omit<ChatFileMessage, 'notSaved'>>).check(z.meta({ id: 'ChatMessage' }));
 
 export const readerAnswers = {
+  erasePhoneJson: z.object({ record: text, chatHistory: maybe(text) }).check(z.meta({ id: 'PhoneEraseAnswer' })),
   chatListJson: z.array(conversation),
   chatMessagesJson: z.array(message),
   chatDeleteJson: text,

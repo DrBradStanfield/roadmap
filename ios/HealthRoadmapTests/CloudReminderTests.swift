@@ -185,9 +185,25 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
         }
     }
 
+    func testOnlyTheRefusalSuppliesTheHeader_US25_AC76() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let source = try String(contentsOf: url, encoding: .utf8) + #"""
+
+        HealthEngine.remindersJson = () => ({ ok: false, kind: "refused", reason: "record-too-new", message: "",
+            reminderHeader: { schemaVersion: 999, eraseEpoch: 3 } });
+        """#
+        let engine = try HealthEngine(source: source, sourceURL: nil, session: StubHTTP.session())
+        do {
+            _ = try await engine.reminders(recordJSON: "{}", now: .now, deviceId: "test")
+            XCTFail("Expected a refusal")
+        } catch let header as ReminderHeader {
+            XCTAssertEqual(header, ReminderHeader(schemaVersion: 999, eraseEpoch: 3))
+        }
+    }
+
     func testPhoneReadUsesOnlyTheNewerRecordsBoundedEpoch() async throws {
         let engine = try HealthEngine()
-        for (epoch, kept) in [(2, true), (3, false), (1_000_000_000_001, true)] {
+        for (epoch, kept) in [(1, true), (2, true), (3, false), (1_000_000_000_001, true)] {
             try Data("2".utf8).write(to: folder.appending(path: "reminders-opt-in"))
             let json = String(decoding: try JSONSerialization.data(withJSONObject: newer(epoch)), as: UTF8.self)
             let reminders = ReminderScheduler(center: center, folder: folder, erasures: { 0 }) { _ in

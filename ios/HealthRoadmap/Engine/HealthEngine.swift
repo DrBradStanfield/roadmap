@@ -242,18 +242,25 @@ actor HealthEngine {
     }
 
     /// Calls an engine function that returns text, turning a JavaScript exception into a Swift error.
-    func call(_ name: String, _ arguments: [Any]) throws -> String {
-        try Self.text(answered(callValue(name, arguments)))
+    /// `refusal`: the fields a door declares beside its refusal (contract.ts `refusal`), read only on that door.
+    func call(_ name: String, _ arguments: [Any], refusal: (any DeclaredRefusal.Type)? = nil) throws -> String {
+        try Self.text(answered(callValue(name, arguments), refusal: refusal))
     }
 
     /// A door's answer read through the envelope: a door marked `envelope` (contract.ts, US-25 AC49,
     /// AC51) answers `{ok: true, value}`, here its value, or its failure, thrown as `EngineError(failure)`;
     /// a Promise door resolves it. Any other answer is itself.
-    private func answered(_ result: JSValue) throws -> JSValue {
+    private func answered(_ result: JSValue, refusal: (any DeclaredRefusal.Type)? = nil) throws -> JSValue {
         guard result.isObject, let ok = try reading({ result.objectForKeyedSubscript("ok") }), ok.isBoolean else { return result }
         guard !ok.toBool() else { return try reading { result.objectForKeyedSubscript("value") } ?? JSValue(undefinedIn: context) }
         let json = try reading { context.objectForKeyedSubscript("JSON").invokeMethod("stringify", withArguments: [result]) }
-        throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: Data(try Self.text(json).utf8)))
+        let data = Data(try Self.text(json).utf8)
+        let error = EngineError(try JSONDecoder().decode(EngineFailure.self, from: data))
+        // Only `remindersJson` declares a refusal field (US-25 AC76); every other door passes none.
+        if let refusal, let declared = try? JSONDecoder().decode(refusal, from: data), let thrown = declared.thrown(for: error) {
+            throw thrown
+        }
+        throw error
     }
 
     /// `body`'s answer, or `callFailed` when reading the answer raised a JavaScript exception (a toJSON
