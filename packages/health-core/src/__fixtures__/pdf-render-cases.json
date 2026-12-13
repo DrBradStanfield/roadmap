@@ -1,0 +1,49 @@
+{
+  "cases": [
+    {
+      "name": "Letter",
+      "width": 612,
+      "height": 792,
+      "expected": [
+        918,
+        1188
+      ]
+    },
+    {
+      "name": "A4",
+      "width": 595,
+      "height": 842,
+      "expected": [
+        892.5,
+        1263
+      ]
+    },
+    {
+      "name": "panorama",
+      "width": 14400,
+      "height": 612,
+      "expected": [
+        2000,
+        85
+      ]
+    },
+    {
+      "name": "12 MP",
+      "width": 4032,
+      "height": 3024,
+      "expected": [
+        2000,
+        1500
+      ]
+    },
+    {
+      "name": "rotated",
+      "width": 3024,
+      "height": 4032,
+      "expected": [
+        1500,
+        2000
+      ]
+    }
+  ]
+}

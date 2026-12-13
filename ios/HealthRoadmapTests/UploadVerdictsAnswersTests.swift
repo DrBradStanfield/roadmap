@@ -3,7 +3,7 @@ import XCTest
 
 /// US-25 AC60. Captured by upload-verdicts-answers.test.ts.
 final class UploadVerdictsAnswersTests: XCTestCase {
-    static let tableSHA256 = "41c1a299a1b79ed049a9a02473ef1cb14fb1d23cccbe052ecc692b0f6c3de837"
+    static let tableSHA256 = "f67f179000f652d7d93cf943c5bab107ab6fd27c192d251ae09c03ac7d5cdf44"
 
     func testCapturedAnswers() throws {
         let rows = try optionalAnswers("upload-verdicts-answers", sha256: Self.tableSHA256, read: HealthEngine.readUploadVerdictsJson)

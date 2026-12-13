@@ -34,25 +34,33 @@ const { PDF_READ_RULES } = await import('./pdf-read-rules');
 /** The read as the upload bundle calls it, with the website's limits (US-12 AC33). */
 const extractFromPdf = (file: File, signal?: AbortSignal) => read(file, PDF_READ_RULES, signal);
 
-const encoded: Array<[number, number]> = [];
+const encoded: Array<[number, number, string?, number?]> = [];
 const proto = HTMLCanvasElement.prototype;
 const original = { getContext: proto.getContext, toDataURL: proto.toDataURL };
 beforeAll(() => {
   proto.getContext = (() => ({})) as unknown as typeof proto.getContext;
-  proto.toDataURL = function (this: HTMLCanvasElement) {
-    encoded.push([this.width, this.height]);
+  proto.toDataURL = function (this: HTMLCanvasElement, type?: string, quality?: number) {
+    encoded.push([this.width, this.height, type, quality]);
     return 'data:image/jpeg;base64,U3ludGhldGlj';
   };
 });
 afterAll(() => Object.assign(proto, original));
 beforeEach(() => { encoded.length = 0; });
 
+it('US-52 AC26 uses the scale and JPEG quality passed to the PDF chunk', async () => {
+  Object.assign(box, { width: 600, height: 800 });
+  await read(new File([], 'scan.pdf'), { ...PDF_READ_RULES, renderScale: () => 0.5, pdfJpegQuality: 0.6 });
+  expect(encoded).toEqual([[300, 400, 'image/jpeg', 0.6]]);
+});
+
 async function renderedSize(width: number, height: number): Promise<[number, number]> {
   Object.assign(box, { width, height });
   const { pages } = await extractFromPdf(new File([], 'scan.pdf', { type: 'application/pdf' }));
   expect(pages).toEqual([{ type: 'image', content: 'U3ludGhldGlj', mimeType: 'image/jpeg' }]);
   expect(encoded).toHaveLength(1);
-  return encoded[0];
+  const [w, h, type, quality] = encoded[0];
+  expect([type, quality]).toEqual(['image/jpeg', 0.8]);
+  return [w, h];
 }
 
 describe('US-12 AC22: a scanned PDF page is rendered no larger than 2,000 px on its long side', () => {
