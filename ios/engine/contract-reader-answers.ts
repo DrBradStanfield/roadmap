@@ -5,6 +5,7 @@ import { cloudWords } from './cloud-words';
 import type { DoorName } from './contract';
 import { flag, number, text } from './contract-wire';
 import { maybe } from './contract-upload-view';
+import type { EraseReason } from '../../packages/health-core/src/record-session';
 
 const summary = z.object({ id: text, title: text, summary: text }).check(z.meta({ id: 'LibrarySummary' }));
 const group = z.object({ title: text, pages: z.array(summary) }).check(z.meta({ id: 'LibraryGroup' }));
@@ -24,9 +25,16 @@ const page = z.object({
 const view = z.object({
   record: text, erase: text, session: z.int(), eraseEpoch: maybe(z.int()),
 }).check(z.meta({ id: 'CloudRecordView' }));
+// US-11 AC19, US-25 AC16 (leads M6, S58a): why the erase stopped, typed, and the shared words for an
+// erase that did not land. Optional, so an older app reads the answer as before. Every reason, and no
+// other: `satisfies` fails the build when health-core's EraseReason gains or loses one.
+const ERASE_REASONS = { unreachable: true, 'not-saved': true, failed: true } satisfies Record<EraseReason, true>;
+const eraseReason = z.enum(Object.keys(ERASE_REASONS) as [EraseReason, ...EraseReason[]])
+  .check(z.meta({ id: 'EraseReason', open: true }));
 const erase = z.object({
   success: flag, error: maybe(text), erased: flag, chatErased: maybe(flag), cloudChatErased: maybe(flag),
   cloudChatProblem: maybe(text), warning: maybe(text), view: maybe(view),
+  reason: maybe(eraseReason), words: maybe(text),
 }).check(z.meta({ id: 'CloudEraseAnswer' }));
 
 const write = z.object({

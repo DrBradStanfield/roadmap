@@ -159,7 +159,7 @@ describe('explicit local-first data path', () => {
     data.setPreEraseHook(hook);
     vi.spyOn(MemoryAdapter.prototype, 'read').mockRejectedValueOnce(new Error('cloud unreachable'));
     try {
-      expect(await data.deleteUserData()).toEqual({ success: false, error: ERASE_UNREACHABLE, chat: null });
+      expect(await data.deleteUserData()).toEqual({ success: false, error: ERASE_UNREACHABLE, reason: 'unreachable', chat: null });
       expect(hook).not.toHaveBeenCalled();
       expect(eraseAll).not.toHaveBeenCalled();
       expect(chat!.listConversations()).toHaveLength(1);

@@ -211,13 +211,9 @@ final class DataEraser {
             return .refused(EraseText.failed(error.localizedDescription, chatErased: chatWritten, cloudChatErased: false, provider: provider))
         }
         guard let result = answer, result.erased else {
-            // The engine refuses before the chat step, so neither chat file is erased here
-            // but in a failure after it (re-check N2, L1), which the words then name.
-            let cloudChatErased = answer?.cloudChatErased ?? false
-            let words = chatWritten || cloudChatErased
-                ? EraseText.failed(answer?.error ?? "", chatErased: chatWritten, cloudChatErased: cloudChatErased, provider: provider)
-                : EraseText.refusal(answer?.error, provider: provider)
-            return .refused(words)
+            // No open session: nothing was read, so nothing went. Otherwise the engine's typed
+            // reason and words, which name a chat file erased before a later failure (re-check N2, L1).
+            return .refused(answer.map { EraseText.refused($0, chatErased: chatWritten, provider: provider) } ?? EraseText.unreachable(provider))
         }
         // Asked nothing: no chat text, or text the engine could not read. The file goes (US-52 AC27),
         // on the engine's queue, in line with a reply's save.

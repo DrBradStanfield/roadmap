@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 48d0095a504adf7e
+// contractHash: 85fd24ec39cf7c67
 
 import Foundation
 
@@ -69,8 +69,10 @@ struct CloudEraseAnswer: Decodable, Equatable, Sendable {
     var cloudChatProblem: String?
     var warning: String?
     var view: CloudRecordView?
+    var reason: EraseReason?
+    var words: String?
 
-    private enum Key: String, CodingKey { case success, error, erased, chatErased, cloudChatErased, cloudChatProblem, warning, view }
+    private enum Key: String, CodingKey { case success, error, erased, chatErased, cloudChatErased, cloudChatProblem, warning, view, reason, words }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         success = try c.decode(Bool.self, forKey: .success)
@@ -81,6 +83,8 @@ struct CloudEraseAnswer: Decodable, Equatable, Sendable {
         cloudChatProblem = try? c.decode(String.self, forKey: .cloudChatProblem)
         warning = try? c.decode(String.self, forKey: .warning)
         view = try? c.decode(CloudRecordView.self, forKey: .view)
+        reason = try? c.decode(EraseReason.self, forKey: .reason)
+        words = try? c.decode(String.self, forKey: .words)
     }
 }
 
@@ -138,6 +142,38 @@ enum CloudRefreshAnswer: Codable, Hashable, Sendable {
         switch self {
         case .changed: return "changed"
         case .same: return "same"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
+}
+
+enum EraseReason: Codable, Hashable, Sendable {
+    case unreachable
+    case notSaved
+    case failed
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [EraseReason] = [.unreachable, .notSaved, .failed]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .unreachable: return "unreachable"
+        case .notSaved: return "not-saved"
+        case .failed: return "failed"
         case .unknown(let text): return text
         }
     }
