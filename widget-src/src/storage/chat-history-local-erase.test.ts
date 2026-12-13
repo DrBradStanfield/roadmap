@@ -87,7 +87,7 @@ describe('US-11 AC13 on the device: an erase the browser could not store is put 
     localStorage.setItem(CHAT_KEY, newer);
     recordWriteFull();
 
-    expect(await deleteUserData()).toEqual({ success: false, chat: 'unopened' });
+    expect(await deleteUserData()).toEqual({ success: false, reason: 'not-saved', chat: 'unopened' });
     expect(localStorage.getItem(CHAT_KEY)).toBe(newer);
 
     expect(await eraseFromThePage()).toEqual([

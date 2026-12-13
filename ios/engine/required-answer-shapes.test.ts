@@ -54,7 +54,9 @@ export function answerBreaks(frozen: Record<string, Named>, now: Record<string, 
     if (!is || is.type !== was.type) breaks.push(`${name}: ${is ? 'kind changed' : 'removed'}`);
     else if (was.type === 'object' && is.type === 'object') fieldsBreak(name, was.fields, is.fields);
     else if (was.type === 'enum' && is.type === 'enum') {
-      const kept = was.values.every((v) => is.values.includes(v)) && !!was.open === !!is.open;
+      // A declared case name (US-25 AC70) is the callers' name: it stays.
+      const named = Object.entries(was.names ?? {}).every(([v, n]) => is.names?.[v] === n);
+      const kept = was.values.every((v) => is.values.includes(v)) && !!was.open === !!is.open && named;
       if (!kept || (!was.open && is.values.length !== was.values.length)) breaks.push(`${name}: values changed`);
     } else if (was.type === 'union' && is.type === 'union') {
       if (was.discriminator !== is.discriminator || !!was.open !== !!is.open) breaks.push(`${name}: union changed`);
@@ -97,11 +99,11 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
     const hashed = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8'));
     for (const [name, door] of contractDoors) {
       if (!door.result || door.optionalDoor) continue;
-      expect(!!hashed.doors[name]?.wire.result !== name in frozen.doors, name).toBe(true);
+      expect(!!hashed.doors[name]?.wire.result !== (name in frozen.doors), name).toBe(true);
     }
     expect([...DOORS].sort()).toEqual([
-      'chatEditsJson', 'cloudErase', 'cloudOpen', 'healthWritesJson', 'historyJson',
-      'libraryIndexJson', 'libraryPageJson', 'remindersJson', 'screenJson',
+      'aboutPageFor', 'bpSysAdvance', 'chatEditsJson', 'cloudClose', 'cloudErase', 'cloudEraseHeld', 'cloudFlush', 'cloudOpen', 'cloudRefresh',
+      'healthWritesJson', 'historyJson', 'libraryIndexJson', 'libraryPageJson', 'remindersJson', 'screenJson',
     ]);
   });
 
@@ -124,7 +126,7 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
       expect(name).toBeDefined();
       expect(hashed.types[name!], name).toBeUndefined();
     }
-    for (const door of DOORS) expect(hashed.doors[door].wire.result, door).toBeUndefined();
+    for (const door of DOORS) expect(hashed.doors[door]?.wire.result, door).toBeUndefined();
   });
 
   it('the check refuses a removed, renamed, retyped or required field and accepts an optional one', () => {
@@ -137,6 +139,7 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
     expect(answerBreaks(was, was)).toEqual([]);
     expect(answerBreaks(was, row([...(was.Row as { fields: WireField[] }).fields, { name: 'extra', type: 'int', optional: true }]))).toEqual([]);
     expect(answerBreaks(was, { ...was, Kind: { type: 'enum', values: ['a', 'b'], open: true } })).toEqual([]);
+    expect(answerBreaks({ Kind: { type: 'enum', values: ['a'], open: true, names: { a: 'first' } } }, was)).toEqual(['Kind: values changed']);
     const block = was.Block as Extract<Named, { type: 'union' }>;
     expect(answerBreaks(was, { ...was, Block: { ...block, cases: [...block.cases, { tag: 'image', fields: [] }] } })).toEqual([]);
     expect(answerBreaks(was, row([{ name: 'note', type: 'string', optional: true }]))).toEqual(['Row.id: removed']);

@@ -61,7 +61,7 @@ final class AlcoholQuestionTests: XCTestCase {
     @MainActor
     func testOnlyTheReduceAlcoholSuggestionCanBeDismissed_US60() throws {
         func suggestion(_ id: String) throws -> Suggestion {
-            try JSONDecoder().decode(Suggestion.self, from: Data(#"{"id":"\#(id)","category":"nutrition","priority":"attention","title":"T","description":"D","alcoholQuestion":{"title":"Q","message":"M","stillDrinks":"S"}}"#.utf8))
+            try JSONDecoder().decode(Suggestion.self, from: Data(#"{"id":"\#(id)","category":"nutrition","priority":"attention","title":"T","description":"D","alcoholQuestion":{"title":"Q","message":"M","stillDrinks":"S","dismiss":"Dismiss","choices":[{"label":"I don't drink","answer":"none"},{"label":"I drink","answer":"drinks"}]}}"#.utf8))
         }
         let alcohol = try suggestion("reduce-alcohol")
         let other = try suggestion("trig-nutrition")
@@ -93,24 +93,38 @@ final class AlcoholQuestionTests: XCTestCase {
         let drinker = AlcoholQuestion(answered: .drinks) { asked += 1; return { _ in } }
         _ = try XCTUnwrap(try card("reduce-alcohol").asking(drinker), "a drinker's card gets the question").ask()
         XCTAssertEqual(asked, 2)
-        let none = AlcoholQuestion(answered: .noDrinking) { { _ in } }
-        XCTAssertNil(try card("reduce-alcohol").asking(none), "a non-drinker: no Dismiss")
+        // A non-drinker has no reduce-alcohol card, so no Dismiss: the engine's plan decides
+        // (testTheEngineAloneRemovesTheCardForIDontDrink_US60), as on the web (lead M22).
     }
 
     /// The right prompt per answer (US-60 AC3, Brad 2026-11-01): unanswered asks whether
-    /// they drink; a drinker is asked whether they still do, "I still drink" saving nothing.
-    /// The words are the engine's (AC7, tested below).
+    /// they drink; a drinker is asked whether they still do. VoiceOver's hint is the iPhone's;
+    /// the words and buttons are the engine's (AC7, lead M22, tested below).
     @MainActor
     func testEachAnswerGetsItsOwnPrompt_US60() throws {
-        let unanswered = try XCTUnwrap(AlcoholQuestion(answered: nil) { { _ in } })
-        XCTAssertEqual(unanswered.choices.map(\.label), ["I don't drink", "I drink"])
-        XCTAssertEqual(unanswered.choices.map(\.action), [.save(.noDrinking), .save(.drinks)])
-        XCTAssertEqual(unanswered.hint, "Asks whether you drink alcohol")
-        let drinker = try XCTUnwrap(AlcoholQuestion(answered: .drinks) { { _ in } })
+        XCTAssertEqual(AlcoholQuestion(answered: nil) { { _ in } }.hint, "Asks whether you drink alcohol")
+        XCTAssertEqual(AlcoholQuestion(answered: .noDrinking) { { _ in } }.hint, "Asks whether you drink alcohol")
+        XCTAssertEqual(AlcoholQuestion(answered: .drinks) { { _ in } }.hint, "Asks whether you still drink alcohol")
+    }
+
+    /// Lead M22: the dialog's buttons are the engine's, in its order. An answer saves it; none ("I still drink")
+    /// saves nothing and explains; an answer this app does not know is left out; no buttons, no Dismiss.
+    @MainActor
+    func testTheDialogDrawsTheEnginesButtons_US60_AC7() throws {
+        func dismiss(_ choices: String?, word: String? = "Dismiss") throws -> AlcoholDismiss? {
+            let fields = [choices.map { #""choices":\#($0)"# }, word.map { #""dismiss":"\#($0)""# }].compactMap { $0 }.joined(separator: ",")
+            let words = try JSONDecoder().decode(AlcoholWords.self, from: Data(#"{"title":"Q","message":"M","stillDrinks":"S"\#(fields.isEmpty ? "" : "," + fields)}"#.utf8))
+            return AlcoholDismiss(question: AlcoholQuestion(answered: .drinks) { { _ in } }, words: words)
+        }
+        let drinker = try XCTUnwrap(try dismiss(#"[{"label":"I've stopped","answer":"none"},{"label":"I still drink","answer":null},{"label":"Later","answer":"sometimes"}]"#))
+        XCTAssertEqual(drinker.label, "Dismiss")
         XCTAssertEqual(drinker.choices.map(\.label), ["I've stopped", "I still drink"])
         XCTAssertEqual(drinker.choices.map(\.action), [.save(.noDrinking), .explain], "I've stopped saves 'none'; I still drink saves nothing")
-        XCTAssertEqual(drinker.hint, "Asks whether you still drink alcohol")
-        XCTAssertNil(AlcoholQuestion(answered: .noDrinking) { { _ in } }, "a non-drinker has no card to dismiss")
+        let unanswered = try XCTUnwrap(try dismiss(#"[{"label":"I don't drink","answer":"none"},{"label":"I drink","answer":"drinks"}]"#))
+        XCTAssertEqual(unanswered.choices.map(\.action), [.save(.noDrinking), .save(.drinks)])
+        XCTAssertNil(try dismiss(nil), "an older engine sends no buttons")
+        XCTAssertNil(try dismiss("[]"))
+        XCTAssertNil(try dismiss(#"[{"label":"I drink","answer":"drinks"}]"#, word: nil), "an older engine sends no word")
     }
 
     /// US-60 AC7: the bundled engine sends the question's words on the reduce-alcohol card, by answer
@@ -125,8 +139,16 @@ final class AlcoholQuestionTests: XCTestCase {
         }
         let stays = "This stays on your plan because the advice applies to anyone who drinks. You can change your answer in About you."
         let start = try heavyRecord(engine)
-        XCTAssertEqual(try words(start), AlcoholWords(title: "Do you drink alcohol?", message: "Your answer is kept in your record. You can change it in Settings, under About you.", stillDrinks: stays))
-        XCTAssertEqual(try words(try apply(engine, .alcohol(.drinks), to: start)), AlcoholWords(title: "Do you still drink alcohol?", message: "Tell us if this has changed.", stillDrinks: stays))
+        let options = [AlcoholChoice(label: "I don't drink", answer: "none"), AlcoholChoice(label: "I drink", answer: "drinks")]
+        XCTAssertEqual(try words(start), AlcoholWords(title: "Do you drink alcohol?", message: "Your answer is kept in your record. You can change it in Settings, under About you.", stillDrinks: stays,
+                                                     choices: options, dismiss: "Dismiss"))
+        XCTAssertEqual(try words(try apply(engine, .alcohol(.drinks), to: start)), AlcoholWords(title: "Do you still drink alcohol?", message: "Tell us if this has changed.", stillDrinks: stays,
+                                                                                         choices: [AlcoholChoice(label: "I've stopped", answer: "none"), AlcoholChoice(label: "I still drink", answer: nil)], dismiss: "Dismiss"))
+        // Settings' Alcohol row (lead M22): the web's About you words.
+        let answers = try XCTUnwrap(try engine.blocking { [now] in try $0.myData(recordJSON: start, now: now, deviceId: "test") }.alcoholAnswers?.value)
+        XCTAssertEqual(answers.unanswered, "Not answered")
+        XCTAssertEqual(answers.options.map(\.label), ["I don't drink", "I drink"])
+        XCTAssertEqual(answers.options.map(\.value), ["none", "drinks"])
     }
 
     /// US-60 AC7: the card's Dismiss draws the words the engine sent, whatever they are; an older
@@ -137,10 +159,14 @@ final class AlcoholQuestionTests: XCTestCase {
             let field = words.map { #","alcoholQuestion":\#($0)"# } ?? ""
             return try JSONDecoder().decode(Suggestion.self, from: Data(#"{"id":"reduce-alcohol","category":"nutrition","priority":"attention","title":"T","description":"D"\#(field)}"#.utf8))
         }
-        let sent = try suggestion(#"{"title":"Engine title","message":"Engine message","stillDrinks":"Engine line"}"#)
+        let sent = try suggestion(#"{"title":"Engine title","message":"Engine message","stillDrinks":"Engine line","dismiss":"Engine word","choices":[{"label":"Engine button","answer":null}]}"#)
         let view = PlanCardView(card: PlanCard(category: "nutrition", priority: "attention", suggestions: [sent]), askAboutAlcohol: AlcoholQuestion(answered: .drinks) { { _ in } })
-        XCTAssertEqual(try XCTUnwrap(view.dismiss(for: sent)).words, AlcoholWords(title: "Engine title", message: "Engine message", stillDrinks: "Engine line"))
-        for old in [nil, "null", #"{"title":"Q"}"#, "3"] {
+        let drawn = try XCTUnwrap(view.dismiss(for: sent))
+        XCTAssertEqual(drawn.words, AlcoholWords(title: "Engine title", message: "Engine message", stillDrinks: "Engine line",
+                                                 choices: [AlcoholChoice(label: "Engine button", answer: nil)], dismiss: "Engine word"))
+        XCTAssertEqual(drawn.label, "Engine word")
+        XCTAssertEqual(drawn.choices.map(\.label), ["Engine button"])
+        for old in [nil, "null", #"{"title":"Q"}"#, "3", #"{"title":"Q","message":"M","stillDrinks":"S"}"#] {
             let card = try suggestion(old)
             XCTAssertEqual(card.title, "T", old ?? "no field")
             XCTAssertNil(view.dismiss(for: card), old ?? "an older engine: no Dismiss")

@@ -1,13 +1,25 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: e4bf9a4dc0583581
+// contractHash: 85fd24ec39cf7c67
 
 import Foundation
+
+struct AlcoholAnswers: Decodable, Equatable, Sendable {
+    let unanswered: String
+    let options: [FormOption]
+}
+
+struct AlcoholChoice: Decodable, Equatable, Sendable {
+    let label: String
+    var answer: String?
+}
 
 struct AlcoholWords: Decodable, Equatable, Sendable {
     let title: String
     let message: String
     let stillDrinks: String
+    var choices: [AlcoholChoice]?
+    var dismiss: String?
 }
 
 struct DocumentFile: Decodable, Hashable, Sendable {
@@ -142,6 +154,7 @@ struct MyData: Decodable, Equatable, Sendable {
     var vo2Bands: Lenient<Vo2MaxBands>?
     var inputRanges: Lenient<[String: [String: MetricInputRange]]>?
     var documents: Lenient<ShelfDocuments>?
+    var alcoholAnswers: Lenient<AlcoholAnswers>?
 }
 
 struct MyDataProfile: Decodable, Equatable, Sendable {

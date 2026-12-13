@@ -172,6 +172,15 @@ actor HealthEngine {
         return try newRecordUnits(locale: locale, timeZone: timeZone)
     }
 
+    /// The lab results rules version (US-72, lead M1): health-core's `HEALTH_RECORDS_RULES_VERSION`
+    /// through `labResultsRulesJson`, 4 when the door was added. nil from an engine without the door,
+    /// which the app never runs (EngineBoot takes only an over-the-air engine above the bundled one).
+    func labResultsRulesVersion() throws -> Int? {
+        struct Rules: Decodable { let version: Int }
+        guard let json = try doorLabResultsRulesJson() else { return nil }
+        return try JSONDecoder().decode(Rules.self, from: Data(json.utf8)).version
+    }
+
     /// The units health-core's `detectUnitSystem` gives a region and time zone ("si" or
     /// "conventional"), the web's first-visit rule (US-05 AC5): the units of a first-launch record.
     func newRecordUnits(locale: Locale, timeZone: TimeZone) throws -> String? {
@@ -205,9 +214,10 @@ actor HealthEngine {
     }
 
     /// Whether a typed systolic moves the focus on (US-02 AC12, the optional door
-    /// `bpSysAdvance`); nil from an engine without the door, or a word it does not know: no move.
-    func bpSysAdvance(systolic: String, diastolic: String) throws -> SystolicAdvance.Word? {
-        try doorBpSysAdvance(systolic: systolic, diastolic: diastolic).flatMap(SystolicAdvance.Word.init(rawValue:))
+    /// `bpSysAdvance`); nil from an engine without the door. A word this build does not know
+    /// comes through as `unknown`, which `SystolicAdvance` reads as no move.
+    func bpSysAdvance(systolic: String, diastolic: String) throws -> BpAdvance? {
+        try doorBpSysAdvance(systolic: systolic, diastolic: diastolic).map(Self.readBpSysAdvance)
     }
 
     /// A listed document's original from the open cloud, by the document's id (US-73 AC12,

@@ -68,7 +68,7 @@ describe('Delete all my data when neither the cloud nor this browser takes it (l
     const result = await store.deleteAllData({ teardown });
     vi.mocked(Storage.prototype.setItem).mockRestore();
 
-    expect(result).toEqual({ success: false, chatErased: true });
+    expect(result).toEqual({ success: false, reason: 'not-saved', chatErased: true });
     expect(teardown).toHaveBeenCalledTimes(1); // the irreversible step ran before the write; see the PR's list
     // In memory: the same record at the same erase, its opt-in still active.
     expect(store.eraseIdentity).toBe(before);

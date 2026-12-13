@@ -237,7 +237,7 @@ enum DisconnectAsk: Equatable {
     enum Event: Equatable {
         case tapped(CloudProvider, for: Purpose = .disconnect)
         /// The engine's answer, and the cloud connected when it came.
-        case answered(HealthEngine.EraseHeld?, connected: CloudProvider?)
+        case answered(EraseHeldAnswer?, connected: CloudProvider?)
         case confirmed
         case cancelled
         /// What the Disconnect or switch run from `from` for `for` did. It ends only that run's own

@@ -151,9 +151,9 @@ extension MyDataView {
                                           trend: egfr.data.trend, tint: MetricChart.colors(for: "creatinine")[0], column: column))
     }
 
-    /// The reduce-alcohol card's question (US-60), as the plan cards ask it: offered unanswered and
-    /// to a drinker. Called at the tap, it checks the answer against the screen then.
-    private var alcoholQuestion: AlcoholQuestion? {
+    /// The reduce-alcohol card's question (US-60), as the plan cards ask it. The engine's plan decides
+    /// whether the card shows (a non-drinker has none). Called at the tap, it checks the answer against the screen then.
+    private var alcoholQuestion: AlcoholQuestion {
         AlcoholQuestion(answered: store.myData?.profile.alcohol?.value) { [store, analytics] in
             let seen = store.screen
             return { choice in

@@ -11,12 +11,11 @@ extension MyData {
     typealias MedicineChoice = RecordMedicineChoice
     typealias MedicineRow = RecordMedicineRow
 
-    /// The answer to "Do you drink alcohol?" (US-60), as the record stores it.
-    enum Alcohol: String, Decodable, Sendable, CaseIterable {
+    /// The answer to "Do you drink alcohol?" (US-60), as the record stores it. Its words are the
+    /// engine's (health-core ALCOHOL_OPTIONS, lead M22): `alcoholAnswers` and the card's question.
+    enum Alcohol: String, Decodable, Sendable {
         case noDrinking = "none"
         case drinks
-
-        var label: String { self == .noDrinking ? "I don't drink" : "I drink" }
     }
 
     /// A US height, whole feet and inches: generated (HeightFeetInches, Engine/Generated).
