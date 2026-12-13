@@ -68,7 +68,7 @@ final class MedicationReviewTests: XCTestCase {
                                         date: "Not supplied", note: nil)
             let host = UIHostingController(rootView: ProviderMedicineLine(line: line).dynamicTypeSize(.accessibility5))
             host.safeAreaRegions = []
-            return host.sizeThatFits(in: CGSize(width: 288, height: .greatestFiniteMagnitude)).height
+            return host.sizeThatFits(in: CGSize(width: 288, height: CGFloat.greatestFiniteMagnitude)).height
         }
         XCTAssertGreaterThan(height(String(repeating: "A long provider name ", count: 5)), height("A"))
     }

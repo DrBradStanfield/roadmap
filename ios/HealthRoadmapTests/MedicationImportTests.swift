@@ -318,10 +318,11 @@ final class MedicationImportTests: XCTestCase {
             """
             let sync = try parts(engine: HealthEngine(source: source + "\n" + refusal, sourceURL: nil))
             await XCTAssertSaved(await sync.store.apply(.add(metric: "weight", value: 82, day: day)))
+            let written = health.saved.count
             await sync.refresh()
             XCTAssertFalse(sync.run.passing)
-            if case .failed = sync.status { XCTFail(reason) }
-            XCTAssertTrue(health.saved.isEmpty)
+            guard case .upToDate = sync.status else { return XCTFail(reason) }
+            XCTAssertEqual(health.saved.dropFirst(written).map(\.values), [["weight": 82]])
             XCTAssertNil(medicines.anchor)
             let run = sync.importMedicines()
             let outcome = await run.task.value
@@ -329,6 +330,46 @@ final class MedicationImportTests: XCTestCase {
             XCTAssertEqual(run.summary.state, .idle)
             XCTAssertEqual(try rows(sync.store), 0)
         }
+    }
+
+    func testPersistentMedicineRefusalSkipsOnlyMedicinesUntilLaterPass_US78_AC5() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let source = try String(contentsOf: url, encoding: .utf8)
+        let refusal = """
+        HealthEngine = Object.assign({}, HealthEngine);
+        const importMedicines = HealthEngine.medicationImportJson;
+        let refusals = 2;
+        HealthEngine.medicationImportJson = (...args) => refusals-- > 0
+            ? Promise.resolve({ok:false, kind:'refused', reason:'not-open', message:'gone'})
+            : importMedicines(...args);
+        """
+        memory.connected = true
+        let engine = try HealthEngine(source: source + "\n" + refusal, sourceURL: nil)
+        let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
+        var rereads = 0
+        let sync = AppleHealthSync(store: store, engine: engine, client: health, memory: memory,
+                                   medicationMemory: medicines, reread: { rereads += 1 })
+        let old = Data("old".utf8)
+        medicines.advance(old, rules: 1)
+        medicines.incomplete = true
+        await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 82, day: "2026-10-20")))
+        for pass in 1...2 {
+            await sync.refresh()
+            XCTAssertFalse(sync.run.passing)
+            guard case .upToDate = sync.status else { return XCTFail("Expected a completed pass") }
+            XCTAssertEqual(health.saved.map(\.values), [["weight": 82]])
+            XCTAssertEqual(rereads, pass)
+            XCTAssertEqual(health.medicationAnchors.count, pass)
+            XCTAssertEqual(medicines.anchor, old)
+            XCTAssertEqual(medicines.rules, 1)
+            XCTAssertTrue(medicines.incomplete)
+            XCTAssertNil(sync.medicationImport)
+            XCTAssertEqual(try rows(store), 0)
+        }
+        await sync.refresh()
+        XCTAssertEqual(health.medicationAnchors, [old, old, old])
+        XCTAssertNotEqual(try XCTUnwrap(medicines.anchor), old)
+        XCTAssertEqual(try rows(store), 1)
     }
 
     func testLockedMedicineReadWaitsForUnlockAndRetries_US78_AC16() async throws {

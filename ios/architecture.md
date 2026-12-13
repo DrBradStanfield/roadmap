@@ -1062,8 +1062,9 @@ use the same `saveRecordMedication` as typing. The review UI will drive
 - A tap checks `LabIdentity` (generation and erase count) across Apple's sheet, then
   takes the record mark and session number for `ClinicalTarget`. An automatic pass
   takes the target before reading and retries on a session change even at the same epoch.
-  A door refusal for an erased or unopened record ends a tap through `.erased` and
-  ends an automatic pass quietly. Recheck after waiting, in the ordered save and
+  A refusal for an erased or unopened record ends a tap through `.erased`, but an
+  automatic pass ends as `.moved` if the target changed or skips only medicines
+  if the target still matches after one reread. Recheck after waiting, in the ordered save and
   before publishing. An erase hides the summary immediately. Two sessions can share an
   erase, so the engine also checks the session number and the open object it captured.
   `medicationImportJson` and `medicationReviewSaveJson` queue like `uploadSaveJson`.

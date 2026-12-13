@@ -244,10 +244,6 @@ final class AppleHealthSync {
             try await writeTyped(on: pass)
             try still(pass)
             return .passEnded(.done(noAccess ? .notAllowed : .upToDate(.now)))
-        } catch MedicationFailure.moved {
-            // A refusal can precede the new cloud view. Do not spin on an unchanged target.
-            if pass == clinicalTarget { await reread() }
-            return .passEnded(pass == clinicalTarget ? .done(.notYet) : .moved)
         } catch is RecordMoved {
             // An erase landed meanwhile: the next pass meets it at the gate.
             return .passEnded(.moved)
@@ -376,7 +372,13 @@ final class AppleHealthSync {
         }
         try await importLabResults(on: pass)
         try still(pass)
-        try await importNewMedicines(on: pass)
+        do {
+            try await importNewMedicines(on: pass)
+        } catch MedicationFailure.moved {
+            // A refusal can precede the new cloud view. Leave this batch for the next pass.
+            if pass == clinicalTarget { await reread() }
+            guard pass == clinicalTarget else { throw RecordMoved() }
+        }
     }
 
     /// Lab results (US-72), as a kind: no anchor until a batch brought some (a refused read
