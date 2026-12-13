@@ -1,0 +1,315 @@
+import HealthKit
+import XCTest
+@testable import HealthRoadmap
+
+/// US-78 AC5, AC15–17, AC24. Real engine and phone file, synthetic provider records.
+@MainActor
+final class MedicationImportTests: XCTestCase {
+    private var folder: URL!
+    private var defaults: UserDefaults!
+    private var suite: String!
+    private var health: FakeHealthStore!
+    private var memory: HealthSyncMemory { HealthSyncMemory(defaults: defaults) }
+    private var medicines: MedicationMemory { MedicationMemory(defaults: defaults) }
+
+    override func setUp() async throws {
+        suite = "MedicationImportTests-\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suite)
+        folder = FileManager.default.temporaryDirectory.appending(path: suite)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.pendingMedicines = [Self.order]
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: folder)
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    static let order = HealthRecord(sourceId: "fiction", resourceType: "MedicationRequest", fhirVersion: "4.0.1", json: """
+    {"resourceType":"MedicationRequest","id":"fiction","status":"active","intent":"order","medicationCodeableConcept":{"text":"Lipitor 20 mg"}}
+    """)
+
+    private func parts(engine: HealthEngine) throws -> AppleHealthSync {
+        let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
+        return AppleHealthSync(store: store, engine: engine, client: health, memory: memory, medicationMemory: medicines)
+    }
+
+    private func rows(_ store: RecordStore) throws -> Int {
+        let record = try JSONSerialization.jsonObject(with: Data(store.recordJSON.utf8)) as? [String: Any]
+        return (record?["medicationRecords"] as? [[String: Any]])?.count ?? 0
+    }
+
+    func testTransitions_US78_AC17() {
+        typealias S = MedicationImport
+        let new = MedicationImportCounts(added: 1, withdrawn: 1, alreadyInRecord: 1, notRead: 1)
+        let repeatOnly = MedicationImportCounts(added: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 0)
+        let empty = MedicationImportCounts(added: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0)
+        let events: [S.Event] = [.tapped, .answered, .ended(new), .ended(repeatOnly), .ended(empty), .ended(nil), .erased]
+        for state in [S.idle, .nothingFound, .failed, .asking, .importing, .imported(2), .upToDate] {
+            let expected: [S]
+            switch state {
+            case .idle, .nothingFound, .failed: expected = [.asking, state, state, state, state, state, .idle]
+            case .asking, .importing: expected = [state, .importing, .imported(2), .upToDate, .nothingFound, .failed, .idle]
+            case .imported, .upToDate: expected = Array(repeating: state, count: 6) + [.idle]
+            }
+            XCTAssertEqual(events.map { S.transition(state, $0) }, expected)
+        }
+    }
+
+    func testLabAndMedicineTapsShareTheTurnAndMedicineTapsJoin_US78_AC17() async throws {
+        let sync = try parts(engine: HealthEngine())
+        let pause = ClinicalHold()
+        health.labHold = { await pause.pause() }
+        let lab = sync.importHealthRecords()
+        await pause.waitForPause()
+        let first = sync.importMedicines()
+        let other = sync.importMedicines()
+        XCTAssertTrue(first.summary === other.summary)
+        XCTAssertTrue(sync.medicineImportPage === first.summary)
+        for _ in 0..<100 where first.summary.state == .asking { await Task.yield() }
+        XCTAssertEqual(first.summary.state, .importing)
+        XCTAssertTrue(health.medicationAnchors.isEmpty)
+        pause.release()
+        _ = await lab.task.value
+        let result = await other.task.value
+        XCTAssertEqual(result, .imported(1))
+        XCTAssertEqual(health.peakLabReads, 1)
+        XCTAssertEqual(health.medicationAnchors, [nil])
+        XCTAssertEqual(health.recordReads, 1)
+        XCTAssertEqual(health.medicationRequests, 1)
+        XCTAssertEqual(try rows(sync.store), 1)
+        XCTAssertEqual(sync.medicineImportPage.state, .idle)
+        let again = await sync.importMedicines().task.value
+        XCTAssertEqual(again, .upToDate)
+        XCTAssertEqual(health.medicationAnchors, [nil, nil])
+        XCTAssertNil(medicines.anchor)
+        XCTAssertNil(memory.labResultsAnchor)
+        XCTAssertFalse(memory.connected)
+        XCTAssertTrue(health.observed.isEmpty)
+        XCTAssertTrue(health.saved.isEmpty)
+        XCTAssertTrue(health.sampleAnchors.isEmpty)
+    }
+
+    func testEraseDuringReadDropsItAndHidesOutcome_US78_AC5() async throws {
+        let sync = try parts(engine: HealthEngine())
+        let pause = ClinicalHold()
+        health.medicationHold = { await pause.pause() }
+        let run = sync.importMedicines()
+        await pause.waitForPause()
+        XCTAssertEqual(run.summary.state, .importing)
+        _ = await sync.store.erasePhone(historyJSON: nil) { _ in true }
+        XCTAssertEqual(run.summary.state, .idle)
+        let erased = sync.store.recordJSON
+        pause.release()
+        let result = await run.task.value
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(sync.store.recordJSON, erased)
+        XCTAssertEqual(try rows(sync.store), 0)
+        health.medicationHold = nil
+        await sync.foreground()
+        XCTAssertEqual(health.medicationAnchors, [nil])
+        let fresh = await sync.importMedicines().task.value
+        XCTAssertEqual(fresh, .imported(1))
+        XCTAssertFalse(memory.connected)
+    }
+
+    func testGenerationAloneCancelsAQueuedSave_US78_AC5() async throws {
+        let sync = try parts(engine: HealthEngine())
+        let pause = ClinicalHold()
+        let line = sync.store.chain { await pause.pause() }
+        await pause.waitForPause()
+        let run = sync.importMedicines()
+        for _ in 0..<100 where health.medicationAnchors.isEmpty { await Task.yield() }
+        XCTAssertEqual(health.medicationAnchors, [nil])
+        _ = await sync.erased(wasConnected: false)
+        pause.release()
+        await line.value
+        let result = await run.task.value
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(try rows(sync.store), 0)
+    }
+
+    func testForegroundAndTapShareOneMedicineRequestAndRememberClosedSheet_US78_AC15() async throws {
+        memory.connected = true
+        memory.labResultsAsked = .now
+        health.recordsStayDue = true
+        let pause = ClinicalHold()
+        health.medicationRequestHold = { await pause.pause() }
+        let sync = try parts(engine: HealthEngine())
+        let foreground = Task { await sync.foreground() }
+        await pause.waitForPause()
+        health.medicationRequestHold = nil
+        let run = sync.importMedicines()
+        for _ in 0..<10 { await Task.yield() }
+        XCTAssertEqual(run.summary.state, .asking)
+        XCTAssertTrue(health.medicationAnchors.isEmpty)
+        pause.release()
+        _ = await run.task.value
+        await foreground.value
+        await sync.foreground()
+        XCTAssertEqual(health.medicationRequests, 1)
+        XCTAssertEqual(health.requestCalls, 0)
+        XCTAssertNotNil(medicines.asked)
+        XCTAssertEqual(try rows(sync.store), 1)
+    }
+
+    func testPermissionErrorAndHiddenRefusal_US78_AC15_AC17() async throws {
+        let sync = try parts(engine: HealthEngine())
+        health.medicationRequestError = CocoaError(.featureUnsupported)
+        let failure = await sync.importMedicines().task.value
+        XCTAssertEqual(failure, .failed)
+        XCTAssertNil(medicines.asked)
+        XCTAssertTrue(health.medicationAnchors.isEmpty)
+        health.medicationRequestError = nil
+        health.pendingMedicines = []
+        let hidden = await sync.importMedicines().task.value
+        XCTAssertEqual(hidden, .nothingFound)
+        XCTAssertEqual(health.medicationAnchors, [nil])
+        XCTAssertEqual(health.requestCalls, 0)
+        XCTAssertEqual(health.recordReads, 0)
+        XCTAssertNotNil(medicines.asked)
+        health.supportsHealthRecords = false
+        let unsupported = await sync.importMedicines().task.value
+        XCTAssertEqual(unsupported, .failed)
+        XCTAssertEqual(health.medicationRequests, 2)
+    }
+
+    func testBackgroundSilentMedicinesAloneCountAsAccess_US78_AC16() async throws {
+        XCTAssertEqual(HealthKitClient.medicationRecords, HKClinicalType(.medicationRecord))
+        XCTAssertFalse(HealthKitClient.requested.share.contains(HealthKitClient.medicationRecords))
+        XCTAssertFalse(HealthKitClient.requested.read.contains(HealthKitClient.medicationRecords))
+        memory.connected = true
+        health.writable = []
+        let sync = try parts(engine: HealthEngine())
+        let page = sync.medicineImportPage
+        let records = health.pendingMedicines
+        health.pendingMedicines = []
+        await sync.refresh()
+        XCTAssertNil(medicines.anchor)
+        XCTAssertEqual(sync.status, .notAllowed)
+        health.pendingMedicines = records
+        await sync.refresh()
+        XCTAssertEqual(try rows(sync.store), 1)
+        guard case .upToDate = sync.status else { return XCTFail("Medicines alone grant access") }
+        let anchor = try XCTUnwrap(medicines.anchor)
+        await sync.refresh()
+        XCTAssertEqual(health.medicationAnchors, [nil, nil, anchor])
+        XCTAssertEqual(medicines.rules, 1)
+        XCTAssertEqual(health.medicationRequests, 0)
+        XCTAssertNil(memory.labResultsAnchor)
+        XCTAssertNil(sync.medicationImport)
+        XCTAssertEqual(page.state, .idle)
+    }
+
+    func testFailedWriteAndUnreadBatchDoNotLoseTheCursor_US78_AC16() async throws {
+        memory.connected = true
+        let sync = try parts(engine: HealthEngine())
+        let old = Data("older".utf8)
+        medicines.advance(old, rules: 0)
+        let file = sync.store.file
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        await sync.refresh()
+        XCTAssertEqual(health.medicationAnchors, [nil])
+        XCTAssertEqual(medicines.anchor, old)
+        XCTAssertEqual(medicines.rules, 0)
+        XCTAssertEqual(try rows(sync.store), 0)
+        try FileManager.default.removeItem(at: file)
+        health.pendingMedicines.append(HealthRecord(sourceId: "fiction", resourceType: "MedicationRequest", fhirVersion: "4.0.1", json: "{"))
+        await sync.refresh()
+        XCTAssertEqual(try rows(sync.store), 1)
+        XCTAssertTrue(medicines.incomplete)
+        XCTAssertEqual(medicines.anchor, old)
+        health.pendingMedicines = [Self.order]
+        await sync.refresh()
+        XCTAssertEqual(health.medicationAnchors, [nil, nil, nil])
+        XCTAssertFalse(medicines.incomplete)
+        XCTAssertEqual(medicines.rules, 1)
+        XCTAssertNotEqual(medicines.anchor, old)
+    }
+
+    func testLockedMedicineReadWaitsForUnlockAndRetries_US78_AC16() async throws {
+        memory.connected = true
+        health.medicationLocked = true
+        let sync = try parts(engine: HealthEngine())
+        await sync.refresh()
+        XCTAssertEqual(sync.status, .waitingForUnlock)
+        XCTAssertEqual(health.medicationAnchors, [nil])
+        XCTAssertNil(medicines.anchor)
+        XCTAssertEqual(try rows(sync.store), 0)
+        health.medicationLocked = false
+        await sync.refresh()
+        XCTAssertEqual(health.medicationAnchors, [nil, nil])
+        XCTAssertNotNil(medicines.anchor)
+        XCTAssertEqual(try rows(sync.store), 1)
+    }
+
+    func testViewsAndReviewSaveUseTheSameTarget_US78_AC24() async throws {
+        let sync = try parts(engine: HealthEngine())
+        let imported = await sync.importMedicines().task.value
+        XCTAssertEqual(imported, .imported(1))
+        let target = sync.clinicalTarget
+        let list = try await sync.medicationView(.list, on: target)
+        let groups = try JSONSerialization.jsonObject(with: Data(list.utf8)) as? [String: Any]
+        XCTAssertEqual((groups?["current"] as? [Any])?.count, 1)
+        let review = try await sync.medicationView(.review, on: target)
+        var draft = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(review.utf8)) as? [String: Any])
+        draft["choices"] = [["kind": "taking", "drug": "atorvastatin", "dose": 20] as [String: Any]]
+        let edit = MedicationEdit.review(String(decoding: try JSONSerialization.data(withJSONObject: draft), as: UTF8.self))
+        let saved = await sync.saveMedicines(edit, on: target)
+        XCTAssertEqual(try saved.get(), .reviewed(MedicationReviewCounts(confirmed: 1)))
+        let replay = await sync.saveMedicines(edit, on: target)
+        guard case .failure(.stale) = replay else { return XCTFail("A stale draft must fail") }
+        _ = await sync.store.erasePhone(historyJSON: nil) { _ in true }
+        let moved = await sync.saveMedicines(edit, on: target)
+        guard case .failure(.moved) = moved else { return XCTFail("An erase must invalidate the target") }
+    }
+
+    func testOlderEngineWithoutImportDoorKeepsFileAnchorAndRules_US78_AC24() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let strip = "HealthEngine = Object.assign({}, HealthEngine); delete HealthEngine.medicationImportJson;"
+        let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
+        memory.connected = true
+        let old = Data("older".utf8)
+        medicines.advance(old, rules: 0)
+        let sync = try parts(engine: engine)
+        let before = sync.store.recordJSON
+        await sync.refresh()
+        let manual = await sync.importMedicines().task.value
+        XCTAssertEqual(manual, .failed)
+        XCTAssertEqual(health.medicationAnchors, [nil, nil])
+        XCTAssertEqual(sync.store.recordJSON, before)
+        XCTAssertEqual(medicines.anchor, old)
+        XCTAssertEqual(medicines.rules, 0)
+    }
+
+    func testMissingViewReviewSaveAndRulesDoorsAreUnavailable_US78_AC24() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let strip = """
+        HealthEngine = Object.assign({}, HealthEngine);
+        delete HealthEngine.medicationListJson;
+        delete HealthEngine.medicationReviewJson;
+        delete HealthEngine.medicationReviewSaveJson;
+        delete HealthEngine.medicationRecordsRulesJson;
+        """
+        let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
+        memory.connected = true
+        let sync = try parts(engine: engine)
+        let target = sync.clinicalTarget
+        let before = sync.store.recordJSON
+        await sync.refresh()
+        XCTAssertTrue(health.medicationAnchors.isEmpty)
+        XCTAssertFalse(health.recordAnchors.isEmpty, "The pass still ran")
+        for view in [AppleHealthSync.MedicationView.list, .review] {
+            do {
+                _ = try await sync.medicationView(view, on: target)
+                XCTFail("A missing door must not draw an empty view")
+            } catch MedicationFailure.unavailable {}
+        }
+        let result = await sync.saveMedicines(.review("{}"), on: target)
+        guard case .failure(.unavailable) = result else { return XCTFail("Missing Save must be unavailable") }
+        XCTAssertEqual(sync.store.recordJSON, before)
+    }
+}

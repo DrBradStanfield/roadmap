@@ -125,11 +125,12 @@ final class DemoHealthRecords: HealthStoreClient {
 
     let isAvailable = true
     let supportsHealthRecords = true
-    func requestAuthorization() async throws -> Bool { false }
-    func requestLabResults() async throws -> Bool { false }
+    func requestAuthorization() async throws -> Set<ClinicalKind> { [] }
+    func requestRecords(_ kind: ClinicalKind) async throws -> Bool { false }
     func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch { HealthBatch(samples: [], anchor: nil) }
     private(set) var recordReads = 0
-    func labResults(after anchor: Data?) async throws -> HealthRecordBatch {
+    func records(_ kind: ClinicalKind, after anchor: Data?) async throws -> HealthRecordBatch {
+        guard kind == .labs else { return HealthRecordBatch(records: [], anchor: nil) }
         recordReads += 1
         return HealthRecordBatch(records: records, anchor: Data("demo".utf8))
     }
@@ -147,10 +148,10 @@ final class DemoHealthRecords: HealthStoreClient {
 final class NoHealth: HealthStoreClient {
     let isAvailable = false
     let supportsHealthRecords = false
-    func requestAuthorization() async throws -> Bool { false }
-    func requestLabResults() async throws -> Bool { false }
+    func requestAuthorization() async throws -> Set<ClinicalKind> { [] }
+    func requestRecords(_ kind: ClinicalKind) async throws -> Bool { false }
     func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch { HealthBatch(samples: [], anchor: nil) }
-    func labResults(after anchor: Data?) async throws -> HealthRecordBatch { HealthRecordBatch(records: [], anchor: nil) }
+    func records(_ kind: ClinicalKind, after anchor: Data?) async throws -> HealthRecordBatch { HealthRecordBatch(records: [], anchor: nil) }
     func canWrite(_ kind: HealthKind) -> Bool { false }
     func save(_ write: HealthWrite) async throws {}
     func observe(_ kinds: [HealthKind], onChange: @escaping @MainActor () async -> Void) {}

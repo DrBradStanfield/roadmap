@@ -7,19 +7,19 @@ import UIKit
 /// In: new readings since each kind's anchor go to the engine as one edit
 /// (`appleHealth`), whose rules decide what lands; the anchor moves only after
 /// the record is on disk, so a refused or failed save reads them again later.
-/// Lab results from Health Records (US-72), where Apple offers them, come the same way
-/// (`healthRecords`), through the same line, with their own anchor.
+/// Lab results (US-72) and medicines (US-78) share a query turn and the ordered
+/// save line. Each clinical type keeps its own anchor and permission history.
 /// Out: the engine lists the values a person entered (`healthWritesJson`); each
 /// is written once per version.
 ///
 /// Its state is on the main actor; HealthKit and the engine are awaited. An import
-/// goes through `RecordStore.applyNow`, in the store's one ordered line, so an import
+/// goes through the store's one ordered line, so an import
 /// and a typed save never overlap: each edit reads the record as it is at its turn.
 /// Its run state is one mode, `Run` (lead H27, AppleHealthRun.swift): a run asked for while one
 /// is going queues one more, and the running one loops.
 ///
 /// An erase disconnects Apple Health (US-72 AC10): automatic reads stop and every anchor resets.
-/// A tap can still import lab results alone (AC20). Each pass first
+/// A tap can still import one clinical type alone. Each pass first
 /// asks `EraseGate` about the record's erase, and every batch is saved on the record's mark
 /// taken before it was read, so a batch read before an erase never lands after it.
 ///
@@ -54,14 +54,16 @@ final class AppleHealthSync {
     /// Settings' footer says lab results were skipped for a bad date (US-72 AC18): a cache of
     /// `memory.labResultsUndated`, written only by `setUndated`, so it survives a restart until seen.
     private(set) var undatedFooter = false
+    @ObservationIgnored var medicationImport: MedicationRun?
+    let medicationMemory: MedicationMemory
     @ObservationIgnored var labImport: LabImport?
     @ObservationIgnored var labTurn: Task<Void, Never>?
-    @ObservationIgnored var manualLabRevision: Int?
+    @ObservationIgnored var manualClinicalRevision: Int?
 
     let store: RecordStore
     private let engine: HealthEngine
     let client: HealthStoreClient
-    private let memory: HealthSyncMemory
+    let memory: HealthSyncMemory
     /// What an erase owes Apple Health, paid one at a time (AppleHealthOwed.swift).
     private let owed: OwedPay
     /// US-56's cards, read as soon as the sheet is answered (`connect`).
@@ -71,7 +73,7 @@ final class AppleHealthSync {
     /// Who waits for the running pass to end: a refresh asked for during it, an erase's `drained`.
     private(set) var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
     private var started = false
-    @ObservationIgnored private var labRequest: Task<Void, Error>?
+    @ObservationIgnored var requests: [ClinicalKind?: Task<Void, Error>] = [:]
     /// Where the two Health Records events go (US-72 AC13); RootView sets it.
     @ObservationIgnored var analytics: Analytics?
 
@@ -80,11 +82,12 @@ final class AppleHealthSync {
     private let reread: @MainActor () async -> Void
 
     init(store: RecordStore, engine: HealthEngine, client: HealthStoreClient, memory: HealthSyncMemory = HealthSyncMemory(),
-         live: LiveHealth? = nil, reread: @escaping @MainActor () async -> Void = {}) {
+         medicationMemory: MedicationMemory = MedicationMemory(), live: LiveHealth? = nil, reread: @escaping @MainActor () async -> Void = {}) {
         self.store = store
         self.engine = engine
         self.client = client
         self.memory = memory
+        self.medicationMemory = medicationMemory
         owed = OwedPay(client: client, memory: memory)
         self.live = live
         self.reread = reread
@@ -139,13 +142,8 @@ final class AppleHealthSync {
         _ = followErase()
         let started = labIdentity
         do {
-            // Health showed its lab results sheet because HealthKit said one was needed (AC13).
-            let asked = try await client.requestAuthorization()
+            try await askForRecords(nil)
             guard started == labIdentity else { return }
-            if asked {
-                memory.labResultsAsked = .now
-                analytics?.event(.healthRecordsAsked)
-            }
         } catch {
             guard started == labIdentity else { return }
             send(.connectFailed(error.localizedDescription))
@@ -163,34 +161,21 @@ final class AppleHealthSync {
     }
 
     /// Coming on screen (the app's `follow`), never from a background wake, where no sheet
-    /// can show: a person who connected before lab results were asked for gets Health's lab
-    /// results sheet when HealthKit says one is needed (US-72 AC1, AC13), once. HealthKit
+    /// can show, ask once for each clinical type still due on an older connection. HealthKit
     /// keeps saying so for a person with no Health Records account, or who closed the sheet,
     /// so a sheet once shown is remembered and coming on screen never shows one again.
     /// Then the refresh, which imports what they allowed.
     func foreground() async {
         await deleteOwed()
-        if memory.connected, memory.labResultsAsked == nil { try? await askForLabResults() }
+        if memory.connected, followErase() {
+            if memory.labResultsAsked == nil { try? await askForRecords(.labs) }
+            if memory.connected, medicationMemory.asked == nil { try? await askForRecords(.medicines) }
+        }
         await refresh()
     }
 
     /// Health Records works on this phone, connected or not: every place that names it reads this (US-72 AC20).
     var offersHealthRecords: Bool { client.isAvailable && client.supportsHealthRecords }
-
-    /// Foreground can retry a failed ask. A deliberate import shows the failure on the page.
-    func askForLabResults() async throws {
-        if let labRequest { return try await labRequest.value }
-        guard offersHealthRecords else { return }
-        let request = Task {
-            defer { self.labRequest = nil }
-            if try await client.requestLabResults() {
-                memory.labResultsAsked = .now
-                analytics?.event(.healthRecordsAsked)
-            }
-        }
-        labRequest = request
-        try await request.value
-    }
 
     /// Apple asks for HealthKit's observer queries and background delivery to be set up
     /// as the process starts, before `application(_:didFinishLaunchingWithOptions:)`
@@ -252,7 +237,7 @@ final class AppleHealthSync {
     private func onePass() async -> RunEvent {
         guard followErase(), memory.connected else { return .gateClosed }
         // Taken before anything is read: an erase from here on refuses this pass's saves.
-        let pass = Pass(mark: store.mark, generation: generation)
+        let pass = clinicalTarget
         do {
             try await importNew(on: pass)
             try still(pass)
@@ -299,6 +284,8 @@ final class AppleHealthSync {
     private func disconnect() {
         generation += 1
         labImport = nil
+        medicationImport = nil
+        medicationMemory.reset()
         memory.oweWritten()
         refreshOwedFooter()
         send(.disconnect(wasConnected: memory.connected))
@@ -353,21 +340,18 @@ final class AppleHealthSync {
     }
 
     /// What a pass began under: the record's mark and the connection generation.
-    private struct Pass {
-        let mark: RecordStore.Mark
-        let generation: Int
-    }
+    private typealias Pass = ClinicalTarget
 
     /// The one rule, for a pass: its mark no longer holds (an erase landed since it began), or
     /// its connection generation moved (an erase disconnected Apple Health).
     private func still(_ pass: Pass) throws {
-        guard pass.mark.holds(at: store.mark), pass.generation == generation else { throw RecordMoved() }
+        guard pass.mark.holds(at: store.mark), pass.identity.generation == generation else { throw RecordMoved() }
     }
 
     /// No kind may be written and none has given a reading (US-25 AC15b). iOS hides a refused
     /// read, so an empty Health whose writes were refused looks the same, and says the same.
     private var noAccess: Bool {
-        !HealthKind.allCases.contains { client.canWrite($0) || memory.anchor(for: $0) != nil } && memory.labResultsAnchor == nil
+        !HealthKind.allCases.contains { client.canWrite($0) || memory.anchor(for: $0) != nil } && memory.labResultsAnchor == nil && medicationMemory.anchor == nil
     }
 
     private func importNew(on pass: Pass) async throws {
@@ -384,6 +368,8 @@ final class AppleHealthSync {
             memory.setAnchor(batch.anchor, for: kind)
         }
         try await importLabResults(on: pass)
+        try still(pass)
+        try await importNewMedicines(on: pass)
     }
 
     /// Lab results (US-72), as a kind: no anchor until a batch brought some (a refused read
@@ -399,7 +385,7 @@ final class AppleHealthSync {
             memory.labResultsRules = rules
         }
         let anchor = memory.labResultsAnchor
-        let batch = try await readLabs(after: anchor) { try self.still(pass) }
+        let batch = try await readRecords(.labs, after: anchor) { try self.still(pass) }
         try still(pass)
         if anchor == nil, batch.records.isEmpty { return }
         var undated = false
@@ -452,7 +438,7 @@ final class AppleHealthSync {
             try still(pass)
             do {
                 try await client.save(write)
-                if pass.generation == generation {
+                if pass.identity.generation == generation {
                     memory.setWritten(write.version, for: write.syncId)
                 } else {
                     memory.owe(write.version, for: write.syncId)
@@ -484,8 +470,8 @@ final class AppleHealthSync {
                 guard let self else { return }
                 self.watchRecord()
                 let now = (self.store.revision, self.store.predatesErase)
-                // A manual lab save alone needs no second read. Keep every other trigger.
-                if now.0 == seen.0 + 1, now.1 == seen.1, self.manualLabRevision == now.0 { return }
+                // A manual clinical save alone needs no second read. Keep every other trigger.
+                if now.0 == seen.0 + 1, now.1 == seen.1, self.manualClinicalRevision == now.0 { return }
                 if now != seen { await self.refresh() }
             }
         }

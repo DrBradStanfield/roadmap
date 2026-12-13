@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c612cf7a0399dbd7
+// contractHash: 0f2ffbb519cb6663
 
 import Foundation
 import JavaScriptCore
@@ -331,6 +331,51 @@ extension HealthEngine {
     /// `phoneUnitSystem`: answers at once; nil from an engine without it.
     func doorPhoneUnitSystem(locale: String, timeZone: String, measurement: String, regionMeasurement: String) throws -> String? {
         try optionalCall("phoneUnitSystem", [locale, timeZone, measurement, regionMeasurement])
+    }
+
+    /// `medicationRecordsRulesJson`: answers at once; nil from an engine without it.
+    func doorMedicationRecordsRulesJson() throws -> String? {
+        try optionalCall("medicationRecordsRulesJson", [])
+    }
+
+    /// `medicationListJson`: answers at once; nil from an engine without it.
+    func doorMedicationListJson(recordJson: String, nowIso: String, deviceId: String) throws -> String? {
+        try optionalCall("medicationListJson", [recordJson, nowIso, deviceId])
+    }
+
+    /// `medicationReviewJson`: answers at once; nil from an engine without it.
+    func doorMedicationReviewJson(recordJson: String, recordId: String, incomplete: Bool, nowIso: String, deviceId: String) throws -> String? {
+        try optionalCall("medicationReviewJson", [recordJson, recordId, incomplete, nowIso, deviceId])
+    }
+
+    /// `medicationImportJson`: answers a Promise; nil from an engine without it.
+    func doorMedicationImportJson(recordsJson: String, recordJson: String, recordId: String, erase: String, nowIso: String, deviceId: String) async throws -> String? {
+        try await optionalCall("medicationImportJson", [recordsJson, recordJson, recordId, erase, nowIso, deviceId], read: HealthEngine.text)
+    }
+
+    /// `medicationImportJson`, its settled value read by `read` on the engine's queue.
+    func doorMedicationImportJson<T: Sendable>(recordsJson: String, recordJson: String, recordId: String, erase: String, nowIso: String, deviceId: String, read: @escaping (JSValue) throws -> T) async throws -> T? {
+        try await optionalCall("medicationImportJson", [recordsJson, recordJson, recordId, erase, nowIso, deviceId], read: read)
+    }
+
+    /// `medicationImportJson`'s answer read as MedicationImportResult: a field this build does not know is ignored, an optional one left out is nil.
+    static func readMedicationImportJson(_ text: String) throws -> MedicationImportResult {
+        try JSONDecoder().decode(MedicationImportResult.self, from: Data(text.utf8))
+    }
+
+    /// `medicationReviewSaveJson`: answers a Promise; nil from an engine without it.
+    func doorMedicationReviewSaveJson(draftJson: String, incomplete: Bool, recordJson: String, recordId: String, erase: String, nowIso: String, deviceId: String) async throws -> String? {
+        try await optionalCall("medicationReviewSaveJson", [draftJson, incomplete, recordJson, recordId, erase, nowIso, deviceId], read: HealthEngine.text)
+    }
+
+    /// `medicationReviewSaveJson`, its settled value read by `read` on the engine's queue.
+    func doorMedicationReviewSaveJson<T: Sendable>(draftJson: String, incomplete: Bool, recordJson: String, recordId: String, erase: String, nowIso: String, deviceId: String, read: @escaping (JSValue) throws -> T) async throws -> T? {
+        try await optionalCall("medicationReviewSaveJson", [draftJson, incomplete, recordJson, recordId, erase, nowIso, deviceId], read: read)
+    }
+
+    /// `medicationReviewSaveJson`'s answer read as MedicationReviewResult: a field this build does not know is ignored, an optional one left out is nil.
+    static func readMedicationReviewSaveJson(_ text: String) throws -> MedicationReviewResult {
+        try JSONDecoder().decode(MedicationReviewResult.self, from: Data(text.utf8))
     }
 
     /// `labResultsRulesJson`: answers at once; nil from an engine without it.

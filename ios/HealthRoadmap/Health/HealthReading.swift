@@ -55,13 +55,13 @@ struct HealthBatch: Sendable {
     let anchor: Data?
 }
 
-// `HealthRecord`, one lab result from Health Records handed to the engine as it came (US-72), is
+// `HealthRecord`, one clinical resource from Health Records handed to the engine as it came (US-72), is
 // generated (Engine/Generated/EngineContract.swift). Swift parses nothing (D2): the engine reads the
 // FHIR JSON and decides whether it lands. `sourceId`: the HealthKit source, the institution's account,
 // the FHIR endpoint the resource's id is unique within (HKFHIRResource.identifier); `resourceType`:
 // `Observation` for a lab result; `fhirVersion`: "1.0.2" (DSTU2) or "4.0.1" (R4); `json`: the resource.
 
-/// New lab results since an anchor, and the anchor to keep once they are saved.
+/// Clinical records since an anchor, and the anchor to keep once they are saved.
 struct HealthRecordBatch: Sendable {
     let records: [HealthRecord]
     let anchor: Data?

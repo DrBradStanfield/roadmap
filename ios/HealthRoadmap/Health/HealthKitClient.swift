@@ -16,22 +16,28 @@ final class HealthKitClient: HealthStoreClient {
     /// Apple's own check: the phone's region, or records already downloaded (US-72 AC1).
     var supportsHealthRecords: Bool { store.supportsHealthRecords() }
 
-    func requestAuthorization() async throws -> Bool {
+    func requestAuthorization() async throws -> Set<ClinicalKind> {
         let (share, read) = Self.requested
-        // Lab results only where Health Records works (US-72 AC1): elsewhere the sheet offers nothing.
         guard supportsHealthRecords else {
             try await store.requestAuthorization(toShare: share, read: read)
-            return false
+            return []
         }
-        // Asked first: once the request is answered, Health no longer says it was needed (AC13).
-        let asking = try await store.statusForAuthorizationRequest(toShare: [], read: [Self.labResults]) == .shouldRequest
-        try await store.requestAuthorization(toShare: share, read: read.union([Self.labResults]))
-        return asking
+        // Once the sheet closes HealthKit no longer says which types were due.
+        var due = Set<ClinicalKind>()
+        for kind in [ClinicalKind.labs, .medicines] {
+            if try await needsRequest(kind) { due.insert(kind) }
+        }
+        try await store.requestAuthorization(toShare: share, read: read.union([Self.labResults, Self.medicationRecords]))
+        return due
     }
 
-    func requestLabResults() async throws -> Bool {
-        guard try await store.statusForAuthorizationRequest(toShare: [], read: [Self.labResults]) == .shouldRequest else { return false }
-        try await store.requestAuthorization(toShare: [], read: [Self.labResults])
+    private func needsRequest(_ kind: ClinicalKind) async throws -> Bool {
+        try await store.statusForAuthorizationRequest(toShare: [], read: [Self.type(for: kind)]) == .shouldRequest
+    }
+
+    func requestRecords(_ kind: ClinicalKind) async throws -> Bool {
+        guard supportsHealthRecords, try await needsRequest(kind) else { return false }
+        try await store.requestAuthorization(toShare: [], read: [Self.type(for: kind)])
         return true
     }
 
@@ -56,8 +62,8 @@ final class HealthKitClient: HealthStoreClient {
         return HealthBatch(samples: samples, anchor: data)
     }
 
-    func labResults(after anchor: Data?) async throws -> HealthRecordBatch {
-        let (added, data) = try await addedSamples(.clinicalRecord(type: Self.labResults), after: anchor)
+    func records(_ kind: ClinicalKind, after anchor: Data?) async throws -> HealthRecordBatch {
+        let (added, data) = try await addedSamples(.clinicalRecord(type: Self.type(for: kind)), after: anchor)
         // Deletions ignored, as for vitals (D6): the engine decides what an amendment does.
         let records = added.compactMap { sample -> HealthRecord? in
             guard let resource = sample.fhirResource, let json = String(data: resource.data, encoding: .utf8) else { return nil }
@@ -68,6 +74,8 @@ final class HealthKitClient: HealthStoreClient {
             return HealthRecord(sourceId: sample.sourceRevision.source.bundleIdentifier,
                                 resourceType: resource.resourceType.rawValue, fhirVersion: resource.fhirVersion.stringRepresentation, json: json)
         }
+        // A missing resource could be a withdrawal. Retry the batch before offering choices.
+        if kind == .medicines, records.count != added.count { throw MedicationFailure.unreadable }
         return HealthRecordBatch(records: records, anchor: data)
     }
 
@@ -193,7 +201,7 @@ final class HealthKitClient: HealthStoreClient {
     /// sync's own `start` then keeps those queries rather than adding a second set.
     func observe(_ kinds: [HealthKind], onChange: @escaping @MainActor () async -> Void) {
         guard observers.isEmpty else { return }
-        // Lab results too, where Health Records works (US-72). If background delivery is refused
+        // Clinical records too, where Health Records works (US-72). If background delivery is refused
         // for them, the observer still runs while the app is open, and unlock and coming to the
         // foreground refresh as for vitals.
         for type in Self.observedTypes(kinds, labResults: supportsHealthRecords) {
@@ -231,8 +239,14 @@ final class HealthKitClient: HealthStoreClient {
 
     // MARK: HealthKit types
 
-    /// Lab results, the one Health Records type the app reads (US-72): read-only by Apple's rule.
+    /// Both clinical types are read-only.
     nonisolated static let labResults = HKClinicalType(.labResultRecord)
+
+    nonisolated static let medicationRecords = HKClinicalType(.medicationRecord)
+
+    private static func type(for kind: ClinicalKind) -> HKClinicalType {
+        kind == .labs ? labResults : medicationRecords
+    }
 
     private nonisolated static func identifier(_ kind: HealthKind) -> HKQuantityTypeIdentifier {
         switch kind {
@@ -264,7 +278,7 @@ final class HealthKitClient: HealthStoreClient {
     /// `AppleHealthSync.refresh` folds the second into the run already going.
     nonisolated static func observedTypes(_ kinds: [HealthKind], labResults: Bool) -> [HKSampleType] {
         let vitals: [HKSampleType] = kinds.flatMap(quantityTypes)
-        return labResults ? vitals + [Self.labResults] : vitals
+        return labResults ? vitals + [Self.labResults, Self.medicationRecords] : vitals
     }
 
     private static func predicate(_ kind: HealthKind) -> HKSamplePredicate<HKSample> {

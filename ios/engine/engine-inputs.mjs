@@ -48,6 +48,8 @@ export const IPHONE_INPUTS = {
   myHealth: [
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
     'device-import.ts', 'health-records-fhir.ts', 'health-records-import.ts', 'history-change.ts',
+    'health-records-medication-fhir.ts', 'health-records-medications.ts', 'medication-digest.ts',
+    'medication-offers.ts', 'medication-recognition.ts', 'medication-review.ts',
     'input-form.ts', 'medication-annotations.ts', 'medication-change.ts', 'medication-fields.ts',
     'medication-options.ts', 'metric-tint.ts', 'one-line.ts', 'phone-units.ts', 'plan-rows.ts', 'plan-sections.ts', 'plan-series.ts', 'plan-topics.ts',
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',

@@ -132,7 +132,7 @@ enum HealthRecordsImport: Equatable, Sendable {
         func saved(before: String?, revision: Int) {
             guard let health else { return }
             let store = health.store
-            if store.revision == revision + 1 { health.manualLabRevision = store.revision }
+            if store.revision == revision + 1 { health.manualClinicalRevision = store.revision }
             guard let before, let after = store.readable, before != after.json else { return }
             ids = Set(Record.labs(after.json).map(\.id)).subtracting(Record.labs(before).map(\.id))
         }
@@ -191,12 +191,35 @@ extension AppleHealthSync {
 
     var labIdentity: LabIdentity { LabIdentity(generation: generation, erasures: store.erasures) }
 
+    /// nil is Connect. A tap can join that sheet or one for its own type. Different
+    /// requests wait their turn so HealthKit never has to present two sheets at once.
+    func askForRecords(_ kind: ClinicalKind?) async throws {
+        if let pending = requests[nil] ?? requests[kind] { return try await pending.value }
+        guard kind == nil || offersHealthRecords else { return }
+        let started = labIdentity
+        let request = Task { @MainActor [requests] in
+            defer { self.requests[kind] = nil }
+            for earlier in requests.values { _ = await earlier.result }
+            guard started == labIdentity else { throw CancellationError() }
+            let due: Set<ClinicalKind>
+            if let kind { due = try await client.requestRecords(kind) ? [kind] : [] }
+            else { due = try await client.requestAuthorization() }
+            if due.contains(.medicines) { medicationMemory.asked = .now }
+            if due.contains(.labs) {
+                memory.labResultsAsked = .now
+                analytics?.event(.healthRecordsAsked)
+            }
+        }
+        requests[kind] = request
+        try await request.value
+    }
+
     /// Only the query is exclusive. Each caller checks its own erase guard after waiting.
-    func readLabs(after anchor: Data?, check: @escaping @MainActor () throws -> Void) async throws -> HealthRecordBatch {
+    func readRecords(_ kind: ClinicalKind, after anchor: Data?, check: @escaping @MainActor () throws -> Void) async throws -> HealthRecordBatch {
         let query = Task { @MainActor [labTurn] in
             await labTurn?.value
             try check()
-            return try await client.labResults(after: anchor)
+            return try await client.records(kind, after: anchor)
         }
         labTurn = Task { _ = await query.result }
         return try await query.value
@@ -229,13 +252,13 @@ extension AppleHealthSync {
         let failed = HealthRecordsImport.Ended(failure: HealthRecordsText.failed)
         guard summary.isCurrent else { return nil }
         guard offersHealthRecords else { return failed }
-        do { try await askForLabResults() } catch { return failed }
+        do { try await askForRecords(.labs) } catch { return failed }
         guard summary.isCurrent else { return nil }
         summary.send(.answered)
         // Taken after Apple's sheet: a cloud linked or unlinked while it showed is not a failure. An erase is `isCurrent`'s.
         let mark = store.mark
         do {
-            let batch = try await readLabs(after: nil) {
+            let batch = try await readRecords(.labs, after: nil) {
                 guard summary.isCurrent else { throw CancellationError() }
             }
             guard summary.isCurrent else { return nil }

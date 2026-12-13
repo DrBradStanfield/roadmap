@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { contractSchema } from './contract-swift';
 import { DOORS, EDIT_OUTCOME, type Door } from './contract';
 import * as entry from './entry';
+import { read, sample, now } from '../../packages/health-core/src/medication-provider.fixtures';
 import { engine } from './bundle';
 import { answered } from './bundle.test-helpers';
 import { UPLOAD_REFUSAL_REASONS } from './upload-doors';
@@ -94,6 +95,8 @@ describe('bridge contract (US-25 AC18)', () => {
   // optional door's flag is not hashed, and no build is cut on 240ba281cc07e5e8 before the last
   // envelope step (ios/architecture.md D3's hard condition), so no build reads the old shape.
   // The Save, a Promise door, with AC51's bridge move; documentOriginal and cloudEraseHeld with AC52's.
+  const provider = JSON.stringify(read(sample()));
+  const snapshot = JSON.parse(entry.medicationReviewJson(provider, 'phone', false, now, 'phone'));
   const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; words?: string[]; envelope?: true }> = {
     phoneEdit: {
       args: ['recordJson', 'editJson', 'shownEpoch', 'shownUnits', 'shownLpaUnit', 'nowIso', 'deviceId', 'unitsJson'],
@@ -102,6 +105,25 @@ describe('bridge contract (US-25 AC18)', () => {
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
+    medicationRecordsRulesJson: { args: [], call: [], shape: { version: 'number' }, envelope: true },
+    medicationImportJson: {
+      args: ['recordsJson', 'recordJson', 'recordId', 'erase', 'nowIso', 'deviceId'],
+      call: ['[]', provider, 'phone', '', now, 'phone'], envelope: true,
+      shape: { ok: 'boolean', record: 'string', outcome: { added: 'number', alreadyInRecord: 'number', withdrawn: 'number', notRead: 'number' } },
+    },
+    medicationListJson: {
+      args: ['recordJson', 'nowIso', 'deviceId'], call: [provider, now, 'phone'], envelope: true,
+      shape: { current: [[{ displayName: 'string', directions: 'string', providerStatus: 'string', date: 'string' }]], past: 'object', empty: 'string?' },
+    },
+    medicationReviewJson: {
+      args: ['recordJson', 'recordId', 'incomplete', 'nowIso', 'deviceId'], call: [provider, 'phone', false, now, 'phone'], envelope: true,
+      shape: { recordId: 'string', epoch: 'number', offers: [{ key: 'string', kind: 'string', versions: ['string'] }] },
+    },
+    medicationReviewSaveJson: {
+      args: ['draftJson', 'incomplete', 'recordJson', 'recordId', 'erase', 'nowIso', 'deviceId'],
+      call: [JSON.stringify({ ...snapshot, choices: [{ kind: 'dismiss' }] }), false, provider, 'phone', '', now, 'phone'], envelope: true,
+      shape: { ok: 'boolean', record: 'string', outcome: { confirmed: 'number' } },
+    },
     labResultsRulesJson: { args: [], call: [], shape: { version: 'number' }, envelope: true }, // lead M1, US-72
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read

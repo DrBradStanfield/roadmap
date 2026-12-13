@@ -183,27 +183,10 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(health.recordReads, 1)
     }
 
-    @MainActor private final class Hold {
-        private var resume: CheckedContinuation<Void, Never>?
-
-        func pause() async {
-            await withCheckedContinuation { resume = $0 }
-        }
-
-        func waitForPause() async {
-            while resume == nil { await Task.yield() }
-        }
-
-        func release() {
-            resume?.resume()
-            resume = nil
-        }
-    }
-
     func testConnectAndRefreshQueueBehindManualRead_US72_AC20() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.labHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let tap = sync.importHealthRecords()
@@ -226,7 +209,7 @@ final class HealthRecordsImportTests: XCTestCase {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
         health.pendingRecords = [Self.result]
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.requestHold = { await hold.pause() }
         let (store, sync) = try parts(health)
         let tap = sync.importHealthRecords()
@@ -246,7 +229,7 @@ final class HealthRecordsImportTests: XCTestCase {
     func testFreshTapAfterEraseOwnsItsCompletion_US72_AC20() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
-        let first = Hold(), second = Hold()
+        let first = ClinicalHold(), second = ClinicalHold()
         health.labHold = { await first.pause() }
         health.pendingRecords = [Self.result]
         let (store, sync) = try parts(health)
@@ -281,7 +264,7 @@ final class HealthRecordsImportTests: XCTestCase {
     func testDisconnectDropsAnUnfinishedTap_US72_AC20() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.labHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let run = sync.importHealthRecords()
@@ -296,7 +279,7 @@ final class HealthRecordsImportTests: XCTestCase {
 
     func testEraseWhileConnectingLeavesHealthDisconnected_US72_AC20() async throws {
         let health = FakeHealthStore()
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.authorizationHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let connect = Task { await sync.connect() }
@@ -313,7 +296,7 @@ final class HealthRecordsImportTests: XCTestCase {
         memory.connected = true
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.requestHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let foreground = Task { await sync.foreground() }
@@ -337,7 +320,7 @@ final class HealthRecordsImportTests: XCTestCase {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
         health.labRequestError = CocoaError(.featureUnsupported)
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.requestHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let foreground = Task { await sync.foreground() }
