@@ -15,7 +15,8 @@ struct ChartPoint: Identifiable {
     /// The row's printed number ("160"), what VoiceOver speaks for an exact point; nil for a limit.
     var text: String? = nil
 
-    /// Plot the engine's numbers. Read the label only when an older engine omits a number.
+    /// Plot the engine's numbers: a pressure's stored halves, else each row's `number` or limit `bound`. A row
+    /// without them (an engine older than the app's own, which it never runs) plots nothing; its text is never read as one.
     static func points(_ history: MetricHistory) -> [ChartPoint] {
         // Units that vary between reports draw no line: one would compare unlike numbers (US-21 AC3a).
         guard history.unitsNote == nil else { return [] }
@@ -23,9 +24,7 @@ struct ChartPoint: Identifiable {
             guard let date = DayText.date(row.day) else { return [] }
             if history.metric == MyData.bloodPressure {
                 // A half printed as a limit is drawn as a lab limit is: hollow, off its line (US-12 AC20a).
-                let systolic = row.systolicValue ?? row.systolic.flatMap(Double.init)
-                let diastolic = row.diastolicValue ?? row.diastolic.flatMap(Double.init)
-                return [("Systolic", systolic, row.systolic, row.systolicLimit), ("Diastolic", diastolic, row.diastolic, row.diastolicLimit)].compactMap { series, value, text, limit in
+                return [("Systolic", row.systolicValue, row.systolic, row.systolicLimit), ("Diastolic", row.diastolicValue, row.diastolic, row.diastolicLimit)].compactMap { series, value, text, limit in
                     value.map { ChartPoint(id: row.id + series, date: date, value: $0, series: series, limit: limit != nil, label: limit, text: limit == nil ? text : nil) }
                 }
             }
@@ -33,7 +32,7 @@ struct ChartPoint: Identifiable {
                 return [ChartPoint(id: row.id, date: date, value: bound, series: history.label, limit: true, label: row.value)]
             }
             // The engine's own number, unrounded: its text may round 0.001 to "0" (review R5).
-            return (row.number ?? Double(row.value)).map { [ChartPoint(id: row.id, date: date, value: $0, series: history.label, text: row.value)] } ?? []
+            return row.number.map { [ChartPoint(id: row.id, date: date, value: $0, series: history.label, text: row.value)] } ?? []
         }
     }
 }

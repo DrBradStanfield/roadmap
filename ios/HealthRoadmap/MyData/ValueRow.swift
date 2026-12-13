@@ -18,7 +18,7 @@ struct ValueRow: View {
     var target: String?
     /// The value before this one, in the same units, shown after it in brackets: "81 (74)".
     var previous: String?
-    /// A US height, shown in place of the value (AC17): as `heightText` when given, else feet and inches side by side.
+    /// A US height, shown in place of the value (AC17), as `heightText`.
     var feetInches: MyData.FeetInches?
     /// That height as the web prints it, 5'10" (the engine's heightText, US-25 AC45); nil from an engine before it.
     var heightText: String?
@@ -155,8 +155,8 @@ struct ValueRow: View {
     }
 
     /// A value and its unit: the unit under it in a compact row, beside it otherwise; the
-    /// previous value after it in brackets, smaller and grey; a US height as feet and inches
-    /// side by side; "Add" when there is none.
+    /// previous value after it in brackets, smaller and grey; a US height as the web prints it;
+    /// "Add" when there is none.
     @ViewBuilder
     private func reading(_ value: String?, _ unit: String, previous: String? = nil, feetInches: MyData.FeetInches? = nil, stacked: Bool) -> some View {
         if let value {
@@ -184,7 +184,7 @@ struct ValueRow: View {
                         // VoiceOver: "3.4, previous 2.9"; brackets alone say nothing out loud (the web's rule).
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(spokenLabel(parts[index].2, previous: previous))
-                        if feetInches == nil || !parts[index].1.isEmpty {
+                        if feetInches == nil {
                             Text(parts[index].1).font(stacked ? .caption : .subheadline).foregroundStyle(.secondary)
                         }
                     }
@@ -250,11 +250,10 @@ extension ValueRow {
     }
 
     /// A US height's parts as the row draws them, (shown, unit, what VoiceOver says): the web's 5'10"
-    /// whole when `text` is given (US-25 AC45), said as "5 ft 10 in"; else feet and inches side by
-    /// side, each said as its number, as before.
+    /// whole (`text`, US-25 AC45), said as "5 ft 10 in". With no `text` (an engine older than the app's
+    /// own, which it never runs) the spoken "5 ft 10 in" is shown, as the sheet and onboarding show it.
     nonisolated static func heightParts(_ height: MyData.FeetInches, text: String?) -> [(String, String, String)] {
-        if let text { return [(text, "", height.text)] }
-        return [(String(height.feet), "ft", String(height.feet)), (String(height.inches), "in", String(height.inches))]
+        [(text ?? height.text, "", height.text)]
     }
 
     /// What VoiceOver says for this row's value (the hidden column's copies say it too, unheard).

@@ -61,8 +61,8 @@ final class WebWordsTests: XCTestCase {
         let parts = ValueRow.heightParts(try XCTUnwrap(profile.feetInches), text: profile.heightText)
         XCTAssertEqual(parts.map(\.0), ["5'10\""])
         XCTAssertEqual(parts.map(\.2), ["5 ft 10 in"])
-        // From an engine before it: feet and inches side by side, as before.
-        XCTAssertEqual(ValueRow.heightParts(try XCTUnwrap(profile.feetInches), text: nil).map(\.1), ["ft", "in"])
+        // Without heightText (US-25 AC74): one part, the spoken words, as the sheet and onboarding show it; no second layout.
+        XCTAssertEqual(ValueRow.heightParts(try XCTUnwrap(profile.feetInches), text: nil).map(\.0), ["5 ft 10 in"])
         // Onboarding's summary line prints it the same way, and VoiceOver still says it in words.
         XCTAssertEqual(OnboardingSteps.summary(.height, profile: profile, weight: nil), "5'10\"")
         XCTAssertEqual(OnboardingSteps.spoken(.height, text: "5'10\"", profile: profile), "Height, 5 feet 10 inches")

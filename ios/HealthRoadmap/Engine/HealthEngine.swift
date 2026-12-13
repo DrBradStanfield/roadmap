@@ -159,17 +159,14 @@ actor HealthEngine {
     /// The units a new record starts in, "si" or "conventional" (US-54 AC6, US-05 AC8): health-core's
     /// `phoneUnitSystem` for the phone's tag, time zone, measurement system and its region's own one.
     /// The app always runs an engine at least as new as its bundled one (EngineBoot refuses an
-    /// over-the-air version not above it), so the door is there. Only a broken engine lacks it or
-    /// throws: then `newRecordJson`'s region answer, never a Swift copy of the rule.
+    /// over-the-air version not above it), so the door is there. nil only from a broken engine
+    /// without it: no starting units are written, and the record keeps the units it was made in.
     func regionUnits(locale: Locale = .current, timeZone: TimeZone = .current) throws -> String? {
         var components = Locale.Components(locale: locale)
         components.measurementSystem = nil
         let region = Locale(components: components).measurementSystem.identifier
-        if let units = try? doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: timeZone.identifier,
-                                                measurement: locale.measurementSystem.identifier, regionMeasurement: region) {
-            return units
-        }
-        return try newRecordUnits(locale: locale, timeZone: timeZone)
+        return try doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: timeZone.identifier,
+                                       measurement: locale.measurementSystem.identifier, regionMeasurement: region)
     }
 
     /// The lab results rules version (US-72, lead M1): health-core's `HEALTH_RECORDS_RULES_VERSION`
@@ -179,14 +176,6 @@ actor HealthEngine {
         struct Rules: Decodable { let version: Int }
         guard let json = try doorLabResultsRulesJson() else { return nil }
         return try JSONDecoder().decode(Rules.self, from: Data(json.utf8)).version
-    }
-
-    /// The units health-core's `detectUnitSystem` gives a region and time zone ("si" or
-    /// "conventional"), the web's first-visit rule (US-05 AC5): the units of a first-launch record.
-    func newRecordUnits(locale: Locale, timeZone: TimeZone) throws -> String? {
-        let record = try newRecord(now: .now, deviceId: "region", locale: locale, timeZone: timeZone)
-        let file = try JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any]
-        return (file?["profile"] as? [String: Any])?["unitSystem"] as? String
     }
 
     /// Applies one edit with health-core's own write rules. The record passed in is not changed.

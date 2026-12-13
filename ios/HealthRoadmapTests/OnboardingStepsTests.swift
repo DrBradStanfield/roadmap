@@ -119,7 +119,7 @@ final class OnboardingStepsTests: XCTestCase {
     /// (`hc-h23`) leaves a US phone in US units, and Settings' Region (`rg`) is the region.
     func testTheEngineReadsTheRegionFromTheFullTag_US05_AC7() throws {
         func engineUnits(_ id: String, _ zone: String) throws -> String? {
-            try engine.blocking { try $0.newRecordUnits(locale: Locale(identifier: id), timeZone: TimeZone(identifier: zone)!) }
+            try newRecordUnits(engine, locale: Locale(identifier: id), timeZone: TimeZone(identifier: zone)!)
         }
         XCTAssertEqual(try engineUnits("en_US@hours=h23", "America/Chicago"), "conventional")
         XCTAssertEqual(try engineUnits("en_US", "America/Chicago"), "conventional")
@@ -156,24 +156,34 @@ final class OnboardingStepsTests: XCTestCase {
             }
             XCTAssertEqual(door, row.phone, "\(row.id) \(row.zone): the door")
             XCTAssertEqual(try engine.blocking { try $0.regionUnits(locale: locale, timeZone: timeZone) }, row.phone, "\(row.id) \(row.zone)")
-            XCTAssertEqual(try engine.blocking { try $0.newRecordUnits(locale: locale, timeZone: timeZone) }, row.web, "\(row.id) \(row.zone): the region rule")
+            XCTAssertEqual(try newRecordUnits(engine, locale: locale, timeZone: timeZone), row.web, "\(row.id) \(row.zone): the region rule")
         }
         XCTAssertEqual(Self.unitRows.filter { $0.phone != $0.web }.map { "\($0.id) \($0.zone)" },
                        ["en-US Pacific/Auckland", "en America/New_York", "en-GB-u-rg-uszzzz Europe/London",
                         "en-US-u-ms-metric America/New_York", "en-GB-u-ms-ussystem Europe/London"])
     }
 
-    /// US-05 AC8: a broken engine without the door gets `newRecordJson`'s region answer, the web's
-    /// rule; no Swift copy of the phone's rule exists to fall back on.
-    func testAnEngineWithoutTheDoorGivesTheRegionAnswer_US05_AC8() throws {
+    /// US-25 AC74 (was US-05 AC8's fallback): a broken engine without the door gives no starting units,
+    /// so onboarding writes none and the record keeps the units it was made in; Swift reads no other answer.
+    func testAnEngineWithoutTheDoorGivesNoStartingUnits_US25_AC74() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let strip = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.phoneUnitSystem; return o; })(HealthEngine);"
         let broken = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
         XCTAssertNil(try broken.blocking { try $0.doorPhoneUnitSystem(locale: "en-US", timeZone: "America/New_York", measurement: "ussystem", regionMeasurement: "ussystem") })
         for row in Self.unitRows {
             let locale = Locale(identifier: row.id), timeZone = TimeZone(identifier: row.zone)!
-            XCTAssertEqual(try broken.blocking { try $0.regionUnits(locale: locale, timeZone: timeZone) }, row.web, "\(row.id) \(row.zone)")
+            let units = try broken.blocking { try $0.regionUnits(locale: locale, timeZone: timeZone) }
+            XCTAssertNil(units, "\(row.id) \(row.zone)")
+            XCTAssertNil(OnboardingSteps.regionUnits(hasValues: false, onlyMissing: false, current: "si", engine: units), "\(row.id) \(row.zone): nothing written")
         }
+    }
+
+    /// The units `newRecordJson` starts a record in for a region and time zone (health-core `detectUnitSystem`,
+    /// the web's first-visit rule, US-05 AC5), read from the record it makes.
+    private func newRecordUnits(_ engine: HealthEngine, locale: Locale, timeZone: TimeZone) throws -> String? {
+        let record = try engine.blocking { try $0.newRecord(now: .now, deviceId: "region", locale: locale, timeZone: timeZone) }
+        let file = try JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any]
+        return (file?["profile"] as? [String: Any])?["unitSystem"] as? String
     }
 
     func testARecordWithValuesOrFromTheCloudKeepsItsUnits_AC6() async {

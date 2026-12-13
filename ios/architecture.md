@@ -353,7 +353,9 @@ A signature means "the key holder approved this bundle", nothing more.
   must beat the bundled engine's, the anti-rollback rule above), so the door is normally there.
   Safety does not rest on that: Swift reaches an optional door only through
   `HealthEngine.optionalCall`, which answers nil for a door the engine lacks (the feature
-  unavailable, never a crash). That nil is the insurance, not the expected path. The frozen
+  unavailable, never a crash). That nil is the insurance, not the expected path, so behind it
+  Swift draws nothing or takes the neutral path, never its own copy of the rule or a second
+  engine answer read raw (US-25 AC74); the same holds for an optional answer field. The frozen
   shapes are append-only (`bridge.test.ts` snapshots each door's arguments and answer), and
   `EngineSelfTest`'s door list never names one. An optional door is removed only together with a
   bridge move, which no earlier build crosses: `labReviewGroupsJson` left that way (2026-12-04, US-52 AC20). Enforced:
@@ -2016,7 +2018,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     state, below), `OnboardingView` and `OnboardingPage` (one screen's layout). A new record's region
     units are health-core's `phoneUnitSystem` through the optional door of that name (US-05 AC8, lead
     M11): Swift sends its tag, time zone, measurement system and the region's own one; a broken engine
-    without the door gets `newRecordJson`'s region answer (`HealthEngine.regionUnits`), no Swift copy. The welcome story's first scene draws its made-up values in the same units (`WelcomeStory`, US-05 AC9, lead M16): its first frame keeps the locale's guess and swaps only where the engine disagrees. A confirmed stale weight takes the row's stored kilograms from the engine's `historyJson` with the weight shown in SI, the row's unrounded `number` (`OnboardingSteps.storedKilograms`, US-54 AC12, lead I-5); Swift never reads the row from the record. The tour after it (US-57): `TourState` (the tour's one
+    without the door gives no answer, so no starting units are written and the record keeps the units `newRecordJson` made it in (`HealthEngine.regionUnits`, US-25 AC74); no Swift copy, no second answer. The welcome story's first scene draws its made-up values in the same units (`WelcomeStory`, US-05 AC9, lead M16): its first frame keeps the locale's guess and swaps only where the engine disagrees. A confirmed stale weight takes the row's stored kilograms from the engine's `historyJson` with the weight shown in SI, the row's unrounded `number` (`OnboardingSteps.storedKilograms`, US-54 AC12, lead I-5); Swift never reads the row from the record. The tour after it (US-57): `TourState` (the tour's one
     state and its pure `transition`; `TourSight`, the facts My health's list reports), `TourTips`
     (`TourGuide`, which runs it; the three tips, one line each, as the app's own popovers; the step kept
     in TipKit's store; `TourSetup` hides the tour under `--ui-testing` unless `--show-tips`), `TourList`
