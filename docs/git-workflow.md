@@ -193,7 +193,8 @@ Hooks, guards and merge or ship tooling (`.claude/hooks/`, `tools/merge-gated.sh
 
 Only findings that risk data loss, security, privacy or clinical correctness are fixed before merge. The rest
 become leads in the untangle ledger (`docs/untangle/`). Rounds, re-checks and the finding format:
-docs/review-format.md. The cap counts per design as well as per PR: two refuted reviews of one design, across PRs
+docs/review-format.md. An empty review output is a failed review, never a pass; a pasted diff leaves fixture
+files out and names them for reading on disk (docs/gotchas.md, 2026-12-13). The cap counts per design as well as per PR: two refuted reviews of one design, across PRs
 or note revisions, go to `helper`, never a third patch (Brad 2026-11-21; PR 1906 went eight rounds).
 
 **Audit before signing** (Brad 2026-11-21). Any document that goes out in Brad's name (a statement, a store
@@ -260,6 +261,10 @@ and each time merges were blocked.
 - **A simulator suite result counts only with its evidence**: both time zones' `Executed N tests` lines and the
   head sha it ran on. Why: batch 2874's first suite run waited on a busy queue, returned, and was reported as
   completed with nothing run.
+- **A PR that deletes a Swift behaviour updates its tests in the same PR**: grep `ios/HealthRoadmapTests` and
+  `ios/HealthRoadmapUITests` for them. CI compiles the iPhone tests but does not run them (PR 2906, docs/gotchas.md).
+- **An engine answer that gains a field runs all of `npx vitest run ios/engine` before the push**, and recuts the
+  screen golden pins on purpose, with the reason in the commit (PR 2909, docs/gotchas.md).
 - **Every report to Brad names the current bottleneck** and what would remove it.
 - **A ruling carries its evidence** (Brad 2026-11-21). Every ruling the owner sends a worker cites the file:line
   or the failing test it rests on. A ruling from memory is marked as a guess, for the worker to check first.
