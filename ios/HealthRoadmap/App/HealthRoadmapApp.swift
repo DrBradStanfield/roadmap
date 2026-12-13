@@ -71,8 +71,9 @@ final class Launch {
         let reminderTaps = ReminderTaps()
         UNUserNotificationCenter.current().delegate = reminderTaps
         #if DEBUG
-        // Unavailable, so observeAtLaunch and health.start() return at their first guard.
-        let health: HealthStoreClient = DemoRecord.isOn ? NoHealth() : HealthKitClient()
+        // Unavailable, so observeAtLaunch and health.start() return at their first guard; or the
+        // demo's Health Records, which observes nothing (DemoRecord.health, US-72 AC20).
+        let health: HealthStoreClient = DemoRecord.isOn ? DemoRecord.health() : HealthKitClient()
         #else
         let health = HealthKitClient()
         #endif

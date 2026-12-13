@@ -37,13 +37,13 @@ enum LiveFooter {
     /// 2026-11-01 (the app's own Settings page has no Health row); iOS 17's is Apple's known
     /// layout, not seen on a simulator.
     static func healthPath(appsMenu: Bool) -> String {
-        "Settings › \(appsMenu ? "Apps › " : "")Health › Data Access & Devices › Dr Brad"
+        "Settings › \(appsMenu ? "Apps › " : "")Health › Data Access & Devices › \(HealthRecordsText.appName)"
     }
     static var healthPath: String {
         if #available(iOS 18, *) { return healthPath(appsMenu: true) }
         return healthPath(appsMenu: false)
     }
-    static var access: String { "To change what Dr Brad can read: \(healthPath)." }
+    static var access: String { "To change what \(HealthRecordsText.appName) can read: \(healthPath)." }
     /// The settings sheet's line on the cards: kept on this iPhone, and where to change access.
     static var cards: String { "\(shownOnly) \(access)" }
     /// The line under the Open Settings button: these are Apple Health's settings, and where (AC5c, Brad 2026-11-01).

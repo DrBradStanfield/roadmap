@@ -5,6 +5,8 @@ import SwiftUI
 /// clinic letter are read, their results lift off the page and land in the person's
 /// record, each with a tick for the check before it is saved. Still under Reduce Motion.
 struct LabUploadExplainer: View {
+    /// A pushed Health Records page has one source instead of two papers.
+    var healthRecords: HealthRecordsImport? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// One loop, in seconds: the scan, then three results flying in turn.
@@ -14,15 +16,26 @@ struct LabUploadExplainer: View {
     /// The lab report's centre, right of the papers' point; the web's UploadExplainer.css uses the same.
     private static let reportX = 38.0
 
+    /// The finished frame has no chip in flight. Reduce Motion otherwise keeps the shared still.
+    static func progress(at date: Date, reduceMotion: Bool, finished: Bool) -> Double {
+        if finished { return 1 }
+        return reduceMotion ? 0.62 : (date.timeIntervalSinceReferenceDate / loop).truncatingRemainder(dividingBy: 1)
+    }
+
     var body: some View {
         VStack(spacing: 12) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
-                let t = reduceMotion ? 0.62 : (timeline.date.timeIntervalSinceReferenceDate / Self.loop).truncatingRemainder(dividingBy: 1)
+            let finished = healthRecords?.complete == true
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || finished)) { timeline in
+                let t = Self.progress(at: timeline.date, reduceMotion: reduceMotion, finished: finished)
                 GeometryReader { geometry in
                     let papers = CGPoint(x: geometry.size.width * 0.2, y: geometry.size.height / 2)
                     let record = CGPoint(x: geometry.size.width * 0.8, y: geometry.size.height / 2)
                     ZStack {
-                        pages(scan: t).position(papers)
+                        if healthRecords != nil {
+                            page(symbol: "heart.fill", title: HealthRecordsText.source, width: 100).position(papers)
+                        } else {
+                            pages(scan: t).position(papers)
+                        }
                         ForEach(Array(Self.results.enumerated()), id: \.offset) { index, name in
                             chip(name, at: t, start: 0.3 + Double(index) * 0.15, from: papers, to: record)
                         }
@@ -34,7 +47,10 @@ struct LabUploadExplainer: View {
             // The drawing's boxes are fixed; past this its labels outgrow them (review R6). The sentence below grows freely.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityHidden(true)
-            Text("Point the app at your medical records: a folder, a ZIP, or one PDF or photo. It reads the test results in your lab reports and clinic letters. You check each one before it's saved.\n\nClaude reads them through Dr Brad's server, which keeps no copy. Your originals stay in your own cloud.")
+            if healthRecords == .importing {
+                Text(HealthRecordsText.reading).font(.headline)
+            }
+            Text(healthRecords != nil ? HealthRecordsText.about : "Point the app at your medical records: a folder, a ZIP, or one PDF or photo. It reads the test results in your lab reports and clinic letters. You check each one before it's saved.\n\nClaude reads them through Dr Brad's server, which keeps no copy. Your originals stay in your own cloud.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -44,7 +60,7 @@ struct LabUploadExplainer: View {
     }
 
     /// How many results have landed by `t`: each flight takes 0.25 of the loop.
-    private static func landed(at t: Double) -> Int {
+    static func landed(at t: Double) -> Int {
         results.indices.filter { t >= 0.3 + Double($0) * 0.15 + 0.25 }.count
     }
 
@@ -68,15 +84,15 @@ struct LabUploadExplainer: View {
         }
     }
 
-    private func page(symbol: String, title: String) -> some View {
+    private func page(symbol: String, title: String, width: CGFloat = 66) -> some View {
         VStack(spacing: 6) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(.secondary)
+            Image(systemName: symbol).font(.title3).foregroundStyle(healthRecords == nil ? Color.secondary : Color.red)
             ForEach(0..<3, id: \.self) { line in
                 Capsule().fill(Color.secondary.opacity(0.25)).frame(width: line == 2 ? 26 : 40, height: 4)
             }
             Text(title).font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize()
         }
-        .frame(width: 66, height: 90)
+        .frame(width: width, height: 90)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 10, style: .continuous))
         .diagramCard(cornerRadius: 10)
         .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
@@ -121,7 +137,7 @@ struct LabUploadExplainer: View {
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14, style: .continuous))
         .diagramCard(cornerRadius: 14)
         .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
-        .animation(reduceMotion ? nil : .bouncy, value: filled)
+        .animation(reduceMotion || healthRecords?.complete == true ? nil : .bouncy, value: filled)
     }
 }
 
