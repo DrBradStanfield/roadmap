@@ -126,7 +126,10 @@ enum EraseText {
     static let confirmLocal = "This app can't read your record. Deleting it from this iPhone can't be undone. Copies in a cloud account may return if you reconnect."
 
     /// Nothing is erased; the one way left is named (review R4).
-    static let unreadable = "Your record on this iPhone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this iPhone."
+    static let unreadable = "Your record on this iPhone could not be read, so nothing was deleted. " + deleteTheApp
+
+    /// The one way left to delete when nothing in the app can (`unreadable`; the cannot-start screen, US-25 AC69).
+    static let deleteTheApp = "Deleting the app removes everything it keeps on this iPhone."
 
     /// The phone refused to write the erased record.
     static func notWritten(_ reason: String, chatErased: Bool) -> String {
