@@ -244,6 +244,10 @@ final class AppleHealthSync {
             try await writeTyped(on: pass)
             try still(pass)
             return .passEnded(.done(noAccess ? .notAllowed : .upToDate(.now)))
+        } catch MedicationFailure.moved {
+            // A refusal can precede the new cloud view. Do not spin on an unchanged target.
+            if pass == clinicalTarget { await reread() }
+            return .passEnded(pass == clinicalTarget ? .done(.notYet) : .moved)
         } catch is RecordMoved {
             // An erase landed meanwhile: the next pass meets it at the gate.
             return .passEnded(.moved)
@@ -263,6 +267,9 @@ final class AppleHealthSync {
         switch EraseGate.decide(connected: memory.connected, seen: memory.eraseSeen, recordErase: now.epoch, recordSource: source) {
         case .keep: return true
         case .adopt:
+            if let seen = memory.eraseSeen, seen.source == source, now.epoch > seen.epoch {
+                medicationMemory.incomplete = false
+            }
             memory.eraseSeen = now
             return true
         case .disconnect:

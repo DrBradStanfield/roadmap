@@ -26,15 +26,19 @@ enum MedicationImport: Equatable, Sendable {
 
     @MainActor @Observable final class Summary {
         @ObservationIgnored private weak var health: AppleHealthSync?
-        let target: AppleHealthSync.ClinicalTarget
+        private let identity: AppleHealthSync.LabIdentity
+        fileprivate var target: AppleHealthSync.ClinicalTarget?
         private var phase = MedicationImport.idle
 
         init(_ health: AppleHealthSync) {
             self.health = health
-            target = health.clinicalTarget
+            identity = health.labIdentity
         }
 
-        var isCurrent: Bool { health?.clinicalTarget == target }
+        var isCurrent: Bool {
+            guard let health, health.labIdentity == identity else { return false }
+            return target == nil || target == health.clinicalTarget
+        }
         var state: MedicationImport { isCurrent ? phase : .idle }
 
         func tap(in health: AppleHealthSync) -> AppleHealthSync.MedicationRun? {
@@ -72,6 +76,14 @@ struct MedicationMemory {
         defaults.set(["anchor": anchor, "rules": rules] as [String: Any], forKey: key)
     }
 
+    /// Only a full read can clear a gap. An empty first query may hide read refusal.
+    func finish(_ mode: MedicationRead, batch: HealthRecordBatch, notRead: Int) {
+        if mode.anchor == nil || notRead > 0 { incomplete = notRead > 0 }
+        guard case .automatic(let rules, _) = mode, let next = batch.anchor,
+              mode.anchor != nil || !batch.records.isEmpty || notRead > 0 else { return }
+        advance(next, rules: rules)
+    }
+
     func reset() {
         defaults.removeObject(forKey: key)
         incomplete = false
@@ -79,7 +91,7 @@ struct MedicationMemory {
 }
 
 enum MedicationFailure: LocalizedError {
-    case unavailable, moved, unreadable, stale, save
+    case unavailable, moved, stale, save
     var errorDescription: String? { HealthRecordsText.failed }
 }
 
@@ -107,8 +119,14 @@ extension AppleHealthSync {
         let summary = MedicationImport.Summary(self)
         summary.send(.tapped)
         let task = Task { @MainActor in
-            let counts = try? await readMedicines(summary)
-            summary.send(summary.isCurrent ? .ended(counts) : .erased)
+            do {
+                let counts = try await readMedicines(summary)
+                summary.send(summary.isCurrent ? .ended(counts) : .erased)
+            } catch MedicationFailure.moved {
+                summary.send(.erased)
+            } catch {
+                summary.send(summary.isCurrent ? .ended(nil) : .erased)
+            }
             if medicationImport?.summary === summary { medicationImport = nil }
             return summary.state
         }
@@ -120,22 +138,26 @@ extension AppleHealthSync {
         guard summary.isCurrent, offersHealthRecords else { throw MedicationFailure.unavailable }
         try await askForRecords(.medicines)
         guard summary.isCurrent else { throw MedicationFailure.moved }
+        let target = clinicalTarget
+        summary.target = target
         summary.send(.answered)
-        return try await readMedicineBatch(on: summary.target, after: nil, mode: .manual)
+        return try await readMedicineBatch(on: target, mode: .manual)
     }
 
     /// A wake never asks or publishes a manual outcome. Missing optional doors leave
     /// both the cursor and its version alone and let the other Health kinds continue.
     func importNewMedicines(on target: ClinicalTarget) async throws {
-        guard offersHealthRecords, everConnected, target == clinicalTarget,
-              let rules = try? await store.engine.medicationRulesVersion() else { return }
-        let anchor = medicationMemory.rules == rules && !medicationMemory.incomplete ? medicationMemory.anchor : nil
+        guard offersHealthRecords, everConnected else { return }
+        let rules = try? await store.engine.medicationRulesVersion()
+        guard target == clinicalTarget else { throw MedicationFailure.moved }
+        guard let rules else { return }
+        let anchor = medicationMemory.rules == rules ? medicationMemory.anchor : nil
         do {
-            _ = try await readMedicineBatch(on: target, after: anchor, mode: .automatic(rules: rules))
+            _ = try await readMedicineBatch(on: target, mode: .automatic(rules: rules, after: anchor))
         } catch MedicationFailure.unavailable {
             return
         } catch MedicationFailure.moved {
-            return
+            throw MedicationFailure.moved
         } catch HealthStoreError.locked {
             throw HealthStoreError.locked
         } catch {
@@ -144,18 +166,13 @@ extension AppleHealthSync {
     }
 
     /// A manual read has no rules stamp and never changes the automatic cursor.
-    private func readMedicineBatch(on target: ClinicalTarget, after anchor: Data?, mode: MedicationRead) async throws -> MedicationImportCounts {
-        let batch: HealthRecordBatch
-        do {
-            batch = try await readRecords(.medicines, after: anchor) {
-                guard target == self.clinicalTarget else { throw MedicationFailure.moved }
-            }
-        } catch MedicationFailure.unreadable {
-            if target == clinicalTarget { medicationMemory.incomplete = true }
-            throw MedicationFailure.unreadable
+    private func readMedicineBatch(on target: ClinicalTarget, mode: MedicationRead) async throws -> MedicationImportCounts {
+        let batch = try await readRecords(.medicines, after: mode.anchor) {
+            guard target == self.clinicalTarget else { throw MedicationFailure.moved }
         }
         guard target == clinicalTarget else { throw MedicationFailure.moved }
-        if batch.records.isEmpty {
+        if batch.records.isEmpty && batch.missingResources == 0 {
+            medicationMemory.finish(mode, batch: batch, notRead: 0)
             return MedicationImportCounts(added: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0)
         }
         let result = await saveMedicines(.batch(batch, mode), on: target)
@@ -185,7 +202,7 @@ extension AppleHealthSync {
     }
 
     /// A review keeps the target it opened on. Check completeness in the same
-    /// ordered turn as the save so an intervening unread withdrawal blocks it.
+    /// ordered turn as the save so an unread order holds back stop questions.
     func saveMedicines(_ edit: MedicationEdit, on target: ClinicalTarget) async -> Result<MedicationOutcome, MedicationFailure> {
         await store.chain { () -> Result<MedicationOutcome, MedicationFailure> in
             guard self.clinicalTarget == target else { return .failure(.moved) }
@@ -194,17 +211,16 @@ extension AppleHealthSync {
                 let saved = try await self.store.saveMedicationInTurn(edit, on: target, incomplete: self.medicationMemory.incomplete)
                 guard self.clinicalTarget == target else { return .failure(.moved) }
                 if case .batch(let batch, let mode) = edit, case .imported(let counts) = saved.outcome {
-                    self.medicationMemory.incomplete = counts.notRead > 0
-                    switch mode {
-                    case .manual:
-                        if self.store.revision == revision + 1 { self.manualClinicalRevision = self.store.revision }
-                    case .automatic(let rules):
-                        if counts.notRead == 0, let anchor = batch.anchor { self.medicationMemory.advance(anchor, rules: rules) }
+                    self.medicationMemory.finish(mode, batch: batch, notRead: counts.notRead)
+                    if case .manual = mode, self.store.revision == revision + 1 {
+                        self.manualClinicalRevision = self.store.revision
                     }
                 }
                 return .success(saved.outcome)
             } catch let failure as MedicationFailure {
                 return .failure(failure)
+            } catch HealthEngine.EngineError.refused(_, .erased?, _), HealthEngine.EngineError.refused(_, .notOpen?, _) {
+                return .failure(.moved)
             } catch HealthEngine.EngineError.refused(_, .recordChanged?, _) {
                 return .failure(.stale)
             } catch {
@@ -215,7 +231,14 @@ extension AppleHealthSync {
 }
 
 enum MedicationRead: Sendable {
-    case manual, automatic(rules: Int)
+    case manual, automatic(rules: Int, after: Data?)
+
+    var anchor: Data? {
+        switch self {
+        case .manual: nil
+        case .automatic(_, let anchor): anchor
+        }
+    }
 }
 
 enum MedicationEdit: Sendable {
@@ -251,7 +274,10 @@ extension HealthEngine {
                 erase: erase, nowIso: now, deviceId: deviceId, read: stamped) else { throw MedicationFailure.unavailable }
             let answer = try Self.readMedicationImportJson(json)
             guard answer.ok else { throw MedicationFailure.save }
-            return MedicationSave(record: answer.record, erase: answer.erase, outcome: .imported(answer.outcome), order: order)
+            let counts = answer.outcome
+            let total = MedicationImportCounts(added: counts.added, withdrawn: counts.withdrawn,
+                alreadyInRecord: counts.alreadyInRecord, notRead: counts.notRead + read.missingResources)
+            return MedicationSave(record: answer.record, erase: answer.erase, outcome: .imported(total), order: order)
         case .review(let draft):
             guard let (json, order) = try await doorMedicationReviewSaveJson(draftJson: draft, incomplete: incomplete, recordJson: record,
                 recordId: recordId, erase: erase, nowIso: now, deviceId: deviceId, read: stamped) else { throw MedicationFailure.unavailable }

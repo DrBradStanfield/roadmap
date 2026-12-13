@@ -185,8 +185,10 @@ Parse the envelope and JSON once with Zod in health-core. Check type and
 version against the envelope. Count unreadable JSON, unsupported combinations
 and missing identities as unread. Keep identifiable sparse rows, including
 unknown codes and missing dates. Never substitute the download date. Keep up to 64 items per detail array and count excess items.
-On an incomplete read, keep taking offers from readable orders. Withhold stop questions
-until a complete read because a missing resource could be a current order.
+Keep taking offers from readable orders. An unread resource could be a current
+order, so withhold only stop questions until a full read leaves nothing unread.
+After saving a full or incremental automatic read, advance the anchor even if
+some resources were unread. A clean incremental read cannot clear an earlier gap.
 
 ## One list on both clients (AC6 to AC9)
 
@@ -407,8 +409,9 @@ closed sheet. Share a pending request with a tap. Never ask on a wake.
 Use an anchored query alongside lab results. Register observer and background
 delivery when connected. Refresh on unlock and foreground too. Serialise
 medicine queries. A locked read waits. An empty first read may mean hidden
-refusal. Keep no first anchor until data arrives. Advance only after the ordered
-record save succeeds. Give medicines their own engine rules version and anchor.
+refusal. Keep no first anchor until data arrives. An empty incremental read
+advances the existing anchor. For nonempty batches wait for the ordered record
+save to succeed. Give medicines their own engine rules version and anchor.
 Reread from the start when parsing coverage grows. Recompute matches from
 stored rows when only the table changes. Extend `AppleHealthSync.noAccess`
 to also require `memory.medicationRecordsAnchor == nil`. Test that a medicine
@@ -423,7 +426,8 @@ success, failure or lock, nothing found, already present or nothing new, in
 that order. Offer retry on failure or empty reads. Never infer permission denial.
 A lab tap still reads only labs.
 
-Capture connection generation, record identity and erase epoch before awaiting.
+Guard the connection generation and erase count across the permission sheet.
+Capture the record identity and erase epoch after the sheet, before reading.
 Recheck inside the ordered save and before publishing its result. Drop stale
 work and clear visible outcomes on disconnect or erase. On first opening a
 record mark the existing erase seen. A later remote erase disconnects like a

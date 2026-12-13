@@ -65,6 +65,14 @@ struct HealthBatch: Sendable {
 struct HealthRecordBatch: Sendable {
     let records: [HealthRecord]
     let anchor: Data?
+    private(set) var missingResources = 0
+}
+
+extension HealthRecordBatch {
+    init(medicineSamples: [HealthRecord?], anchor: Data?) {
+        self.init(records: medicineSamples.compactMap { $0 }, anchor: anchor)
+        missingResources = medicineSamples.count - records.count
+    }
 }
 
 /// What the engine made of one batch of lab results (the `healthRecords` edit's answer), its

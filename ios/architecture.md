@@ -1048,16 +1048,22 @@ use the same `saveRecordMedication` as typing. The review UI will drive
   A tap leaves both anchors alone and its revision alone starts no sync. Automatic
   reads never post to the summary. No provider text or counts go to telemetry or errors.
 - `MedicationMemory` keeps the ask date and cursor on this phone, separate from labs.
-  A medicine cursor alone proves access. Store it with its parser version only after
-  a nonempty complete batch saves. A locked phone, failed save or missing door retains
-  both. A different `medicationRecordsRulesJson` version (initially 1) forces a full read.
-  Bump for parser coverage only. Recognition runs on stored evidence. A missing FHIR
-  resource or unread row could hide a withdrawal, so block reviews and retry from the
-  start until a complete nonempty read. An erase resets the cursor and block, retaining
-  the ask date. The existing erase gate adopts a first epoch and disconnects on a later
-  erase. Only Connect or a fresh tap can read again.
-- `ClinicalTarget` captures `LabIdentity` (generation and erase count), record mark and
-  session number before suspension. Recheck after waiting, in the ordered save and
+  A medicine cursor alone proves access. Advance it with its parser version after
+  an automatic batch saves, even with unread items. An empty query advances an existing
+  cursor only. A locked phone, failed save or missing door retains the cursor and version.
+  A different `medicationRecordsRulesJson` version (initially 1) forces a full read.
+  Bump for parser coverage only. Recognition runs on stored evidence.
+  Count missing FHIR resources as unread and continue through typed writes. A full
+  read replaces the incomplete flag, clearing it even on an empty result. Incremental
+  reads can set the flag but cannot clear it. While set, withhold only stop questions.
+  Readable orders can still prompt taking offers. Following an erase clears the flag
+  even when disconnected. An erase disconnect resets the cursor and keeps the ask date.
+  Only Connect or a fresh tap can read again after disconnect.
+- A tap checks `LabIdentity` (generation and erase count) across Apple's sheet, then
+  takes the record mark and session number for `ClinicalTarget`. An automatic pass
+  takes the target before reading and retries on a session change even at the same epoch.
+  A door refusal for an erased or unopened record ends a tap through `.erased` and
+  ends an automatic pass quietly. Recheck after waiting, in the ordered save and
   before publishing. An erase hides the summary immediately. Two sessions can share an
   erase, so the engine also checks the session number and the open object it captured.
   `medicationImportJson` and `medicationReviewSaveJson` queue like `uploadSaveJson`.

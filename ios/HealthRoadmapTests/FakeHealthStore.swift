@@ -25,7 +25,7 @@ final class FakeHealthStore: HealthStoreClient {
     var medicationRequestHold: (@MainActor () async -> Void)?
     var medicationLocked = false
     var medicationHold: (@MainActor () async -> Void)?
-    var pendingMedicines: [HealthRecord] = []
+    var pendingMedicines: [HealthRecord?] = []
     private(set) var medicationAnchors: [Data?] = []
     private(set) var medicationRequests = 0
     var recordsNotYetAsked = true
@@ -96,7 +96,7 @@ final class FakeHealthStore: HealthStoreClient {
             medicationAnchors.append(anchor)
             if medicationLocked { throw HealthStoreError.locked }
             await medicationHold?()
-            return HealthRecordBatch(records: pendingMedicines, anchor: Data("medicines-\(medicationAnchors.count)".utf8))
+            return HealthRecordBatch(medicineSamples: pendingMedicines, anchor: Data("medicines-\(medicationAnchors.count)".utf8))
         }
         await labHold?()
         await Task.yield()

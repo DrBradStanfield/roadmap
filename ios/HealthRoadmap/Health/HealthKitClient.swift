@@ -65,7 +65,7 @@ final class HealthKitClient: HealthStoreClient {
     func records(_ kind: ClinicalKind, after anchor: Data?) async throws -> HealthRecordBatch {
         let (added, data) = try await addedSamples(.clinicalRecord(type: Self.type(for: kind)), after: anchor)
         // Deletions ignored, as for vitals (D6): the engine decides what an amendment does.
-        let records = added.compactMap { sample -> HealthRecord? in
+        let records = added.map { sample -> HealthRecord? in
             guard let resource = sample.fhirResource, let json = String(data: resource.data, encoding: .utf8) else { return nil }
             // AC5: the source is the bundle id alone (`com.apple.public.health.clinical.<UUID>`),
             // one per institution account (Apple: a FHIR id is unique only within a resource type
@@ -74,9 +74,8 @@ final class HealthKitClient: HealthStoreClient {
             return HealthRecord(sourceId: sample.sourceRevision.source.bundleIdentifier,
                                 resourceType: resource.resourceType.rawValue, fhirVersion: resource.fhirVersion.stringRepresentation, json: json)
         }
-        // A missing resource could be a withdrawal. Retry the batch before offering choices.
-        if kind == .medicines, records.count != added.count { throw MedicationFailure.unreadable }
-        return HealthRecordBatch(records: records, anchor: data)
+        if kind == .medicines { return HealthRecordBatch(medicineSamples: records, anchor: data) }
+        return HealthRecordBatch(records: records.compactMap { $0 }, anchor: data)
     }
 
     /// One anchored query: what was added since `anchor`, and the anchor to keep. A locked phone throws `.locked`.
