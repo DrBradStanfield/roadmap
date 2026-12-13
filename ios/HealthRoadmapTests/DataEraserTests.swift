@@ -609,6 +609,19 @@ final class DataEraserTests: XCTestCase {
         XCTAssertEqual(center.pending, [], "no reminder is pending")
     }
 
+    /// Lead H130 (US-72 AC10): the cloud erase hands Apple Health the eraseEpoch its own answer names,
+    /// which the erase's record may no longer show (a reopen during the erase). Pinned with an answer
+    /// whose view names 7, so only that hand-over can put 7 in Apple Health's memory.
+    func testTheCloudEraseTellsAppleHealthTheEpochItsAnswerNames_H130() async throws {
+        let app = try await connectedApp(rewrite: "a => ({ ...a, view: { ...a.view, eraseEpoch: 7 } })")
+        let source = try XCTUnwrap(app.store.recordSource)
+
+        guard case .erased = await app.eraser.eraseAll() else { return XCTFail("the erase landed, so it was not refused") }
+
+        XCTAssertEqual(epoch(dropbox.record), 1, "the engine erased the cloud file")
+        XCTAssertEqual(HealthSyncMemory(defaults: healthDefaults).eraseSeen, EraseSeen(epoch: 7, source: source))
+    }
+
     /// The chat flag does not read, but the phone's chat was deleted: the words say so. On main
     /// the decode threw and the erase was called refused.
     func testAnUnreadableChatFlagStillSaysTheDeletedChatIsDeleted_US25_AC16h() async throws {
