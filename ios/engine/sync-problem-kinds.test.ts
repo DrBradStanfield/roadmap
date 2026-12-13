@@ -1,11 +1,11 @@
 // US-25 AC38 (lead I-3): the iPhone's Sync screen has words for every cloud failure kind the
-// engine sends. The engine names them in cloud-adapters.ts (FAILURE_KINDS); Swift reads them into
+// engine sends. The engine names them in cloud-words.ts (FAILURE_KINDS); Swift reads them into
 // SyncProblem.Kind and shows "could not be reached" for a word it does not know. This fails when
 // the two lists drift.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FAILURE_KINDS } from './cloud-adapters';
+import { FAILURE_KINDS } from './cloud-words';
 import { CLOUD_REASON } from './contract';
 
 const swift = readFileSync(join(__dirname, '../HealthRoadmap/Sync/SyncProblem.swift'), 'utf8');

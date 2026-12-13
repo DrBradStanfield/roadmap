@@ -538,8 +538,11 @@ final class FakeHealthStore: HealthStoreClient {
     /// How many times the app asked Health to delete its own samples (US-25 AC16).
     private(set) var ownDeletes = 0
     var deleteFails = false
+    /// Runs before the erase's delete by source: a test holds the Apple Health step there (S68).
+    var ownDeleteBegin: (@MainActor () async -> Void)?
 
     func deleteOwnSamples() async throws -> Set<HealthKind> {
+        if let ownDeleteBegin { await ownDeleteBegin() }
         if deleteFails { throw HealthStoreError.locked }
         ownDeletes += 1
         // As HealthKitClient: a kind whose write access is off is not asked (US-72 AC10 edge 2).

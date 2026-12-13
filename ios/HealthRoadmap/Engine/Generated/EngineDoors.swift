@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 85fd24ec39cf7c67
+// contractHash: ae2b4ed39ad990ac
 
 import Foundation
 import JavaScriptCore
@@ -23,23 +23,23 @@ extension HealthEngine {
     }
 
     /// `chatDeleteJson`: a settle door, read through settledJson.
-    func doorChatDeleteJson<T: Decodable>(_ type: T.Type, historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "chatDeleteJson", [historyText.map { $0 as Any } ?? NSNull(), conversationId, nowIso, deviceId])
+    func doorChatDeleteJson(historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> String {
+        try settled(String.self, "chatDeleteJson", [historyText.map { $0 as Any } ?? NSNull(), conversationId, nowIso, deviceId])
     }
 
     /// `chatListJson`: a settle door, read through settledJson.
-    func doorChatListJson<T: Decodable>(_ type: T.Type, historyText: String?, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "chatListJson", [historyText.map { $0 as Any } ?? NSNull(), nowIso, deviceId])
+    func doorChatListJson(historyText: String?, nowIso: String, deviceId: String) throws -> [ChatConversation] {
+        try settled([ChatConversation].self, "chatListJson", [historyText.map { $0 as Any } ?? NSNull(), nowIso, deviceId])
     }
 
     /// `chatMessagesJson`: a settle door, read through settledJson.
-    func doorChatMessagesJson<T: Decodable>(_ type: T.Type, historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "chatMessagesJson", [historyText.map { $0 as Any } ?? NSNull(), conversationId, nowIso, deviceId])
+    func doorChatMessagesJson(historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> [ChatMessage] {
+        try settled([ChatMessage].self, "chatMessagesJson", [historyText.map { $0 as Any } ?? NSNull(), conversationId, nowIso, deviceId])
     }
 
     /// `chatRecordExchangeJson`: a settle door, read through settledJson.
-    func doorChatRecordExchangeJson<T: Decodable>(_ type: T.Type, historyText: String?, exchangeJson: String, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "chatRecordExchangeJson", [historyText.map { $0 as Any } ?? NSNull(), exchangeJson, nowIso, deviceId])
+    func doorChatRecordExchangeJson(historyText: String?, exchangeJson: String, nowIso: String, deviceId: String) throws -> ChatRecorded {
+        try settled(ChatRecorded.self, "chatRecordExchangeJson", [historyText.map { $0 as Any } ?? NSNull(), exchangeJson, nowIso, deviceId])
     }
 
     /// `cloudClose`: answers a Promise.
@@ -341,5 +341,13 @@ extension HealthEngine {
     /// `phoneEdit`'s answer read as EditOutcome: a field this build does not know is ignored, an optional one left out is nil.
     static func readPhoneEdit(_ text: String) throws -> EditOutcome {
         try JSONDecoder().decode(EditOutcome.self, from: Data(text.utf8))
+    }
+
+    static func readFailedEvent(_ text: String) -> FailedEvent? {
+        try? JSONDecoder().decode(FailedEvent.self, from: Data(text.utf8))
+    }
+
+    static func readSyncedEvent(_ text: String) -> SyncedEvent {
+        SyncedEvent(rawValue: text)
     }
 }

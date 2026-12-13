@@ -14,12 +14,12 @@ const DOORS = contractDoors.filter(([, door]) => door.unhashedResult).map(([name
 const path = join(__dirname, '__fixtures__/required-answer-shapes.json');
 
 /** The frozen file: each unhashed door's answer type, and every named type those answers reach. */
-type Frozen = { doors: Record<string, WireType>; types: Record<string, Named> };
+type Frozen = { eventPayloads?: Record<string, WireType>; doors: Record<string, WireType>; types: Record<string, Named> };
 
 /** Each unhashed door's answer wire, by door. */
 function declaredDoors(): Record<string, WireType> {
-  const doors = contractSchema().doors as Record<string, { result?: WireType }>;
-  return Object.fromEntries(DOORS.map((door) => [door, doors[door].result!]));
+  const doors = contractSchema().doors;
+  return Object.fromEntries(DOORS.map((door) => [door, doors[door].settled ?? doors[door].result!]));
 }
 
 /** Every named type the answers reach, by name. */
@@ -34,7 +34,8 @@ function declaredShapes(): Record<string, Named> {
     const fields = shape.type === 'object' ? shape.fields : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields) : [];
     fields.forEach(visit);
   };
-  for (const door of DOORS) visit((schema.doors as Record<string, { result?: WireType }>)[door].result!);
+  Object.values(declaredDoors()).forEach(visit);
+  Object.values(schema.eventPayloads).forEach(visit);
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
 }
 
@@ -79,14 +80,15 @@ export function doorBreaks(frozen: Record<string, WireType>, now: Record<string,
 
 /** What the write switch may do: write only an append; with any break it writes nothing. */
 export function freeze(frozen: Frozen, now: Frozen): { breaks: string[]; text: string | null } {
-  const breaks = [...doorBreaks(frozen.doors, now.doors), ...answerBreaks(frozen.types, now.types)];
+  const breaks = [...doorBreaks(frozen.doors, now.doors), ...doorBreaks(frozen.eventPayloads ?? {}, now.eventPayloads ?? {}),
+    ...answerBreaks(frozen.types, now.types)];
   return { breaks, text: breaks.length ? null : groupedJson(now) };
 }
 
 describe('US-25 AC64: the required answers are declared outside the hash and frozen', () => {
   // Read first: the switch writes only an append, so it can never unfreeze a shape.
   const frozen = JSON.parse(readFileSync(path, 'utf8')) as Frozen;
-  const now: Frozen = { doors: declaredDoors(), types: declaredShapes() };
+  const now: Frozen = { doors: declaredDoors(), eventPayloads: contractSchema().eventPayloads, types: declaredShapes() };
   const { breaks, text } = freeze(frozen, now);
   if (process.env.WRITE_REQUIRED_SHAPES && text) writeFileSync(path, text);
 
@@ -102,7 +104,8 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
       expect(!!hashed.doors[name]?.wire.result !== (name in frozen.doors), name).toBe(true);
     }
     expect([...DOORS].sort()).toEqual([
-      'aboutPageFor', 'bpSysAdvance', 'chatEditsJson', 'cloudClose', 'cloudErase', 'cloudEraseHeld', 'cloudFlush', 'cloudOpen', 'cloudRefresh',
+      'aboutPageFor', 'bpSysAdvance', 'chatDeleteJson', 'chatEditsJson', 'chatListJson', 'chatMessagesJson', 'chatRecordExchangeJson',
+      'cloudClose', 'cloudErase', 'cloudEraseHeld', 'cloudFlush', 'cloudOpen', 'cloudRefresh',
       'healthWritesJson', 'historyJson', 'libraryIndexJson', 'libraryPageJson', 'remindersJson', 'screenJson',
     ]);
   });
@@ -119,10 +122,17 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
     expect(freeze(was, added)).toEqual({ breaks: [], text: groupedJson(added) });
   });
 
+  it('US-25 AC72 refuses to drop or swap an event payload', () => {
+    const { failed, synced } = contractSchema().eventPayloads;
+    expect(freeze(now, { ...now, eventPayloads: { failed: synced, synced: failed } }).text).toBeNull();
+    expect(freeze(now, { ...now, eventPayloads: { synced } })).toEqual({ breaks: ['failed: removed'], text: null });
+  });
+
   it('none of the frozen doors puts its answer in the hashed file', () => {
     const hashed = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8'));
-    for (const result of Object.values(now.doors)) {
+    for (const result of [...Object.values(now.doors), ...Object.values(now.eventPayloads!)]) {
       const name = result.ref ?? result.items?.ref;
+      if (result.type === 'string') continue;
       expect(name).toBeDefined();
       expect(hashed.types[name!], name).toBeUndefined();
     }

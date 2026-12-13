@@ -1,0 +1,7 @@
+{
+  "failed": "{\"kind\":\"too-new\",\"detail\":\"This record was written by a newer version of the app: schema v5, and this tool understands v4\",\"eraseEpoch\":3,\"phase\":\"open\"}",
+  "synced": [
+    "",
+    "read"
+  ]
+}

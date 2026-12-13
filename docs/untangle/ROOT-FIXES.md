@@ -24,9 +24,9 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R5 | Every store write takes its erase as an argument | done | nothing (leads H18-H24, H107, H109) | 2070, 2081, 2096, 2104, 2105, 2106, 2128 | |
 | R4 | Off-file leftovers carry the erase they were written under | part done | PR 3 is split in two: its first half, every reader takes both shapes, merged (PR 2849, US-11 AC17, `stamped-storage.ts`); its second half (the writers stamp) and PR 4 (delete the per-browser key) not started (lead A23); PR 2155, whose files overlapped, closed unmerged | 2140, 2182, 2849 | |
 | R6 | Every storage failure carries a typed reason | part done | web: nothing (H127 closed 2026-12-13: its four other checks choose words, a Sentry tag or a retry wait, never whether a write landed); phone: M6, not started (`EraseText.refusal` still reads the engine's words, `EraseText.swift:92`). S57d, H134 and M8 done | 2085, 2108, 2115, 2116, 2118, 2136, 2188, 2366, 2401, 2431 | |
-| R7 | iPhone keeps the landed record's erase epoch apart from its drawing | part done | leads H113 and H130, not started (`RecordStore+Mark.swift:27` and `RecordStore+Source.swift:141` still read `heldData?.eraseEpoch`); iPhone erase series, one at a time. H200 done: reminders follow a newer record's erase epoch (US-25 AC12b, AC16j) | 2889 (H200) | |
+| R7 | iPhone keeps the landed record's erase epoch apart from its drawing | done | H113 and H130 (US-25 AC71): `RecordStore.landedEpoch` (set through `MyData/LandedErase.swift`) is read by `mark`, `screen`, `readable` and `draw(view)`; Apple Health's erase stores the higher of the erase answer's epoch and the store's. H200 done: reminders follow a newer record's erase epoch (US-25 AC12b, AC16j) | 2889 (H200); 2900 (H113, H130) | |
 | R8 | The unsent erase is one persisted owed state | done | nothing: H119 and H120 done (US-25 AC16i, AC34; `ios/engine/owed-erase.ts` transition, `eraseHeld` at `ios/engine/cloud.ts:390`); H121 done (US-25 AC36) | 2405, 2407 (H121), 2865 (H119, H120) | |
-| R12 | Clear pending reminder notifications after an erase | open | lead S68, design note first; `DataEraser.swift` unchanged since 2 Dec; iPhone erase series | none | |
+| R12 | Clear pending reminder notifications after an erase | done | nothing (lead S68, US-25 AC73): the erase's one reminders refresh runs right after the refused check, before the Apple Health step | 2902 (S68) | |
 | R9 | Opt-in merge: a cancel beats an opt-in only for its own token | done | nothing (lead H115): per-token rows, "option B" (US-17 AC19, US-11 AC15), live on the web and in engine release 45961796099; residuals are other leads (design note §10) | 2215, 2220, 2221, 2230 | |
 | R13 | One record-apply hold state | done | nothing (H14's follow-up, US-34 AC13: the form alone decides) | 2084, 2110, 2113, 2117, 2119, 2218 | |
 | R14 | A malformed Observation date is refused or flagged | done | nothing (lead H35) | 2181 | |
@@ -63,7 +63,7 @@ an iPhone erase file, `reminders.ts` or `record-session*.ts`. Open PR 2740 edits
 1. **R4** (A23: PR 3's second half, and PR 4): `record-session.ts`, `record-session-erase.ts`, `cleared-erase.ts`, `roadmap-data.ts`,
    `roadmap-store.ts`. Web only.
 2. **R6 phone half** (M6): `EraseText.swift`, `DataEraser.swift`, `ios/engine/cloud.ts`. Simulator: yes; engine release.
-3. **R7** (H113, H130), then **R12** (S68, design note first): iPhone erase series. (R8 and H200 done 13 Dec.)
+3. R7 and R12 done 13 Dec (H113, H130, S68), as were R8 and H200.
 4. **R16** (M1, M16's welcome demo units): `HealthSyncMemory.swift`, `WelcomeStory.swift`. Simulator: yes.
 5. **R10** (H123a, the iPhone's cannot-start screen). R10's H122 and R11's S71 merged 13 Dec; R11 owes only a
    simulator run on S16 and S65.
@@ -269,7 +269,7 @@ blocked 3, held 0.
 
 - **R8** done: H119 and H120 merged in PR 2865.
 - **R15** done: the iPhone half of A2 merged in PR 2875.
-- **R7** part done: H200 merged in PR 2889; H113 and H130 are left.
+- **R7** done: H200 merged in PR 2889; H113 and H130 in PR 2900.
 - **R10** H122 merged in PR 2887; H123a is left.
 - **R11** S71 merged in PR 2863; the simulator run owed on S16 and S65 is left.
 - **R4** PR 3's first half (the readers) merged in PR 2849; its second half and PR 4 are left.

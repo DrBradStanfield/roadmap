@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 85fd24ec39cf7c67
+// contractHash: ae2b4ed39ad990ac
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -27,10 +27,10 @@ enum class EngineDoor(
     APPLY_EDIT_JSON("applyEditJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "editJson", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome"),
     CHAT_CONTEXT_JSON("chatContextJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf(), null),
     CHAT_EDITS_JSON("chatEditsJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "editsJson", "nowIso", "deviceId", "today", "unitsJson"), listOf(), "ChatEditsPreview"),
-    CHAT_DELETE_JSON("chatDeleteJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "conversationId", "nowIso", "deviceId"), listOf(), null),
-    CHAT_LIST_JSON("chatListJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "nowIso", "deviceId"), listOf(), null),
-    CHAT_MESSAGES_JSON("chatMessagesJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "conversationId", "nowIso", "deviceId"), listOf(), null),
-    CHAT_RECORD_EXCHANGE_JSON("chatRecordExchangeJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "exchangeJson", "nowIso", "deviceId"), listOf(), null),
+    CHAT_DELETE_JSON("chatDeleteJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "conversationId", "nowIso", "deviceId"), listOf(), "String"),
+    CHAT_LIST_JSON("chatListJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "nowIso", "deviceId"), listOf(), "List<ChatConversation>"),
+    CHAT_MESSAGES_JSON("chatMessagesJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "conversationId", "nowIso", "deviceId"), listOf(), "List<ChatMessage>"),
+    CHAT_RECORD_EXCHANGE_JSON("chatRecordExchangeJson", DoorKind.SETTLE, false, true, false, listOf("historyText", "exchangeJson", "nowIso", "deviceId"), listOf(), "ChatRecorded"),
     CLOUD_CLOSE("cloudClose", DoorKind.PROMISE, false, true, false, listOf("copyDown"), listOf(), "CloudCloseAnswer"),
     CLOUD_EDIT("cloudEdit", DoorKind.SYNC, false, true, false, listOf("editJson", "erase", "shownUnits", "nowIso", "unitsJson", "shownLpaUnit"), listOf(), "EditOutcome"),
     CLOUD_ERASE("cloudErase", DoorKind.PROMISE, false, true, false, listOf("historyText", "nowIso", "keepChat"), listOf(), "CloudEraseAnswer"),

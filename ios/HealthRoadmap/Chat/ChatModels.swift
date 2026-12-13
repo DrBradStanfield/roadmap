@@ -1,21 +1,7 @@
 import Foundation
 
-/// A conversation in `chat-history.json`, as the list shows it (health-core `ChatConversationSummary`).
-struct ChatConversation: Decodable, Identifiable, Equatable, Sendable {
-    let id: String
-    let title: String
-    let createdAt: String
-    let updatedAt: String
-}
-
-/// One saved message (health-core `ChatFileMessage`).
-struct ChatMessage: Decodable, Identifiable, Equatable, Sendable {
-    let id: String
-    let role: String
-    let content: String
-    let createdAt: String
-    let isFallback: Bool?
-}
+extension ChatConversation: Identifiable {}
+extension ChatMessage: Identifiable {}
 
 /// One question and its answer, for `ChatSession.recordExchange`.
 struct ChatExchange: Encodable, Sendable {

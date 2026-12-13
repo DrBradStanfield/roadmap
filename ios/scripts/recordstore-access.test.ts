@@ -112,6 +112,14 @@ it('only the listed RecordStore files read recordJSON, drawn or heldData (lead S
   expect(found, 'Read the record through store.readable (RecordStore+Readable.swift): nil while it predates an erase.').toEqual([]);
 });
 
+// Leads H113, H130: the record's eraseEpoch is the landed one (`landed`, MyData/LandedErase.swift), which a
+// record held with no drawing still has. Read through `mark`, `screen` or `readable`, never from the drawing.
+// Limits: a regex; a read of the drawing's epoch under another name (`drawn?.myData.eraseEpoch`) is not seen.
+it('no file reads the eraseEpoch from the held drawing (H113)', () => {
+  const found = swiftFiles().flatMap((f) => hits(f, (s) => /\bheldData\??\.eraseEpoch\b/.test(code(s))));
+  expect(found, 'Read the landed epoch (store.mark, store.screen or store.readable), not heldData?.eraseEpoch.').toEqual([]);
+});
+
 it('every RecordStore*.swift is on the S52 reader list on purpose', () => {
   const stores = swiftFiles().filter((f) => /^MyData\/RecordStore[^/]*\.swift$/.test(f));
   expect(stores.filter((f) => !RECORD_READERS.includes(f)), 'A new RecordStore*.swift: add it to RECORD_READERS only if it must read the held record.').toEqual([]);
