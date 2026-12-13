@@ -4,8 +4,8 @@
  *
  * Of the REST adapters only Google Drive returns one, and only for a write
  * that passes an unreadable copy's hold (drive-rest-record.ts, `writeDriveRecord`).
- * The hold lets through only a write whose eraseEpoch is past every readable
- * copy's, which is an erase.
+ * The hold lets an ordinary write through only when its eraseEpoch is past
+ * every epoch any copy showed, and no tool raises it (pin 2).
  *
  * Pin 1: a tool write over a Drive record with one unreadable copy is
  * refused, writes nothing, and its answer carries no warning.
