@@ -179,9 +179,9 @@ actor HealthEngine {
     }
 
     /// Applies one edit with health-core's own write rules. The record passed in is not changed.
-    func apply(_ edit: RecordEdit, to recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> EditOutcome {
+    func apply(_ edit: RecordEdit, to recordJSON: String, now: Date, deviceId: String) throws -> EditOutcome {
         let editJSON = String(decoding: try JSONEncoder().encode(edit), as: UTF8.self)
-        return try doorApplyEditJson(recordJson: recordJSON, editJson: editJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units)
+        return try doorApplyEditJson(recordJson: recordJSON, editJson: editJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: "{}")
     }
 
     /// The values a person entered that belong in Apple Health (US-25 AC14, device-export.ts).

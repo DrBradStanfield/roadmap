@@ -1,9 +1,9 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC11g, AC16f, AC17e, AC49 and US-05 AC2: every outcome of an edit to the phone's file, the
-/// same result and the same words through the engine's phoneEdit door and through an engine without
-/// it (an over-the-air engine can be older than the app), where the app makes the units checks itself.
+/// US-25 AC11g, AC16f, AC17e, AC49 and US-05 AC2: every outcome of an edit to the phone's file through
+/// the engine's phoneEdit door. An engine without the door saves nothing (the app never runs one older
+/// than its own, so the app keeps no units checks of its own).
 @MainActor
 final class PhoneEditTests: XCTestCase {
     private let changed = "Your record changed while this was open, so this was not saved. Close this and enter the value again."
@@ -40,76 +40,81 @@ final class PhoneEditTests: XCTestCase {
 
     private func bytes(_ store: RecordStore) throws -> Data { try Data(contentsOf: RecordStore.file(in: folders.last!)) }
 
-    func testEachEditOutcomeIsTheSameWithAndWithoutThePhoneEditDoor() async throws {
-        var seenWords: [String] = []
-        for absent in [nil, "phoneEdit"] {
-            let name = absent.map { "without \($0)" } ?? "with phoneEdit"
-            let engine = try engine(without: absent)
-            let store = try makeStore(engine)
-            let weight = RecordEdit.add(metric: "weight", value: 80, day: "2026-10-01")
+    func testEachEditOutcomeThroughThePhoneEditDoor() async throws {
+        let engine = try engine(without: nil)
+        let store = try makeStore(engine)
+        let weight = RecordEdit.add(metric: "weight", value: 80, day: "2026-10-01")
 
-            // Applied.
-            await XCTAssertSaved(await store.apply(weight), name)
-            let row = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.latest, name)
-            let seen = store.screen
-            let before = try bytes(store)
+        // Applied.
+        await XCTAssertSaved(await store.apply(weight))
+        let row = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.latest)
+        let seen = store.screen
+        let before = try bytes(store)
 
-            // Unchanged: nothing new is written.
-            let empty = await store.applyNow(.healthRecords([]))
-            guard case .saved(let counts?) = empty else { return XCTFail("\(name): \(empty)") }
-            XCTAssertEqual(counts.added, 0, name)
-            XCTAssertEqual(try bytes(store), before, name)
+        // Unchanged: nothing new is written.
+        let empty = await store.applyNow(.healthRecords([]))
+        guard case .saved(let counts?) = empty else { return XCTFail("\(empty)") }
+        XCTAssertEqual(counts.added, 0)
+        XCTAssertEqual(try bytes(store), before)
 
-            // Occupied slot: the engine's words and the row that holds the day (AC49).
-            let occupied = await store.apply(.add(metric: "weight", value: 82, day: "2026-10-01"))
-            guard case .refused(let words, let id?) = occupied else { return XCTFail("\(name): \(occupied)") }
-            XCTAssertEqual(id, row.id, name)
-            seenWords.append(words)
+        // Occupied slot: the engine's words and the row that holds the day (AC49).
+        let occupied = await store.apply(.add(metric: "weight", value: 82, day: "2026-10-01"))
+        guard case .refused(let words, let id?) = occupied else { return XCTFail("\(occupied)") }
+        XCTAssertEqual(id, row.id)
+        XCTAssertFalse(words.isEmpty)
 
-            // Stale record: a sheet opened on another erase epoch.
-            let stale = RecordStore.Screen(erase: nil, epoch: (seen.epoch ?? 0) + 1, erasures: seen.erasures, units: seen.units, choices: seen.choices, lpaUnit: seen.lpaUnit)
-            let staleResult = await store.apply(.add(metric: "weight", value: 81, day: "2026-10-02"), as: stale)
-            XCTAssertEqual(staleResult, .refused(message: changed, existingId: nil), name)
+        // Stale record: a sheet opened on another erase epoch.
+        let stale = RecordStore.Screen(erase: nil, epoch: (seen.epoch ?? 0) + 1, erasures: seen.erasures, units: seen.units, choices: seen.choices, lpaUnit: seen.lpaUnit)
+        let staleResult = await store.apply(.add(metric: "weight", value: 81, day: "2026-10-02"), as: stale)
+        XCTAssertEqual(staleResult, .refused(message: changed, existingId: nil))
 
-            // Units changed while the sheet was open.
-            let otherUnits = RecordStore.Screen(erase: nil, epoch: seen.epoch, erasures: seen.erasures, units: seen.units == "si" ? "conventional" : "si", choices: seen.choices, lpaUnit: seen.lpaUnit)
-            let unitsResult = await store.apply(.add(metric: "weight", value: 81, day: "2026-10-02"), as: otherUnits)
-            XCTAssertEqual(unitsResult, .refused(message: unitsChanged, existingId: nil), name)
+        // Units changed while the sheet was open.
+        let otherUnits = RecordStore.Screen(erase: nil, epoch: seen.epoch, erasures: seen.erasures, units: seen.units == "si" ? "conventional" : "si", choices: seen.choices, lpaUnit: seen.lpaUnit)
+        let unitsResult = await store.apply(.add(metric: "weight", value: 81, day: "2026-10-02"), as: otherUnits)
+        XCTAssertEqual(unitsResult, .refused(message: unitsChanged, existingId: nil))
 
-            // Lp(a)'s unit changed while the sheet was open.
-            let otherLpa = seen.showing(lpaUnit: seen.lpaUnit == "nmol/L" ? "mg/dL" : "nmol/L")
-            let lpaResult = await store.apply(.add(metric: "lpa", value: 50, day: "2026-10-01"), as: otherLpa)
-            XCTAssertEqual(lpaResult, .refused(message: lpaChanged, existingId: nil), name)
-            XCTAssertEqual(try bytes(store), before, "\(name): no refusal wrote")
+        // Lp(a)'s unit changed while the sheet was open.
+        let otherLpa = seen.showing(lpaUnit: seen.lpaUnit == "nmol/L" ? "mg/dL" : "nmol/L")
+        let lpaResult = await store.apply(.add(metric: "lpa", value: 50, day: "2026-10-01"), as: otherLpa)
+        XCTAssertEqual(lpaResult, .refused(message: lpaChanged, existingId: nil))
+        XCTAssertEqual(try bytes(store), before, "no refusal wrote")
 
-            // Erase since: a local erase refuses the old sheet, and an erase and a unit change both
-            // since the sheet opened give the erase's words, not the units' (the pin is checked first).
-            let erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true })
-            guard case .erased = erased else { return XCTFail("\(name): \(erased)") }
-            let eraseResult = await store.apply(weight, as: seen)
-            XCTAssertEqual(eraseResult, .refused(message: changed, existingId: nil), name)
-            let bothResult = await store.apply(weight, as: otherUnits)
-            XCTAssertEqual(bothResult, .refused(message: changed, existingId: nil), name)
+        // Erase since: a local erase refuses the old sheet, and an erase and a unit change both
+        // since the sheet opened give the erase's words, not the units' (the pin is checked first).
+        let erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true })
+        guard case .erased = erased else { return XCTFail("\(erased)") }
+        let eraseResult = await store.apply(weight, as: seen)
+        XCTAssertEqual(eraseResult, .refused(message: changed, existingId: nil))
+        let bothResult = await store.apply(weight, as: otherUnits)
+        XCTAssertEqual(bothResult, .refused(message: changed, existingId: nil))
 
-            // Predates erase: an erase that came back with no record holds the record that predates it.
-            await store.showErased(nil).value
-            XCTAssertEqual(store.hold, .predatesErase, name)
-            let predates = await store.apply(weight)
-            XCTAssertEqual(predates, .refused(message: changed, existingId: nil), name)
+        // Predates erase: an erase that came back with no record holds the record that predates it.
+        await store.showErased(nil).value
+        XCTAssertEqual(store.hold, .predatesErase)
+        let predates = await store.apply(weight)
+        XCTAssertEqual(predates, .refused(message: changed, existingId: nil))
 
-            // Held undrawn: a record held with no drawing takes no edit until it is drawn (AC16f).
-            let held = try makeStore(engine)
-            await XCTAssertSaved(await held.apply(weight), name)
-            let record = held.recordJSON
-            _ = try engine.blocking { try $0.evaluate("__screenFails = true") }
-            let drawn = await held.draw(record, order: nil, as: .cloudShown(erase: "e1", session: 1), holdUndrawn: true)
-            XCTAssertEqual(drawn, .held, name)
-            XCTAssertEqual(held.hold, .heldUndrawn, name)
-            let heldResult = await held.apply(.add(metric: "weight", value: 81, day: "2026-10-02"))
-            XCTAssertEqual(heldResult, .refused(message: changed, existingId: nil), name)
-        }
-        XCTAssertEqual(seenWords.count, 2)
-        XCTAssertEqual(Set(seenWords).count, 1, "the occupied day's words: \(seenWords)")
-        XCTAssertFalse(seenWords[0].isEmpty)
+        // Held undrawn: a record held with no drawing takes no edit until it is drawn (AC16f).
+        let held = try makeStore(engine)
+        await XCTAssertSaved(await held.apply(weight))
+        let record = held.recordJSON
+        _ = try engine.blocking { try $0.evaluate("__screenFails = true") }
+        let drawn = await held.draw(record, order: nil, as: .cloudShown(erase: "e1", session: 1), holdUndrawn: true)
+        XCTAssertEqual(drawn, .held)
+        XCTAssertEqual(held.hold, .heldUndrawn)
+        let heldResult = await held.apply(.add(metric: "weight", value: 81, day: "2026-10-02"))
+        XCTAssertEqual(heldResult, .refused(message: changed, existingId: nil))
+    }
+
+    /// An engine with the phoneEdit door deleted: the edit fails in the app's generic words and
+    /// nothing is saved, neither the file nor My health (US-25 AC17e, the app's own units checks gone).
+    func testAnEngineWithoutThePhoneEditDoorSavesNothing() async throws {
+        let store = try makeStore(try engine(without: "phoneEdit"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: RecordStore.file(in: folders.last!).path(percentEncoded: false)), "the record is on the phone before the edit")
+        let before = try bytes(store)
+        let result = await store.apply(.add(metric: "weight", value: 80, day: "2026-10-01"))
+        XCTAssertEqual(result, .refused(message: "Something went wrong inside the app.", existingId: nil))
+        XCTAssertEqual(try bytes(store), before)
+        XCTAssertNil(store.myData?.vitals.first { $0.metric == "weight" }?.latest)
     }
 }
