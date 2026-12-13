@@ -44,12 +44,16 @@ final class PhonePlanRowsTableTests: XCTestCase {
     /// The cholesterol rows as cholesterolRows (MyDataView+Sections.swift) draws them, by id.
     private func cholesterol(_ page: HealthPage) -> [String] { page.lipids.map(\.id) }
 
-    /// The tiles each row's page draws (MetricDetailView.swift), by row id, for pages with any.
+    /// The row non-HDL opens, as the page resolved it; nil without a non-HDL row.
+    private func nonHdlOpens(_ page: HealthPage) -> String? {
+        page.lipids.compactMap { (lipid: HealthPage.Lipid) -> String? in if case .nonHdl(_, let opens) = lipid { opens.id } else { nil } }.first
+    }
+
+    /// The tiles each row's page draws (MetricDetailView.swift, `tileKeys(for:)`), by row id, for pages with any.
     private func tilePages(_ page: HealthPage, _ data: MyData) -> [String: [String]] {
-        let rows = data.vitals + data.bloodTests + [data.psa] + (data.labTests ?? [])
-        return Dictionary(rows.compactMap { row in
-            let keys = (data.planRows?.value?.tilePages[row.id] ?? []).compactMap { page.tiles[$0]?.key }
-            return keys.isEmpty ? nil : (row.id, keys)
+        Dictionary(data.rows.map(\.id).compactMap { id -> (String, [String])? in
+            let keys: [String] = data.tileKeys(for: id).compactMap { page.tiles[$0]?.key }
+            return keys.isEmpty ? nil : (id, keys)
         }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -63,6 +67,8 @@ final class PhonePlanRowsTableTests: XCTestCase {
             let page = HealthPage(data: shown.myData, plan: shown.plan, layout: shown.topics, whtr: nil)
             XCTAssertEqual(page.weightTarget, row.weightTarget, "\(row.name): weight's line")
             XCTAssertEqual(cholesterol(page), row.cholesterol, "\(row.name): the cholesterol rows")
+            // Non-HDL opens total cholesterol's page, as the phone drew it before the move.
+            XCTAssertEqual(nonHdlOpens(page), row.cholesterol.contains("nonHdl") ? "total_cholesterol" : nil, "\(row.name): the row non-HDL opens")
             XCTAssertEqual(page.egfr?.page.id, row.egfrOpens, "\(row.name): the page the eGFR row opens")
             XCTAssertEqual(page.labs.map(\.id), row.labs, "\(row.name): the lab tests listed")
             XCTAssertEqual(tilePages(page, shown.myData), row.tilePages, "\(row.name): the tiles on each page")

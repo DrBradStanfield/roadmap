@@ -4,11 +4,8 @@
  * tests Blood tests lists, and the plan tiles each row's page shows. One table the phone's drawing is held to
  * (PhonePlanRowsTableTests.swift replays it through HealthPage).
  *
- * Characterised on main's code before the move (commit "Tests: characterise the rows the iPhone builds from the
- * plan"), when the generator stated the rules TopicPlan.swift held (HealthPage.init, isLabEgfr, PlanTiles.pages).
- * Since the move it reads the engine's `myData.planRows` and the table is unchanged byte for byte. Never written
- * by hand: packages/health-core/src/__fixtures__/phone-plan-rows-cases.json, copied to the app's tests by
- * ios/scripts/build-engine.mjs.
+ * Characterised on main's code before the move to the engine's `myData.planRows` (US-62 AC60). Never written by hand:
+ * packages/health-core/src/__fixtures__/phone-plan-rows-cases.json, copied to the app's tests by ios/scripts/build-engine.mjs.
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) `git diff` the table: any change is
  * a change to what the phone draws; (3) set `tableSHA256` and `checkedCases` in PhonePlanRowsTableTests.swift;
@@ -52,7 +49,7 @@ function drawn(screen: Screen) {
     weightTarget: given?.weightTarget ?? null,
     cholesterol: (given?.cholesterol ?? []).filter((id) => (id === 'nonHdl' ? tile(id) && row(given?.nonHdlOpens) : data.bloodTests.some((r) => idOf(r) === id))),
     egfrOpens: opens ? idOf(opens) : null,
-    labs: (data.labTests ?? []).map(idOf).filter((id) => id !== given?.egfrHides),
+    labs: (data.labTests ?? []).map(idOf).filter((id) => !(opens && id === given?.egfrHides)),
     tilePages: Object.fromEntries(rows.flatMap((r) => {
       const shown = (given?.tilePages[idOf(r)] ?? []).filter((key) => tile(key));
       return shown.length ? [[idOf(r), shown]] : [];

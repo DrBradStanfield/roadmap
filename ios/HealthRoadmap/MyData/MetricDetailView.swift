@@ -100,7 +100,7 @@ struct MetricDetailView: View {
             // The plan's plain numbers on their row's page (US-73 AC9, the engine's `myData.planRows.tilePages`):
             // the value, the height it is for, and what it is.
             let tiles = PlanTiles(store.plan)
-            ForEach((store.myData?.planRows?.value?.tilePages[row.id] ?? []).compactMap { tiles[$0] }) { tile in
+            ForEach((store.myData?.tileKeys(for: row.id) ?? []).compactMap { tiles[$0] }) { tile in
                 Section {
                     LabeledContent {
                         Text("\(tile.value) \(tile.unit)").font(.body.weight(.semibold)).monospacedDigit()

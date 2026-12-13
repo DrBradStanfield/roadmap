@@ -157,8 +157,6 @@ struct HealthPage {
         let reading = { (row: MyData.Row) -> Reading in (row.latest?.value, row.previous, row.unit, nil) }
         // The rows the engine builds from the plan (`myData.planRows`, health-core planRows); none when it sends none.
         let given = data.planRows?.value
-        let rows = data.vitals + data.bloodTests + [data.psa] + (data.labTests ?? [])
-        let row = { (id: String?) in rows.first { $0.id == id } }
 
         whtr = DerivedRow(whtrHistory)
         waist = data.vitals.first { $0.metric == "waist" }
@@ -172,14 +170,14 @@ struct HealthPage {
         pressure = data.vitals.first { $0.metric == MyData.bloodPressure }
         creatinine = data.bloodTests.first { $0.metric == "creatinine" }
         // The eGFR row under creatinine, as on main: the lab's or ours, a tap opening the page the engine names.
-        if creatinine != nil, let shown = data.egfr?.value, let page = row(given?.egfrOpens) {
+        if creatinine != nil, let shown = data.egfr?.value, let page = data.row(given?.egfrOpens) {
             egfr = (shown, page)
         }
         let egfrReading: [Reading] = egfr.map { [($0.data.value, $0.data.previous, $0.data.unit, nil)] } ?? []
         pressureColumn = ValueRow.Column((creatinine.map { [reading($0)] } ?? []) + egfrReading)
 
         lipids = (given?.cholesterol ?? []).compactMap { (id: String) -> Lipid? in
-            if id == "nonHdl", let tile = tiles[id], let opens = row(given?.nonHdlOpens) { return .nonHdl(tile: tile, opens: opens) }
+            if id == "nonHdl", let tile = tiles[id], let opens = data.row(given?.nonHdlOpens) { return .nonHdl(tile: tile, opens: opens) }
             return data.bloodTests.first { $0.id == id }.map(Lipid.row)
         }
         lipidColumn = ValueRow.Column(lipids.map { (lipid: Lipid) -> Reading in
@@ -191,7 +189,7 @@ struct HealthPage {
 
         // A recorded PSA is a plain row like any lab value while no prostate screening question shows it (US-77).
         bloodTests = data.bloodTests + (data.psa.latest == nil || Self.asksProstate(data) ? [] : [data.psa])
-        labs = (data.labTests ?? []).filter { $0.id != given?.egfrHides }
+        labs = (data.labTests ?? []).filter { !(egfr != nil && $0.id == given?.egfrHides) }
         bloodColumn = ValueRow.Column((bloodTests + labs).map(reading) + egfrReading)
 
         showsScreening = data.screeningNote != nil || !data.screenings.isEmpty || !self[.screening].isEmpty
@@ -207,6 +205,17 @@ struct HealthPage {
         (HealthTopic.allCases.flatMap { self[$0].cards }.flatMap(\.suggestions),
          screenings.values.flatMap { $0 })
     }
+}
+
+extension MyData {
+    /// Every row My health holds: vitals, blood tests, PSA and the lab tests.
+    var rows: [Row] { vitals + bloodTests + [psa] + (labTests ?? []) }
+
+    /// The row with this id among `rows`; nil for none.
+    func row(_ id: String?) -> Row? { rows.first { $0.id == id } }
+
+    /// The plan tiles a row's page shows, by key, as the engine sends them (`planRows.tilePages`).
+    func tileKeys(for id: String) -> [String] { planRows?.value?.tilePages[id] ?? [] }
 }
 
 extension PlanCard {
