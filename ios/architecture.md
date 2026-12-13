@@ -1044,11 +1044,10 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   last shown (by connect, by coming forward or by Settings' row); once set, coming forward
   never asks. Someone upgrading from an earlier build has no date yet, so they may see the
   sheet once more on their first open after the update. "Ask Before Sharing" people get no
-  automatic ask for later results. Settings' "Share new lab results" row (US-72 AC14, shown
-  when connected and `supportsHealthRecords`) can still show Apple's sheet when HealthKit
-  says one is needed, then refreshes. A deliberate connect can still show it too, but once
-  connected the live cards' Turn On shows only while the live types are due. No screen of
-  ours comes before the sheet (guideline 5.1.1).
+  automatic ask for later results. They can tap "Import lab results" (AC14, AC20).
+  A deliberate connect can still show the sheet too, but once connected the live cards'
+  Turn On shows only while the live types are due. The import page and onboarding name
+  lab results. No other explainer comes before Apple's sheet.
 - **Rules version:** the engine's, health-core `HEALTH_RECORDS_RULES_VERSION` through the optional door `labResultsRulesJson` (lead M1, US-72 AC19; until 2026-12-13 a hand-kept Swift constant, `HealthSyncMemory.labResultsRulesVersion`, deleted; an engine without the door moves nothing) (4 since 2026-11-13: a result
   HealthKit took out of a panel, id `DiagnosticReport/<report>#<result>`, US-72 AC17; 3 since
   2026-11-10: results contained in a DiagnosticReport, US-72 AC15; 2 since 2026-11-02: results
@@ -1081,7 +1080,7 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   results could not be read." until seen (Brad, 27 Nov 2026): one stored Bool,
   `HealthSyncMemory.labResultsUndated`, set by any batch whose counts report `undated`, cached for
   the view as `undatedFooter` (as `owedFooter` is), cleared when the drawn line leaves the screen
-  and in `disconnect` beside the lab results anchor. A clean batch keeps it. A batch that changes
+  and in `disconnect` before the connection guard, even after a tap-only import. A clean batch keeps it. A batch that changes
   nothing still returns its counts (`PhoneApply.unchanged`, `RecordStore.shown`). No rules-version
   bump and no schema change.
 - **The import is the source of truth (Brad 2026-11-02, US-72 AC3, AC6, AC8, AC9):** the
@@ -1148,6 +1147,34 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   Brad's rule:** an erase admits the lower-epoch side's rows written after it, so the merge
   can return results drawn before an erase (AC10); the fix is merge-class work, Brad's call.
   US-72 AC5, AC8, AC9 and AC10 claim their own rules only on a phone that already holds the record.
+- **Named in the app (US-72 AC20, 2026-12-14).** Where `supportsHealthRecords` is true,
+  Add medical records offers "Apple Health" as its first source, in the shared `SourceRow`,
+  and pushes `HealthRecordsPage` inside the sheet. Settings pushes the same page inside
+  its own stack from "Health Records" (status "Lab results"), replacing the old sharing
+  row and footer. Done closes Add medical records or pops back to Settings. Onboarding
+  names lab results too. None of these entry points depends on connection or permission.
+  The page reuses `LabUploadExplainer` with a heart card in place of the papers.
+  `HealthRecordsImport.transition` starts work only on an accepted tap and accepts an end
+  while asking or importing. `AppleHealthSync.importHealthRecords` claims one task on
+  the main actor before suspension, capturing the connection generation and record erase
+  count. Overlapping taps and pages opened mid-run share its observable summary.
+  Dismissal leaves it running. A later visit starts idle. An erase resets the page,
+  prevents a stale save or Connect and lets a new run take ownership immediately.
+  Foreground and a tap await one pending permission request. An error fails the tap
+  while foreground continues. Connected or disconnected, the tap requests lab reads
+  alone, queries from the start and saves through the engine. It never refreshes, reads
+  vitals, writes to Health, connects, observes or touches the sync anchor or notice.
+  Lab queries take turns. Automatic sync still reads incrementally. The record watcher
+  skips a revision caused solely by the tap's save.
+  Compare active Health Records IDs inside that ordered save and intersect new IDs
+  with the final active rows. Swift lacks a matching external lab identity, so a merge
+  in the same turn can contribute rows. New rows win even on error. List up to six
+  names and dates, omitting the list when a redraw failed and names are unavailable.
+  Otherwise report failure on error, then nothing found for an empty read (the only
+  provider steps). For a nonempty read with no additions, any active Health Records
+  row means up to date. With none, say there is nothing new to add (already held by another row, or not readable). VoiceOver
+  announces the outcome. DEBUG demos use `--demo-health-records`,
+  `--demo-health-records-empty` and `--demo-health-records-unreadable`.
 - **Gotcha:** an onboarding UI test that waits for the vitals sheet
   (`UIA.Health.AuthSheet.AllCategoryButton`) meets the Health Records sheet first on a
   simulator where `supportsHealthRecords()` is true (a US region, or an account added).

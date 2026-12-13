@@ -18,8 +18,8 @@ import UIKit
 /// Its run state is one mode, `Run` (lead H27, AppleHealthRun.swift): a run asked for while one
 /// is going queues one more, and the running one loops.
 ///
-/// An erase disconnects Apple Health (US-72 AC10): every anchor resets and nothing is read
-/// until the person connects again, which reads everything from the start. Each pass first
+/// An erase disconnects Apple Health (US-72 AC10): automatic reads stop and every anchor resets.
+/// A tap can still import lab results alone (AC20). Each pass first
 /// asks `EraseGate` about the record's erase, and every batch is saved on the record's mark
 /// taken before it was read, so a batch read before an erase never lands after it.
 ///
@@ -54,22 +54,24 @@ final class AppleHealthSync {
     /// Settings' footer says lab results were skipped for a bad date (US-72 AC18): a cache of
     /// `memory.labResultsUndated`, written only by `setUndated`, so it survives a restart until seen.
     private(set) var undatedFooter = false
+    @ObservationIgnored var labImport: LabImport?
+    @ObservationIgnored var labTurn: Task<Void, Never>?
+    @ObservationIgnored var manualLabRevision: Int?
 
-    private let store: RecordStore
+    let store: RecordStore
     private let engine: HealthEngine
-    private let client: HealthStoreClient
+    let client: HealthStoreClient
     private let memory: HealthSyncMemory
     /// What an erase owes Apple Health, paid one at a time (AppleHealthOwed.swift).
     private let owed: OwedPay
     /// US-56's cards, read as soon as the sheet is answered (`connect`).
     private let live: LiveHealth?
     /// The connection generation of the one rule above: moves on every erase disconnect.
-    private var generation = 0
+    private(set) var generation = 0
     /// Who waits for the running pass to end: a refresh asked for during it, an erase's `drained`.
     private(set) var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
     private var started = false
-    /// A lab results request is showing: a second return to the foreground does not ask again.
-    private var asking = false
+    @ObservationIgnored private var labRequest: Task<Void, Error>?
     /// Where the two Health Records events go (US-72 AC13); RootView sets it.
     @ObservationIgnored var analytics: Analytics?
 
@@ -135,19 +137,24 @@ final class AppleHealthSync {
         // Not connected: the record's erase is taken as seen. Still connected (Connect is offered
         // after a failed refresh) with a newer erase pending: it disconnects, then connects again.
         _ = followErase()
+        let started = labIdentity
         do {
             // Health showed its lab results sheet because HealthKit said one was needed (AC13).
-            if try await client.requestAuthorization() {
+            let asked = try await client.requestAuthorization()
+            guard started == labIdentity else { return }
+            if asked {
                 memory.labResultsAsked = .now
                 analytics?.event(.healthRecordsAsked)
             }
         } catch {
+            guard started == labIdentity else { return }
             send(.connectFailed(error.localizedDescription))
             return
         }
         // What an erase left owed goes first. A delete that fails (locked) still connects: those
         // ids stay owed, apart from what this connection writes (edge 1).
         await deleteOwed()
+        guard started == labIdentity else { return }
         memory.connected = true
         start()
         async let imported: Void = refresh()
@@ -163,29 +170,40 @@ final class AppleHealthSync {
     /// Then the refresh, which imports what they allowed.
     func foreground() async {
         await deleteOwed()
-        if memory.labResultsAsked == nil { _ = await askForLabResults() }
+        if memory.connected, memory.labResultsAsked == nil { try? await askForLabResults() }
         await refresh()
     }
 
-    /// Settings' "Share new lab results" row is offered (US-72 AC14).
-    var offersLabResults: Bool { connected && client.isAvailable && client.supportsHealthRecords }
+    /// Health Records works on this phone, connected or not: every place that names it reads this (US-72 AC20).
+    var offersHealthRecords: Bool { client.isAvailable && client.supportsHealthRecords }
 
-    /// The row's tap (US-72 AC14): Health's lab results sheet when HealthKit says one is
-    /// needed ("Ask Before Sharing" and new results), then the import. Otherwise nothing.
-    func shareNewLabResults() async {
-        if await askForLabResults() { await refresh() }
+    /// Foreground can retry a failed ask. A deliberate import shows the failure on the page.
+    func askForLabResults() async throws {
+        if let labRequest { return try await labRequest.value }
+        guard offersHealthRecords else { return }
+        let request = Task {
+            defer { self.labRequest = nil }
+            if try await client.requestLabResults() {
+                memory.labResultsAsked = .now
+                analytics?.event(.healthRecordsAsked)
+            }
+        }
+        labRequest = request
+        try await request.value
     }
 
-    /// Health's lab results sheet, when HealthKit says one is needed; true when it showed.
-    /// Nothing of ours comes before it (guideline 5.1.1).
-    private func askForLabResults() async -> Bool {
-        guard memory.connected, client.isAvailable, client.supportsHealthRecords, !asking else { return false }
-        asking = true
-        defer { asking = false }
-        guard (try? await client.requestLabResults()) == true else { return false }
-        memory.labResultsAsked = .now
-        analytics?.event(.healthRecordsAsked)
-        return true
+    /// Apple asks for HealthKit's observer queries and background delivery to be set up
+    /// as the process starts, before `application(_:didFinishLaunchingWithOptions:)`
+    /// returns: when iOS wakes the app for new Health data, a query registered later may
+    /// miss that delivery (adversary R1). So the app's `Launch` calls this from its init,
+    /// synchronously, while its parts are still being built off the main thread. A
+    /// delivery then waits for the parts (`sync`) and refreshes; the handler returns, and
+    /// HealthKit's completion is called, only after that refresh, or at once if the parts
+    /// never come (nil: the launch failed).
+    static func observeAtLaunch(client: HealthStoreClient, memory: HealthSyncMemory = HealthSyncMemory(),
+                                sync: @escaping @MainActor () async -> AppleHealthSync?) {
+        guard memory.connected, client.isAvailable else { return }
+        client.observe(HealthKind.allCases) { await sync()?.refresh() }
     }
 
     /// At launch and on connect: refresh when Health has new data (in the background
@@ -205,20 +223,6 @@ final class AppleHealthSync {
             }
         }
         watchRecord()
-    }
-
-    /// Apple asks for HealthKit's observer queries and background delivery to be set up
-    /// as the process starts, before `application(_:didFinishLaunchingWithOptions:)`
-    /// returns: when iOS wakes the app for new Health data, a query registered later may
-    /// miss that delivery (adversary R1). So the app's `Launch` calls this from its init,
-    /// synchronously, while its parts are still being built off the main thread. A
-    /// delivery then waits for the parts (`sync`) and refreshes; the handler returns, and
-    /// HealthKit's completion is called, only after that refresh, or at once if the parts
-    /// never come (nil: the launch failed).
-    static func observeAtLaunch(client: HealthStoreClient, memory: HealthSyncMemory = HealthSyncMemory(),
-                                sync: @escaping @MainActor () async -> AppleHealthSync?) {
-        guard memory.connected, client.isAvailable else { return }
-        client.observe(HealthKind.allCases) { await sync()?.refresh() }
     }
 
     /// Reads what is new, then writes what is typed. A call made while a refresh runs
@@ -294,14 +298,15 @@ final class AppleHealthSync {
     /// What Health showed is kept (`labResultsAsked`), so that Connect asks nothing again.
     private func disconnect() {
         generation += 1
+        labImport = nil
         memory.oweWritten()
         refreshOwedFooter()
         send(.disconnect(wasConnected: memory.connected))
+        setUndated(false)
         guard memory.connected else { return }
         memory.connected = false
         for kind in HealthKind.allCases { memory.setAnchor(nil, for: kind) }
         memory.labResultsAnchor = nil
-        setUndated(false)
         client.stopObserving()
     }
 
@@ -394,7 +399,7 @@ final class AppleHealthSync {
             memory.labResultsRules = rules
         }
         let anchor = memory.labResultsAnchor
-        let batch = try await client.labResults(after: anchor)
+        let batch = try await readLabs(after: anchor) { try self.still(pass) }
         try still(pass)
         if anchor == nil, batch.records.isEmpty { return }
         var undated = false
@@ -478,7 +483,10 @@ final class AppleHealthSync {
             Task { @MainActor in
                 guard let self else { return }
                 self.watchRecord()
-                if (self.store.revision, self.store.predatesErase) != seen { await self.refresh() }
+                let now = (self.store.revision, self.store.predatesErase)
+                // A manual lab save alone needs no second read. Keep every other trigger.
+                if now.0 == seen.0 + 1, now.1 == seen.1, self.manualLabRevision == now.0 { return }
+                if now != seen { await self.refresh() }
             }
         }
     }

@@ -102,7 +102,7 @@ struct OnboardingView: View {
         switch step {
         case .health:
             // Connecting, or done after it: the button stays as it was while the cover slides down.
-            Self.healthPage(connecting: mode.save == nil) { send(.allowTapped) }
+            Self.healthPage(connecting: mode.save == nil, labResults: health.offersHealthRecords) { send(.allowTapped) }
         case .sex:
             // A tap is the answer: it saves and moves on, so the step has no Continue (Brad 2026-10-23).
             OnboardingPage(symbol: "person.fill", tint: .accentColor, title: "What is your sex?",
