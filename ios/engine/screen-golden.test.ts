@@ -103,38 +103,40 @@ function answers(): Record<string, string> {
 /** Generated at the base commit, before the change (US-25 AC58). The screen pins were cut again for lead M22's
  *  optional additions (myData.alcoholAnswers, the alcohol question's choices and dismiss): with those three fields
  *  left out, every answer hashed to the earlier pins (checked 2026-12-13). Cut again for myData.planRows, an optional
- *  addition (US-62 AC60): with that field left out, every answer hashed to the pins before it (checked 2026-12-13). */
+ *  addition (US-62 AC60): with that field left out, every answer hashed to the pins before it (checked 2026-12-13).
+ *  US-78: removing only empty medicationRecords and medicationDecisions from screen.movedRecord
+ *  and statin-edit.record reproduced all 30 previous hashes. */
 const PINNED: Record<string, string> = {
   'empty/screen': 'c1c00523de703c53a562b198b0d94cfa58f18fd1a7ad6f108105b1f51fc60d65',
   'empty/screen-units-us': '57bc53e56ed1a751ea72ec18ee654a1e434b412a1d23d17afb6d23cf4d21f54a',
   'empty/plan': '9533949051ff52939d9378502edfd66308cb6e62579f0b73c7d7a0ed8ddc8a23',
   'empty/bp-history': 'c2f2fbf5e5b5e296d087b65be3e72b6eb6e374ccf416fc53a6557c1015697ad9',
-  'empty/statin-edit': 'd3a439fb2439cacd4e9d5e9395170c5c2f38efa420e744bb8dc964c79b98cf06',
-  'typical/screen': '8a544e69e6fdf55f184db4cefc7c89ea7c832b2643ad8eef58e5eee458fd8d48',
-  'typical/screen-units-us': '891a8b85d82e67935b8bbb044d3275bdd74441772ab53aa4d59dbb9a9aa52b61',
+  'empty/statin-edit': '249a4d470f0e6cee530cab31793020e1ca57016dd1dea04052b7bd0b33743cf8',
+  'typical/screen': 'f98301d4112563d4019301f5c0413fe8d27b50f389f33049baae786f13e33b3b',
+  'typical/screen-units-us': '59d36ff09a77941046a1e75d44920b02db140bc2bfc4326b5722a2aded7c3a5e',
   'typical/plan': '5f6d73368d6ec7ea3d2055bd3c498216150ef406eb15c4fff8008e6eb548f99b',
   'typical/bp-history': '2d043b4692e5b5068a1126fbc81a6dca848403d17200e32b4923c089b241a675',
-  'typical/statin-edit': '555a1cf2d163b0908d70707f7f3c6aa72d9f3073922914b95a20df6b0697758c',
-  'tenYears/screen': '8f339f81c6ca0dd29d9cb7764acb093bcae62f967c085786e7d1bff60b3d3f83',
-  'tenYears/screen-units-us': '4473d27d37a50f93b09c8a98b3476b77689cd84ff178c9d291abb617fe81b315',
+  'typical/statin-edit': '9942493f71da23a20a620d985c4b5c27879c1b37f04990aa1590e9667585b0d7',
+  'tenYears/screen': '596e49d46995feaa2fc8796171c133a14853cc5d9a9ce6213aaf1add83bd0c15',
+  'tenYears/screen-units-us': '6cd35b6ff157a9f7e8990fed8cc2d1d658158abb01227e7bdd59be3457e70623',
   'tenYears/plan': '5e30c52dd21b21ed48217faab0cfc408a20c89fb918a323b3b1b3f600fc8a9ce',
   'tenYears/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
-  'tenYears/statin-edit': 'cd940cca96d9379ededd42b5a6d2a21a710e9d97dc02c837e52c64298beb5d38',
-  'tenYearsUS/screen': 'e03aa00c232c06c72e8bafc573f83183119700f1d7d60554785d29017695f820',
-  'tenYearsUS/screen-units-us': 'ef506307aaae34608e51b48a399aec8bad04f88643686b2d51f9f072032021f2',
+  'tenYears/statin-edit': '73c36360ecbf1cdaacfbd9caae967c3a68cf5baa097bf7c79ab527708e3ece0d',
+  'tenYearsUS/screen': '521dc8975749bee5a689deedfdbb1dc8308f2944ae6f81f14d83cb82aacfc812',
+  'tenYearsUS/screen-units-us': 'd6acf7b7501818d3ba17431ccf48ae58c87c6b47c2676bcfaaec785cb7ad6e28',
   'tenYearsUS/plan': '780a77419f23aceed0158ddbcd184ae58acdaa9018e9a3673cf67bec70b859a9',
   'tenYearsUS/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
-  'tenYearsUS/statin-edit': 'cac52ed832d983049700529d9bcaa12ed929dc3cbf5b5c4a91e7294e0b060bbe',
-  'editedTail/screen': '1b2f798c1b1068a9a31fe2bf540f5d85e70648730bbf37dfbed2eb83fbc94f56',
-  'editedTail/screen-units-us': '1f73bc8da547bbebc81725318b4ca187c9d2f9ac6f027fe53910afb8fb13994d',
+  'tenYearsUS/statin-edit': 'a7f29304c6ef19cb3cdfe7d7a47b1f2933d85c2f6b7e55ae8c62ad52e12d88f3',
+  'editedTail/screen': '231bfe65efd0a0db7c9aeeb38ac1edd038ee0689acad303b20b196bdad6d9956',
+  'editedTail/screen-units-us': 'a37a912b5e72ef39d60e287e4719ec3e58cfc86406f096661d5793753ffb6986',
   'editedTail/plan': '205767b425eccbad4a34e92260c7f3218079f501a1b13300465b1fe3c228d3f3',
   'editedTail/bp-history': '25895f0bfd227a365b063b06ea77889cde764d46073cedac9cb0b90d97b070f7',
-  'editedTail/statin-edit': '8351eb0194f35f357dd4ee3bd3508754975d57382d2a751ef9d7129d6f2824e9',
+  'editedTail/statin-edit': 'cb32fab7fb7a26f618bb5ebd5ee1b7c5ce99ec8a2311e108687ae3c86d45cd78',
   'afterErase/screen': '12052d97eff481ae6a6f1cca05a142f62daaf19094a6c7a091d5307d597bf7e4',
   'afterErase/screen-units-us': '9e18634c7c2b4fc92d443f3411e9c110790c91236766e218cf65e5f038abfcd5',
   'afterErase/plan': '9533949051ff52939d9378502edfd66308cb6e62579f0b73c7d7a0ed8ddc8a23',
   'afterErase/bp-history': 'c2f2fbf5e5b5e296d087b65be3e72b6eb6e374ccf416fc53a6557c1015697ad9',
-  'afterErase/statin-edit': '1428053140f3f8b4ebf15a2c9a5bba6aad462850055b5b61dc0de74c014b7b5b',
+  'afterErase/statin-edit': '401f1f6e6c0b6539f6271d2243cc5db65a159e30bcebbdf6b6fe47d6d27ad6bb',
 };
 
 describe('US-25 AC58: the screen door answers byte for byte as before', () => {

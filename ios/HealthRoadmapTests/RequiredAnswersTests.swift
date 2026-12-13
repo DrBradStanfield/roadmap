@@ -21,7 +21,7 @@ final class RequiredAnswersTests: XCTestCase {
     }
 
     private func captures() throws -> [Capture] {
-        let data = try fixture("required-answers", hash: "209221b1acbc34e24be358b0f5f3da433a39ffb289c3a4a8dba83eef83299f89")
+        let data = try fixture("required-answers", hash: "532513432746e3fe50d105399247b70ad93138191f396205779aa1c1d1158700")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows
@@ -81,7 +81,7 @@ final class RequiredAnswersTests: XCTestCase {
             let failed: String
             let synced: [String]
         }
-        let data = try fixture("event-answers", hash: "e83b6cd97f99b50234c7bc996f70cd1bcd4cc296fb00b0a57b9cfc87f092761d")
+        let data = try fixture("event-answers", hash: "53d295b96cec47d69d0ffdc2aa51f9f846d5b6b811cfb3a6d83a2099fb244de0")
         let events = try JSONDecoder().decode(Events.self, from: data)
         typealias News = HealthEngine.CloudNews
         guard case .failed(let problem) = News("failed", events.failed, order: 1) else { return XCTFail("Lost failure") }
