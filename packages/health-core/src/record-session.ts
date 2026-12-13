@@ -64,7 +64,7 @@ export class RecordSession {
   /** The save mode (lead A1), changed only by `dispatch`; below, the debounce
    *  handle, and `running`, the claim set and cleared with the saving mode. */
   private mode: SaveState = SAVE_START;
-  private told: SaveTold = { status: saveStatus(SAVE_START), retry: false }; // as last told to the host
+  private told: SaveTold = { status: saveStatus(SAVE_START), retry: false, eraseHeld: null }; // as last told to the host
   private persistTimer: unknown = null;
   private running: Promise<boolean> | null = null;
   /** True when a pending mirror existed but could not be read/merged at
@@ -177,7 +177,8 @@ export class RecordSession {
   /** US-09 AC30: a cloud retry is due while this page can still save. */
   get retryDue(): boolean { return this.host.tier === 'cloud' && retryOwed(this.mode) && !this.host.mirror.writesStopped(); }
   get retryCanHelp(): boolean { return this.mode.mode === 'failed' && !!this.mode.retryCanHelp && this.retryDue; }
-  /** US-10 AC23: an unreadable Drive copy holds a save whose erase the readable copies lack: its cause, else null. */ get eraseHeld(): HeldCause | null { return eraseHeld(this.mode); }
+  /** US-10 AC23: an unreadable Drive copy holds a save whose erase the readable copies lack: its cause, else null. */
+  get eraseHeld(): HeldCause | null { return eraseHeld(this.mode); }
   /** Retry a failed save (LiveRefresh's triggers): the whole save's answer, or null when none is due. */
   retry(): Promise<boolean> | null { return this.retryDue ? this.persist() : null; }
 
@@ -381,7 +382,7 @@ export class RecordSession {
       const fire = () => { this.persistTimer = null; void this.persist(); };
       this.persistTimer = effect.type === 'arm' ? this.host.timers.set(fire, PERSIST_DEBOUNCE_MS) : null;
     }
-    this.told = tellSaveStatus(this.host, this.told, { status: saveStatus(this.mode), retry: this.retryCanHelp }); // once the effects run
+    this.told = tellSaveStatus(this.host, this.told, { status: saveStatus(this.mode), retry: this.retryCanHelp, eraseHeld: this.eraseHeld }); // once the effects run
     return pass;
   }
 

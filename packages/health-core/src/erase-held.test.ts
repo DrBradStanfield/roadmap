@@ -12,12 +12,13 @@ describe('US-10 AC23 the held-erase words', () => {
     expect(eraseHeldLead('Google Drive')).toBe('Your erase has not reached Google Drive yet.');
   });
 
-  it('reads the cause only from a refusal whose erase is ahead', () => {
-    expect(heldErase(withHeld(new SchemaTooNewError(9, 1), { held: 'too-new', eraseAhead: true }))).toBe('too-new');
-    expect(heldErase(withHeld(new StorageError('paused', undefined, undefined, undefined, undefined, 'refused'), { held: 'damaged', eraseAhead: true }))).toBe('damaged');
-    expect(heldErase(withHeld(new StorageError('paused', undefined, undefined, undefined, undefined, 'refused'), { held: 'damaged', eraseAhead: false }))).toBeNull();
-    expect(heldErase(new StorageError('paused', undefined, undefined, undefined, undefined, 'refused'))).toBeNull();
-    expect(heldErase(Object.assign(new Error('x'), { held: 'other', eraseAhead: true }))).toBeNull();
-    expect(heldErase({ held: 'damaged', eraseAhead: true })).toBeNull();
+  it('reads the cause only from a refusal that carries a valid one', () => {
+    const paused = () => new StorageError('paused', undefined, undefined, undefined, undefined, 'refused');
+    expect(heldErase(withHeld(new SchemaTooNewError(9, 1), 'too-new'))).toBe('too-new');
+    expect(heldErase(withHeld(paused(), 'damaged'))).toBe('damaged');
+    expect(heldErase(withHeld(paused(), null))).toBeNull();
+    expect(heldErase(paused())).toBeNull();
+    expect(heldErase(Object.assign(new Error('x'), { eraseHeld: 'other' }))).toBeNull();
+    expect(heldErase({ eraseHeld: 'damaged' })).toBeNull();
   });
 });

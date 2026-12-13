@@ -251,6 +251,7 @@ describe('US-10 AC4a Drive record erase', () => {
     const contents = [newer(MAX_COUNTER), JSON.stringify(record('B'))];
     const { files, uploads, result } = await save(contents, 1, true);
     await expect(result).rejects.toBeInstanceOf(SchemaTooNewError);
+    expect(heldErase(await result.catch((e: unknown) => e))).toBeNull(); // the erase's own refusal carries no hold (US-10 AC23)
     expect(uploads).toEqual([]);
     expect(files.map((file) => file.content)).toEqual(contents);
   });

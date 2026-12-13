@@ -11,13 +11,12 @@ const held: SaveBase = { mode: 'failed', changes: 6, saved: 4, mirrored: false, 
 const plain: SaveBase = { mode: 'failed', changes: 6, saved: 4, mirrored: false, cause: 'other' };
 
 describe('US-10 AC23 a held erase in the save state', () => {
-  it('classifies the hold\'s refusal by cause, only when its erase is ahead', () => {
-    expect(classifySaveFailure(withHeld(new SchemaTooNewError(9, 1), { held: 'too-new', eraseAhead: true }))).toEqual({ cause: 'other', eraseHeld: 'too-new' });
-    expect(classifySaveFailure(withHeld(new StorageError('paused', undefined, undefined, undefined, undefined, 'refused'), { held: 'damaged', eraseAhead: true })))
-      .toEqual({ cause: 'other', eraseHeld: 'damaged' });
-    expect(classifySaveFailure(withHeld(new SchemaTooNewError(9, 1), { held: 'too-new', eraseAhead: false }))).toEqual({ cause: 'other' });
-    expect(classifySaveFailure(withHeld(new StorageError('paused', undefined, undefined, undefined, undefined, 'refused'), { held: 'damaged', eraseAhead: false })))
-      .toEqual({ cause: 'other' });
+  it('classifies the hold\'s refusal by its cause; a refusal without one stays plain', () => {
+    const paused = () => new StorageError('paused', undefined, undefined, undefined, undefined, 'refused');
+    expect(classifySaveFailure(withHeld(new SchemaTooNewError(9, 1), 'too-new'))).toEqual({ cause: 'other', eraseHeld: 'too-new' });
+    expect(classifySaveFailure(withHeld(paused(), 'damaged'))).toEqual({ cause: 'other', eraseHeld: 'damaged' });
+    expect(classifySaveFailure(new SchemaTooNewError(9, 1))).toEqual({ cause: 'other' });
+    expect(classifySaveFailure(paused())).toEqual({ cause: 'other' });
   });
 
   // state, event -> next state
@@ -29,8 +28,22 @@ describe('US-10 AC23 a held erase in the save state', () => {
     ['a retry starts', held, { type: 'save' }, saving],
     ['a held pass fails under an erase', { mode: 'erasing', phase: 'reading', under: saving }, { type: 'passFailed', cause: 'other', eraseHeld: 'damaged' },
       { mode: 'erasing', phase: 'reading', under: { ...held, eraseHeld: 'damaged' } }],
+    ['a synchronous write lands everything', held, { type: 'synced' }, { mode: 'clean', changes: 6 }],
+    ['a new erase swaps in over it', { mode: 'erasing', phase: 'reading', under: held }, { type: 'eraseSwapped' },
+      { mode: 'erasing', phase: 'writing', under: { mode: 'failed', changes: 7, saved: 4, mirrored: false, cause: 'other' } }],
   ])('%s', (_, state, event, next) => {
     expect(transition(state, event).state).toEqual(next);
+  });
+
+  // state, events in turn -> where they end
+  it.each<[string, SaveEvent[], SaveState]>([
+    ['a retry that lands clears it', [{ type: 'save' }, { type: 'passLanded', from: 6 }], { mode: 'clean', changes: 6 }],
+    ['a retry that fails with no hold clears it', [{ type: 'save' }, { type: 'passFailed', cause: 'other' }], plain],
+    ['a retry held again keeps it', [{ type: 'save' }, { type: 'passFailed', cause: 'other', eraseHeld: 'too-new' }], held],
+  ])('from a held failure, %s', (_, events, end) => {
+    const state = events.reduce<SaveState>((s, e) => transition(s, e).state, held);
+    expect(state).toEqual(end);
+    expect(eraseHeld(state)).toBe(end === held ? 'too-new' : null);
   });
 
   it('reads the held erase from the state, under an erase too, and keeps the status words\' status', () => {

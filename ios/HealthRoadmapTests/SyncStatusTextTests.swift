@@ -28,8 +28,6 @@ final class SyncStatusTextTests: XCTestCase {
         XCTAssertFalse(SyncProblem(kind: .storageFull).words(.googleDrive).contains("sign in"))
     }
 
-    /// US-25 AC11e (2026-10-22): not connected is a phone, never a struck-out
-    /// iCloud, which read as "iCloud is off"; each connected state has its own symbol.
     /// US-10 AC23: a held erase says the engine's words in place of the kind's; news without them says what it said before.
     func testAHeldEraseSaysTheEnginesWords_US10_AC23() {
         let tooNew = "Your erase has not reached Google Drive yet. A newer version of this app wrote a copy of your record there. Update the app to send the erase. Until then, the copy in Google Drive is unchanged."
@@ -49,6 +47,8 @@ final class SyncStatusTextTests: XCTestCase {
                        "Google Drive could not be reached. Your changes are on this iPhone, and go up when it answers.")
     }
 
+    /// US-25 AC11e (2026-10-22): not connected is a phone, never a struck-out
+    /// iCloud, which read as "iCloud is off"; each connected state has its own symbol.
     func testTheSymbolSaysPhoneOrCloudState() {
         XCTAssertEqual(SyncStatusText.symbol(.onPhone, provider: nil), "iphone")
         XCTAssertEqual(SyncStatusText.symbol(.synced(.now), provider: nil), "iphone")

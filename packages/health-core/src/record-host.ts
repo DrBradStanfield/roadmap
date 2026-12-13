@@ -10,6 +10,7 @@ import { eraseIdentityOf, eraseLater, readErase } from './erase-identity';
 import { mergeFiles } from './merge';
 import { ROADMAP_DOC } from './roadmap-doc';
 import type { RoadmapFile } from './roadmap-file';
+import type { HeldCause } from './erase-held';
 import type { SaveStatus } from './save-state';
 import type { SaveRetry } from './save-retry-words';
 import type { SyncContext } from './sync-manager';
@@ -31,15 +32,16 @@ export function announce(host: RecordHost, change: RemoteChange | null): void {
   if (change) host.remoteChanged(change);
 }
 
-/** What a status line shows of the save: its status, and whether a due retry
- *  of a failed save can mend it (`RecordSession.retryCanHelp`, US-09 AC30). */
-export interface SaveTold { status: SaveStatus; retry: boolean }
+/** What a status line shows of the save: its status, whether a due retry
+ *  of a failed save can mend it (`RecordSession.retryCanHelp`, US-09 AC30), and
+ *  the held erase's cause (`RecordSession.eraseHeld`, US-10 AC23). */
+export interface SaveTold { status: SaveStatus; retry: boolean; eraseHeld: HeldCause | null }
 
 /** Tell the host a save status, or whether a retry can help, it was not told last (US-09
  *  AC30); answer what is now told. A callback that throws never stops the
  *  save: the change stays untold, and the next change tells it again. */
 export function tellSaveStatus(host: RecordHost, told: SaveTold, now: SaveTold): SaveTold {
-  if (now.status === told.status && now.retry === told.retry) return told;
+  if (now.status === told.status && now.retry === told.retry && now.eraseHeld === told.eraseHeld) return told;
   try {
     host.saveStatusChanged?.(now.status, now.retry);
     return now;

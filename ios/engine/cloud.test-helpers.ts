@@ -341,6 +341,9 @@ export class FakeDrive implements Server {
   }
 }
 
+/** A copy whose JSON parses but is not a record's shape, at erase epoch `epoch`: one the app cannot read. */
+export const damagedCopy = (epoch: number) => JSON.stringify({ meta: { eraseEpoch: epoch }, measurements: 'not a list' });
+
 /** `drive` with a second copy of the record, `other`, holding `bytes`: a copy the app cannot read (US-10 AC4a). */
 export function withOtherCopy(drive: FakeDrive, bytes: string): FakeDrive {
   const answer = drive.answer.bind(drive);
