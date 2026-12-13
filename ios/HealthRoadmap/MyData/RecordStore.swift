@@ -46,6 +46,9 @@ final class RecordStore {
     /// The record shown is one an erase has since replaced, its draw failed: nothing is charted
     /// or kept from it (US-25 AC21).
     var predatesErase: Bool { screenErasures != erasures }
+    /// The landed record's erase and its eraseEpoch, apart from its drawing (leads H113, H130): set only by
+    /// `land` and `redraw`. `mark`, `screen` and `readable` read the epoch from here, never from the drawing.
+    private(set) var landed = LandedErase.none
     /// Per-test units (US-25 AC17e): this phone's preference, as the web's are its browser's.
     private(set) var unitChoices = UnitChoices.saved() { didSet { if unitChoices != oldValue { revision += 1; forgetCharts() } } }
     /// The person's own saves (US-57 AC9): a sheet's edit or a lab report's values that
@@ -182,9 +185,9 @@ final class RecordStore {
 
     /// The one door to `source`: the event's transition, then what it shows, in one synchronous
     /// step. Assigns only on change, so CloudSync's link after every send moves nothing it need not.
-    /// `erased`: an erase the caller saw move (`draw(_ view:)`), counted once it shows.
+    /// `told`: the eraseEpoch the caller was told the record is at (a cloud view's), for one held undrawn.
     @discardableResult
-    private func land(_ event: Source.Event, record: String? = nil, drawn: HealthEngine.Drawn? = nil, problem: RecordProblem? = nil, erased: Bool = false) -> Source.Effect {
+    private func land(_ event: Source.Event, record: String? = nil, drawn: HealthEngine.Drawn? = nil, problem: RecordProblem? = nil, told: Int? = nil) -> Source.Effect {
         let before = mark
         let (next, effect) = Source.transition(source, event)
         if next != source { source = next }
@@ -194,14 +197,16 @@ final class RecordStore {
             display(drawn)
             (screenErasures, drawnOrder) = (erasures, nil)
             self.problem = problem
+            landed = .transition(landed, problem == nil ? .shown(erase: next.erase, drawn: drawn?.myData.eraseEpoch, told: told) : .unreadable)
         case .unreadable:
             recordJSON = ""
             display(nil)
             (screenErasures, drawnOrder) = (erasures, nil)
             self.problem = problem
+            landed = .transition(landed, .unreadable)
         case .none, .drop: break
         }
-        if before.erased(by: mark) || (erased && effect == .show) {  // landed, on evidence (S70, S63, H200)
+        if before.erased(by: mark) {  // landed, on evidence (S70, S63, H200)
             (erasures, screenErasures) = (erasures + 1, erasures + 1)
             countedErases.insert(cloudErase)
         }
@@ -218,19 +223,19 @@ final class RecordStore {
     /// Not drawn: nothing on screen moved, the units included.
     /// `holdUndrawn`: one the engine cannot draw is held all the same, with no drawing (showErased), as is
     /// the shown session's own record at another erase: never the pre-erase record shown (S63, AC16f). So is
-    /// another session's (handOver's) at another eraseEpoch than the one drawn, both known (H200): counted by `land`.
+    /// another session's (handOver's) at another eraseEpoch than the one landed, both known (H200): counted by `land`.
     @discardableResult
     func draw(_ view: HealthEngine.CloudView, in choices: UnitChoices? = nil, holdUndrawn: Bool = false) async -> DrawResult {
-        let drawnEpoch = mark.epoch
-        let moved = view.session != source.session && view.eraseEpoch != nil && drawnEpoch != nil && view.eraseEpoch != drawnEpoch
+        let landedEpoch = mark.epoch
+        let moved = view.session != source.session && view.eraseEpoch != nil && landedEpoch != nil && view.eraseEpoch != landedEpoch
         return await draw(view.record, order: view.order, as: .cloudShown(erase: view.erase, session: view.session), in: choices,
-                          holdUndrawn: holdUndrawn || moved || (view.session == source.session && view.erase != source.erase), erased: moved)
+                          holdUndrawn: holdUndrawn || moved || (view.session == source.session && view.erase != source.erase), told: view.eraseEpoch)
     }
 
     /// A cloud record onto the screen: `event` says whether the session sent it or an edit made it.
-    /// `erased`: the caller saw the erase move, which a record held undrawn cannot show `land` (H200).
+    /// `told`: the eraseEpoch a cloud view says it is at, landed with a record held undrawn (H113).
     @discardableResult
-    func draw(_ record: String, order: Int?, as event: Source.Event, in choices: UnitChoices? = nil, holdUndrawn: Bool = false, erased: Bool = false) async -> DrawResult {
+    func draw(_ record: String, order: Int?, as event: Source.Event, in choices: UnitChoices? = nil, holdUndrawn: Bool = false, told: Int? = nil) async -> DrawResult {
         // One the engine handed over before the record now shown is stale: the screen
         // keeps the newer one (a re-read that crossed an edit). Stale against the record
         // drawn, not one only handed over, whose own draw may have failed. The stamp moves
@@ -238,7 +243,7 @@ final class RecordStore {
         if let order, order <= shownOrder { return drawnOrder.map { order <= $0 } == true ? .stale : .failed }
         let choices = choices ?? unitChoices
         let shown = try? await engine.screen(recordJSON: record, now: .now, deviceId: deviceId, units: choices.json)
-        guard shown != nil || holdUndrawn, land(event, record: record, drawn: shown, erased: erased) == .show else { return .failed }
+        guard shown != nil || holdUndrawn, land(event, record: record, drawn: shown, told: told) == .show else { return .failed }
         if let order { (shownOrder, drawnOrder) = (order, order) }
         publish(choices)
         return shown == nil ? .held : .drawn
@@ -272,6 +277,7 @@ final class RecordStore {
                   let shown = try? await self.engine.screen(recordJSON: self.recordJSON, now: now, deviceId: self.deviceId, units: self.unitChoices.json)
             else { return }
             self.display(shown)
+            self.landed = .transition(self.landed, .redrawn(epoch: shown.myData.eraseEpoch))
         }
     }
 

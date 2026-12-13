@@ -160,7 +160,8 @@ final class DataEraser {
         #endif
         let units = store.myData?.unitSystem
         let healthWasConnected = appleHealthConnected
-        let step = if removal == nil, let provider = sync.provider { Event.finished(await eraseInCloud(provider)) } else { await eraseOnPhone(removal) }
+        // `epoch`: the eraseEpoch the cloud erase's answer names, for Apple Health (H130); nil on the phone.
+        let (step, epoch): (Event, Int?) = if removal == nil, let provider = sync.provider { await eraseInCloud(provider) } else { (await eraseOnPhone(removal), nil) }
         guard case .finished(let outcome) = step else { return step }
         // Either way, the chat list is read again: its file may have been erased, even by a
         // refused erase that got as far as the chat step.
@@ -169,7 +170,7 @@ final class DataEraser {
         // After the record: an erase refused there must change nothing (Health stays connected,
         // its anchors where they were), and Health's copies of typed values are only copies (D6).
         // Then Health disconnects (US-72 AC10).
-        let healthErased = await health?.erased(wasConnected: healthWasConnected) ?? true
+        let healthErased = await health?.erased(wasConnected: healthWasConnected, epoch: epoch) ?? true
         await live?.forget()
         await keepUnits(units)
         await reminders?.refresh()
@@ -192,7 +193,7 @@ final class DataEraser {
         }
     }
 
-    private func eraseInCloud(_ provider: CloudProvider) async -> Outcome {
+    private func eraseInCloud(_ provider: CloudProvider) async -> (Event, Int?) {
         let history = chat.textForErase()
         // Written on the engine's queue, inside the erase; read here once it is over. Nil: never asked.
         let written = OSAllocatedUnfairLock<Bool?>(initialState: nil)
@@ -208,20 +209,21 @@ final class DataEraser {
         } catch {
             // The engine answered nothing, so whether the cloud chat went is unknown; a
             // rejection after its chat step does not happen (RecordSession refuses instead).
-            return .refused(EraseText.failed(error.localizedDescription, chatErased: chatWritten, cloudChatErased: false, provider: provider))
+            return (.finished(.refused(EraseText.failed(error.localizedDescription, chatErased: chatWritten, cloudChatErased: false, provider: provider))), nil)
         }
         guard let result = answer, result.erased else {
             // No open session: nothing was read, so nothing went. Otherwise the engine's typed
             // reason and words, which name a chat file erased before a later failure (re-check N2, L1).
-            return .refused(answer.map { EraseText.refused($0, chatErased: chatWritten, provider: provider) } ?? EraseText.unreachable(provider))
+            return (.finished(.refused(answer.map { EraseText.refused($0, chatErased: chatWritten, provider: provider) } ?? EraseText.unreachable(provider))), nil)
         }
         // Asked nothing: no chat text, or text the engine could not read. The file goes (US-52 AC27),
         // on the engine's queue, in line with a reply's save.
         let asked = written.withLock { $0 }
         let chatErased = if let asked { asked } else { await chat.removeForErase() }
-        return result.success
+        let outcome: Outcome = result.success
             ? .erased(EraseText.done(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat, warning: result.warning))
             : .notSent(EraseText.notSent(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat))
+        return (.finished(outcome), result.view?.eraseEpoch)
     }
 
     /// The units are a setting, not a health value: the web keeps its unit

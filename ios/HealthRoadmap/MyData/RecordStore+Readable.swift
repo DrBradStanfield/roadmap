@@ -8,6 +8,8 @@ extension RecordStore {
     struct Readable {
         let json: String
         let drawn: HealthEngine.Drawn?
+        /// The landed record's eraseEpoch, drawn or not (`landed`, H113); nil when unknown.
+        let eraseEpoch: Int?
     }
 
     /// Whether the record can be read or written (lead S55, US-25 AC16f, AC21): one answer, checked in
@@ -44,7 +46,7 @@ extension RecordStore {
     var readable: Readable? {
         switch hold {
         case .predatesErase, .empty, .unreadable(kept: false): nil
-        case .readable, .heldUndrawn, .unreadable(kept: true): Readable(json: recordJSON, drawn: drawn)
+        case .readable, .heldUndrawn, .unreadable(kept: true): Readable(json: recordJSON, drawn: drawn, eraseEpoch: landed.epoch)
         }
     }
     /// My health's rows and forms; nil while the record cannot be read.
