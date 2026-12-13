@@ -1402,9 +1402,11 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   stays off and tappable for that moment.
 - **Newer schema (US-25 AC12b, AC16j, H200).** The engine sends a bounded erase epoch
   with `too-new` news when available. The phone checks the same header on a local
-  schema refusal. Only a higher epoch ends consent. An empty `reminders-paused` file
-  keeps cloud delivery paused across launches until a compatible read or disconnect.
-  A skipped poll or a network error supplies no evidence.
+  schema refusal. A higher epoch ends consent; an equal or lower one keeps reminders on
+  (or lifts a pause). Only a newer record with no epoch to read pauses delivery: an empty
+  `reminders-paused` file (`SyncFiles.remindersPaused`) keeps the pause across launches until a
+  compatible read or disconnect, and only while `SyncFiles.linkedProvider` names a cloud; a
+  leftover goes at launch. A skipped poll or a network error supplies no evidence.
 - **No per-category switches.** The web has none since its v1 settings went; the schedule
   still honours any `reminderPreferences` already in the record.
 - **Erase (US-11).** When the record's erase epoch moves (an erase here or one synced in),

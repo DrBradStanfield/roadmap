@@ -66,14 +66,16 @@ final class ReminderScheduler {
         self.compute = compute
         self.erasures = erasures
         seenErasures = erasures()
-        pauseFile = folder.appending(path: "reminders-paused")
         optInFile = folder.appending(path: "reminders-opt-in")
         firstSeenFile = folder.appending(path: "reminders-first-seen")
         let saved: ReminderMode = (try? String(contentsOf: optInFile, encoding: .utf8)).flatMap { Int($0) }.map { .on(epoch: $0) } ?? .off
+        // Cloud linked as CloudSync reads it; with none, a leftover pause file is dropped by save.
         let files = SyncFiles(folder: folder)
-        if files.exists(files.provider), files.exists(pauseFile) {
+        pauseFile = files.remindersPaused
+        if files.linkedProvider != nil, files.exists(pauseFile) {
             mode = ReminderMode.transition(saved, .incompatible(epoch: nil)).0
         } else { mode = saved }
+        save()
     }
 
     /// Cloud evidence applies immediately, including while permission is pending.

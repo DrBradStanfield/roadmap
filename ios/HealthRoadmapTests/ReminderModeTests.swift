@@ -95,10 +95,12 @@ final class ReminderModeTests: XCTestCase {
         let events: [ReminderEvent] = [.incompatible(epoch: nil), .incompatible(epoch: 4),
                                       .incompatible(epoch: 5), .incompatible(epoch: 6), .compatible]
         let table: [(ReminderMode, [ReminderMode])] = [
-            (.off, [stopped, stopped, stopped, stopped, .off]),
-            (.asking(attempt: 1), [stopped, stopped, stopped, stopped, .asking(attempt: 1)]),
-            (.on(epoch: 5), [paused, paused, paused, stopped, .on(epoch: 5)]),
-            (paused, [paused, paused, paused, stopped, .on(epoch: 5)]),
+            // Only an unknown count pauses. A known equal or lower count keeps reminders on (or lifts
+            // a pause); a known higher one ends the opt-in.
+            (.off, [stopped, .off, .off, .off, .off]),
+            (.asking(attempt: 1), [stopped, .asking(attempt: 1), .asking(attempt: 1), .asking(attempt: 1), .asking(attempt: 1)]),
+            (.on(epoch: 5), [paused, .on(epoch: 5), .on(epoch: 5), stopped, .on(epoch: 5)]),
+            (paused, [paused, .on(epoch: 5), .on(epoch: 5), stopped, .on(epoch: 5)]),
             (stopped, [stopped, stopped, stopped, stopped, .off]),
         ]
         for (mode, expected) in table {
@@ -114,7 +116,7 @@ final class ReminderModeTests: XCTestCase {
                 switch event {
                 case .tappedOff: XCTAssertEqual(next, stopped); XCTAssertEqual(effect, .refresh)
                 case .erased: XCTAssertEqual(next, .off); XCTAssertNil(effect)
-                case .read(epoch: 6): XCTAssertEqual(next, stopped); XCTAssertNil(effect)
+                case .read(epoch: .some(6)): XCTAssertEqual(next, stopped); XCTAssertNil(effect)
                 default: XCTAssertEqual(next, mode); XCTAssertNil(effect)
                 }
             }

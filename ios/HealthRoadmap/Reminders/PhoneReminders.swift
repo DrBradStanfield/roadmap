@@ -24,8 +24,9 @@ extension HealthEngine {
     }
 }
 
-/// The engine checked the phone file's shape before refusing its schema.
-/// Read only its integer header, with health-core's MAX_COUNTER bound (US-25 AC16j).
+/// The engine refuses on schemaVersion alone, before it checks anything else, so the file's
+/// shape is unchecked: read only its integer header, with health-core's MAX_COUNTER bound
+/// (US-25 AC16j). A header that does not read leaves the refusal as it was.
 struct NewerReminderRecord: Decodable, Error {
     struct Meta: Decodable { let eraseEpoch: Int }
     let schemaVersion: Int

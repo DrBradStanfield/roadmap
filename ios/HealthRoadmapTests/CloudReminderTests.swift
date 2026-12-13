@@ -63,7 +63,16 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(scheduler().optedIn)
     }
 
-    func testRefreshPausesAcrossRelaunchUntilACompatibleOpen() async throws {
+    /// A newer record whose erase count does not read: no evidence either way.
+    private func newerUnknown() throws -> [String: Any] {
+        var file = try newer(2)
+        var meta = try XCTUnwrap(file["meta"] as? [String: Any])
+        meta["eraseEpoch"] = "two"
+        file["meta"] = meta
+        return file
+    }
+
+    func testOnlyAnUnknownCountPausesAcrossRelaunchUntilACompatibleOpen() async throws {
         let reminders = scheduler()
         _ = await reminders.optIn()
         let sync = try connection(reminders)
@@ -71,7 +80,13 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
         compatible["schemaVersion"] = 1
         cloud.put(compatible)
         await sync.start()
+        // The opt-in's own count, read from the newer record: an erase is ruled out, reminders stay on.
         cloud.put(try newer(2))
+        await sync.syncNow()
+        await reminders.refresh()
+        XCTAssertTrue(reminders.optedIn)
+        XCTAssertEqual(center.pending.count, 1)
+        cloud.put(try newerUnknown())
         await sync.syncNow()
         await reminders.refresh()
         XCTAssertTrue(reminders.optedIn)
@@ -97,7 +112,7 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
         let deadline = Date.now.addingTimeInterval(3)
         while center.held.isEmpty && Date.now < deadline { await Task.yield() }
         XCTAssertEqual(center.held.count, 1)
-        reminders.cloudRead(.incompatible(epoch: 3))
+        reminders.cloudRead(.incompatible(epoch: nil))
         center.holdsAnswers = false
         center.releaseAll()
         _ = await ask.value
@@ -127,6 +142,46 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
         sync.notify(.syncedRead, session: session)
         await reminders.refresh()
         XCTAssertEqual(center.pending.count, 1)
+    }
+
+    func testALeftoverPauseWithNoCloudStartsOnAndGoes() async throws {
+        let paused = SyncFiles(folder: folder).remindersPaused
+        for provider in [nil, "", "not-a-cloud"] {
+            let files = SyncFiles(folder: folder)
+            if let provider { try Data(provider.utf8).write(to: files.provider) } else { files.remove(files.provider) }
+            try Data("2".utf8).write(to: folder.appending(path: "reminders-opt-in"))
+            try Data().write(to: paused)
+            let reminders = scheduler()
+            XCTAssertFalse(files.exists(paused), "\(provider ?? "no file"): gone at launch")
+            await reminders.refresh()
+            XCTAssertTrue(reminders.optedIn)
+            XCTAssertEqual(center.pending.count, 1, provider ?? "no file")
+        }
+        // CloudSync's launch cleanup drops it too, with no scheduler to save.
+        try Data().write(to: paused)
+        let engine = try HealthEngine(session: StubHTTP.session())
+        let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
+        _ = CloudSync(engine: engine, store: store, oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()))
+        XCTAssertFalse(SyncFiles(folder: folder).exists(paused))
+    }
+
+    /// US-25 AC16j. Each optional field of the failed news reads alone: a wrong type drops it, never the kind.
+    func testFailureNewsReadsEachOptionalFieldAlone() {
+        let rows: [(json: String, kind: SyncProblem.Kind, epoch: Int?, phase: String?)] = [
+            (#"{"kind":"too-new","eraseEpoch":3,"phase":"open"}"#, .tooNew, 3, "open"),
+            (#"{"kind":"too-new","eraseEpoch":"3","phase":"open"}"#, .tooNew, nil, "open"),
+            (#"{"kind":"too-new","eraseEpoch":3.5,"phase":7}"#, .tooNew, nil, nil),
+            (#"{"kind":"too-new","eraseEpoch":true,"phase":null}"#, .tooNew, nil, nil),
+            (#"{"kind":"sign-in","detail":"x"}"#, .signIn, nil, nil),
+            (#"{"kind":5,"eraseEpoch":3}"#, .unreachable, 3, nil),
+            ("not json", .unreachable, nil, nil),
+        ]
+        for row in rows {
+            let problem = SyncProblem(json: row.json)
+            XCTAssertEqual(problem.kind, row.kind, row.json)
+            XCTAssertEqual(problem.eraseEpoch, row.epoch, row.json)
+            XCTAssertEqual(problem.phase, row.phase, row.json)
+        }
     }
 
     func testPhoneReadUsesOnlyTheNewerRecordsBoundedEpoch() async throws {

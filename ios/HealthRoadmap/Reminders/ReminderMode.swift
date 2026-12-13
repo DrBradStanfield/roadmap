@@ -8,7 +8,7 @@ enum ReminderMode: Equatable {
     case off
     case asking(attempt: Int)
     case on(epoch: Int)
-    /// A newer cloud schema pauses delivery. Only a higher epoch ends consent.
+    /// A newer cloud schema whose erase count is not known pauses delivery; a higher count ends consent.
     case paused(epoch: Int?)
 
     nonisolated var consent: Int? {
@@ -21,9 +21,14 @@ enum ReminderMode: Equatable {
 
     nonisolated static func transition(_ mode: ReminderMode, _ event: ReminderEvent) -> (ReminderMode, ReminderEffect?) {
         switch (mode, event) {
-        case (_, .incompatible(let epoch)):
-            if let saved = mode.consent, let epoch, epoch > saved { (.paused(epoch: nil), nil) }
-            else { (.paused(epoch: mode.consent), nil) }
+        // A newer schema with no erase count to read: delivery pauses, consent kept.
+        case (_, .incompatible(.none)): (.paused(epoch: mode.consent), nil)
+        // A known count: a higher one is an erase and ends the opt-in; an equal or lower one rules
+        // an erase out, so reminders stay on (from the phone's copy) or a pause lifts.
+        case (.on(let saved), .incompatible(.some(let epoch))) where epoch > saved,
+             (.paused(.some(let saved)), .incompatible(.some(let epoch))) where epoch > saved: (.paused(epoch: nil), nil)
+        case (.paused(.some(let saved)), .incompatible(.some(_))): (.on(epoch: saved), nil)
+        case (_, .incompatible(.some(_))): (mode, nil)
         case (.paused(let epoch), .compatible): (epoch.map { .on(epoch: $0) } ?? .off, nil)
         case (_, .compatible): (mode, nil)
         case (.paused, .tappedOff): (.paused(epoch: nil), .refresh)
