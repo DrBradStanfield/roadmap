@@ -60,29 +60,24 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    at once); adding or removing a label never starts or cancels one. It needs none (Brad 2026-11-13, PR 1533): the
    fresh adversary, plus Neon where the class needs it (§ Reviews below), is its review.
    Prefer PRs under 100 changed files where a change splits cleanly; orphaned code still dies in the same PR (CLAUDE.md).
-   A PR that defines a new story AC id checks it once more after `gh pr create`:
-   `gh pr list --state open --search '"US-52 AC26"'` (your id) lists only your PR, or the later PR renumbers.
-   `tools/next-ac.mjs` sees only PRs already pushed, so two PRs opened within a minute took one id (PRs 2887 and 2888,
-   2026-12-13).
+   Take a new story AC id from `node tools/next-ac.mjs <US-id>` right before the push, after `git fetch` (US-64
+   AC40). It sees only PRs already pushed and prints only the next free id, never who holds one, so two PRs opened
+   within a minute took one id (PRs 2887 and 2888, 2026-12-13) and its later output could not show it. Such a clash
+   is caught where the PRs meet: the stories test in `tools/next-ac.test.ts` fails CI on a tree that defines an id
+   twice in one story, and `tools/merge-batch.mjs` stops (exit 2) on one AC number with different text. The
+   later-opened PR renumbers.
 4. **Merge** it yourself when the work is done and its gates have passed. **The gate per PR** (Brad 2026-11-13):
    - unit tests written with the change;
    - CI green on the exact head sha. `ios-compile` is required when the PR changes what it builds (any Swift file
      under `ios/`, the Xcode project, the app and test folders, the Info.plist or entitlements; the one rule is
      `tools/ios-compile-paths.sh`, US-64 AC43) and advisory otherwise, to both `tools/merge-gated.sh` and
      `tools/wait-run.sh`. Even advisory, a red one is a real compile error: fix it before asking for a merge word;
-   - an iPhone PR that changes Swift is not ready for review until its touched test classes have compiled and run
-     once through `ios/scripts/sim-run.sh` (`-only-testing` on those classes), on a branch that has merged current
-     main; the PR body pastes the `Executed N tests` line. The full suite still runs once per batch. Why: on
-     2026-12-13 five Swift PRs reviewed by reading reached the compiler first in the batch, and batch 2891's suite
-     failed three times, one compile error per 12-minute run (docs/gotchas.md). The per-batch-only rule made the
-     batch the first compiler. This touched-test-class run is the exception this step defines to CLAUDE.md's
-     "simulator run … wait for the checkpoint", like a bridge PR's run (§ Checkpoints);
    - one review where the class needs one (§ Reviews below), and clinical citation numbering checked;
    - the owner thread's word on that sha. A conditional word counts ("merge if the prod diff is exactly X and CI
      is green").
 
-   No per-PR full simulator suite (the touched test classes above excepted), deploy, engine release or live check:
-   those wait for the checkpoint (§ Checkpoints below). Each PR body carries a **Verify at batch end** list: what the checkpoint must check live for this PR,
+   No per-PR simulator run, deploy, engine release or live check: those wait for the checkpoint (§ Checkpoints
+   below). Each PR body carries a **Verify at batch end** list: what the checkpoint must check live for this PR,
    or "nothing beyond CI". **The builder's own word is enough**, reported in batches, for byte-pure splits,
    docs-only PRs, and PRs that only add or strengthen tests (net prod LOC 0, no test deleted or weakened, no
    test config or CI change). A new test that fails on main is a finding, never a test to adjust. Deleting a
@@ -311,9 +306,11 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    A conflict in a generated file (the engine contract in `ios/HealthRoadmap/Engine/Generated/` and
    `android/bridge/generated/`) is never resolved by hand: run `npx tsx ios/scripts/gen-contract.ts` on the merged
    source, then `npx vitest run ios/engine/contract-drift.test.ts` (batch commit abff56782).
-   A PR that adds a repo-wide ratchet or guard (a test that judges every file of a kind) merges current main and
-   runs that test against it just before it joins a batch: a file another PR added that day is its first real input
-   (PR 2665's CLI entry-check ratchet met PR 2871's new tool only in batch 2891, fixed in 422ff7fcf).
+   Before a PR that adds a repo-wide ratchet or guard (a test that judges every file of a kind) joins a batch, run
+   that test against current main: a file another PR added that day is its first real input (PR 2665's CLI
+   entry-check ratchet met PR 2871's new tool only in batch 2891, fixed in 422ff7fcf). Such a PR adds one case to step 4's
+   "Merge main in first only if": main added files of the kind it judges since its base. Merge main in, and the new
+   head needs its CI run.
    These checks run before the proof. When none of them stops it, the same `- AC` line added by both PRs in one
    block is kept once, so the proof stops it (exit 3).
    After a clean build, a pre-flight runs before any reviewer starts. It gives the worktree its package
@@ -338,7 +335,10 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    with no Neon and no human merge if the PR carried `auto-ship`. `hold` skips the review and vetoes auto-ship
    whatever other label is added; Brad's session merges by hand, `hold` still on. List each
    PR and its reviewed SHA in the body.
-5. **One CI run, one merge.** Wait for CI, merge with `--match-head-commit`; the batch ships with the next
+5. **One CI run, one merge.** Wait for CI, merge with `--match-head-commit`. A batch with Swift starts its
+   simulator suite only after the batch PR's `ios-compile` is green on that head: the members' own compiles cannot
+   see a mismatch between them (batch 2891 spent two 12-minute runs on two). Fix a compile failure in the member's
+   branch, or as a "Batch NN:" commit when it is a pure cross-PR mismatch. The batch ships with the next
    checkpoint's Deploy, which starts only after any running Deploy finishes (deploy.yml's later jobs check out
    main by name). If CI fails, find the PR by halves (rebuild the batch without half, re-run) rather than re-running
    each PR alone.

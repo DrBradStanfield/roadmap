@@ -57,7 +57,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 Open fixes that touch no file an open PR edits, in rank order. Checked 2026-12-12 at 1db858b6b against every
 open PR's file list (PRs 2617, 2633, 2635, 2665, 2712, 2728, 2730, 2738 to 2740, 2742, 2743 and 2764). None edits
 an iPhone erase file, `reminders.ts` or `record-session*.ts`. Open PR 2740 edits `drive-rest.ts` and PR 2738
-`file-adapter.ts`. The iPhone erase fixes (R6 phone, R7, R8, R12, R11's S71, R10's H122) share
+`file-adapter.ts`. The iPhone erase fixes still open (R6 phone, R7, R12) share
 `DataEraser.swift`, `CloudSync.swift`, `RecordStore` and `ios/engine/cloud.ts`: start one, not several.
 
 1. **R4** (A23: PR 3's second half, and PR 4): `record-session.ts`, `record-session-erase.ts`, `cleared-erase.ts`, `roadmap-data.ts`,
@@ -65,7 +65,8 @@ an iPhone erase file, `reminders.ts` or `record-session*.ts`. Open PR 2740 edits
 2. **R6 phone half** (M6): `EraseText.swift`, `DataEraser.swift`, `ios/engine/cloud.ts`. Simulator: yes; engine release.
 3. **R7** (H113, H130), then **R12** (S68, design note first): iPhone erase series. (R8 and H200 done 13 Dec.)
 4. **R16** (M1, M16's welcome demo units): `HealthSyncMemory.swift`, `WelcomeStory.swift`. Simulator: yes.
-5. **R10** (H123a, the iPhone's cannot-start screen; H122 design first) and **R11** (S71, design note first).
+5. **R10** (H123a, the iPhone's cannot-start screen). R10's H122 and R11's S71 merged 13 Dec; R11 owes only a
+   simulator run on S16 and S65.
 
 Closed since the last check: R30 (its web half, PR 2433, merged 2026-12-03) and R17 (M12, PR 2732, by the
 orchestrator's ruling of 2026-12-12).
