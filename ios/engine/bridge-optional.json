@@ -140,7 +140,7 @@
         "deviceId",
         "unitsJson"
       ],
-      "returns": "US-25 AC11g, AC17e. EditOutcome for the phone file in the sheet's units and per-test choices. An unchanged edit returns the original text. A refusal carries its reason and any occupied row id. The app keeps its own pin, hold and erase-count checks; this door adds the units, Lp(a) unit and epoch checks. With the door absent the app makes those too and calls applyEditJson."
+      "returns": "US-25 AC11g, AC17e. EditOutcome for the phone file in the sheet's units and per-test choices. An unchanged edit returns the original text. A refusal carries its reason and any occupied row id. The app keeps its own pin, hold and erase-count checks; this door adds the units, Lp(a) unit and epoch checks. With the door absent the app saves nothing and fails the edit (US-25 AC75)."
     }
   },
   "optionalFields": {
