@@ -53,9 +53,13 @@ struct WelcomeStory: View {
         }
     }
 
-    /// US units when the engine says "conventional", metric when it says "si"; the guess when it cannot say.
+    /// US units when the engine says "conventional", metric when it says "si"; the guess for any other answer or none.
     static func usUnits(engine: String?, guess: Bool) -> Bool {
-        engine.map { $0 == "conventional" } ?? guess
+        switch engine {
+        case "conventional": true
+        case "si": false
+        default: guess
+        }
     }
 
     private var move: AnyTransition {

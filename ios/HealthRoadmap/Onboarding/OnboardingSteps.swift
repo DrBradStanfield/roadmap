@@ -181,6 +181,13 @@ enum OnboardingSteps {
         .appleHealth([HealthSample(id: UUID(), metric: "weight", value: kilograms, at: now, timeZone: timeZone)])
     }
 
+    /// A weight row's stored kilograms, unrounded: its `number` in the engine's weight history with
+    /// the weight shown in SI, whose cell is the stored value (US-54 AC12, lead I-5); nil for no such row.
+    static func storedKilograms(rowId: String, recordJSON: String, engine: HealthEngine, deviceId: String) async -> Double? {
+        let history = try? await engine.history(recordJSON: recordJSON, metric: "weight", now: .now, deviceId: deviceId, units: #"{"weight":"si"}"#)
+        return history?.rows.first { $0.id == rowId }?.number
+    }
+
     /// What VoiceOver reads for a summary line: its name, then the answer, a US height in words.
     static func spoken(_ step: OnboardingStep, text: String, profile: MyData.Profile) -> String {
         let words = step == .height ? profile.feetInches.map { "\($0.feet) feet \($0.inches) inches" } : nil

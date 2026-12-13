@@ -172,16 +172,6 @@ actor HealthEngine {
         return try newRecordUnits(locale: locale, timeZone: timeZone)
     }
 
-    /// A measurement row's stored value, in SI (kilograms for a weight), by the engine's
-    /// `measurementValueJson` (lead I-5): the screens' values are rounded for display, so
-    /// 72.57 kg would come back as 160 lb. nil for no such row, and from an engine without the
-    /// door, which the app never runs (EngineBoot takes only an over-the-air engine above the bundled one).
-    func storedValue(rowId: String, recordJSON: String, now: Date = .now, deviceId: String) throws -> Double? {
-        struct Stored: Decodable { let value: Double? }
-        guard let json = try doorMeasurementValueJson(recordJson: recordJSON, rowId: rowId, nowIso: now.formatted(Self.iso), deviceId: deviceId) else { return nil }
-        return try JSONDecoder().decode(Stored.self, from: Data(json.utf8)).value
-    }
-
     /// The lab results rules version (US-72, lead M1): health-core's `HEALTH_RECORDS_RULES_VERSION`
     /// through `labResultsRulesJson`, 4 when the door was added. nil from an engine without the door,
     /// which the app never runs (EngineBoot takes only an over-the-air engine above the bundled one).

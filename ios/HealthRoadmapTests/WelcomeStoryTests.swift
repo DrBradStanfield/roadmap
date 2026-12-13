@@ -23,6 +23,8 @@ final class WelcomeStoryTests: XCTestCase {
         XCTAssertFalse(WelcomeStory.usUnits(engine: "si", guess: true))
         XCTAssertTrue(WelcomeStory.usUnits(engine: nil, guess: true))
         XCTAssertFalse(WelcomeStory.usUnits(engine: nil, guess: false))
+        XCTAssertTrue(WelcomeStory.usUnits(engine: "imperial", guess: true), "a word the story does not know keeps the guess")
+        XCTAssertFalse(WelcomeStory.usUnits(engine: "", guess: false))
         XCTAssertEqual(WelcomeStory.Sample.rows(us: true).map { "\($0.value) \($0.unit)" }, ["164 lb", "124/80 mmHg", "112 mg/dL"])
         XCTAssertEqual(WelcomeStory.Sample.rows(us: false).map { "\($0.value) \($0.unit)" }, ["74.2 kg", "124/80 mmHg", "2.9 mmol/L"])
     }

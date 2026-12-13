@@ -55,7 +55,6 @@ const CALLS: Record<string, unknown[]> = {
   uploadVerdictsJson: [JSON.stringify({ files: [{ name: 'a.pdf', bytes: 1 }] })],
   cloudOnline: [],
   phoneUnitSystem: ['en-US', 'America/New_York', 'ussystem', 'ussystem'],
-  measurementValueJson: [SAMPLE, 'sample-diastolic_bp-2026-05-12', NOW, 'phone'],
   labResultsRulesJson: [],
   uploadStartJson: ['phone'],
   uploadStepJson: [UPLOAD_CHOOSING, JSON.stringify({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 1, kind: 'file' }], needsConsent: false, now: NOW }), '', 'phone'],

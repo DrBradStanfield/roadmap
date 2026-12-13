@@ -392,7 +392,9 @@ final class AppleHealthSync {
         guard client.supportsHealthRecords else { return }
         // An engine that reads results the last one refused reads them all again; AC5's dedup keeps that
         // safe. The version is the engine's (lead M1); an engine without the door moves nothing.
-        if let rules = try? await engine.labResultsRulesVersion(), memory.labResultsRules != rules {
+        let rules = try? await engine.labResultsRulesVersion()
+        try still(pass)
+        if let rules, memory.labResultsRules != rules {
             memory.labResultsAnchor = nil
             memory.labResultsRules = rules
         }
