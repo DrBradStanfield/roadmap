@@ -172,6 +172,15 @@ actor HealthEngine {
         return try newRecordUnits(locale: locale, timeZone: timeZone)
     }
 
+    /// The lab results rules version (US-72, lead M1): health-core's `HEALTH_RECORDS_RULES_VERSION`
+    /// through `labResultsRulesJson`, 4 when the door was added. nil from an engine without the door,
+    /// which the app never runs (EngineBoot takes only an over-the-air engine above the bundled one).
+    func labResultsRulesVersion() throws -> Int? {
+        struct Rules: Decodable { let version: Int }
+        guard let json = try doorLabResultsRulesJson() else { return nil }
+        return try JSONDecoder().decode(Rules.self, from: Data(json.utf8)).version
+    }
+
     /// The units health-core's `detectUnitSystem` gives a region and time zone ("si" or
     /// "conventional"), the web's first-visit rule (US-05 AC5): the units of a first-launch record.
     func newRecordUnits(locale: Locale, timeZone: TimeZone) throws -> String? {

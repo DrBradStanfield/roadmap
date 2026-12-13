@@ -1047,7 +1047,7 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   says one is needed, then refreshes. A deliberate connect can still show it too, but once
   connected the live cards' Turn On shows only while the live types are due. No screen of
   ours comes before the sheet (guideline 5.1.1).
-- **Rules version:** `HealthSyncMemory.labResultsRulesVersion` (4 since 2026-11-13: a result
+- **Rules version:** the engine's, health-core `HEALTH_RECORDS_RULES_VERSION` through the optional door `labResultsRulesJson` (lead M1, US-72 AC19; until 2026-12-13 a hand-kept Swift constant, `HealthSyncMemory.labResultsRulesVersion`, deleted; an engine without the door moves nothing) (4 since 2026-11-13: a result
   HealthKit took out of a panel, id `DiagnosticReport/<report>#<result>`, US-72 AC17; 3 since
   2026-11-10: results contained in a DiagnosticReport, US-72 AC15; 2 since 2026-11-02: results
   dated by `issued`, the MDRD eGFR and the import winning a conflict), stored beside the anchor.
@@ -2016,7 +2016,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     state, below), `OnboardingView` and `OnboardingPage` (one screen's layout). A new record's region
     units are health-core's `phoneUnitSystem` through the optional door of that name (US-05 AC8, lead
     M11): Swift sends its tag, time zone, measurement system and the region's own one; a broken engine
-    without the door gets `newRecordJson`'s region answer (`HealthEngine.regionUnits`), no Swift copy. The tour after it (US-57): `TourState` (the tour's one
+    without the door gets `newRecordJson`'s region answer (`HealthEngine.regionUnits`), no Swift copy. The welcome story's first scene draws its made-up values in the same units (`WelcomeStory`, US-05 AC9, lead M16): its first frame keeps the locale's guess and swaps only where the engine disagrees. A confirmed stale weight takes the row's stored kilograms from the engine's `historyJson` with the weight shown in SI, the row's unrounded `number` (`OnboardingSteps.storedKilograms`, US-54 AC12, lead I-5); Swift never reads the row from the record. The tour after it (US-57): `TourState` (the tour's one
     state and its pure `transition`; `TourSight`, the facts My health's list reports), `TourTips`
     (`TourGuide`, which runs it; the three tips, one line each, as the app's own popovers; the step kept
     in TipKit's store; `TourSetup` hides the tour under `--ui-testing` unless `--show-tips`), `TourList`

@@ -16,6 +16,7 @@ import { cmToFeetInches, formatDisplayValue } from '../../packages/health-core/s
 import { labSearch } from '../../packages/health-core/src/lab-extraction';
 import { bpSysAdvance as sysAdvance } from '../../packages/health-core/src/bp-advance';
 import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src/phone-units';
+import { HEALTH_RECORDS_RULES_VERSION } from '../../packages/health-core/src/health-records-import';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
@@ -261,6 +262,13 @@ export function bpSysAdvance(systolic: string, diastolic: string): string {
 export function phoneUnitSystem(locale: string, timeZone: string, measurement: string, regionMeasurement: string): string {
   checkArgs('phoneUnitSystem', arguments);
   return unitsForPhone(locale, timeZone, measurement, regionMeasurement);
+}
+
+/** The lab results rules version (health-core HEALTH_RECORDS_RULES_VERSION, US-72, lead M1), as JSON
+ *  {version}: the phone reads every Apple Health lab result again when it moves. Optional, like labSearchJson. */
+export function labResultsRulesJson(): string {
+  checkArgs('labResultsRulesJson', arguments);
+  return JSON.stringify({ version: HEALTH_RECORDS_RULES_VERSION });
 }
 
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):

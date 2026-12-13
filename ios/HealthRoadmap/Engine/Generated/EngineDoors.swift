@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 71cd6cd0ceb9e8a4
+// contractHash: bc3c6256efefb438
 
 import Foundation
 import JavaScriptCore
@@ -316,6 +316,11 @@ extension HealthEngine {
     /// `phoneUnitSystem`: answers at once; nil from an engine without it.
     func doorPhoneUnitSystem(locale: String, timeZone: String, measurement: String, regionMeasurement: String) throws -> String? {
         try optionalCall("phoneUnitSystem", [locale, timeZone, measurement, regionMeasurement])
+    }
+
+    /// `labResultsRulesJson`: answers at once; nil from an engine without it.
+    func doorLabResultsRulesJson() throws -> String? {
+        try optionalCall("labResultsRulesJson", [])
     }
 
     /// `phoneEdit`: answers at once; nil from an engine without it.
