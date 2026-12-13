@@ -151,6 +151,7 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
             if let provider { try Data(provider.utf8).write(to: files.provider) } else { files.remove(files.provider) }
             try Data("2".utf8).write(to: folder.appending(path: "reminders-opt-in"))
             try Data().write(to: paused)
+            center.status = .allowed // iOS allowed notifications earlier: the saved opt-in is what is under test
             let reminders = scheduler()
             XCTAssertFalse(files.exists(paused), "\(provider ?? "no file"): gone at launch")
             await reminders.refresh()
