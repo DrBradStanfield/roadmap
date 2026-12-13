@@ -763,12 +763,12 @@ final class DataEraserTests: XCTestCase {
         dropbox.put(try record(days: ["2026-10-01"]))
         let app = try app(connected: true)
         await app.sync.start()
-        await remindersOn(app)
+        let before = await remindersOn(app)
         dropbox.online = false
 
         guard case .refused = await app.eraser.eraseAll() else { return XCTFail("nothing may be deleted") }
 
-        XCTAssertEqual(pendingReminders, [seededReminder], "the reminders are as they were")
+        XCTAssertEqual(pendingReminders, before, "the reminders are as they were")
         XCTAssertTrue(exists(optInFile), "the opt-in is kept")
         XCTAssertTrue(app.reminders.optedIn)
     }
@@ -793,13 +793,17 @@ final class DataEraserTests: XCTestCase {
     private let seededReminder = ReminderScheduler.prefix + "2026-12-20"
     private var pendingReminders: [String] { center.pending.map(\.identifier).filter { $0.hasPrefix(ReminderScheduler.prefix) } }
 
-    /// Reminders on, with one of ours pending, as a due check-up leaves it.
-    private func remindersOn(_ app: App, file: StaticString = #filePath, line: UInt = #line) async {
+    /// Reminders on: the opt-in schedules the record's own reminders, and one more of ours is
+    /// added as pending. Returns every pending `reminder.` id, as the erase finds them.
+    @discardableResult
+    private func remindersOn(_ app: App, file: StaticString = #filePath, line: UInt = #line) async -> [String] {
         let optedIn = await app.reminders.optIn()
         XCTAssertTrue(optedIn, file: file, line: line)
         center.pending.append(UNNotificationRequest(identifier: seededReminder, content: UNMutableNotificationContent(), trigger: nil))
-        XCTAssertEqual(pendingReminders, [seededReminder], file: file, line: line)
+        let before = pendingReminders
+        XCTAssertTrue(before.contains(seededReminder), "the seeded reminder is pending", file: file, line: line)
         XCTAssertTrue(exists(optInFile), "the opt-in is saved", file: file, line: line)
+        return before
     }
 
     /// Apple Health connected and reminders on; the erase is held where Apple Health deletes.
