@@ -79,6 +79,7 @@ export const readerAnswers = {
 // The host uses its own words for a failure. It never reads the engine's detail.
 const problem = z.enum(FAILURE_KINDS).check(z.meta({ id: 'SyncFailureKind', open: true }));
 export const eventPayloads = {
-  failed: z.object({ kind: maybe(problem), eraseEpoch: maybe(z.int()), phase: maybe(text) }).check(z.meta({ id: 'FailedEvent' })),
+  // eraseHeldWords: US-10 AC23, the held-erase words, said in place of the kind's own.
+  failed: z.object({ kind: maybe(problem), eraseEpoch: maybe(z.int()), phase: maybe(text), eraseHeldWords: maybe(text) }).check(z.meta({ id: 'FailedEvent' })),
   synced: word('SyncedEvent', cloudWords.synced, { '': 'noRead' }),
 } satisfies Partial<Record<typeof EVENTS[number], z.ZodMiniType>>;

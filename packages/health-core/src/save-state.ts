@@ -30,7 +30,9 @@
  *   erase's failed write included. `retryCanHelp`: the failure is temporary,
  *   so a retry can mend it. `landed`: the pass may have written before
  *   it failed (write-refusal.ts `mayHaveLanded`: the failure's outcome says
- *   so), so the stored copy may hold its changes.
+ *   so), so the stored copy may hold its changes. `eraseHeld`: a Drive copy
+ *   this app cannot read held the save while the record carries an erase the
+ *   readable copies lack (erase-held.ts, US-10 AC23); the status words say so.
  * - erasing: an erase, from its confirm to the end of its write, over the save
  *   state `under` it (lead A6). An edit is refused throughout;
  *   RecordSession.refuses() gives the caller that answer. `reading`: the erase
@@ -59,10 +61,11 @@
  */
 
 import { StorageError } from './adapter';
+import { heldErase, type HeldCause } from './erase-held';
 
 /** Why a pass failed: a refused grant, or anything else. */
 export type SaveCause = 'auth' | 'other';
-type SaveFailure = { cause: SaveCause; retryCanHelp?: true; landed?: true };
+type SaveFailure = { cause: SaveCause; retryCanHelp?: true; landed?: true; eraseHeld?: HeldCause };
 export type SaveBase =
   | { mode: 'clean'; changes: number }
   | { mode: 'waiting'; changes: number; saved: number }
@@ -136,6 +139,8 @@ export function retryOwed(s: SaveState): boolean {
  *  other than 507), so a
  *  scheduled retry can mend it; Settings says so only then (US-09 AC30). */
 export function classifySaveFailure(error: unknown): SaveFailure {
+  const held = heldErase(error);
+  if (held) return { cause: 'other', eraseHeld: held };
   if (!(error instanceof StorageError)) return { cause: 'other' };
   const { reason, outcome, status } = error;
   if (reason === 'reconnect' || (reason === 'auth' && outcome !== 'may-have-landed')) return { cause: 'auth' };
@@ -149,6 +154,12 @@ export function classifySaveFailure(error: unknown): SaveFailure {
     ? cause instanceof TypeError || (cause instanceof Error && cause.name === 'TimeoutError')
     : status === 408 || status === 429 || (status >= 500 && status < 600 && status !== 507); // 507: the store is full
   return temporary ? { cause: 'other', retryCanHelp: true } : { cause: 'other' };
+}
+
+/** The held erase's cause while a failed save carries one (US-10 AC23), else null. */
+export function eraseHeld(s: SaveState): HeldCause | null {
+  if (s.mode === 'erasing') return eraseHeld(s.under);
+  return s.mode === 'failed' ? s.eraseHeld ?? null : null;
 }
 
 /** not-saved-on-device: not saved, and the device copy holds the changes. */

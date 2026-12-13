@@ -137,6 +137,7 @@ export class RoadmapStore {
   /** What the storage line says of the save (US-09 AC30); see the session. */
   get saveStatus() { return this.session.saveStatus; }
   get retryCanHelp() { return this.session.retryCanHelp; }
+  get eraseHeld() { return this.session.eraseHeld; }
 
   /** Which erase this copy is at, as one comparable string (US-16 AC2a). */
   get eraseIdentity(): string {

@@ -3,6 +3,7 @@ import type { AddLabValueRequest, AddLabValueResult, MeasurementRefusal, MoveKee
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { dayOf } from '@roadmap/health-core/merge';
 import type { EraseChatStep } from '@roadmap/health-core/erase-outcome';
+import type { HeldCause } from '@roadmap/health-core/erase-held';
 import type { FileReminderOptIn, RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { LpaUnit, MetricType } from '@roadmap/health-core/units';
@@ -136,6 +137,11 @@ export function currentSaveStatus(): SaveStatus {
 /** US-09 AC30: Settings follows SAVE_STATUS_EVENT for this session. */
 export function currentRetryCanHelp(): boolean {
   return store?.retryCanHelp ?? false;
+}
+
+/** US-10 AC23: the cause of a save an unreadable Drive copy holds while its erase is ahead; follows SAVE_STATUS_EVENT. */
+export function currentEraseHeld(): HeldCause | null {
+  return store?.eraseHeld ?? null;
 }
 
 // --- synchronous prefill seed for HealthTool's initial inputs state ---

@@ -14,10 +14,11 @@
  */
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGis, SAVE_STATUS_EVENT, savePopupGrant, SYNC_PENDING_EVENT } from '../src/storage';
-import { currentRetryCanHelp, currentSaveStatus } from '../src/lib/roadmap-data';
+import { currentEraseHeld, currentRetryCanHelp, currentSaveStatus } from '../src/lib/roadmap-data';
 import { trackProductEvent } from '../src/lib/server-api';
 import { checkDriveRecord, deviceCopyReadable, driveSignInNow } from '../src/storage/drive-reconnect-check';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
+import { eraseHeldLead, eraseHeldWords, type HeldCause } from '@roadmap/health-core/erase-held';
 import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, NOT_SYNCED_ON, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from '@roadmap/health-core/sync-words';
 import { didNotConnect } from './switch-stop';
 import { googleDriveConfig } from './google-config';
@@ -52,12 +53,13 @@ export function pickerTransition(state: PickerState, event: PickerEvent): Picker
  *  AC30), whether a retry can help, and the store's
  *  pending-sync marker ("still waiting to sync"), set by a failed cloud save or
  *  a failed connect-time lift and cleared by the next successful cloud save.
+ *  `eraseHeld`: an unreadable Drive copy holds a save whose erase is ahead (US-10 AC23).
  *  Each fires its event on every change; no polling. */
-interface SaveFacts { status: SaveStatus; pendingSync: boolean; retryCanHelp: boolean }
-const readSaveFacts = (): SaveFacts => ({ status: currentSaveStatus(), pendingSync: isSyncPending(), retryCanHelp: currentRetryCanHelp() });
+interface SaveFacts { status: SaveStatus; pendingSync: boolean; retryCanHelp: boolean; eraseHeld: HeldCause | null }
+const readSaveFacts = (): SaveFacts => ({ status: currentSaveStatus(), pendingSync: isSyncPending(), retryCanHelp: currentRetryCanHelp(), eraseHeld: currentEraseHeld() });
 function useSaveFacts(backend: Backend): SaveFacts {
   // Read at mount, so the first frame never says a false Synced.
-  const [facts, setFacts] = useState<SaveFacts>(() => (backend === 'local' ? { status: 'saved', pendingSync: false, retryCanHelp: false } : readSaveFacts()));
+  const [facts, setFacts] = useState<SaveFacts>(() => (backend === 'local' ? { status: 'saved', pendingSync: false, retryCanHelp: false, eraseHeld: null } : readSaveFacts()));
   useEffect(() => {
     if (backend === 'local') return;
     const check = () => setFacts(readSaveFacts());
@@ -145,6 +147,8 @@ function storageBarLabel(backend: Backend, lost: LostSignIn | undefined, facts: 
   // whatever the device holds (F3).
   const provider = PROVIDERS[backend].label;
   if (facts.status === 'saving') return problemsOnly && facts.pendingSync ? NOT_SYNCED : SAVING_TO(provider);
+  // US-10 AC23: the one-line bar holds the first sentence; Settings says the rest.
+  if (facts.eraseHeld) return eraseHeldLead(provider);
   if (deviceHolds(facts)) return NOT_SYNCED_ON_DEVICE;
   return facts.status === 'saved' && !facts.pendingSync ? SYNCED_TO(provider) : NOT_SYNCED;
 }
@@ -248,7 +252,7 @@ export function StorageBar({ backend, problemsOnly = false }: { backend: Backend
   const reconnect = lostSignIn(useSignIn());
   const { reconnecting, idle, error, reconnectNow } = useReconnect(reconnect);
   const label = storageBarLabel(backend, reconnect, facts, problemsOnly);
-  if (problemsOnly && !reconnect && label !== NOT_SYNCED_ON_DEVICE && label !== NOT_SYNCED) return null;
+  if (problemsOnly && !reconnect && !facts.eraseHeld && label !== NOT_SYNCED_ON_DEVICE && label !== NOT_SYNCED) return null;
   return (
     <>
       {reconnect || (backend === 'local' && !isMobile) ? (
@@ -380,7 +384,8 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
             {provider}
           </button>
         </span>
-        {deviceHolds(facts) && (
+        {/* US-10 AC23: the erase's words stand in for the waiting line: they already say what has not gone up. */}
+        {facts.eraseHeld ? <span className="hr-sync-detail">{eraseHeldWords(facts.eraseHeld, provider)}</span> : deviceHolds(facts) && (
           <span className="hr-sync-detail">
             Some data in this browser is still waiting to sync to your {provider}.{facts.retryCanHelp && ' It will upload automatically.'}{' '}
             Your data is safe in this browser meanwhile.

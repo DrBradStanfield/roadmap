@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: f6a10206939f6bb1
+// contractHash: c612cf7a0399dbd7
 
 import Foundation
 
@@ -212,13 +212,15 @@ struct FailedEvent: Decodable, Equatable, Sendable {
     var kind: SyncFailureKind?
     var eraseEpoch: Int?
     var phase: String?
+    var eraseHeldWords: String?
 
-    private enum Key: String, CodingKey { case kind, eraseEpoch, phase }
+    private enum Key: String, CodingKey { case kind, eraseEpoch, phase, eraseHeldWords }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         kind = try? c.decode(SyncFailureKind.self, forKey: .kind)
         eraseEpoch = try? c.decode(Int.self, forKey: .eraseEpoch)
         phase = try? c.decode(String.self, forKey: .phase)
+        eraseHeldWords = try? c.decode(String.self, forKey: .eraseHeldWords)
     }
 }
 

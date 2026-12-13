@@ -75,6 +75,11 @@
   display: block;
   margin: 8px 0;
 }
+/* There the whole status shows, wrapping, as a held erase's sentence needs (US-10 AC23). */
+.mh-header > .hr-storage-state {
+  max-width: none;
+  white-space: normal;
+}
 .mh-header-actions .action-btn-small:focus-visible {
   outline: 2px solid var(--color-brand-text);
   outline-offset: -2px;

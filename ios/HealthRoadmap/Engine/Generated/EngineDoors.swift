@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: f6a10206939f6bb1
+// contractHash: c612cf7a0399dbd7
 
 import Foundation
 import JavaScriptCore
