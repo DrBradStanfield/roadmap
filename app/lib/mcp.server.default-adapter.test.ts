@@ -134,7 +134,7 @@ describe('T29 · with no wiring the endpoint builds the real adapter for the sea
     `);
   });
 
-  it('Google: a save the Drive writer refuses past an unreadable copy comes back as a failed tool result, and nothing is written (US-10 AC4a)', async () => {
+  it('Google: a save the Drive writer refuses past an unreadable copy comes back as a failed tool result, and nothing is written (US-10 AC22)', async () => {
     const at = (eraseEpoch: number, schemaVersion?: number) => {
       const file: RoadmapFile = createEmptyFile({ deviceId: 'phone', now: '2026-01-01T00:00:00.000Z' });
       file.meta.eraseEpoch = eraseEpoch;
@@ -168,6 +168,7 @@ describe('T29 · with no wiring the endpoint builds the real adapter for the sea
 
     expect(answer.isError).toBe(true);
     expect(answer.text).not.toMatch(/Saved/);
+    expect(answer.text).toMatch(/newer version of the app.*Nothing was written\. Open the app/);
     expect(patches).toEqual([]);
     expect(copies.b.content).toBe(at(0));
   });

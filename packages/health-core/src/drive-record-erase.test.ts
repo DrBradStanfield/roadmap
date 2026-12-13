@@ -66,6 +66,7 @@ const open = () => RecordSession.open({
 });
 
 const ids = (content: string) => (JSON.parse(content) as RoadmapFile).measurements.map((m) => m.id).sort();
+const epochOf = (content: string) => (JSON.parse(content) as RoadmapFile).meta.eraseEpoch;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -180,6 +181,7 @@ describe('US-10 AC4a Drive record erase', () => {
     expect(uploads).toEqual(['1']);
     expect(files[0].content).toBe('{');
     expect(files[2].content).toBe(contents[2]);
+    expect(epochOf(files[1].content)).toBe(4); // past every epoch seen, so it keeps its own
   });
 
   it('while a copy is unreadable, an ordinary save at the readable epoch is refused and writes nothing', async () => {
@@ -194,7 +196,6 @@ describe('US-10 AC4a Drive record erase', () => {
 
   /** A copy this app cannot read (a newer schema) whose raw erase count is `epoch`. */
   const newer = (epoch: number) => JSON.stringify({ ...record('U', epoch), schemaVersion: 999 });
-  const epochOf = (content: string) => (JSON.parse(content) as RoadmapFile).meta.eraseEpoch;
 
   async function save(contents: string[], epoch: number, everyCopy = false) {
     const drive = fakeDrive(contents);
@@ -206,7 +207,7 @@ describe('US-10 AC4a Drive record erase', () => {
   }
 
   it.each([[1, 1], [1, 2], [2, 2]])(
-    'while a copy is unreadable, an ordinary save never raises the erase count: epoch %i at or below the unreadable copy\'s %i is refused and writes nothing (US-10 AC4a)', async (epoch, seen) => {
+    'while a copy is unreadable, an ordinary save never raises the erase count: epoch %i at or below the unreadable copy\'s %i is refused and writes nothing (US-10 AC22)', async (epoch, seen) => {
       const contents = [newer(seen), JSON.stringify(record('B'))];
       const { files, uploads, result } = await save(contents, epoch);
       await expect(result).rejects.toBeInstanceOf(SchemaTooNewError);
@@ -214,21 +215,12 @@ describe('US-10 AC4a Drive record erase', () => {
       expect(files.map((file) => file.content)).toEqual(contents);
     });
 
-  it('while a copy is unreadable, an ordinary save already above every erase count seen writes the winner at its own epoch, with the kept-copy warning (US-10 AC4a)', async () => {
-    const contents = [newer(0), JSON.stringify(record('B'))];
-    const { files, uploads, result } = await save(contents, 1);
-    expect((await result).warning).toContain('left it untouched');
-    expect(uploads).toEqual(['1']);
-    expect(files[0].content).toBe(contents[0]);
-    expect(epochOf(files[1].content)).toBe(1);
-  });
-
   it.each([
     ['an erase above the readable copies and equal to the unreadable one', 0, 1, 1, 2],
     ['an erase at the readable copies\' epoch, below the unreadable one', 1, 1, 3, 4],
     ['an erase retry equal to every copy', 1, 1, 1, 1],
     ['an erase one below the counter cap', 0, 1, MAX_COUNTER - 1, MAX_COUNTER],
-  ])('while a copy is unreadable, a full erase writes every readable copy: %s (US-10 AC4a)', async (_, readable, epoch, seen, written) => {
+  ])('while a copy is unreadable, a full erase writes every readable copy: %s (US-10 AC22)', async (_, readable, epoch, seen, written) => {
     const contents = [newer(seen), JSON.stringify(record('B', readable)), JSON.stringify(record('C', readable))];
     const { files, uploads, result } = await save(contents, epoch, true);
     expect((await result).warning).toContain('left it untouched');
@@ -237,9 +229,9 @@ describe('US-10 AC4a Drive record erase', () => {
     expect(files.slice(1).map((file) => epochOf(file.content))).toEqual([written, written]);
   });
 
-  it.each([false, true])('while a copy is unreadable at the counter cap, a save is refused and writes nothing (everyCopy %s, US-10 AC4a)', async (everyCopy) => {
+  it('while a copy is unreadable at the counter cap, a full erase is refused and writes nothing (US-10 AC22)', async () => {
     const contents = [newer(MAX_COUNTER), JSON.stringify(record('B'))];
-    const { files, uploads, result } = await save(contents, 1, everyCopy);
+    const { files, uploads, result } = await save(contents, 1, true);
     await expect(result).rejects.toBeInstanceOf(SchemaTooNewError);
     expect(uploads).toEqual([]);
     expect(files.map((file) => file.content)).toEqual(contents);

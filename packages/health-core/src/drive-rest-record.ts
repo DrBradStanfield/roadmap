@@ -236,8 +236,7 @@ export async function writeDriveRecord(token: string, body: object, expected: st
   if (copies?.refuse !== undefined) {
     const epoch = ROADMAP_DOC.migrate(body, context).meta.eraseEpoch ?? 0;
     // An erase save may also equal the readable copies' epoch: its own retry, after its winner landed. Only
-    // the record session's erasing-and-writing phase sets everyCopy. An ordinary save never raises the epoch:
-    // it passes only when its own is already past every epoch seen.
+    // the record session's erasing-and-writing phase sets everyCopy.
     if (copies.seen >= MAX_COUNTER || (everyCopy ? epoch < copies.readable : epoch <= copies.seen)) {
       if (typeof copies.refuse === 'number') throw new SchemaTooNewError(copies.refuse, CURRENT_SCHEMA_VERSION);
       throw new StorageError(`A copy of the record in ${PROVIDER} could not be read, so saving is paused.`, DAMAGED_HINT, undefined, undefined, undefined, 'refused');

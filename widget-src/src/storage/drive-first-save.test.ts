@@ -628,7 +628,7 @@ describe('US-10 AC4 — ambiguous first-save discovery', () => {
     }
   });
 
-  it.each<Kind>(['hosted', 'browser'])('%s never raises the erase count on an ordinary save past an unreadable copy: at or below its count it is refused, above it the save writes its own epoch (US-10 AC4a)', async (kind) => {
+  it.each<Kind>(['hosted', 'browser'])('%s never raises the erase count on an ordinary save past an unreadable copy: at or below its count it is refused, above it the save writes its own epoch (US-10 AC22)', async (kind) => {
     for (const [seen, local, written] of [[1, 1, null], [2, 1, null], [0, 1, 1]] as const) {
       const drive = new Drive();
       const held = record('B'); held.meta.eraseEpoch = seen;
