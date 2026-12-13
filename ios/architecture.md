@@ -1172,7 +1172,7 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   names and dates, omitting the list when a redraw failed and names are unavailable.
   Otherwise report failure on error, then nothing found for an empty read (the only
   provider steps). For a nonempty read with no additions, any active Health Records
-  row means up to date. With none, report that no results could be added. VoiceOver
+  row means up to date. With none, say there is nothing new to add (already held by another row, or not readable). VoiceOver
   announces the outcome. DEBUG demos use `--demo-health-records`,
   `--demo-health-records-empty` and `--demo-health-records-unreadable`.
 - **Gotcha:** an onboarding UI test that waits for the vitals sheet

@@ -76,8 +76,8 @@ final class HealthRecordsImportTests: XCTestCase {
     // MARK: The page's words, state by state
 
     func testEachStateSaysItsWords_US72_AC20() {
-        XCTAssertEqual(S.noneAdded.outcome?.headline, "No lab results could be added.")
-        XCTAssertEqual(S.noneAdded.outcome?.detail, "Health Records has results, but none this app can read yet.")
+        XCTAssertEqual(S.noneAdded.outcome?.headline, "No new lab results to add.")
+        XCTAssertEqual(S.noneAdded.outcome?.detail, "The results in Health Records are already in your record, or are not ones this app reads yet.")
         XCTAssertTrue(S.noneAdded.button == ("Done", true))
         XCTAssertTrue(S.noneAdded.complete)
         XCTAssertNil(S.idle.outcome)

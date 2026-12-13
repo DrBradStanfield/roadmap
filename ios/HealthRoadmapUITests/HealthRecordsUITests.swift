@@ -89,8 +89,8 @@ final class HealthRecordsUITests: XCTestCase {
         importFromUpload(app)
         let outcome = app.staticTexts["healthRecords.outcome"]
         XCTAssertTrue(outcome.waitForExistence(timeout: 15))
-        XCTAssertEqual(outcome.label, "No lab results could be added.")
-        XCTAssertTrue(app.staticTexts["Health Records has results, but none this app can read yet."].exists)
+        XCTAssertEqual(outcome.label, "No new lab results to add.")
+        XCTAssertTrue(app.staticTexts["The results in Health Records are already in your record, or are not ones this app reads yet."].exists)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To add your provider")).firstMatch.exists)
         XCTAssertEqual(app.buttons["healthRecords.button"].label, "Done")
     }

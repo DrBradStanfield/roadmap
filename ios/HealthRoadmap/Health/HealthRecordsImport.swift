@@ -167,8 +167,8 @@ enum HealthRecordsText {
     static let reading = "Reading Health Records…"
     static func imported(_ rows: Int) -> String { rows == 1 ? "Imported 1 lab result." : "Imported \(rows) lab results." }
     static let upToDate = "Your lab results from Health Records are already in your blood tests."
-    static let noneAdded = "No lab results could be added."
-    static let unreadable = "Health Records has results, but none this app can read yet."
+    static let noneAdded = "No new lab results to add."
+    static let unreadable = "The results in Health Records are already in your record, or are not ones this app reads yet."
     static let nothingFound = "No lab results found in Health Records."
     /// The app's name as the Health app lists it, the one the Settings path in LiveFooter names.
     static let appName = "Dr Brad"
@@ -213,10 +213,9 @@ extension AppleHealthSync {
     func importHealthRecords() -> LabImport {
         if let labImport, labImport.summary.isCurrent { return labImport }
         let summary = HealthRecordsImport.Summary(self)
-        let mark = store.mark
         summary.send(.tapped)
         let task = Task { @MainActor in
-            let end = await readHealthRecords(summary, on: mark)
+            let end = await readHealthRecords(summary)
             if let end, summary.isCurrent { summary.send(.ended(end)) }
             else { summary.send(.erased) }
             if labImport?.summary === summary { labImport = nil }
@@ -226,13 +225,15 @@ extension AppleHealthSync {
         return (summary, task)
     }
 
-    private func readHealthRecords(_ summary: HealthRecordsImport.Summary, on mark: RecordStore.Mark) async -> HealthRecordsImport.Ended? {
+    private func readHealthRecords(_ summary: HealthRecordsImport.Summary) async -> HealthRecordsImport.Ended? {
         let failed = HealthRecordsImport.Ended(failure: HealthRecordsText.failed)
         guard summary.isCurrent else { return nil }
         guard offersHealthRecords else { return failed }
         do { try await askForLabResults() } catch { return failed }
         guard summary.isCurrent else { return nil }
         summary.send(.answered)
+        // Taken after Apple's sheet: a cloud linked or unlinked while it showed is not a failure. An erase is `isCurrent`'s.
+        let mark = store.mark
         do {
             let batch = try await readLabs(after: nil) {
                 guard summary.isCurrent else { throw CancellationError() }
