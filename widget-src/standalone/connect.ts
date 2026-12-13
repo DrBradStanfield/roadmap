@@ -130,10 +130,9 @@ export function storageState(backend: Backend, signIn: SignIn = currentSignIn())
 export async function migrateLocalInto(adapter: StorageAdapter): Promise<void> {
   const host = webRecordHost(adapter);
   if (host.tier !== 'cloud') return;
-  const lift = await liftDeviceCopy(host);
+  // Only a landed lift makes the guest entries part of the cloud record (US-11 AC6).
+  const lift = await liftDeviceCopy(host, (erase) => carryEntries('local', adapter.id, erase));
   if (lift === 'unreadable') console.warn('On-device data unreadable — connecting without the lift');
-  // The record moved up, so the drafts and kept answers written for it on this browser move with it (US-11 AC6).
-  if (lift === 'lifted') carryEntries('local', adapter.id);
 }
 
 /**

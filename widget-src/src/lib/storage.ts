@@ -294,8 +294,8 @@ export function adoptLegacyEntries(erase: string): void {
 }
 
 /** A transfer that carried the record from store `from` to store `to` carries this browser's entries too (US-11 AC6). */
-export function carryEntries(from: string, to: string): void {
-  visitEntries((key) => { restampEntry(key, chosenRecord(from), chosenRecord(to)); return true; });
+export function carryEntries(from: string, to: string, liftedErase?: string): void {
+  visitEntries((key) => { restampEntry(key, chosenRecord(from), chosenRecord(to), liftedErase); return true; });
 }
 
 /** Log-off drops all entries and screen drafts. Otherwise clear foreign and older entries, sparing live originals.

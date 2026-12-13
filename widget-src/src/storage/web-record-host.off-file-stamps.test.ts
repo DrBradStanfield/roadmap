@@ -80,6 +80,8 @@ function stampedData(erase: string, record = RECORD) {
   localStorage.setItem(LPA_CHECK_KEPT_KEY, JSON.stringify([{ id: 'row', erase, record }]));
   localStorage.setItem(DOC_KEY, JSON.stringify({ erase, record, value: URL }));
 }
+const stored = () => JSON.parse(localStorage.getItem(CLEARED_KEY)!);
+const initialKey = { lineage: 'memory', erase: '[0,null]' };
 const gone = () => [VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, DOC_KEY].every((key) => localStorage.getItem(key) === null);
 /** Each kind's stored erase. */
 const stamps = () => [
@@ -100,11 +102,12 @@ function refuseRemoving(key: string) {
 describe('US-11 AC6: legacy entries take the erase older pages kept for this store, or the record\'s', () => {
   it('the kept erase: the reload of a record erased since then removes them', async () => {
     const { cloud } = await savedRecord();
-    localStorage.setItem(CLEARED_KEY, JSON.stringify({ lineage: 'memory', erase: '[0,null]' }));
+    expect(stored()).toStrictEqual(initialKey);
     legacyData();
     eraseInCloud(cloud);
     const session = await RecordSession.open(webRecordHost(new MemoryAdapter(cloud)));
     expect(session.eraseIdentity).toBe(ERASED);
+    expect(stored()).toStrictEqual({ lineage: 'memory', erase: ERASED });
     expect(gone()).toBe(true);
   });
 
@@ -130,6 +133,7 @@ describe('US-11 AC6: legacy entries take the erase older pages kept for this sto
   it('a guest who signs in to an account erased before: what the guest wrote takes the account\'s erase and stays', async () => {
     localStorage.removeItem(BACKEND_KEY); // a guest: the device record is the chosen one
     await RecordSession.open(webRecordHost(new LocalStorageAdapter()));
+    expect(stored()).toStrictEqual({ lineage: 'local', erase: '[0,null]' });
     legacyData();
     const account = new MemoryCloud();
     const file = createEmptyFile({ deviceId: 'dev_other', now: '2026-10-21T10:00:00.000Z' });
@@ -139,8 +143,59 @@ describe('US-11 AC6: legacy entries take the erase older pages kept for this sto
     vi.resetModules(); // which reloads the page
     ({ webRecordHost } = await import('./web-record-host'));
     const signedIn = await RecordSession.open(webRecordHost(new MemoryAdapter(account)));
+    expect(signedIn.eraseIdentity).toBe('[2,"2026-10-21T10:06:00.000Z"]');
+    expect(stored()).toStrictEqual({ lineage: 'memory', erase: signedIn.eraseIdentity });
     expect(stamps()).toEqual([signedIn.eraseIdentity, signedIn.eraseIdentity, signedIn.eraseIdentity]);
   });
+});
+
+it('US-11 AC6: a lift past a cloud erase carries only the guest entries through open and re-read', async () => {
+  localStorage.removeItem(BACKEND_KEY);
+  const guest = await RecordSession.open(webRecordHost(new LocalStorageAdapter()));
+  guest.edit((file) => void file.measurements.push(createMeasurement({
+    id: 'row', metricType: 'weight', value: 80, recordedAt: '2026-10-22', createdAt: '2026-10-22T10:00:00.000Z',
+  })), guest.shownErase);
+  const fileRef = 'Lab results/before.pdf';
+  guest.edit((file) => void file.documents.push({
+    id: 'doc', title: 'doc', type: 'pathology_report', date: '2026-10-22', fileRef, contentHash: 'sha256-x',
+    mimeType: 'application/pdf', extractedText: '', addedAt: '2026-10-22T10:00:00.000Z', metadata: {}, sourceFileName: 'before.pdf',
+  }), guest.shownErase);
+  await guest.flush();
+  const local = JSON.stringify(['local', null]);
+  const later = '[3,null]';
+  stampedData(guest.eraseIdentity, local);
+  // A single list can contain answers from both records. The old cloud answer must still go.
+  localStorage.setItem(LPA_CHECK_KEPT_KEY, JSON.stringify([
+    { id: 'row', erase: guest.eraseIdentity, record: local },
+    { id: 'old', erase: ERASED, record: RECORD },
+    { id: 'later', erase: later, record: local },
+  ]));
+  const cloud = new MemoryCloud();
+  const at = '2026-10-21T10:06:00.000Z';
+  const file = createEmptyFile({ deviceId: 'other', now: at });
+  Object.assign(file.meta, { eraseEpoch: 2, erasedAt: at });
+  cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 1 });
+  localStorage.setItem(BACKEND_KEY, 'memory');
+  const { migrateLocalInto } = await import('../../standalone/connect');
+  await migrateLocalInto(new MemoryAdapter(cloud));
+  vi.resetModules();
+  ({ webRecordHost } = await import('./web-record-host'));
+  const session = await RecordSession.open(webRecordHost(new MemoryAdapter(cloud)));
+  const erase = JSON.stringify([2, at]);
+  function checkEntries() {
+    expect(session.eraseIdentity).toBe(erase);
+    expect(session.file.documents.map((doc) => doc.fileRef)).toEqual([fileRef]);
+    expect(session.file.measurements.map((row) => row.id)).toEqual(['row']);
+    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!)).toEqual({ erase, record: RECORD, value: { draft: 1 } });
+    expect(JSON.parse(localStorage.getItem(DOC_KEY)!)).toEqual({ erase, record: RECORD, value: URL });
+    expect(JSON.parse(localStorage.getItem(LPA_CHECK_KEPT_KEY)!)).toEqual([
+      { id: 'row', erase, record: RECORD }, { id: 'later', erase: later, record: RECORD },
+    ]);
+  }
+  checkEntries();
+  await session.refreshFromRemote();
+  expect(session.lastRefreshAt).toBeGreaterThan(0);
+  checkEntries();
 });
 
 describe('US-11 AC6: pages that do not own the off-file data, on the web', () => {
@@ -158,6 +213,7 @@ describe('US-11 AC6: pages that do not own the off-file data, on the web', () =>
   it('a page left on a cloud this browser moved away from takes an erase in: its screen drops its draft, the stores stay', async () => {
     const { cloud, session } = await savedRecord();
     stampedData('[0,null]');
+    expect(stored()).toStrictEqual(initialKey);
     session.showErase(session.eraseIdentity); // what the page shows, as roadmap-data marks it at open
     localStorage.setItem(BACKEND_KEY, 'another-cloud'); // another tab switched
     eraseInCloud(cloud);
@@ -170,6 +226,7 @@ describe('US-11 AC6: pages that do not own the off-file data, on the web', () =>
       window.removeEventListener(DRAFTS_CLEARED_EVENT, dropped);
     }
     expect(dropped).toHaveBeenCalledTimes(1);
+    expect(stored()).toStrictEqual(initialKey);
     expect(stamps()).toEqual(['[0,null]', '[0,null]', '[0,null]']);
   });
 });
@@ -209,8 +266,40 @@ describe('US-11 AC6: a clear whose read-back fails, on the web', () => {
     expect(JSON.parse(localStorage.getItem(CLEARED_KEY)!)).toEqual(kept);
   });
 
-  it('a read that throws while the clear checks its work throws, and a storage whose keys cannot be listed too', () => {
-    const host = webRecordHost(new MemoryAdapter(new MemoryCloud()));
+  it('a refused removal on reload leaves the existing key at the previous erase', async () => {
+    const { cloud } = await savedRecord();
+    expect(stored()).toStrictEqual(initialKey);
+    stampedData('[0,null]');
+    eraseInCloud(cloud);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    refuseRemoving(VITALS_DRAFT_KEY);
+    const session = await RecordSession.open(webRecordHost(new MemoryAdapter(cloud)));
+    expect(session.eraseIdentity).toBe(ERASED);
+    expect(localStorage.getItem(VITALS_DRAFT_KEY)).not.toBeNull();
+    expect(stored()).toStrictEqual(initialKey);
+  });
+
+  it('a refused removal during a cloud erase leaves the key until a reload clears successfully', async () => {
+    const { cloud, session } = await savedRecord();
+    expect(stored()).toStrictEqual(initialKey);
+    stampedData('[0,null]');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const refusing = refuseRemoving(VITALS_DRAFT_KEY);
+    expect((await session.erase()).success).toBe(true);
+    expect(localStorage.getItem(VITALS_DRAFT_KEY)).not.toBeNull();
+    expect(stored()).toStrictEqual(initialKey);
+    refusing.mockRestore();
+    await RecordSession.open(webRecordHost(new MemoryAdapter(cloud)));
+    expect(gone()).toBe(true);
+    expect(stored()).toStrictEqual({ lineage: 'memory', erase: session.eraseIdentity });
+  });
+
+  it('a throwing read and an unlistable store each fail the clear and leave the existing key unchanged', async () => {
+    const { cloud } = await savedRecord();
+    expect(stored()).toStrictEqual(initialKey);
+    eraseInCloud(cloud);
+    const host = webRecordHost(new MemoryAdapter(cloud));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     stampedData('[0,null]');
     const get = Storage.prototype.getItem;
     const reading = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, k: string) {
@@ -218,7 +307,9 @@ describe('US-11 AC6: a clear whose read-back fails, on the web', () => {
       return get.call(this, k);
     });
     expect(() => host.clearOffFileData(new Set(), ERASED, null)).toThrow();
+    expect((await RecordSession.open(host)).eraseIdentity).toBe(ERASED);
     reading.mockRestore();
+    expect(stored()).toStrictEqual(initialKey);
     const unlistable = new Proxy(localStorage, {
       ownKeys() { throw new DOMException('refused', 'SecurityError'); },
       get(target, prop) {
@@ -229,9 +320,11 @@ describe('US-11 AC6: a clear whose read-back fails, on the web', () => {
     vi.stubGlobal('localStorage', unlistable);
     try {
       expect(() => host.clearOffFileData(new Set(), ERASED, null)).toThrow();
+      expect((await RecordSession.open(webRecordHost(new MemoryAdapter(cloud)))).eraseIdentity).toBe(ERASED);
     } finally {
       vi.unstubAllGlobals();
     }
+    expect(stored()).toStrictEqual(initialKey);
   });
 
   it('an erase made on this device whose clear does not read back still moves the chat-history fence and says nothing raw', async () => {
@@ -241,6 +334,7 @@ describe('US-11 AC6: a clear whose read-back fails, on the web', () => {
       id: 'a', metricType: 'weight', value: 80, recordedAt: '2026-10-01', createdAt: '2026-10-21T10:00:00.000Z',
     })), session.shownErase);
     await session.flush();
+    expect(stored()).toStrictEqual({ lineage: 'local', erase: '[0,null]' });
     const fence = localStorage.getItem(ERASE_FENCE_KEY);
     stampedData(session.shownErase, JSON.stringify(['local', null]));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -250,6 +344,7 @@ describe('US-11 AC6: a clear whose read-back fails, on the web', () => {
     expect(JSON.stringify(result)).not.toContain('still stored');
     expect(localStorage.getItem(ERASE_FENCE_KEY)).not.toBe(fence);
     expect(localStorage.getItem(ERASE_FENCE_KEY)).not.toBeNull();
+    expect(stored()).toStrictEqual({ lineage: 'local', erase: '[0,null]' });
   });
 });
 
