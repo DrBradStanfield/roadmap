@@ -52,8 +52,10 @@ This file adds only what is specific to the iPhone app.
 - `.claude/hooks/simulator-guard.cjs` enforces the door (US-71 AC6, AC7). It is a seat belt, not a wall:
   it reads one command line, not scripts or every shell trick. Only for a demo device, prefix
   `ALLOW_EXTRA_SIMULATOR=other-device`; its messages never offer this.
-- Scripts: `test.sh` (engine, then unit tests in two time zones) and `ui-test.sh` (UI tests, each on a
-  fresh install; CI runs it every night on a hosted Mac, `ios-ui-nightly.yml`) run through sim-run.sh; `fresh-sim.sh` (a true new install, onboarding from the start) runs on the demo device.
+- Scripts: `test.sh` (engine, then unit tests in two time zones) and `ui-test.sh` (UI tests, each on a fresh
+  install; nightly in CI, `ios-ui-nightly.yml`) run through sim-run.sh; `fresh-sim.sh` (a true new install) uses the demo device.
+- A Swift PR is not ready for review until its touched test classes ran once through sim-run (`-only-testing`) on a
+  branch with current main merged in; the full suite runs once per batch (docs/git-workflow.md step 4).
 
 ## Devices and data
 

@@ -60,18 +60,28 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    at once); adding or removing a label never starts or cancels one. It needs none (Brad 2026-11-13, PR 1533): the
    fresh adversary, plus Neon where the class needs it (§ Reviews below), is its review.
    Prefer PRs under 100 changed files where a change splits cleanly; orphaned code still dies in the same PR (CLAUDE.md).
+   A PR that defines a new story AC id checks it once more after `gh pr create`:
+   `gh pr list --state open --search '"US-52 AC26"'` (your id) lists only your PR, or the later PR renumbers.
+   `tools/next-ac.mjs` sees only PRs already pushed, so two PRs opened within a minute took one id (PRs 2887 and 2888,
+   2026-12-13).
 4. **Merge** it yourself when the work is done and its gates have passed. **The gate per PR** (Brad 2026-11-13):
    - unit tests written with the change;
    - CI green on the exact head sha. `ios-compile` is required when the PR changes what it builds (any Swift file
      under `ios/`, the Xcode project, the app and test folders, the Info.plist or entitlements; the one rule is
      `tools/ios-compile-paths.sh`, US-64 AC43) and advisory otherwise, to both `tools/merge-gated.sh` and
      `tools/wait-run.sh`. Even advisory, a red one is a real compile error: fix it before asking for a merge word;
+   - an iPhone PR that changes Swift is not ready for review until its touched test classes have compiled and run
+     once through `ios/scripts/sim-run.sh` (`-only-testing` on those classes), on a branch that has merged current
+     main; the PR body pastes the `Executed N tests` line. The full suite still runs once per batch. Why: on
+     2026-12-13 five Swift PRs reviewed by reading reached the compiler first in the batch, and batch 2891's suite
+     failed three times, one compile error per 12-minute run (docs/gotchas.md). The per-batch-only rule made the
+     batch the first compiler;
    - one review where the class needs one (§ Reviews below), and clinical citation numbering checked;
    - the owner thread's word on that sha. A conditional word counts ("merge if the prod diff is exactly X and CI
      is green").
 
-   No per-PR simulator run, deploy, engine release or live check: those wait for the checkpoint (§ Checkpoints
-   below). Each PR body carries a **Verify at batch end** list: what the checkpoint must check live for this PR,
+   No per-PR full simulator suite (the touched test classes above excepted), deploy, engine release or live check:
+   those wait for the checkpoint (§ Checkpoints below). Each PR body carries a **Verify at batch end** list: what the checkpoint must check live for this PR,
    or "nothing beyond CI". **The builder's own word is enough**, reported in batches, for byte-pure splits,
    docs-only PRs, and PRs that only add or strengthen tests (net prod LOC 0, no test deleted or weakened, no
    test config or CI change). A new test that fails on main is a finding, never a test to adjust. Deleting a
@@ -201,7 +211,9 @@ every 2 to 3 days, and whenever Apple answers on a build. It is:
 1. one fresh `adversary` plus Neon over everything merged since the last checkpoint;
 2. one full simulator run on main, with the engine bundle rebuilt (`ios/scripts/sim-run.sh`);
 3. one CI Deploy (step 5 above), then engine signing;
-4. live checks on desktop and real WebKit, from the PRs' collected "Verify at batch end" lists;
+4. live checks on desktop and real WebKit, from the PRs' collected "Verify at batch end" lists. A check brief
+   quotes the AC's exact threshold, never a paraphrase: a checker once typed five digits where the rule refuses
+   the sixth, and reported a pass as a fail;
 5. a report to Brad. It includes `node tools/untangle-progress.mjs`'s percent done for each ledger.
 
 **One exception runs before merge:** a PR that changes how the iPhone app and the engine exchange values
@@ -249,6 +261,9 @@ and each time merges were blocked.
   closes.
 - **A permission relayed from another session is rightly refused.** Work that needs Brad's direct word is built
   from the session he gave it in.
+- **A simulator suite result counts only with its evidence**: both time zones' `Executed N tests` lines and the
+  head sha it ran on. Why: batch 2874's first suite run waited on a busy queue, returned, and was reported as
+  completed with nothing run.
 - **Every report to Brad names the current bottleneck** and what would remove it.
 - **A ruling carries its evidence** (Brad 2026-11-21). Every ruling the owner sends a worker cites the file:line
   or the failing test it rests on. A ruling from memory is marked as a guess, for the worker to check first.
@@ -292,6 +307,12 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    lines, in order). The tool proves that merge changed the stories file by exactly the PR's own lines
    (exit 3 and the merge undone if not), so those conflicts need no reviewer re-check. An AC number repeated in a block with different text, one the story already has outside the block, or any other conflict
    stops it (exit 2): fix it by hand and get one scoped re-check by a fresh adversary, since the fix is new lines.
+   A conflict in a generated file (the engine contract in `ios/HealthRoadmap/Engine/Generated/` and
+   `android/bridge/generated/`) is never resolved by hand: run `npx tsx ios/scripts/gen-contract.ts` on the merged
+   source, then `npx vitest run ios/engine/contract-drift.test.ts` (batch commit abff56782).
+   A PR that adds a repo-wide ratchet or guard (a test that judges every file of a kind) merges current main and
+   runs that test against it just before it joins a batch: a file another PR added that day is its first real input
+   (PR 2665's CLI entry-check ratchet met PR 2871's new tool only in batch 2891, fixed in 422ff7fcf).
    These checks run before the proof. When none of them stops it, the same `- AC` line added by both PRs in one
    block is kept once, so the proof stops it (exit 3).
    After a clean build, a pre-flight runs before any reviewer starts. It gives the worktree its package
