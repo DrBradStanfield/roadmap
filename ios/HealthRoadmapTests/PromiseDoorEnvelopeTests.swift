@@ -43,6 +43,20 @@ final class PromiseDoorEnvelopeTests: XCTestCase {
         XCTAssertTrue(probed, "the probe's refused Save still shows the door is there")
     }
 
+    /// US-25 AC70: the probe reads the view through the generated reader. A view that names its phase
+    /// but lacks a required field does not decode, so the shared upload is not run. The stand-in keeps
+    /// `phase` and drops `summary`; the old text check (`contains "phase"`) would have answered true.
+    func testAViewThatDoesNotDecodeIsNoSharedUpload_US25_AC70() async throws {
+        let engine = try engine("var v = HealthEngine.uploadViewJson; HealthEngine.uploadViewJson = function () { var a = v.apply(null, arguments); if (!a.ok) return a; var x = JSON.parse(a.value); delete x.summary; return { ok: true, value: JSON.stringify(x) }; };")
+        guard case .answered(let state)?? = try? engine.blocking({ try $0.uploadStart(platform: "phone") }),
+              case .answered(let view)?? = try? engine.blocking({ try $0.uploadView(state: state, record: "", now: .now, cloudConnected: false, deviceId: "test") }) else {
+            return XCTFail("the stand-in's view did not answer")
+        }
+        XCTAssertTrue(view.contains(#""phase""#), "the view still names its phase")
+        let probed = await engine.runsSharedUpload()
+        XCTAssertFalse(probed)
+    }
+
     /// A failed Save throws, never words for the person. Mutation: catch every `EngineError` in
     /// `uploadSave` as a refusal, and the fault's text would reach the page as a not-saved answer.
     func testAFailedSaveThrowsAndIsNeverARefusal_US25_AC51() async throws {
@@ -84,6 +98,22 @@ final class PromiseDoorEnvelopeTests: XCTestCase {
         }
         let conversations = try await engine.perform { try $0.chatConversations(historyJSON: nil, now: .now, deviceId: "test") }
         XCTAssertEqual(conversations.count, 0, "an answered settle door's value")
+    }
+
+    func testMissingSettledValue_US25_AC76() async throws {
+        let engine = try engine(#"HealthEngine.settledJson = () => '{"ok":true,"saved":false}';"#)
+        do {
+            _ = try await engine.chatConversations(historyJSON: nil, now: .now, deviceId: "test")
+            XCTFail("Missing value accepted")
+        } catch HealthEngine.EngineError.callFailed(let message, _) {
+            XCTAssertEqual(message, "no answer")
+        }
+        do {
+            _ = try await engine.doorChatRecordExchangeJson(historyText: nil, exchangeJson: "{}", nowIso: "2026-10-21T08:00:00.000Z", deviceId: "test")
+            XCTFail("Missing history accepted")
+        } catch DecodingError.keyNotFound(let key, _) {
+            XCTAssertEqual(key.stringValue, "value")
+        }
     }
 
     /// A settled failure that is not a refusal throws `callFailed`, never words for the person.

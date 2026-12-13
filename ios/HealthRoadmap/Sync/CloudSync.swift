@@ -1,7 +1,6 @@
 import Foundation
 import Network
 import Observation
-import os
 
 /// Keeps the record in the user's Dropbox or Google Drive (US-25 AC11). It signs
 /// in, opens the engine's cloud session, tells it when the app shows and hides,
@@ -84,19 +83,21 @@ final class CloudSync: CloudPort {
         eraseRunning = { [weak eraser] in eraser?.erasing ?? false }
     }
 
+    let reminders: ReminderScheduler?
     private let engine: HealthEngine
     private let store: RecordStore
     private let oauth: OAuthClient
     private let files: SyncFiles
     private let phone: PhoneFiles
 
-    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient) {
+    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient, reminders: ReminderScheduler? = nil) {
+        self.reminders = reminders
         self.engine = engine
         self.store = store
         self.oauth = oauth
         files = SyncFiles(folder: store.file.deletingLastPathComponent())
-        phone = PhoneFiles(record: store.file, pending: files.pending)
-        let onFile = files.read(files.provider).flatMap(CloudProvider.init(rawValue:))
+        phone = PhoneFiles(record: store.file, pending: files.pending, sync: files)
+        let onFile = files.linkedProvider
         // The provider file is the decision; without it, what a Disconnect or a failed
         // connect left behind goes now (AC11m).
         if onFile == nil { removeLeftovers() }
@@ -193,24 +194,13 @@ final class CloudSync: CloudPort {
     func erase(chatHistory: String?, keepChat: @escaping @Sendable (String) -> Bool) async throws -> HealthEngine.CloudErase? {
         guard let session = connection.shownSession else { return nil }
         send(.syncStarted)
-        // keepChat's own answer, nil when the engine never asked (AC16h).
-        let kept = OSAllocatedUnfairLock<Bool?>(initialState: nil)
-        var result: HealthEngine.CloudErase
+        let result: HealthEngine.CloudErase
         do {
-            result = try await engine.cloudErase(historyJSON: chatHistory, now: .now) { json in
-                let ok = keepChat(json)
-                kept.withLock { $0 = ok }
-                return ok
-            }
+            result = try await engine.cloudErase(historyJSON: chatHistory, now: .now, keepChat: keepChat)
         } catch {
             send(.eraseEnded(session: session, .failed(SyncProblem(error)), at: .now))
             throw error
         }
-        // The phone's chat outcome from this side, not from a reply field that may have fallen
-        // back (AC16h). An erase that landed ran the chat step: with no chat text (or an empty
-        // file) the engine had nothing to tombstone and asked nothing; with text and no ask, its
-        // read failed.
-        if result.erased { result.chatErased = kept.withLock { $0 } ?? (chatHistory ?? "").isEmpty }
         // "Delete all my data" takes the account's email too; the connection stays.
         if result.erased { forgetEmail() }
         // Always reaches the store (AC16g). A Disconnect or reopen during the await owns the
@@ -225,7 +215,7 @@ final class CloudSync: CloudPort {
 
     /// What the engine says of an erase made here, asked at a Disconnect tap (US-25 AC35); nil
     /// for an unknown word, an engine without the door, or a throw: Disconnect runs as before.
-    func eraseHeld() async -> HealthEngine.EraseHeld? {
+    func eraseHeld() async -> EraseHeldAnswer? {
         try? await engine.eraseHeld()
     }
 
@@ -245,14 +235,17 @@ final class CloudSync: CloudPort {
     /// `acknowledging`: the person said yes to `eraseRefused`'s question (US-25 AC35, a switch's AC36).
     /// `forSwitch` (US-25 AC11n, owner D1 a): an unreachable copy-down with a session open, or an
     /// engine throw, stops it as connected as before (`unreachable`); never with no session
-    /// ('none'). It also skips the wait for the phone's draw, so the caller's connect follows
+    /// (`notOpen`, the engine's 'none': an open still in flight or none, so nothing to copy, review F6).
+    /// It also skips the wait for the phone's draw, so the caller's connect follows
     /// with no await between them.
     func disconnectOutcome(forSwitch: Bool = false, acknowledging: Bool = false) async -> DisconnectOutcome {
         guard provider != nil else { return .done(copied: true) }
         guard !eraseRunning() else { return .refused }
         // Asked before anything closes; it flushes, so a cloud that answers now takes the erase.
         // A refused erase that never reached the cloud: Disconnect and a switch ask the person first
-        // and a yes asks again (AC35, AC36).
+        // and a yes asks again (AC35, AC36). Only `transient` (unsent over a failure that may pass)
+        // holds; `definite` (refused, none of it reached the cloud) asks; `deliveryUnknown` (it may
+        // have reached it), `expired` (unsent for 24 hours) and `notHeld` let it run.
         switch try? await engine.eraseHeld() {
         case .transient?: return .eraseUnsent
         case .definite? where !acknowledging: return .eraseRefused
@@ -274,7 +267,8 @@ final class CloudSync: CloudPort {
         forgetEmail()
         files.remove(files.pending)
         let shown = store.showPhone()
-        send(.disconnectEnded(attempt: closing.attempt))
+        send(.disconnectEnded(attempt: closing.attempt, close: closed))
+        reminders?.cloudRead(.compatible)
         if !forSwitch { await shown.value }
         return .done(copied: closed == .copied)
     }
@@ -389,11 +383,12 @@ final class CloudSync: CloudPort {
         // landed on the phone's file and been counted (US-09 AC4, adversary R2). The
         // session is shown in the same turn as what it held; news after that turn is its own.
         var later: [CloudConnection.Effect] = []
-        _ = await store.handOver(to: view) { [weak self] in
+        let accepted = await store.handOver(to: view) { [weak self] in
             guard let self else { return false }
             later = self.runNow(self.send(.opened(attempt: opening.attempt, session: view.session, at: .now)))
             return self.connection.shownSession == view.session
         }
+        remindersOpened(session: view.session, accepted: accepted)
         await run(later)
     }
 
@@ -421,6 +416,7 @@ final class CloudSync: CloudPort {
         if files.exists(files.account) { signOutAll() }
         files.remove(files.email)
         files.remove(files.pending)
+        files.remove(files.remindersPaused)
     }
 
     /// Deletes every cloud's tokens, not only the one disconnected: one cloud is connected at a
@@ -452,6 +448,7 @@ final class CloudSync: CloudPort {
 
     func notify(_ news: HealthEngine.CloudNews, session: Int) {
         _ = runNow(send(.news(session: session, news, at: .now)))
+        remindersHeard(news, session: session)
     }
 }
 

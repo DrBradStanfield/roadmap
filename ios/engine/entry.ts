@@ -16,10 +16,14 @@ import { cmToFeetInches, formatDisplayValue } from '../../packages/health-core/s
 import { labSearch } from '../../packages/health-core/src/lab-extraction';
 import { bpSysAdvance as sysAdvance } from '../../packages/health-core/src/bp-advance';
 import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src/phone-units';
+import { HEALTH_RECORDS_RULES_VERSION } from '../../packages/health-core/src/health-records-import';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
-import { applyEdit, movedRecord, myData, newRecord, parseEdit, readRecord, readView, refused } from './my-data';
+import { editPhoneRecord } from './phone-edit';
+import { movedRecord, myData, newRecord, readRecord, readView, Refusal } from './my-data';
+import { newerRecord } from './contract-reminder-refusal';
+import { phonePlanRows } from './phone-plan-rows';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
 import { recordTiles } from './record-tiles';
@@ -159,7 +163,12 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
   // And each screening's tests, newest first (screening-tests.ts).
-  const data = { ...myData(file, nowIso, choices, derived), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
+  // And the rows My health builds from the plan, by the phone's row ids (phone-plan-rows.ts).
+  const rows = myData(file, nowIso, choices, derived);
+  const data = {
+    ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
+    planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : []),
+  };
   if ('sections' in view) {
     try {
       view.topics = topicSections(view.usProducts ?? view.sections, data);
@@ -175,12 +184,13 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
  *  outcome's other fields, such as a Health Records batch's counts). A refusal is thrown. */
 export function applyEditJson(recordJson: string, editJson: string, nowIso: string, deviceId: string, unitsJson?: string): string {
   checkArgs('applyEditJson', arguments);
-  const read = parseEdit(editJson);
-  if (!read.ok) refused(read);
-  const outcome = applyEdit(readRecord(recordJson, nowIso, deviceId), read.edit, nowIso, readUnitChoices(unitsJson));
-  if (!outcome.ok) refused(outcome);
-  const { file, ok, ...extra } = outcome;
-  return JSON.stringify({ ok, record: JSON.stringify(file), ...extra });
+  return editPhoneRecord(recordJson, editJson, nowIso, deviceId, unitsJson);
+}
+
+/** The captured sheet on the phone's file (US-25 AC11g). */
+export function phoneEdit(recordJson: string, editJson: string, shownEpoch: number, shownUnits: string, shownLpaUnit: string, nowIso: string, deviceId: string, unitsJson: string): string {
+  checkArgs('phoneEdit', arguments);
+  return editPhoneRecord(recordJson, editJson, nowIso, deviceId, unitsJson, { epoch: shownEpoch, units: shownUnits, lpaUnit: shownLpaUnit });
 }
 
 /** What the chat's proposed edits would do (US-67 AC3), as JSON: `{ medications: { lines, undo } | null,
@@ -248,7 +258,7 @@ export function labSearchJson(text: string): string {
 /** Whether the typed systolic moves the focus to the diastolic, as one bare word (health-core
  *  bpSysAdvance, US-02 AC6, AC12): "advance" at once, "defer" after the pause, or "stay". The
  *  blood pressure sheet asks it for each systolic typed. An optional door, like labSearchJson. */
-export function bpSysAdvance(systolic: string, diastolic: string): string {
+export function bpSysAdvance(systolic: string, diastolic: string): ReturnType<typeof sysAdvance> {
   checkArgs('bpSysAdvance', arguments);
   return sysAdvance(systolic, diastolic);
 }
@@ -259,6 +269,13 @@ export function bpSysAdvance(systolic: string, diastolic: string): string {
 export function phoneUnitSystem(locale: string, timeZone: string, measurement: string, regionMeasurement: string): string {
   checkArgs('phoneUnitSystem', arguments);
   return unitsForPhone(locale, timeZone, measurement, regionMeasurement);
+}
+
+/** The lab results rules version (health-core HEALTH_RECORDS_RULES_VERSION, US-72, lead M1), as JSON
+ *  {version}: the phone reads every Apple Health lab result again when it moves. Optional, like labSearchJson. */
+export function labResultsRulesJson(): string {
+  checkArgs('labResultsRulesJson', arguments);
+  return JSON.stringify({ version: HEALTH_RECORDS_RULES_VERSION });
 }
 
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):
@@ -383,7 +400,7 @@ export function cloudOnline(): string {
 /** Is an erase made here still unsent over a failure that may pass (S50b, US-25 AC16i)? Swift asks
  *  before Disconnect or a switch, and holds only on 'transient' (cloud.ts eraseHeld). Optional,
  *  like cloudOnline: an app before it never calls it. */
-export async function cloudEraseHeld(): Promise<string> {
+export async function cloudEraseHeld(): ReturnType<typeof eraseHeld> {
   checkArgs('cloudEraseHeld', arguments);
   return eraseHeld();
 }
@@ -442,6 +459,16 @@ export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson
  *  reminder (US-77 AC17), so the answer's firstSeen is empty and the app's entries clear. An app before it sends none. */
 export function remindersJson(recordJson: string, nowIso: string, deviceId: string, firstSeenJson?: string): string {
   checkArgs('remindersJson', arguments);
-  return JSON.stringify(phoneReminders(readView(recordJson, nowIso, deviceId), new Date(nowIso), undefined, firstSeenJson !== undefined));
+  let file: RoadmapFile;
+  try {
+    file = readView(recordJson, nowIso, deviceId);
+  } catch (error) {
+    // US-25 AC76: only this door's refusal carries the newer record's checked header.
+    if (!(error instanceof Refusal) || error.reason !== 'record-too-new') throw error;
+    const record = newerRecord.safeParse(JSON.parse(recordJson)).data;
+    const header = record && { schemaVersion: record.schemaVersion, eraseEpoch: record.meta.eraseEpoch };
+    throw new Refusal(error.reason, error.message, undefined, header);
+  }
+  return JSON.stringify(phoneReminders(file, new Date(nowIso), undefined, firstSeenJson !== undefined));
 }
 

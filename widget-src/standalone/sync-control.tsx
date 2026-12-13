@@ -14,9 +14,13 @@
  */
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGis, SAVE_STATUS_EVENT, savePopupGrant, SYNC_PENDING_EVENT } from '../src/storage';
-import { currentRetryDue, currentSaveStatus } from '../src/lib/roadmap-data';
-import { deviceCopyReadable, driveRecordMissing, driveSignInNow } from '../src/storage/drive-reconnect-check';
+import { currentEraseHeld, currentRetryCanHelp, currentSaveStatus } from '../src/lib/roadmap-data';
+import { trackProductEvent } from '../src/lib/server-api';
+import { checkDriveRecord, deviceCopyReadable, driveSignInNow } from '../src/storage/drive-reconnect-check';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
+import { eraseHeldLead, eraseHeldWords, type HeldCause } from '@roadmap/health-core/erase-held';
+import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, NOT_SYNCED_ON, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from '@roadmap/health-core/sync-words';
+import { didNotConnect } from './switch-stop';
 import { googleDriveConfig } from './google-config';
 import { adapterFor, connectRefusal, copySessionToDevice, flushBeforeExit, exitChoice, forgetBackend, liftLocalInto, rememberSignIn, storageState, type Backend } from './connect';
 import { askBeforeExit, currentSignIn, exitAnswered, lostSignIn, subscribeSignIn, type ExitQuestion, type LostSignIn, type SignIn } from '../src/storage/sign-in-state';
@@ -46,15 +50,16 @@ export function pickerTransition(state: PickerState, event: PickerEvent): Picker
 }
 
 /** What a connected record's save is doing: the session's save status (US-09
- *  AC30), whether a retry of a failed save will come, and the store's
+ *  AC30), whether a retry can help, and the store's
  *  pending-sync marker ("still waiting to sync"), set by a failed cloud save or
  *  a failed connect-time lift and cleared by the next successful cloud save.
+ *  `eraseHeld`: an unreadable Drive copy holds a save whose erase is ahead (US-10 AC23).
  *  Each fires its event on every change; no polling. */
-interface SaveFacts { status: SaveStatus; pendingSync: boolean; retry: boolean }
-const readSaveFacts = (): SaveFacts => ({ status: currentSaveStatus(), pendingSync: isSyncPending(), retry: currentRetryDue() });
+interface SaveFacts { status: SaveStatus; pendingSync: boolean; retryCanHelp: boolean; eraseHeld: HeldCause | null }
+const readSaveFacts = (): SaveFacts => ({ status: currentSaveStatus(), pendingSync: isSyncPending(), retryCanHelp: currentRetryCanHelp(), eraseHeld: currentEraseHeld() });
 function useSaveFacts(backend: Backend): SaveFacts {
   // Read at mount, so the first frame never says a false Synced.
-  const [facts, setFacts] = useState<SaveFacts>(() => (backend === 'local' ? { status: 'saved', pendingSync: false, retry: false } : readSaveFacts()));
+  const [facts, setFacts] = useState<SaveFacts>(() => (backend === 'local' ? { status: 'saved', pendingSync: false, retryCanHelp: false, eraseHeld: null } : readSaveFacts()));
   useEffect(() => {
     if (backend === 'local') return;
     const check = () => setFacts(readSaveFacts());
@@ -114,11 +119,8 @@ export function LocalSaveAlert({ backend }: { backend: Backend }) {
 }
 
 /** US-09 AC30: a connected record's save words (lead A1 step d, owner 2026-11-12),
- *  as the iPhone says them (SyncStatusText.swift). */
-const SAVING_TO = (provider: string) => `Saving to ${provider}…`;
-const NOT_SYNCED_ON_DEVICE = 'Not synced yet. Your changes are on this device.';
-const NOT_SYNCED = 'Not synced yet.';
-const SYNCED_TO = (provider: string) => `Synced to ${provider}`;
+ *  one set with the iPhone's (US-09 AC76, sync-words.ts). */
+const NOT_SYNCED_ON_DEVICE = NOT_SYNCED_ON(PLACE.web);
 
 /** The device copy holds the unsynced changes: this session's failed save
  *  wrote its device copy, and the marker still stands (another tab's log-off
@@ -131,15 +133,12 @@ const deviceHolds = ({ status, pendingSync }: SaveFacts): boolean =>
 /** The page's one sign-in state (US-09 AC48), seeded at boot and raised when a sign-in ends. */
 export const useSignIn = (): SignIn => useSyncExternalStore(subscribeSignIn, currentSignIn, currentSignIn);
 
-/** US-09 AC48: the bar's words for a Drive or Dropbox sign-in that ended. */
-const SIGN_IN_AGAIN = { 'google-drive': 'Sign in to Google again', dropbox: 'Sign in to Dropbox again' } as const;
-
 /** US-09 AC30: the title line's words, from the real storage state (storageState's
  *  three, the session's save status and the device marker), so they never claim
  *  what is not true. A lost sign-in is asked first: it may run on 'local'. */
 function storageBarLabel(backend: Backend, lost: LostSignIn | undefined, facts: SaveFacts, problemsOnly: boolean): string {
   // A sign-in that ended re-auths in place; a cloud that did not answer only tries the read again, as the panel says.
-  if (lost) return lost.kind === 'signedOut' ? SIGN_IN_AGAIN[lost.provider] : 'Retry';
+  if (lost) return lost.kind === 'signedOut' ? SIGN_IN_AGAIN(PROVIDERS[lost.provider].label) : 'Retry'; // US-09 AC48, AC76
   if (backend === 'local') return 'Sign in';
   // Status, not a call to action (Brad 2026-11-09). A marker set while the
   // session is saved stands over a device copy its release could not read, or
@@ -148,6 +147,8 @@ function storageBarLabel(backend: Backend, lost: LostSignIn | undefined, facts: 
   // whatever the device holds (F3).
   const provider = PROVIDERS[backend].label;
   if (facts.status === 'saving') return problemsOnly && facts.pendingSync ? NOT_SYNCED : SAVING_TO(provider);
+  // US-10 AC23: the one-line bar holds the first sentence; Settings says the rest.
+  if (facts.eraseHeld) return eraseHeldLead(provider);
   if (deviceHolds(facts)) return NOT_SYNCED_ON_DEVICE;
   return facts.status === 'saved' && !facts.pendingSync ? SYNCED_TO(provider) : NOT_SYNCED;
 }
@@ -209,10 +210,17 @@ function useReconnect(lost?: LostSignIn) {
           throw error;
         });
       if (!isCurrentRun(run)) return; // a popup answer after the reconnect stopped saves nothing
-      const missing = !!token && !!signIn.fileId && unchanged() && await driveRecordMissing(token.accessToken, signIn.fileId);
+      const result = !token || !unchanged() ? 'incomplete'
+        : signIn.fileId ? await checkDriveRecord(token.accessToken, signIn.fileId) : 'skipped';
       if (!isCurrentRun(run)) return;
       const current = unchanged();
-      if (current && missing) {
+      const outcome = current ? result : 'incomplete';
+      trackProductEvent('drive_reconnect_check', { outcome });
+      // A lookup of the remembered record that failed keeps nothing; the device copy and its pending state stay.
+      if (outcome === 'failed') {
+        throw new Error(didNotConnect(PROVIDERS['google-drive'].label));
+      }
+      if (outcome === 'missing') {
         await copySessionToDevice('google-drive'); // this browser keeps the page's record; nothing is sent
         if (!deviceCopyReadable()) throw new Error(FULL); // the way on named must find the record here
         throw new Error(CANNOT_OPEN_RECORD);
@@ -221,7 +229,7 @@ function useReconnect(lost?: LostSignIn) {
         dispatch({ type: 'saved', run }); // from here it runs to the reload: Stop is gone
         markSyncPending();
         await flushBeforeExit();
-        await liftLocalInto(new GoogleDriveAdapter(googleDriveConfig(), gen), 'google-drive');
+        await liftLocalInto(new GoogleDriveAdapter(googleDriveConfig(), gen, signIn.fileId), 'google-drive');
       }
       if (!isCurrentRun(run)) return;
       navigating();
@@ -244,7 +252,7 @@ export function StorageBar({ backend, problemsOnly = false }: { backend: Backend
   const reconnect = lostSignIn(useSignIn());
   const { reconnecting, idle, error, reconnectNow } = useReconnect(reconnect);
   const label = storageBarLabel(backend, reconnect, facts, problemsOnly);
-  if (problemsOnly && !reconnect && label !== NOT_SYNCED_ON_DEVICE && label !== NOT_SYNCED) return null;
+  if (problemsOnly && !reconnect && !facts.eraseHeld && label !== NOT_SYNCED_ON_DEVICE && label !== NOT_SYNCED) return null;
   return (
     <>
       {reconnect || (backend === 'local' && !isMobile) ? (
@@ -330,7 +338,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
     const signedOut = reconnect.kind === 'signedOut';
     content = (
       <div className="hr-sync hr-sync-local">
-        <span className="hr-sync-status">{label} {signedOut ? 'is signed out' : 'could not be reached'}</span>
+        <span className="hr-sync-status">{signedOut ? `${label} is signed out` : NOT_REACHED(label)}</span>
         <button
           className="hr-sync-btn"
           disabled={!idle}
@@ -341,10 +349,10 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
         <span className="hr-sync-detail">
           Your record is safe {safeWhere(reconnect.provider)}.
           {/* A page whose device writes are refused keeps nothing in this browser. */}
-          {signedOut && ' Sign in again to keep it in step.'}
+          {signedOut && ` ${SIGN_IN_TO_KEEP_SYNCING}`}
           {writesAllowed && (signedOut
             ? ' Anything you change meanwhile is kept in this browser and merges when you reconnect.'
-            : ` Anything you change now is kept in this browser and merges as soon as ${label} answers again.`)}
+            : ` ${CHANGES_WAIT_ON(PLACE.web)}`)}
         </span>
         <div className="hr-sync-more">
           {signIn.kind === 'confirmingExit' ? (
@@ -376,11 +384,10 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
             {provider}
           </button>
         </span>
-        {deviceHolds(facts) && (
-          // " It will upload automatically." between the two sentences while facts.retry is held out
-          // pending Brad's approval of the wording (US-09 AC30, 2026-11-14); the retry itself is unchanged.
+        {/* US-10 AC23: the erase's words stand in for the waiting line: they already say what has not gone up. */}
+        {facts.eraseHeld ? <span className="hr-sync-detail">{eraseHeldWords(facts.eraseHeld, provider)}</span> : deviceHolds(facts) && (
           <span className="hr-sync-detail">
-            Some data in this browser is still waiting to sync to your {provider}.
+            Some data in this browser is still waiting to sync to your {provider}.{facts.retryCanHelp && ' It will upload automatically.'}{' '}
             Your data is safe in this browser meanwhile.
           </span>
         )}

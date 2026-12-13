@@ -204,11 +204,12 @@ final class RedrawHeldEraseTests: XCTestCase {
     }
 
     /// The shared upload's state, saving: `lab` and `letter` read, every reviewed row promised.
-    private static func saving(lab: String? = nil, letter: String) throws -> String {
+    /// `named`: the letter's file in the pick, so two picks are two files.
+    private static func saving(lab: String? = nil, letter: String, named name: String = "letter") throws -> String {
         var drive = try UploadPageTests.Drive()
-        drive.pick((lab == nil ? [] : ["lab"]) + ["letter"])
+        drive.pick((lab == nil ? [] : ["lab"]) + [name])
         if let lab { drive.read("lab", lab) }
-        drive.read("letter", letter)
+        drive.read(name, letter)
         drive.step(UploadAction.saveEvent(promised: try drive.page().reviewed))
         return drive.state
     }
@@ -286,6 +287,37 @@ final class RedrawHeldEraseTests: XCTestCase {
         XCTAssertEqual(try documents(XCTUnwrap(store.readable?.json)).count, 1, "the reader sees the document")
         withExtendedLifetime(sync) {}
     }
+
+    /// Lead H113 (US-25 AC11g): the shared upload pins the record as its page opens (UploadSession), and
+    /// every pick's Save is checked against that pin. A first pick whose draw fails leaves the record held
+    /// undrawn at the same erase; the second pick's Save, on the same pin, is saved, not refused as
+    /// "Your record changed": the held record keeps its eraseEpoch apart from its drawing.
+    func testASecondPickAfterAHeldUndrawnSaveIsSaved_H113() async throws {
+        let (store, engine, sync) = try await openCloud()
+        store.pinScreen()
+        defer { store.unpinScreen() }
+        let opened = try XCTUnwrap(store.pinned, "the page's pin, as UploadSession takes it")
+        XCTAssertEqual(opened.epoch, 0, "the pin knows the epoch it opened on")
+
+        let first = await store.saveUpload(state: try Self.saving(letter: letter), originals: [:], read: { _ in nil }, as: opened)
+        guard case .success = first else { return XCTFail("the first pick did not land: \(first)") }
+        XCTAssertEqual(store.hold, .heldUndrawn, "the first pick's record is held undrawn")
+        XCTAssertEqual(store.mark.epoch, 0, "at the eraseEpoch the page opened on")
+
+        let second = await store.saveUpload(state: try Self.saving(letter: otherLetter, named: "renal"), originals: [:], read: { _ in nil }, as: opened)
+        guard case .success(let outcome) = second else { return XCTFail("the second pick was refused: \(second)") }
+        XCTAssertEqual(outcome.documents, 1)
+        let titles = try documents(store.recordJSON).compactMap { $0["title"] as? String }
+        XCTAssertEqual(Set(titles), ["Cardiology follow-up", "Renal clinic letter"], "both picks are in the record")
+
+        try screenFails(false, engine)
+        await store.redraw().value
+        XCTAssertEqual(store.hold, .readable)
+        XCTAssertEqual(store.mark.epoch, 0)
+        withExtendedLifetime(sync) {}
+    }
+
+    private let otherLetter = ##"{"classification":"clinic_letter","reportDate":null,"values":[],"additionalValues":[],"document":{"classification":"clinic_letter","title":"Renal clinic letter","documentDate":"2026-09-20","contentMarkdown":"# Letter","metadata":{}}}"##
 
     /// A record drawn as usual is drawn again as before: same record, one more draw.
     func testADrawnRecordIsRedrawnAsBefore_S45() async throws {

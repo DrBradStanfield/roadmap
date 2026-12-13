@@ -9,10 +9,11 @@ import { describe, it, expect } from 'vitest';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { basename, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { interpolate, evalExpr } from './gh-expr';
+import { checks, runChecks } from '../scripts/typecheck-all.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ciText = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
@@ -34,7 +35,27 @@ const job = (name: string) => {
   return m[1];
 };
 
+type Step = { if?: string; run?: string; env?: Record<string, string>; 'continue-on-error'?: boolean };
+/** The one step of a parsed job whose script matches, checked to run whenever its job does. */
+const gateStep = (jobName: string, match: RegExp) => {
+  const found = (ciYaml.jobs[jobName] as unknown as { steps: Step[] }).steps.filter((s) => match.test(s.run ?? ''));
+  expect(found, `${jobName} ${match}`).toHaveLength(1);
+  expect(found[0].if, `${jobName} ${match}`).toBeUndefined();
+  expect(found[0]['continue-on-error'], `${jobName} ${match}`).toBeUndefined();
+  return found[0];
+};
+
 describe('ci.yml jobs (US-64 AC12)', () => {
+  it('US-07 AC1: the checks job runs the clinical sync check against the base, with history fetched first', () => {
+    const steps = job('checks');
+    const at = steps.indexOf('npm run check:clinical-sync -- "${BASE}"');
+    expect(at).toBeGreaterThan(-1);
+    const step = steps.slice(steps.lastIndexOf('- name:', at), at);
+    expect(step).toContain('BASE: ${{ github.event.pull_request.base.sha || github.event.before }}');
+    expect(step).toContain('git fetch --no-tags --filter=blob:none --unshallow origin');
+    expect(step).not.toContain('continue-on-error');
+  });
+
   it('splits the whole suite over exactly as many shards as the matrix runs', () => {
     const unit = job('unit');
     const shards = unit.match(/shard: \[([\d, ]+)\]/)![1].split(',').map((n) => Number(n.trim()));
@@ -91,6 +112,22 @@ describe('ci.yml jobs (US-64 AC12)', () => {
     // A job or step allowed to fail reports success to `needs`, so `test` would go green over a red shard.
     expect(job('checks')).not.toMatch(/continue-on-error/);
     expect(job('unit')).not.toMatch(/continue-on-error/);
+  });
+
+  it("`test`'s own step exits non-zero unless both results are success, whatever its text says", () => {
+    const step = gateStep('test', /CHECKS/);
+    const results = ['success', 'failure', 'cancelled', 'skipped'];
+    for (const CHECKS of results) {
+      for (const UNIT of results) {
+        // GitHub runs a step with no `shell:` as `bash -e`.
+        const r = spawnSync('bash', ['-e', '-c', step.run!], { env: { PATH: process.env.PATH, CHECKS, UNIT }, encoding: 'utf8' });
+        expect(r.status === 0, `${CHECKS} ${UNIT}`).toBe(CHECKS === 'success' && UNIT === 'success');
+      }
+    }
+  });
+
+  it("each shard's suite step runs whenever its job does", () => {
+    gateStep('unit', /test:all/);
   });
 
   it('a newer push to a PR cancels its older run; main, manual and nightly runs each get their own lane (US-46 AC18)', () => {
@@ -152,6 +189,19 @@ describe('ci.yml jobs (US-64 AC12)', () => {
     expect(checks).toContain('BASE: ${{ github.event.pull_request.base.sha || github.event.before }}');
     expect(checks).not.toContain('test:all');
   });
+
+  it('the checks job has one gitleaks step, and its scan exits 1 on any finding', () => {
+    const step = gateStep('checks', /gitleaks/);
+    expect(step.run).toMatch(/^set -euo pipefail$/m);
+    // The scan is the line that runs the binary; where it is installed and which mode it scans in may change.
+    const scans = step.run!.split('\n').map((l) => l.trim()).filter((l) => /(^|\/)gitleaks$/.test(l.split(/\s+/)[0]));
+    expect(scans).toHaveLength(1);
+    const args = scans[0].split(/\s+/);
+    expect(args.filter((a) => a.startsWith('--exit-code'))).toEqual(['--exit-code']);
+    expect(args[args.indexOf('--exit-code') + 1]).toBe('1');
+    // Nothing after the scan on its line can turn a finding into a pass.
+    expect(scans[0]).not.toMatch(/[|;&#]/);
+  });
 });
 
 /**
@@ -166,12 +216,27 @@ describe('one typecheck list (CI tidy, 2026-11-26)', () => {
     .join('\n');
 
   it('typecheck:all runs the four projects CI and Deploy each listed before', () => {
-    expect(pkg.scripts['typecheck:all'].split(' && ')).toEqual([
+    expect(pkg.scripts['typecheck:all']).toBe('node scripts/typecheck-all.mjs');
+    expect(pkg.scripts['typecheck:server']).toBe('tsc --noEmit -p tsconfig.server.json');
+    expect(Object.values(checks).map(([bin, ...args]) => [basename(bin), ...args].join(' '))).toEqual([
       'tsc --noEmit -p widget-src/tsconfig.json',
       'tsc --noEmit -p packages/health-core/tsconfig.json',
-      'npm run typecheck:server',
-      'npm run typecheck:engine',
+      'tsc --noEmit -p tsconfig.server.json',
+      'tsc --noEmit -p tsconfig.engine.json',
     ]);
+  });
+
+  it('waits for all checks and reports both failures with their names', async () => {
+    const lines: string[] = [];
+    const pass = ['-e', 'process.exit(0)'];
+    expect(await runChecks({ pass })).toBe(0);
+    expect(await runChecks({ fail: ['-e', 'process.exit(1)'], pass })).toBe(1);
+    expect(await runChecks({
+      pass,
+      first: ['-e', 'console.error("one"); process.exitCode = 1'],
+      last: ['-e', 'setTimeout(() => console.log("two"), 20); process.exitCode = 2'],
+    }, (line: string) => lines.push(line))).toBe(1);
+    expect(lines.sort()).toEqual(['[first] one', '[last] two']);
   });
 
   it('ci.yml and deploy.yml both run typecheck:all and no tsc project of their own', () => {

@@ -3,10 +3,8 @@
  * US-09 AC30 (lead A1 step e): a failed cloud save is retried when the
  * browser comes back online, through the real data layer, record session,
  * live refresh and web host. The line goes back to "Synced to Dropbox", and
- * one `save_retry` product event says how it went. A retry is due only after a
- * failed save that was not a refused grant. Settings' sentence for that state
- * ("It will upload automatically.") is held out pending Brad's approval of the
- * wording (2026-11-14), so the waiting line reads its two sentences alone.
+ * one `save_retry` product event says how it went.
+ * Settings promises an upload only when the automatic retry can help.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
@@ -36,7 +34,7 @@ vi.mock('./connect', () => ({
 }));
 
 import { StorageBar, SyncControl } from './sync-control';
-import { addMeasurement, currentRetryDue, flushRoadmapStore, initRoadmapStore, getShownErase } from '../src/lib/roadmap-data';
+import { addMeasurement, currentRetryCanHelp, flushRoadmapStore, initRoadmapStore, getShownErase } from '../src/lib/roadmap-data';
 import { trackProductEvent } from '../src/lib/server-api';
 import { GitHubAdapter } from '../src/storage/github';
 
@@ -88,7 +86,7 @@ async function failedSave(error: Error) {
   await act(async () => { await addMeasurement('weight', 80, '2026-06-01', getShownErase()); });
   await advance(PERSIST_DEBOUNCE_MS);
   expect(cloud.writes).toBe(1);
-  expect(line()).toBe('Not synced yet. Your changes are on this device.');
+  expect(line()).toBe('Not synced yet. Your changes are on this browser.');
   return cloud;
 }
 
@@ -135,54 +133,47 @@ describe('US-09 AC30: a failed cloud save is retried when the browser comes back
     expect(saveRetries()).toEqual([]);
   });
 
-  // PR 1458 N1: a revoked GitHub token, as the real adapter throws it, is a refused sign-in.
-  it('a GitHub save refused 401: the online event tries nothing, and the waiting line never promises an upload', async () => {
+  it.each([
+    ['refused token', 401, '{"message":"Bad credentials"}', 1],
+    ['public repository', 200, '{"private":false}', 2],
+  ] as const)('GitHub %s: Settings omits the upload sentence regardless of the retry', async (_, status, body, writes) => {
     const realFetch = globalThis.fetch;
-    globalThis.fetch = vi.fn(async () => new Response('{"message":"Bad credentials"}', { status: 401 }));
+    globalThis.fetch = vi.fn(async () => new Response(body, { status }));
     const refused = await new GitHubAdapter({ token: 'test-token-good', owner: 'synthetic', repo: 'health' })
-      .read(ROADMAP_FILE_NAME).then(() => null, (e: unknown) => e as Error).finally(() => { globalThis.fetch = realFetch; });
+      .write(ROADMAP_FILE_NAME, {}, null).then(() => null, (e: unknown) => e as Error).finally(() => { globalThis.fetch = realFetch; });
     expect(refused).toBeInstanceOf(StorageError);
     const cloud = await failedSave(refused!);
-    cloud.fail = null;
+    expect(settingsDetail()).toBe(`${WAITING} ${SAFE}`);
     await online();
-    expect(cloud.writes).toBe(1);
-    expect(saveRetries()).toEqual([]);
+    expect(cloud.writes).toBe(writes);
+    expect(saveRetries()).toHaveLength(writes - 1);
     expect(settingsDetail()).toBe(`${WAITING} ${SAFE}`);
   });
 });
 
-describe('US-09 AC30: Settings says a retry will come only when one will (lead A1 step e)', () => {
-  // The sentence is held out pending Brad's approval of the wording (2026-11-14); the retry is still due.
-  it('after a failed save (offline), a retry is due and the waiting line reads its two sentences alone', async () => {
-    await failedSave(OFFLINE());
-    expect(currentRetryDue()).toBe(true);
-    const detail = settingsDetail();
-    expect(detail).toBe(`${WAITING} ${SAFE}`);
-    expect(detail).not.toContain(RETRY_CLAUSE);
+describe('US-09 AC30: Settings names an automatic upload only when a retry can help (W2-17)', () => {
+  it.each([
+    ['offline', OFFLINE(), true],
+    ['provider unavailable', new StorageError('busy', undefined, undefined, 503, undefined, 'may-have-landed'), true],
+    ['access refused', new StorageError('access', undefined, undefined, 403, undefined, 'refused'), false],
+    ['refused grant', REVOKED(), false],
+  ] as const)('shows the automatic upload sentence only for a temporary failure (%s)', async (_, error, automatic) => {
+    await failedSave(error);
+    expect(settingsDetail()).toBe(automatic ? `${WAITING} ${RETRY_CLAUSE} ${SAFE}` : `${WAITING} ${SAFE}`);
   });
 
-  it('after a refused grant, the waiting line never promises an upload', async () => {
-    await failedSave(REVOKED());
-    const detail = settingsDetail();
-    expect(detail).toBe(`${WAITING} ${SAFE}`);
-    expect(detail).not.toContain(RETRY_CLAUSE);
-  });
-
-  // F7: a log-off in another tab stops this page's writes (US-09 AC2c), so no retry will come.
-  // The retry stops being due at once, with no save event to tell the line. The sentence that
-  // said so is held out pending Brad's approval (2026-11-14), so the line reads the same before and after.
   it('a log-off in another tab ends the due retry at once', async () => {
     await failedSave(OFFLINE());
     cleanup();
     render(<SyncControl backend="dropbox" />);
     const detail = () => document.querySelector('.hr-sync-detail')?.textContent ?? null;
-    expect(currentRetryDue()).toBe(true);
-    expect(detail()).toBe(`${WAITING} ${SAFE}`);
+    expect(currentRetryCanHelp()).toBe(true);
+    expect(detail()).toBe(`${WAITING} ${RETRY_CLAUSE} ${SAFE}`);
     act(() => {
       localStorage.setItem(LOG_OFF_ID_KEY, 'logged-off-elsewhere');
       window.dispatchEvent(new StorageEvent('storage', { key: LOG_OFF_ID_KEY }));
     });
-    expect(currentRetryDue()).toBe(false);
+    expect(currentRetryCanHelp()).toBe(false);
     expect(detail()).toBe(`${WAITING} ${SAFE}`);
   });
 

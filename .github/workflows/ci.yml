@@ -67,6 +67,22 @@ jobs:
           git fetch --no-tags --depth=1 origin "${BASE}"
           npx tsx scripts/build-user-stories-html.ts --check-against "${BASE}"
 
+      # The clinical three-file sync (US-07 AC1): a change to the algorithm, the
+      # evidence files or the roadmap page changes all three, or a commit in the
+      # range says why not; the page's citations match its reference list. The
+      # check counts from the merge base and reads each commit message, so the
+      # step fetches the history without file contents (commits and trees only).
+      - name: Clinical sources change together; citations match the reference list
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          case "${BASE}" in
+            *[!0]*) ;; # a real commit
+            *) echo "No base commit to compare with (manual run or new branch); skipped."; exit 0;;
+          esac
+          git fetch --no-tags --filter=blob:none --unshallow origin
+          npm run check:clinical-sync -- "${BASE}"
+
       # Blog index drift check — ensures docs/blog/index.json is derivable from
       # .md frontmatter via scripts/rebuild-blog-index.ts. Catches:
       #   - Accidental deletion of the rebuild script itself (April 2026 incident)

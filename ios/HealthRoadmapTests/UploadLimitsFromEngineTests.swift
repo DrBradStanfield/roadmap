@@ -148,6 +148,73 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(try pageType(#""textPageThreshold":20"#), "text", "above the engine's 20: text")
     }
 
+    func testScanSizeAndQuality_US52_AC26() throws {
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let pdf = UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
+            context.beginPage()
+            context.cgContext.fill(CGRect(x: 25, y: 25, width: 121, height: 123))
+        }
+        let files = [File(name: "scan.pdf", bytes: pdf.count)]
+        func rules(_ limits: String?) -> LabFileReader.Rules {
+            .init(answer: Self.answer(files: files, members: [], limits: limits, fileTypes: nil), files: files, members: [])
+        }
+        let older = rules(nil).limits
+        XCTAssertEqual(older.pdfRenderScale, 1.5)
+        XCTAssertEqual(older.pdfMaxRenderSide, 2000)
+        XCTAssertEqual(older.pdfJpegQuality, 0.8)
+        let read = rules(#""pdfRenderScale":1.25,"pdfMaxRenderSide":200,"pdfJpegQuality":0.4"#)
+        XCTAssertEqual(read.limits.thumbnailSize(CGSize(width: 80, height: 40)), CGSize(width: 100, height: 50))
+        let size = CGSize(width: 200, height: 150)
+        XCTAssertEqual(read.limits.thumbnailSize(bounds.size), size)
+        let document = try LabFileReader.document(from: pdf, name: "scan.pdf", rules: read)
+        let scan = try XCTUnwrap(document.pages.first)
+        let data = try XCTUnwrap(Data(base64Encoded: scan.content))
+        XCTAssertEqual(try XCTUnwrap(UIImage(data: data)).size, size)
+        let source = try XCTUnwrap(PDFDocument(data: pdf))
+        let image = try XCTUnwrap(source.page(at: 0)).thumbnail(of: size, for: .mediaBox)
+        XCTAssertEqual(data, try XCTUnwrap(LabFileReader.jpeg(image, longSide: 200, quality: 0.4)))
+        XCTAssertNotEqual(data, LabFileReader.jpeg(image, longSide: 200))
+    }
+
+    /// A page turned 90 or 270 degrees keeps main's size: the cap is taken on the page as shown.
+    func testRotatedScanKeepsItsSize_US52_AC26() throws {
+        let table: [(rotation: Int, size: CGSize)] = [
+            (0, CGSize(width: 2000, height: 1500)), (90, CGSize(width: 1500, height: 2000)),
+            (180, CGSize(width: 2000, height: 1500)), (270, CGSize(width: 1500, height: 2000)),
+        ]
+        for row in table {
+            let bounds = CGRect(x: 0, y: 0, width: 4032, height: 3024)
+            let drawn = UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
+                context.beginPage()
+                context.cgContext.fill(CGRect(x: 100, y: 100, width: 400, height: 300))
+            }
+            let source = try XCTUnwrap(PDFDocument(data: drawn))
+            try XCTUnwrap(source.page(at: 0)).rotation = row.rotation
+            let pdf = try XCTUnwrap(source.dataRepresentation())
+            XCTAssertEqual(PDFDocument(data: pdf)?.page(at: 0)?.rotation, row.rotation, "the /Rotate is in the file")
+            let files = [File(name: "scan.pdf", bytes: pdf.count)]
+            let rules = LabFileReader.Rules(answer: Self.answer(files: files, members: [], limits: nil, fileTypes: nil), files: files, members: [])
+            let scan = try XCTUnwrap(try LabFileReader.document(from: pdf, name: "scan.pdf", rules: rules).pages.first)
+            let image = try XCTUnwrap(Data(base64Encoded: scan.content).flatMap(UIImage.init(data:)))
+            XCTAssertEqual(image.size, row.size, "rotation \(row.rotation)")
+        }
+    }
+
+    /// An engine's value above today's is held to it; zero or less reads as today's.
+    func testScanLimitsAreHeldAtOrBelowToday_US52_AC26() {
+        let files = [File(name: "scan.pdf", bytes: 1)]
+        func limits(_ text: String) -> LabFileReader.Limits {
+            LabFileReader.Rules(answer: Self.answer(files: files, members: [], limits: text, fileTypes: nil), files: files, members: []).limits
+        }
+        for text in [#""pdfRenderScale":3,"pdfMaxRenderSide":5000,"pdfJpegQuality":1"#,
+                     #""pdfRenderScale":0,"pdfMaxRenderSide":0,"pdfJpegQuality":-1"#] {
+            let read = limits(text)
+            XCTAssertEqual(read.pdfRenderScale, 1.5, text)
+            XCTAssertEqual(read.pdfJpegQuality, 0.8, text)
+            XCTAssertEqual(read.pdfMaxRenderSide, text.contains("5000") ? 2000 : 1, text)
+        }
+    }
+
     // MARK: Helpers
 
     /// A door answer keeping every file and member asked, with today's caps and `limits`/`fileTypes` added when given.

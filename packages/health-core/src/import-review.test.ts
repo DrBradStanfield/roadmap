@@ -219,3 +219,12 @@ describe('US-12 AC20: an edited limit saves exact', () => {
     expect(importRow(result, 'a0', DAY)).toMatchObject({ value: 5, comparator: '<', source: 'lab_import' });
   });
 });
+
+it('US-03 AC18: review identifies each day refusal by the submitted row', () => {
+  const later = '2026-11-03';
+  const file = lab({ values: [core({ recordedAt: later })], additionalValues: [extra({ recordedAt: later })] });
+  expect(classify([file]).map(shape)).toEqual([
+    { group: 'notSaved', reason: 'futureCoreDay' },
+    { group: 'notSaved', reason: 'futureDay' },
+  ]);
+});

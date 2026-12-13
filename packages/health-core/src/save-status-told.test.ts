@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import { RecordSession } from './record-session';
-import type { RecordHost } from './record-host';
+import { tellSaveStatus, type RecordHost, type SaveTold } from './record-host';
 import { StorageError } from './adapter';
 import { createMeasurement } from './roadmap-file';
 import type { SaveStatus } from './save-state';
@@ -132,5 +132,18 @@ describe('RecordSession tells the host its save status (US-09 AC30)', () => {
     add(session, 'a');
     await session.flush();
     expect(session.saveStatus).toBe('saved');
+  });
+});
+
+describe('US-10 AC23: the held erase is told', () => {
+  it('a change of the held erase alone is told, as an erase swapped in over an unmirrored held failure makes', () => {
+    const calls: SaveStatus[] = [];
+    const host = { saveStatusChanged: (status: SaveStatus) => calls.push(status) } as unknown as RecordHost;
+    const held: SaveTold = { status: 'not-saved', retry: false, eraseHeld: 'too-new' };
+    const cleared: SaveTold = { ...held, eraseHeld: null };
+    expect(tellSaveStatus(host, held, cleared)).toBe(cleared);
+    expect(calls).toEqual(['not-saved']);
+    expect(tellSaveStatus(host, cleared, { ...cleared })).toBe(cleared);
+    expect(calls).toEqual(['not-saved']);
   });
 });

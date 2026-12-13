@@ -6,9 +6,17 @@ import XCTest
 /// film Chat without its owner's record (DemoRecord.swift).
 @MainActor
 final class DemoRecordTests: XCTestCase {
+    /// Start clean too: a UI test on `--demo-record` shares this app's container, and one that ends
+    /// after an erase leaves the demo suite on the questions (onboarded false, onboardingAfterErase).
+    override func setUp() async throws { Self.clearDemo() }
+
     override func tearDown() async throws {
         DemoRecord.isOn = false
         // Leave the simulator as found: no Demo folder, no demo defaults suite.
+        Self.clearDemo()
+    }
+
+    private static func clearDemo() {
         try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "Demo", directoryHint: .isDirectory))
         UserDefaults.standard.removePersistentDomain(forName: DemoRecord.suite)
     }

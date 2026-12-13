@@ -8,7 +8,7 @@ import XCTest
 /// engine call keeps nothing. Erases and sign-ins are held with gates, never a fixed delay.
 @MainActor
 final class EraseGateTests: XCTestCase, CloudFixtures {
-    /// Holds the erase at its last step, the reminders' refresh, once armed: the cloud's
+    /// Holds the erase at the reminders' refresh (its last step here: no Apple Health, no units kept), once armed: the cloud's
     /// part of the erase is over, the erase itself is not.
     @MainActor
     final class LastStep {
@@ -155,7 +155,7 @@ final class EraseGateTests: XCTestCase, CloudFixtures {
         await arrive(read)
         XCTAssertEqual(app.sync.status, .connecting, "opening")
         let outcome = await app.eraser.eraseAll()
-        XCTAssertEqual(outcome, .refused(EraseText.refusal(nil, provider: .dropbox)))
+        XCTAssertEqual(outcome, .refused(EraseText.unreachable(.dropbox)))
         XCTAssertEqual(dropbox.file?.text, cloud, "the cloud copy is untouched")
         XCTAssertEqual(dropbox.uploads, 0)
         gate.open()
@@ -177,7 +177,7 @@ final class EraseGateTests: XCTestCase, CloudFixtures {
         await arrive(read) // the first connect's open
         XCTAssertEqual(app.sync.status, .connecting, "opening, first connect")
         let outcome = await app.eraser.eraseAll()
-        XCTAssertEqual(outcome, .refused(EraseText.refusal(nil, provider: .dropbox)))
+        XCTAssertEqual(outcome, .refused(EraseText.unreachable(.dropbox)))
         XCTAssertEqual(dropbox.file?.text, cloud, "the cloud copy is untouched")
         XCTAssertEqual(dropbox.uploads, 0)
         gate.open()
@@ -192,14 +192,14 @@ final class EraseGateTests: XCTestCase, CloudFixtures {
         let app = try app(connected: true)
         // Closed before any open: launched with a cloud on file.
         let early = await app.eraser.eraseAll()
-        XCTAssertEqual(early, .refused(EraseText.refusal(nil, provider: .dropbox)))
+        XCTAssertEqual(early, .refused(EraseText.unreachable(.dropbox)))
         app.eraser.seen()
         // Closed after a failed open.
         dropbox.online = false
         await app.sync.start()
         XCTAssertEqual(app.sync.status, .problem(SyncProblem(kind: .unreachable)))
         let late = await app.eraser.eraseAll()
-        XCTAssertEqual(late, .refused(EraseText.refusal(nil, provider: .dropbox)))
+        XCTAssertEqual(late, .refused(EraseText.unreachable(.dropbox)))
         XCTAssertEqual(app.sync.provider, .dropbox, "still connected")
         XCTAssertEqual(dropbox.file?.text, cloud, "the cloud copy is untouched")
         XCTAssertEqual(dropbox.uploads, 0)
@@ -222,7 +222,7 @@ final class EraseGateTests: XCTestCase, CloudFixtures {
         await arrive(read) // the copy down
         XCTAssertEqual(app.sync.status, .disconnecting, "closing")
         let outcome = await app.eraser.eraseAll()
-        XCTAssertEqual(outcome, .refused(EraseText.refusal(nil, provider: .dropbox)))
+        XCTAssertEqual(outcome, .refused(EraseText.unreachable(.dropbox)))
         gate.open()
         let ended = await disconnect.value
         XCTAssertEqual(ended, .done(copied: true), "the Disconnect goes on")

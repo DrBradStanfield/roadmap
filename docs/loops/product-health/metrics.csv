@@ -823,3 +823,86 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W49,mutation_score_suggestions,91.3,90.3,1,stryker,"family of 7 files (split 12-04); 1308 of 1433; 121 survived, 4 nocov; lipids 86.2% (74 survivors); 172 'new' across all files; at least 99 with no baseline counterpart matched one-to-one (worker's 62 reused baseline entries)"
 2026-W49,mutation_score_units,96.1,94.0,2,stryker,"family of 4 files; 446 of 464 incl. 32 timeouts; 18 survived; 6 genuinely new (units-locale :44 detectUnitSystem 4, touched 11-30 by 5242cfd)"
 2026-W49,mutation_score_merge,94.5,93.0,2,stryker,"merge.ts + merge-rows.ts + merge-fields.ts (added by PR 2478); 468 of 495; 7 genuinely new: merge-rows :28 slotKeeps 2 nocov (changed 12-04), merge.ts :99/:133 regexes 5 (older); record-time.ts still not mutated"
+2026-W50,product_events_total,2933,3542,-17,supabase,"37,347 rows paged = count=exact; W49 reproduced exactly; 1,061 rows of 149 scripted visitors excluded (12-06: 132 at 19:16-19:56Z, 17 at 22:38-23:11Z; onboarding steps within 1 s, never seen again); raw 3,994"
+2026-W50,results_viewed,224,256,-13,supabase,178 visitors (201); scripted excluded
+2026-W50,tool_opened,1048,1273,-18,supabase,889 visitors (1073): phone 261 / desktop 630; scripted excluded
+2026-W50,tool_to_plan_phone_pct,31.8,24.5,30,supabase,83/261; 42.5% with scripted
+2026-W50,tool_to_plan_desktop_pct,14.3,15.7,-9,supabase,90/630; 22.7% with scripted
+2026-W50,onboarding_step,437,512,-15,supabase,"new visitors answering step 1, scripted excluded, 12-06..12-12: phone 31.1% (70/225), desktop 12.1% (47/388); 12-10..12-12 phone 28% (20/71), desktop 4% (6/144)"
+2026-W50,onboarding_done,140,162,-14,supabase,140 visitors; scripted excluded
+2026-W50,plan_ready_shown,140,162,-14,supabase,
+2026-W50,plan_ready_dismissed,9,18,-50,supabase,
+2026-W50,signin_opened,23,17,35,supabase,top_bar 16 / plan_panel 7
+2026-W50,measurement_added,64,61,5,supabase,50 visitors; raw 65 = waist 37 / blood_pressure 28 (1 burst row)
+2026-W50,waist_widget_viewed,2,1,100,supabase,
+2026-W50,waist_widget_saved,0,0,,supabase,true zero (useWidgetSave.ts:76); 2 views; last save 11-28
+2026-W50,bp_widget_viewed,11,1,1000,supabase,11 visitors
+2026-W50,bp_widget_saved,1,0,,supabase,
+2026-W50,blood_tests_unified,3,3,0,supabase,
+2026-W50,blood_test_moved,0,0,,supabase,true zero (usePageRecord.ts:91); last 11-22
+2026-W50,us_product_shown,50,110,-55,supabase,24 visitors; burst's 26 excluded
+2026-W50,us_product_link_clicked,3,7,-57,supabase,3 visitors
+2026-W50,alcohol_question_answered,8,9,-11,supabase,
+2026-W50,chat_question_archived,7,7,0,supabase,server visitor id
+2026-W50,upload_started,2,1,100,supabase,2 visitors
+2026-W50,upload_saved,2,1,100,supabase,2 visitors; count sum 171
+2026-W50,upload_extract_failed,0,0,,supabase,"true zero (useUploadFlow.ts:149, upload-loader.ts:25); last 10-20"
+2026-W50,upload_outcome_runs,3,1,200,supabase,2 visitors; picked 15 / withValues 12 / noValues 3 / valuesLimit 13 / valuesDropped 29
+2026-W50,upload_labs_opened,7,5,40,supabase,7 visitors; weight 5 / bloodTests 2; scripted excluded (44 rows)
+2026-W50,cloud_connect_started,11,10,10,supabase,11 visitors; drive 7 / github 3 / dropbox 1
+2026-W50,cloud_connect_success,5,3,67,supabase,github 3 / drive 2
+2026-W50,cloud_connect_refused,3,5,-40,supabase,all drive; 3 of 7 drive visitors (43%; W49 56%); still no reason key
+2026-W50,cloud_connect_cancelled,0,1,-100,supabase,true zero (resolve-backend.ts:36)
+2026-W50,chat_opened,25,26,-4,supabase,25 visitors; burst's 10 excluded
+2026-W50,chat_panel_shown,545,641,-15,supabase,505 visitors; scripted excluded; fires on ~65% of desktop new openers (in view at load)
+2026-W50,correction_made,10,13,-23,supabase,
+2026-W50,lab_rows_viewed,12,8,50,supabase,8 visitors
+2026-W50,lab_row_added,3,2,50,supabase,
+2026-W50,lab_unit_refused,18,5,260,supabase,one visitor id; unit mostly /μL (8)
+2026-W50,measurement_refused,0,0,,supabase,true zero (roadmap-data.ts:297); 0 ever
+2026-W50,medication_history_viewed,0,0,,supabase,true zero (HistoryPanel.tsx:307); last 11-02
+2026-W50,reminder_optin_events,18,37,-51,supabase,typed 17 / drive 1
+2026-W50,reminder_optout_events,0,2,-100,supabase,true zero (reminders-v2.unsubscribe.tsx:60)
+2026-W50,reminder_optin_total,702,684,3,supabase,692 live; typed 594 / drive 95 / dropbox 13; 18 created in window
+2026-W50,reminder_sent,1,3,-67,supabase,"count 1 = 1 last_sent stamp (12-07); 0 sendable today; 90-day cooldown frees 6 screening items 12-21..12-31"
+2026-W50,report_email_sent,18,37,-51,supabase,
+2026-W50,report_email_clicked,10,19,-47,supabase,56% event ratio (51%)
+2026-W50,report_email_bounced,0,1,-100,supabase,true zero (api.resend-webhook.ts:89)
+2026-W50,reminder_email_clicked,0,1,-100,supabase,true zero (roadmap.open.tsx:36)
+2026-W50,email_landing_empty,3,14,-79,supabase,3 visitors; recovered 1 of 3
+2026-W50,pdf_window_blocked,0,2,-100,supabase,true zero (PlanPdf.tsx:91)
+2026-W50,chat_thinking_opened,0,0,,supabase,true zero (ChatMessageBubble.tsx:26); last 11-23
+2026-W50,lpa_unit_selected,1,0,,supabase,nmol/L -> mg/dL
+2026-W50,lpa_check_answered,0,0,,supabase,true zero (LpaChecks.tsx:99); never fired
+2026-W50,chat_run_roadmap,0,0,,supabase,true zero (api.chat.ts:302); 1 ever (11-07)
+2026-W50,chat_profile_edit,0,0,,supabase,"true zero (ChatEdits.tsx:170, :222); 0 ever"
+2026-W50,subscription_action_confirmed,0,0,,supabase,true zero (api.subscription-action.ts:62)
+2026-W50,mcp_authorize_shown,0,1,-100,supabase,true zero (mcp.$.tsx:199)
+2026-W50,mcp_authorize_refused,26,24,8,supabase,"unknown-client 15 / register-redirect 11; max 2 rows/s, no consent following: probe-shaped, traffic"
+2026-W50,mcp_consent_posted,0,1,-100,supabase,true zero (mcp.$.tsx:336)
+2026-W50,mcp_connect,0,1,-100,supabase,true zero (mcp.$.tsx:289); via=reviewer 0
+2026-W50,mcp_connect_failed,1,1,0,supabase,"token-grant-type 1 (client other, 12-10)"
+2026-W50,mcp_tool_call,3,22,-86,supabase,"claude 3 (read_record 2 / get_plan 1), all ok; chatgpt 0 (18)"
+2026-W50,mcp_import,0,4,-100,supabase,true zero (mcp-import.server.ts:202)
+2026-W50,remote_change_applied,2,1,100,supabase,local 2
+2026-W50,guide_opened,6,3,100,supabase,plan_footer only
+2026-W50,chat_messages,253,258,-2,supabase,141 user / 112 assistant; haiku-5-5 84 / sonnet-5-5 28; 0 fallbacks
+2026-W50,chat_match_events,145,147,-1,supabase,"youtube 113 / shopify 15 / discord 13 / widget 4; router_error 1 (12-06T22:40Z youtube, prose not JSON); ROUTE 103; misses (empty handles) 24 (23%): youtube 19/83, widget 3/4, shopify 1/5, discord 1/11; ROUTE median 1057 ms p90 1614; W49 recomputed this way 35/108"
+2026-W50,sentry_new_issues,2,4,-50,sentry,"7Y (designed 90-word alert, wontfix), 7Z (Discord chunk send, triaged-ours); 0 regressed; 22 unresolved"
+2026-W50,clarity_roadmap_visits_3d,99,95,4,clarity,"drstanfield 1,102 sessions/3d (1,171), bot 36.1%, script errors 0.91%, dead clicks 5.54%; no flood fingerprint"
+2026-W50,feedback_organic,0,0,,supabase,0 feedback_submissions; 0 from-connector issues
+2026-W50,upload_review,3,1,200,supabase,2 visitors
+2026-W50,save_retry,1,0,,supabase,first ever 12-11T07:29Z (focus; landed)
+2026-W50,record_unreadable_kept,0,0,,supabase,true zero (usePageEvents.ts:18); 0 ever
+2026-W50,report_email_complained,0,0,,supabase,true zero (api.resend-webhook.ts:89); 0 ever
+2026-W50,email_landing_link_copied,0,1,-100,supabase,true zero (email-landing.tsx:83)
+2026-W50,cloud_identity_read,14,24,-42,supabase,8 visitors
+2026-W50,drive_record_copies,10,21,-52,supabase,4 visitors
+2026-W50,ci_main_red,0,5,-100,github,101 main push runs all green; 24 PR-branch failures not counted
+2026-W50,prs_merged,208,215,-3,github,"opened->merged, PRs merged in the 7d window; 177 Brad / 31 contributor; 3 bot PRs left out"
+2026-W50,pr_cycle_time_median_h,0.8,0.4,100,github,"2 merged PRs open >7d before merging, longest 571.6h; 0 open PRs >7d now"
+2026-W50,pr_cycle_time_p90_h,13.2,61.8,-79,github,nearest-rank p90
+2026-W50,mutation_score_calculations,93.5,92.8,1,stryker,"374 killed, 24 survived, 2 nocov; calculations.ts 82.1% weakest file; new-line survivors in kidney.ts, calc-grades.ts, calc-basic.ts (mostly moved code, 4bc4be6f9), record-plan.ts:106 nocov (25bdaa7a3). Run needed suggestions-order.test.ts excluded and the demo-video ignore pattern narrowed (copy only)"
+2026-W50,mutation_score_suggestions,92.5,91.3,1,stryker,"1390 killed, 112 survived; suggestions-lipids 86.2% (75 survived); 175 'new' across all files one-to-one, ~134 discounting file moves"
+2026-W50,mutation_score_units,96.1,96.1,0,stryker,"414 killed + 32 timeouts, 18 survived; no commits since 12-04"
+2026-W50,mutation_score_merge,93.7,94.5,-1,stryker,"478 killed + 15 timeouts, 30 survived, 3 nocov; merge-rows.ts:201-202 mergeScreeningHistory status checks survive (f3bbb5157, 12-09, US-77); record-time.ts still not mutated"

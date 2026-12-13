@@ -16,3 +16,13 @@ extension HealthEngine {
         return try doorRemindersJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, firstSeenJson: firstSeenJSON)
     }
 }
+
+extension ReminderHeader: Error {}
+
+/// A newer record's checked header, thrown in place of its `record-too-new` refusal (US-25 AC76).
+extension ReminderRefusal: DeclaredRefusal {
+    func thrown(for error: HealthEngine.EngineError) -> (any Error)? {
+        guard case .refused(_, .recordTooNew, _) = error else { return nil }
+        return reminderHeader
+    }
+}

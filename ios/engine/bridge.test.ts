@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { contractSchema } from './contract-swift';
 import { DOORS, EDIT_OUTCOME, type Door } from './contract';
 import * as entry from './entry';
 import { engine } from './bundle';
@@ -44,12 +45,13 @@ const UPLOAD_SAVING = JSON.stringify({ phase: 'saving', platform: 'phone', run: 
 /** An open phone upload holding one file being hashed (shared upload PR 12). */
 const UPLOAD_OPEN = JSON.stringify({ phase: 'open', platform: 'phone', run: 1, started: NOW, firstRead: null,
   files: [{ id: 'f1', name: 'a.pdf', bytes: 1, hash: null, pages: null, status: { s: 'hashing' } }] });
+const SAMPLE = readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8');
 const SAMPLE_ARGS: Record<string, unknown[]> = {
-  screenJson: [readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8'), NOW, 'phone', '{}'],
-  chatEditsJson: [readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8'),
+  screenJson: [SAMPLE, NOW, 'phone', '{}'],
+  chatEditsJson: [SAMPLE,
     JSON.stringify([{ kind: 'field', field: 'ldlC', displayValue: 3.4, unitSystem: 'si', date: '2026-10-01' }]), NOW, 'phone', '2026-10-21', '{}'],
-  historyJson: [readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8'), 'ldl', NOW, 'phone', '{}'],
-  remindersJson: [readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8'), NOW, 'phone'],
+  historyJson: [SAMPLE, 'ldl', NOW, 'phone', '{}'],
+  remindersJson: [SAMPLE, NOW, 'phone'],
 };
 /** A door's answer with its timing fields (`ms`) left out, which differ call to call. */
 const untimed = (text: string) => JSON.stringify(JSON.parse(text, (key, value) => (key === 'ms' ? undefined : value)));
@@ -93,9 +95,14 @@ describe('bridge contract (US-25 AC18)', () => {
   // envelope step (ios/architecture.md D3's hard condition), so no build reads the old shape.
   // The Save, a Promise door, with AC51's bridge move; documentOriginal and cloudEraseHeld with AC52's.
   const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; words?: string[]; envelope?: true }> = {
+    phoneEdit: {
+      args: ['recordJson', 'editJson', 'shownEpoch', 'shownUnits', 'shownLpaUnit', 'nowIso', 'deviceId', 'unitsJson'],
+      call: [SAMPLE, '{"kind":"units","unitSystem":"si"}', 0, 'si', 'nmol/L', NOW, 'phone', '{}'], shape: { ok: 'boolean', record: 'string' }, envelope: true,
+    },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
+    labResultsRulesJson: { args: [], call: [], shape: { version: 'number' }, envelope: true }, // lead M1, US-72
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read
     cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'], envelope: true }, // S50b: 'none' with no cloud open
@@ -238,6 +245,12 @@ describe('bridge contract (US-25 AC18)', () => {
       abort: { type: 'string', run: 'number', ids: ['string'] }, forget: { type: 'string', run: 'number', ids: ['string'] }, save: { type: 'string', run: 'number', attempt: 'number' },
     };
     expect([...new Set(effects.map((x: { type: string }) => x.type))].sort()).toEqual(Object.keys(EFFECTS).sort());
+    // US-25 AC76. The generated reader keeps each field the runner uses.
+    // It ignores run on abort and forget, even if absent.
+    const stepAnswer = DOORS.uploadStepJson.result.parse({ effects });
+    expect(stepAnswer.effects).toEqual(effects.map((effect: { type: string; ids?: string[] }) =>
+      ['abort', 'forget'].includes(effect.type) ? { type: effect.type, ids: effect.ids } : effect));
+    expect(contractSchema().types.UploadEffect).toMatchObject({ type: 'union', discriminator: 'type', open: true });
     for (const effect of effects) expect(shapeFaults(EFFECTS[effect.type], effect), effect.type).toEqual([]);
 
     expect(shapeFaults({ known: 'number', failedFinal: 'number', firstReadSeconds: 'number' }, call('uploadUsageJson', JSON.stringify(open)))).toEqual([]);

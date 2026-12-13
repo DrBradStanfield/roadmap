@@ -12,7 +12,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// SHA-256 of the table file's bytes these copies were checked against. After a regenerated
     /// table, check the copies against each changed value, then update this pin.
-    static let tableSHA256 = "d720b802917ef123472cd209711010a1fe46f50c749512e7ef134146ea9d9b30"
+    static let tableSHA256 = "c9b6a5aa0b938772c92fe22ead695e3b2f6e134b46e4b55ba123e16ce1b3369d"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -59,8 +59,8 @@ final class SharedConstantsTableTests: XCTestCase {
     }
 
     /// US-25 AC55: My health's topics are health-core's TOPICS, in order, and the headings that
-    /// carry "Upload labs" are UPLOAD_LABS_PLACEMENTS. (The lipid rows are an inline list in
-    /// TopicPlan; shared-constants.test.ts reads that source against the table.)
+    /// carry "Upload labs" are UPLOAD_LABS_PLACEMENTS. (The lipid rows come from the engine's
+    /// `myData.planRows`, US-62 AC60.)
     func testTheTopicsAndUploadPlacementsAreHealthCores_US25_AC55() throws {
         let table = try table()
         XCTAssertEqual(HealthTopic.allCases.map(\.rawValue), try XCTUnwrap(table["topicIds"] as? [String]), "TOPICS")
@@ -76,6 +76,18 @@ final class SharedConstantsTableTests: XCTestCase {
             XCTAssertEqual(SyncStatusText.headline(.saving, provider: provider), try named("saving"), provider.label)
             XCTAssertEqual(SyncStatusText.headline(.synced(.now), provider: provider), try named("synced"), provider.label)
             XCTAssertEqual(SyncStatusText.headline(.problem(SyncProblem(kind: .unreachable)), provider: provider), try named("notSynced"), provider.label)
+        }
+    }
+
+    /// US-09 AC76: the sign-in and not-reached words are the web's, with "this iPhone" for the place.
+    /// (The "Sign in again" rows are inline in SyncView and WelcomeView; shared-constants.test.ts
+    /// reads that source against the table.)
+    @MainActor func testTheSignInAndNotReachedWordsAreTheWebs_US09_AC76() throws {
+        let words = try XCTUnwrap(try table()["syncProblemWords"] as? [String: String])
+        XCTAssertEqual(OAuthClient.Failure.signInAgain.errorDescription, try XCTUnwrap(words["signInDetail"]))
+        for provider in CloudProvider.allCases {
+            let named = try XCTUnwrap(words["notReached"]).replacingOccurrences(of: "{provider}", with: provider.label)
+            XCTAssertEqual(SyncProblem(kind: .unreachable).words(provider), named, provider.label)
         }
     }
 

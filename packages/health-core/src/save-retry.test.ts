@@ -3,7 +3,7 @@
 // never while erasing. `failed` carries why it failed as data (`cause`), set
 // by `passFailed { cause }`; `retryOwed` is the one predicate a retry asks.
 import { describe, expect, it } from 'vitest';
-import { retryOwed, saveFailureCause, transition, type SaveBase, type SaveState } from './save-state';
+import { retryOwed, classifySaveFailure, transition, type SaveBase, type SaveState } from './save-state';
 import { StorageError } from './adapter';
 
 type Cause = 'auth' | 'other';
@@ -81,7 +81,7 @@ describe('passFailed carries its cause into failed (US-09 AC30)', () => {
   });
 });
 
-describe('saveFailureCause (US-09 AC30): auth only for a 401 or a revoked grant', () => {
+describe('classifySaveFailure (US-09 AC30): auth only for a 401 or a revoked grant', () => {
   it.each([
     ['a StorageError with status 401', new StorageError('refused', undefined, undefined, 401, undefined, 'refused'), 'auth'],
     // Owner F1 (a): a 403 is retried, whatever its body: a limit passes, and a true refusal costs one failed call a retry.
@@ -95,24 +95,24 @@ describe('saveFailureCause (US-09 AC30): auth only for a 401 or a revoked grant'
     ['a TypeError (a dead network)', new TypeError('Failed to fetch'), 'other'],
     ['a thrown string', 'nope', 'other'],
   ])('%s -> %s', (_name, error, cause) => {
-    expect(saveFailureCause(error)).toBe(cause);
+    expect(classifySaveFailure(error).cause).toBe(cause);
   });
 
   it('a StorageError with reason reconnect and no status (a revoked refresh grant) -> auth', () => {
-    expect(saveFailureCause(new StorageError('needs to be reconnected', undefined, undefined, undefined, 'reconnect', 'refused'))).toBe('auth');
-    expect(saveFailureCause(new StorageError('refresh failed (400)', undefined, undefined, 400, 'reconnect', 'refused'))).toBe('auth');
+    expect(classifySaveFailure(new StorageError('needs to be reconnected', undefined, undefined, undefined, 'reconnect', 'refused')).cause).toBe('auth');
+    expect(classifySaveFailure(new StorageError('refresh failed (400)', undefined, undefined, 400, 'reconnect', 'refused')).cause).toBe('auth');
   });
 
   it('the other reasons stay other, and the message is never read', () => {
-    expect(saveFailureCause(new StorageError('Dropbox is full', undefined, undefined, 409, 'storage-full', 'refused'))).toBe('other');
-    expect(saveFailureCause(new StorageError('document not found.', undefined, undefined, undefined, 'not-found', 'refused'))).toBe('other');
-    expect(saveFailureCause(new StorageError('Google Drive needs to be reconnected.', undefined, undefined, undefined, undefined, 'no-answer'))).toBe('other');
+    expect(classifySaveFailure(new StorageError('Dropbox is full', undefined, undefined, 409, 'storage-full', 'refused')).cause).toBe('other');
+    expect(classifySaveFailure(new StorageError('document not found.', undefined, undefined, undefined, 'not-found', 'refused')).cause).toBe('other');
+    expect(classifySaveFailure(new StorageError('Google Drive needs to be reconnected.', undefined, undefined, undefined, undefined, 'no-answer')).cause).toBe('other');
   });
 
   // US-10 AC19 (S57c): changed on purpose. The rewrap's outcome is may-have-landed, so a retry is owed.
   it('a 401 the save rewrapped after a write may have landed owes a retry (US-10 AC19)', () => {
     const inner = new StorageError('refused', undefined, undefined, 401, undefined, 'refused');
-    expect(saveFailureCause(new StorageError(inner.message, 'landed hint', inner, inner.status, undefined, 'may-have-landed'))).toBe('other');
+    expect(classifySaveFailure(new StorageError(inner.message, 'landed hint', inner, inner.status, undefined, 'may-have-landed')).cause).toBe('other');
   });
 });
 
@@ -127,14 +127,14 @@ describe('US-10 AC19 (S57c): the retry reads the typed reason with the typed out
   it.each(rows)('reason %s, outcome %s -> %s', (_name, outcome, cause, reason) => {
     // No status and words that name a sign-in: only the typed fields decide.
     const error = new StorageError('Google Drive needs to be reconnected.', undefined, undefined, undefined, reason, outcome);
-    expect(saveFailureCause(error)).toBe(cause);
-    const after = transition(saving(6, 4, 6), { type: 'passFailed', cause: saveFailureCause(error) }).state;
+    expect(classifySaveFailure(error).cause).toBe(cause);
+    const after = transition(saving(6, 4, 6), { type: 'passFailed', ...classifySaveFailure(error) }).state;
     expect(retryOwed(after)).toBe(cause === 'other');
   });
 
   it('the three rulings hold with a 401 status on the error too', () => {
     const cause = (reason: 'auth' | 'reconnect', outcome: (typeof OUTCOMES)[number]) =>
-      saveFailureCause(new StorageError('x', undefined, undefined, 401, reason, outcome));
+      classifySaveFailure(new StorageError('x', undefined, undefined, 401, reason, outcome)).cause;
     expect(cause('auth', 'may-have-landed')).toBe('other');
     expect(cause('auth', 'refused')).toBe('auth');
     expect(cause('auth', 'no-answer')).toBe('auth');

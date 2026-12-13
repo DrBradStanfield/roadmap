@@ -4,6 +4,7 @@
 // rules; after each step the view, save plan and usage doors answer exactly as health-core does.
 // Malformed input answers the refusal and never throws. Synthetic rows, names and hashes only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UPLOAD_STEP } from './contract-upload-step';
 import { uploadSavePlanJson, uploadStartJson, uploadStepJson, uploadUsageJson, uploadViewJson } from './upload-doors.test-helpers';
 import { createEmptyFile, type FileDocument, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { bulkAppendValues, type BulkRow } from '../../packages/health-core/src/record-edits';
@@ -190,6 +191,7 @@ describe('upload doors agree with health-core (shared upload PR 12, US-52 AC8c)'
         const direct = transition(s, whole);
         const step = JSON.parse(uploadStepJson(JSON.stringify(s), JSON.stringify(wire), RECORD_TEXT, DEV));
         expect(step, where).toEqual(direct);
+        expect(UPLOAD_STEP.safeParse(step).success, where).toBe(true);
         expect(UPLOAD_STATE.safeParse(step.state).success, where).toBe(true);
         s = direct.state;
         const shown = withoutLost(s);

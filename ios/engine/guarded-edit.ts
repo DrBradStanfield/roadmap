@@ -1,8 +1,8 @@
 // One edit, guarded, on any target (I-1; I-2 step 4): the checks every write the app asks for
-// passes, in one place, whichever record it lands on. The cloud session is the one target today
-// (cloud.ts); the phone's file joins it as a door later (phoneEdit, I-1), held to the same
-// refusal table (cloud.test.ts). The write rule itself stays applyEdit (my-data.ts): a target adds
-// guards, never row logic.
+// passes, in one place, whichever record it lands on: the cloud session (cloud.ts) or the phone's
+// file (phone-edit.ts), held to one refusal table (phone-edit.test.ts). Only the target knows how
+// to recognise an erase and accept a write. The write rule itself stays applyEdit (my-data.ts):
+// a target adds guards, never row logic.
 import { isCoreRow } from '../../packages/health-core/src/blood-tests';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEdit, type Edit, type EditOutcome } from './my-data';
@@ -26,6 +26,8 @@ export interface Shown {
 export interface EditTarget {
   /** The record as the target holds it now. */
   readonly file: RoadmapFile;
+  /** The phone and cloud sheets describe a unit change differently. */
+  unitsChanged?: 'while this was open';
   /** The refusal when this is no longer the record the screen showed (an erase since), else null. */
   stale(): Refusal | null;
   /** Takes `next`; the refusal when it cannot, and then nothing changed. */
@@ -55,15 +57,16 @@ function dependsOnLpaUnit(edit: Edit, file: RoadmapFile): boolean {
 /** `edit` on `target`, read in the units the screen showed, or the first guard that refuses it. */
 export function guardedEdit(target: EditTarget, edit: Edit, shown: Shown, nowIso: string) {
   const file = target.file;
+  const where = target.unitsChanged ?? 'on another device';
   // A number is read in the units the screen showed. If another device has
   // changed the units since, the same number would be stored in the wrong ones.
   if (dependsOnUnits(edit, file) && shown.units !== unitsOf(file)) {
-    return refuse('units-changed', 'Your units changed on another device, so this was not saved. Close this and enter the value again.');
+    return refuse('units-changed', `Your units changed ${where}, so this was not saved. Close this and enter the value again.`);
   }
   // Lp(a)'s unit is the record's too (US-05 AC2): a number typed in the old one is never
   // saved in the new one.
   if (shown.lpaUnit !== undefined && dependsOnLpaUnit(edit, file) && shown.lpaUnit !== lpaUnitOf(file)) {
-    return refuse('units-changed', 'Your Lp(a) unit changed on another device, so this was not saved. Close this and enter the value again.');
+    return refuse('units-changed', `Your Lp(a) unit changed ${where}, so this was not saved. Close this and enter the value again.`);
   }
   const stale = target.stale();
   if (stale) return stale;

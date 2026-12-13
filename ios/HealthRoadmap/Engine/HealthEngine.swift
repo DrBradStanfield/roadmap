@@ -159,37 +159,34 @@ actor HealthEngine {
     /// The units a new record starts in, "si" or "conventional" (US-54 AC6, US-05 AC8): health-core's
     /// `phoneUnitSystem` for the phone's tag, time zone, measurement system and its region's own one.
     /// The app always runs an engine at least as new as its bundled one (EngineBoot refuses an
-    /// over-the-air version not above it), so the door is there. Only a broken engine lacks it or
-    /// throws: then `newRecordJson`'s region answer, never a Swift copy of the rule.
+    /// over-the-air version not above it), so the door is there. nil only from a broken engine
+    /// without it: no starting units are written, and the record keeps the units it was made in.
     func regionUnits(locale: Locale = .current, timeZone: TimeZone = .current) throws -> String? {
         var components = Locale.Components(locale: locale)
         components.measurementSystem = nil
         let region = Locale(components: components).measurementSystem.identifier
-        if let units = try? doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: timeZone.identifier,
-                                                measurement: locale.measurementSystem.identifier, regionMeasurement: region) {
-            return units
-        }
-        return try newRecordUnits(locale: locale, timeZone: timeZone)
+        return try doorPhoneUnitSystem(locale: locale.identifier(.bcp47), timeZone: timeZone.identifier,
+                                       measurement: locale.measurementSystem.identifier, regionMeasurement: region)
     }
 
-    /// The units health-core's `detectUnitSystem` gives a region and time zone ("si" or
-    /// "conventional"), the web's first-visit rule (US-05 AC5): the units of a first-launch record.
-    func newRecordUnits(locale: Locale, timeZone: TimeZone) throws -> String? {
-        let record = try newRecord(now: .now, deviceId: "region", locale: locale, timeZone: timeZone)
-        let file = try JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any]
-        return (file?["profile"] as? [String: Any])?["unitSystem"] as? String
+    /// The lab results rules version (US-72, lead M1): health-core's `HEALTH_RECORDS_RULES_VERSION`
+    /// through `labResultsRulesJson`, 4 when the door was added. nil from an engine without the door,
+    /// which the app never runs (EngineBoot takes only an over-the-air engine above the bundled one).
+    func labResultsRulesVersion() throws -> Int? {
+        struct Rules: Decodable { let version: Int }
+        guard let json = try doorLabResultsRulesJson() else { return nil }
+        return try JSONDecoder().decode(Rules.self, from: Data(json.utf8)).version
     }
 
     /// Applies one edit with health-core's own write rules. The record passed in is not changed.
-    func apply(_ edit: RecordEdit, to recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> EditOutcome {
+    func apply(_ edit: RecordEdit, to recordJSON: String, now: Date, deviceId: String) throws -> EditOutcome {
         let editJSON = String(decoding: try JSONEncoder().encode(edit), as: UTF8.self)
-        return try doorApplyEditJson(recordJson: recordJSON, editJson: editJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units)
+        return try doorApplyEditJson(recordJson: recordJSON, editJson: editJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: "{}")
     }
 
     /// The values a person entered that belong in Apple Health (US-25 AC14, device-export.ts).
     func healthWrites(recordJSON: String, now: Date, deviceId: String) throws -> [HealthWrite] {
-        let json = try doorHealthWritesJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
-        return try JSONDecoder().decode([HealthWrite].self, from: Data(json.utf8))
+        try doorHealthWritesJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
     /// Every value recorded for one metric, newest first, corrections included (US-25 AC9).
@@ -206,9 +203,10 @@ actor HealthEngine {
     }
 
     /// Whether a typed systolic moves the focus on (US-02 AC12, the optional door
-    /// `bpSysAdvance`); nil from an engine without the door, or a word it does not know: no move.
-    func bpSysAdvance(systolic: String, diastolic: String) throws -> SystolicAdvance.Word? {
-        try doorBpSysAdvance(systolic: systolic, diastolic: diastolic).flatMap(SystolicAdvance.Word.init(rawValue:))
+    /// `bpSysAdvance`); nil from an engine without the door. A word this build does not know
+    /// comes through as `unknown`, which `SystolicAdvance` reads as no move.
+    func bpSysAdvance(systolic: String, diastolic: String) throws -> BpAdvance? {
+        try doorBpSysAdvance(systolic: systolic, diastolic: diastolic).map(Self.readBpSysAdvance)
     }
 
     /// A listed document's original from the open cloud, by the document's id (US-73 AC12,
@@ -244,18 +242,25 @@ actor HealthEngine {
     }
 
     /// Calls an engine function that returns text, turning a JavaScript exception into a Swift error.
-    func call(_ name: String, _ arguments: [Any]) throws -> String {
-        try Self.text(answered(callValue(name, arguments)))
+    /// `refusal`: the fields a door declares beside its refusal (contract.ts `refusal`), read only on that door.
+    func call(_ name: String, _ arguments: [Any], refusal: (any DeclaredRefusal.Type)? = nil) throws -> String {
+        try Self.text(answered(callValue(name, arguments), refusal: refusal))
     }
 
     /// A door's answer read through the envelope: a door marked `envelope` (contract.ts, US-25 AC49,
     /// AC51) answers `{ok: true, value}`, here its value, or its failure, thrown as `EngineError(failure)`;
     /// a Promise door resolves it. Any other answer is itself.
-    private func answered(_ result: JSValue) throws -> JSValue {
+    private func answered(_ result: JSValue, refusal: (any DeclaredRefusal.Type)? = nil) throws -> JSValue {
         guard result.isObject, let ok = try reading({ result.objectForKeyedSubscript("ok") }), ok.isBoolean else { return result }
         guard !ok.toBool() else { return try reading { result.objectForKeyedSubscript("value") } ?? JSValue(undefinedIn: context) }
         let json = try reading { context.objectForKeyedSubscript("JSON").invokeMethod("stringify", withArguments: [result]) }
-        throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: Data(try Self.text(json).utf8)))
+        let data = Data(try Self.text(json).utf8)
+        let error = EngineError(try JSONDecoder().decode(EngineFailure.self, from: data))
+        // Only `remindersJson` declares a refusal field (US-25 AC76); every other door passes none.
+        if let refusal, let declared = try? JSONDecoder().decode(refusal, from: data), let thrown = declared.thrown(for: error) {
+            throw thrown
+        }
+        throw error
     }
 
     /// `body`'s answer, or `callFailed` when reading the answer raised a JavaScript exception (a toJSON
@@ -281,17 +286,21 @@ actor HealthEngine {
     /// (`settledJson`) without awaiting. JavaScriptCore runs pending promise work before a
     /// call returns, so the answer is there; "pending" would mean it was not. The answer is the
     /// envelope (US-25 AC51): its value, or its failure, thrown as `EngineError(failure)`.
+    /// A `SettledWhole` answer is read from the whole envelope: its value and the optional fields beside it.
     func settled<T: Decodable>(_ type: T.Type, _ name: String, _ arguments: [Any]) throws -> T {
         _ = try call(name, arguments)
         let json = Data(try doorSettledJson().utf8)
-        let answer = try JSONDecoder().decode(Settled<T>.self, from: json)
-        guard answer.ok else { throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: json)) }
-        guard let value = answer.value else { throw EngineError.callFailed("no answer") }
+        guard try JSONDecoder().decode(Ok.self, from: json).ok else { throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: json)) }
+        if T.self is SettledWhole.Type { return try JSONDecoder().decode(T.self, from: json) }
+        guard let value = try JSONDecoder().decode(Settled<T>.self, from: json).value else { throw EngineError.callFailed("no answer") }
         return value
     }
 
-    private struct Settled<T: Decodable>: Decodable {
+    private struct Ok: Decodable {
         let ok: Bool
+    }
+
+    private struct Settled<T: Decodable>: Decodable {
         let value: T?
     }
 

@@ -58,19 +58,6 @@ export const shownErase = (): string => readShown();
 /** roadmap-data names the erase its page shows. */
 export function readShownEraseFrom(read: () => string): void { readShown = read; }
 
-/** The key a browser kept, before entries carried their erase, for the erase they were last cleared for. Log-off removes it. */
-export const CLEARED_ERASE_KEY = 'health_roadmap_cleared_erase';
-
-/** The erase that key holds for `storeId`; null for none, another store's, or one that cannot be read. */
-export function legacyErase(storeId: string): string | null {
-  try {
-    const kept = parse(localStorage.getItem(CLEARED_ERASE_KEY) ?? 'null');
-    return kept && typeof kept === 'object' && 'lineage' in kept && kept.lineage === storeId ? entryErase(kept) : null;
-  } catch {
-    return null;
-  }
-}
-
 export type EntryKind = 'draft' | 'document' | 'answers';
 
 function answers(raw: string): Array<{ entry: unknown; id: string }> {

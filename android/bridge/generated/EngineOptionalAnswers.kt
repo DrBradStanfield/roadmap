@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 577c102713e40b64
+// contractHash: c612cf7a0399dbd7
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -23,11 +23,119 @@ import kotlinx.serialization.json.jsonPrimitive
 
 
 @Serializable
+@JvmInline
+value class BpAdvance(val value: String) {
+    companion object {
+        val ADVANCE = BpAdvance("advance")
+        val DEFER = BpAdvance("defer")
+        val STAY = BpAdvance("stay")
+        val KNOWN: List<BpAdvance> = listOf(ADVANCE, DEFER, STAY)
+    }
+}
+
+@Serializable
+@JvmInline
+value class EraseHeldAnswer(val value: String) {
+    companion object {
+        val NOT_HELD = EraseHeldAnswer("none")
+        val TRANSIENT = EraseHeldAnswer("transient")
+        val DEFINITE = EraseHeldAnswer("definite")
+        val DELIVERY_UNKNOWN = EraseHeldAnswer("unknown")
+        val EXPIRED = EraseHeldAnswer("expired")
+        val KNOWN: List<EraseHeldAnswer> = listOf(NOT_HELD, TRANSIENT, DEFINITE, DELIVERY_UNKNOWN, EXPIRED)
+    }
+}
+
+@Serializable
 data class LabSearchMatch(
     val name: String,
     val key: String,
     val kind: String,
     val units: List<String>
+)
+
+@Serializable(with = UploadEffectSerializer::class)
+sealed interface UploadEffect {
+
+    @Serializable
+    @SerialName("list")
+    data class List(
+        val run: Long,
+        val id: String
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("hash")
+    data class Hash(
+        val run: Long,
+        val id: String
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("convert")
+    data class Convert(
+        val run: Long,
+        val id: String
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("send")
+    data class Send(
+        val run: Long,
+        val id: String,
+        val attempt: Long,
+        val flags: UploadFlags
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("abort")
+    data class Abort(
+        val ids: List<String>
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("forget")
+    data class Forget(
+        val ids: List<String>
+    ) : UploadEffect
+
+    @Serializable
+    @SerialName("save")
+    data class Save(
+        val run: Long,
+        val attempt: Long
+    ) : UploadEffect
+
+    /** A case this build does not list (a later engine added it), by its tag. */
+    @Serializable
+    data class Unknown(val type: String) : UploadEffect
+}
+
+/** UploadEffect read by its "type": a tag this build does not list reads as Unknown. */
+object UploadEffectSerializer : JsonContentPolymorphicSerializer<UploadEffect>(UploadEffect::class) {
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<UploadEffect> =
+        when (element.jsonObject["type"]?.jsonPrimitive?.contentOrNull) {
+            "list" -> UploadEffect.List.serializer()
+            "hash" -> UploadEffect.Hash.serializer()
+            "convert" -> UploadEffect.Convert.serializer()
+            "send" -> UploadEffect.Send.serializer()
+            "abort" -> UploadEffect.Abort.serializer()
+            "forget" -> UploadEffect.Forget.serializer()
+            "save" -> UploadEffect.Save.serializer()
+            else -> UploadEffect.Unknown.serializer()
+        }
+}
+
+@Serializable
+data class UploadEffects(
+    val effects: List<UploadEffect>
+)
+
+@Serializable
+data class UploadFlags(
+    val ownDates: Boolean,
+    val undatedPrev: Boolean,
+    val refusedRows: Boolean
 )
 
 @Serializable
@@ -50,7 +158,10 @@ data class UploadLimits(
     val textPageChars: Long? = null,
     val photoPx: Long? = null,
     val filesPerPick: Long? = null,
-    val textPageThreshold: Long? = null
+    val textPageThreshold: Long? = null,
+    val pdfRenderScale: Double? = null,
+    val pdfMaxRenderSide: Long? = null,
+    val pdfJpegQuality: Double? = null
 )
 
 @Serializable

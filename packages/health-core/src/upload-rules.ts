@@ -32,7 +32,15 @@ const SHARED = {
   /** A PDF page with more characters than this is read as text; one with this many or fewer, as a scan (US-52 AC24).
    *  Each client counts by its own rule: the web its runs joined by spaces, the phone the page's text. */
   textPageThreshold: 50,
+  pdfRenderScale: 1.5,
+  pdfMaxRenderSide: 2000,
+  pdfJpegQuality: 0.8,
 } as const;
+
+/** Bound the scan before allocating a canvas or thumbnail (US-12 AC22). */
+export function pdfRenderScaleFor({ width, height }: { width: number; height: number }): number {
+  return Math.min(SHARED.pdfRenderScale, SHARED.pdfMaxRenderSide / Math.max(width, height));
+}
 
 export const UPLOAD_LIMITS = {
   web: {

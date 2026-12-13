@@ -1293,7 +1293,7 @@ describe('RoadmapStore.deleteUserData lists the rows it removes (US-09 AC23)', (
     vi.spyOn(adapter, 'read').mockRejectedValueOnce(new StorageError('Dropbox did not answer', undefined, undefined, undefined, undefined, 'no-answer'));
     const beforeErase = vi.fn(async () => {});
 
-    expect(await store.deleteAllData({ teardown: beforeErase })).toEqual({ success: false, error: ERASE_UNREACHABLE, chatErased: false });
+    expect(await store.deleteAllData({ teardown: beforeErase })).toEqual({ success: false, error: ERASE_UNREACHABLE, reason: 'unreachable', chatErased: false });
 
     expect(beforeErase).not.toHaveBeenCalled();
     expect(cloud.files.get(ROADMAP_FILE_NAME)!.json).toBe(before);
@@ -1309,7 +1309,7 @@ describe('RoadmapStore.deleteUserData lists the rows it removes (US-09 AC23)', (
     const before = localStorage.getItem('health_roadmap_file_v2');
     const beforeErase = vi.fn(async () => {});
 
-    expect(await store.deleteAllData({ teardown: beforeErase })).toEqual({ success: false, error: ERASE_UNREACHABLE, chatErased: false });
+    expect(await store.deleteAllData({ teardown: beforeErase })).toEqual({ success: false, error: ERASE_UNREACHABLE, reason: 'unreachable', chatErased: false });
     expect(beforeErase).not.toHaveBeenCalled();
     expect(localStorage.getItem('health_roadmap_file_v2')).toBe(before);
   });

@@ -68,8 +68,10 @@ token, auth error, non-200) is not a no-op: write a report naming the gap.
    debug-from-data rule) before reading code for hypotheses.
 2. Failing test citing the US-id → confirm it fails → minimal root-cause fix
    → full suite green → /simplify.
-3. ONE PR from a `claude/` branch: evidence = Sentry link, root cause,
-   before/after, escape analysis. Never self-merge or label `ship` — the
+3. ONE PR from a `claude/` branch, opened with the `auto-ship` label
+   (`gh pr create --label auto-ship`; US-46 AC21: without it the PR never
+   ships): evidence = Sentry link, root cause,
+   before/after, escape analysis. Never self-merge or remove `hold` — the
    pipeline does it (reviewer's sha-pinned APPROVE → auto-ship 30-min veto
    window → merge → deploy gate, then an unpaused deploy → live verify;
    zero-click, Brad 2026-08-10). After deploy, verify the fix live and mark

@@ -46,6 +46,9 @@ final class RecordStore {
     /// The record shown is one an erase has since replaced, its draw failed: nothing is charted
     /// or kept from it (US-25 AC21).
     var predatesErase: Bool { screenErasures != erasures }
+    /// The landed record's eraseEpoch, apart from its drawing (leads H113, H130): set only by `land` and
+    /// `redraw`, through `LandedErase.landed`. `mark`, `screen` and `readable` read it, never the drawing's.
+    private(set) var landedEpoch: Int?
     /// Per-test units (US-25 AC17e): this phone's preference, as the web's are its browser's.
     private(set) var unitChoices = UnitChoices.saved() { didSet { if unitChoices != oldValue { revision += 1; forgetCharts() } } }
     /// The person's own saves (US-57 AC9): a sheet's edit or a lab report's values that
@@ -182,9 +185,9 @@ final class RecordStore {
 
     /// The one door to `source`: the event's transition, then what it shows, in one synchronous
     /// step. Assigns only on change, so CloudSync's link after every send moves nothing it need not.
-    /// `erased`: an erase the caller saw move (`draw(_ view:)`), counted once it shows.
+    /// `told`: the eraseEpoch the caller was told the record is at (a cloud view's), for one held undrawn.
     @discardableResult
-    private func land(_ event: Source.Event, record: String? = nil, drawn: HealthEngine.Drawn? = nil, problem: RecordProblem? = nil, erased: Bool = false) -> Source.Effect {
+    private func land(_ event: Source.Event, record: String? = nil, drawn: HealthEngine.Drawn? = nil, problem: RecordProblem? = nil, told: Int? = nil) -> Source.Effect {
         let before = mark
         let (next, effect) = Source.transition(source, event)
         if next != source { source = next }
@@ -194,14 +197,18 @@ final class RecordStore {
             display(drawn)
             (screenErasures, drawnOrder) = (erasures, nil)
             self.problem = problem
+            // A record with a problem lands at no epoch; only a cloud erase identity carries one over.
+            landedEpoch = problem == nil ? LandedErase.landed(landedEpoch, drawn: drawn?.myData.eraseEpoch, told: told,
+                                                                sameErase: before.erase != nil && before.erase == next.erase) : nil
         case .unreadable:
             recordJSON = ""
             display(nil)
             (screenErasures, drawnOrder) = (erasures, nil)
             self.problem = problem
+            landedEpoch = nil
         case .none, .drop: break
         }
-        if before.erased(by: mark) || (erased && effect == .show) {  // landed, on evidence (S70, S63, H200)
+        if before.erased(by: mark) {  // landed, on evidence (S70, S63, H200)
             (erasures, screenErasures) = (erasures + 1, erasures + 1)
             countedErases.insert(cloudErase)
         }
@@ -218,19 +225,19 @@ final class RecordStore {
     /// Not drawn: nothing on screen moved, the units included.
     /// `holdUndrawn`: one the engine cannot draw is held all the same, with no drawing (showErased), as is
     /// the shown session's own record at another erase: never the pre-erase record shown (S63, AC16f). So is
-    /// another session's (handOver's) at another eraseEpoch than the one drawn, both known (H200): counted by `land`.
+    /// another session's (handOver's) at another eraseEpoch than the one landed, both known (H200): counted by `land`.
     @discardableResult
     func draw(_ view: HealthEngine.CloudView, in choices: UnitChoices? = nil, holdUndrawn: Bool = false) async -> DrawResult {
-        let drawnEpoch = mark.epoch
-        let moved = view.session != source.session && view.eraseEpoch != nil && drawnEpoch != nil && view.eraseEpoch != drawnEpoch
+        let landedEpoch = mark.epoch
+        let moved = view.session != source.session && view.eraseEpoch != nil && landedEpoch != nil && view.eraseEpoch != landedEpoch
         return await draw(view.record, order: view.order, as: .cloudShown(erase: view.erase, session: view.session), in: choices,
-                          holdUndrawn: holdUndrawn || moved || (view.session == source.session && view.erase != source.erase), erased: moved)
+                          holdUndrawn: holdUndrawn || moved || (view.session == source.session && view.erase != source.erase), told: view.eraseEpoch)
     }
 
     /// A cloud record onto the screen: `event` says whether the session sent it or an edit made it.
-    /// `erased`: the caller saw the erase move, which a record held undrawn cannot show `land` (H200).
+    /// `told`: the eraseEpoch a cloud view says it is at, landed with a record held undrawn (H113).
     @discardableResult
-    func draw(_ record: String, order: Int?, as event: Source.Event, in choices: UnitChoices? = nil, holdUndrawn: Bool = false, erased: Bool = false) async -> DrawResult {
+    func draw(_ record: String, order: Int?, as event: Source.Event, in choices: UnitChoices? = nil, holdUndrawn: Bool = false, told: Int? = nil) async -> DrawResult {
         // One the engine handed over before the record now shown is stale: the screen
         // keeps the newer one (a re-read that crossed an edit). Stale against the record
         // drawn, not one only handed over, whose own draw may have failed. The stamp moves
@@ -238,7 +245,7 @@ final class RecordStore {
         if let order, order <= shownOrder { return drawnOrder.map { order <= $0 } == true ? .stale : .failed }
         let choices = choices ?? unitChoices
         let shown = try? await engine.screen(recordJSON: record, now: .now, deviceId: deviceId, units: choices.json)
-        guard shown != nil || holdUndrawn, land(event, record: record, drawn: shown, erased: erased) == .show else { return .failed }
+        guard shown != nil || holdUndrawn, land(event, record: record, drawn: shown, told: told) == .show else { return .failed }
         if let order { (shownOrder, drawnOrder) = (order, order) }
         publish(choices)
         return shown == nil ? .held : .drawn
@@ -272,15 +279,19 @@ final class RecordStore {
                   let shown = try? await self.engine.screen(recordJSON: self.recordJSON, now: now, deviceId: self.deviceId, units: self.unitChoices.json)
             else { return }
             self.display(shown)
+            self.landedEpoch = LandedErase.landed(self.landedEpoch, drawn: shown.myData.eraseEpoch, told: nil, sameErase: true)
         }
     }
 
     // MARK: Erase (US-25 AC16)
 
     /// What erasing the phone's own file did.
-    enum PhoneErase: Equatable, Sendable {
+    enum PhoneErase: Error, Equatable, Sendable {
         /// The record could not be read: nothing was erased.
         case unreadable
+        /// A phone-only file the app cannot interpret: nothing was erased, and it goes only once
+        /// the person confirms removing it (`removing`, US-25 AC68).
+        case uninterpretable(LocalRemoval)
         /// Erased, but the phone refused the write. `chatErased`: the chat history was.
         case notWritten(String, chatErased: Bool)
         case erased(chatErased: Bool)
@@ -292,17 +303,18 @@ final class RecordStore {
     /// edit asked for meanwhile lands after it, never under it (Codex R1). `keepChat` runs
     /// on the engine's queue, where the chat history's own read-modify-writes run, so
     /// neither lands between the other's read and write (ChatHistoryStore).
-    func erasePhone(historyJSON: String?, keepChat: @escaping @Sendable (_ chatHistory: String?, _ engineErased: Bool) -> Bool) async -> PhoneErase {
+    /// `removing`: the confirmed removal of a file the app cannot interpret (HealthEngine.readForErase).
+    func erasePhone(historyJSON: String?, removing confirmed: LocalRemoval? = nil, keepChat: @escaping @Sendable (_ chatHistory: String?) -> Bool) async -> PhoneErase {
         await chain {
             // Never on a cloud record: DataEraser takes those through the session.
-            guard case .phone = self.source, self.problem == nil else { return .unreadable }
-            let (file, deviceId) = (self.file, self.deviceId)
+            guard case .phone(let link) = self.source else { return .unreadable }
+            let (file, deviceId, readable, phoneOnly) = (self.file, self.deviceId, self.problem == nil, link == nil)
             // The file is read on the engine's queue, in the same step as the erase.
-            guard let result = try? await self.engine.perform({ engine -> HealthEngine.PhoneErase? in
-                guard let record = try? ChatHistoryStore.stored(file) else { return nil }
-                return try engine.eraseOnPhone(recordJSON: record, historyJSON: historyJSON, now: .now, deviceId: deviceId)
-            }) else { return .unreadable }
-            let chatErased = await self.engine.perform { _ in keepChat(result.chatHistory, result.chatErased) }
+            let result: PhoneEraseAnswer
+            do {
+                result = try await self.engine.perform { try $0.readForErase(file, historyJSON: historyJSON, deviceId: deviceId, readable: readable, phoneOnly: phoneOnly, confirmed: confirmed) }
+            } catch { return error as? PhoneErase ?? .unreadable }
+            let chatErased = await self.engine.perform { _ in keepChat(result.chatHistory) }
             do {
                 // A fresh start: no per-test choice, published only once the erase is on disk (Codex R1).
                 // Marked and counted as any phone edit is: a connect in flight that lifted
@@ -396,21 +408,13 @@ final class RecordStore {
         }
         if let erase = seen.erase { return await applyInCloud(edit, erase: erase, seen: seen) }
         if let problem { return .refused(message: problem.words, existingId: nil) }
-        // A number read in units the record no longer has, as the cloud session refuses it
-        // (guarded-edit.ts dependsOnUnits): the master switch landed while the sheet was open.
-        if Self.dependsOnUnits(edit), seen.units != (heldData?.unitSystem ?? "si") {
-            return .refused(message: "Your units changed while this was open, so this was not saved. Close this and enter the value again.", existingId: nil)
-        }
-        // Lp(a)'s unit is the record's: a number typed in another is never saved in this one.
-        if seen.lpaUnit != screen.lpaUnit, await readsLpa(edit) {
-            return .refused(message: "Your Lp(a) unit changed while this was open, so this was not saved. Close this and enter the value again.", existingId: nil)
-        }
         do {
             // The master switch clears every choice, published only with the record it
             // changed: a failed write keeps both as they were (Codex R1).
             let choices = Self.clearsChoices(edit) ? UnitChoices() : unitChoices
-            // One engine call: the edit, My health and the atomic write, off the main thread.
-            let answer = try await engine.applyOnPhone(edit, to: recordJSON, units: seen.choices, shownIn: choices.json, file: file, marking: source.link?.pending, deviceId: deviceId)
+            // One engine call: the edit checked against the units and Lp(a) unit the sheet showed
+            // (guarded-edit.ts, as the cloud session checks it), My health and the atomic write, off the main thread.
+            let answer = try await engine.applyOnPhone(edit, to: recordJSON, seen: seen, shownIn: choices.json, file: file, marking: source.link?.pending, deviceId: deviceId)
             switch answer {
             // An edit that changed nothing (an Apple Health batch with nothing new) writes nothing.
             case .unchanged(let counts):
@@ -451,32 +455,10 @@ final class RecordStore {
 
     // MARK: Per-test units (US-25 AC17e)
 
-    /// Whether an edit is a typed Lp(a) value, read in Lp(a)'s own unit. Run in a change's
-    /// turn: the history is read off the main thread, from the record that edit lands on.
-    private func readsLpa(_ edit: RecordEdit) async -> Bool {
-        switch edit {
-        case .add(let metric, _, _): return metric == "lpa"
-        case .correct(let id, _):
-            let lpa = try? await engine.history(recordJSON: recordJSON, metric: "lpa", now: .now, deviceId: deviceId, units: unitChoices.json)
-            return lpa?.rows.contains { $0.id == id } ?? false
-        default: return false
-        }
-    }
-
     /// The master switch clears every per-test choice, as the web's does, on the phone's
     /// file and in the cloud alike.
     static func clearsChoices(_ edit: RecordEdit) -> Bool {
         if case .units = edit { true } else { false }
-    }
-
-    /// An edit whose number is read in the record's units, as guarded-edit.ts `dependsOnUnits`.
-    /// Not feet and inches: they mean the same height in either units.
-    nonisolated static func dependsOnUnits(_ edit: RecordEdit) -> Bool {
-        switch edit {
-        case .add, .correct: true
-        case .profile(_, _, _, let height): height != nil
-        default: false
-        }
     }
 
     /// The choices now in force, kept on the phone. An erase and the master switch publish

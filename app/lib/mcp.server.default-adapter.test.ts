@@ -30,7 +30,7 @@ vi.mock('../../packages/health-core/src/drive-rest', async (importOriginal) => {
 });
 
 import { ROADMAP_FILE_NAME } from '../../packages/health-core/src/adapter';
-import { createEmptyFile } from '../../packages/health-core/src/roadmap-file';
+import { createEmptyFile, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { resetMcpMemory } from './mcp-grants.server';
 import { packSealed } from './mcp-seal.server';
 import { mcpEndpoint } from './mcp.server';
@@ -62,12 +62,12 @@ function access(provider: 'dropbox' | 'google'): string {
 }
 
 /** One fixed tools/call, exactly as a route hands it over: no wiring. */
-async function call(provider: 'dropbox' | 'google', name: string) {
+async function call(provider: 'dropbox' | 'google', name: string, args: Record<string, unknown> = {}) {
   const res = await mcpEndpoint(
     new Request(`${ISSUER}/mcp`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${access(provider)}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
     }),
     NOW,
   );
@@ -132,5 +132,44 @@ describe('T29 · with no wiring the endpoint builds the real adapter for the sea
         "www.googleapis.com/drive/v3/files/file-1",
       ]
     `);
+  });
+
+  it('Google: a save the Drive writer refuses past an unreadable copy comes back as a failed tool result, and nothing is written (US-10 AC22)', async () => {
+    const at = (eraseEpoch: number, schemaVersion?: number) => {
+      const file: RoadmapFile = createEmptyFile({ deviceId: 'phone', now: '2026-01-01T00:00:00.000Z' });
+      file.meta.eraseEpoch = eraseEpoch;
+      return JSON.stringify(schemaVersion ? { ...file, schemaVersion } : file);
+    };
+    // The tool's own read finds copy a readable at erase count 1; by the save's read another
+    // app has rewritten it in a newer format, so the save sees it only as unreadable.
+    const copies: Record<string, { content: string; version: number }> = { a: { content: at(1), version: 1 }, b: { content: at(0), version: 1 } };
+    const patches: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.host === 'oauth2.googleapis.com') return Response.json({ access_token: 'google-access', expires_in: 3600 });
+      if (url.pathname === '/drive/v3/files') {
+        const q = decodeURIComponent(url.searchParams.get('q') ?? '');
+        return Response.json({ files: q.includes(ROADMAP_FILE_NAME) ? ['a', 'b'].map((id) => ({ id, createdTime: NOW })) : [{ id: 'folder-1' }] });
+      }
+      const id = /\/files\/([ab])$/.exec(url.pathname)?.[1];
+      if (!id) return new Response('unexpected', { status: 500 });
+      if (init?.method === 'PATCH') {
+        patches.push(id);
+        copies[id] = { content: String(init.body), version: copies[id].version + 1 };
+        return Response.json({ id, version: String(copies[id].version) });
+      }
+      if (url.searchParams.get('alt') !== 'media') return Response.json({ id, version: String(copies[id].version), createdTime: NOW });
+      const body = copies[id].content;
+      if (id === 'a' && copies.a.version === 1) copies.a = { content: at(1, 999), version: 2 };
+      return new Response(body);
+    }));
+
+    const answer = await call('google', 'add_measurement', { metricType: 'weight', value: 80, recordedAt: '2026-09-01' });
+
+    expect(answer.isError).toBe(true);
+    expect(answer.text).not.toMatch(/Saved/);
+    expect(answer.text).toMatch(/newer version of the app.*Nothing was written\. Open the app/);
+    expect(patches).toEqual([]);
+    expect(copies.b.content).toBe(at(0));
   });
 });

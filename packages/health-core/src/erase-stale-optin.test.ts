@@ -124,9 +124,9 @@ describe('RecordSession.deleteAllData: the teardown sees the stored opt-in (US-1
     expect(seen).toMatchObject({ token: 'fresh', provider: 'github' });
   });
 
-  // US-11 AC15: the swap hands the caller every copy's opt-in, so this copy's own active row, which
+  // US-11 AC15: the erase hands the caller every copy's opt-in, so this copy's own active row, which
   // the higher epoch's merge drops, still reaches the teardown (was the AC4a residual).
-  it('the swap is told the observed set: every row of this copy, the stored record and the merges taken in (I1)', async () => {
+  it('the erase reports the observed set: every row of this copy, the stored record and the merges taken in (I1)', async () => {
     const cloud = new MemoryCloud();
     const session = await RecordSession.open(host(cloud));
     session.edit((file) => { file.reminderOptIn = { ...active(9, 'dropbox'), token: 'stale' }; }, session.shownErase);
@@ -139,9 +139,9 @@ describe('RecordSession.deleteAllData: the teardown sees the stored opt-in (US-1
     let told: string[] = [];
     await session.deleteAllData({
       teardown: async () => { order.push('teardown'); },
-      swapping: (observed) => { order.push('swap'); told = rowsOf(observed).map((r) => r.token); },
+      reminders: (observed) => { order.push('reminders'); told = rowsOf(observed).map((r) => r.token); },
     });
-    expect(order).toEqual(['teardown', 'swap']);
+    expect(order).toEqual(['teardown', 'reminders']);
     expect(told).toEqual(['fresh', 'stale']);
   });
 

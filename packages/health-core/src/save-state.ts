@@ -25,11 +25,14 @@
  *   retry (`retryOwed`). `mirrored`: the session's device write of them landed
  *   (US-09 AC30). The marker is set before that write (US-09 AC4), so only
  *   this says the device holds them. False until the write lands. `cause`:
- *   'auth' when the provider refused the sign-in (`saveFailureCause`), which
+ *   'auth' when the provider refused the sign-in (`classifySaveFailure`), which
  *   only a new sign-in mends, so no retry is owed; 'other' for the rest, an
- *   erase's failed write included. `landed`: the pass may have written before
+ *   erase's failed write included. `retryCanHelp`: the failure is temporary,
+ *   so a retry can mend it. `landed`: the pass may have written before
  *   it failed (write-refusal.ts `mayHaveLanded`: the failure's outcome says
- *   so), so the stored copy may hold its changes.
+ *   so), so the stored copy may hold its changes. `eraseHeld`: a Drive copy
+ *   this app cannot read held the save while the record carries an erase the
+ *   readable copies lack (erase-held.ts, US-10 AC23); the status words say so.
  * - erasing: an erase, from its confirm to the end of its write, over the save
  *   state `under` it (lead A6). An edit is refused throughout;
  *   RecordSession.refuses() gives the caller that answer. `reading`: the erase
@@ -58,21 +61,23 @@
  */
 
 import { StorageError } from './adapter';
+import { heldErase, type HeldCause } from './erase-held';
 
 /** Why a pass failed: a refused grant, or anything else. */
 export type SaveCause = 'auth' | 'other';
+type SaveFailure = { cause: SaveCause; retryCanHelp?: true; landed?: true; eraseHeld?: HeldCause };
 export type SaveBase =
   | { mode: 'clean'; changes: number }
   | { mode: 'waiting'; changes: number; saved: number }
   | { mode: 'saving'; changes: number; saved: number; from: number; armed: boolean }
-  | { mode: 'failed'; changes: number; saved: number; mirrored: boolean; cause: SaveCause; landed?: true };
+  | ({ mode: 'failed'; changes: number; saved: number; mirrored: boolean } & SaveFailure);
 export type SaveState = SaveBase | { mode: 'erasing'; phase: 'reading' | 'writing'; under: SaveBase };
 
 export type SaveEvent =
   | { type: 'edited' } // touch(): one more change
   | { type: 'save' } // the debounce fired, flush(), or a page hide's fallback; joins a pass that runs
   | { type: 'passLanded'; from: number } // the pass that started from change `from` wrote
-  | { type: 'passFailed'; cause: SaveCause; landed?: true }
+  | ({ type: 'passFailed' } & SaveFailure)
   | { type: 'synced' } // a synchronous write landed the whole working copy
   | { type: 'eraseBegan' } // the erase's first line: every write is refused from here
   | { type: 'eraseSwapped' } // the erased copy swapped in: one more change
@@ -119,7 +124,7 @@ export function retryOwed(s: SaveState): boolean {
   return s.mode === 'failed' && s.cause === 'other';
 }
 
-/** Why a pass failed, from its error's typed reason and outcome alone: 'auth'
+/** Why a pass failed. `cause` comes from the typed reason and outcome alone: 'auth'
  *  for a refused grant (`reconnect`, a revoked grant the adapter names; `auth`,
  *  a provider's 401), 'other' for anything else. An `auth` whose outcome is
  *  `may-have-landed` is 'other': any 401 met after a write, on any provider,
@@ -129,11 +134,32 @@ export function retryOwed(s: SaveState): boolean {
  *  refresh refuses is `reconnect`; one that does not refresh meets a refusal
  *  at the retry's first read. Either way the retries end (US-10 AC19). A 403 (`forbidden`,
  *  `rate-limited`) is 'other': a rate or daily limit passes, so it is retried,
- *  a true refusal included (owner, 2026-11-13). Never the status or the message. */
-export function saveFailureCause(error: unknown): SaveCause {
-  if (!(error instanceof StorageError)) return 'other';
-  if (error.reason === 'reconnect') return 'auth';
-  return error.reason === 'auth' && error.outcome !== 'may-have-landed' ? 'auth' : 'other';
+ *  a true refusal included (owner, 2026-11-13). `retryCanHelp`: the failure
+ *  is temporary (no network, a timeout, a rate limit, a 408, 429 or a 5xx
+ *  other than 507), so a
+ *  scheduled retry can mend it; Settings says so only then (US-09 AC30). */
+export function classifySaveFailure(error: unknown): SaveFailure {
+  const held = heldErase(error);
+  if (held) return { cause: 'other', eraseHeld: held };
+  if (!(error instanceof StorageError)) return { cause: 'other' };
+  const { reason, outcome, status } = error;
+  if (reason === 'reconnect' || (reason === 'auth' && outcome !== 'may-have-landed')) return { cause: 'auth' };
+
+  // Settings promises an upload only for a temporary failure (US-09 AC30).
+  if (reason === 'rate-limited') return { cause: 'other', retryCanHelp: true };
+  if (reason || outcome === 'refused') return { cause: 'other' };
+  // A verify read can wrap a network failure after a write.
+  const cause = error.cause instanceof StorageError ? error.cause.cause : error.cause;
+  const temporary = status === undefined
+    ? cause instanceof TypeError || (cause instanceof Error && cause.name === 'TimeoutError')
+    : status === 408 || status === 429 || (status >= 500 && status < 600 && status !== 507); // 507: the store is full
+  return temporary ? { cause: 'other', retryCanHelp: true } : { cause: 'other' };
+}
+
+/** The held erase's cause while a failed save carries one (US-10 AC23), else null. */
+export function eraseHeld(s: SaveState): HeldCause | null {
+  if (s.mode === 'erasing') return eraseHeld(s.under);
+  return s.mode === 'failed' ? s.eraseHeld ?? null : null;
 }
 
 /** not-saved-on-device: not saved, and the device copy holds the changes. */
@@ -154,9 +180,9 @@ export function saveStatus(s: SaveState): SaveStatus {
 }
 
 /** Where a pass, or the debounce over it, ends. */
-function settle(changes: number, saved: number, armed: boolean, cause: SaveCause): SaveBase {
+function settle(changes: number, saved: number, armed: boolean, failure: SaveFailure): SaveBase {
   if (armed) return { mode: 'waiting', changes, saved };
-  return changes === saved ? { mode: 'clean', changes } : { mode: 'failed', changes, saved, mirrored: false, cause };
+  return changes === saved ? { mode: 'clean', changes } : { mode: 'failed', changes, saved, mirrored: false, ...failure };
 }
 
 /** Every event but the erase's. None of them arms the debounce but `edited`,
@@ -178,12 +204,12 @@ function base(s: SaveBase, e: BaseEvent): { state: SaveBase; effects: SaveEffect
       if (s.mode !== 'saving' || e.from !== s.from) return same; // a stale report
       const landed = Math.max(s.saved, e.from); // a sync write during the pass may have landed more (lead A10)
       if (s.changes > landed) return { state: { ...s, saved: landed, from: s.changes }, effects: [{ type: 'pass', from: s.changes }] };
-      return { state: settle(s.changes, landed, s.armed, 'other'), effects: [] }; // changes === landed: never failed
+      return { state: settle(s.changes, landed, s.armed, { cause: 'other' }), effects: [] }; // changes === landed: never failed
     }
     case 'passFailed': {
       if (s.mode !== 'saving') return same;
-      const failed = settle(s.changes, s.saved, s.armed, e.cause);
-      return { state: failed.mode === 'failed' && e.landed ? { ...failed, landed: true } : failed, effects: [] };
+      const { type: _type, ...failure } = e;
+      return { state: settle(s.changes, s.saved, s.armed, failure), effects: [] };
     }
     case 'synced':
       return { state: s.mode === 'saving' ? { ...s, saved: s.changes, armed: false } : { mode: 'clean', changes: s.changes }, effects: cancel };
@@ -222,7 +248,7 @@ export function transition(s: SaveState, e: SaveEvent): SaveStep {
       // A pass that started before the swap never carried the erase: whether it
       // landed says nothing of the erase (edits are refused while erasing, so
       // `changes` is still the swap's count; lead S57 N1).
-      const step = base(s.under, e.type === 'passFailed' && e.landed && s.under.mode === 'saving' && s.under.from < s.under.changes ? { type: 'passFailed', cause: e.cause } : e);
+      const step = base(s.under, e.type === 'passFailed' && e.landed && s.under.mode === 'saving' && s.under.from < s.under.changes ? { type: 'passFailed', cause: e.cause, ...(e.retryCanHelp ? { retryCanHelp: true } : {}) } : e);
       return { state: { ...s, under: step.state }, effects: step.effects };
     }
   }

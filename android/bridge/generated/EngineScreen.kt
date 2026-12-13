@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 577c102713e40b64
+// contractHash: c612cf7a0399dbd7
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -23,10 +23,24 @@ import kotlinx.serialization.json.jsonPrimitive
 
 
 @Serializable
+data class AlcoholAnswers(
+    val unanswered: String,
+    val options: List<FormOption>
+)
+
+@Serializable
+data class AlcoholChoice(
+    val label: String,
+    val answer: String? = null
+)
+
+@Serializable
 data class AlcoholWords(
     val title: String,
     val message: String,
-    val stillDrinks: String
+    val stillDrinks: String,
+    val choices: List<AlcoholChoice>? = null,
+    val dismiss: String? = null
 )
 
 @Serializable
@@ -163,7 +177,9 @@ data class MyData(
     val months: ScreeningMonths,
     val vo2Bands: Vo2MaxBands? = null,
     val inputRanges: Map<String, Map<String, MetricInputRange>>? = null,
-    val documents: ShelfDocuments? = null
+    val documents: ShelfDocuments? = null,
+    val alcoholAnswers: AlcoholAnswers? = null,
+    val planRows: PhonePlanRows? = null
 )
 
 @Serializable
@@ -189,6 +205,16 @@ data class MyDataRow(
     val target: String? = null,
     val previous: String? = null,
     val series: String? = null
+)
+
+@Serializable
+data class PhonePlanRows(
+    val weightTarget: String? = null,
+    val cholesterol: List<String>,
+    val nonHdlOpens: String? = null,
+    val egfrOpens: String? = null,
+    val egfrHides: String? = null,
+    val tilePages: Map<String, List<String>>
 )
 
 @Serializable

@@ -1,5 +1,16 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { loadFromLocalStorage } from './storage';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { CLEARED_ERASE_KEY } from './cleared-erase';
+import { loadFromLocalStorage, MIRROR_KEY } from './storage';
+
+function mockSnapshot(data: object) {
+  const erase = '[0,null]';
+  const values = new Map([
+    [CLEARED_ERASE_KEY, JSON.stringify({ lineage: 'local', erase })],
+    [MIRROR_KEY, JSON.stringify({ ...data, provider: 'local', generation: null, erase })],
+  ]);
+  const value = { getItem: (key: string) => values.get(key) ?? null };
+  Object.defineProperty(globalThis, 'localStorage', { value, writable: true });
+}
 
 describe('safe storage accessors', () => {
   let originalSessionStorage: Storage;
@@ -27,12 +38,7 @@ describe('safe storage accessors', () => {
         ],
         savedAt: new Date().toISOString(),
       };
-      const mockStorage = {
-        getItem: vi.fn().mockReturnValue(JSON.stringify(staleData)),
-        setItem: vi.fn(),
-        removeItem: vi.fn(),
-      } as unknown as Storage;
-      Object.defineProperty(globalThis, 'localStorage', { value: mockStorage, writable: true });
+      mockSnapshot(staleData);
 
       const loaded = loadFromLocalStorage();
       expect(loaded).not.toBeNull();
@@ -52,12 +58,7 @@ describe('safe storage accessors', () => {
         ],
         savedAt: new Date().toISOString(),
       };
-      const mockStorage = {
-        getItem: vi.fn().mockReturnValue(JSON.stringify(data)),
-        setItem: vi.fn(),
-        removeItem: vi.fn(),
-      } as unknown as Storage;
-      Object.defineProperty(globalThis, 'localStorage', { value: mockStorage, writable: true });
+      mockSnapshot(data);
 
       const loaded = loadFromLocalStorage();
       expect(loaded!.previousMeasurements[0].value).toBe(70);
@@ -72,12 +73,7 @@ describe('safe storage accessors', () => {
         savedAt: new Date().toISOString(),
         // Note: no medications, no screenings, no previousMeasurements
       };
-      const mockStorage = {
-        getItem: vi.fn().mockReturnValue(JSON.stringify(guestData)),
-        setItem: vi.fn(),
-        removeItem: vi.fn(),
-      } as unknown as Storage;
-      Object.defineProperty(globalThis, 'localStorage', { value: mockStorage, writable: true });
+      mockSnapshot(guestData);
 
       const loaded = loadFromLocalStorage();
       expect(loaded).not.toBeNull();
@@ -96,12 +92,7 @@ describe('safe storage accessors', () => {
         savedAt: new Date().toISOString(),
         ...extras,
       };
-      const mockStorage = {
-        getItem: vi.fn().mockReturnValue(JSON.stringify(data)),
-        setItem: vi.fn(),
-        removeItem: vi.fn(),
-      } as unknown as Storage;
-      Object.defineProperty(globalThis, 'localStorage', { value: mockStorage, writable: true });
+      mockSnapshot(data);
     }
 
     it('strips NaN and Infinity from numeric fields', () => {

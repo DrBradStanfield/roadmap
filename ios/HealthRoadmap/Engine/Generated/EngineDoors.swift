@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 577c102713e40b64
+// contractHash: c612cf7a0399dbd7
 
 import Foundation
 import JavaScriptCore
@@ -23,23 +23,23 @@ extension HealthEngine {
     }
 
     /// `chatDeleteJson`: a settle door, read through settledJson.
-    func doorChatDeleteJson<T: Decodable>(_ type: T.Type, historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "chatDeleteJson", [historyText.map { $0 as Any } ?? NSNull(), conversationId, nowIso, deviceId])
+    func doorChatDeleteJson(historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> String {
+        try settled(String.self, "chatDeleteJson", [historyText.map { $0 as Any } ?? NSNull(), conversationId, nowIso, deviceId])
     }
 
     /// `chatListJson`: a settle door, read through settledJson.
-    func doorChatListJson<T: Decodable>(_ type: T.Type, historyText: String?, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "chatListJson", [historyText.map { $0 as Any } ?? NSNull(), nowIso, deviceId])
+    func doorChatListJson(historyText: String?, nowIso: String, deviceId: String) throws -> [ChatConversation] {
+        try settled([ChatConversation].self, "chatListJson", [historyText.map { $0 as Any } ?? NSNull(), nowIso, deviceId])
     }
 
     /// `chatMessagesJson`: a settle door, read through settledJson.
-    func doorChatMessagesJson<T: Decodable>(_ type: T.Type, historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "chatMessagesJson", [historyText.map { $0 as Any } ?? NSNull(), conversationId, nowIso, deviceId])
+    func doorChatMessagesJson(historyText: String?, conversationId: String, nowIso: String, deviceId: String) throws -> [ChatMessage] {
+        try settled([ChatMessage].self, "chatMessagesJson", [historyText.map { $0 as Any } ?? NSNull(), conversationId, nowIso, deviceId])
     }
 
     /// `chatRecordExchangeJson`: a settle door, read through settledJson.
-    func doorChatRecordExchangeJson<T: Decodable>(_ type: T.Type, historyText: String?, exchangeJson: String, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "chatRecordExchangeJson", [historyText.map { $0 as Any } ?? NSNull(), exchangeJson, nowIso, deviceId])
+    func doorChatRecordExchangeJson(historyText: String?, exchangeJson: String, nowIso: String, deviceId: String) throws -> ChatRecorded {
+        try settled(ChatRecorded.self, "chatRecordExchangeJson", [historyText.map { $0 as Any } ?? NSNull(), exchangeJson, nowIso, deviceId])
     }
 
     /// `cloudClose`: answers a Promise.
@@ -51,6 +51,8 @@ extension HealthEngine {
     func doorCloudClose<T: Sendable>(copyDown: Bool, read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("cloudClose", [copyDown], read: read)
     }
+
+    static func readCloudClose(_ text: String) -> CloudCloseAnswer { CloudCloseAnswer(rawValue: text) }
 
     /// `cloudEdit`: answers at once.
     func doorCloudEdit(editJson: String, erase: String, shownUnits: String, nowIso: String, unitsJson: String, shownLpaUnit: String) throws -> EditOutcome {
@@ -67,6 +69,11 @@ extension HealthEngine {
         try await callAsync("cloudErase", [historyText.map { $0 as Any } ?? NSNull(), nowIso, keepChat], read: read)
     }
 
+    /// Read the stamped reply from `cloudErase`.
+    static func readCloudErase(_ text: String) throws -> CloudEraseAnswer {
+        try JSONDecoder().decode(CloudEraseAnswer.self, from: Data(text.utf8))
+    }
+
     /// `cloudFlush`: answers a Promise.
     func doorCloudFlush() async throws -> String {
         try await callAsync("cloudFlush", [])
@@ -76,6 +83,8 @@ extension HealthEngine {
     func doorCloudFlush<T: Sendable>(read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("cloudFlush", [], read: read)
     }
+
+    static func readCloudFlush(_ text: String) -> CloudFlushAnswer { CloudFlushAnswer(rawValue: text) }
 
     /// `cloudHidden`: answers at once.
     func doorCloudHidden() throws -> String {
@@ -92,6 +101,11 @@ extension HealthEngine {
         try await callAsync("cloudOpen", [provider, deviceId, firstConnect, mergePhone], read: read)
     }
 
+    /// Read the stamped reply from `cloudOpen`.
+    static func readCloudOpen(_ text: String) throws -> CloudRecordView {
+        try JSONDecoder().decode(CloudRecordView.self, from: Data(text.utf8))
+    }
+
     /// `cloudRefresh`: answers a Promise.
     func doorCloudRefresh() async throws -> String {
         try await callAsync("cloudRefresh", [])
@@ -101,6 +115,8 @@ extension HealthEngine {
     func doorCloudRefresh<T: Sendable>(read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("cloudRefresh", [], read: read)
     }
+
+    static func readCloudRefresh(_ text: String) -> CloudRefreshAnswer { CloudRefreshAnswer(rawValue: text) }
 
     /// `cloudVisible`: answers at once.
     func doorCloudVisible() throws -> String {
@@ -118,13 +134,13 @@ extension HealthEngine {
     }
 
     /// `erasePhoneJson`: a settle door, read through settledJson.
-    func doorErasePhoneJson<T: Decodable>(_ type: T.Type, recordText: String, historyText: String?, nowIso: String, deviceId: String) throws -> T {
-        try settled(type, "erasePhoneJson", [recordText, historyText.map { $0 as Any } ?? NSNull(), nowIso, deviceId])
+    func doorErasePhoneJson(recordText: String, historyText: String?, nowIso: String, deviceId: String) throws -> PhoneEraseAnswer {
+        try settled(PhoneEraseAnswer.self, "erasePhoneJson", [recordText, historyText.map { $0 as Any } ?? NSNull(), nowIso, deviceId])
     }
 
     /// `healthWritesJson`: answers at once.
-    func doorHealthWritesJson(recordJson: String, nowIso: String, deviceId: String) throws -> String {
-        try call("healthWritesJson", [recordJson, nowIso, deviceId])
+    func doorHealthWritesJson(recordJson: String, nowIso: String, deviceId: String) throws -> [HealthWrite] {
+        try JSONDecoder().decode([HealthWrite].self, from: Data(call("healthWritesJson", [recordJson, nowIso, deviceId]).utf8))
     }
 
     /// `historyJson`: answers at once.
@@ -160,25 +176,25 @@ extension HealthEngine {
     }
 
     /// `libraryIndexJson`: answers at once.
-    func doorLibraryIndexJson() throws -> String {
-        try call("libraryIndexJson", [])
+    func doorLibraryIndexJson() throws -> LibraryIndex {
+        try JSONDecoder().decode(LibraryIndex.self, from: Data(call("libraryIndexJson", []).utf8))
     }
 
     /// `libraryPageJson`: answers at once.
-    func doorLibraryPageJson(id: String) throws -> String {
-        try call("libraryPageJson", [id])
+    func doorLibraryPageJson(id: String) throws -> LibraryPage? {
+        try JSONDecoder().decode(LibraryPage?.self, from: Data(call("libraryPageJson", [id]).utf8))
     }
 
     /// `aboutPageFor`: answers at once.
-    func doorAboutPageFor(metricKey: String) throws -> String {
-        try call("aboutPageFor", [metricKey])
+    func doorAboutPageFor(metricKey: String) throws -> LibraryLink? {
+        try JSONDecoder().decode(LibraryLink?.self, from: Data(call("aboutPageFor", [metricKey]).utf8))
     }
 
     /// `remindersJson`: answers at once.
     func doorRemindersJson(recordJson: String, nowIso: String, deviceId: String, firstSeenJson: String? = nil) throws -> PhoneReminders {
         var arguments: [Any] = [recordJson, nowIso, deviceId]
         if let firstSeenJson { arguments.append(firstSeenJson) }
-        return try JSONDecoder().decode(PhoneReminders.self, from: Data(call("remindersJson", arguments).utf8))
+        return try JSONDecoder().decode(PhoneReminders.self, from: Data(call("remindersJson", arguments, refusal: ReminderRefusal.self).utf8))
     }
 
     /// `screenJson`: answers at once.
@@ -218,6 +234,8 @@ extension HealthEngine {
         try optionalCall("bpSysAdvance", [systolic, diastolic])
     }
 
+    static func readBpSysAdvance(_ text: String) -> BpAdvance { BpAdvance(rawValue: text) }
+
     /// `documentOriginal`, its settled value read by `read` on the engine's queue.
     func doorDocumentOriginal<T: Sendable>(id: String, read: @escaping (JSValue) throws -> T) async throws -> T? {
         try await optionalCall("documentOriginal", [id], read: read)
@@ -248,6 +266,8 @@ extension HealthEngine {
         try await optionalCall("cloudEraseHeld", [], read: read)
     }
 
+    static func readCloudEraseHeld(_ text: String) -> EraseHeldAnswer { EraseHeldAnswer(rawValue: text) }
+
     /// `uploadStartJson`: answers at once; nil from an engine without it.
     func doorUploadStartJson(platform: String) throws -> String? {
         try optionalCall("uploadStartJson", [platform])
@@ -256,6 +276,11 @@ extension HealthEngine {
     /// `uploadStepJson`: answers at once; nil from an engine without it.
     func doorUploadStepJson(stateJson: String, eventJson: String, recordJson: String, deviceId: String) throws -> String? {
         try optionalCall("uploadStepJson", [stateJson, eventJson, recordJson, deviceId])
+    }
+
+    /// `uploadStepJson`'s answer read as UploadEffects: a field this build does not know is ignored, an optional one left out is nil.
+    static func readUploadStepJson(_ text: String) throws -> UploadEffects {
+        try JSONDecoder().decode(UploadEffects.self, from: Data(text.utf8))
     }
 
     /// `uploadViewJson`: answers at once; nil from an engine without it.
@@ -306,5 +331,28 @@ extension HealthEngine {
     /// `phoneUnitSystem`: answers at once; nil from an engine without it.
     func doorPhoneUnitSystem(locale: String, timeZone: String, measurement: String, regionMeasurement: String) throws -> String? {
         try optionalCall("phoneUnitSystem", [locale, timeZone, measurement, regionMeasurement])
+    }
+
+    /// `labResultsRulesJson`: answers at once; nil from an engine without it.
+    func doorLabResultsRulesJson() throws -> String? {
+        try optionalCall("labResultsRulesJson", [])
+    }
+
+    /// `phoneEdit`: answers at once; nil from an engine without it.
+    func doorPhoneEdit(recordJson: String, editJson: String, shownEpoch: Int, shownUnits: String, shownLpaUnit: String, nowIso: String, deviceId: String, unitsJson: String) throws -> String? {
+        try optionalCall("phoneEdit", [recordJson, editJson, shownEpoch, shownUnits, shownLpaUnit, nowIso, deviceId, unitsJson])
+    }
+
+    /// `phoneEdit`'s answer read as EditOutcome: a field this build does not know is ignored, an optional one left out is nil.
+    static func readPhoneEdit(_ text: String) throws -> EditOutcome {
+        try JSONDecoder().decode(EditOutcome.self, from: Data(text.utf8))
+    }
+
+    static func readFailedEvent(_ text: String) -> FailedEvent? {
+        try? JSONDecoder().decode(FailedEvent.self, from: Data(text.utf8))
+    }
+
+    static func readSyncedEvent(_ text: String) -> SyncedEvent {
+        SyncedEvent(rawValue: text)
     }
 }

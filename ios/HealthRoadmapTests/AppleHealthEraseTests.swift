@@ -248,7 +248,7 @@ final class AppleHealthEraseTests: XCTestCase {
         guard case .erased = await app.eraser.eraseAll() else { return XCTFail("the erase was refused") }
         let reads = health.recordReads
         // A build with a newer lab results rules version starts while disconnected.
-        memory.labResultsRules = HealthSyncMemory.labResultsRulesVersion - 1
+        memory.labResultsRules = 3
         health.pendingRecords = [Self.hba1c()]
 
         await app.health.foreground()

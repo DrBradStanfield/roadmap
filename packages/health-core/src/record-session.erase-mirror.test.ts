@@ -101,7 +101,7 @@ describe('RecordSession.erase when neither the cloud nor the device takes it (le
     device.failWrites = true;
     calls.length = 0; // the clears at open and at each save, for the erase the record is at
     const result = await session.erase();
-    expect(result).toEqual({ success: false });
+    expect(result).toEqual({ success: false, reason: 'not-saved' });
     // Nothing moved in memory: the same record, at the same erase, and edits under it are taken.
     expect(session.eraseIdentity).toBe(before);
     expect(session.file).toEqual(file);
@@ -395,7 +395,7 @@ describe('S69, US-11 AC4c: an erase the device tier refused outright is put back
     store.failure = failure;
     calls.length = 0; // the clears at open and at each save, for the erase the record is at
     const result = await session.erase();
-    expect(result).toEqual({ success: false });
+    expect(result).toEqual({ success: false, reason: 'not-saved' });
     expect(session.eraseIdentity).toBe(before);
     expect(session.file).toEqual(file);
     expect(session.refuses(before)).toBe(false);
@@ -434,7 +434,7 @@ describe('S69, US-11 AC4c: an erase the device tier refused outright is put back
     const { session, store, before } = await unreadable();
     store.failWrites = true;
     store.failure = failure;
-    expect(await session.erase()).toEqual({ success: false });
+    expect(await session.erase()).toEqual({ success: false, reason: 'not-saved' });
     expect(session.eraseIdentity).toBe(before);
     expect(ids(session.file)).toEqual(['a']);
   });

@@ -3,6 +3,7 @@ import type { AddLabValueRequest, AddLabValueResult, MeasurementRefusal, MoveKee
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { dayOf } from '@roadmap/health-core/merge';
 import type { EraseChatStep } from '@roadmap/health-core/erase-outcome';
+import type { HeldCause } from '@roadmap/health-core/erase-held';
 import type { FileReminderOptIn, RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { LpaUnit, MetricType } from '@roadmap/health-core/units';
@@ -135,10 +136,14 @@ export function currentSaveStatus(): SaveStatus {
   return store?.saveStatus ?? 'saved';
 }
 
-/** True while a failed save will be retried (US-09 AC30), for Settings' waiting line; it
- *  follows SAVE_STATUS_EVENT too. False while no record is open. */
-export function currentRetryDue(): boolean {
-  return store?.retryDue ?? false;
+/** US-09 AC30: Settings follows SAVE_STATUS_EVENT for this session. */
+export function currentRetryCanHelp(): boolean {
+  return store?.retryCanHelp ?? false;
+}
+
+/** US-10 AC23: the cause of a save an unreadable Drive copy holds while its erase is ahead; follows SAVE_STATUS_EVENT. */
+export function currentEraseHeld(): HeldCause | null {
+  return store?.eraseHeld ?? null;
 }
 
 // --- synchronous prefill seed for HealthTool's initial inputs state ---
@@ -187,6 +192,9 @@ export function setLpaUnit(unit: LpaUnit, erase: string): boolean {
 }
 
 // --- email reminders (§10) — used by the standalone RemindersControl ---
+export function getLandedReminder() {
+  return store?.landedReminder();
+}
 export function getReminderOptIn(): FileReminderOptIn | undefined {
   return store?.getReminderOptIn();
 }
@@ -359,7 +367,7 @@ export async function readDocumentFile(fileRef: string): Promise<Blob | null> {
 export function getEraseObserved(): FileReminderOptIn | undefined {
   return store?.eraseObserved();
 }
-/** `observed`: the erase's observed set, every opt-in row it saw up to its swap; `landed`: the opt-in of the copy that took its write, as read back (US-11 AC15). */
+/** `observed`: the erase's observed set, every opt-in row it saw through its last save read; `landed`: the opt-in of the copy that took its write, as read back (US-11 AC15). */
 export type EraseSeen = { observed: FileReminderOptIn | undefined; landed: FileReminderOptIn | undefined };
 
 /**
@@ -406,8 +414,7 @@ export async function deleteUserData(): Promise<{ success: boolean; error?: stri
   const { chatErased, ...result } = await store.deleteAllData({
     teardown: prepare ? async () => { commit = await prepare(); } : undefined,
     chat,
-    swapping: (observed) => { seen.observed = observed; },
-    landed: (optIn) => { seen.landed = optIn; },
+    reminders: (observed, landed) => { seen.observed = observed; seen.landed = landed; },
   });
   // The erased copy stands, landed or held for a retry (useErase's signal): only
   // then does the server step run, once. A refused erase cancels nothing (S59).

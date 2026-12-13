@@ -27,7 +27,7 @@ export const IPHONE_INPUTS = {
   /** Cloud sync and the phone's record session: adapters, merge-on-write, erase. */
   cloud: [
     'adapter.ts', 'drive-rest-files.ts', 'drive-rest-record.ts', 'drive-rest.ts',
-    'dropbox-rest.ts', 'erase-identity.ts', 'erase.ts', 'live-refresh.ts',
+    'dropbox-rest.ts', 'erase-held.ts', 'erase-identity.ts', 'erase-outcome.ts', 'erase.ts', 'live-refresh.ts',
     'migrate.ts', 'record-host.ts', 'record-session-content.ts', 'record-session-erase.ts',
     'record-session-mirror.ts', 'record-session.ts', 'record-transfer.ts', 'refresh-pause.ts',
     'roadmap-doc.ts', 'save-state.ts', 'sync-manager.ts', 'transfer-deadline.ts',
@@ -44,12 +44,12 @@ export const IPHONE_INPUTS = {
     'upload-rules.ts', 'upload-save.ts', 'upload-schema.ts', 'upload-screening.ts',
     'upload-text.ts', 'upload-usage.ts', 'upload-view.ts',
   ],
-  /** My health's rows, edits and forms: the record writes, the plain medicine form, profile and value edits, Apple Health and Health Records, units and typed numbers, the plain tiles, the plan layout, the US product overlay, reminder words. */
+  /** My health's rows, edits and forms: the record writes, the plain medicine form, profile and value edits, Apple Health and Health Records, units and typed numbers, the plain tiles, the plan layout and the rows built from the plan, the US product overlay, reminder words. */
   myHealth: [
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
     'device-import.ts', 'health-records-fhir.ts', 'health-records-import.ts', 'history-change.ts',
     'input-form.ts', 'medication-annotations.ts', 'medication-change.ts', 'medication-fields.ts',
-    'medication-options.ts', 'one-line.ts', 'phone-units.ts', 'plan-sections.ts', 'plan-series.ts',
+    'medication-options.ts', 'metric-tint.ts', 'one-line.ts', 'phone-units.ts', 'plan-rows.ts', 'plan-sections.ts', 'plan-series.ts', 'plan-topics.ts',
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',
     'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-test-sheet.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
     'state-edits.ts', 'supplement-dose.ts', 'typed-number.ts', 'types.ts',

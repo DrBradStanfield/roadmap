@@ -13,12 +13,6 @@ import type { PdfFragment } from '@roadmap/health-core/pdf-layout';
 const workerBlob = new Blob([WITH_RESOLVERS_PREFIX, workerCode], { type: 'application/javascript' });
 pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(workerBlob);
 
-/** A scanned page's longest rendered side in pixels, the iPhone app's cap (LabFileReader.jpegPage; US-12 AC22). */
-const MAX_RENDER_SIDE = 2000;
-
-/** 1.5x, or less when 1.5x would put a side past MAX_RENDER_SIDE: a photo saved as a PDF has a page as large as its pixels. */
-const renderScale = ({ width, height }: { width: number; height: number }) => Math.min(1.5, MAX_RENDER_SIDE / Math.max(width, height));
-
 /** The read's limits, from the caller (pdf-read-rules.ts): this chunk imports nothing the upload bundle holds (US-12 AC33). */
 export interface PdfReadRules {
   /** Pages read; more are counted as truncated (AC9). */
@@ -27,6 +21,8 @@ export interface PdfReadRules {
   maxPageChars: number;
   /** A page whose joined runs hold more characters than this is read as text, else rendered as a scan (US-52 AC24). */
   textThreshold: number;
+  renderScale: (page: { width: number; height: number }) => number;
+  pdfJpegQuality: number;
   cutText: (text: string, max: number) => string;
   /** A text page as today's text with some spaces made TABs or line breaks (rows and columns kept); null when it cannot keep today's order (AC35). */
   layoutPage: (fragments: PdfFragment[]) => string | null;
@@ -72,7 +68,7 @@ export async function extractFromPdf(file: File, rules: PdfReadRules, signal?: A
   }
 }
 
-async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, textThreshold, cutText, layoutPage }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
+async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars, textThreshold, renderScale, pdfJpegQuality, cutText, layoutPage }: PdfReadRules): Promise<{ pages: PageContent[]; truncated: boolean }> {
   const pageCount = Math.min(pdf.numPages, maxPages);
   const pages: PageContent[] = [];
   let cut = false;
@@ -100,7 +96,7 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Failed to get canvas 2D context');
       await page.render({ canvasContext: ctx, viewport }).promise;
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      const dataUrl = canvas.toDataURL('image/jpeg', pdfJpegQuality);
       const base64 = dataUrl.split(',')[1];
       // Release GPU-backed pixel buffer immediately
       canvas.width = 0;

@@ -5,8 +5,9 @@
 # Path: claude/* PR → Claude Review posts "VERDICT: APPROVE <head-sha>" →
 # this workflow verifies (same-repo claude/* PR, 'test' check green on that
 # exact sha, verdict comment authored by a trusted bot login, every commit
-# authored by DrBradStanfield, no 'hold' label, no path under ios/) → opens the veto issue (native email to Brad) → waits 30 min →
-# re-verifies (sha unchanged, still open, no 'hold') → if the branch is behind
+# authored by DrBradStanfield, the 'auto-ship' label and no 'hold' label (US-46 AC21: opt-in), no path under ios/) →
+# opens the veto issue (native email to Brad) → waits 30 min →
+# re-verifies (sha unchanged, still open, still 'auto-ship' and no 'hold') → if the branch is behind
 # main, merges main into it via the API and re-runs 'test' on the new head
 # (US-46 AC5; up to 3 rounds) → merges at that exact sha → dispatches pages.yml
 # (AC15, AC16) and deploy.yml, which runs its own gate job (the
@@ -18,7 +19,7 @@
 # + 3 x (~1 min update + ~12 min test wait) = ~80 min worst case, hence
 # timeout-minutes 90.
 #
-# VETO = close the PR or add the 'hold' label, any time before merge.
+# VETO = close the PR, add the 'hold' label or remove the 'auto-ship' label, any time before merge.
 #
 # Security notes: the verdict is trusted only from claude[bot], the login
 # claude-code-action posts the review as (not github-actions[bot], which any
@@ -72,12 +73,16 @@ jobs:
           head_ref=$(pr_json | jq -r '.head.ref')
           head_repo=$(pr_json | jq -r '.head.repo.full_name')
           HEAD_SHA=$(pr_json | jq -r '.head.sha')
-          labels=$(pr_json | jq -r '[.labels[].name] | join(",")')
+          # US-46 AC21: a PR ships only if it opted in. The live labels hold 'auto-ship' and not 'hold';
+          # an unreadable answer is not an opt-in.
+          opted_in() {
+            pr_json | jq -e 'any(.labels[]; .name == "auto-ship") and all(.labels[]; .name != "hold")' >/dev/null
+          }
 
           [ "${state}" = "open" ] || { echo "PR not open."; exit 0; }
           case "${head_ref}" in claude/*) ;; *) echo "Not a claude/* branch — auto-ship only handles agent PRs."; exit 0;; esac
           [ "${head_repo}" = "${GITHUB_REPOSITORY}" ] || { echo "Fork PR — never auto-shipped."; exit 0; }
-          case ",${labels}," in *,hold,*) echo "'hold' label present — vetoed."; exit 0;; esac
+          opted_in || { echo "No 'auto-ship' label, or 'hold' present — not shipping."; exit 0; }
 
           # iPhone code (Brad 2026-11-27, US-46 AC20): a PR that changes, adds, deletes or
           # renames any path under ios/ (in any case) is never auto-merged. The file list is
@@ -209,7 +214,7 @@ jobs:
               "${review}" \
               "" \
               "## To veto" \
-              "Close the PR, or add the \`hold\` label, before the window ends: ${pr_url}" \
+              "Close the PR, add the \`hold\` label or remove the \`auto-ship\` label before the window ends: ${pr_url}" \
               "" \
               "---" \
               "After merge, deploy.yml runs its gate job (the production environment itself has no wait timer)." \
@@ -224,11 +229,10 @@ jobs:
 
           # Re-verify nothing changed during the window.
           state=$(pr_json | jq -r '.state'); sha_now=$(pr_json | jq -r '.head.sha')
-          labels=$(pr_json | jq -r '[.labels[].name] | join(",")')
           veto=""
           [ "${state}" = "open" ] || veto="PR closed during window"
           [ "${sha_now}" = "${HEAD_SHA}" ] || veto="new commits during window (${sha_now})"
-          case ",${labels}," in *,hold,*) veto="'hold' label added";; esac
+          opted_in || veto="'auto-ship' label removed or 'hold' label added"
           if [ -n "${veto}" ]; then
             gh issue close "${issue}" -R "${GITHUB_REPOSITORY}" --comment "NOT merged — ${veto}."
             echo "Vetoed: ${veto}"; exit 0
@@ -277,14 +281,14 @@ jobs:
             wait_test
             # US-46 AC3/AC4: failed = exit 0, still pending = red.
             [ "${st}" = success ] || skip "'test' ${st} on ${HEAD_SHA} after updating to main" "$([ "${st}" = failed ] && echo 0 || echo 1)"
-            labels=$(pr_json | jq -r '[.labels[].name] | join(",")')
             [ "$(pr_json | jq -r '.state')" = "open" ] || skip "PR closed while updating"
-            case ",${labels}," in *,hold,*) skip "'hold' label added while updating";; esac
+            opted_in || skip "'auto-ship' label removed or 'hold' label added while updating"
           done
           main_sha=$(api commits/main --jq '.sha')
           behind; [ "${behind}" -eq 0 ] \
             || skip "main keeps moving; branch still behind after 3 updates"
 
+          opted_in || skip "'auto-ship' label removed or 'hold' label added before the merge"
           step="merging"
           gh pr merge "${PR}" -R "${GITHUB_REPOSITORY}" --merge --match-head-commit "${HEAD_SHA}"
           merged=1

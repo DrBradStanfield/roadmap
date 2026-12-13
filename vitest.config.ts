@@ -17,15 +17,6 @@ import { inCI, workerCap } from "./scripts/test-workers.mjs";
 //    including mirror `*.test.ts` files that aren't real suites. Exclude that dir so vitest
 //    doesn't try to run them.
 export default defineConfig({
-  // Resolve the workspace package to its SOURCE, exactly like the widget vite
-  // configs do. Without this, tests import dist/ — which is gitignored, never
-  // built in CI (test:all went red the first time a widget test imported the
-  // package name), and goes silently stale locally after any src edit.
-  resolve: {
-    alias: {
-      '@roadmap/health-core': new URL('./packages/health-core/src', import.meta.url).pathname,
-    },
-  },
   // A session worktree's node_modules is a link to its own package clone, outside the repo (docs/git-workflow.md).
   // Vite resolves it to that real path, outside this root, and refuses a `?raw` import from there ("Denied ID",
   // widget-src/src/upload-entry.test.ts), so allow the real folder beside the root (the same path without a link).

@@ -8,10 +8,10 @@
  * wheels); `advancePauseMs` is ADVANCE_PAUSE_MS (SystolicAdvance.pause); `metricTint` and
  * `labTint` are metric-tint.ts (MetricChart.palette's light values); `lpaUnits` is LPA_UNITS, in
  * its order (RecordStore.lpaUnits, US-25 AC43). US-25 AC55: `topicIds` is TOPICS' order (HealthTopic's
- * cases); `uploadLabsPlacements` is UPLOAD_LABS_PLACEMENTS (HealthTopic.uploadLabsEvent); `lipidRows`
- * is the Cholesterol topic's rows (TopicPlan's lipid list); `syncWords` are the web's three save words
- * that match the iPhone's headline (sync-control.tsx, SyncStatusText.headline), `{provider}` for the
- * provider's name; `recordChangedSinceAsked` is RECORD_CHANGED_SINCE_ASKED (ChatEdits.moved);
+ * cases); `uploadLabsPlacements` is UPLOAD_LABS_PLACEMENTS (HealthTopic.uploadLabsEvent); `syncWords` are the three save words both
+ * clients say (sync-words.ts, SyncStatusText.headline), `{provider}` for the provider's name; US-09
+ * AC76: `syncProblemWords` are sync-words.ts' sign-in and not-reached words with the iPhone's place
+ * (the "Sign in again" rows, OAuthClient.Failure.signInAgain, SyncProblem's unreachable words); `recordChangedSinceAsked` is RECORD_CHANGED_SINCE_ASKED (ChatEdits.moved);
  * `chatDeleted` is the chat step's line beside a record not erased (EraseText.failed, notWritten).
  * US-03 AC14: `pressureOrder` is PRESSURE_ORDER (BloodPressureSheet.pressureOrder, the line under its boxes).
  *
@@ -27,9 +27,9 @@ import { ADVANCE_PAUSE_MS } from './bp-advance';
 import { RECORD_CHANGED_SINCE_ASKED } from './erase';
 import { eraseOutcomeWords } from './erase-outcome';
 import { LAB_TINT, METRIC_TINT } from './metric-tint';
-import { TOPICS, planSections } from './plan-sections';
-import { planTopics } from './plan-topics';
+import { TOPICS } from './plan-sections';
 import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
+import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from './sync-words';
 import { LPA_UNITS, UNIT_DEFS } from './units';
 import { cmToFeetInches } from './units-display';
 import { BIRTH_YEAR_MIN, PRESSURE_ORDER, birthInFuture } from './validation';
@@ -54,25 +54,10 @@ function feetAndInches() {
   return { heightFeet: span('feet'), heightInches: span('inches') };
 }
 
-/** The Cholesterol topic's rows, in order, for a full form with no derived rows. */
-function lipidRows(): string[] {
-  const facts = { formFull: true, derived: { whtr: false, nonHdl: false, egfr: false }, weightAskedWithHeight: false, labValues: [], deviceHealth: false, screeningNote: false };
-  const layout = planTopics(planSections([]), { medications: [], screenings: [] }, facts);
-  const rows = layout.kind === 'topics' ? layout.topics.find((t) => t.topic === 'cholesterol')?.rows ?? [] : [];
-  return rows.flatMap((row) => (row.kind === 'core' ? [row.metric] : []));
-}
-
-const webSource = (file: string) => readFileSync(join(__dirname, '../../../widget-src', file), 'utf8');
-/** One of the web's save words (sync-control.tsx), a provider's name as `{provider}`. */
-function webSaveWord(name: string): string {
-  const m = new RegExp(`^const ${name} = (?:\\(provider: string\\) => \`(.*)\`|'(.*)');$`, 'm').exec(webSource('standalone/sync-control.tsx'));
-  if (!m) throw new Error(`sync-control.tsx: no ${name}`);
-  return (m[1] ?? m[2]).replace('${provider}', '{provider}');
-}
 
 function generate() {
   return {
-    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, plan-topics.ts, upload-events.ts, erase.ts, erase-outcome.ts; widget-src/standalone/sync-control.tsx',
+    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, erase.ts, erase-outcome.ts, sync-words.ts',
     birthYearMin: BIRTH_YEAR_MIN,
     latestBirthMonth: MOMENTS.flatMap(({ now, years }) => years.map((year) => ({ now, year, month: latestMonth(year, now) }))),
     ...feetAndInches(),
@@ -82,8 +67,8 @@ function generate() {
     lpaUnits: LPA_UNITS,
     topicIds: TOPICS.map((t) => t.topic),
     uploadLabsPlacements: UPLOAD_LABS_PLACEMENTS,
-    lipidRows: lipidRows(),
-    syncWords: { saving: webSaveWord('SAVING_TO'), synced: webSaveWord('SYNCED_TO'), notSynced: webSaveWord('NOT_SYNCED') },
+    syncWords: { saving: SAVING_TO('{provider}'), synced: SYNCED_TO('{provider}'), notSynced: NOT_SYNCED },
+    syncProblemWords: { signInAgain: SIGN_IN_AGAIN('{provider}'), signInDetail: SIGN_IN_TO_KEEP_SYNCING, notReached: `${NOT_REACHED('{provider}')}. ${CHANGES_WAIT_ON(PLACE.phone)}` },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
     pressureOrder: PRESSURE_ORDER,
@@ -146,7 +131,6 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
 
     it('the table holds what the web and health-core say today', () => {
       expect(table.topicIds[0]).toBe('weight');
-      expect(table.lipidRows).toEqual(['apob', 'ldl', 'total_cholesterol', 'hdl', 'triglycerides', 'lpa']);
       expect(table.syncWords).toEqual({ saving: 'Saving to {provider}\u2026', synced: 'Synced to {provider}', notSynced: 'Not synced yet.' });
       expect(table.chatDeleted).toBe('Your chat history was deleted.');
     });
@@ -160,13 +144,23 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       expect(placed).toHaveLength(table.uploadLabsPlacements.length);
     });
 
-    it('TopicPlan\'s lipid rows are the Cholesterol topic\'s, in order', () => {
-      expect(JSON.parse(match('MyData/TopicPlan.swift', /^\s*lipids = \[(.*?)\]\.compactMap/m)[1].replace(/^/, '[') + ']')).toEqual(table.lipidRows);
-    });
-
     it('SyncStatusText\'s headlines are the web\'s three save words', () => {
       const headline = (status: string) => match('Sync/SyncStatusText.swift', new RegExp(`^\\s*case \\.${status}: "(.*)"$`, 'm'))[1].replace('\\(provider.label)', '{provider}');
       expect({ saving: headline('saving'), synced: headline('synced'), notSynced: headline('problem') }).toEqual(table.syncWords);
+    });
+
+    it('US-09 AC76: the iPhone\'s sign-in and not-reached words are sync-words.ts\' with "this iPhone"', () => {
+      expect(table.syncProblemWords).toEqual({
+        signInAgain: 'Sign in to {provider} again',
+        signInDetail: 'Sign in again to keep syncing.',
+        notReached: '{provider} could not be reached. Your changes are on this iPhone, and go up when it answers.',
+      });
+      const named = (s: string) => s.replace('\\(provider.label)', '{provider}');
+      for (const file of ['Sync/SyncView.swift', 'App/WelcomeView.swift']) {
+        expect(named(match(file, /Label\("(Sign in to [^"]*)", systemImage: "person\.badge\.key"\)/)[1]), file).toBe(table.syncProblemWords.signInAgain);
+      }
+      expect(match('Sync/OAuthClient.swift', /case \.signInAgain: "(.*)"$/m)[1]).toBe(table.syncProblemWords.signInDetail);
+      expect(named(match('Sync/SyncProblem.swift', /case \.unreachable: "(.*)"$/m)[1])).toBe(table.syncProblemWords.notReached);
     });
 
     it('ChatEdits.moved is RECORD_CHANGED_SINCE_ASKED; EraseText\'s chat line is the chat step\'s', () => {

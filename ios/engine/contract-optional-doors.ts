@@ -2,6 +2,7 @@
 // out of the hashed file, so adding one keeps the bridge id. DOORS spreads them in at this place.
 import type { Door } from './contract';
 import { callback, flag, text } from './contract-wire';
+import { UPLOAD_STEP } from './contract-upload-step';
 import { UPLOAD_VIEW } from './contract-upload-view';
 import { LAB_SEARCH } from './contract-lab-search';
 import { UPLOAD_VERDICTS } from './contract-upload-verdicts';
@@ -39,7 +40,7 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['request', text]],
     result: UPLOAD_VERDICTS,
-    returns: "Shared upload PR 3 (US-52 AC7): the upload's verdicts for one pick, by health-core upload-rules (fileVerdict, zipMemberVerdict, UPLOAD_LIMITS.phone), as JSON {limits: {fileBytes, zipBytes, filesPerPick, zipMembers, pdfPages, textPageChars, folderBytes, photoPx, sendsInFlight, convertsInFlight}, files: [verdict], zipMembers: [verdict]} for request {files: [{name, bytes}], zipMembers: [path]}, in order; each verdict \"keep\", \"tooLarge\", \"unsupported\" or \"hidden\". An engine before it has no such door: the app reads that as unavailable (optionalCall answers nil) and keeps nothing: the shared upload runs only on an engine that has the door, and the app holds no Swift copy of these rules (lead U14). Also fileTypes (US-52 AC19, health-core PHONE_FILE_TYPES): {extension: MIME type} for each kind a picked file is read as; a folder's walk keeps these, so it keeps what a direct pick keeps. The app also reads limits' pdfPages, textPageChars, photoPx and filesPerPick, and (US-52 AC24) textPageThreshold: a PDF page with more characters than it is read as text, else as a scan. An engine before fileTypes sends none, and the app walks today's kinds (pdf, jpg, jpeg, png, heic); a limit missing reads as today's value; an app before them ignores both.",
+    returns: "Shared upload PR 3 (US-52 AC7): the upload's verdicts for one pick, by health-core upload-rules (fileVerdict, zipMemberVerdict, UPLOAD_LIMITS.phone), as JSON {limits: {fileBytes, zipBytes, filesPerPick, zipMembers, pdfPages, textPageChars, folderBytes, photoPx, sendsInFlight, convertsInFlight}, files: [verdict], zipMembers: [verdict]} for request {files: [{name, bytes}], zipMembers: [path]}, in order; each verdict \"keep\", \"tooLarge\", \"unsupported\" or \"hidden\". An engine before it has no such door: the app reads that as unavailable (optionalCall answers nil) and keeps nothing: the shared upload runs only on an engine that has the door, and the app holds no Swift copy of these rules (lead U14). Also fileTypes (US-52 AC19, health-core PHONE_FILE_TYPES): {extension: MIME type} for each kind a picked file is read as; a folder's walk keeps these, so it keeps what a direct pick keeps. The app also reads limits' pdfPages, textPageChars, photoPx and filesPerPick, and (US-52 AC24) textPageThreshold: a PDF page with more characters than it is read as text, else as a scan. The optional pdfRenderScale, pdfMaxRenderSide and pdfJpegQuality set the scan size and JPEG quality (US-12 AC22). An engine before fileTypes sends none, and the app walks today's kinds (pdf, jpg, jpeg, png, heic); a limit missing reads as today's value; an app before them ignores both.",
   },
   cloudOnline: {
     kind: 'sync',
@@ -69,6 +70,7 @@ export const OPTIONAL_DOORS = {
     returns: "Shared upload (US-52 AC8c): a new upload's state JSON (health-core initialUpload) for platform \"web\" or \"phone\"; any other platform is refused (\"invalid-platform\").",
   },
   uploadStepJson: {
+    result: UPLOAD_STEP,
     kind: 'sync',
     envelope: true,
     optionalDoor: true,
@@ -113,5 +115,12 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['locale', text], ['timeZone', text], ['measurement', text], ['regionMeasurement', text]],
     returns: "US-05 AC8: one bare word, never JSON (health-core phoneUnitSystem): \"conventional\" or \"si\", the units a new record starts in, for the phone's BCP 47 tag, IANA time zone, measurement system and its region's own one (CLDR's ms values: \"metric\", \"ussystem\", \"uksystem\"). The US system gives \"conventional\"; another system chosen over the region's gives \"si\"; else health-core detectUnitSystem, the web's first-visit rule. An app runs only an engine at least as new as its bundled one, so the door is there; without it (a broken engine) optionalCall answers nil, and the app takes newRecordJson's region answer.",
+  },
+  labResultsRulesJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [],
+    returns: "Lead M1 (US-72): the lab results rules version, health-core HEALTH_RECORDS_RULES_VERSION, as JSON {version} (a whole number, 4 when added). The app keeps the version its lab results anchor was kept under; a different one clears the anchor, so every result is read again. An engine before it has no such door: optionalCall answers nil, and the app moves nothing: the anchor and the stored version are kept.",
   },
 } satisfies Record<string, Door>;

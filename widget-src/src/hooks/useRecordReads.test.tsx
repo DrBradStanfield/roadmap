@@ -5,6 +5,7 @@
  * rules.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { LoadedData } from '../lib/storage';
 import { act } from 'react';
 import { renderHook } from '@testing-library/react';
 
@@ -28,10 +29,12 @@ vi.mock('../lib/roadmap-data', () => ({
   loadLatestMeasurementsSync: () => data.latest,
   loadLabValuesSync: () => data.labRows,
 }));
-const mirror = vi.hoisted(() => ({ saved: [] as unknown[][], cached: null as unknown }));
+const mirror = vi.hoisted(() => ({ saved: [] as LoadedData[], cached: null as unknown }));
 vi.mock('../lib/storage', () => ({
-  saveToLocalStorage: (...a: unknown[]) => { mirror.saved.push(a); },
-  loadFromLocalStorage: () => mirror.cached,
+  saveToLocalStorage: (_erase: string, m: LoadedData) => {
+    mirror.saved.push(m);
+  },
+  tabMirror: () => mirror.cached,
 }));
 
 import { useRecordReads } from './useRecordReads';
@@ -77,7 +80,7 @@ describe('US-21: the lab rows', () => {
     act(() => { read = view.result.current.refreshLabValues(); });
     await act(async () => { data.labReads[0].resolve([egfrRow(40)]); await read; });
     expect(mirror.saved).toHaveLength(1);
-    const [inputs, , , kept, labEgfr, psa] = mirror.saved[0];
+    const { inputs, screenings: kept, labEgfr, psa } = mirror.saved[0];
     expect([inputs, kept]).toEqual([{ birthYear: 1962 }, screenings]); // the mirror's own profile and lists
     expect(labEgfr).toMatchObject({ labEgfr: 40 });
     expect(psa).toMatchObject({ id: 'vague', raisedBefore: true });
@@ -104,10 +107,10 @@ describe('US-15 AC10: reloadValues', () => {
     expect(got).toBe(latest);
     expect(setters.setPreviousMeasurements).toHaveBeenCalledWith(latest.previousMeasurements);
     expect(mirror.saved).toHaveLength(1);
-    expect(mirror.saved[0].slice(0, 4)).toEqual([latest.inputs, latest.previousMeasurements, [], []]);
+    expect(mirror.saved[0]).toMatchObject({ inputs: latest.inputs, previousMeasurements: latest.previousMeasurements, medications: [], screenings: [] });
     // The lab eGFR and the newest usable PSA ride in the mirror too (US-07 AC7).
-    expect(mirror.saved[0][4]).toMatchObject({ labEgfr: 40 });
-    expect(mirror.saved[0][5]).toMatchObject({ id: 'p1', value: 1.2 });
+    expect(mirror.saved[0].labEgfr).toMatchObject({ labEgfr: 40 });
+    expect(mirror.saved[0].psa).toMatchObject({ id: 'p1', value: 1.2 });
     expect(setters.setHistory).toHaveBeenCalledWith(data.history);
     expect(setters.setLabValueHistory).toHaveBeenCalledWith([egfrRow(40)]);
   });
@@ -123,13 +126,13 @@ describe('US-15 AC10: reloadValues', () => {
     act(() => { read = view.result.current.reloadValues(() => shown() as never); });
     await act(async () => { await Promise.resolve(); });
     await act(async () => { data.labReads[0].resolve([]); await read; });
-    expect(mirror.saved.map((args) => args[0])).toEqual([page]);
+    expect(mirror.saved.map(m => m.inputs)).toEqual([page]);
     // The hold ends while the read is on its way: the mirror takes the record read, not the profile from before.
     act(() => { read = view.result.current.reloadValues(() => shown() as never); });
     await act(async () => { await Promise.resolve(); });
     shown = () => undefined;
     await act(async () => { data.labReads[1].resolve([]); await read; });
-    expect(mirror.saved.map((args) => args[0])).toEqual([page, latest.inputs]);
+    expect(mirror.saved.map(m => m.inputs)).toEqual([page, latest.inputs]);
   });
 
   it('US-34 AC10 (H16b): a copy of what the page shows gives the mirror its profile and lists, beside the values read', async () => {
@@ -139,7 +142,7 @@ describe('US-15 AC10: reloadValues', () => {
     const { view } = setup();
     const page = { inputs: { birthYear: 1980 }, medications: [], screenings: [] };
     await act(async () => { await view.result.current.reloadValues(() => page as never); });
-    expect(mirror.saved.map((args) => args.slice(0, 4))).toEqual([[page.inputs, [{ metricType: 'ldl', value: 1.9 }], [], []]]);
+    expect(mirror.saved).toMatchObject([{ inputs: page.inputs, previousMeasurements: [{ metricType: 'ldl', value: 1.9 }], medications: [], screenings: [] }]);
   });
 
   it('US-34 AC10 (H16): a read the page does not show (null) replaces and writes nothing; one that stops being shown while its lab read waits writes nothing from then on', async () => {
@@ -188,7 +191,7 @@ describe('US-15 AC10: reloadValues', () => {
     await old;
     expect(setters.setHistory.mock.calls).toEqual([[latest.history]]);
     expect(setters.setLabValueHistory.mock.calls).toEqual([[[egfrRow(50)]]]);
-    expect(mirror.saved.map(args => args[1])).toEqual([latest.previousMeasurements]);
+    expect(mirror.saved.map(m => m.previousMeasurements)).toEqual([latest.previousMeasurements]);
   });
 
   it.each(['reloadValues', 'refreshLabValues'] as const)('US-34 AC14: an erase drops a pending %s even without a newer read', async method => {

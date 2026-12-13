@@ -5,6 +5,7 @@
  * and the mirror keeps its own saved profile. Real mirror storage; the store
  * is a stub. Synthetic data only.
  */
+import { saveGuestMirror } from '../testing/guest-mirror';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { renderHook } from '@testing-library/react';
@@ -23,6 +24,7 @@ vi.mock('../lib/roadmap-data', () => {
     saveScreening: async (key: string, value: string) => { store.screenings = [...store.screenings, answer(key, value)]; return true; },
     saveMedication: async () => true,
     loadLatestMeasurements: async () => latest(),
+    getEraseIdentity: () => '[0,null]',
     loadLatestMeasurementsSync: () => latest(),
     loadLabValuesSync: () => [],
     loadAllHistorySync: () => [VAGUE],
@@ -30,7 +32,7 @@ vi.mock('../lib/roadmap-data', () => {
 });
 
 import { useListSaves } from './useListSaves';
-import { loadFromLocalStorage, MIRROR_KEY, saveToLocalStorage } from '../lib/storage';
+import { loadFromLocalStorage, MIRROR_KEY } from '../lib/storage';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 function setup() {
@@ -43,7 +45,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   store.screenings = [answer('prostate_psa_value', '6.5')];
   // The mirror as a read wrote it: the page's saved profile, no PSA answers yet, so no flag.
-  saveToLocalStorage({ sex: 'male', birthYear: 1962 }, [VAGUE], [], [], null, VAGUE);
+  saveGuestMirror({ sex: 'male', birthYear: 1962 }, [VAGUE], [], [], null, VAGUE);
 });
 afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
 

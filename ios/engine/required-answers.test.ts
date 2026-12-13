@@ -5,9 +5,14 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { buildErasedFile } from '../../packages/health-core/src/erase';
+import { MAX_COUNTER } from '../../packages/health-core/src/migrate';
+import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
+import { add, damagedCopy, FakeDropbox, FakeDrive, heldEraseNews, phone, recordWith, withOtherCopy } from './cloud.test-helpers';
+import { settledJson } from './app-doors';
+import { eventPayloads, readerAnswers } from './contract-reader-answers';
 import { DOORS } from './contract';
 import type { Named, WireType } from './contract-json';
-import { contractSchema } from './contract-swift';
+import { contractSchema, engineDoorsSwift, generatedFiles } from './contract-swift';
 import { answeredText } from './bundle.test-helpers';
 import { newRecord, readRecord } from './my-data';
 
@@ -41,6 +46,7 @@ const full = {
   labValues: [...sample.labValues, lab('ldl-limit', 'ldl', 1, 'mmol/L', '2026-08-01', { comparator: '<' }), lab('ldl-today', 'ldl', 2.5, 'mmol/L', '2026-10-21'),
     lab('creatinine-1', 'creatinine', 80, 'µmol/L', '2026-09-01'), lab('creatinine-0', 'creatinine', 85, 'µmol/L', '2026-03-01'),
     lab('psa-1', 'psa', 1.2, 'ng/mL', '2026-09-01'),
+    lab('total-1', 'total_cholesterol', 5.2, 'mmol/L', '2026-09-01'), lab('hdl-1', 'hdl', 1.3, 'mmol/L', '2026-09-01'),
     lab('ferritin-1', 'ferritin', 120, 'µg/L', '2026-09-01', { core: undefined, referenceLow: 30, referenceHigh: 300 }),
     lab('ferritin-0', 'ferritin', 110, 'mmol/L', '2026-03-01', { core: undefined })],
   medications: sample.medications.map((row: object) => ({ ...row, doseValue: null, doseUnit: null })),
@@ -73,6 +79,7 @@ function capture(name: string, record: string) {
       : name === 'full' ? { field: 'ldlC', value: 2.2, unit: 'mmol/L' } : { field: 'ldlC', value: 130, unit: 'mg/dL' }),
   ];
   return {
+    aboutPageFor: answeredText('aboutPageFor', name === 'empty' ? 'steps' : 'apob'),
     screenJson: answeredText('screenJson', record, now, deviceId, '{}', name === 'conventional').replace(/"ms":\d+/, '"ms":0'),
     historyJson: answeredText('historyJson', record, ...(HISTORY[name] ?? ['weight']).slice(0, 1), now, deviceId, '{}', ...(HISTORY[name] ?? []).slice(1)),
     chatEditsJson: answeredText('chatEditsJson', record, JSON.stringify(edits), now, deviceId, now.slice(0, 10), '{}'),
@@ -81,17 +88,89 @@ function capture(name: string, record: string) {
 }
 const rows = Object.entries(records).map(([name, file]) => ({ name, ...capture(name, JSON.stringify(file)) }));
 
-it('US-25 AC64 captures the same answers for XCTest', () => {
-  const path = join(__dirname, '__fixtures__/required-answers.json');
-  const text = JSON.stringify(rows, null, 2) + '\n';
+async function settle(name: keyof typeof readerAnswers, ...args: unknown[]) {
+  expect(answeredText(name, ...args, now, deviceId)).toBe('');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const text = settledJson();
+  expect(JSON.parse(text).ok).toBe(true);
+  return text;
+}
+
+async function chatAnswers() {
+  const exchange = JSON.stringify({ conversationId: 'c1', isNew: true, userText: 'Question', assistantText: 'Answer', isFallback: true });
+  const recorded = await settle('chatRecordExchangeJson', null, exchange);
+  const { value } = readerAnswers.chatRecordExchangeJson.parse(JSON.parse(recorded));
+  const list = await settle('chatListJson', value);
+  const messages = await settle('chatMessagesJson', value, 'c1');
+  const deleted = await settle('chatDeleteJson', value, 'c1');
+  const refused = await settle('chatRecordExchangeJson', JSON.parse(deleted).value, exchange);
+  return { recorded, list, messages, deleted, refused };
+}
+
+function replay(name: string, capture: unknown) {
+  const path = join(__dirname, `__fixtures__/${name}-answers.json`);
+  const text = JSON.stringify(capture, null, 2) + '\n';
   if (process.env.WRITE_REQUIRED_ANSWERS) writeFileSync(path, text);
   expect(readFileSync(path, 'utf8') === text).toBe(true);
   const hash = createHash('sha256').update(text).digest('hex');
   expect(readFileSync(join(__dirname, '../HealthRoadmapTests/RequiredAnswersTests.swift'), 'utf8')).toContain(hash);
+}
+
+it('US-25 AC64 captures the same answers for XCTest', () => replay('required', rows));
+
+it('US-25 AC72 gives each Swift chat call its decoder and reads saved beside value', () => {
+  const swift = engineDoorsSwift();
+  for (const [name, type] of Object.entries({
+    ChatListJson: '[ChatConversation]', ChatMessagesJson: '[ChatMessage]', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
+  })) {
+    const door = name[0].toLowerCase() + name.slice(1);
+    expect(swift).toContain(`throws -> ${type} {\n        try settled(${type}.self, "${door}", [historyText`);
+    expect(swift).not.toContain(`func door${name}<`);
+  }
+  expect(swift).toContain('try settled(PhoneEraseAnswer.self, "erasePhoneJson", [recordText');
+  expect(generatedFiles()['HealthRoadmap/Engine/Generated/EngineAnswers.swift']).toContain('extension ChatRecorded: SettledWhole {}');
+});
+
+it('US-25 AC72 records a reply but cannot put it back after deletion', async () => {
+  const chat = await chatAnswers();
+  const deleted = readerAnswers.chatDeleteJson.parse(JSON.parse(chat.deleted).value);
+  expect(JSON.parse(deleted).conversations[0]).toMatchObject({ deleted: true, messages: [] });
+  expect(readerAnswers.chatRecordExchangeJson.parse(JSON.parse(chat.recorded)).saved).toBe(true);
+  expect(readerAnswers.chatRecordExchangeJson.parse(JSON.parse(chat.refused))).toEqual({ value: deleted, saved: false });
+  expect(readerAnswers.chatListJson.parse(JSON.parse(chat.list).value)).toEqual([{ id: 'c1', title: 'Question', createdAt: now, updatedAt: now }]);
+  expect(readerAnswers.chatMessagesJson.parse(JSON.parse(chat.messages).value)).toMatchObject([
+    { role: 'user', content: 'Question' }, { role: 'assistant', content: 'Answer', isFallback: true },
+  ]);
+  replay('chat', chat);
+});
+
+async function cloudEvents() {
+  const box = new FakeDropbox();
+  const record = await recordWith([], 'web');
+  const { engine, state } = await phone(box, JSON.stringify(record));
+  box.put({ ...record, schemaVersion: CURRENT_SCHEMA_VERSION + 1, meta: { ...record.meta, eraseEpoch: 3 } });
+  await engine.cloudOpen('dropbox', deviceId, false, false);
+  const [failure, failed] = state.events[0];
+  expect(failure).toBe('failed');
+  box.put(record);
+  const { erase } = JSON.parse(await engine.cloudOpen('dropbox', deviceId, false, false));
+  engine.cloudEdit(add('2026-10-07'), erase, 'si', now);
+  await engine.cloudFlush();
+  box.put(await recordWith(['2026-10-09'], 'web'));
+  await engine.cloudRefresh();
+  const synced = state.events.filter(([event]) => event === 'synced').map(([, payload]) => payload);
+  return { failed, synced: [...new Set(synced)] };
+}
+
+it('US-25 AC72 reports a newer record, a save and a fresh read', async () => {
+  const events = await cloudEvents();
+  expect(eventPayloads.failed.parse(JSON.parse(events.failed))).toEqual({ kind: 'too-new', eraseEpoch: 3, phase: 'open' });
+  expect(events.synced.map(word => eventPayloads.synced.parse(word))).toEqual(['', 'read']);
+  replay('event', events);
 });
 
 /** Each declared field the answers send as a value, `Type.field` (a union's `Type.case.field`). */
-function sentFields(): Set<string> {
+async function sentFields(): Promise<Set<string>> {
   const schema = contractSchema();
   const types = schema.types as Record<string, Named>;
   const sent = new Set<string>();
@@ -115,16 +194,63 @@ function sentFields(): Set<string> {
   for (const row of rows) for (const door of ['screenJson', 'historyJson', 'chatEditsJson', 'remindersJson'] as const) {
     walk((schema.doors[door] as { result: WireType }).result, JSON.parse(row[door]));
   }
+  const check = (name: keyof typeof readerAnswers, json: string) => {
+    const value = JSON.parse(json);
+    const parsed = readerAnswers[name].parse(value);
+    walk((schema.doors[name] as { result: WireType }).result, parsed);
+    return parsed;
+  };
+  const refusal = newerReminder(MAX_COUNTER);
+  walk(schema.doors.remindersJson.refusal!, DOORS.remindersJson.refusal.parse(refusal));
+  const { failed } = await cloudEvents();
+  walk(schema.eventPayloads.failed, eventPayloads.failed.parse(JSON.parse(failed)));
+  // US-10 AC23: an erase held by a copy that cannot be read sends its words.
+  walk(schema.eventPayloads.failed, eventPayloads.failed.parse((await heldEraseNews(damagedCopy(1))).at(-1)));
+  const chat = await chatAnswers();
+  const erased = await settle('erasePhoneJson', JSON.stringify(records.empty), JSON.parse(chat.recorded).value);
+  const result = readerAnswers.erasePhoneJson.parse(JSON.parse(erased).value);
+  expect(JSON.parse(result.record).meta.eraseEpoch).toBe(1);
+  walk(schema.doors.erasePhoneJson.settled!, result);
+  for (const [name, text] of [['chatListJson', chat.list], ['chatMessagesJson', chat.messages], ['chatRecordExchangeJson', chat.recorded]] as const) {
+    const type = schema.doors[name].settled!;
+    const envelope = JSON.parse(text);
+    walk(type, readerAnswers[name].parse(type.whole ? envelope : envelope.value));
+  }
+  for (const file of Object.values(records)) check('healthWritesJson', answeredText('healthWritesJson', JSON.stringify(file), now, deviceId));
+  for (const row of rows) check('aboutPageFor', row.aboutPageFor);
+  const index = readerAnswers.libraryIndexJson.parse(JSON.parse(answeredText('libraryIndexJson')));
+  walk((schema.doors.libraryIndexJson as { result: WireType }).result, index);
+  for (const { pages } of index.groups) for (const { id } of pages) {
+    expect(check('libraryPageJson', answeredText('libraryPageJson', id))).toMatchObject({ id });
+  }
+  expect(check('libraryPageJson', answeredText('libraryPageJson', 'missing'))).toBeNull();
+
+  // A second unreadable copy exercises the warning on an erase that lands (US-10 AC4a).
+  const drive = withOtherCopy(new FakeDrive(), '{');
+  drive.put(await recordWith(['2026-10-01'], 'web'));
+  const answer = drive.answer.bind(drive);
+  drive.answer = (url, headers, body, method) => (new URL(url).searchParams.get('q')?.includes('chat-history.json')
+    ? { status: 500, headers: {}, body: '' } : answer(url, headers, body, method));
+  const { engine } = await phone(drive);
+  expect(check('cloudErase', await engine.cloudErase(null, now))).toMatchObject({ success: false });
+  check('cloudOpen', await engine.cloudOpen('google-drive', deviceId, false, false));
+  expect(check('cloudErase', await engine.cloudErase(null, now))).toMatchObject({ erased: true, warning: expect.any(String) });
   return sent;
 }
 
-it('the synthetic records send every declared field at least once', () => {
+it('the synthetic records send every declared field at least once', async () => {
   const types = contractSchema().types as Record<string, Named>;
   const declared = Object.entries(types).flatMap(([name, shape]) => shape.type === 'object' ? shape.fields.map((f) => `${name}.${f.name}`)
     : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields.map((f) => `${name}.${c.tag}.${f.name}`)) : []);
   const reached = new Set(Object.keys(JSON.parse(readFileSync(join(__dirname, '__fixtures__/required-answer-shapes.json'), 'utf8')).types));
-  const sent = sentFields();
+  const sent = await sentFields();
   expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path))).toEqual([]);
+});
+
+it('aboutPageFor gives the measure’s link or null', () => {
+  const links = rows.map(({ aboutPageFor }) => readerAnswers.aboutPageFor.parse(JSON.parse(aboutPageFor)));
+  expect(links[0]).toBeNull();
+  expect(links[1]).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB' });
 });
 
 it('screenJson keeps My health when the plan needs details', () => {
@@ -158,6 +284,25 @@ it('chatEditsJson carries undo and seen unchanged and can refuse the review alon
   expect(edits[5].review?.lines[0].replaces).toBeTruthy();
   expect(edits[6].medications).toMatchObject({ lines: [], undo: null });
   expect(edits[6].medications?.refusal).toBeTruthy();
+});
+
+function newerReminder(eraseEpoch: unknown, schemaVersion = CURRENT_SCHEMA_VERSION + 1, door = 'remindersJson') {
+  const record = JSON.stringify({ ...records.empty, schemaVersion, meta: { ...records.empty.meta, eraseEpoch } });
+  return JSON.parse(answeredText(door, record, now, deviceId));
+}
+
+it('US-25 AC76 only the reminders refusal carries a checked header', () => {
+  // Swift reads the header only on this door's own refusal: its generated call alone passes the type.
+  expect(engineDoorsSwift().match(/refusal: \w+\.self/g)).toEqual(['refusal: ReminderRefusal.self']);
+  expect(engineDoorsSwift()).toContain('call("remindersJson", arguments, refusal: ReminderRefusal.self)');
+  const base = newerReminder(3, CURRENT_SCHEMA_VERSION + 1, 'planJson');
+  expect(base).toMatchObject({ ok: false, kind: 'refused', reason: 'record-too-new' });
+  expect(base).not.toHaveProperty('reminderHeader');
+  for (const eraseEpoch of [0, 1, 2, 3, MAX_COUNTER]) {
+    expect(newerReminder(eraseEpoch)).toEqual({ ...base, reminderHeader: { schemaVersion: CURRENT_SCHEMA_VERSION + 1, eraseEpoch } });
+  }
+  for (const bad of [undefined, null, -1, 1.5, '3', true, MAX_COUNTER + 1]) expect(newerReminder(bad)).toEqual(base);
+  expect(newerReminder(3, CURRENT_SCHEMA_VERSION + 1.5)).toEqual(base);
 });
 
 it('remindersJson returns firstSeen only when asked and advances the epoch on erase', () => {

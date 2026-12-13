@@ -18,7 +18,7 @@ import {
 } from './local-storage-adapter';
 import { getDeviceId } from './device-id';
 import { adoptLegacyEntries, BACKEND_KEY, clearOffFileHealthData, dropDraftsOnScreen, healthWritesAllowed, logOffId, noteCloudPage, noteDevicePage, ownsOffFileData, safeGetItem, safeRemoveItem, safeSetItem, type LogOffId } from '../lib/storage';
-import { legacyErase } from '../lib/stamped-storage';
+import { clearedEraseFor, noteClearedFor } from '../lib/cleared-erase';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { Sentry } from '../lib/sentry';
 import { trackProductEvent } from '../lib/server-api';
@@ -118,6 +118,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
   // The latest erase the screen was told to drop its drafts for: once per erase, since a value page open then
   // goes back one history entry for each drop (useValuePage).
   let droppedFor = '';
+  let openedAt: string | null = null;
   const base = {
     store,
     // A later erase than the page shows drops what its screen holds, once, in every tab; a page still loading shows
@@ -129,11 +130,21 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
         droppedFor = erase;
         dropDraftsOnScreen();
       }
-      if (ownsOffFileData(store.id) && !clearOffFileHealthData(keepOriginals, erase, legacyErase(store.id))) throw new Error('Off-file data still stored');
+      if (!ownsOffFileData(store.id)) return;
+      // Another tab can advance the mirror key while a legacy writer still edits the old record.
+      // A plain entry has no evidence of a newer erase than this page has seen. Stamps always win.
+      const page = shown ?? openedAt;
+      const key = clearedEraseFor(store.id);
+      const legacy = page && key && eraseLater(key, page) ? page : key;
+      if (!clearOffFileHealthData(keepOriginals, erase, legacy)) throw new Error('Off-file data still stored');
+      // The storefront mirror still checks this key. A late tab must never move it back.
+      const kept = clearedEraseFor(store.id);
+      if (kept === null || eraseLater(erase, kept)) noteClearedFor(store.id, erase);
     },
     // Entries from before they carried their erase take the one this browser kept for this store, or the record's.
     adoptLegacyOffFile: (erase: string) => {
-      if (ownsOffFileData(store.id)) adoptLegacyEntries(legacyErase(store.id) ?? erase);
+      openedAt = erase;
+      if (ownsOffFileData(store.id)) adoptLegacyEntries(clearedEraseFor(store.id) ?? erase);
     },
     ownsOffFileData: () => ownsOffFileData(store.id),
     // The localStorage record: a guest or on-device fallback tab keeps its

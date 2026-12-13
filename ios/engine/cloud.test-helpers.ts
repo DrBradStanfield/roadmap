@@ -137,7 +137,7 @@ export interface Server {
 }
 
 export async function phone(dropbox: Server, phoneText: string | null = null) {
-  const state = { phoneText, pending: false, generation: 1, events: [] as Array<[string, string]>, tokenRefreshes: 0, signedOut: false, phoneWriteError: '', sessions: [] as number[],
+  const state = { phoneText, owed: '', pending: false, generation: 1, events: [] as Array<[string, string]>, tokenRefreshes: 0, signedOut: false, phoneWriteError: '', sessions: [] as number[],
     /** The token Swift holds, and what a forced refresh replaces it with (null: unchanged). */
     token: 'token-1', refreshedToken: null as string | null,
     /** True: a forced refresh is refused (sign in again), while the token held is still handed out. */
@@ -147,7 +147,9 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
     /** Set: why Swift gave no token, sent beside `tokenError` (US-25 AC16i). Unset: none, as builds 11 to 13. */
     tokenCause: undefined as string | undefined,
     /** Phone writes that fail before one works (lead S54); `phoneRemoveFails`: removes that leave the file. */
-    phoneWriteFailures: 0, phoneRemoveFails: 0 };
+    phoneWriteFailures: 0, phoneRemoveFails: 0,
+    /** True: the marker native ignores the erase argument, as apps before US-25 AC16i's persisted erase. */
+    eraseIgnored: false };
   const encode = (text: string) => new Uint8Array(Buffer.from(text, 'utf8')).buffer;
   const decode = (bytes: ArrayBuffer) => Buffer.from(new Uint8Array(bytes)).toString('utf8');
   let next = 1;
@@ -189,12 +191,20 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
       state.phoneText = null;
     },
     // The marker as Swift keeps it (PhoneFiles): a generation that rises at every set.
-    pending(op: string) {
+    pending(op: string, erase?: { read?: string; expected?: string; write?: string }) {
+      // As PhoneFiles.pendingErase: no marker, no erase to read or write.
+      if (erase && !state.eraseIgnored) {
+        if (state.pending && erase.write !== undefined && erase.expected === state.owed) state.owed = erase.write;
+        erase.read = state.pending ? state.owed : '';
+      }
       if (op === 'set') {
         state.pending = true;
         state.generation += 1;
       }
-      if (op === `clear-if:${state.generation}`) state.pending = false;
+      if (op === `clear-if:${state.generation}`) {
+        state.pending = false;
+        state.owed = ''; // the marker file goes, and the erase it carried with it
+      }
       return state.pending ? state.generation : 0;
     },
     notify: (event: string, payload: string, session: number) => {
@@ -221,6 +231,15 @@ export async function phone(dropbox: Server, phoneText: string | null = null) {
   })) as unknown as Engine;
   opened.push(engine);
   return { engine, state, advance, doors };
+}
+
+/** The next launch: a fresh engine over what Swift kept on disk, the phone's copy and the marker
+ *  with any erase it carries, as the last engine left them. `phoneText` stands in for a copy changed since. */
+export async function relaunch(dropbox: Server, kept: Awaited<ReturnType<typeof phone>>['state'], phoneText = kept.phoneText) {
+  const next = await phone(dropbox, phoneText);
+  const { pending, generation, owed, eraseIgnored } = kept;
+  Object.assign(next.state, { pending, generation, owed, eraseIgnored });
+  return next;
 }
 
 /** A record with one weight row per day given, written by `device`. */
@@ -320,4 +339,34 @@ export class FakeDrive implements Server {
     }
     throw new Error(`FakeDrive has no ${method} ${url}`);
   }
+}
+
+/** A copy whose JSON parses but is not a record's shape, at erase epoch `epoch`: one the app cannot read. */
+export const damagedCopy = (epoch: number) => JSON.stringify({ meta: { eraseEpoch: epoch }, measurements: 'not a list' });
+
+/** `drive` with a second copy of the record, `other`, holding `bytes`: a copy the app cannot read (US-10 AC4a). */
+export function withOtherCopy(drive: FakeDrive, bytes: string): FakeDrive {
+  const answer = drive.answer.bind(drive);
+  drive.answer = (url, headers, body, method) => {
+    const u = new URL(url);
+    if (u.pathname.endsWith('/files/other')) return { status: 200, headers: {}, body: u.searchParams.has('alt') ? bytes : '{"version":"1"}' };
+    const response = answer(url, headers, body, method);
+    if (u.searchParams.get('q')?.includes('health-roadmap.json')) response.body = '{"files":[{"id":"file-1"},{"id":"other"}]}';
+    return response;
+  };
+  return drive;
+}
+
+/** US-10 AC23: the phone holds an erase (epoch 1) the readable Drive copy (epoch 0) lacks, beside an
+ *  unreadable copy `other`; its open merges it and the flush's save is held. The failed news it sends. */
+export async function heldEraseNews(other: string): Promise<Array<Record<string, unknown>>> {
+  const drive = withOtherCopy(new FakeDrive(), other);
+  drive.put(await recordWith(['2026-10-01'], 'web'));
+  const erased = await recordWith([], 'phone');
+  const { engine, state } = await phone(drive, JSON.stringify({ ...erased, meta: { ...erased.meta, eraseEpoch: 1 } }));
+  state.pending = true;
+  await engine.cloudOpen('google-drive', 'phone', false, false);
+  await engine.cloudFlush();
+  expect(drive.patches).toBe(0);
+  return state.events.filter(([event]) => event === 'failed').map(([, payload]) => JSON.parse(payload) as Record<string, unknown>);
 }

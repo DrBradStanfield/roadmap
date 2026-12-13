@@ -118,7 +118,7 @@
   is a blank widget for every shape; `lib/storage.ts`' safe accessors already
   covered them, and the remembered-backend key was the one caller that
   bypassed them (6T/6N/6J, US-09 AC16, PR #121). Escape: every standalone test stubs a
-  WORKING localStorage. Audit shortcut: `grep -rn "localStorage\." widget-src
+  WORKING localStorage (again 12-13, 80: canvas `measureText` answered nothing on one iOS 26 Safari, typed non-null; every test stubs a working canvas). Audit shortcut: `grep -rn "localStorage\." widget-src
   --include=*.ts* | grep -v test` — anything outside lib/storage.ts and a
   try/catch is this class again. A scrub keeping only closed tags can still
   carry the error NAME value-free (`cause`), but needs a CLASS beside it: 77 (6M regrouped) read `other`;

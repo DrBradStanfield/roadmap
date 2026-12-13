@@ -3,10 +3,11 @@
 // read) that no existing test pinned. Each test fails when one small change to
 // the rule it names is made in storage.ts, a change the existing tests that
 // use the module still pass with.
+import { saveGuestMirror } from '../testing/guest-mirror';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import {
-  saveToLocalStorage, loadFromLocalStorage, clearOffFileHealthData,
+  loadFromLocalStorage, clearOffFileHealthData,
   saveUnitPreference, loadUnitPreference, getJson, loadGuestInputs,
   MIRROR_KEY, DOC_KEY_PREFIX,
 } from './storage';
@@ -29,8 +30,9 @@ afterEach(() => {
 
 describe('mirror writes and reads', () => {
   it('a full or refused storage never throws out of a mirror write', () => {
+    saveGuestMirror(PROFILE, SAVED, [], []);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
-    expect(() => saveToLocalStorage(PROFILE, SAVED, [], [])).not.toThrow();
+    expect(() => saveGuestMirror(PROFILE, SAVED, [], [])).not.toThrow();
     expect(warn).toHaveBeenCalled();
   });
 
@@ -41,7 +43,7 @@ describe('mirror writes and reads', () => {
   });
 
   it('a saved value of 0 (an undetectable PSA or Lp(a)) is kept', () => {
-    saveToLocalStorage(PROFILE, [row('psa', 0), row('lpa', 0)], [], []);
+    saveGuestMirror(PROFILE, [row('psa', 0), row('lpa', 0)], [], []);
     expect(loadFromLocalStorage()!.previousMeasurements.map((m) => m.value)).toEqual([0, 0]);
   });
 });
@@ -79,7 +81,7 @@ describe('loadGuestInputs (the blog bubble and chatbot embed context)', () => {
   it('US-07 AC7: the creatinine row\'s own day, not another row\'s, decides against the lab eGFR', () => {
     // Creatinine before the lab's day: the lab's eGFR is the plan's. The other
     // rows are newer than the lab, and sort either side of 'creatinine'.
-    saveToLocalStorage(PROFILE, [row('weight', 82, '2026-10-01'), row('apob', 0.9, '2026-10-01'), row('creatinine', 80, '2026-08-01')], [], [], LAB);
+    saveGuestMirror(PROFILE, [row('weight', 82, '2026-10-01'), row('apob', 0.9, '2026-10-01'), row('creatinine', 80, '2026-08-01')], [], [], LAB);
     expect(loadGuestInputs()).toMatchObject(LAB);
   });
 });

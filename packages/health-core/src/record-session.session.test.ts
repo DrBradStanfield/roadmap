@@ -775,7 +775,7 @@ describe('RecordSession: erase (US-09 AC23, US-11)', () => {
     const store = new TestStore();
     const session = await RecordSession.open(fakeHost(store).host, { cloudUnreachable: true });
     const beforeErase = vi.fn(async () => {});
-    expect(await session.erase(beforeErase)).toEqual({ success: false, error: ERASE_UNREACHABLE });
+    expect(await session.erase(beforeErase)).toEqual({ success: false, error: ERASE_UNREACHABLE, reason: 'unreachable' });
     expect(beforeErase).not.toHaveBeenCalled();
   });
 
@@ -786,7 +786,7 @@ describe('RecordSession: erase (US-09 AC23, US-11)', () => {
     add(session, 'a');
     store.failReads = true;
     const beforeErase = vi.fn(async () => {});
-    expect(await session.erase(beforeErase)).toEqual({ success: false, error: ERASE_UNREACHABLE });
+    expect(await session.erase(beforeErase)).toEqual({ success: false, error: ERASE_UNREACHABLE, reason: 'unreachable' });
     expect(beforeErase).not.toHaveBeenCalled();
     expect(ids(session.file)).toEqual(['a']);
     expect(fake.timers).toHaveLength(1);
@@ -1068,7 +1068,7 @@ describe('RecordSession.deleteAllData: the erase order (US-09 AC23, US-11 AC2; O
     store.failReads = true;
     const teardown = vi.fn(async () => {});
     const chat = vi.fn(async () => null);
-    expect(await session.deleteAllData({ teardown, chat })).toEqual({ success: false, error: ERASE_UNREACHABLE, chatErased: false });
+    expect(await session.deleteAllData({ teardown, chat })).toEqual({ success: false, error: ERASE_UNREACHABLE, reason: 'unreachable', chatErased: false });
     expect(teardown).not.toHaveBeenCalled();
     expect(chat).not.toHaveBeenCalled();
   });
@@ -1345,7 +1345,7 @@ describe('RecordSession: the save mode as a caller sees it today (lead A1)', () 
     add(session, 'a');
     await session.flush();
     vi.mocked(buildErasedFile).mockImplementationOnce(() => { throw new Error('build failed'); });
-    expect(await session.erase()).toEqual({ success: false, error: 'build failed' });
+    expect(await session.erase()).toEqual({ success: false, error: 'build failed', reason: 'failed' });
     expect(session.refuses(session.shownErase)).toBe(false);
     expect(add(session, 'after')).toBe(true);
   });
@@ -1374,11 +1374,11 @@ describe('RecordSession: the save mode as a caller sees it today (lead A1)', () 
     const modeOf = (session: RecordSession) => (session as unknown as { mode: SaveState }).mode;
     const cases: Array<[string, (store: TestStore) => (() => Promise<void>) | undefined, (result: Promise<unknown>) => Promise<void>]> = [
       ['the cloud record cannot be read (US-09 AC23)', (store) => { store.failReads = true; return undefined; },
-        async (result) => { expect(await result).toEqual({ success: false, error: ERASE_UNREACHABLE }); }],
+        async (result) => { expect(await result).toEqual({ success: false, error: ERASE_UNREACHABLE, reason: 'unreachable' }); }],
       ['the caller step throws', () => async () => { throw new Error('teardown down'); },
         async (result) => { await expect(result).rejects.toThrow('teardown down'); }],
       ['the build throws', () => { vi.mocked(buildErasedFile).mockImplementationOnce(() => { throw new Error('build failed'); }); return undefined; },
-        async (result) => { expect(await result).toEqual({ success: false, error: 'build failed' }); }],
+        async (result) => { expect(await result).toEqual({ success: false, error: 'build failed', reason: 'failed' }); }],
     ];
     for (const [name, arrange, answers] of cases) {
       it(name, async () => {
@@ -1418,7 +1418,7 @@ describe('RecordSession: the save mode as a caller sees it today (lead A1)', () 
       const file = JSON.stringify(session.file);
       const mode = JSON.stringify((session as unknown as { mode: SaveState }).mode);
       const beforeErase = vi.fn(async () => {});
-      expect(await session.erase(beforeErase)).toEqual({ success: false, error: ERASE_BUSY });
+      expect(await session.erase(beforeErase)).toEqual({ success: false, error: ERASE_BUSY, reason: 'failed' });
       expect(beforeErase).not.toHaveBeenCalled();
       expect(JSON.stringify(session.file)).toBe(file);
       expect(JSON.stringify((session as unknown as { mode: SaveState }).mode)).toBe(mode);

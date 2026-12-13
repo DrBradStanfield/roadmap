@@ -59,10 +59,10 @@ function memoryHost(historyText: string | null, nowIso: string, deviceId: string
 let settled: string | null = null;
 
 /** Runs an async door; its answer is read with `settledJson` after the call returns. */
-export function settle(work: Promise<unknown>): string {
+export function settle(work: Promise<unknown>, beside: () => object = () => ({})): string {
   settled = null;
   work.then(
-    (value) => { settled = JSON.stringify({ ok: true, value }); },
+    (value) => { settled = JSON.stringify({ ok: true, value, ...beside() }); },
     (error: unknown) => { settled = JSON.stringify(failureOf(error)); },
   );
   return '';
@@ -102,7 +102,12 @@ export function chatRecordExchangeJson(historyText: string | null, exchangeJson:
   checkArgs('chatRecordExchangeJson', arguments);
   const { host, written } = memoryHost(historyText, nowIso, deviceId);
   const exchange = JSON.parse(exchangeJson) as Parameters<ChatSession['recordExchange']>[0];
-  return settle(ChatSession.open(host).then((s) => s.recordExchange(exchange)).then(() => JSON.stringify(written())));
+  // `saved`, an optional field beside value (bridge-optional.json): whether the file holds the reply (US-15 AC86, AC108).
+  let saved = false;
+  return settle(ChatSession.open(host).then((s) => s.recordExchange(exchange)).then((changes) => {
+    saved = changes !== 'closed' && changes.some((change) => change.state === 'saved');
+    return JSON.stringify(written());
+  }), () => ({ saved }));
 }
 
 /** Deletes a conversation (a tombstone, as on the web). Settles to the new file's text. */

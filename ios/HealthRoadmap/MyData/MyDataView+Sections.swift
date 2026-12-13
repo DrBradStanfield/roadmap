@@ -112,15 +112,17 @@ extension MyDataView {
         .listSectionSpacing(.compact)
     }
 
-    /// ApoB, LDL, total cholesterol, HDL, triglycerides and Lp(a), as the lab printed them.
+    /// The cholesterol rows in the engine's order, as the lab printed them, with non-HDL in its place.
     func cholesterolRows(_ page: HealthPage) -> some View {
         Section {
-            ForEach(page.lipids) { row in
-                metric(row, column: page.lipidColumn)
-                // Non-HDL is total cholesterol less HDL: its row opens total cholesterol's page, which explains it.
-                if row.metric == "hdl", let nonHdl = page.nonHdl {
-                    metric(nonHdl.total, label: ValueRow(label: nonHdl.tile.label, value: nonHdl.tile.value, unit: nonHdl.tile.unit, day: nonHdl.total.latest?.day,
-                                                         tint: MetricChart.colors(for: "total_cholesterol")[0], column: page.lipidColumn))
+            ForEach(page.lipids) { lipid in
+                switch lipid {
+                case .row(let row):
+                    metric(row, column: page.lipidColumn)
+                // Non-HDL is total cholesterol less HDL: its row opens the page the engine names (total cholesterol's), which explains it.
+                case .nonHdl(let tile, let total):
+                    metric(total, label: ValueRow(label: tile.label, value: tile.value, unit: tile.unit, day: total.latest?.day,
+                                                  tint: MetricChart.colors(for: "total_cholesterol")[0], column: page.lipidColumn))
                 }
             }
         }
@@ -151,9 +153,9 @@ extension MyDataView {
                                           trend: egfr.data.trend, tint: MetricChart.colors(for: "creatinine")[0], column: column))
     }
 
-    /// The reduce-alcohol card's question (US-60), as the plan cards ask it: offered unanswered and
-    /// to a drinker. Called at the tap, it checks the answer against the screen then.
-    private var alcoholQuestion: AlcoholQuestion? {
+    /// The reduce-alcohol card's question (US-60), as the plan cards ask it. The engine's plan decides
+    /// whether the card shows (a non-drinker has none). Called at the tap, it checks the answer against the screen then.
+    private var alcoholQuestion: AlcoholQuestion {
         AlcoholQuestion(answered: store.myData?.profile.alcohol?.value) { [store, analytics] in
             let seen = store.screen
             return { choice in

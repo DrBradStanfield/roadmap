@@ -9,6 +9,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fastestInTurn } from '../packages/health-core/src/linear-growth.test-helpers';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'merge-batch.mjs');
 const ENV = {
@@ -459,25 +460,23 @@ describe('merge-batch.mjs --skip and pre-flight (US-64 AC15)', () => {
     expect(r.err).not.toContain('abcd');
   });
 
-  // Times growth, not speed (an absolute budget fails on a loaded machine, docs/gotchas.md 2026-11-13, lead TA-3):
-  // 8x the lines must take under 8x the time, each size the fastest of three batches. Linear is well under 8x with the
-  // batch's fixed cost (0.65 s for 150,000 lines, 2026-11-26); the old per-match search took about 9x the
-  // 50,000-line case's 5 s.
-  it('pre-flight scans a 150,000-line hunk of credential shapes in linear time', () => {
-    const ms: number[] = [];
-    for (const [n, size] of [[96, 18_750], [95, 150_000]]) {
+  // Times growth, not speed (docs/gotchas.md 2026-11-13 and 2026-12-13, lead TA-3), through the shared helper: 8x the
+  // lines must take under 8x the time. The batch's fixed cost (a process and a git diff, about 0.4 s) keeps a linear
+  // scan near 2x (0.65 s for 150,000 lines, 2026-11-26) and dilutes a quadratic one, so the limit stays at 8, not the
+  // helper's default 8^1.5: a per-match search from the top measured 17x on 2026-12-13.
+  it('pre-flight scans a 150,000-line hunk of credential shapes in linear time', async () => {
+    const hunk = (n: number, size: number) => {
       const lines = Array.from({ length: size }, (_, i) => `v${i} ${pat}`).join('\n');
-      const sha = pr(n, baseSha, (d) => write(d, 'src/big.txt', `${lines}\n`));
-      ms.push(Math.min(...[0, 1, 2].map(() => {
-        const r = runBatch([`${n} ${sha}`]);
-        expect(r.code).toBe(5);
-        expect(r.err).toContain('src/big.txt:1 github_pat');
-        expect(r.err).toContain(`src/big.txt:${size} github_pat`); // the whole report, not cut short at exit
-        expect(r.err).not.toContain(pat);
-        return r.ms;
-      })));
-    }
-    expect(ms[1] / ms[0]).toBeLessThan(8);
+      return { n, size, sha: pr(n, baseSha, (d) => write(d, 'src/big.txt', `${lines}\n`)) };
+    };
+    const ratio = await fastestInTurn('pre-flight scan', [hunk(96, 18_750), hunk(95, 150_000)], ({ n, size, sha }) => {
+      const r = runBatch([`${n} ${sha}`]);
+      expect(r.code).toBe(5);
+      expect(r.err).toContain('src/big.txt:1 github_pat');
+      expect(r.err).toContain(`src/big.txt:${size} github_pat`); // the whole report, not cut short at exit
+      expect(r.err).not.toContain(pat);
+    }, 8);
+    expect(ratio).toBeLessThan(8);
   }, 120000);
 
   /** The batch as a linked worktree of a main clone whose own hook is `hook`; main has two package folders. */

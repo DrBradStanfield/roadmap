@@ -11,6 +11,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { checks } from '../scripts/typecheck-all.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
@@ -23,9 +24,10 @@ describe('CI type-checks the iPhone engine', () => {
     expect(pkg.scripts['typecheck:engine']).toBe('tsc --noEmit -p tsconfig.engine.json');
   });
 
-  it('ci.yml runs typecheck:all, which runs typecheck:engine', () => {
+  it('ci.yml runs typecheck:all, which includes the engine project', () => {
     expect(ci.some((l) => /^\s*- run: npm run typecheck:all\s*$/.test(l))).toBe(true);
-    expect(pkg.scripts['typecheck:all'].split(' && ')).toContain('npm run typecheck:engine');
+    expect(pkg.scripts['typecheck:all']).toBe('node scripts/typecheck-all.mjs');
+    expect(['tsc', ...checks.engine.slice(1)].join(' ')).toBe(pkg.scripts['typecheck:engine']);
   });
 
   it('tsconfig.engine.json covers every ios/engine .ts file', () => {

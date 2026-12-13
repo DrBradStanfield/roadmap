@@ -279,10 +279,13 @@ describe('US-09 AC19 — the storage button pulses once the guest has their PDF'
   });
 });
 
+/** The promise that changes wait here: a sign-in that ended, or a cloud not reached (US-09 AC76). */
+const KEPT = /kept in this browser|on this browser, and go up/;
+
 describe('US-09 AC13: the fallback notice on a live page', () => {
   it.each(['google-drive', 'dropbox'] as const)('%s: says changes are kept in this browser', (provider) => {
     const { container } = guest(<SyncControl backend="local" hasData />, provider);
-    expect(container.textContent).toContain('kept in this browser');
+    expect(container.textContent).toMatch(KEPT);
   });
 });
 
@@ -291,29 +294,29 @@ describe('US-09 AC13: the fallback notice on a page that missed another tab\'s l
     localStorage.setItem('health_roadmap_backend', 'dropbox');
     noteDevicePage(); // a fallback page for Dropbox
     const shown = guest(<SyncControl backend="local" hasData />, 'dropbox');
-    expect(shown.container.textContent).toContain('kept in this browser');
+    expect(shown.container.textContent).toMatch(KEPT);
     act(() => {
       localStorage.setItem('health_roadmap_log_off_id', 'id-after'); // another tab logged off; no signal reached this page
       window.dispatchEvent(new StorageEvent('storage', { key: 'health_roadmap_log_off_id' }));
     });
     expect(shown.container.textContent).toContain('Your record is safe in your');
-    expect(shown.container.textContent).not.toContain('kept in this browser');
+    expect(shown.container.textContent).not.toMatch(KEPT);
     shown.unmount();
 
     const later = guest(<SyncControl backend="local" hasData />, 'google-drive');
-    expect(later.container.textContent).not.toContain('kept in this browser');
+    expect(later.container.textContent).not.toMatch(KEPT);
   });
 
   it('a page restored from the back-forward cache after the log-off id changed shows no promise', () => {
     const shown = guest(<SyncControl backend="local" hasData />, 'dropbox');
-    expect(shown.container.textContent).toContain('kept in this browser');
+    expect(shown.container.textContent).toMatch(KEPT);
     act(() => {
       // Changed while the page sat in the cache: no storage event reaches it.
       localStorage.setItem('health_roadmap_log_off_id', 'id-after');
       window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
     });
     expect(shown.container.textContent).toContain('Your record is safe in your');
-    expect(shown.container.textContent).not.toContain('kept in this browser');
+    expect(shown.container.textContent).not.toMatch(KEPT);
   });
 
   it('an unmounted sync control hears no log-off id change and no back-forward restore', () => {
@@ -352,16 +355,16 @@ describe('US-09 AC13: the fallback notice on a page that missed another tab\'s l
 describe('US-09 AC13: the fallback notice on a page whose device writes stopped', () => {
   it('a notice already on screen drops the promise when the writes stop, with no other change', () => {
     const { container } = guest(<SyncControl backend="local" hasData />, 'dropbox');
-    expect(container.textContent).toContain('kept in this browser');
+    expect(container.textContent).toMatch(KEPT);
     act(() => stopLocalHealthWrites());
     expect(container.textContent).toContain('Your record is safe in your');
-    expect(container.textContent).not.toContain('kept in this browser');
+    expect(container.textContent).not.toMatch(KEPT);
   });
 
   it.each(['google-drive', 'dropbox'] as const)('%s: names the provider and makes no promise that changes are kept', (provider) => {
     stopLocalHealthWrites();
     const { container } = guest(<SyncControl backend="local" hasData />, provider);
     expect(container.textContent).toContain('Your record is safe in your');
-    expect(container.textContent).not.toContain('kept in this browser');
+    expect(container.textContent).not.toMatch(KEPT);
   });
 });

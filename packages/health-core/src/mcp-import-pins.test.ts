@@ -130,8 +130,8 @@ function harness(opts: { file?: RoadmapFile; bundle?: ImportBundle; client?: str
     log.push(receipt ? mask(parked.get(receipt)!) : 'no receipt');
     return { log, answer, receipt };
   }
-  async function commit(tool: 'import_documents' | 'file_results', receipt: string, accept: string[], replace: string[] = []): Promise<string[]> {
-    const answer = await runToolOverSync(sync, tool, { commit: { receipt, accept, replace } }, NOW, { importer: surface, latestDay: TODAY });
+  async function commit(tool: 'import_documents' | 'file_results', receipt: string, accept: string[], replace: string[] = [], now = NOW): Promise<string[]> {
+    const answer = await runToolOverSync(sync, tool, { commit: { receipt, accept, replace } }, now, { importer: surface, latestDay: TODAY });
     return [mask(JSON.stringify({ text: answer.text, isError: answer.isError, reason: answer.reason ?? null, structured: answer.structured ?? null })), appended()];
   }
   return { extract, commit, cloud, record, mask, parked, before };
@@ -294,4 +294,15 @@ describe('US-35 / US-36 pins — import_documents and file_results answer byte f
     h.parked.set('receipt-old', parked);
     expect(await h.commit('import_documents', 'receipt-old', ['c1', 'c2'])).toMatchSnapshot();
   });
+});
+
+it('US-03 AC18: a commit after the clock went back names the row whose day no one has reached and writes nothing', async () => {
+  const h = harness({ bundle: folder([extracted('labs.pdf', labReport())]) });
+  const run = await h.extract('import_documents', {});
+  // Two days before the report's day everywhere on Earth: the extract took the day, the commit may not.
+  const [answer] = await h.commit('import_documents', run.receipt!, ['c1', 'c2'], [], '2026-08-18T00:00:00Z');
+  expect(JSON.parse(answer)).toEqual({
+    text: 'c1 (ldl on 2026-08-20): That day has not happened yet. Nothing was written.', isError: true, reason: 'import', structured: null,
+  });
+  expect(h.record()).toEqual(h.before);
 });

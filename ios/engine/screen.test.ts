@@ -13,6 +13,7 @@ import { screenJson } from './entry';
 import { documentShelf } from './documents';
 import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
 import { recordTiles } from './record-tiles';
+import { phonePlanRows } from './phone-plan-rows';
 
 vi.mock('../../packages/health-core/src/record-plan', async (original) => {
   const real = await original<typeof recordPlanModule>();
@@ -59,7 +60,9 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const choices = JSON.parse(units);
     const plan = recordPlanModule.computeRecordPlan(file, new Date(NOW), choices)!;
     const tiles = recordTiles(plan, choices);
-    const data = { ...myData(file, NOW, choices), documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions() };
+    const rows = myData(file, NOW, choices);
+    // US-62 AC60: the rows built from the plan, over the same rows and tiles.
+    const data = { ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), planRows: phonePlanRows(rows, tiles) };
     const sections = planSections(withAppAlcoholQuestion(plan.suggestions, file.profile.alcohol ?? undefined, false));
     const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
     // US-77: the record plan's general alcohol card, left out only after "I don't drink" (Brad 2026-12-09).

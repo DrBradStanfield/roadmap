@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
-import { lazyChunkNames, release, sharedResolve } from './vite.shared';
+import { lazyChunkNames, release } from './vite.shared';
 
 // Standalone static build for GitHub Pages / self-host (front door B).
 //   index.html → the full Health Roadmap app (Phase 1+), local-first storage
@@ -54,7 +54,6 @@ export default defineConfig(({ command }) => ({
     // identical across both local-first builds.
     'import.meta.env.VITE_LOCAL_FIRST': JSON.stringify('true'),
   },
-  resolve: sharedResolve,
   build: {
     outDir: resolve(__dirname, 'dist-pages'),
     emptyOutDir: true,

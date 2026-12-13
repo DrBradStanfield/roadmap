@@ -30,6 +30,7 @@ const LETTER = JSON.stringify({ classification: 'clinic_letter', reportDate: nul
 const LETTER_CHOICE = JSON.stringify({ kind: 'document', sourceFileName: 'Letter.pdf', title: 'Synthetic letter', documentDate: null, mimeType: 'application/pdf', contentHash: 'sha256-letter' });
 /** One call of every envelope door, on the sample record where it takes one. */
 const CALLS: Record<string, unknown[]> = {
+  phoneEdit: [SAMPLE, '{"kind":"units","unitSystem":"si"}', 0, 'si', 'nmol/L', NOW, 'phone', '{}'],
   applyEditJson: [SAMPLE, JSON.stringify({ kind: 'units', unitSystem: 'conventional' }), NOW, 'phone', '{}'],
   chatContextJson: [SAMPLE, NOW, 'phone'],
   chatEditsJson: [SAMPLE, '[]', NOW, 'phone', '2026-10-21', '{}'],
@@ -54,6 +55,7 @@ const CALLS: Record<string, unknown[]> = {
   uploadVerdictsJson: [JSON.stringify({ files: [{ name: 'a.pdf', bytes: 1 }] })],
   cloudOnline: [],
   phoneUnitSystem: ['en-US', 'America/New_York', 'ussystem', 'ussystem'],
+  labResultsRulesJson: [],
   uploadStartJson: ['phone'],
   uploadStepJson: [UPLOAD_CHOOSING, JSON.stringify({ type: 'picked', files: [{ id: 'f1', name: 'a.pdf', bytes: 1, kind: 'file' }], needsConsent: false, now: NOW }), '', 'phone'],
   uploadViewJson: [UPLOAD_CHOOSING, '', NOW, false, 'phone'],
@@ -230,7 +232,12 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     // erased, nothing changed); it never rejects. A wrong-typed call: cloud-door-envelope.test.ts.
     const erase = await (app.cloudErase(null, NOW) as unknown as Promise<{ ok: boolean; value?: string }>);
     expect(erase).toEqual({ ok: true, value: expect.any(String) });
-    expect(JSON.parse(erase.value!)).toEqual({ success: false, error: expect.any(String), chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null });  }, 60_000);
+    const words = 'Your cloud storage could not be reached, so nothing was deleted. Try again once it answers.';
+    expect(JSON.parse(erase.value!)).toEqual({
+      success: false, error: words, chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null,
+      reason: 'unreachable', words,
+    });
+  }, 60_000);
 });
 
 // US-25 AC51 (I-10 step 4): the upload's Promise doors and the settle doors answer the envelope. A

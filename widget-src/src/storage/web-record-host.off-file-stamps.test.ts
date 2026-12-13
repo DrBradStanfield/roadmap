@@ -19,7 +19,7 @@ import { createEmptyFile, createMeasurement } from '@roadmap/health-core/roadmap
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 
-/** The key older pages kept, read now only to stamp the entries they wrote. */
+/** The key used by the storefront mirror and to stamp entries older pages wrote. */
 const CLEARED_KEY = 'health_roadmap_cleared_erase';
 const BACKEND_KEY = 'health_roadmap_backend';
 const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft';
@@ -111,6 +111,7 @@ describe('US-11 AC6: legacy entries take the erase older pages kept for this sto
   it('no kept erase (a browser from before the key): they take the record\'s and stay', async () => {
     const { cloud } = await savedRecord();
     eraseInCloud(cloud);
+    localStorage.removeItem(CLEARED_KEY); // savedRecord opened a modern host. Simulate a browser from before the key.
     legacyData();
     await RecordSession.open(webRecordHost(new MemoryAdapter(cloud)));
     expect(stamps()).toEqual([ERASED, ERASED, ERASED]);
@@ -140,23 +141,18 @@ describe('US-11 AC6: legacy entries take the erase older pages kept for this sto
     const signedIn = await RecordSession.open(webRecordHost(new MemoryAdapter(account)));
     expect(stamps()).toEqual([signedIn.eraseIdentity, signedIn.eraseIdentity, signedIn.eraseIdentity]);
   });
-
-  it('the host never writes the kept erase', async () => {
-    const { cloud } = await savedRecord();
-    eraseInCloud(cloud);
-    await RecordSession.open(webRecordHost(new MemoryAdapter(cloud)));
-    expect(localStorage.getItem(CLEARED_KEY)).toBeNull();
-  });
 });
 
 describe('US-11 AC6: pages that do not own the off-file data, on the web', () => {
   it('a fallback page (a cloud chosen, the device record open) stamps and removes nothing', async () => {
     const { cloud } = await savedRecord();
     eraseInCloud(cloud);
+    const kept = localStorage.getItem(CLEARED_KEY);
     legacyData();
     await RecordSession.open(webRecordHost(new LocalStorageAdapter()), { cloudUnreachable: true });
     expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe('{"draft":1}');
     expect(localStorage.getItem(DOC_KEY)).toBe(URL);
+    expect(localStorage.getItem(CLEARED_KEY)).toBe(kept);
   });
 
   it('a page left on a cloud this browser moved away from takes an erase in: its screen drops its draft, the stores stay', async () => {
@@ -201,11 +197,16 @@ describe('US-11 AC6: a clear whose read-back fails, on the web', () => {
     stampedData('[0,null]');
     const refusing = refuseRemoving(VITALS_DRAFT_KEY);
     expect(() => host.clearOffFileData(new Set(), ERASED, null)).toThrow();
+    expect(localStorage.getItem(CLEARED_KEY)).toBeNull();
     refusing.mockRestore();
     localStorage.setItem('health_roadmap_doc_v2:kept.pdf', JSON.stringify({ erase: '[0,null]', record: RECORD, value: URL }));
     expect(() => host.clearOffFileData(new Set(['kept.pdf']), ERASED, null)).not.toThrow();
     expect(gone()).toBe(true);
     expect(localStorage.getItem('health_roadmap_doc_v2:kept.pdf')).not.toBeNull();
+    const kept = { lineage: 'memory', erase: ERASED };
+    expect(JSON.parse(localStorage.getItem(CLEARED_KEY)!)).toEqual(kept);
+    host.clearOffFileData(new Set(['kept.pdf']), '[0,null]', null);
+    expect(JSON.parse(localStorage.getItem(CLEARED_KEY)!)).toEqual(kept);
   });
 
   it('a read that throws while the clear checks its work throws, and a storage whose keys cannot be listed too', () => {

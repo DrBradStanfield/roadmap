@@ -37,7 +37,7 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
   /\bstatic let\b/, /\bcase \./, /\?\?/, /\bself\b/, /\[String\]/];
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
-const BUILT_IN = new Set(['String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
+const BUILT_IN = new Set(['JsonObject', 'String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
   'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
@@ -91,9 +91,11 @@ function typeProblems(text: string): string[] {
       const b = block(lines, head, '}');
       if (!b) { problems.push(`${name}: no ${shape.open ? 'value' : 'enum'} class`); continue; }
       annotated(b.at, shape.open ? ['@Serializable', '@JvmInline'] : ['@Serializable'], name);
-      const want = shape.open ? ['companion object {', ...shape.values.map((v) => `val ${constant(v)} = ${name}(${JSON.stringify(v)})`),
-        `val KNOWN: List<${name}> = listOf(${shape.values.map(constant).join(', ')})`, '}']
-        : shape.values.map((v) => `@SerialName(${JSON.stringify(v)}) ${constant(v)}`);
+      // US-25 AC70: a declared case name replaces the value's own.
+      const member = (v: string) => constant(shape.names?.[v] ?? v);
+      const want = shape.open ? ['companion object {', ...shape.values.map((v) => `val ${member(v)} = ${name}(${JSON.stringify(v)})`),
+        `val KNOWN: List<${name}> = listOf(${shape.values.map(member).join(', ')})`, '}']
+        : shape.values.map((v) => `@SerialName(${JSON.stringify(v)}) ${member(v)}`);
       if (props(b.body).join('\n') !== want.join('\n')) problems.push(`${name}: values ${JSON.stringify(props(b.body))}`);
     } else {
       const b = block(lines, `sealed interface ${name} {`, '}');
@@ -121,7 +123,7 @@ function typeProblems(text: string): string[] {
   return problems;
 }
 
-const ROW = /^ {4}([A-Z_]+)\("(\w+)", DoorKind\.(\w+), (true|false), (true|false), (true|false), listOf\(([^)]*)\), listOf\(([^)]*)\), (null|"[\w<>]+")\)[,;]$/;
+const ROW = /^ {4}([A-Z_]+)\("(\w+)", DoorKind\.(\w+), (true|false), (true|false), (true|false), listOf\(([^)]*)\), listOf\(([^)]*)\), (null|"[\w<>?]+")\)[,;]$/;
 const names = (fields?: WireField[]) => (fields ?? []).map((f) => JSON.stringify(f.name)).join(', ');
 
 /** Every way EngineDoors.kt differs from contractSchema()'s doors: each door once, each column its own. */
@@ -129,11 +131,12 @@ function doorProblems(text: string): string[] {
   const rows = text.split('\n').filter((line) => /^ {4}[A-Z_]+\(/.test(line));
   const problems: string[] = [];
   if (rows.length !== Object.keys(schema.doors).length) problems.push(`${rows.length} rows for ${Object.keys(schema.doors).length} doors`);
-  for (const [name, door] of Object.entries(schema.doors) as [string, { kind: string; optionalDoor?: true; envelope?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType }][]) {
+  for (const [name, door] of Object.entries(schema.doors) as [string, { kind: string; optionalDoor?: true; envelope?: true; bytes?: true; args: WireField[]; optionalArgs?: WireField[]; result?: WireType; settled?: WireType }][]) {
+    const result = door.result ?? door.settled;
     const mine = rows.filter((row) => row.includes(`("${name}", `));
     if (mine.length !== 1) { problems.push(`${name}: ${mine.length} rows`); continue; }
     const want = [constant(name), name, door.kind.toUpperCase(), String(!!door.optionalDoor), String(!!door.envelope), String(!!door.bytes),
-      names(door.args), names(door.optionalArgs), door.result ? JSON.stringify(kotlin(door.result)) : 'null'];
+      names(door.args), names(door.optionalArgs), result ? JSON.stringify(kotlin(result) + (result.nullable ? '?' : '')) : 'null'];
     const got = mine[0].match(ROW)?.slice(1);
     if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${name}: ${JSON.stringify(got)} is not ${JSON.stringify(want)}`);
   }
@@ -170,6 +173,27 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     expect(doorProblems(read(DOORS))).toEqual([]);
   });
 
+  it('US-25 AC72 names and reads the settled value, the whole envelope when saved travels beside it', () => {
+    for (const [name, type] of Object.entries({
+      ErasePhoneJson: 'PhoneEraseAnswer', ChatListJson: 'List<ChatConversation>', ChatMessagesJson: 'List<ChatMessage>', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
+    })) {
+      const source = name === 'ChatRecordExchangeJson' ? 'success' : 'success.getValue("value")';
+      expect(allTypes).toContain(`fun read${name}(success: JsonObject): ${type} =\n    answers.decodeFromJsonElement(${source})`);
+      expect(read(DOORS)).toMatch(new RegExp(`\\("${name[0].toLowerCase() + name.slice(1)}", DoorKind\\.SETTLE, .*, ${JSON.stringify(type).replace(/[<>]/g, '\\$&')}\\),`));
+    }
+  });
+
+  it('US-25 AC72 reads each failure field alone and keeps a bare sync word', () => {
+    expect(allTypes).toContain('fun readSyncedEvent(text: String): SyncedEvent = SyncedEvent(text)');
+    expect(allTypes).toContain('fun readFailedEvent(text: String): FailedEvent?');
+    expect(allTypes).toContain('kind = (fields["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(::SyncFailureKind)');
+    // As Swift's JSONDecoder: 3.0 and 1e2 read as an int; "3", 3.5 and an overflow do not.
+    expect(allTypes).toContain('eraseEpoch = runCatching { (fields["eraseEpoch"] as? JsonPrimitive)?.takeUnless { it.isString }'
+      + '?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull(),');
+    expect(allTypes).not.toContain('longOrNull');
+    expect(allTypes).toContain('phase = (fields["phase"] as? JsonPrimitive)?.takeIf { it.isString }?.content');
+  });
+
   it('every hashed and named type is declared, @Serializable, with exactly its fields in its own block', () => {
     const hashed = Object.keys(json('ios/engine/bridge-contract.json').types);
     expect(hashed.length).toBeGreaterThan(5);
@@ -203,6 +227,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       ['an int as Int', (t) => mutate(t, 'data class HeightFeetInches(', 'val feet: Long', 'val feet: Int'), 'HeightFeetInches'],
       ['a union\'s discriminator', (t) => t.replace('("kind")\nsealed interface EngineFailure', '("type")\nsealed interface EngineFailure'), 'EngineFailure'],
       ['@Serializable dropped', (t) => t.replace('@Serializable\ndata class HealthRecordCounts(', 'data class HealthRecordCounts('), 'HealthRecordCounts'],
+      ['a declared case name lost', (t) => t.replace('val NOT_HELD = EraseHeldAnswer("none")', 'val NONE = EraseHeldAnswer("none")'), 'EraseHeldAnswer'],
       ['an open enum made closed', (t) => t.replace('value class CloudReason(val value: String) {', 'enum class CloudReason {'), 'CloudReason'],
       ['a case\'s tag', (t) => t.replace('@SerialName("refused")', '@SerialName("refusal")'), 'EngineFailure.refused'],
       // US-25 AC59: an open union's serializer and its Unknown case.

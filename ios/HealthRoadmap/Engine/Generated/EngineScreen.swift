@@ -1,13 +1,25 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 577c102713e40b64
+// contractHash: c612cf7a0399dbd7
 
 import Foundation
+
+struct AlcoholAnswers: Decodable, Equatable, Sendable {
+    let unanswered: String
+    let options: [FormOption]
+}
+
+struct AlcoholChoice: Decodable, Equatable, Sendable {
+    let label: String
+    var answer: String?
+}
 
 struct AlcoholWords: Decodable, Equatable, Sendable {
     let title: String
     let message: String
     let stillDrinks: String
+    var choices: [AlcoholChoice]?
+    var dismiss: String?
 }
 
 struct DocumentFile: Decodable, Hashable, Sendable {
@@ -142,6 +154,8 @@ struct MyData: Decodable, Equatable, Sendable {
     var vo2Bands: Lenient<Vo2MaxBands>?
     var inputRanges: Lenient<[String: [String: MetricInputRange]]>?
     var documents: Lenient<ShelfDocuments>?
+    var alcoholAnswers: Lenient<AlcoholAnswers>?
+    var planRows: Lenient<PhonePlanRows>?
 }
 
 struct MyDataProfile: Decodable, Equatable, Sendable {
@@ -165,6 +179,15 @@ struct MyDataRow: Decodable, Hashable, Sendable {
     var target: String?
     var previous: String?
     var series: String?
+}
+
+struct PhonePlanRows: Decodable, Equatable, Sendable {
+    var weightTarget: String?
+    let cholesterol: [String]
+    var nonHdlOpens: String?
+    var egfrOpens: String?
+    var egfrHides: String?
+    let tilePages: [String: [String]]
 }
 
 struct PlacedSuggestions: Decodable, Equatable, Sendable {

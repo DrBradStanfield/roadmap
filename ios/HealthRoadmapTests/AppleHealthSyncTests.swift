@@ -167,11 +167,28 @@ final class AppleHealthSyncTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.units("conventional")))
         let row = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.latest)
         XCTAssertNotEqual(row.value, "72.57", "shown in pounds")
-        let kg = try XCTUnwrap(OnboardingSteps.kilograms(rowId: row.id, recordJSON: store.recordJSON))
-        XCTAssertEqual(kg, 72.57, accuracy: 1e-9)
+        let stored = await OnboardingSteps.storedKilograms(rowId: row.id, recordJSON: store.recordJSON, engine: engine, deviceId: "test")
+        let kg = try XCTUnwrap(stored)
+        XCTAssertEqual(kg, 72.57, accuracy: 1e-9, "the engine's history in SI, lead I-5")
         await XCTAssertSaved(await store.apply(OnboardingSteps.confirmedWeight(kilograms: kg, now: Date(timeIntervalSince1970: 1_792_972_800), timeZone: .gmt)))
         let today = try XCTUnwrap(try activeRows(store).first { ($0["recordedAt"] as? String)?.hasPrefix("2026-10-26") == true })
         XCTAssertEqual(today["value"] as? Double ?? 0, 72.57, accuracy: 1e-9)
+    }
+
+    /// US-54 AC12 (lead I-5): the stored kilograms are the row's unrounded number in the engine's
+    /// weight history shown in SI (historyJson, a required door); an unknown row is none.
+    @MainActor
+    func testTheStoredWeightIsTheEnginesHistoryInSI_US54_AC12() async throws {
+        let (store, engine) = try parts()
+        await XCTAssertSaved(await store.apply(.units("conventional")))
+        await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 160, day: "2026-10-20")))
+        let row = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.latest)
+        XCTAssertEqual(row.value, "160", "shown in pounds")
+        let stored = await OnboardingSteps.storedKilograms(rowId: row.id, recordJSON: store.recordJSON, engine: engine, deviceId: "test")
+        let kg = try XCTUnwrap(stored)
+        XCTAssertEqual(kg, 72.5749, accuracy: 1e-4, "160 lb stored in kilograms, unrounded")
+        let unknown = await OnboardingSteps.storedKilograms(rowId: "no-such-row", recordJSON: store.recordJSON, engine: engine, deviceId: "test")
+        XCTAssertNil(unknown)
     }
 
     func testTypedValuesGoToHealthOncePerVersion() async throws {
@@ -521,8 +538,11 @@ final class FakeHealthStore: HealthStoreClient {
     /// How many times the app asked Health to delete its own samples (US-25 AC16).
     private(set) var ownDeletes = 0
     var deleteFails = false
+    /// Runs before the erase's delete by source: a test holds the Apple Health step there (S68).
+    var ownDeleteBegin: (@MainActor () async -> Void)?
 
     func deleteOwnSamples() async throws -> Set<HealthKind> {
+        if let ownDeleteBegin { await ownDeleteBegin() }
         if deleteFails { throw HealthStoreError.locked }
         ownDeletes += 1
         // As HealthKitClient: a kind whose write access is off is not asked (US-72 AC10 edge 2).

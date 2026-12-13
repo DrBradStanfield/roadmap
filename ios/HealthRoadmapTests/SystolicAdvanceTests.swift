@@ -18,6 +18,7 @@ final class SystolicAdvanceTests: XCTestCase {
             ("judged defer", .judged(systolic: "75", diastolic: "", word: .`defer`)),
             ("judged stay", .judged(systolic: "75", diastolic: "", word: .stay)),
             ("judged, no door", .judged(systolic: "75", diastolic: "", word: nil)),
+            ("judged later word", .judged(systolic: "75", diastolic: "", word: .unknown("later"))), // US-25 AC70
             ("judged other text", .judged(systolic: "7", diastolic: "", word: .advance)),
             ("judged other diastolic", .judged(systolic: "75", diastolic: "8", word: .advance)),
             ("pause ended, focused", .pauseEnded(systolic: "75", focused: true)),
@@ -33,19 +34,19 @@ final class SystolicAdvanceTests: XCTestCase {
             ("idle", idle, [
                 "typed 120": (typed, false),
                 "judged advance": (idle, false), "judged defer": (idle, false), "judged stay": (idle, false),
-                "judged, no door": (idle, false), "judged other text": (idle, false), "judged other diastolic": (idle, false),
+                "judged, no door": (idle, false), "judged later word": (idle, false), "judged other text": (idle, false), "judged other diastolic": (idle, false),
                 "pause ended, focused": (idle, false), "pause ended, left": (idle, false), "pause ended, other text": (idle, false),
             ]),
             ("asking", asking, [
                 "typed 120": (typed, false),
                 "judged advance": (idle, true), "judged defer": (pausing, false), "judged stay": (idle, false),
-                "judged, no door": (idle, false), "judged other text": (asking, false), "judged other diastolic": (asking, false),
+                "judged, no door": (idle, false), "judged later word": (idle, false), "judged other text": (asking, false), "judged other diastolic": (asking, false),
                 "pause ended, focused": (asking, false), "pause ended, left": (asking, false), "pause ended, other text": (asking, false),
             ]),
             ("pausing", pausing, [
                 "typed 120": (typed, false),
                 "judged advance": (pausing, false), "judged defer": (pausing, false), "judged stay": (pausing, false),
-                "judged, no door": (pausing, false), "judged other text": (pausing, false), "judged other diastolic": (pausing, false),
+                "judged, no door": (pausing, false), "judged later word": (pausing, false), "judged other text": (pausing, false), "judged other diastolic": (pausing, false),
                 "pause ended, focused": (idle, true), "pause ended, left": (idle, false), "pause ended, other text": (pausing, false),
             ]),
         ]

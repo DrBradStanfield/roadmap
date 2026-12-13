@@ -77,11 +77,11 @@ describe('US-09 AC30: the storage line says what the session knows (lead A1 step
     await add(80, '2026-06-01');
     await advance(PERSIST_DEBOUNCE_MS);
     expect(cloud.writes).toBe(1);
-    expect(line()).toBe('Not synced yet. Your changes are on this device.'); // the failure mirror set the marker (US-09 AC4)
+    expect(line()).toBe('Not synced yet. Your changes are on this browser.'); // the failure mirror set the marker (US-09 AC4)
 
     await advance(PERSIST_DEBOUNCE_MS * 50);
     expect(cloud.writes).toBe(1); // no retry of its own (step e adds one)
-    expect(line()).toBe('Not synced yet. Your changes are on this device.');
+    expect(line()).toBe('Not synced yet. Your changes are on this browser.');
 
     cloud.failing = false;
     await add(81, '2026-06-02');
@@ -181,7 +181,7 @@ describe('US-09 AC30: the storage line says what the session knows (lead A1 step
     cloud.failing = true;
     await add(80, '2026-06-01');
     await advance(PERSIST_DEBOUNCE_MS);
-    expect(line()).toBe('Not synced yet. Your changes are on this device.');
+    expect(line()).toBe('Not synced yet. Your changes are on this browser.');
 
     localStorage.removeItem('health_roadmap_file_v2'); // tab B logs off this device
     localStorage.removeItem(PENDING_MIRROR_KEY);

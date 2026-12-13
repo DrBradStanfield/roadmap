@@ -20,22 +20,28 @@ import { cloudFailure, eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter
 import { eraseChatText } from './app-doors';
 import { movedBloodTests, parseEdit, refused } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
+import { eraseResult, type CloudChatStep } from './erase-result';
+import { eraseFor, readErase } from './owed-erase';
+import type { CloudWord } from './cloud-words';
 import { checkArgs } from './contract';
 
 declare const __native: CloudNatives;
 
-type CloudHost = Extract<RecordHost, { tier: 'cloud' }> & { store: PhoneCloudAdapter };
+type CloudHost = Extract<RecordHost, { tier: 'cloud' }> & { store: PhoneCloudAdapter; erase: ReturnType<typeof eraseFor> };
 
 function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, id: number): CloudHost {
   // The marker generation this session's working copy holds: the one it saw as it
   // read the phone's file, or the one its own commit or failed save set. A marker
   // set after that (a phone edit while the open ran) is never cleared by it.
   let held = 0;
+  const erase = eraseFor(provider);
+  const store = new PhoneCloudAdapter(provider, id);
   return {
     tier: 'cloud',
-    store: new PhoneCloudAdapter(provider, id),
+    store, erase,
     mirror: {
       adapter: phone,
+      verified: (epoch) => erase({ type: 'verified', epoch }),
       pending: {
         get: () => (held = __native.pending('get')) > 0,
         // Raised only from the generation it holds: a set it did not make (a phone
@@ -48,9 +54,12 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
         // The session clears the marker only when a save has landed and been
         // verified: the one moment the record is in sync (re-check R3), and only
         // the generation it holds.
+        // A clear with no save behind it (a stale or unreadable phone copy) drops the erase too:
+        // the phone no longer holds a copy that could carry it (owner, 2026-12-13).
         clear: () => {
-          if (open?.id === id) open.held = null; // a verified save carries any erase made here (S50b)
-          if (__native.pending(`clear-if:${held}`) === 0) __native.notify('synced', '', id);
+          if (__native.pending(`clear-if:${held}`) > 0) return;
+          erase({ type: 'cleared' });
+          __native.notify('synced', '', id);
         },
       },
       // The phone never logs off underneath an open session: Disconnect closes
@@ -63,7 +72,7 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
     // and notifications join here, D5-D7), so it has nothing to clear.
     clearOffFileData: () => {},
     deviceId: () => deviceId,
-    clock: { now: () => Date.now() },
+    clock,
     timers: {
       set: (run, ms) => setTimeout(run, ms),
       clear: (handle) => clearTimeout(handle as number),
@@ -75,8 +84,8 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
     report(error, at) {
       if (at.op !== 'persist') return;
       // session.flush throws a bare SAVE_FAILED: the kind is read here, from the real error.
-      if (open?.id === id && open.held) open.held.failure = eraseFailure(error);
-      __native.notify('failed', failed(cloudFailure(provider, error)), id);
+      erase({ type: 'failed', failure: eraseFailure(error), writes: store.writesOut });
+      __native.notify('failed', failed(cloudFailure(provider, error), store.lastRecord), id);
     },
   };
 }
@@ -94,12 +103,6 @@ export interface Open {
    *  session's own save runs on its debounce, and its pending marker keeps
    *  anything unsaved for the next session. */
   unflushed: number;
-  /** Set while an erase made here waits for a verified save (S50b, US-25 AC16i): how the last
-   *  save of it failed, and `since`, the engine clock's time of its first failed send, which a
-   *  later failure never moves. `writesOut`, the store's count of record writes that reached or may have
-   *  reached the cloud before this erase: a higher count now means the erase may be there (US-25 AC34).
-   *  Read by cloudEraseHeld. Null once any save lands (pending.clear). */
-  held: null | { failure?: 'transient' | 'definite' | 'unknown'; since: number; writesOut: number };
 }
 
 export let open: Open | null = null; // read by entry.ts documentOriginal (US-73 AC12); written only here
@@ -107,6 +110,10 @@ export let open: Open | null = null; // read by entry.ts documentOriginal (US-73
  *  open or a close began is out of date: it closes itself and rejects, so two
  *  opens racing never leave one session orphaned and the other shown. */
 let latest = 0;
+/** The device id the last open was asked with: an erase owed with no session open is sent under it. */
+let device: string | null = null;
+/** The engine's clock, every session's (`RecordHost.clock`) and the hold's. */
+const clock = { now: () => Date.now() };
 
 /** The record, the erase it is at and the session, as Swift keeps them; eraseEpoch is the
  *  record's own, so the app can tell a new session's record at another erase (lead H200). */
@@ -142,6 +149,7 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   // The number is taken before any await, so the order of the calls decides
   // which open wins, never the order their awaits finish in (re-check R2).
   const id = ++latest;
+  device = deviceId;
   const superseded = () => id !== latest;
   const previous = open;
   open = null;
@@ -165,10 +173,15 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   try {
     session = await RecordSession.open(host);
   } catch (error) {
+    if (!superseded()) host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
     // The envelope answers it as cloud, its reason the kind (SyncProblem.swift, US-25 AC52).
-    throw cloudFailure(provider, error);
+    const failure = cloudFailure(provider, error);
+    if (!superseded() && failure.reason === 'too-new') {
+      __native.notify('failed', failed(failure, host.store.lastRecord, 'open'), id);
+    }
+    throw failure;
   }
-  const at: Open = { id, provider, host, phone, session, live: null!, visible: true, unflushed: waiting ? 1 : 0, held: null };
+  const at: Open = { id, provider, host, phone, session, live: null!, visible: true, unflushed: waiting ? 1 : 0 };
   at.live = new LiveRefresh(session, host, { reread: () => reread(at), isVisible: () => at.visible });
   if (superseded()) {
     // A newer open or a close began while this one read: this one gives way.
@@ -258,12 +271,13 @@ function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
 export async function cloudErase(historyText: string | null, nowIso: string, keepChat?: (text: string) => string): Promise<string> {
   checkArgs('cloudErase', arguments);
   const at = open;
-  if (!at) return JSON.stringify({ success: false, error: ERASE_UNREACHABLE, chatErased: false, cloudChatErased: false, cloudChatProblem: null, chatHistory: null, erased: false, view: null });
+  if (!at) return eraseResult({ success: false, reason: 'unreachable', error: ERASE_UNREACHABLE, chatErased: false }, null, null, null, false);
   const before = at.session.eraseIdentity;
-  const writesOut = at.host.store.writesOut;
+  if (at.host.erase().kind === 'none') at.host.store.writesOut = 0;
   let chatHistory: string | null = null;
-  let cloudChatErased = false;
-  let cloudChatProblem: 'unreachable' | 'unreadable' | null = null;
+  let cloudChat: CloudChatStep = null;
+  // Only the phone's own write of its erased chat file (keepChat asked, and true) names its chat in the words.
+  let phoneChatWritten = false;
   const result = await at.session.deleteAllData({
     chat: async () => ({
       eraseAll: async () => {
@@ -273,15 +287,16 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
         // phone's chat erase, on this try or a retry (adversary R1).
         try {
           await (await ChatSession.open(at.host)).eraseAll();
-          cloudChatErased = true;
+          cloudChat = 'erased';
         } catch (error) {
           // Why, so the words fit (adversary M1): a file the app cannot read will
           // not mend on a retry; a provider that did not answer may.
-          cloudChatProblem = unreadable(error) ? 'unreadable' : 'unreachable';
+          cloudChat = unreadable(error) ? 'unread' : 'unreached';
         }
         chatHistory = await eraseChatText(historyText, nowIso, at.host.deviceId());
         const refused = chatHistory === null ? '' : keepChat?.(chatHistory);
         if (refused) throw new Error(refused);
+        phoneChatWritten = chatHistory !== null && keepChat !== undefined;
       },
     }),
   });
@@ -291,9 +306,10 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
     at.unflushed = 0;
   } else if (erased) {
     at.unflushed += 1; // the background flush retries it
-    at.held = { since: at.held?.since ?? at.host.clock.now(), writesOut: at.held?.writesOut ?? writesOut };
+    at.host.erase({ type: 'unsent', provider: at.provider, epoch: at.session.file.meta.eraseEpoch ?? 0,
+      since: at.host.clock.now(), writes: at.host.store.writesOut });
   }
-  return JSON.stringify({ ...result, cloudChatErased, cloudChatProblem, chatHistory, erased, view: erased ? JSON.parse(view(at)) : null });
+  return eraseResult(result, cloudChat, chatHistory, erased ? view(at) : null, phoneChatWritten);
 }
 
 /** The erased record onto the phone, in place of the mirror the session removed
@@ -331,7 +347,7 @@ export function cloudHidden(): string {
 
 /** Re-read now ("Sync now"): answers 'changed' or 'same'. A pressed read skips the five-second
  *  pause (lead H31). A failure throws its kind, as an open does: the envelope's cloud failure. */
-export async function cloudRefresh(): Promise<string> {
+export async function cloudRefresh(): Promise<CloudWord<'cloudRefresh'>> {
   checkArgs('cloudRefresh', arguments);
   if (!open) return 'same';
   return (await reread(open, 'pressed')) ? 'changed' : 'same';
@@ -345,49 +361,61 @@ async function reread(at: Open, reason: RefreshReason = 'automatic'): Promise<bo
   // re-read (its working copy is ahead of the cloud).
   at.session.flushSync();
   try {
+    const before = at.host.store.lastRecord;
     const changed = await at.session.refreshFromRemote(reason); // Sync now skips the pause (H31)
     // "Synced" only when nothing waits on the phone: the session clears the
     // pending marker when a save lands, and never before (review F1).
-    if (!__native.pending('get')) __native.notify('synced', '', at.id);
+    // A skipped poll also answers false. Only a fresh record can resume reminders.
+    if (!__native.pending('get')) __native.notify('synced', before !== at.host.store.lastRecord ? 'read' : '', at.id);
     return changed;
   } catch (error) {
     const failure = cloudFailure(at.provider, error);
-    __native.notify('failed', failed(failure), at.id);
+    __native.notify('failed', failed(failure, at.host.store.lastRecord), at.id);
     throw failure;
   }
 }
 
 /** Save what is waiting, now (the app is going to the background). */
-export async function cloudFlush(): Promise<string> {
+export async function cloudFlush(): Promise<CloudWord<'cloudFlush'>> {
   checkArgs('cloudFlush', arguments);
-  return open ? flush(open) : 'saved';
+  return open?.unflushed ? flush(open) : 'saved';
 }
 
 /**
- * Is an erase made here still unsent over a failure that may pass (S50b, US-25 AC16i)? It
- * flushes first, as a close does, so a retry that lands answers 'none'. Otherwise how the last
- * save of it failed (eraseFailure), or 'unknown' when no report said why. The failure is
- * cleared before the flush, so a stale one is never read. Unlike `flush`, it always waits on the
- * session, so a save already in flight (a background flush, Sync now, a first Disconnect tap) is
- * joined and its failure is the answer (review R1). A transient failure 24 hours or more after the
- * first failed send answers 'expired' (holdsStill), and the Disconnect goes ahead as today.
+ * Is an erase made here still unsent over a failure that may pass (S50b, US-25 AC16i)? With a
+ * session open it flushes first, always waiting on the session, so a save already in flight is
+ * joined and a retry that lands answers 'none'. With none open, it reads the erase the pending
+ * marker keeps for the connected account (owed-erase.ts). A refusal once a write may have landed
+ * reads 'unknown' (AC34). A transient failure 24 hours or more after the first failed send
+ * answers 'expired' (holdsStill), and the Disconnect goes ahead as before.
+ * With none open and an erase owed, it first tries to send the phone's copy (`sendOwed`).
  */
-export async function eraseHeld(): Promise<'none' | 'transient' | 'definite' | 'unknown' | 'expired'> {
+export async function eraseHeld(): Promise<CloudWord<'cloudEraseHeld'>> {
   const at = open;
-  if (!at?.held) return 'none';
-  delete at.held.failure;
-  const edits = at.unflushed;
-  at.unflushed = 0;
-  try {
-    await at.session.flush();
-  } catch {
-    at.unflushed += edits; // still unflushed, as flush keeps it
+  if (at) {
+    if (at.host.erase().kind === 'none') return 'none';
+    await flush(at);
+  } else {
+    await sendOwed();
   }
-  const held: Open['held'] = at.held; // as the flush's report left it
-  if (!held) return 'none';
-  // A refusal once the erase reached or may have reached the cloud cannot say it is not there.
-  const failure = held.failure === 'definite' && at.host.store.writesOut > held.writesOut ? 'unknown' : held.failure ?? 'unknown';
-  return failure === 'transient' && !holdsStill(held.since, at.host.clock.now()) ? 'expired' : failure;
+  const held = at ? at.host.erase() : readErase();
+  if (held.kind === 'none') return 'none';
+  if (held.failure === 'definite' && held.delivery === 'possible') return 'unknown';
+  return held.failure === 'transient' && !holdsStill(held.since, clock.now()) ? 'expired' : held.failure;
+}
+
+/** With no session open (a relaunch whose open failed), an owed erase is sent as a first connect's
+ *  lift sends the phone's copy: merged into the cloud and verified, which releases it; a failure
+ *  is kept as a session's would be. Session 0, whose news Swift never shows. */
+async function sendOwed(): Promise<void> {
+  const owed = readErase();
+  if (owed.kind === 'none' || device === null) return;
+  const host = hostFor(owed.provider, device, new PhoneFileAdapter(), 0);
+  try {
+    await liftDeviceCopy(host);
+  } catch (error) {
+    host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
+  }
 }
 
 /** How long an unsent erase holds Disconnect, from its first failed send (owner, 2026-11-14). */
@@ -399,8 +427,7 @@ export function holdsStill(since: number, now: number): boolean {
   return now - since < HOLD_MS;
 }
 
-async function flush(at: Open): Promise<'saved' | 'failed'> {
-  if (at.unflushed === 0) return 'saved';
+async function flush(at: Open): Promise<CloudWord<'cloudFlush'>> {
   const edits = at.unflushed;
   at.unflushed = 0;
   try {
@@ -420,7 +447,7 @@ async function flush(at: Open): Promise<'saved' | 'failed'> {
  * cannot be read leaves the phone's own copy, which already holds every edit
  * made here: answers 'unreachable'. The cloud file is never written.
  */
-export async function cloudClose(copyDown: boolean): Promise<string> {
+export async function cloudClose(copyDown: boolean): Promise<CloudWord<'cloudClose'>> {
   checkArgs('cloudClose', arguments);
   latest += 1; // an open still reading gives way (see `latest`)
   const at = open;
@@ -429,10 +456,10 @@ export async function cloudClose(copyDown: boolean): Promise<string> {
   return closeAt(at, copyDown);
 }
 
-async function closeAt(at: Open, copyDown: boolean): Promise<string> {
+async function closeAt(at: Open, copyDown: boolean): Promise<CloudWord<'cloudClose'>> {
   if (open === at) open = null;
   at.live.stop();
-  await flush(at);
+  if (at.unflushed) await flush(at);
   if (!copyDown) return 'closed';
   try {
     await copyCloudDown(at.host);

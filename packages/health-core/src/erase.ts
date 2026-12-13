@@ -64,7 +64,6 @@ export function buildErasedFile({ stored, own, device, observed, ctx }: EraseInp
   // the newest row's provider only when that is one the app writes; otherwise
   // it names none, and a reader of a cancelled marker never reads one.
   const decided = [own, stored, device].reduce((seen, file) => mergeOptIn(seen, file?.reminderOptIn), observed);
-  const provider = (REMINDER_PROVIDERS as readonly unknown[]).includes(decided?.provider) ? decided?.provider : undefined;
   // WHEN, beside WHICH: read only by a copy that missed an earlier erase
   // that listed nothing (US-09 AC20, AC23). Floored 1 ms past the last
   // write this eraser has seen, so a slow clock here cannot let through a
@@ -81,13 +80,17 @@ export function buildErasedFile({ stored, own, device, observed, ctx }: EraseInp
   file.schemaVersion = recordSchemaVersion(file);
   file.meta.eraseEpoch = eraseEpoch;
   file.meta.erasedAt = erasedAt;
-  if (decided) {
-    file.reminderOptIn = {
-      status: 'cancelled', token: '', email: '', ...(provider ? { provider } : {}),
-      updatedAt: ctx.now, lamport: 1,
-    } as FileReminderOptIn;
-  }
+  const marker = cancelledMarker(decided, ctx.now);
+  if (marker) file.reminderOptIn = marker;
   return file;
+}
+
+/** The erased record's reminders marker (I2): cancelled, with no token or address, when any decision was
+ *  seen; else none. It names the newest row's provider only when that is one the app writes. */
+export function cancelledMarker(decided: RoadmapFile['reminderOptIn'], now: string): FileReminderOptIn | undefined {
+  if (!decided) return undefined;
+  const provider = (REMINDER_PROVIDERS as readonly unknown[]).includes(decided.provider) ? decided.provider : undefined;
+  return { status: 'cancelled', token: '', email: '', ...(provider ? { provider } : {}), updatedAt: now, lamport: 1 } as FileReminderOptIn;
 }
 
 /** What the chat shows when a reply's record was erased since its question

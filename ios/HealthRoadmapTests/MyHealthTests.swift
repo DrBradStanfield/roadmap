@@ -231,8 +231,9 @@ final class MyHealthTests: XCTestCase {
         let shown = try page(try text(sample()))
         XCTAssertNil(shown.hba1c?.target)
         XCTAssertNil(shown.pressure?.target)
-        XCTAssertEqual(shown.lipids.map(\.target), Array(repeating: nil, count: shown.lipids.count))
-        XCTAssertFalse(shown.lipids.isEmpty)
+        let lipids = shown.lipids.compactMap { (lipid: HealthPage.Lipid) -> MyData.Row? in if case .row(let row) = lipid { row } else { nil } }
+        XCTAssertEqual(lipids.map(\.target), Array(repeating: nil, count: lipids.count))
+        XCTAssertFalse(lipids.isEmpty)
         XCTAssertEqual(shown.weightTarget?.hasPrefix("BMI "), true)
         let high = try page(try record(measurements: [Self.measurement("h1", "hba1c", 90, today)]))
         XCTAssertNil(high.hba1c?.target, "a high value has no line either")
@@ -337,15 +338,17 @@ final class MyHealthTests: XCTestCase {
 
     /// Every tile the engine draws has a home on a row's page; the record profile's are plain numbers (US-77).
     func testEveryTileExplainerHasARowPage_US73_AC9() throws {
-        let homed = Set(PlanTiles.pages.values.joined())
         var lipids = try sample()
         lipids["labValues"] = (lipids["labValues"] as? [[String: Any]] ?? []).filter { !["apob", "ldl"].contains($0["metricName"] as? String) }
         for (name, json) in try records() + [("non-HDL", try text(lipids))] {
-            guard case .planned(let tiles, _) = try drawn(json).plan else { continue }
+            let shown = try drawn(json)
+            let pages: [String: [String]] = shown.myData.planRows?.value?.tilePages ?? [:]
+            let homed = Set(pages.values.flatMap { $0 })
+            // The keys the record profile's tiles can give (ios/engine/record-tiles.ts), each with a page.
+            XCTAssertEqual(homed, ["whtr", "bmi", "ibw", "protein", "nonHdl"], name)
+            guard case .planned(let tiles, _) = shown.plan else { continue }
             for tile in tiles { XCTAssertTrue(homed.contains(tile.key), "\(name): \(tile.key) has no page") }
         }
-        // The keys the record profile's tiles can give (ios/engine/record-tiles.ts).
-        XCTAssertEqual(homed, ["whtr", "bmi", "ibw", "protein", "nonHdl"])
     }
 
     // MARK: AC8
@@ -423,7 +426,19 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(page.egfr?.data.value, "72")
         XCTAssertEqual(page.egfr?.data.source, "lab", "the lab's eGFR, newer than the creatinine, as main picks it")
         XCTAssertEqual(page.egfr?.page.series, "lab", "a tap opens the lab eGFR's page")
-        XCTAssertFalse(page.labs.contains(where: HealthPage.isLabEgfr), "not again among the lab tests")
+        XCTAssertFalse(page.labs.contains { $0.id == "lab:egfr" }, "not again among the lab tests")
+    }
+
+    /// The lab eGFR leaves the lab tests only while the eGFR row stands for it: with no eGFR row drawn, it stays
+    /// listed though the engine names it (US-62 AC60, as on main).
+    func testTheLabEgfrStaysListedWithoutTheEgfrRow_US62_AC60() throws {
+        let shown = try drawn(try kidneysAndWaist())
+        XCTAssertEqual(shown.myData.planRows?.value?.egfrHides, "lab:egfr")
+        var data = shown.myData
+        data.egfr = nil
+        let page = HealthPage(data: data, plan: shown.plan, layout: shown.topics, whtr: nil)
+        XCTAssertNil(page.egfr)
+        XCTAssertTrue(page.labs.contains { $0.id == "lab:egfr" }, "the lab eGFR stays among the lab tests")
     }
 }
 

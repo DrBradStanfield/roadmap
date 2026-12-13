@@ -17,6 +17,7 @@ struct ChatBubble: View {
                 }
                 .foregroundStyle(.secondary)
             }
+            if let notice = line.save.notice { Text(notice).foregroundStyle(.secondary).font(.footnote) }
         }
         .frame(maxWidth: .infinity, alignment: line.role == .user ? .trailing : .leading)
     }

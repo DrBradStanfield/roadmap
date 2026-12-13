@@ -164,7 +164,7 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         let other = Ask.Purpose.switchTo(p) // a switch purpose this row is not for
         let events: [Ask.Event] = [
             .tapped(p, for: to), .tapped(p), .tapped(q, for: other), .tapped(p, for: other), // 0-3
-            .answered(.definite, connected: p), .answered(.transient, connected: p), .answered(.unknown, connected: p), // 4-6
+            .answered(.definite, connected: p), .answered(.transient, connected: p), .answered(.deliveryUnknown, connected: p), // 4-6
             .answered(.expired, connected: p), .answered(.notHeld, connected: p), .answered(nil, connected: p), // 7-9
             .answered(.definite, connected: nil), .answered(.definite, connected: q), // 10-11
             .confirmed, .cancelled, // 12-13
