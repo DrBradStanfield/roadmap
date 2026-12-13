@@ -148,11 +148,20 @@ extension OnboardingView {
     /// Saves an answer: its value read, converted by the engine off the main thread, and
     /// written. The page waits, its save claimed by the tap.
     private func save(_ step: OnboardingStep) async -> OnboardingFlow.SaveOutcome {
-        switch await change(for: step) {
+        switch await OnboardingSteps.change(
+            for: step, answers: answers, profile: profile, recordWeight: recordWeight, recordUnits: recordUnits(step),
+            staleWeight: staleWeight, confirmedWeight: confirmedWeight, today: DayText.iso(.now), convert: store.convert) {
         case .stay: return .stay
         case .unchanged: return .unchanged
         case .edit(let edit, let typed): return .applied(await store.apply(edit), typed: typed)
         }
+    }
+
+    /// Confirm the stored kilograms, even when the screen shows rounded pounds (AC3b).
+    private var confirmedWeight: RecordEdit? {
+        guard let id = weightRow?.latest?.id, let json = store.readable?.json,
+              let kg = OnboardingSteps.kilograms(rowId: id, recordJSON: json) else { return nil }
+        return OnboardingSteps.confirmedWeight(kilograms: kg, now: .now)
     }
 
     /// What a save came to, with the step after this one worked out from the record now.
@@ -165,43 +174,6 @@ extension OnboardingView {
         noteSupplied()
         guard let profile else { return nil }
         return OnboardingSteps.next(after: step, profile: profile, hasWeight: recordWeight != nil, onlyMissing: onlyMissing, skip: supplied)
-    }
-
-    /// `typed`: a typed weight, in the record's units, which "Replace it" would write.
-    private enum Change { case stay, unchanged, edit(RecordEdit, typed: Double? = nil) }
-
-    /// What an answer writes: nothing new (`unchanged`, the page moves on), an edit, or
-    /// nothing it can write yet (`stay`).
-    private func change(for step: OnboardingStep) async -> Change {
-        switch step {
-        case .health, .review:
-            return .stay
-        case .sex:
-            guard let sex = answers.sex else { return .stay }
-            return profile?.sex == sex ? .unchanged : .edit(.profile(sex: sex))
-        case .birth:
-            return profile?.birthYear == answers.birthYear && profile?.birthMonth == answers.birthMonth
-                ? .unchanged : .edit(.profile(birthYear: answers.birthYear, birthMonth: answers.birthMonth))
-        // A box the person left alone saves nothing, whatever its units show (AC6). A typed
-        // one that cannot be read or converted stays on its screen.
-        case .height:
-            guard answers.height.edited else { return .unchanged }
-            return await answers.height.edit(recordUnits: recordUnits(.height), convert: store.convert).map { Change.edit($0) } ?? .stay
-        case .weight:
-            // Health's year-old weight, left as it is, is confirmed as today's: an Apple Health
-            // row in the row's own kilograms, never the rounded display, never written back (AC3b).
-            if staleWeight, !answers.weight.edited {
-                guard let id = weightRow?.latest?.id, let json = store.readable?.json, let kg = OnboardingSteps.kilograms(rowId: id, recordJSON: json) else { return .stay }
-                return .edit(OnboardingSteps.confirmedWeight(kilograms: kg, now: .now))
-            }
-            // Otherwise a weight equal to the record's latest, typed or not, writes nothing (AC5).
-            guard answers.weight.edited,
-                  !(await answers.weight.repeats(recordWeight, recordUnits: recordUnits(.weight), convert: store.convert))
-            else { return .unchanged }
-            // Converted once, here: "Replace it" writes this same number (AC5).
-            let typed = await answers.weight.saved(recordUnits: recordUnits(.weight), convert: store.convert)
-            return typed.map { Change.edit(.add(metric: "weight", value: $0, day: DayText.iso(.now)), typed: $0) } ?? .stay
-        }
     }
 
     /// A typed screen's unit switch, for entry only (AC6): the record's units stay as they
