@@ -120,7 +120,7 @@ describe('US-09 AC2c: a host built before a log-off writes nothing to this devic
     expect(isSyncPending()).toBe(false);
   });
 
-  it("a marker set after the log-off survives this page's successful save (releaseMarker)", async () => {
+  it("a marker set after the log-off survives this page's successful save (releaseMarkerSession)", async () => {
     const tab = await RecordSession.open(webRecordHost(new MemoryAdapter(new MemoryCloud())));
     logOffElsewhere();
     localStorage.setItem(PENDING_MIRROR_KEY, '9999-12-31T23:59:59.999Z'); // the new session's

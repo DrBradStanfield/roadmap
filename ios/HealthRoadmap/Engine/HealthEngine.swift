@@ -188,8 +188,7 @@ actor HealthEngine {
 
     /// The values a person entered that belong in Apple Health (US-25 AC14, device-export.ts).
     func healthWrites(recordJSON: String, now: Date, deviceId: String) throws -> [HealthWrite] {
-        let json = try doorHealthWritesJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
-        return try JSONDecoder().decode([HealthWrite].self, from: Data(json.utf8))
+        try doorHealthWritesJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
     /// Every value recorded for one metric, newest first, corrections included (US-25 AC9).
@@ -281,17 +280,21 @@ actor HealthEngine {
     /// (`settledJson`) without awaiting. JavaScriptCore runs pending promise work before a
     /// call returns, so the answer is there; "pending" would mean it was not. The answer is the
     /// envelope (US-25 AC51): its value, or its failure, thrown as `EngineError(failure)`.
+    /// A `SettledWhole` answer is read from the whole envelope: its value and the optional fields beside it.
     func settled<T: Decodable>(_ type: T.Type, _ name: String, _ arguments: [Any]) throws -> T {
         _ = try call(name, arguments)
         let json = Data(try doorSettledJson().utf8)
-        let answer = try JSONDecoder().decode(Settled<T>.self, from: json)
-        guard answer.ok else { throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: json)) }
-        guard let value = answer.value else { throw EngineError.callFailed("no answer") }
+        guard try JSONDecoder().decode(Ok.self, from: json).ok else { throw EngineError(try JSONDecoder().decode(EngineFailure.self, from: json)) }
+        if T.self is SettledWhole.Type { return try JSONDecoder().decode(T.self, from: json) }
+        guard let value = try JSONDecoder().decode(Settled<T>.self, from: json).value else { throw EngineError.callFailed("no answer") }
         return value
     }
 
-    private struct Settled<T: Decodable>: Decodable {
+    private struct Ok: Decodable {
         let ok: Bool
+    }
+
+    private struct Settled<T: Decodable>: Decodable {
         let value: T?
     }
 

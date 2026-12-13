@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-A2-10,S5 clinical rules,Three-file clinical sync rule as a CI check,not started,No co-change check; tools/roadmap-page-drift.mjs only compares the live page to roadmap_text.html,,,yes
+A2-10,S5 clinical rules,Three-file clinical sync rule as a CI check,partial,tools/clinical-sync-check.mjs checks the three sources and citation numbers. The CI step remains to be added.,,tools/clinical-sync-check.test.ts (US-07 AC1),yes

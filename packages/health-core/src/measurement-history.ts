@@ -62,6 +62,16 @@ export function isClinicalDay(recordedAt: unknown): recordedAt is string {
 }
 
 /**
+ * US-03 AC18, the record's layer: a day may take a value once it has begun
+ * somewhere on Earth (UTC+14). It is the backstop under bulk saves, the web
+ * store's saves and the agent paths; appendMeasurement, appendLabValue and a
+ * move's target rely on the caller's `EditContext` (a screen's own today).
+ */
+export function canWriteDay(day: string, now: string): boolean {
+  return day <= latestDayOnEarth(now);
+}
+
+/**
  * Group raw measurement records into the chat-context history map: keyed by
  * metricType, sorted oldest→newest, capped at the newest `cap` points per
  * metric. Records without a valid YYYY-MM-DD recordedAt are dropped.

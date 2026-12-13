@@ -3,7 +3,7 @@ import XCTest
 
 /// US-25 AC64. The typed screen and history readers stay as lenient as the hand-written ones they
 /// replaced: one malformed part is dropped or falls back, and the rest of the screen still reads.
-/// Each case was run against the earlier readers first, with the same outcome.
+/// Cloud replies keep their stamp and erase fallbacks (US-25 AC16h).
 final class RequiredAnswersLenienceTests: XCTestCase {
     private static var myData: [String: Any] { [
         "unitSystem": "si", "lpaUnit": NSNull(), "eraseEpoch": 0, "profile": ["heightUnit": "cm"],
@@ -134,5 +134,41 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         XCTAssertEqual(grouped.count, 1)
         XCTAssertTrue(grouped[0].hidesHeading)
         XCTAssertEqual(grouped[0].suggestions.count, 2)
+    }
+
+    func testCloudEraseRequiresOnlySuccessAndErased() throws {
+        for json in [
+            #"{"success":false,"erased":true}"#,
+            #"{"success":false,"erased":true,"chatErased":null,"cloudChatErased":null,"view":null,"extra":1}"#,
+            #"{"success":false,"erased":true,"chatErased":1,"cloudChatErased":"yes","view":{"session":2},"error":[],"warning":3,"cloudChatProblem":false}"#
+        ] {
+            let answer = try HealthEngine.readCloudErase(json)
+            XCTAssertFalse(answer.success)
+            XCTAssertTrue(answer.erased)
+            XCTAssertFalse(answer.chatErased)
+            XCTAssertFalse(answer.cloudChatErased)
+            XCTAssertNil(answer.view)
+            XCTAssertNil(answer.error)
+            XCTAssertNil(answer.warning)
+            XCTAssertNil(answer.cloudChatProblem)
+        }
+        XCTAssertThrowsError(try HealthEngine.readCloudErase(#"{"success":true}"#))
+        XCTAssertThrowsError(try HealthEngine.readCloudErase(#"{"success":null,"erased":true}"#))
+        XCTAssertThrowsError(try HealthEngine.readCloudErase(#"{"success":true,"erased":1}"#))
+    }
+
+    func testCloudViewAcceptsOlderAnswersAndRejectsMalformedFields() throws {
+        let view = try HealthEngine.readCloudOpen(#"{"record":"{}","erase":"e","session":2,"extra":true}"#)
+        XCTAssertEqual(view.session, 2)
+        XCTAssertNil(view.eraseEpoch)
+        XCTAssertNil(view.order)
+        XCTAssertThrowsError(try HealthEngine.readCloudOpen(#"{"record":"{}","erase":"e","session":2,"eraseEpoch":"1"}"#))
+    }
+
+    func testLibraryDropsOnlyUnreadableBlocks() throws {
+        let json = #"{"heading":"H","blocks":[null,{"kind":"steps","items":[1]},{"kind":"note","text":"N","extra":true}]}"#
+        let section = try JSONDecoder().decode(LibrarySection.self, from: Data(json.utf8))
+        XCTAssertEqual(section.blocks, [.note("N")])
+        XCTAssertThrowsError(try JSONDecoder().decode(LibrarySection.self, from: Data(#"{"heading":"H","blocks":null}"#.utf8)))
     }
 }

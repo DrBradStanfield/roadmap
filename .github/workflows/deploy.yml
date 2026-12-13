@@ -385,6 +385,9 @@ jobs:
         run: npm run test:all
 
       - name: Typecheck (widget-src + health-core + server + iPhone engine)
+        # US-64 AC49: ci-proof requires CI's `checks` job, which runs this same command on this
+        # same commit, so it is skipped exactly when the suite is.
+        if: steps.suite.outputs.skip != 'true'
         run: npm run typecheck:all
 
       - name: Build widget bundles (main v2 and its lazy chunks + chat and widgets side bundles)
@@ -504,8 +507,16 @@ jobs:
             echo "::warning::Playwright install try ${try} failed"
           done
           exit 1
-      - name: Live WebKit smoke against production
-        run: node tools/webkit-verify.mjs
+      - name: Live WebKit smoke against production (both stores)
+        # US-46 AC22: each store's tool page, in turn; both run, and a failure on either fails the job.
+        run: |
+          failed=""
+          for url in https://drstanfield.com/pages/roadmap https://microvitamin.com/pages/health-plan; do
+            echo "::group::${url}"
+            WEBKIT_VERIFY_URL="${url}" node tools/webkit-verify.mjs || failed="${failed} ${url}"
+            echo "::endgroup::"
+          done
+          [ -z "${failed}" ] || { echo "::error::Live WebKit smoke failed on:${failed}"; exit 1; }
 
       - name: Close veto-window issue (deploy verified live)
         if: needs.gate.outputs.notify_issue != ''
@@ -517,5 +528,5 @@ jobs:
             --comment "$(printf '%s\n' \
               "✅ **Live and verified.** The change above is in production on every surface it targeted." \
               "" \
-              "Verified by real-WebKit smoke against the live site (widget mounts, no console errors)." \
+              "Verified by real-WebKit smoke against both live stores (widget mounts, no console errors)." \
               "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}")"

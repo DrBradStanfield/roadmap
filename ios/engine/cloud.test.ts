@@ -355,7 +355,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     dropbox.put({ ...old, profile: { ...old.profile, lpaUnit: 'mg/dL' }, measurements: [lpa] } as RoadmapFile);
     const { engine } = await phone(dropbox);
     const { erase, record } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string; record: string };
-    // The open moved it (AC2): same id, now a core lab row, which the phone's readsLpa finds through historyJson.
+    // The open moved it (AC2): same id, now a core lab row, which the phone's Lp(a) unit check finds through historyJson.
     expect(lpaRows(JSON.parse(record) as RoadmapFile).map((row) => row.id)).toEqual(['old-lpa']);
     expect((JSON.parse(engine.historyJson(record, 'lpa', NOW, 'ios-1')) as { rows: Array<{ id: string }> }).rows.map((row) => row.id)).toEqual(['old-lpa']);
     // The open writes the moved record (AC14); a re-read waits while that write is pending.
