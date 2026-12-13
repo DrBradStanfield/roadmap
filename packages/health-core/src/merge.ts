@@ -36,8 +36,7 @@
  *
  *  - `migrate.ts` enforces type/range sanity on the clocks and timestamps.
  *  - Row immutability is enforced HERE, by `unionRows`, on every append-only
- *    array: measurements, labValues, medicationHistory, supplementHistory,
- *    screeningHistory and documents. An id reused with DIFFERENT content is
+ *    array. An id reused with DIFFERENT content is
  *    not an in-place edit of a clinical row, it is two rows.
  *
  * What is still ASSUMED, because the data model says so: the current-state
@@ -53,7 +52,7 @@ import {
   type RoadmapFile, type RowArray,
   type FileMeasurement,
   type FileLabValue,
-  type FileMedication,
+  type FileMedication, type FileMedicationRecord, type FileMedicationDecision,
   type FileSupplement,
   type FileReminderPreference,
   type FileDocument,
@@ -64,7 +63,7 @@ import {
 import { isFoldRow, labRowSlot } from './core-rows';
 import { cmpStr, latestStamp, mergeByKey, stampInstant } from './record-time';
 import { mergeOptIn } from './reminder-rows';
-import { mergeDocuments, mergeScreeningHistory, mergeSlotted, mergeSnapshots, unionLog } from './merge-rows';
+import { mergeMedicationRecords, mergeDocuments, mergeScreeningHistory, mergeSlotted, mergeSnapshots, unionLog } from './merge-rows';
 import { mergeFields } from './merge-fields';
 // The time and stamp primitives live in record-time.ts; these keep the old import paths working.
 export { cmpStr, dayOf, daysBetween, laterStamp, latestDayOnEarth, latestStamp, localDay, stampInstant } from './record-time';
@@ -117,6 +116,8 @@ const ROW_STAMPS = {
   medicationHistory: (r: FileMedication) => r.updatedAt,
   supplements: (r: FileSupplement) => r.updatedAt,
   supplementHistory: (r: FileSupplement) => r.updatedAt,
+  medicationRecords: (r: FileMedicationRecord) => r.createdAt,
+  medicationDecisions: (r: FileMedicationDecision) => r.createdAt,
   screeningHistory: (r: FileScreeningTest) => r.createdAt,
 } as const satisfies Record<RowArray, (r: never) => string>; // every row array, from roadmap-file.ts (lead A1-3)
 
@@ -129,7 +130,7 @@ type StampedArray = keyof typeof ROW_STAMPS;
  * erase (a removed supplement, a statin cascade), so their stamp is no proof
  * the row was created after it.
  */
-const CREATED_STAMPS: readonly StampedArray[] = ['measurements', 'labValues', 'documents', 'screeningHistory'];
+const CREATED_STAMPS: readonly StampedArray[] = ['measurements', 'labValues', 'documents', 'screeningHistory', 'medicationRecords', 'medicationDecisions'];
 
 /** The root an app from before US-04 AC5a gives a row: only `#dup-…`, `#si`
  *  and `#core` stripped, so a moved row's is its own id. */
@@ -354,6 +355,8 @@ export function mergeFiles(
 
     ...mergeKeyed(local, remote),
 
+    medicationRecords: mergeMedicationRecords(local.medicationRecords, remote.medicationRecords),
+    medicationDecisions: unionLog(local.medicationDecisions, remote.medicationDecisions),
     medicationHistory: unionLog<FileMedication>(local.medicationHistory, remote.medicationHistory),
     supplementHistory: unionLog<FileSupplement>(local.supplementHistory, remote.supplementHistory),
     documents: mergeDocuments(local.documents, remote.documents),

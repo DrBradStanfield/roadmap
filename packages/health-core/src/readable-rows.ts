@@ -25,7 +25,7 @@ type Row = Record<string, unknown>;
 const METRICS: ReadonlySet<unknown> = new Set(METRIC_TYPES.filter((metric) => !BLOOD_TEST_METRICS.includes(metric)));
 const MEDICATIONS: ReadonlySet<unknown> = new Set(MEDICATION_KEYS);
 const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
-const isObject = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObject = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Absent, null, or of the type readers expect. */
 const opt = (test: (v: unknown) => boolean) => (v: unknown) => v === undefined || v === null || test(v);
 const optString = opt((v) => typeof v === 'string');
@@ -41,6 +41,12 @@ const medication = (r: Row) => MEDICATIONS.has(r.medicationKey) && strings(r, ['
 const supplement = (r: Row) => typeof r.supplementKey === 'string'
   && strings(r, ['supplementName', 'doseUnit', 'status', 'startedAt', 'changeType', 'updatedAt']) && optNumber(r.doseValue);
 
+const nullableText = (v: unknown) => v === null || typeof v === 'string';
+const details = (v: unknown) => Array.isArray(v) && v.every((item: unknown) =>
+  isObject(item) && typeof item.path === 'string'
+  && (typeof item.value === 'string' || typeof item.value === 'boolean' || isNumber(item.value)));
+const versionRef = (r: Row) => typeof r.createdAt === 'string' && typeof r.externalId === 'string';
+
 /** The arrays readers skip rows in, and each one's test. Migrate already
  *  guarantees an object with a string id, and a clinical day where one is due. */
 const ROWS = {
@@ -50,6 +56,16 @@ const ROWS = {
     && strings(r, ['unit', 'status', 'createdAt', 'source', 'correctsId', 'externalId']),
   medications: medication,
   medicationHistory: medication,
+  medicationDecisions: (r: Row) => versionRef(r) && typeof r.medicationKey === 'string'
+    && ['confirmed', 'kept', 'stopped', 'dismissed', 'removed'].some((action) => action === r.action),
+  medicationRecords: (r: Row) => versionRef(r) && r.source === 'health_records'
+    && (r.status === 'active' || r.status === 'entered-in-error')
+    && ['MedicationStatement', 'MedicationRequest', 'MedicationOrder', 'MedicationDispense'].some((type) => type === r.resourceType)
+    && ['sourceId', 'fhirId', 'fhirVersion'].every((key) => typeof r[key] === 'string')
+    && ['correctsId', 'lastUpdated', 'versionId', 'displayName', 'providerStatus'].every((key) => nullableText(r[key]))
+    && Array.isArray(r.codes) && r.codes.every((code: unknown) => isObject(code) && nullableText(code.system)
+      && nullableText(code.code) && nullableText(code.display))
+    && details(r.dates) && details(r.directions) && details(r.qualifiers),
   supplements: supplement,
   supplementHistory: supplement,
   // Every field a reader renders: a number or an object in any of them reached React as a child.

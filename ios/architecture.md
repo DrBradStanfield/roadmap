@@ -2444,6 +2444,10 @@ app" (Brad 2026-11-23). Pinned by
 - **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows
   (`record-medicine-rows.ts`) and edit in one sheet. An answer the record build does not ask (a held metformin row, a
   step-up answer) stays in the file untouched.
+- **Health Records medicines and schema version 5 (US-78).** The phone and cloud session carry provider versions
+  (`medicationRecords`) and choices (`medicationDecisions`) inside the record. The first row in either log requires
+  version 5. Both stay out of chat and connector answers. The required bridge and its id stay unchanged. Hold this
+  engine for the matching app build because installed builds accept only their own schema version over the air.
 - **Screening history and schema version 4:** recorded tests live in `screeningHistory`, append-only, one active row
   per (screening, method, date). A record that holds a row is written as version 4; one without keeps its version, so
   older readers still open it. **Release order:** the readers (web, connector, command line) deploy before the phone

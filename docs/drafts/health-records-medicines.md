@@ -123,7 +123,7 @@ on a HealthKit sample UUID, name, class, date or import time.
    available. Never treat a missing sample or HealthKit deletion as a stop.
 4. In merge, union by (id, content). Include external id and all immutable
    provider fields in the signature. Exclude file status, `createdAt` and
-   `correctsId`. OR the error flags permanently. Keep the earlier creation
+   `correctsId`. OR the error flags permanently. Keep the later creation
    time and the smallest non-null link independently. Two phones importing
    the same version in one epoch produce one row even with different links.
    Preserve every surviving id. Quarantine distinct content under a reused

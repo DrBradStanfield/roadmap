@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/docs/health-roadmap-file.schema.json",
   "title": "Health Roadmap record file",
-  "description": "The complete health record for one user: a single JSON document named health-roadmap.json, stored in the user's own cloud (Google Drive, Dropbox, GitHub, WebDAV) or in browser localStorage. Never on our server. Derived from packages/health-core/src/roadmap-file.ts at schemaVersion 4. Unknown properties are preserved on read and write (forward-compatibility rule 1 in migrate.ts), so every object here allows extra keys. Timestamps are ISO 8601 strings. `meta.createdAt`/`meta.updatedAt` use the row stamp grammar on read: an invalid stamp takes its valid companion; if neither is valid, both take the latest valid known stored clock, with the Unix epoch as the floor/default. Mutable row and field `updatedAt` stamps are validated and clamped to the later normalized metadata stamp. Immutable measurement/lab `createdAt` and document `addedAt` are kept as written; a future clinical `createdAt` can take its day slot, so agents must never write one. This schema does not require a timestamp format. Agents: see docs/agent-access.md for the read/write rules.",
+  "description": "The complete health record for one user: a single JSON document named health-roadmap.json, stored in the user's own cloud (Google Drive, Dropbox, GitHub, WebDAV) or in browser localStorage. Never on our server. Derived from packages/health-core/src/roadmap-file.ts at schemaVersion 5. Unknown properties are preserved on read and write (forward-compatibility rule 1 in migrate.ts), so every object here allows extra keys. Timestamps are ISO 8601 strings. `meta.createdAt`/`meta.updatedAt` use the row stamp grammar on read: an invalid stamp takes its valid companion; if neither is valid, both take the latest valid known stored clock, with the Unix epoch as the floor/default. Mutable row and field `updatedAt` stamps are validated and clamped to the later normalized metadata stamp. Immutable measurement/lab `createdAt` and document `addedAt` are kept as written; a future clinical `createdAt` can take its day slot, so agents must never write one. This schema does not require a timestamp format. Agents: see docs/agent-access.md for the read/write rules.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -22,8 +22,8 @@
   "properties": {
     "schemaVersion": {
       "type": "integer",
-      "enum": [1, 2, 3, 4],
-      "description": "On-disk shape version. A file with a HIGHER version than the reading app understands must not be rewritten — migrate.ts throws SchemaTooNewError rather than downgrade it. 4 marks a file that holds a `screeningHistory` row (any status), so an app from before the array refuses the file rather than save a stale copy over newer rows; 3 a file with no history row that holds a core blood row (a labValues row with `core: true`, any status; US-66 AC15); 2 a file with neither that carries `erasedRows` (US-09 AC23) or a `reminderOptIn.tokens` row (US-17 AC19); every other file is 1. A version is never lowered: an already higher version stays higher."
+      "enum": [1, 2, 3, 4, 5],
+      "description": "On-disk shape version. A file with a HIGHER version than the reading app understands must not be rewritten — migrate.ts throws SchemaTooNewError rather than downgrade it. 5 marks a file holding any medicationRecords or medicationDecisions row. 4 marks a file that holds a `screeningHistory` row (any status), so an app from before the array refuses the file rather than save a stale copy over newer rows; 3 a file with no history row that holds a core blood row (a labValues row with `core: true`, any status; US-66 AC15); 2 a file with neither that carries `erasedRows` (US-09 AC23) or a `reminderOptIn.tokens` row (US-17 AC19); every other file is 1. A version is never lowered: an already higher version stays higher."
     },
     "meta": { "$ref": "#/$defs/RoadmapFileMeta" },
     "profile": { "$ref": "#/$defs/RoadmapProfile" },
@@ -42,6 +42,8 @@
       "description": "Append-only log; rows carry changeType.",
       "items": { "$ref": "#/$defs/FileMedication" }
     },
+    "medicationRecords": { "type": "array", "items": { "$ref": "#/$defs/FileMedicationRecord" } },
+    "medicationDecisions": { "type": "array", "items": { "$ref": "#/$defs/FileMedicationDecision" } },
     "supplements": {
       "type": "array",
       "description": "Current state, one row per supplementKey.",
@@ -84,25 +86,32 @@
   "allOf": [
     {
       "if": { "required": ["erasedRows"] },
-      "then": { "properties": { "schemaVersion": { "enum": [2, 3, 4] } } }
+      "then": { "properties": { "schemaVersion": { "enum": [2, 3, 4, 5] } } }
     },
     {
       "if": {
         "required": ["reminderOptIn"],
         "properties": { "reminderOptIn": { "required": ["tokens"], "properties": { "tokens": { "minItems": 1 } } } }
       },
-      "then": { "properties": { "schemaVersion": { "enum": [2, 3, 4] } } }
+      "then": { "properties": { "schemaVersion": { "enum": [2, 3, 4, 5] } } }
     },
     {
       "if": {
         "required": ["labValues"],
         "properties": { "labValues": { "contains": { "type": "object", "required": ["core"], "properties": { "core": { "const": true } } } } }
       },
-      "then": { "properties": { "schemaVersion": { "enum": [3, 4] } } }
+      "then": { "properties": { "schemaVersion": { "enum": [3, 4, 5] } } }
     },
     {
       "if": { "required": ["screeningHistory"], "properties": { "screeningHistory": { "minItems": 1 } } },
-      "then": { "properties": { "schemaVersion": { "const": 4 } } }
+      "then": { "properties": { "schemaVersion": { "enum": [4, 5] } } }
+    },
+    {
+      "if": { "anyOf": [
+        { "required": ["medicationRecords"], "properties": { "medicationRecords": { "minItems": 1 } } },
+        { "required": ["medicationDecisions"], "properties": { "medicationDecisions": { "minItems": 1 } } }
+      ] },
+      "then": { "properties": { "schemaVersion": { "const": 5 } } }
     }
   ],
   "$defs": {
@@ -117,7 +126,7 @@
         "lamport": { "type": "number", "description": "File-level logical clock, monotonic per device." },
         "eraseEpoch": {
           "type": "number",
-          "description": "\"Delete All My Data\" counter. A file with a higher epoch wins a merge; the other copy keeps the rows no erase listed in `erasedRows`, or, past an erase that listed nothing, only the measurements, lab values and documents it created at or after the winner's `erasedAt`. Absent reads as 0."
+          "description": "\"Delete All My Data\" counter. A file with a higher epoch wins a merge; the other copy keeps the rows no erase listed in `erasedRows`, or, past an erase that listed nothing, only the measurements, lab values, documents, screening history, provider medicine versions and decisions it created at or after the winner's `erasedAt`. Absent reads as 0."
         },
         "erasedAt": {
           "type": "string",
@@ -316,6 +325,62 @@
     "HistoryChangeType": {
       "enum": ["started", "stopped", "dose_changed", "switched"],
       "description": "How a history row differs from the state before it. Recorded at write time, present only on medicationHistory / supplementHistory rows."
+    },
+
+    "MedicationCoding": {
+      "type": "object",
+      "required": ["system", "code", "display"],
+      "properties": {
+        "system": {"type": ["string", "null"]},
+        "code": {"type": ["string", "null"]},
+        "display": {"type": ["string", "null"]}
+      }
+    },
+
+    "MedicationDetail": {
+      "type": "object",
+      "required": ["path", "value"],
+      "properties": {
+        "path": {"type": "string"},
+        "value": {"anyOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }]}
+      }
+    },
+
+    "FileMedicationRecord": {
+      "type": "object",
+      "required": ["id", "createdAt", "externalId", "source", "status", "correctsId", "sourceId", "resourceType", "fhirId", "fhirVersion", "lastUpdated", "versionId", "displayName", "codes", "providerStatus", "dates", "directions", "qualifiers"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "createdAt": {"type": "string"},
+        "externalId": {"type": "string"},
+        "source": {"const": "health_records"},
+        "status": {"enum": ["active", "entered-in-error"]},
+        "correctsId": {"type": ["string", "null"]},
+        "sourceId": {"type": "string"},
+        "resourceType": {"enum": ["MedicationStatement", "MedicationRequest", "MedicationOrder", "MedicationDispense"]},
+        "fhirId": {"type": "string"},
+        "fhirVersion": {"type": "string"},
+        "lastUpdated": {"type": ["string", "null"]},
+        "versionId": {"type": ["string", "null"]},
+        "displayName": {"type": ["string", "null"]},
+        "codes": {"type": "array", "items": {"$ref": "#/$defs/MedicationCoding"}},
+        "providerStatus": {"type": ["string", "null"]},
+        "dates": {"type": "array", "items": {"$ref": "#/$defs/MedicationDetail"}},
+        "directions": {"type": "array", "items": {"$ref": "#/$defs/MedicationDetail"}},
+        "qualifiers": {"type": "array", "items": {"$ref": "#/$defs/MedicationDetail"}}
+      }
+    },
+
+    "FileMedicationDecision": {
+      "type": "object",
+      "required": ["id", "createdAt", "externalId", "medicationKey", "action"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "createdAt": {"type": "string"},
+        "externalId": {"type": "string"},
+        "medicationKey": {"type": "string"},
+        "action": {"enum": ["confirmed", "kept", "stopped", "dismissed", "removed"]}
+      }
     },
 
     "FileMedication": {

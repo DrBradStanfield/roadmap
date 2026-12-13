@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROADMAP_FILE_NAME } from './adapter';
 import { createCoreRow } from './blood-tests';
 import { DriveAdapter } from './drive-rest';
+import { concurrentRows, expectedRows, privateFields, versionFive } from './medication-record.fixtures';
 import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import { OUTPUTS, runToolOverSync } from './mcp-tools';
 import { type ExtractedFile, type ImportPayload, type ImportSurface } from './mcp-import';
@@ -141,8 +142,18 @@ const folderFile: ExtractedFile = {
 
 function memoryRecord() {
   const cloud = new MemoryCloud();
-  cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(record()), version: 1 });
-  const sync = recordSync(new MemoryAdapter(cloud), 'mcp', NOW);
+  const file = record();
+  const { medicationRecords, medicationDecisions, schemaVersion } = versionFive();
+  Object.assign(file, { medicationRecords, medicationDecisions, schemaVersion });
+  cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 1 });
+  const adapter = new MemoryAdapter(cloud);
+  // US-78 AC19. A second device wins the first conditional write.
+  const write = adapter.write.bind(adapter);
+  vi.spyOn(adapter, 'write').mockImplementationOnce((...args) => {
+    cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify({ ...file, ...concurrentRows() }), version: 2 });
+    return write(...args);
+  });
+  const sync = recordSync(adapter, 'mcp', NOW);
   const pending = new Map<string, ImportPayload>();
   const importer: ImportSurface = {
     budgetMs: 10_000,
@@ -162,6 +173,7 @@ async function readThenCommit(tool: 'import_documents' | 'file_results', args: u
   const options = { importer: env.importer, latestDay: TODAY, savedNote: () => SAVED };
   const read = await runToolOverSync(env.sync, tool, args, NOW, options);
   expect(read.isError, read.text).toBe(false);
+  expect(JSON.stringify(read)).not.toMatch(privateFields);
   const out = OUTPUTS[tool].parse(read.structured);
   return runToolOverSync(env.sync, tool, { commit: { receipt: out.receipt, accept: out.candidates.map((c) => c.id), replace: [], approval: 'yes, file them' } }, NOW, options);
 }
@@ -194,7 +206,23 @@ describe('Lead T9 pin 2: no MCP tool write raises the record’s eraseEpoch', ()
     expect(env.saved().meta.eraseEpoch).toBe(EPOCH);
     const answer = await WRITES[tool](env);
     expect(answer.isError, answer.text).toBe(false);
-    expect(env.version()).toBeGreaterThan(1); // it wrote
+    expect(env.version()).toBe(3);
+    expect(env.saved()).toMatchObject(expectedRows());
+    expect(JSON.stringify(answer)).not.toMatch(privateFields);
     expect(env.saved().meta.eraseEpoch).toBe(EPOCH);
   });
+});
+
+it('US-78 AC18 and AC20 keep private rows out of text and structured answers', async () => {
+  const env = memoryRecord();
+  expect(env.saved().schemaVersion).toBe(5);
+  for (const [name, args] of [
+    ['read_record', {}], ['read_record', { metric: 'weight' }], ['get_plan', {}],
+    ['report_feedback', { kind: 'bug', title: 'A synthetic test issue', detail: 'Something did not load.' }],
+  ] as const) {
+    const answer = await runToolOverSync(env.sync, name, args, NOW);
+    expect(answer.isError, name).toBe(false);
+    expect(answer.structured).toBeDefined();
+    expect(JSON.stringify(answer)).not.toMatch(privateFields);
+  }
 });

@@ -25,7 +25,9 @@
 import type { AlcoholAnswer, Suggestion, ScreeningInputs } from './types';
 import type { MeasurementSource, MeasurementStatus, DocumentType } from './validation';
 import { UNIT_DEFS, type LpaUnit } from './units';
+import type { FileMedicationDecision, FileMedicationRecord } from './medication-record';
 import type { Comparator } from './lab-limits';
+export type { FileMedicationDecision, FileMedicationRecord } from './medication-record';
 
 /** A file no erase has listed rows in. New files start here, and stay here
  *  until an erase lists what it removed (US-09 AC23). */
@@ -45,15 +47,18 @@ export const CORE_ROWS_SCHEMA_VERSION = 3;
  *  copy over newer rows, so it must refuse the file. */
 export const SCREENING_HISTORY_SCHEMA_VERSION = 4;
 
+/** Earlier writers would overwrite provider versions or choices on conflict. */
+export const MEDICATION_RECORDS_SCHEMA_VERSION = 5;
+
 /** The highest version this app reads. Bump only when the on-disk shape
  *  changes in a way an older reader would damage. */
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 /**
  * The version a file is stamped with (US-66 AC15): its stated version as an
  * integer in [1, CURRENT], raised to 2 when it carries `erasedRows` or opt-in
- * `tokens` rows, to 3 when it holds a core row, and to 4 when it holds a
- * `screeningHistory` row. Never lowers a version.
+ * `tokens` rows, to 3 when it holds a core row, to 4 when it holds a
+ * `screeningHistory` row and to 5 for provider versions or decisions. Never lowers a version.
  * Every migrate, merge, erase and edit stamps through it, so no writer saves a
  * core row below 3. The `tokens` floor (US-17 AC19): readers from before
  * 2 Oct 2026 strip only the opt-in's own `token` from what an agent sees;
@@ -63,6 +68,8 @@ export const CURRENT_SCHEMA_VERSION = 4;
 export function recordSchemaVersion(file: {
   schemaVersion?: unknown; erasedRows?: unknown; labValues?: readonly unknown[]; reminderOptIn?: { tokens?: readonly unknown[] };
   screeningHistory?: readonly unknown[];
+  medicationRecords?: readonly unknown[];
+  medicationDecisions?: readonly unknown[];
 }): number {
   const stated = file.schemaVersion;
   const base = typeof stated === 'number' && stated >= BASE_SCHEMA_VERSION ? Math.min(CURRENT_SCHEMA_VERSION, Math.floor(stated)) : BASE_SCHEMA_VERSION;
@@ -71,7 +78,8 @@ export function recordSchemaVersion(file: {
   const listed = file.erasedRows || (Array.isArray(tokens) && tokens.length > 0);
   const history = (file.screeningHistory?.length ?? 0) > 0;
   return Math.max(base, listed ? ERASED_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION, core ? CORE_ROWS_SCHEMA_VERSION : BASE_SCHEMA_VERSION,
-    history ? SCREENING_HISTORY_SCHEMA_VERSION : BASE_SCHEMA_VERSION);
+    history ? SCREENING_HISTORY_SCHEMA_VERSION : BASE_SCHEMA_VERSION,
+    file.medicationRecords?.length || file.medicationDecisions?.length ? MEDICATION_RECORDS_SCHEMA_VERSION : BASE_SCHEMA_VERSION);
 }
 
 /** Sync bookkeeping carried on every mutable record so merge can pick a winner. */
@@ -338,6 +346,8 @@ export interface RoadmapFile {
   measurements: FileMeasurement[];          // append-only; vitals only (US-66): weight, waist, both blood pressures
   medications: FileMedication[];            // current state, keyed by medicationKey
   medicationHistory: FileMedication[];      // append-only log
+  medicationRecords: FileMedicationRecord[];
+  medicationDecisions: FileMedicationDecision[];
   supplements: FileSupplement[];            // current state, keyed by supplementKey
   supplementHistory: FileSupplement[];      // append-only log
   screenings: FileScreenings;               // current state (singleton)
@@ -371,6 +381,8 @@ const RECORD_ARRAYS = {
   medicationHistory: 'appended',
   supplementHistory: 'appended',
   screeningHistory: 'appended',
+  medicationRecords: 'appended',
+  medicationDecisions: 'appended',
   reminderPreferences: 'whole',
   recommendationSnapshots: 'whole',
 } as const satisfies Record<RecordArray, 'appended' | 'current' | 'whole'>;
@@ -397,6 +409,8 @@ export function createEmptyFile(opts: { deviceId: string; now: string }): Roadma
     measurements: [],
     medications: [],
     medicationHistory: [],
+    medicationRecords: [],
+    medicationDecisions: [],
     supplements: [],
     supplementHistory: [],
     screenings: { updatedAt: opts.now, lamport: 0 },
