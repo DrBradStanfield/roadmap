@@ -25,6 +25,7 @@ import {
   PROVIDER,
   request,
 } from './drive-rest-files';
+import { withHeld } from './erase-held';
 import { counterOf, MAX_COUNTER, RecordShapeError, SchemaTooNewError } from './migrate';
 import { ROADMAP_DOC } from './roadmap-doc';
 import { CURRENT_SCHEMA_VERSION, type RoadmapFile } from './roadmap-file';
@@ -238,8 +239,10 @@ export async function writeDriveRecord(token: string, body: object, expected: st
     // An erase save may also equal the readable copies' epoch: its own retry, after its winner landed. Only
     // the record session's erasing-and-writing phase sets everyCopy.
     if (copies.seen >= MAX_COUNTER || (everyCopy ? epoch < copies.readable : epoch <= copies.seen)) {
-      if (typeof copies.refuse === 'number') throw new SchemaTooNewError(copies.refuse, CURRENT_SCHEMA_VERSION);
-      throw new StorageError(`A copy of the record in ${PROVIDER} could not be read, so saving is paused.`, DAMAGED_HINT, undefined, undefined, undefined, 'refused');
+      // The record's erase above the readable copies' has not reached them (US-10 AC23).
+      const eraseAhead = epoch > copies.readable;
+      if (typeof copies.refuse === 'number') throw withHeld(new SchemaTooNewError(copies.refuse, CURRENT_SCHEMA_VERSION), { held: 'too-new', eraseAhead });
+      throw withHeld(new StorageError(`A copy of the record in ${PROVIDER} could not be read, so saving is paused.`, DAMAGED_HINT, undefined, undefined, undefined, 'refused'), { held: 'damaged', eraseAhead });
     }
     // That retry, already past every copy (epoch, readable and seen all equal), keeps its epoch.
     if (epoch < copies.seen || (epoch === copies.seen && epoch > copies.readable)) body = { ...body, meta: { ...(body as RoadmapFile).meta, eraseEpoch: copies.seen + 1 } };

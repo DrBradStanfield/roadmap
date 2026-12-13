@@ -7,7 +7,7 @@ import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { buildErasedFile } from '../../packages/health-core/src/erase';
 import { MAX_COUNTER } from '../../packages/health-core/src/migrate';
 import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
-import { add, FakeDropbox, FakeDrive, phone, recordWith } from './cloud.test-helpers';
+import { add, FakeDropbox, FakeDrive, heldEraseNews, phone, recordWith } from './cloud.test-helpers';
 import { settledJson } from './app-doors';
 import { eventPayloads, readerAnswers } from './contract-reader-answers';
 import { DOORS } from './contract';
@@ -204,6 +204,8 @@ async function sentFields(): Promise<Set<string>> {
   walk(schema.doors.remindersJson.refusal!, DOORS.remindersJson.refusal.parse(refusal));
   const { failed } = await cloudEvents();
   walk(schema.eventPayloads.failed, eventPayloads.failed.parse(JSON.parse(failed)));
+  // US-10 AC23: an erase held by a copy that cannot be read sends its words.
+  walk(schema.eventPayloads.failed, eventPayloads.failed.parse((await heldEraseNews('{"meta":{"eraseEpoch":1},"measurements":"not a list"}')).at(-1)));
   const chat = await chatAnswers();
   const erased = await settle('erasePhoneJson', JSON.stringify(records.empty), JSON.parse(chat.recorded).value);
   const result = readerAnswers.erasePhoneJson.parse(JSON.parse(erased).value);

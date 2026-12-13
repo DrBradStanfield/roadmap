@@ -340,3 +340,30 @@ export class FakeDrive implements Server {
     throw new Error(`FakeDrive has no ${method} ${url}`);
   }
 }
+
+/** `drive` with a second copy of the record, `other`, holding `bytes`: a copy the app cannot read (US-10 AC4a). */
+export function withOtherCopy(drive: FakeDrive, bytes: string): FakeDrive {
+  const answer = drive.answer.bind(drive);
+  drive.answer = (url, headers, body, method) => {
+    const u = new URL(url);
+    if (u.pathname.endsWith('/files/other')) return { status: 200, headers: {}, body: u.searchParams.has('alt') ? bytes : '{"version":"1"}' };
+    const response = answer(url, headers, body, method);
+    if (u.searchParams.get('q')?.includes('health-roadmap.json')) response.body = '{"files":[{"id":"file-1"},{"id":"other"}]}';
+    return response;
+  };
+  return drive;
+}
+
+/** US-10 AC23: the phone holds an erase (epoch 1) the readable Drive copy (epoch 0) lacks, beside an
+ *  unreadable copy `other`; its open merges it and the flush's save is held. The failed news it sends. */
+export async function heldEraseNews(other: string): Promise<Array<Record<string, unknown>>> {
+  const drive = withOtherCopy(new FakeDrive(), other);
+  drive.put(await recordWith(['2026-10-01'], 'web'));
+  const erased = await recordWith([], 'phone');
+  const { engine, state } = await phone(drive, JSON.stringify({ ...erased, meta: { ...erased.meta, eraseEpoch: 1 } }));
+  state.pending = true;
+  await engine.cloudOpen('google-drive', 'phone', false, false);
+  await engine.cloudFlush();
+  expect(drive.patches).toBe(0);
+  return state.events.filter(([event]) => event === 'failed').map(([, payload]) => JSON.parse(payload) as Record<string, unknown>);
+}

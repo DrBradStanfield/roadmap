@@ -17,7 +17,8 @@ import { deleteAllDataSession, eraseSession, observeEraseRead, replaceUnreadable
 import { coveredCopySession, deviceCopyHoldsErase, deviceCopyRevision, landedOf, mirrorNowSession, saveRecordInto, releaseErasedCopySession, releaseMarkerSession } from './record-session-mirror';
 import { refreshDue, type RefreshReason } from './refresh-pause';
 import { recordSync, ROADMAP_DOC } from './roadmap-doc';
-import { changesOf, classifySaveFailure, retryOwed, SAVE_START, saveStatus, transition, unsaved, writePending, writtenNowhere, type SaveEvent, type SaveState, type SaveStatus } from './save-state';
+import { changesOf, classifySaveFailure, eraseHeld, retryOwed, SAVE_START, saveStatus, transition, unsaved, writePending, writtenNowhere, type SaveEvent, type SaveState, type SaveStatus } from './save-state';
+import type { HeldCause } from './erase-held';
 import type { RoadmapFile } from './roadmap-file';
 import type { SyncContext, SyncManager } from './sync-manager';
 import { mayHaveLanded } from './write-refusal';
@@ -176,6 +177,7 @@ export class RecordSession {
   /** US-09 AC30: a cloud retry is due while this page can still save. */
   get retryDue(): boolean { return this.host.tier === 'cloud' && retryOwed(this.mode) && !this.host.mirror.writesStopped(); }
   get retryCanHelp(): boolean { return this.mode.mode === 'failed' && !!this.mode.retryCanHelp && this.retryDue; }
+  /** US-10 AC23: an unreadable Drive copy holds a save whose erase the readable copies lack: its cause, else null. */ get eraseHeld(): HeldCause | null { return eraseHeld(this.mode); }
   /** Retry a failed save (LiveRefresh's triggers): the whole save's answer, or null when none is due. */
   retry(): Promise<boolean> | null { return this.retryDue ? this.persist() : null; }
 

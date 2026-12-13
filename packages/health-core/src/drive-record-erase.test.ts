@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROADMAP_FILE_NAME, UNREACHABLE_HINT } from './adapter';
 import { DriveAdapter } from './drive-rest';
+import { heldErase } from './erase-held';
 import { MemoryAdapter } from './memory-adapter';
 import { MAX_COUNTER, SchemaTooNewError } from './migrate';
 import { RecordSession } from './record-session';
@@ -227,6 +228,23 @@ describe('US-10 AC4a Drive record erase', () => {
     expect(uploads).toEqual(['1', '2']);
     expect(files[0].content).toBe(contents[0]);
     expect(files.slice(1).map((file) => epochOf(file.content))).toEqual([written, written]);
+  });
+
+  /** A copy whose JSON parses but is not a record's shape, at erase epoch `epoch`. */
+  const damaged = (epoch: number) => JSON.stringify({ meta: { eraseEpoch: epoch }, measurements: 'not a list' });
+
+  it.each([
+    ['a newer-version copy', newer(1), 0, 1, 'too-new'],
+    ['a copy that cannot be read', damaged(1), 0, 1, 'damaged'],
+    ['a newer-version copy, the readable copy already holding the erase', newer(1), 1, 1, null],
+    ['a copy that cannot be read, the readable copy already holding the erase', damaged(2), 1, 1, null],
+  ] as const)('a save held by %s says whether its erase is ahead of the readable copies (US-10 AC23)', async (_, unreadable, readable, epoch, cause) => {
+    const contents = [unreadable, JSON.stringify(record('B', readable))];
+    const { uploads, result } = await save(contents, epoch);
+    const error = await result.then(() => null, (e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(heldErase(error)).toBe(cause);
+    expect(uploads).toEqual([]);
   });
 
   it('while a copy is unreadable at the counter cap, a full erase is refused and writes nothing (US-10 AC22)', async () => {
