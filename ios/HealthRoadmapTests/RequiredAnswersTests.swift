@@ -56,6 +56,8 @@ final class RequiredAnswersTests: XCTestCase {
     }
 
     func testPhoneEraseFields_US25_AC76() throws {
+        XCTAssertEqual(try read(PhoneEraseAnswer.self, #"{"record":"file","chatHistory":"chat"}"#), PhoneEraseAnswer(record: "file", chatHistory: "chat"))
+        XCTAssertEqual(try read(PhoneEraseAnswer.self, #"{"record":"file"}"#).record, "file")
         XCTAssertNil(try read(PhoneEraseAnswer.self, #"{"record":"file"}"#).chatHistory)
         XCTAssertNil(try read(PhoneEraseAnswer.self, #"{"record":"file","chatHistory":null}"#).chatHistory)
         XCTAssertThrowsError(try read(PhoneEraseAnswer.self, #"{"record":"file","chatHistory":false}"#))

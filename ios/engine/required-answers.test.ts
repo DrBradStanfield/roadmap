@@ -297,6 +297,9 @@ function newerReminder(eraseEpoch: unknown, schemaVersion = CURRENT_SCHEMA_VERSI
 }
 
 it('US-25 AC76 only the reminders refusal carries a checked header', () => {
+  // Swift reads the header only on this door's own refusal: its generated call alone passes the type.
+  expect(engineDoorsSwift().match(/refusal: \w+\.self/g)).toEqual(['refusal: ReminderRefusal.self']);
+  expect(engineDoorsSwift()).toContain('call("remindersJson", arguments, refusal: ReminderRefusal.self)');
   const base = newerReminder(3, CURRENT_SCHEMA_VERSION + 1, 'planJson');
   expect(base).toMatchObject({ ok: false, kind: 'refused', reason: 'record-too-new' });
   expect(base).not.toHaveProperty('reminderHeader');

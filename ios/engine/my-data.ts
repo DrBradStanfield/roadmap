@@ -6,7 +6,7 @@
 // RoadmapStore.
 import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
-import { newerRecord, type ReminderHeader } from './contract-reminder-refusal';
+import type { ReminderHeader } from './contract-reminder-refusal';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { appendMeasurement, correctValue, validDay } from '../../packages/health-core/src/record-edits';
 import { updateProfile } from '../../packages/health-core/src/profile-edits';
@@ -156,11 +156,11 @@ export function refused(outcome: Extract<EditOutcome, { ok: false }>): never {
  */
 /** The record as the screens read it (US-65): `readRecord`, less the rows and profile
  *  fields this engine cannot read. They stay in the file; edits and merges take `readRecord`. */
-export function readView(text: string, now: string, deviceId: string, purpose?: 'reminders'): RoadmapFile {
-  return readableView(readRecord(text, now, deviceId, purpose)).file;
+export function readView(text: string, now: string, deviceId: string): RoadmapFile {
+  return readableView(readRecord(text, now, deviceId)).file;
 }
 
-export function readRecord(text: string, now: string, deviceId: string, purpose?: 'reminders'): RoadmapFile {
+export function readRecord(text: string, now: string, deviceId: string): RoadmapFile {
   if (kept && kept.text === text && kept.deviceId === deviceId) return kept.file;
   const raw: unknown = JSON.parse(text);
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -170,11 +170,7 @@ export function readRecord(text: string, now: string, deviceId: string, purpose?
   try {
     file = ROADMAP_DOC.migrate(raw, { deviceId, now });
   } catch (error) {
-    if (error instanceof SchemaTooNewError) {
-      const record = purpose === 'reminders' ? newerRecord.safeParse(raw).data : undefined;
-      const header = record && { schemaVersion: record.schemaVersion, eraseEpoch: record.meta.eraseEpoch };
-      throw new Refusal('record-too-new', TOO_NEW_RECORD, undefined, header);
-    }
+    if (error instanceof SchemaTooNewError) throw new Refusal('record-too-new', TOO_NEW_RECORD);
     throw error;
   }
   kept = { text, deviceId, file: FREEZE_KEPT ? deepFreeze(file) : file, moved: movedBloodTests(raw, file) };

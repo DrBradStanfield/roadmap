@@ -42,6 +42,12 @@ extension HealthEngine {
 /// The generator adds the conformance for an answer declared `wire: 'whole'` (contract-reader-answers.ts).
 protocol SettledWhole: Decodable {}
 
+/// Fields a door declares beside its refusal (contract.ts `refusal`), passed by its generated method only.
+/// `thrown`: what to throw in place of `error`, or nil to throw the refusal itself.
+protocol DeclaredRefusal: Decodable {
+    func thrown(for error: HealthEngine.EngineError) -> (any Error)?
+}
+
 /// chatRecordExchangeJson's answer: the file's text, and `saved` (US-15 AC108), false when the file does not
 /// hold the reply. An engine before it sends no saved, read as saved, as before.
 extension ChatRecorded {

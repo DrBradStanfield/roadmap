@@ -194,7 +194,7 @@ extension HealthEngine {
     func doorRemindersJson(recordJson: String, nowIso: String, deviceId: String, firstSeenJson: String? = nil) throws -> PhoneReminders {
         var arguments: [Any] = [recordJson, nowIso, deviceId]
         if let firstSeenJson { arguments.append(firstSeenJson) }
-        return try JSONDecoder().decode(PhoneReminders.self, from: Data(call("remindersJson", arguments).utf8))
+        return try JSONDecoder().decode(PhoneReminders.self, from: Data(call("remindersJson", arguments, refusal: ReminderRefusal.self).utf8))
     }
 
     /// `screenJson`: answers at once.

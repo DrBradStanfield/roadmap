@@ -329,8 +329,11 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
       signature('<T: Sendable>', 'read: @escaping (JSValue) throws -> T', `T${answer}`, 'async throws'), ...body, `        ${ret}try await ${call}(${quote(name)}, ${args}, read: read)`, '    }', ...reader];
   }
   if (word && !door.optionalDoor) throw new Error(`${name}: a bare word from a required sync door is not generated yet`);
+  // A declared refusal field is read only on its own door's refusal (US-25 AC76).
+  const refusal = door.refusal ? `, refusal: ${swiftType(door.refusal)}.self` : '';
   if (type && !door.optionalDoor) {
-    return ['', doc, signature('', '', type, 'throws'), ...body, `        ${ret}try JSONDecoder().decode(${type}.self, from: Data(call(${quote(name)}, ${args}).utf8))`, '    }'];
+    return ['', doc, signature('', '', type, 'throws'), ...body, `        ${ret}try JSONDecoder().decode(${type}.self, from: Data(call(${quote(name)}, ${args}${refusal}).utf8))`, '    }'];
   }
+  if (refusal) throw new Error(`${name}: a refusal field is read only on a typed sync door`);
   return ['', doc, signature('', '', `String${answer}`, 'throws'), ...body, `        ${ret}try ${call}(${quote(name)}, ${args})`, '    }', ...reader];
 }
