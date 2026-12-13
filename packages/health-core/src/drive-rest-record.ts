@@ -224,19 +224,21 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
   return { body: merged, version: JSON.stringify({ driveRecord: 1, winner: state.copies[0].id, ...copies }) };
 }
 
-/** Every save goes to the winner. A save whose erase epoch is past the
- *  readable copies' passes an unreadable copy's hold: its epoch goes past
- *  every epoch any copy showed, and at the counter cap it refuses. The erase's
- *  own save (`everyCopy`, said by its caller) also goes to every other
- *  readable copy, never an unreadable one. */
+/** Every save goes to the winner. An unreadable copy holds saves: an ordinary
+ *  save passes only with an erase epoch already past every epoch any copy
+ *  showed, and keeps it. The erase's own save (`everyCopy`, said by its caller)
+ *  passes from the readable copies' epoch, goes past every epoch seen, and also
+ *  goes to every other readable copy, never an unreadable one. At the counter
+ *  cap every save refuses. */
 export async function writeDriveRecord(token: string, body: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal, { expectedId, everyCopy = false }: { expectedId?: string; everyCopy?: boolean } = {}): Promise<WriteResult & { fileId: string }> {
   const context = recordContext();
   const copies: Copies | null = expected?.startsWith('{') ? JSON.parse(expected) : null;
   if (copies?.refuse !== undefined) {
     const epoch = ROADMAP_DOC.migrate(body, context).meta.eraseEpoch ?? 0;
     // An erase save may also equal the readable copies' epoch: its own retry, after its winner landed. Only
-    // the record session's erasing-and-writing phase sets everyCopy, so that is never an ordinary save.
-    if (epoch < copies.readable || (epoch === copies.readable && !everyCopy) || copies.seen >= MAX_COUNTER) {
+    // the record session's erasing-and-writing phase sets everyCopy. An ordinary save never raises the epoch:
+    // it passes only when its own is already past every epoch seen.
+    if (copies.seen >= MAX_COUNTER || (everyCopy ? epoch < copies.readable : epoch <= copies.seen)) {
       if (typeof copies.refuse === 'number') throw new SchemaTooNewError(copies.refuse, CURRENT_SCHEMA_VERSION);
       throw new StorageError(`A copy of the record in ${PROVIDER} could not be read, so saving is paused.`, DAMAGED_HINT, undefined, undefined, undefined, 'refused');
     }

@@ -628,6 +628,31 @@ describe('US-10 AC4 — ambiguous first-save discovery', () => {
     }
   });
 
+  it.each<Kind>(['hosted', 'browser'])('%s never raises the erase count on an ordinary save past an unreadable copy: at or below its count it is refused, above it the save writes its own epoch (US-10 AC4a)', async (kind) => {
+    for (const [seen, local, written] of [[1, 1, null], [2, 1, null], [0, 1, 1]] as const) {
+      const drive = new Drive();
+      const held = record('B'); held.meta.eraseEpoch = seen;
+      const bad = JSON.stringify({ ...held, schemaVersion: 999 });
+      const good = JSON.stringify(record('A'));
+      drive.files = [
+        { id: 'bad', name: ROADMAP_FILE_NAME, version: 1, createdTime: '2026-09-01T00:00:00.000Z', content: bad },
+        { id: 'good', name: ROADMAP_FILE_NAME, version: 1, content: good },
+      ];
+      const mine = record('C'); mine.meta.eraseEpoch = local;
+      const saved = await manager(adapter(kind), 'writer').save(mine).then((result) => result, (error: unknown) => error);
+      expect(drive.files[0].content).toBe(bad);
+      if (written === null) {
+        expect(saved).toBeInstanceOf(SchemaTooNewError);
+        expect(drive.files[1].content).toBe(good);
+        expect(drive.requests.filter((request) => request.startsWith('PATCH '))).toEqual([]);
+      } else {
+        expect(saved).toMatchObject({ warning: expect.stringMatching(/left it untouched/) });
+        expect((JSON.parse(drive.files[1].content) as RoadmapFile).meta.eraseEpoch).toBe(written);
+      }
+      localStorage.clear();
+    }
+  });
+
   it.each<Kind>(['hosted', 'browser'])('%s reads an empty or null copy as unreadable, not missing: healthy copies load, saves are held (US-10 AC4a)', async (kind) => {
     for (const content of ['', 'null']) {
       const drive = new Drive();

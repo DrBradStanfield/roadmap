@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROADMAP_FILE_NAME, UNREACHABLE_HINT } from './adapter';
 import { DriveAdapter } from './drive-rest';
 import { MemoryAdapter } from './memory-adapter';
+import { MAX_COUNTER, SchemaTooNewError } from './migrate';
 import { RecordSession } from './record-session';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
 
@@ -187,6 +188,59 @@ describe('US-10 AC4a Drive record erase', () => {
     const drive = new DriveAdapter('test-token-good');
     const read = await drive.read(ROADMAP_FILE_NAME);
     await expect(drive.write(ROADMAP_FILE_NAME, read.body as object, read.version)).rejects.toThrow(/saving is paused/);
+    expect(uploads).toEqual([]);
+    expect(files.map((file) => file.content)).toEqual(contents);
+  });
+
+  /** A copy this app cannot read (a newer schema) whose raw erase count is `epoch`. */
+  const newer = (epoch: number) => JSON.stringify({ ...record('U', epoch), schemaVersion: 999 });
+  const epochOf = (content: string) => (JSON.parse(content) as RoadmapFile).meta.eraseEpoch;
+
+  async function save(contents: string[], epoch: number, everyCopy = false) {
+    const drive = fakeDrive(contents);
+    const adapter = new DriveAdapter('test-token-good');
+    const read = await adapter.read(ROADMAP_FILE_NAME);
+    const body = { ...(read.body as RoadmapFile), meta: { ...(read.body as RoadmapFile).meta, eraseEpoch: epoch } };
+    const result = adapter.write(ROADMAP_FILE_NAME, body, read.version, undefined, everyCopy ? { everyCopy } : undefined);
+    return { ...drive, result };
+  }
+
+  it.each([[1, 1], [1, 2], [2, 2]])(
+    'while a copy is unreadable, an ordinary save never raises the erase count: epoch %i at or below the unreadable copy\'s %i is refused and writes nothing (US-10 AC4a)', async (epoch, seen) => {
+      const contents = [newer(seen), JSON.stringify(record('B'))];
+      const { files, uploads, result } = await save(contents, epoch);
+      await expect(result).rejects.toBeInstanceOf(SchemaTooNewError);
+      expect(uploads).toEqual([]);
+      expect(files.map((file) => file.content)).toEqual(contents);
+    });
+
+  it('while a copy is unreadable, an ordinary save already above every erase count seen writes the winner at its own epoch, with the kept-copy warning (US-10 AC4a)', async () => {
+    const contents = [newer(0), JSON.stringify(record('B'))];
+    const { files, uploads, result } = await save(contents, 1);
+    expect((await result).warning).toContain('left it untouched');
+    expect(uploads).toEqual(['1']);
+    expect(files[0].content).toBe(contents[0]);
+    expect(epochOf(files[1].content)).toBe(1);
+  });
+
+  it.each([
+    ['an erase above the readable copies and equal to the unreadable one', 0, 1, 1, 2],
+    ['an erase at the readable copies\' epoch, below the unreadable one', 1, 1, 3, 4],
+    ['an erase retry equal to every copy', 1, 1, 1, 1],
+    ['an erase one below the counter cap', 0, 1, MAX_COUNTER - 1, MAX_COUNTER],
+  ])('while a copy is unreadable, a full erase writes every readable copy: %s (US-10 AC4a)', async (_, readable, epoch, seen, written) => {
+    const contents = [newer(seen), JSON.stringify(record('B', readable)), JSON.stringify(record('C', readable))];
+    const { files, uploads, result } = await save(contents, epoch, true);
+    expect((await result).warning).toContain('left it untouched');
+    expect(uploads).toEqual(['1', '2']);
+    expect(files[0].content).toBe(contents[0]);
+    expect(files.slice(1).map((file) => epochOf(file.content))).toEqual([written, written]);
+  });
+
+  it.each([false, true])('while a copy is unreadable at the counter cap, a save is refused and writes nothing (everyCopy %s, US-10 AC4a)', async (everyCopy) => {
+    const contents = [newer(MAX_COUNTER), JSON.stringify(record('B'))];
+    const { files, uploads, result } = await save(contents, 1, everyCopy);
+    await expect(result).rejects.toBeInstanceOf(SchemaTooNewError);
     expect(uploads).toEqual([]);
     expect(files.map((file) => file.content)).toEqual(contents);
   });
