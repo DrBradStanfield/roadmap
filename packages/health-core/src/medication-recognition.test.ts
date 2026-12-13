@@ -97,3 +97,23 @@ it('withholds conflicting display names and unknown additional components', () =
   expect(drugs('Lipitor 20 mg/tablet')).toEqual(['atorvastatin']);
   expect(offers('Lipitor 20 mg/tablet')[0].dose).toBeNull();
 });
+
+it.each(['amlodipine-atorvastatin 5-20 mg oral tablet', 'empagliflozin-linagliptin-metformin 10-5-1000 mg tablet',
+  'simvastatin-niacin', 'niacin, simvastatin', 'e\u0301atorvastatin', 'Lipitor\u0301'])('rejects partial match %s', (name) => {
+  expect(drugs(name)).toEqual([]);
+});
+it('preserves approved hyphen pairs and form modifiers', () => {
+  expect(drugs('ezetimibe-simvastatin')).toEqual(['ezetimibe', 'simvastatin']);
+  expect(drugs('bempedoic acid-ezetimibe')).toEqual(['bempedoic_acid_ezetimibe']);
+  expect(drugs('empagliflozin-metformin')).toEqual(['empagliflozin']);
+  for (const form of ['extended-release', 'delayed-release', 'film-coated']) {
+    expect(drugs('Lipitor 20 mg ' + form + ' tablet')).toEqual(['atorvastatin']);
+  }
+});
+it.each([['Ozempic', 'Rybelsus'], ['Rybelsus', 'Ozempic'], ['Wegovy', 'tablet'], ['Ozempic', 'oral']])(
+  'asks for both forms when %s conflicts with coding %s', (text, display) => {
+    expect(drugs(text, { medicationCodeableConcept: { text, coding: [{ display }] } })).toEqual(both);
+  });
+it.each(['half tablet', 'twice daily', '2 tablets', 'every other day', 'weekly'])('withholds strength for embedded %s', (words) => {
+  expect(offers('Lipitor 20 mg ' + words)[0].dose).toBeNull();
+});

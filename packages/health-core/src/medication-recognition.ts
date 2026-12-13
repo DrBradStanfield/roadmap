@@ -25,7 +25,7 @@ export const HEALTH_RECORDS_MEDICATIONS = [
   ['sglt2i', 'canagliflozin', 'canagliflozin', 'Invokana'], // approved 2026-12-14
 ] as const;
 
-const word = (pattern: string) => new RegExp('(?:^|[^\\p{L}])(?:' + pattern + ')(?!\\p{L})', 'iu');
+const word = (pattern: string) => new RegExp('(?:^|[^\\p{L}\\p{M}])(?:' + pattern + ')(?![\\p{L}\\p{M}])', 'iu');
 const excluded = word('no|not|never|avoid|hold|held|stop|stopped|discontinue|discontinued|allergy|allergies|allergic|intolerant');
 const table = HEALTH_RECORDS_MEDICATIONS.map(([key, drug, generic, ...brands]) => ({
   key, drug, generic, brand: word(brands.join('|')), ingredients: generic.split(' + '),
@@ -52,7 +52,7 @@ export function isOrder(r: Row) {
 export function targets(r: Row): Target[] {
   const name = r.displayName;
   if (!name || excluded.test(name)) return [];
-  // Coding displays may contradict the primary name. They can veto a match but never add one.
+  // Coding displays may contradict the primary name. They can clarify form but never add an ingredient.
   const brands = table.filter((t) => t.brand.test(name));
   const ingredients = new Set(brands.flatMap((t) => t.ingredients));
   for (const t of singles) if (t.match.test(name)) ingredients.add(t.generic);
@@ -64,7 +64,8 @@ export function targets(r: Row): Target[] {
   const metformin = word('metformin').test(name);
   const pair = pairs.find((t) => t.ingredients.every((s) => ingredients.has(s)));
   // An unapproved second ingredient cannot inherit an approved one's plan choice.
-  const parts = name.split(/\+|\b(?:and|with)\b|\/(?!\s*(?:\d*\.?\d*\s*)?(?:ml|dose|l|tablet|unit)\b)/i);
+  const ingredientsOnly = name.replace(/\b(?:extended-release|delayed-release|film-coated)\b/gi, ' ');
+  const parts = ingredientsOnly.split(/[+,]|(?<=[\p{L}\p{M}])-(?=\p{L})|\b(?:and|with)\b|\/(?!\s*(?:\d*\.?\d*\s*)?(?:ml|dose|l|tablet|unit)\b)/iu);
   if (parts.length > 1 && parts.some((part) => !word('metformin').test(part)
     && !table.some((t) => t.brand.test(part)) && !singles.some((t) => t.match.test(part)))) return [];
   const target = (key: RecordDrugKey, drugs: string[], combination: boolean) => strength(r, name, key, drugs, combination);
@@ -77,9 +78,10 @@ export function targets(r: Row): Target[] {
   if (!entry || (metformin && entry.key !== 'sglt2i')) return [];
   if (entry.key === 'pcsk9i') return [{ ...target(entry.key, [entry.drug], false), ingredient: entry.generic }];
   if (entry.generic !== 'semaglutide') return [target(entry.key, [entry.drug], metformin)];
-  const form = [name, ...r.qualifiers.filter((q) => /\.route\..*(text|display)$/.test(q.path)).map((q) => q.value)].join(' ');
+  const routes = r.qualifiers.filter((q) => /\.route\..*(text|display)$/.test(q.path));
+  const form = [name, ...r.codes.map((c) => c.display), ...routes.map((q) => q.value)].join(' ');
   const forms = singles.filter((t) => t.generic === entry.generic);
-  const found = forms.filter((t) => brands.some((b) => b.drug === t.drug) ||
+  const found = forms.filter((t) => t.brand.test(form) ||
     (t.drug === 'semaglutide_oral' ? word('oral|tablet') : word('injection|pen|subcutaneous')).test(form));
   return [target('glp1', (found.length ? found : forms).map((t) => t.drug), false)];
 }
@@ -89,8 +91,9 @@ function strength(r: Row, name: string, key: RecordDrugKey, drugs: string[], com
   const strengths = [...name.matchAll(/(?<![\d.,])\d+(?:\.\d+)?(?=\s*mg(?!\p{L}))/giu)].map(([s]) => s);
   const clear = !/\b(?:pens?|vials?|ml|litres?|liters?|per|dose|injection|solution|suspension)\b|\d\s*(?:mg\s*)?(?:[-–—]|to)\s*\d|mg\s*\/\s*(?:\d*\.?\d*\s*)?(?:ml|dose|l)\b/i.test(name);
   const mg = strengths[0];
+  const embedded = word('half|twice|two|every\\s+other\\s+day|weekly|alternate\\s+days|thrice').test(name);
   // Compare decimal strings before converting so even sub-ulp deviations cannot round onto a listed dose.
-  const dose = clear && !combination && key !== 'glp1' && key !== 'pcsk9i' && strengths.length === 1
+  const dose = clear && !embedded && !combination && key !== 'glp1' && key !== 'pcsk9i' && strengths.length === 1
     && !/[/%<>≤≥\d]/.test(name.replace(/\d+(?:\.\d+)?\s*mg/i, ''))
     && listed.some((n) => String(n) === mg.replace(/\.0+$/, '')) && consistent(r, Number(mg)) ? Number(mg) : null;
   const information = clear && !dose && word('tablet|tablets').test(name) ? strengths.map((s) => 'Tablet strength ' + s + ' mg') : [];
@@ -117,7 +120,7 @@ function consistent(r: Row, mg: number) {
       const unit = get('unit') ?? get('code');
       if (get('comparator') || (get('code') && get('unit') && get('code') !== get('unit')) || !(unit === 'mg' && get('value') === mg ||
         /^tablets?$/i.test(String(unit)) && get('value') === 1)) return false;
-    } else if (!/^dosageInstruction\[0\]\.text$/.test(path) ||
+    } else if (!/^dosageInstruction\[0\]\.(?:text|patientInstruction|additionalInstructions\.text|additionalInstruction\[\d+\]\.text)$/.test(path) ||
       !/^(?:take )?(?:(?:one|1)(?: tablet)?(?: by mouth)? )?(?:once )?(?:daily|every day)\.?$/i.test(String(value))) return false;
   }
   return true;

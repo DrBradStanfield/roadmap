@@ -44,7 +44,7 @@ it('bounds outside text, ignores unrelated data and counts malformed resources w
   expect(result.counts).toEqual({ added: 1, alreadyInRecord: 0, withdrawn: 0, notRead: bad.length });
   expect(result.incomplete).toBe(true);
   expect(result.file.medicationRecords[0]).toMatchObject({ displayName: 'A B', codes: [{ system: null, code: 'x', display: 'C' }] });
-  expect(medicationOffers(read(sample()), { ...ctx, incomplete: result.incomplete })).toEqual([]);
+  expect(medicationOffers(read(sample()), { ...ctx, incomplete: result.incomplete })).toHaveLength(1);
 });
 it('keeps sparse rows and prefers concept text, then coding, resolving only a unique local reference', () => {
   const item = { id: 'local', resourceType: 'Medication', code: { text: 'Inline' },
@@ -140,4 +140,42 @@ it('preserves legacy ingredient ratios, conditional ranges and timing bounds wit
   expect(paths).toContain('dosageInstruction[0].doseRange.high.value');
   expect(paths).toContain('dosageInstruction[0].timing.repeat.boundsPeriod.start');
   expect(medicationOffers(file, ctx)[0].dose).toBeNull();
+});
+
+const tablet = 'Atorvastatin 20 mg tablet';
+it.each([
+  [{ patientInstruction: 'Take 2 tablets\nonce daily' }, 'Take 2 tablets once daily'],
+  [{ additionalInstruction: [{ coding: [{ display: 'With food' }] }] }, 'With food'],
+  [{ additionalInstructions: { text: 'With food' } }, 'With food'],
+  [{ maxDosePerPeriod: { numerator: quantity, denominator: { value: 1, unit: 'day' } } }, 'Maximum 20 mg, per 1 day'],
+  [{ method: { text: 'Chew' } }, 'Chew'],
+  [{ site: { text: 'Arm' } }, 'Arm'],
+] as const)('shows provider instruction %# and withholds the dose', (instruction, label) => {
+  const patch = { dosageInstruction: [instruction] };
+  const file = read('additionalInstructions' in instruction
+    ? sample(tablet, patch, 'MedicationOrder', '1.0.2') : sample(tablet, patch));
+  expect(medicationList(file, now).current[0][0].directions).toContain(label);
+  expect(medicationOffers(file, ctx)[0].dose).toBeNull();
+});
+it('accepts affirmative daily free text but refuses coded instructions', () => {
+  const dose = (instruction: object) => medicationOffers(read(sample(tablet, { dosageInstruction: [instruction] })), ctx)[0].dose;
+  expect(dose({ patientInstruction: 'Take one tablet once daily' })).toBe(20);
+  expect(dose({ additionalInstruction: [{ text: 'One daily' }] })).toBe(20);
+  expect(dose({ additionalInstruction: [{ coding: [{ display: 'One daily' }] }] })).toBeNull();
+});
+it('does not treat empty or sanitised away instructions as absent', () => {
+  for (const instruction of [{ patientInstruction: '\n' }, { method: {} }, { additionalInstruction: [{}] }]) {
+    const file = read(sample(tablet, { dosageInstruction: [instruction] }));
+    expect(medicationOffers(file, ctx)[0].dose).toBeNull();
+  }
+});
+it('caps repeated details before validation and counts skipped entries', () => {
+  const many = (item: object) => [...Array(64).fill(item), null, null];
+  const result = apply(empty(), [sample(tablet, {
+    medicationCodeableConcept: { text: tablet, coding: many({ code: 'x' }) }, contained: many({}),
+    dosageInstruction: [{ doseAndRate: many({}) }, ...many({}).slice(1)],
+  })], ctx);
+  expect(result.counts).toMatchObject({ added: 1, skippedDetail: 8 });
+  expect(result.file.medicationRecords[0].codes).toHaveLength(64);
+  expect(medicationOffers(result.file, ctx)[0].dose).toBeNull();
 });

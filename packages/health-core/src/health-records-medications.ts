@@ -45,12 +45,14 @@ export function histories(rows: Row[]): Row[][] {
 
 export function importHealthRecordMedications(file: RoadmapFile, batch: unknown, { now }: { now: string }) {
   const counts = { added: 0, alreadyInRecord: 0, withdrawn: 0, notRead: 0 };
+  let skippedDetail = 0;
   const known = new Set(file.medicationRecords.map((r) => r.externalId));
   const fresh = new Set<string>();
   const rows = [...file.medicationRecords];
   for (const raw of Array.isArray(batch) ? batch : [null]) {
     const row = parseMedication(raw, now, file.meta.eraseEpoch ?? 0);
     if (!row) { counts.notRead++; continue; }
+    skippedDetail += Number(row.directions.find((d) => d.path === 'skippedDetail')?.value ?? 0);
     if (known.has(row.externalId)) { counts.alreadyInRecord++; continue; }
     known.add(row.externalId);
     fresh.add(row.externalId);
@@ -77,7 +79,10 @@ export function importHealthRecordMedications(file: RoadmapFile, batch: unknown,
     return { ...r, status, correctsId };
   });
   // The caller retains this gate until a complete reread. The file has no durable read/anchor state.
-  return { file: changed ? stampUpdatedAt({ ...file, medicationRecords }, now) : file, counts, incomplete: counts.notRead > 0 };
+  return {
+    file: changed ? stampUpdatedAt({ ...file, medicationRecords }, now) : file,
+    counts: { ...counts, ...(skippedDetail ? { skippedDetail } : {}) }, incomplete: counts.notRead > 0 || skippedDetail > 0,
+  };
 }
 
 export const missing = 'Not supplied';
@@ -107,8 +112,12 @@ function directionsOf(r: Row): string {
   for (const [path, value] of fields) {
     const base = path.slice(0, path.lastIndexOf('.') + 1);
     const get = (key: string) => fields.get(base + key);
-    if (path.endsWith('.value')) {
-      const label = /\.low\./.test(path) ? 'From ' : /\.high\./.test(path) ? 'To ' : /\.denominator\./.test(path) ? 'per ' : '';
+    if (path === 'skippedDetail') parts.push('Details skipped: ' + value);
+    else if (path.endsWith('.unreadable')) parts.push('Instruction unavailable');
+    else if (path.endsWith('.patientInstruction')) parts.push(String(value));
+    else if (path.endsWith('.value')) {
+      const label = path.includes('.maxDosePerPeriod.numerator.') ? 'Maximum '
+        : /\.low\./.test(path) ? 'From ' : /\.high\./.test(path) ? 'To ' : /\.denominator\./.test(path) ? 'per ' : '';
       parts.push(label + [get('comparator'), value, get('unit') ?? get('code')].filter((v) => v != null).join(' '));
     } else if (path.endsWith('.frequency')) {
       const unit = get('periodUnit') ?? get('periodUnits');

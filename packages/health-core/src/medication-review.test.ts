@@ -83,6 +83,8 @@ it('reopens drug, form, known or blank dose changes and reversals after a stop',
 it('requires an explicit later stop, ignoring expiry, silence, completed supplies and active siblings', () => {
   const stop = (dateEnded?: string) => sample('Lipitor', { dateEnded, status: 'stopped' }, 'MedicationOrder', '1.0.2');
   for (const date of [undefined, '2026-11-01', earlier, '2027-01-01', 'invalid']) expect(offers(typed(read(stop(date))))).toEqual([]);
+  const r4Stop = sample('Lipitor', { status: 'stopped', dateEnded: later, meta: { lastUpdated: later } });
+  expect(offers(typed(read(r4Stop)))).toEqual([]);
   const expired = sample('Lipitor', { dispenseRequest: { validityPeriod: { end: earlier } } });
   expect(medicationList(read(expired), now).current).toEqual([]);
   for (const file of [read(), read(expired), read(sample('Lipitor', { status: 'completed', whenHandedOver: later }, 'MedicationDispense')),
@@ -143,27 +145,29 @@ const states: Review[] = [
   { kind: 'empty' }, { kind: 'pending', snapshot }, { kind: 'reviewing', draft },
   { kind: 'saving', draft, requestId }, { kind: 'failed', reason: 'save', draft },
   { kind: 'failed', reason: 'stale', draft }, { kind: 'saved', remaining: snapshot },
+  { kind: 'reviewing', draft: { ...snapshot, choices: [{ kind: 'untouched' }] } },
 ];
 // Columns follow states above. A dash requires reference equality, including ignored late replies.
 const events: [Event, string][] = [
-  [{ kind: 'refresh', snapshot }, 'pending pending - - pending pending pending'],
-  [{ kind: 'open' }, '- reviewing - - - - -'],
-  [{ kind: 'edit', index: 0, choice: taking('atorvastatin') }, '- - reviewing - reviewing - -'],
-  [{ kind: 'back' }, '- - pending - pending empty -'],
-  [{ kind: 'save', requestId }, '- - saving - saving - -'],
-  [{ kind: 'failure', requestId, reason: 'save' }, '- - - failed - - -'],
-  [{ kind: 'failure', requestId, reason: 'stale' }, '- - - failed - - -'],
-  [{ kind: 'success', requestId, remaining: snapshot }, '- - - saved - - -'],
-  [{ kind: 'success', requestId: 'late', remaining: snapshot }, '- - - - - - -'],
-  [{ kind: 'failure', requestId: 'late', reason: 'save' }, '- - - - - - -'],
-  [{ kind: 'finish' }, '- - - - - - pending'],
-  [{ kind: 'erase' }, 'empty empty empty empty empty empty empty'],
+  [{ kind: 'refresh', snapshot }, 'pending pending - - - pending pending -'],
+  [{ kind: 'open' }, '- reviewing - - - - - -'],
+  [{ kind: 'edit', index: 0, choice: taking('atorvastatin') }, '- - reviewing - reviewing - - reviewing'],
+  [{ kind: 'back' }, '- - pending - pending empty - pending'],
+  [{ kind: 'save', requestId }, '- - saving - saving - - invalid'],
+  [{ kind: 'failure', requestId, reason: 'save' }, '- - - failed - - - -'],
+  [{ kind: 'failure', requestId, reason: 'stale' }, '- - - failed - - - -'],
+  [{ kind: 'success', requestId, remaining: snapshot }, '- - - saved - - - -'],
+  [{ kind: 'success', requestId: 'late', remaining: snapshot }, '- - - - - - - -'],
+  [{ kind: 'failure', requestId: 'late', reason: 'save' }, '- - - - - - - -'],
+  [{ kind: 'finish' }, '- - - - - - pending -'],
+  [{ kind: 'erase' }, 'empty empty empty empty empty empty empty empty'],
 ];
 it.each(events)('handles review event %# from every state', (event, expected) => {
   states.forEach((state, i) => {
     const result = transition(state, event);
     const kind = expected.split(' ')[i];
     if (kind === '-') expect(result).toBe(state);
+    else if (kind === 'invalid') expect(result).toEqual({ ...state, problem: 'invalid' });
     else expect(result.kind).toBe(kind);
     if (result.kind === 'failed' && state.kind === 'saving') expect(result.draft).toBe(draft);
   });
@@ -193,4 +197,50 @@ it('distinguishes a change of ingredient after dismissal from an existing class 
   const changed = update(first, version('2', {}, 'Leqvio'));
   expect(offers(changed)).toHaveLength(1);
   expect(offers(typed(changed, null, 'pcsk9i', 'yes'))).toHaveLength(0);
+});
+
+const renewedDrug = 'Lipitor 20 mg';
+const refill = sample(renewedDrug, { id: 'rx2', authoredOn: '2026-12-03' });
+const decidedOrder = (choice: Choice) => save(read(version('1', { authoredOn: earlier }, renewedDrug)), choice).file;
+for (const choice of [dismiss, { kind: 'remove' } as const]) {
+  it.each(['completed', 'stopped'])('keeps ' + choice.kind + ' when a %s order has a current replacement', (status) => {
+    const first = decidedOrder(choice);
+    for (const name of [renewedDrug, '']) {
+      expect(offers(update(first, version('2', { status }, name), refill))).toEqual([]);
+    }
+  });
+  it('keeps ' + choice.kind + ' across a completed supply before refill', () => {
+    const supply = sample(renewedDrug, { status: 'completed', meta: { lastUpdated: later } }, 'MedicationDispense');
+    expect(offers(update(update(decidedOrder(choice), supply), refill))).toEqual([]);
+  });
+  it('keeps ' + choice.kind + ' across an expired validity period', () => {
+    const expired = sample(renewedDrug, { id: 'old', authoredOn: later, dispenseRequest: { validityPeriod: { end: later } } });
+    expect(offers(update(decidedOrder(choice), expired, refill))).toEqual([]);
+  });
+}
+it('reopens a changed dose on replacement and on return to the original strength', () => {
+  const retired = version('2', { status: 'completed' }, renewedDrug);
+  const changed = sample('Lipitor 40 mg', { id: 'other', authoredOn: later });
+  const file = update(decidedOrder(dismiss), retired, changed);
+  expect(offers(file)).toMatchObject([{ dose: 40 }]);
+  expect(offers(update(file, refill)).map((o) => o.dose)).toContain(20);
+});
+it('defers a class stop until the replacement is dismissed', () => {
+  const stop = sample('Lipitor', { status: 'stopped', dateEnded: later }, 'MedicationOrder', '1.0.2');
+  const file = typed(read(stop, sample('Crestor')), 20);
+  expect(offers(file)).toMatchObject([{ kind: 'taking', drugs: ['rosuvastatin'] }]);
+  expect(save(file, taking('rosuvastatin')).file.medications[0].drugName).toBe('rosuvastatin');
+  expect(offers(save(file, dismiss).file)).toMatchObject([{ kind: 'stop' }]);
+});
+it('withholds only stop questions on an incomplete read', () => {
+  const stop = sample('Lipitor', { status: 'stopped', dateEnded: later }, 'MedicationOrder', '1.0.2');
+  const result = importHealthRecordMedications(typed(read()), [stop, sample('Zetia'), null], ctx);
+  expect(offers(result.file)).toHaveLength(2);
+  expect(medicationOffers(result.file, { ...ctx, incomplete: result.incomplete })).toMatchObject([{ kind: 'taking' }]);
+});
+it('reports invalid Save and retains the draft for correction', () => {
+  const invalid = { ...draft, choices: [taking('atorvastatin', 9)] };
+  const refused = transition({ kind: 'reviewing', draft: invalid }, { kind: 'save', requestId });
+  expect(refused).toEqual({ kind: 'reviewing', draft: invalid, problem: 'invalid' });
+  expect(transition(refused, { kind: 'edit', index: 0, choice: dismiss })).toEqual({ kind: 'reviewing', draft });
 });

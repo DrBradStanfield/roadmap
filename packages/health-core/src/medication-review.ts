@@ -12,7 +12,7 @@ export type Draft = Snapshot & { choices: Choice[] };
 export type Review =
   | { kind: 'empty' }
   | { kind: 'pending'; snapshot: Snapshot }
-  | { kind: 'reviewing'; draft: Draft }
+  | { kind: 'reviewing'; draft: Draft; problem?: 'invalid' }
   | { kind: 'saving'; draft: Draft; requestId: string }
   | { kind: 'failed'; draft: Draft; reason: 'stale' | 'save' }
   | { kind: 'saved'; remaining: Snapshot };
@@ -39,7 +39,8 @@ export function transition(state: Review, event: Event): Review {
     }
     return state;
   }
-  if (event.kind === 'refresh' && state.kind !== 'reviewing') return pending(event.snapshot);
+  if (event.kind === 'refresh' && state.kind !== 'reviewing' &&
+    (state.kind !== 'failed' || state.reason === 'stale')) return pending(event.snapshot);
   if (state.kind === 'saved' && event.kind === 'finish') return pending(state.remaining);
   if (state.kind === 'pending' && event.kind === 'open') {
     return { kind: 'reviewing', draft: { ...state.snapshot, choices: state.snapshot.offers.map(() => ({ kind: 'untouched' })) } };
@@ -55,7 +56,9 @@ export function transition(state: Review, event: Event): Review {
     const choices = draft.choices.map((choice, i) => i === event.index ? event.choice : choice);
     return { kind: 'reviewing', draft: { ...draft, choices } };
   }
-  if (event.kind === 'save' && prepare(draft)) return { kind: 'saving', draft, requestId: event.requestId };
+  if (event.kind === 'save') return prepare(draft)
+    ? { kind: 'saving', draft, requestId: event.requestId }
+    : { kind: 'reviewing', draft, problem: 'invalid' };
   return state;
 }
 

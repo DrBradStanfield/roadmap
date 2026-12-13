@@ -39,10 +39,10 @@ it('returns counts alone beside the phone copy, replays without writing and draw
   const snapshot = JSON.parse(entry.medicationReviewJson(first.record, 'phone', false, now, 'phone'));
   expect(snapshot).toEqual(reviewSnapshot(file, ctx));
   expect(snapshot.offers).toHaveLength(1);
-  expect(JSON.parse(entry.medicationReviewJson(first.record, 'phone', true, now, 'phone')).offers).toEqual([]);
+  expect(JSON.parse(entry.medicationReviewJson(first.record, 'phone', true, now, 'phone')).offers).toEqual(snapshot.offers);
   const draft: Draft = { ...snapshot, choices: [{ kind: 'taking', drug: 'atorvastatin', dose: 20 }] };
   const save = (record: string, incomplete = false) => entry.medicationReviewSaveJson(JSON.stringify(draft), incomplete, record, 'phone', '', now, 'phone');
-  await expect(save(first.record, true)).rejects.toMatchObject({ reason: 'record-changed' });
+  expect(JSON.parse(await save(first.record, true)).outcome).toEqual({ confirmed: 1 });
   const saved = JSON.parse(await save(first.record));
   expect(saved.outcome).toEqual({ confirmed: 1 });
   const stripIds = (f: RoadmapFile) => JSON.parse(JSON.stringify(f, (k, v) => k === 'id' ? undefined : v));

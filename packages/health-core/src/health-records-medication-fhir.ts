@@ -29,6 +29,8 @@ const instruction = z.object({
   ...dose, quantityQuantity: z.optional(quantity), quantityRange: z.optional(range),
   doseAndRate: z.optional(z.array(z.object({ ...dose, rateQuantity: z.optional(quantity),
     rateRange: z.optional(range), rateRatio: z.optional(ratio) }))),
+  patientInstruction: text, additionalInstruction: z.optional(z.array(concept)), additionalInstructions: z.optional(concept),
+  maxDosePerPeriod: z.optional(ratio), method: z.optional(concept), site: z.optional(concept),
   timing: z.optional(timing), text, route: z.optional(concept),
   asNeededBoolean: z.optional(z.boolean()), asNeededCodeableConcept: z.optional(concept),
 });
@@ -55,10 +57,38 @@ const clean = (s?: string) => s?.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim() || null
 // Only walk the whitelisted, depth-bounded Zod output. Preserve array indices even for sparse instructions.
 function details(value: unknown, path = ''): Row['dates'] {
   if (Array.isArray(value)) return value.flatMap((v, i) => details(v, path + '[' + i + ']'));
-  if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, item]) =>
-    details(item, path ? path + '.' + key : key));
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, item]) => {
+    const child = path ? path + '.' + key : key;
+    const kept = details(item, child);
+    // An empty concept or control-only text still signals that directions were supplied.
+    if (!kept.length && /^(patientInstruction|additionalInstructions?|maxDosePerPeriod|method|site)$/.test(key)) {
+      return [{ path: child + '.unreadable', value: true }];
+    }
+    return kept;
+  });
   const scalar = typeof value === 'string' ? clean(value) : value;
   return typeof scalar === 'number' || typeof scalar === 'boolean' || typeof scalar === 'string' ? [{ path, value: scalar }] : [];
+}
+
+// Bound work before Zod validates individual items. Only descend through fields that can contain repeated details.
+const detailLimit = 64;
+const repeated = new Set(['coding', 'contained', 'ingredient', 'dosage', 'dosageInstruction', 'doseAndRate',
+  'additionalInstruction', 'event', 'dayOfWeek', 'timeOfDay', 'when']);
+const nested = new Set(['medicationCodeableConcept', 'product', 'code', 'timing', 'repeat', 'route',
+  'asNeededCodeableConcept', 'additionalInstructions', 'method', 'site']);
+function limitDetails(input: unknown, depth = 0): number {
+  if (!input || typeof input !== 'object' || depth > 6) return 0;
+  let skipped = 0;
+  for (const [key, value] of Object.entries(input)) {
+    if (repeated.has(key) && Array.isArray(value)) {
+      if (value.length > detailLimit) {
+        skipped += value.length - detailLimit;
+        value.length = detailLimit;
+      }
+      for (const item of value) skipped += limitDetails(item, depth + 1);
+    } else if (nested.has(key)) skipped += limitDetails(value, depth + 1);
+  }
+  return skipped;
 }
 
 export function parseMedication(raw: unknown, now: string, epoch: number): Row | null {
@@ -70,6 +100,7 @@ export function parseMedication(raw: unknown, now: string, epoch: number): Row |
     || resourceType === (r4 ? 'MedicationOrder' : 'MedicationRequest')) return null;
   let input: unknown;
   try { input = JSON.parse(json); } catch { return null; }
+  const skipped = limitDetails(input);
   const result = resource.safeParse(input);
   if (!result.success || result.data.resourceType !== resourceType) return null;
   const r = result.data;
@@ -97,6 +128,8 @@ export function parseMedication(raw: unknown, now: string, epoch: number): Row |
     return r4 ? legacyStatement || legacyOrder : d.doseAndRate || (statement ? legacyOrder : legacyStatement);
   })) return null;
   const directions = details(instructions, statement ? 'dosage' : 'dosageInstruction');
+  // Missing instructions must never look like permission to suggest the strength.
+  if (skipped) directions.push({ path: 'skippedDetail', value: skipped });
   if (local) directions.push(...details(r4 ? { ingredient: local.item.ingredient } : { product: local.item.product },
     'contained[' + local.index + ']'));
   const qualifiers = details({ wasNotTaken: r.wasNotTaken, doNotPerform: r.doNotPerform, intent: r.intent });

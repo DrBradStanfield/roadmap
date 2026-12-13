@@ -51,6 +51,7 @@ function memory(file: RoadmapFile, now: string) {
     cache.set(v.externalId, found);
     return found;
   };
+  const currentOrders = resolved.filter((v) => isOrder(v) && current(v, now));
   // Compare what the person saw, ignoring subsequent file tombstones. An intervening
   // change ends the run even when a later order returns to the original strength.
   return (row: Row, target: Target, taking: boolean) => {
@@ -65,28 +66,44 @@ function memory(file: RoadmapFile, now: string) {
       const context = !anchor.displayName && anchor.providerStatus === 'entered-in-error' && prior.length === 1 ? prior[0] : anchor;
       if (!matches(context).some((t) => material(t) === signature) ||
         current({ ...anchor, status: 'active' }, decision.createdAt) !== taking) return false;
-      const changed = (v: Row) => current({ ...v, status: 'active' }, now) !== taking ||
-        !matches(v).some((t) => material(t) === signature);
+      const equivalent = (v: Row) => matches(v).some((t) => material(t) === signature);
+      // A sibling order can carry the same treatment through retirement of this order.
+      // A reinstatement on this identity cannot itself bridge its own earlier stop.
+      const covered = currentOrders.some((v) => !group.includes(v) && equivalent(v));
+      const changed = (v: Row) => {
+        if (v.resourceType === 'MedicationDispense') return false;
+        if (current({ ...v, status: 'active' }, now)) return !taking || !equivalent(v);
+        // Expiry limits the order's validity without establishing a break in treatment.
+        if (v.providerStatus === 'active' && v.dates.some((d) => d.path === 'dispenseRequest.validityPeriod.end')) return false;
+        return taking && !covered;
+      };
       if (group.some((v) => succeeds(v, anchor) && changed(v))) return false;
       const start = evidenceTime(anchor), end = evidenceTime(row);
-      return !resolved.some((v) => evidenceTime(v) > start && evidenceTime(v) < end
-        && matches(v).some((t) => sameDrug(t, target)) && changed(v));
+      // Across identities only a dated intervening event establishes the order of changes.
+      return !resolved.some((v) => {
+        if (group.includes(v) || v.resourceType === 'MedicationDispense') return false;
+        const at = evidenceTime(v);
+        if (!(at > start && at < end)) return false;
+        if (isOrder(v) && current(v, now)) return matches(v).some((t) => t.key === target.key) && changed(v);
+        return taking && Number.isFinite(stopTime(v)) && equivalent(v);
+      });
     });
   };
 }
 
 export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewContext): Offer[] {
-  if (incomplete) return [];
   const list = medicationList(file, now);
   const active = list.current.flat();
   const past = list.past.flat();
   const blockers = [...active, ...past.filter((l) => l.unclear)].flatMap((l) => targets(l.context));
   const answers = recordMedicineRows(file.medications);
   const remembered = memory(file, now);
+  // Current rows run first so dismissing the replacement can reveal the stop on the next refresh.
+  const takingClasses = new Set<string>();
   const offers = new Map<string, Offer>();
   for (const line of [...active, ...past]) {
     const { row, context, unclear, current: taking } = line;
-    if (unclear || (taking && !isOrder(row))) continue;
+    if ((!taking && incomplete) || unclear || (taking && !isOrder(row))) continue;
     if (!taking && (row.status !== 'active' && !line.withdrawn || !(stopTime(row) <= stampInstant(now)))) continue;
     if (!taking && context.qualifiers.some((q) => q.path === 'intent' ? q.value !== 'order'
       : ['doNotPerform', 'wasNotTaken'].includes(q.path) && q.value === true)) continue;
@@ -97,9 +114,10 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
       const matches = held?.drug && drugs.length === 1 && drugs[0] === held.drug;
       if (taking) {
         if (matches && (dose == null || held.dose == null || (dose === held.dose && answer?.doseUnit === 'mg'))) continue;
-      } else if (!matches || blockers.some((b) => sameDrug(b, target)) ||
+      } else if (takingClasses.has(key) || !matches || blockers.some((b) => sameDrug(b, target)) ||
         !(stopTime(row) > stampInstant(answer?.updatedAt))) continue;
       if (remembered(row, target, taking)) continue;
+      if (taking) takingClasses.add(key);
       const kind = taking ? 'taking' : 'stop';
       const id = kind + (taking ? targetKey(target) : key);
       const reset = key === 'statin' || key === 'glp1' ? ESCALATION_KEY_OF[key] : null;

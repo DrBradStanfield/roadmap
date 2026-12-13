@@ -184,9 +184,9 @@ system and code. Never turn the amount dispensed into the dose.
 Parse the envelope and JSON once with Zod in health-core. Check type and
 version against the envelope. Count unreadable JSON, unsupported combinations
 and missing identities as unread. Keep identifiable sparse rows, including
-unknown codes and missing dates. Never substitute the download date. A broken
-update must not silently certify an old row as current. Flag incomplete reads
-and withhold affected proposals until a successful reread.
+unknown codes and missing dates. Never substitute the download date. Keep up to 64 items per detail array and count excess items.
+On an incomplete read, keep taking offers from readable orders. Withhold stop questions
+until a complete read because a missing resource could be a current order.
 
 ## One list on both clients (AC6 to AC9)
 
@@ -211,7 +211,7 @@ Use AC7's empty text on both clients.
 
 Use `HEALTH_RECORDS_MEDICATIONS` beside the lab importer. In 0.7 match only
 owner-approved generic or brand names inside the provider medicine name.
-Ignore case. Each end must touch a string end or a non-letter (Unicode).
+Ignore case. Each end must touch a string end or a non-letter (Unicode combining marks count as letters).
 Test “ATORVASTATIN 20”, “(atorvastatin)” and “atorvastatin20”. Reject
 “xatorvastatin”, “atorvastatins” and “éatorvastatin”. No word inside
 another word. No code matching, suffix guessing, catalogue, remote lookup
@@ -235,7 +235,8 @@ triggers a stop.
 Match approved combinations and brands before single ingredients. Consume
 their words once. Recognise approved ingredient pairs in either order even
 with strengths between. Coalesce agreeing brand and generic hits. Withhold
-unresolved conflicts and unknown combinations. Test each mapping below.
+unresolved conflicts and combinations with an unapproved ingredient. Split on plus, “and”, “with”,
+ingredient slashes, commas and hyphens between letters. Keep extended-release, delayed-release and film-coated intact.
 
 * Bempedoic acid + ezetimibe or Nexlizet gives one combination answer.
 * Ezetimibe + simvastatin or Vytorin gives two separate offers.
@@ -244,8 +245,8 @@ unresolved conflicts and unknown combinations. Test each mapping below.
 * Evolocumab, alirocumab and inclisiran each give PCSK9 `yes`, without dose.
 * Use an approved form-specific brand or explicit route or form word for
   semaglutide (“injection”, “pen”, “subcutaneous”, “oral”, “tablet”). If missing
-  or conflicting, ask “Injection or tablet?” before choosing a target.
-  A brand shared by forms cannot decide. Test both answers and Back. Never select a form by strength.
+  or conflicting across the name, coding displays and route, ask “Injection or tablet?” before choosing a target.
+  Ozempic or Wegovy alone means injection. Test both answers and Back. Never select a form by strength.
 
 ### Approved names (owner approved 2026-12-14)
 
@@ -282,15 +283,15 @@ choice or stop question for it in 0.7.
 Offer eligible Current rows on iPhone. Count distinct targets. Show supporting
 records, conflicting instructions and existing answers together. Require one
 choice per affected class. Never choose by newest prescription across identities.
-Leave competing choices pending unless explicitly dismissed.
+A taking offer defers the class stop question. Confirmation replaces the answer. Dismissal can reveal the stop on refresh. Leave competing choices pending unless dismissed.
 
 Skip “taking” if the plan already names the same drug and form and doses
 agree where both are known. Compare PCSK9 at class level. Apply this across
 sources and refill ids. For decided medicines compare consecutive resolved
 states across renewals. Only a change of drug, form, offered dose (including
-to or from blank) or crossing Current/Past is material. Test each, including
-a reversal after a stop. New ids, metadata, renewal dates or reworded directions
-alone never reopen a decision. Recompute after sync. Test the same drug
+to or from blank) or the medicine leaving or returning to Current across identities is material.
+Retiring an order while an equivalent order remains current does not reopen a decision. Neither does a completed supply or expiry alone.
+Ignore changes to ids, metadata, renewal dates or wording alone. Recompute after sync. Test the same drug
 with no known dose, a matching dose and a different offered dose. Test
 saving one Vytorin choice while leaving the other pending.
 
@@ -299,8 +300,8 @@ answer, even a typed one. Use the same identity's prior recognised drug
 for a sparse withdrawal. Require no current active record for that drug
 across all sources. For a class-only answer check the whole class and ask
 by class. Require a dated stop (explicit end or withdrawal time) strictly
-after the answer's `updatedAt`. Withhold if uncertain. Test active siblings,
-older, equal, missing and later dates, expiry, completed supplies and silence.
+after the answer's `updatedAt`. R4 stopped orders carry no end date. Only a source with a dated end can establish a stop.
+Withhold if uncertain. Test active siblings, older, equal, missing and later dates, expiry, completed supplies and silence.
 Only the later explicit event without active evidence qualifies. “Yes” keeps
 the answer. “No” requires Save and writes the existing not-taking value.
 
@@ -308,7 +309,7 @@ the answer. “No” requires Save and writes the existing not-taking value.
 type Review =
   | { kind: 'empty' }
   | { kind: 'pending', offers: Offer[] }
-  | { kind: 'reviewing', draft: Draft }
+  | { kind: 'reviewing', draft: Draft, problem?: 'invalid' }
   | { kind: 'saving', draft: Draft, requestId: string }
   | { kind: 'failed', draft: Draft, reason: 'stale' | 'save' }
   | { kind: 'saved', remaining: Offer[] }
@@ -330,7 +331,7 @@ One pure `transition(state, event)` drives the row and sheet. No side flags.
 An offer carries its version keys and class snapshot. A draft adds choices,
 record identity and erase epoch. Open pending into reviewing. Back restores
 pending. Save claims one request and holds edits and dismissal. Ignore late
-completions. A save error preserves the draft for retry. A stale answer requires
+completions. Invalid choices keep the draft open with a problem. After a save error ignore refresh until retry or Back. A stale answer requires
 a fresh comparison and confirmation. Success returns via saved to pending or
 empty. An erase clears the draft in every case. Table-test each event in each state.
 
@@ -346,7 +347,8 @@ Offer strength only if all these checks pass.
    Never round. Never offer a dose for PCSK9 or any GLP-1, including tablets.
 3. Directions are absent or consistent with one unit once per usual interval
    for that drug. Reject unclear or conflicting instructions, “2 tablets”,
-   “half”, “twice daily” and “every other day”. Never calculate a total.
+   “half”, “twice daily”, “weekly” and “every other day”, even in the name. Never calculate a total.
+   Show patient and additional instructions, maximum dose per period, method and site. Any of these blocks a dose unless it is affirmative once-daily free text.
 
 Label an offer “Strength from your record: confirm your dose”. Never pre-confirm
 even a fixed dose. Otherwise leave the dose blank. Show “Tablet strength {n} mg”
