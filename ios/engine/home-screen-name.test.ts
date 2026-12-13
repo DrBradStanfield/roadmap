@@ -60,7 +60,7 @@ const permissionPrompts: Record<string, string> = {
   NSHealthUpdateUsageDescription:
     'This app saves the weight, waist and blood pressure you type into the app to Apple Health.',
   NSHealthClinicalHealthRecordsShareUsageDescription:
-    "This app reads the lab results your healthcare provider sent to Health, so they appear in your plan. They are kept in your record, on this iPhone or in the Dropbox or Google Drive you connect. If you use the chat, your question is sent with your record's values and their recent history.",
+    "This app reads the lab results your healthcare provider sent to Health, so they appear with your other blood tests. They are kept in your record, on this iPhone or in the Dropbox or Google Drive you connect. If you use the chat, your question is sent with your record's values and their recent history.",
 };
 
 describe('US-25 AC29: directions and the notification title use the home screen name', () => {
