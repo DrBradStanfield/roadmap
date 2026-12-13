@@ -7,7 +7,6 @@
  * No DOM and no Node: engine-portability.test.ts checks.
  */
 import { ROADMAP_FILE_NAME } from './adapter';
-import { eraseIdentityOf } from './erase-identity';
 import type { RecordHost } from './record-host';
 import { saveRecordInto } from './record-session';
 import { recordSync, ROADMAP_DOC } from './roadmap-doc';
@@ -26,7 +25,7 @@ function ctxOf(host: RecordHost): SyncContext {
  * pending, so the next session (which opens right after) and every later one
  * merge it up, and is re-thrown for the caller to report (US-09 AC4).
  */
-export async function liftDeviceCopy(host: CloudHost, onLift?: (erase: string) => void): Promise<'lifted' | 'empty' | 'unreadable'> {
+export async function liftDeviceCopy(host: CloudHost): Promise<'lifted' | 'empty' | 'unreadable'> {
   let body: unknown;
   let version: string | null;
   try {
@@ -40,17 +39,14 @@ export async function liftDeviceCopy(host: CloudHost, onLift?: (erase: string) =
     host.mirror.lifted?.set('');
     return 'empty';
   }
-  let erase: string;
   try {
-    const { verified, file } = await saveRecordInto(host.store, body, ctxOf(host));
-    erase = eraseIdentityOf(verified ?? file);
+    const { verified } = await saveRecordInto(host.store, body, ctxOf(host));
     if (verified) host.mirror.verified?.(verified.meta.eraseEpoch ?? 0);
   } catch (error) {
     host.mirror.pending.set();
     throw error;
   }
   host.mirror.lifted?.set(version ?? '');
-  onLift?.(erase);
   return 'lifted';
 }
 

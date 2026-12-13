@@ -83,15 +83,11 @@ export function adoptEntry(key: string, kind: EntryKind, erase: string, record: 
   if (value !== null) localStorage.setItem(key, JSON.stringify({ erase, record, value }));
 }
 
-/** A lift can land past a cloud erase the guest never saw. Only the guest's entries inherit it (US-11 AC6). */
-export function restampEntry(key: string, from: string, to: string, liftedErase?: string): void {
+/** Move an entry, or each answer, that record `from` wrote to record `to`, keeping its erase (US-11 AC6). */
+export function restampEntry(key: string, from: string, to: string): void {
   const raw = localStorage.getItem(key);
   const entry = raw === null ? null : parse(raw);
-  const moved = (item: unknown) => {
-    if (!stamped(item) || !('record' in item) || item.record !== from) return item;
-    const erase = liftedErase && eraseLater(liftedErase, entryErase(item) ?? '') ? liftedErase : item.erase;
-    return { ...item, record: to, erase };
-  };
+  const moved = (item: unknown) => (stamped(item) && 'record' in item && item.record === from ? { ...item, record: to } : item);
   const next = Array.isArray(entry) ? entry.map(moved) : moved(entry);
   if (entry !== null && JSON.stringify(next) !== JSON.stringify(entry)) localStorage.setItem(key, JSON.stringify(next));
 }

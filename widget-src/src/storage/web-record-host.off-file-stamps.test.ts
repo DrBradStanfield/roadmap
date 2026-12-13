@@ -149,7 +149,9 @@ describe('US-11 AC6: legacy entries take the erase older pages kept for this sto
   });
 });
 
-it('US-11 AC6: a lift past a cloud erase carries only the guest entries through open and re-read', async () => {
+// A carried entry keeps its own erase: the browser cannot tell a guest's entry from one copied down from this
+// same account before its erase, and that one must go. The lifted rows stay; the entries beside them do not.
+it('US-11 AC6: a lift into an account erased since keeps the rows and clears the carried entries older than that erase', async () => {
   localStorage.removeItem(BACKEND_KEY);
   const guest = await RecordSession.open(webRecordHost(new LocalStorageAdapter()));
   guest.edit((file) => void file.measurements.push(createMeasurement({
@@ -186,11 +188,10 @@ it('US-11 AC6: a lift past a cloud erase carries only the guest entries through 
     expect(session.eraseIdentity).toBe(erase);
     expect(session.file.documents.map((doc) => doc.fileRef)).toEqual([fileRef]);
     expect(session.file.measurements.map((row) => row.id)).toEqual(['row']);
-    expect(JSON.parse(localStorage.getItem(VITALS_DRAFT_KEY)!)).toEqual({ erase, record: RECORD, value: { draft: 1 } });
-    expect(JSON.parse(localStorage.getItem(DOC_KEY)!)).toEqual({ erase, record: RECORD, value: URL });
-    expect(JSON.parse(localStorage.getItem(LPA_CHECK_KEPT_KEY)!)).toEqual([
-      { id: 'row', erase, record: RECORD }, { id: 'later', erase: later, record: RECORD },
-    ]);
+    expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
+    // An original whose document is still in the record stays with it.
+    expect(JSON.parse(localStorage.getItem(DOC_KEY)!)).toEqual({ erase: guest.eraseIdentity, record: RECORD, value: URL });
+    expect(JSON.parse(localStorage.getItem(LPA_CHECK_KEPT_KEY)!)).toEqual([{ id: 'later', erase: later, record: RECORD }]);
   }
   checkEntries();
   await session.refreshFromRemote();
