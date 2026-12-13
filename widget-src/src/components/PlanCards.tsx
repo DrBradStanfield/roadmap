@@ -7,6 +7,7 @@ import type { SuggestionEvidence } from '@roadmap/health-core/evidence';
 import { statTileText, type StatTile } from '@roadmap/health-core/stat-tiles';
 import type { PlanCard, TopicCard } from '@roadmap/health-core/plan-sections';
 import type { UsProductBlock, UsSuggestion } from '@roadmap/health-core/us-products';
+import { PRIORITY_WORDS, WHY_THIS_SUGGESTION } from '@roadmap/health-core/plan-card-words';
 import { trackProductEvent } from '../lib/server-api';
 import { alcoholDismiss, type AlcoholQuestion } from './AlcoholQuestion';
 import { CategoryIcon } from './icons';
@@ -99,7 +100,7 @@ function SuggestionEvidence({ suggestion, open, onToggle }: { suggestion: Sugges
           <span key={g} className={`guideline-tag${hasEvidence ? ' guideline-tag-clickable' : ''}`} onClick={hasEvidence ? onToggle : undefined}>{g}</span>
         ))}
         {hasEvidence && (
-          <span className="evidence-toggle" {...evidenceToggle(open, onToggle)}>{open ? '▾' : '▸'} Why this suggestion?</span>
+          <span className="evidence-toggle" {...evidenceToggle(open, onToggle)}>{open ? '▾' : '▸'} {WHY_THIS_SUGGESTION}</span>
         )}
       </div>
       {open && hasEvidence && (
@@ -139,10 +140,9 @@ function UsProductBlockView({ block }: { block: UsProductBlock }) {
 }
 
 /** My health's card head (US-62 AC18, design review 2026-11-06): no category icon or chip; the
- *  status alone, in words and one restrained colour, only where there is one. */
-const STATUS_WORDS: Partial<Record<Suggestion['priority'], string>> = { urgent: 'Urgent', attention: 'Next step' };
+ *  status alone, in words and one restrained colour, only where there is one (words: US-60 AC9). */
 function CalmStatus({ priority }: { priority: Suggestion['priority'] }) {
-  const words = STATUS_WORDS[priority];
+  const words = PRIORITY_WORDS[priority];
   return words ? <span className={`mh-status mh-status--${priority}`}>{words}</span> : null;
 }
 
@@ -161,7 +161,7 @@ export function SuggestionCard({ suggestion, highlighted, fadingOut, alcoholQues
   return (
     <div className={`suggestion-card ${priorityColors[suggestion.priority]}${isSupplementCard ? ' supplement-card' : ''}${isSkinCard ? ' skin-card' : ''}${highlightClass}${hasEvidence ? ' suggestion-card-clickable' : ''}${calm ? ' suggestion-card--calm' : ''}`}>
       {calm ? (
-        (STATUS_WORDS[suggestion.priority] || dismiss) && (
+        (PRIORITY_WORDS[suggestion.priority] || dismiss) && (
           <div className="suggestion-header">
             <CalmStatus priority={suggestion.priority}/>
             {dismiss}
@@ -238,7 +238,7 @@ export function GroupedSuggestionCard({ card, highlightedIds, fadingOutIds, alco
 
   return (
     <div className={`suggestion-card grouped-card ${priorityColors[highestPriority]}${calm ? ' suggestion-card--calm' : ''}`}>
-      {calm ? STATUS_WORDS[highestPriority] && <div className="suggestion-header"><CalmStatus priority={highestPriority}/></div> : (
+      {calm ? PRIORITY_WORDS[highestPriority] && <div className="suggestion-header"><CalmStatus priority={highestPriority}/></div> : (
       <div className="suggestion-header">
         <span className="suggestion-header-lead">
           <CategoryIcon category={category}/>

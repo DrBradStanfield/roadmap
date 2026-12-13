@@ -49,7 +49,7 @@ final class AppStoreScreenshots: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5), "the protein step")
         scrollUntil(app, card, isAbove: 0.25)
         card.tap()
-        let why = app.staticTexts["Why is this here?"].firstMatch
+        let why = app.staticTexts["Why this suggestion?"].firstMatch
         XCTAssertTrue(why.waitForExistence(timeout: 5), "the opened step's reason")
         scrollUntil(app, why, isAbove: 0.36) // so the step's title stays in view above it
         shoot(app, "3 card opened")
