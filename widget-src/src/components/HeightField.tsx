@@ -5,7 +5,7 @@
 // styles are fields.css, which both bundles carry.
 import { useEffect, useReducer } from 'react';
 import { focusById, type FormKit } from './form-kit';
-import { blockBadNumericKeys } from '../lib/blood-test-cell';
+import { refuseTypedNumber, blockBadNumericKeys } from '../lib/blood-test-cell';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { type UnitSystem } from '@roadmap/health-core/units';
@@ -147,7 +147,7 @@ export function HeightBoxes(props: HeightBoxesProps) {
           onKeyDown={e => { blockBadNumericKeys(e); onKeyDown(e); }}
           onWheel={e => e.currentTarget.blur()}
           value={cm}
-          onChange={onCm}
+          onChange={e => { if (!refuseTypedNumber(e, cm)) onCm(e); }}
           onBlur={onCmBlur}
           placeholder=""
           min={range.min}

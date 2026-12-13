@@ -13,10 +13,10 @@ import { BT_TIMELINE_DRAFT_KEY } from '../lib/storage';
 import { useMatrixDraft } from '../lib/useMatrixDraft';
 import { useBloodDraftUnits, type FieldUnitToggle, type UnitSwitchSource } from '../lib/useBloodDraftUnits';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
-import { useScrollToRightOnMount } from '../lib/useScrollToRightOnMount';
 import { usePrefillRef } from '../lib/usePrefillRef';
 import { withClaim } from '../lib/sync-claim';
 import { UPLOAD_INTENT } from '../lib/upload-loader';
+import { matrixSaveLine } from '../lib/matrix-save-line';
 import { slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import {
   type Grading,
@@ -241,15 +241,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     });
   const cells = [...Object.entries(backfills).flatMap(([date, typed]) => cellsOf(date, typed)), ...cellsOf(null, savable)];
   const ready = cells.filter(c => c.si !== null);
-  const hasError = ready.length < cells.length;
-  // A refused cell on screen (one off it has nothing left to fix).
-  const refused = cells.some(c => refusal([c.column, c.metric]));
-
-  // Single scroll container for the whole matrix. Native horizontal scroll
-  // moves all rows in lockstep — sticky name + trend cells stay in place.
-  // Draft column visible by default (matrix scrolls to its rightmost edge
-  // on first mount).
-  const scrollRef = useScrollToRightOnMount<HTMLDivElement>([columns.length]);
+  // A refused cell counts only on screen (one off it has nothing left to fix).
+  const line = matrixSaveLine(isSaving, ready.length > 0, ready.length < cells.length,
+    cells.some(c => refusal([c.column, c.metric])));
 
   // Each cell is stamped with the unit it is typed in (US-04 AC1, US-05 AC2).
   const unitStamp = (metric: MetricType) => fieldUnit(METRIC_TO_FIELD[metric]);
@@ -327,16 +321,16 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
             <button type="button" className="btn-primary upload-lab-btn" {...UPLOAD_INTENT}
                     onClick={onUploadClick}>Upload your lab results</button>
           )}
-          {isSaving && (
+          {line.kind === 'saving' && (
             <span className="bt-saving-indicator" aria-live="polite">Saving…</span>
           )}
-          {hasError && !isSaving && (
+          {line.kind === 'invalid' && (
             <span className="bt-save-error" aria-live="polite">Fix invalid values</span>
           )}
-          {refused && !isSaving && !hasError && (
+          {line.kind === 'refused' && (
             <span className="bt-save-error" aria-live="polite">{SAVE_FAILED}</span>
           )}
-          {ready.length > 0 && !isSaving && (
+          {line.tick && (
             <CommitTickButton variant="matrix" ariaLabel="Save typed values" onClick={saveNow}/>
           )}
         </div>
@@ -344,7 +338,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
       <div className="bt-timeline-divider"/>
 
       <div className="bt-timeline-body">
-        <div ref={scrollRef} className="bt-timeline-scroll">
+        {/* Single scroll container for the whole matrix. Native horizontal scroll moves all rows in lockstep;
+            sticky name + trend cells stay in place. The table places it as it shows (useValuePage). */}
+        <div className="bt-timeline-scroll">
           {/* Pixel-width wrapper so rows can use `width: 100%` instead of
               `width: max-content` — the latter breaks `position: sticky`
               on iOS WebKit. CSS calc consumes `--bt-col-count`. */}

@@ -15,7 +15,6 @@ import { HOST_ROOT } from './lib/host-page';
 vi.mock('./lib/sentry', () => ({ initSentry: vi.fn(), Sentry: { captureException: vi.fn(), captureMessage: vi.fn() } }));
 vi.mock('./lib/server-api', async (real) => ({ ...(await real<object>()), trackProductEvent: vi.fn() }));
 vi.mock('./lib/observe-visibility', () => ({ observeVisibility: (_el: Element, on: (v: boolean) => void) => { on(true); return () => {}; } }));
-vi.mock('./components/FeedbackForm', () => ({ FeedbackForm: () => null }));
 // Each chat the bundle mounts, so a test can unmount it: a page never does, but a test that left its
 // chats mounted left them listening, and a sync message a task later reached one after jsdom had gone.
 const roots = vi.hoisted(() => [] as Root[]);

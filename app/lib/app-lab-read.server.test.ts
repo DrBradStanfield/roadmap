@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // answers its headers once the App Attest counter is spent, then streams the
 // read's answer as NDJSON. Model calls are mocked: no spend.
 
-const mocks = vi.hoisted(() => ({ verified: 0, gateOpts: [] as Array<{ admit?: unknown }>, extract: vi.fn(), rootPem: '', extractOne: null as null | ((...a: unknown[]) => Promise<Response>) }));
+const mocks = vi.hoisted(() => ({ verified: 0, gateOpts: [] as Array<{ admit?: unknown }>, extract: vi.fn(), rootPem: '', extractOne: null as null | ((...a: unknown[]) => Promise<never>) }));
 vi.mock('@sentry/react-router', async (original) => ({ ...await original<typeof import('@sentry/react-router')>(), captureException: vi.fn() }));
 vi.mock('./app-gate.server', async (original) => {
   const real = await original<typeof import('./app-gate.server')>();
@@ -13,8 +13,8 @@ vi.mock('./app-gate.server', async (original) => {
 });
 vi.mock('./lab-extract-one.server', async (original) => {
   const real = await original<typeof import('./lab-extract-one.server')>();
-  // A stand-in only where a test sets one: a read that throws past extractOneFile's own catch.
-  return { ...real, extractOneFile: (...a: Parameters<typeof real.extractOneFile>) => (mocks.extractOne ? mocks.extractOne(...a) : real.extractOneFile(...a)) };
+  // A stand-in only where a test sets one: a read that throws past extractOneFileResult's own catch.
+  return { ...real, extractOneFileResult: (...a: Parameters<typeof real.extractOneFileResult>) => (mocks.extractOne ? mocks.extractOne(...a) : real.extractOneFileResult(...a)) };
 });
 vi.mock('../shopify.server', () => ({ authenticate: { public: { appProxy: vi.fn() } } }));
 vi.mock('./anthropic.server', async (original) => ({

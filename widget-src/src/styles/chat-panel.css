@@ -2,72 +2,9 @@
    Chat Section
    ============================================================ */
 
-/* --- Inline CTA card (between stats and suggestions) --- */
-
 .chat-section {
   margin: 4px 0 8px;
 }
-
-.chat-collapsed {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background: rgba(0, 163, 139, 0.04);
-  border: 1px solid rgba(0, 163, 139, 0.25);
-  border-left: 3px solid var(--color-brand);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
-}
-
-.chat-collapsed:hover {
-  background: rgba(0, 163, 139, 0.08);
-  border-color: var(--color-brand);
-  box-shadow: 0 1px 3px rgba(0, 163, 139, 0.12);
-}
-
-.chat-collapsed:focus-visible {
-  outline: none;
-  border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(0, 163, 139, 0.1);
-}
-
-.chat-collapsed-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-}
-.chat-feedback-link {
-  background: none;
-  border: none;
-  color: var(--color-gray-light);
-  font-size: 14px;
-  cursor: pointer;
-  padding: 0;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.chat-feedback-link:hover {
-  color: var(--color-brand-text);
-  text-decoration: underline;
-}
-
-.chat-icon {
-  font-size: 16px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.chat-placeholder {
-  flex: 1;
-  font-size: 14px;
-  color: var(--color-gray-medium);
-  font-weight: 500;
-}
-
-/* --- Expanded panel --- */
 
 .chat-expanded {
   position: fixed;

@@ -4,12 +4,12 @@ import Foundation
 extension HealthEngine {
     /// Every group and page, in the library's order.
     func libraryIndex() throws -> LibraryIndex {
-        try JSONDecoder().decode(LibraryIndex.self, from: Data(doorLibraryIndexJson().utf8))
+        try doorLibraryIndexJson()
     }
 
     /// One page, whole; nil for an id the library does not hold.
     func libraryPage(id: String) throws -> LibraryPage? {
-        try JSONDecoder().decode(LibraryPage?.self, from: Data(doorLibraryPageJson(id: id).utf8))
+        try doorLibraryPageJson(id: id)
     }
 
     /// A measure's "About" page by the measure's key alone; nil when it has none.

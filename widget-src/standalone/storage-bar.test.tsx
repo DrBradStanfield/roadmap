@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 const sync = vi.hoisted(() => ({ pending: false, status: 'saved' as 'saved' | 'saving' | 'not-saved' | 'not-saved-on-device', popup: vi.fn(async () => {}) }));
 // No retry due: these rows pin the line without the retry clause (storage-bar-save-retry.test.tsx pins it, US-09 AC30).
-vi.mock('../src/lib/roadmap-data', () => ({ currentSaveStatus: () => sync.status, currentRetryDue: () => false }));
+vi.mock('../src/lib/roadmap-data', () => ({ currentSaveStatus: () => sync.status, currentRetryCanHelp: () => false }));
 vi.mock('../src/storage', () => ({
   GoogleDriveAdapter: class { acquireViaPopup = sync.popup; },
   savePopupGrant: () => true,
@@ -104,7 +104,7 @@ describe('US-09 AC30 — the label says the real storage state', () => {
   it.each([
     ['saving', false, 'Saving to Dropbox…'],
     ['saving', true, 'Saving to Dropbox…'],
-    ['not-saved-on-device', true, 'Not synced yet. Your changes are on this device.'],
+    ['not-saved-on-device', true, 'Not synced yet. Your changes are on this browser.'],
     ['not-saved-on-device', false, 'Not synced yet.'], // another tab logged off: device copy and marker gone (Codex)
     ['not-saved', true, 'Not synced yet.'], // marker set, device write failed (a full disk, a newer device file)
     ['not-saved', false, 'Not synced yet.'],
@@ -168,7 +168,7 @@ describe('US-09 AC30 — the label says the real storage state', () => {
     expect(renderToStaticMarkup(<StorageBar backend="dropbox" />)).toContain('Saving to Dropbox…');
     sync.status = 'not-saved-on-device';
     sync.pending = true;
-    expect(renderToStaticMarkup(<StorageBar backend="dropbox" />)).toContain('Not synced yet. Your changes are on this device.');
+    expect(renderToStaticMarkup(<StorageBar backend="dropbox" />)).toContain('Not synced yet. Your changes are on this browser.');
   });
 
   it('follows the save status event and the marker event, with no polling', () => {
@@ -184,7 +184,7 @@ describe('US-09 AC30 — the label says the real storage state', () => {
     expect(state()?.textContent).toBe('Not synced yet.'); // the marker alone: the device write may have failed
     sync.status = 'not-saved-on-device';
     act(() => { window.dispatchEvent(new Event('hr:save-status')); });
-    expect(state()?.textContent).toBe('Not synced yet. Your changes are on this device.');
+    expect(state()?.textContent).toBe('Not synced yet. Your changes are on this browser.');
     sync.status = 'saved';
     sync.pending = false;
     act(() => { window.dispatchEvent(new Event('hr:sync-pending')); });
@@ -193,7 +193,7 @@ describe('US-09 AC30 — the label says the real storage state', () => {
 
   it.each([
     ['dropbox', 'Retry'],
-    ['google-drive', 'Sign in to Google again'],
+    ['google-drive', 'Sign in to Google Drive again'],
     ['github', 'Retry'],
     ['self-host', 'Retry'],
   ] as const)('a %s record that could not be read asks to reconnect: %s', (provider, label) => {
@@ -220,7 +220,7 @@ describe('US-62 AC34 — the bar on a phone', () => {
   it('a reconnect keeps its button on a phone: it is an action', () => {
     asPhone();
     mount('local', 'google-drive');
-    expect(bar().textContent).toBe('Sign in to Google again');
+    expect(bar().textContent).toBe('Sign in to Google Drive again');
   });
 
   it('problemsOnly (atop My health) draws nothing while all is well or a save runs over no marker, the not-synced words, and the reconnect', () => {
@@ -236,7 +236,7 @@ describe('US-62 AC34 — the bar on a phone', () => {
     sync.pending = true;
     sync.status = 'not-saved-on-device';
     only('dropbox');
-    expect(state()?.textContent).toBe('Not synced yet. Your changes are on this device.');
+    expect(state()?.textContent).toBe('Not synced yet. Your changes are on this browser.');
     cleanup();
     sync.status = 'saved'; // a marker with no landed device write this session
     only('dropbox');
@@ -262,7 +262,7 @@ describe('US-62 AC34 — the bar on a phone', () => {
 });
 
 describe('US-09 AC30 — a reconnect label runs the reconnect, never the picker', () => {
-  it('Sign in to Google again starts the Drive popup inside the click', () => {
+  it('Sign in to Google Drive again starts the Drive popup inside the click', () => {
     vi.stubGlobal('location', { reload: vi.fn() });
     mount('local', 'google-drive');
     fireEvent.click(bar());

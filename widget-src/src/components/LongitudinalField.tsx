@@ -6,7 +6,7 @@ import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayLabel, hasUnitChoice } from '@roadmap/health-core/units-display';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
-import { blockBadNumericKeys } from '../lib/blood-test-cell';
+import { refuseTypedNumber, blockBadNumericKeys } from '../lib/blood-test-cell';
 import { formatShortDate } from '../lib/constants';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
 import type { FieldUnitToggle } from '../lib/useBloodDraftUnits';
@@ -75,6 +75,7 @@ export function LongitudinalField({
   const { field, name } = config;
   const r = range(field);
   const { previous, shown } = savedOf(field);
+  const value = rawInputs[field] ?? toDisplay(field, (inputs[field] as number | undefined) ?? previous?.value);
   const needsAttention = field === 'weightKg' && formStage === 1 && inputs.heightCm !== undefined && inputs.weightKg === undefined;
   return (
     <div className={`health-field${needsAttention ? ' field-attention' : ''}`} key={field}>
@@ -98,8 +99,9 @@ export function LongitudinalField({
           type="number"
           id={field} ref={field === 'weightKg' ? weightRef : undefined}
           onWheel={blurOnWheel} {...errorAria(`${field}-error`, [unreadable[field], errors[field]], previous && rawInputs[field] === '' ? WEIGHT_STILL_COUNTS_ID : undefined)}
-          value={rawInputs[field] !== undefined ? rawInputs[field] : toDisplay(field, (inputs[field] as number | undefined) ?? previous?.value)}
+          value={value}
           onChange={(e) => {
+            if (refuseTypedNumber(e, value)) return;
             const raw = e.target.value;
             typeIn(field, raw);
             setRawInputs(prev => ({ ...prev, [field]: raw }));

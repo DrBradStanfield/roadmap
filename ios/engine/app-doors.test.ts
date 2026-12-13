@@ -1,5 +1,7 @@
 // US-52 AC5, AC6, AC20: the engine doors the app's chat uses, and the first lab import's
 // doors gone, run in Node (AppChatLabTests.swift runs the chat's in JavaScriptCore).
+import { readFileSync } from 'node:fs';
+import { REPLY_NOT_SAVED } from '../../packages/health-core/src/chat-turn';
 import { describe, expect, it } from 'vitest';
 import {
   chatContextJson, chatDeleteJson, chatListJson, chatMessagesJson, chatRecordExchangeJson,
@@ -52,6 +54,26 @@ describe('US-52 AC5: the chat context', () => {
 });
 
 describe('US-52 AC6: chat history through ChatSession', () => {
+  it('US-15 AC84, AC89: the phone uses the web history lines', () => {
+    const swift = (file: string) => readFileSync(new URL(`../HealthRoadmap/Chat/${file}.swift`, import.meta.url), 'utf8');
+    const web = readFileSync(new URL('../../widget-src/src/components/ChatThreadList.tsx', import.meta.url), 'utf8');
+    const words = web.match(/HISTORY_UNAVAILABLE = '([^']+)'/)?.[1];
+    expect(words).toBeTruthy();
+    expect(swift('ChatHistoryStore')).toContain(JSON.stringify(words));
+    expect(swift('ChatTranscript')).toContain(JSON.stringify(REPLY_NOT_SAVED));
+  });
+
+  it('US-15 AC86, AC108: the answer says beside its value whether the file holds the reply', async () => {
+    const exchange = JSON.stringify({ conversationId: 'c1', isNew: true, userText: 'Question', assistantText: 'Answer' });
+    const first = await door(() => chatRecordExchangeJson(null, exchange, NOW, DEVICE));
+    expect(first.ok).toBe(true);
+    expect(first.saved).toBe(true);
+    const deleted = await door(() => chatDeleteJson(first.value, 'c1', NOW, DEVICE));
+    const reply = await door(() => chatRecordExchangeJson(deleted.value, exchange, NOW, DEVICE));
+    // ok with the unchanged file, as a released app reads it; saved false is the optional addition.
+    expect(reply).toEqual({ ok: true, value: deleted.value, saved: false });
+  });
+
   it('records, lists, reads and deletes conversations in the web\'s file', async () => {
     const first = await door(() => chatRecordExchangeJson(null, JSON.stringify({ conversationId: 'c1', isNew: true, userText: 'What is ApoB?', assistantText: 'A particle count.' }), NOW, DEVICE));
     expect(first.ok).toBe(true);
@@ -95,6 +117,12 @@ describe('US-25 AC6b: a settled door marks words meant for the person (review R8
     expect(await door(() => erasePhoneJson('[]', null, NOW, DEVICE)))
       .toEqual({ kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' });
     expect(await door(() => erasePhoneJson('{"hello":1}', null, NOW, DEVICE))).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
+  });
+
+  it('US-25 AC68: a newer phone record keeps its version refusal across row shapes', async () => {
+    const text = JSON.stringify({ ...record(), schemaVersion: 999, measurements: {} });
+    expect(await door(() => erasePhoneJson(text, null, NOW, DEVICE)))
+      .toMatchObject({ ok: false, kind: 'refused', reason: 'record-too-new' });
   });
 
   // US-25 AC51 review: settledJson reads its answer once, as Swift does right after each settle call,

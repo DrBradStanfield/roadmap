@@ -31,11 +31,11 @@ export function announce(host: RecordHost, change: RemoteChange | null): void {
   if (change) host.remoteChanged(change);
 }
 
-/** What a status line shows of the save: its status, and whether a retry of a
- *  failed save will come (`RecordSession.retryDue`, US-09 AC30). */
+/** What a status line shows of the save: its status, and whether a due retry
+ *  of a failed save can mend it (`RecordSession.retryCanHelp`, US-09 AC30). */
 export interface SaveTold { status: SaveStatus; retry: boolean }
 
-/** Tell the host a save status, or a retry owed, it was not told last (US-09
+/** Tell the host a save status, or whether a retry can help, it was not told last (US-09
  *  AC30); answer what is now told. A callback that throws never stops the
  *  save: the change stays untold, and the next change tells it again. */
 export function tellSaveStatus(host: RecordHost, told: SaveTold, now: SaveTold): SaveTold {
@@ -151,6 +151,8 @@ export interface DeviceMirror {
    *  web): a page going away writes its unsaved changes there at once, since
    *  it cannot wait for the cloud save (US-06 AC13). */
   sync?: SyncStorage;
+  /** Each cloud save's read-back, including a pass followed by more edits. */
+  verified?(epoch: number): void;
   pending: { get(): boolean; set(): void; clear(): void };
   /** The device copy's revision a connect's lift uploaded ('' for none), kept
    *  until the new cloud's first session opens (US-06 AC13, #974). Absent: no
@@ -218,8 +220,8 @@ interface HostBase {
    *  `erase`: the erase identity it moved the record to, when it carried
    *  another writer's erase; null for any other change. */
   remoteChanged(change: RemoteChange): void;
-  /** The save status a status line shows changed, or whether a retry of a
-   *  failed save will come (`retry`, US-09 AC30); told once per change, once
+  /** The save status a status line shows changed, or whether a due retry of
+   *  a failed save can mend it (`retry`, US-09 AC30); told once per change, once
    *  the session holds it. Leave it out when nothing shows it. */
   saveStatusChanged?(status: SaveStatus, retry: boolean): void;
   /** A retry of a failed save (LiveRefresh, US-09 AC30) started a pass, and
@@ -270,7 +272,7 @@ export type RecordHost =
  * (another tab's departure, US-06 AC13) is marked for this session to take in,
  * whatever became of the shared marker meanwhile: an old-cloud tab's save may
  * have cleared it (#974). Once the new cloud is remembered, no old-cloud tab
- * clears the marker again (RecordSession.releaseMarker). Only a session on the
+ * clears the marker again (releaseMarkerSession, record-session-mirror.ts). Only a session on the
  * remembered cloud reads the record, and then it goes.
  */
 export function liftMissed(mirror: DeviceMirror, copyRevision: string | null | undefined): boolean {

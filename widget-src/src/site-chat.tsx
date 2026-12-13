@@ -43,7 +43,6 @@ export function siteChat(container: HTMLElement, onClose: () => void): { open: (
         {/* The chat context, read as each message is sent: see useChatState. */}
         <ChatSection
           isLoggedIn={isLoggedIn}
-          startExpanded
           onClose={close}
           guestInputs={loadGuestInputs}
           surface={surface}

@@ -13,8 +13,8 @@ generates.
 
 - `EngineContract.kt`: the bridge id, the contract hash, the doors the engine must have, the
   natives the host supplies, the events and values the engine publishes, and a
-  kotlinx.serialization type for every named shape the doors send or answer (the edit, the
-  failure, the typed answers).
+  kotlinx.serialization type for each edit, failure and conversion.
+- `EngineScreen.kt`, `EngineAnswers.kt` and `EngineOptionalAnswers.kt` hold the remaining answer types.
 - `EngineDoors.kt`: every door by name, with its kind (sync, promise, settle), whether it is
   optional, whether it answers the failure envelope, its arguments and its typed answer.
 

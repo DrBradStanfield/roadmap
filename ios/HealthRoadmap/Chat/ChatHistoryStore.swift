@@ -9,7 +9,32 @@ import os
 @MainActor
 @Observable
 final class ChatHistoryStore {
-    private(set) var conversations: [ChatConversation] = []
+    enum HistoryList: Equatable {
+        case loaded([ChatConversation]), unavailable
+        enum Event { case read([ChatConversation]?), deleting(String) }
+
+        var conversations: [ChatConversation] {
+            if case .loaded(let rows) = self { rows } else { [] }
+        }
+
+        var notice: String? {
+            switch self {
+            case .unavailable: "Chat history unavailable"
+            case .loaded(let rows): rows.isEmpty ? "No saved conversations yet." : nil
+            }
+        }
+
+        static func transition(_ state: Self, _ event: Event) -> Self {
+            switch (state, event) {
+            case (_, .read(let rows)): rows.map(Self.loaded) ?? .unavailable
+            case (.loaded(let rows), .deleting(let id)): .loaded(rows.filter { $0.id != id })
+            case (.unavailable, .deleting): state
+            }
+        }
+    }
+
+    private(set) var list = HistoryList.loaded([])
+    var conversations: [ChatConversation] { list.conversations }
     /// Moves the moment an erase writes the chat file (`writeErased`), in either mode.
     /// An answer asked for before it is never saved after it (re-check N1): a new
     /// conversation has no tombstone of its own to refuse it, and the record erase
@@ -29,18 +54,12 @@ final class ChatHistoryStore {
         file = folder.appending(path: "chat-history.json")
     }
 
-    /// The file's text, or nil when there is none yet (or it cannot be read: history
-    /// is best effort, as on the web, and never stops a question being asked).
-    private nonisolated static func text(_ file: URL) -> String? {
-        (try? stored(file)) ?? nil
-    }
-
     /// Reads the list again, on the engine's queue. A newer refresh wins over an older one.
     func refresh() async {
         refreshes += 1
         let (file, deviceId, mine) = (file, deviceId, refreshes)
-        let read = await engine.perform { (try? $0.chatConversations(historyJSON: Self.text(file), now: .now, deviceId: deviceId)) ?? [] }
-        if mine == refreshes { conversations = read.filter { !deleting.contains($0.id) } }
+        let read = await engine.perform { try? $0.chatConversations(historyJSON: Self.stored(file), now: .now, deviceId: deviceId) }
+        if mine == refreshes { list = HistoryList.transition(list, .read(read?.filter { !deleting.contains($0.id) })) }
     }
 
     @ObservationIgnored private var refreshes = 0
@@ -76,20 +95,22 @@ final class ChatHistoryStore {
         if next != thread { thread = next }
     }
 
-    /// Saves one exchange. A failure is dropped: the answer is already on screen.
+    /// Saves one exchange. The answer is already on screen.
     /// `askedAt` is `erasures` when the question was sent; an erase since refuses it.
     /// Read, changed and written in one step on the engine's queue, where an erase writes
     /// its tombstones (`writeErased`), so neither can land between the other's read and write.
-    func record(_ exchange: ChatExchange, askedAt: Int) async {
+    @discardableResult
+    func record(_ exchange: ChatExchange, askedAt: Int) async -> ChatHistorySave.Event {
         let (file, deviceId) = (file, deviceId)
-        let wrote = await engine.perform { engine -> Bool in
+        let result = await engine.perform { engine -> ChatHistorySave.Event in
             guard askedAt == Self.erasures,
-                  let next = try? engine.recordChatExchange(historyJSON: Self.text(file), exchange: exchange, now: .now, deviceId: deviceId)
-            else { return false }
-            Self.write(next, to: file)
-            return true
+                  let next = try? engine.recordChatExchange(historyJSON: Self.stored(file), exchange: exchange, now: .now, deviceId: deviceId),
+                  next.holdsReply
+            else { return .failed }
+            return Self.write(next.value, to: file) ? .written : .failed
         }
-        if wrote { await refresh() }
+        if result == .written { await refresh() }
+        return result
     }
 
     /// Swipe to delete: the row leaves the list at once (R9), and a read of the list under
@@ -97,13 +118,13 @@ final class ChatHistoryStore {
     /// tombstone and the list is read again, so a delete that failed shows its row once more.
     @discardableResult
     func delete(_ conversationId: String) -> Task<Void, Never> {
-        conversations.removeAll { $0.id == conversationId }
+        list = HistoryList.transition(list, .deleting(conversationId))
         deleting.insert(conversationId)
         refreshes += 1
         let (file, deviceId) = (file, deviceId)
         return Task {
             await engine.perform { engine in
-                guard let next = try? engine.deleteChat(historyJSON: Self.text(file), conversationId: conversationId, now: .now, deviceId: deviceId) else { return }
+                guard let next = try? engine.deleteChat(historyJSON: Self.stored(file), conversationId: conversationId, now: .now, deviceId: deviceId) else { return }
                 Self.write(next, to: file)
             }
             deleting.remove(conversationId)
@@ -111,10 +132,10 @@ final class ChatHistoryStore {
         }
     }
 
-    /// The file's text for "Delete all my data"; nil when there is none. Throws when
-    /// it is there but cannot be read, so the erase never claims a history it missed.
-    func textForErase() throws -> String? {
-        try Self.stored(file)
+    /// The file's text for "Delete all my data"; nil when there is none or it is not text,
+    /// which the erase then removes (`writeErased`, US-52 AC27).
+    func textForErase() -> String? {
+        (try? Self.stored(file)) ?? nil
     }
 
     /// The file's text; nil when there is none. Throws when it is there but cannot be read.
@@ -123,16 +144,31 @@ final class ChatHistoryStore {
         return try String(contentsOf: file, encoding: .utf8)
     }
 
-    /// Keeps the tombstoned file the engine made for an erase (US-11 AC2); nil: none to
-    /// write. False when the phone refused the write, so the erase can say so. Called on
-    /// the engine's queue (either erase), which never waits on the main thread. Refresh after.
+    /// Keeps the tombstoned file the engine made for an erase (US-11 AC2). Nil: no tombstones,
+    /// because there was no chat or the engine could not read it (not text, not a chat file), so
+    /// whatever file is there is removed and History works again (US-52 AC27). Only an erase calls
+    /// this: a reply or a swipe-delete leaves a chat file the engine cannot read as it is (a reply
+    /// still starts a new file over one that is not text, as `text` reads it as none). False when the phone
+    /// refused the write or the removal, so the erase can say so. Called on the engine's queue
+    /// (a phone erase, a cloud erase's chat step) or after a cloud erase landed. Refresh after.
     nonisolated var writeErased: @Sendable (String?) -> Bool {
         let file = file
         return { json in
             ChatHistoryStore.erased.withLock { $0 += 1 }
-            guard let json else { return true }
+            guard let json else {
+                return (try? FileManager.default.removeItem(at: file)) != nil || !FileManager.default.fileExists(atPath: file.path(percentEncoded: false))
+            }
             return ChatHistoryStore.write(json, to: file)
         }
+    }
+
+    /// A cloud erase that landed without asking to write the chat (no chat text, or none the engine
+    /// could read) removes the file (`writeErased` with none), on the engine's queue: a reply's save
+    /// reads `erasures` and writes in one step there, so it lands wholly before the removal or is
+    /// refused after it, never written back over it (US-52 AC27).
+    func removeForErase() async -> Bool {
+        let remove = writeErased
+        return await engine.perform { _ in remove(nil) }
     }
 
     @discardableResult

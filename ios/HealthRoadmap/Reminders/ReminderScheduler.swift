@@ -28,12 +28,11 @@ final class ReminderScheduler {
     private var generation = 0
     /// What iOS allows; nil until first asked.
     private(set) var permission: NotificationPermission?
-    /// Off, asking iOS, or on under the record's erase epoch at the time (AC12b). Stored, so
-    /// SwiftUI sees it change; only `on` is saved to `optInFile`, so a launch mid-ask starts off.
+    /// Consent and delivery share one mode. A launch mid-ask starts off (AC12b).
     private var mode: ReminderMode = .off {
         didSet { save() }
     }
-    var optedIn: Bool { if case .on = mode { true } else { false } }
+    var optedIn: Bool { mode.consent != nil }
     /// Mints each ask's attempt, so a late answer to an older one is known: a token, not a mode.
     private var attempts = 0
     /// The store's erase count at the last refresh, or at a tap made while reminders are off,
@@ -50,6 +49,7 @@ final class ReminderScheduler {
 
     private let center: NotificationScheduling
     private let optInFile: URL
+    private let pauseFile: URL
     /// US-17 AC15: the engine's first-seen day per follow-up reminder, beside the opt-in.
     /// Never sent anywhere; kept only while reminders are scheduled.
     private let firstSeenFile: URL
@@ -68,15 +68,34 @@ final class ReminderScheduler {
         seenErasures = erasures()
         optInFile = folder.appending(path: "reminders-opt-in")
         firstSeenFile = folder.appending(path: "reminders-first-seen")
-        mode = (try? String(contentsOf: optInFile, encoding: .utf8)).flatMap { Int($0) }.map { .on(epoch: $0) } ?? .off
+        let saved: ReminderMode = (try? String(contentsOf: optInFile, encoding: .utf8)).flatMap { Int($0) }.map { .on(epoch: $0) } ?? .off
+        // Cloud linked as CloudSync reads it; with none, a leftover pause file is dropped by save.
+        let files = SyncFiles(folder: folder)
+        pauseFile = files.remindersPaused
+        if files.linkedProvider != nil, files.exists(pauseFile) {
+            mode = ReminderMode.transition(saved, .incompatible(epoch: nil)).0
+        } else { mode = saved }
+        save()
+    }
+
+    /// Cloud evidence applies immediately, including while permission is pending.
+    func cloudRead(_ event: ReminderEvent) {
+        let before = mode
+        _ = send(event)
+        guard mode != before else { return }
+        recordSourceChanged()
+        Task { await refresh() }
     }
 
     private func save() {
-        if case .on(let epoch) = mode {
+        if let epoch = mode.consent {
             try? Data(String(epoch).utf8).write(to: optInFile, options: .atomic)
         } else {
             try? FileManager.default.removeItem(at: optInFile)
+            if case .paused = mode { keepFirstSeen([:]) }
         }
+        if case .paused = mode { try? Data().write(to: pauseFile, options: .atomic) }
+        else { try? FileManager.default.removeItem(at: pauseFile) }
     }
 
     private func firstSeen() -> [String: String] {
@@ -142,7 +161,12 @@ final class ReminderScheduler {
 
     private func reschedule() async {
         let started = generation
-        let next = try? await compute(firstSeen())
+        let next: PhoneReminders?
+        do { next = try await compute(firstSeen()) }
+        catch let record as NewerReminderRecord {
+            if generation == started, let epoch = mode.consent, record.meta.eraseEpoch > epoch { _ = send(.erased) }
+            next = nil
+        } catch { next = nil }
         reminders = next
         // A read begun before a switch is the old record's: it never becomes the fallback (S41).
         if let next, generation == started { lastEpoch = next.eraseEpoch }
@@ -159,7 +183,7 @@ final class ReminderScheduler {
 
         let ours = await center.pendingIdentifiers().filter { $0.hasPrefix(Self.prefix) }
         center.removePending(ours)
-        guard let next, optedIn, permission == .allowed else { return }
+        guard let next, case .on = mode, permission == .allowed else { return }
         // The engine's list is already cut to iOS's 64, soonest first, each with its hour (US-25 AC32).
         for notification in next.notifications {
             try? await center.add(Self.request(for: notification))

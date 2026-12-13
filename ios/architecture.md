@@ -165,6 +165,7 @@ launch time: there, pre-main alone is 1.4 to 3 s (docs/reference.md gotcha).
 - **The cloud stamp.** The engine queue stamps every cloud record it hands to Swift (open, edit, erase and document save as their Promise resolves, each notify as it is sent). An edit's answer can arrive after news of a re-read made before it, so the screen keeps the record with the higher stamp.
 - Sheets claim their save in the button action (`SheetSave`), hold Save and Cancel, refuse swipe-down while saving and dismiss only on a save; pickers that save at once wait while their edit lands, so a quick change back is never lost. **One named save state (2026-11-11, US-25 AC21e, iPhone survey S5).** `SheetSave.State` is editing (with the engine's words), saving, finding the day's rows, asking to replace, declined (the question dismissed), or done, changed only by the pure `SheetSave.transition`; `SheetSaveTests` holds the table of every state and event. `tapped` is the synchronous claim (US-25 AC21d): it moves editing to saving in the tap's own turn, so no flag sits beside it. `busy` (saving or finding rows) holds Save, Cancel and swipe-down. Blood pressure reads the day's rows after a refusal names one, still held, and asks only when it finds them: rows it cannot read show the engine's words, so a replace never names no rows. A value sheet holds the named row at once; its Lp(a) unit choice is a saving step too, so a Save then does nothing. `done` is terminal; a save whose screen stays open (`landed` with `closes: false`, "Taking again") goes back to editing. A replace dialog is bound with `presenting:` the held rows, so "Replace it" sends `confirmed(held)` carrying them; it is taken only from asking, or from `declined(held)` when the dismissal landed first, and only for those same rows; a `declined` after it meets saving and is ignored, so no order drops the tap. `declined(held)` looks like editing to the person (Save live, no words, no dialog: the dialog presents only for asking); an edit or a Day change (`wordsStale`), a unit choice or a Save leaves it as from editing, so a late "Replace it" after the person changed the value, unit or day is ignored (owner's ruling N1, 2026-11-12). Each view's landing choice (`closes`, `asks`) is a static the table test reads. Every sheet holds the state: BloodPressureSheet, ValueEntrySheet, SupplementsSection's "Taking again", and (second S5 PR, 2026-11-12) the month wheel (`MonthPickerSheet`), FeetInchesSheet, SupplementSheet and AddSupplementSheet, which never ask (`NoHeld`) and save through `SheetSave.submit`. `SheetSave.run`, the `Bool` binding they used, and its `close` are gone. PlanView asks the engine nothing: it draws the plan the store keeps (below).
 - **One engine call draws both screens (2026-10-25, US-25 AC2; Brad: "one engine call that answers both My data and the plan").** Measured in the simulator with a temporary counter (removed): one edit on My data ran `applyEditJson` (a medication or screening answer plans inside it, in `applyFormEdit`; a value plans nothing), then `myDataJson`, whose medication and screening questions plan the record (`basisOf`, 1 computePlan), then `remindersJson` (none); opening My plan then ran `planViewJson`, a second computePlan of the same record and units, and every return to the tab ran it again, with no edit between. The door `screenJson` now reads the record once, plans it once and answers `{myData, plan}`: the plan half is `{sections, tiles, ms}`, or `{error, planError}` when the record cannot be planned, so a plan that throws never blanks My data and a tile that cannot be drawn never blanks the plan. My data that cannot be drawn still throws the whole call, on purpose: the store then shows the record's problem on both tabs (adversary R3), never a plan of a record My data cannot show. `ms` is the engine's own time from computePlan through the tiles and the layout (`planSections`), in whole milliseconds (JavaScriptCore has no finer clock), so the plan screen's "Worked out on this iPhone in N ms" is D2's plan budget, not My data's. `RecordStore` keeps one `drawn` from that call, set together with the record (`display`); `myData` and `plan` read it, so the two always show the same record revision. PlanView draws `store.plan` and never calls the engine. **Every return redraws (Codex R1):** the plan reads the time (ages, screening due dates, minor status), so `redraw` draws the same record again, in line (`chain`), each time the app becomes active, and at `.NSCalendarDayChanged` while active; between returns the tabs share the plan drawn. Not on a new calendar day only: health-core's minor-to-adult switch falls at midday UTC on the 1st of the birth month (`isKnownMinor` judges the date at UTC-12), so a calendar-day check missed it (RecordStoreTests `testAReturnWithinOneLocalDayCrossesTheMiddayUTCSwitchToAdult`). A draw takes about a millisecond. The trial confirms in `display`, from the same stored plan, so it needs no engine call either. After: one edit is `applyEditJson` then `screenJson` (one computePlan; a form answer's `applyFormEdit` plans once more inside `applyEditJson`), and the Plan tab adds none (RecordStoreTests `testOneEditDrawsMyDataAndThePlanInOneEngineCall`, engine `screen.test.ts`). `myDataJson`, `planViewJson`, `HealthEngine.planSections` and `EngineTrial.planned` went with it; the bridge id moved (D3), so a downloaded engine built before it is refused at its manifest check and the bundled engine runs. What still plans on its own: `historyJson` (a metric page and a value sheet, for the plan's `excluded` rows) and the self-test's `planJson`.
+- **The engine checks a phone edit's units (2026-12-13, lead I-1, US-25 AC11g, AC17e).** `RecordStore.applyInTurn` keeps the app's own checks first: the pin (`shows(seen)`: the cloud erase, the eraseEpoch, the phone's erase count, the sync switch), the hold and the record's problem; only the store knows those. `applyOnPhone` then calls the `phoneEdit` door with the units, Lp(a) unit and eraseEpoch the sheet showed, so the phone file and the cloud session run one set of units checks (guarded-edit.ts). An over-the-air engine older than the app lacks the door: the app then makes the old units checks itself, in the same words, and calls `applyEditJson` (`RecordFile.swift` `checkUnits`, to go when every engine has the door). `PhoneEditTests` holds both paths to one table.
 - `blocking` is a test-target extension (`EngineTestDoors.swift`), so app code cannot call it at all: the compiler is the rule. It runs its body on the engine's queue through a cast of the isolated closure (not `assumeIsolated`, whose dispatch-queue check needs iOS 18's `checkIsolated`; the app supports iOS 17) with `queue.async`, the waiting thread held on a semaphore, so the body never runs on the main thread. `enqueue` is the app's one copy of the cast.
 - **Stages 3 and 4 (2026-10-23): nothing in the app waits on the engine.** `blocking` lives in the test target, so the app cannot call it; and wherever JavaScript runs (`callValue`, `settle`, `evaluate`), a DEBUG precondition checks it is on the engine's queue and not on the main queue, the real rule: no JavaScript on main. App code awaits an engine door or `perform` (a body run on the engine's actor). What moved:
   - **Launch.** `Launch` (HealthRoadmapApp.swift) starts `AppParts.build` from the app's init, not a view, so a background launch builds too, and shows `LaunchView` until it is done: My health's plain background, no mark, read as "Loading". The system launch screen has the same colour (`UILaunchScreen` > `UIColorName` = `LaunchBackground`, an asset equal to `systemGroupedBackground` in light and dark, normal and high contrast, set in `HealthRoadmap-Info.plist`, which the generated plist merges), and so does the welcome screen and the questions (`OnboardingView`); the first-run cover is presented without animation (`RootView.decideFirstRun`). So the opening never flashes: one background from the tap to My health, or to the welcome screen (Brad 2026-10-26; the logo showed for about 100 ms). The file reads run `@concurrent`; `EngineBoot` is no longer main-actor: its checks, both engine loads and the quarantined self-test run off main, and only the trial mark (`EngineTrial`) is set on main, before the parts are handed out; `RecordStore.open` awaits the first `loadPhone`, once, before the first screen. The notification delegate is set synchronously in `Launch.init`. `CloudSync.init` queues the attach with `engine.enqueue`: the engine's queue runs in order, so the attach lands before any engine call asked for after it, and the store's link (`RecordStore.link`: the account and the pending marker) is set before any edit can be asked for. Health's observer may be set after the app became active, so the build ends with one refresh when it is. Measured (simulator, iPhone 18 Pro Max, two-year record): first frame 150 ms after init, all blocked, before; launch screen at 50 ms and the app at 165 ms after, main free between.
@@ -372,6 +373,7 @@ A signature means "the key holder approved this bundle", nothing more.
   nothing (`Rules.none`). No floor bump: builds 12 and 13 keep their own copy.
   Since 2026-12-03 (US-52 AC19) it also answers `fileTypes` (health-core `PHONE_FILE_TYPES`), which a folder's walk keeps, held to the kinds the reader reads; the reader takes `pdfPages`, `textPageChars`, `photoPx` and `filesPerPick` from `limits`, each kept within 1 and `LabFileReader.Limits.today`, the values an engine before them reads as.
   Since 2026-12-11 (US-52 AC24) `limits` also carries `textPageThreshold` (health-core `UPLOAD_LIMITS`, the web's too): a PDF page with more characters is read as text; an engine before it reads as 50.
+  Since 2026-12-13 (US-52 AC26), for scanned PDF pages, `pdfRenderScale` and `pdfMaxRenderSide` bound the PDFKit thumbnail request. `pdfJpegQuality` sets its JPEG quality. Missing fields use 1.5, 2,000 and 0.8 respectively.
   Fourth (2026-11-15, import review series PRs 5-6, US-13 AC13): `labReviewGroupsJson(recordJson,
   extractionJson, refsJson, reportDay, nowIso, deviceId)`, one report's groups (sure, unsure, saved,
   not saved), every word the review shows and the refs Save sends, from health-core `import-review.ts`
@@ -651,7 +653,18 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   read at Disconnect does not stop it (the web stops a switch then): the phone already
   holds every edit made here, and the Sync screen says the newest changes from other
   devices may be missing. Before Disconnect closes anything it asks the engine about an erase
-  made here (`cloudEraseHeld`, US-25 AC16i, AC35). The Sync screen asks it at the tap, then the
+  made here (`cloudEraseHeld`, US-25 AC16i, AC35). The pending marker keeps the erase epoch,
+  first failure time and delivery status for the connected provider and account. The optional
+  argument to `pending` lets the engine read that state even without an open session; then the
+  ask first tries to send the phone's copy as a first connect's lift does (`sendOwed`, under the
+  device id of the last open), so a cloud that answers takes the erase at the tap. Each
+  verified cloud save releases the erase it covers. Later edits keep their own pending generation.
+  The marker file stays a plain number unless an erase is owed; then it is JSON, which an older
+  app reads as generation 1 (pending). A clear with no save behind it (a stale marker with no
+  phone copy, or a phone copy that cannot be read) drops the erase with the marker: the phone holds
+  no copy that could carry it, so Disconnect goes ahead as before (owner, 2026-12-13).
+  An engine on an older app gets no answer from the argument and holds the erase in its session only.
+  The Sync screen asks it at the tap, then the
   Disconnect row itself becomes the ordinary confirm or, when the engine says the erase never
   reached the cloud, a question in its place, whose yes asks the engine again before going on.
   No pop-up: the row shows its state (`DisconnectAsk`), so nothing waits on a presentation.
@@ -807,15 +820,26 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
     same file, and there is no device mirror). A cloud open: `RecordSession.deleteAllData`
     (`cloudErase`), so the cloud file keeps the erase and the web's guard applies. A cloud
     connected but not open: refused, as the web refuses in its on-device fallback.
-  - **An unreadable phone record refuses the erase.** The web's guest erase replaces a record
+  - **An unreadable phone record refuses the erase, unless the person confirms removing it
+    (2026-12-13, US-25 AC68, lead H122, owner-approved).** The web's guest erase replaces a record
     it cannot read with the erased record, at the revision it found unreadable (US-11 AC9); the
-    app has no working copy then, and never writes over a record it cannot read (US-25 AC4).
-    The user sees why.
+    app has no working copy then, so an ordinary erase never writes over it (US-25 AC4). A
+    phone-only file the engine calls `invalid-record` (or bytes that are not text) gets its own
+    question instead: `DataEraser.Phase.confirmingLocal` holds the file's SHA-256 digest, and the
+    confirmed step (`HealthEngine.readForErase`, in the store's line) checks the bytes, the
+    classification and that no cloud is linked again before a fresh record replaces the file. Why
+    a fresh record (epoch 0) and not the engine's erased one: an erase with no readable record has
+    no rows to list, and a raised epoch with an empty list would carry a claim into a cloud merge
+    that no one designed; the question says cloud copies may return instead. A newer app's record
+    keeps its refusal: `ios/engine/erase.ts` reads the raw `schemaVersion` before calling a row
+    failure uninterpretable. A storage failure, an engine fault or a cloud connection refuses.
   - **After a cloud erase the phone copy is the erased record**, not absent: the session wipes
     the pre-erase copy and the pending marker, then the erased record goes in its place, so an
     offline launch opens on it, as every other cloud change reaches the phone copy.
   - **Chat history** (a phone-only file) is tombstoned by the engine's `ChatSession.eraseAll`
-    and written only when that step ran. With a cloud open, the `chat-history.json` the
+    and written only when that step ran. A file the erase cannot read (not text, or not a chat
+    file) is removed, in either erase, so History works again (2026-12-13, US-52 AC27); before, it
+    was left and the words said so. Only an erase removes it. With a cloud open, the `chat-history.json` the
     website saved there is tombstoned first, by `ChatSession` on the cloud host, as the web's
     erase does (2026-10-22). The cloud chat erase also writes an erase mark (US-11 AC2h); the
     phone's own chat file gets none. It is best effort and reported on its own (`cloudChatErased`):
@@ -1350,12 +1374,12 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   is per device anyway. If Brad wants one switch for both, it needs its own field in the
   schema (a merge and schema call, so the orchestrator's).
 - **The switch is one mode (2026-11-13, US-25 AC12b, iPhone survey S7).** `ReminderMode` is
-  off, `asking(attempt:)` or `on(epoch:)`, changed only by the pure `ReminderMode.transition`
-  (3 modes by 5 events, no default arm, `ReminderModeTests`), which also names the effect:
+  off, `asking(attempt:)`, `on(epoch:)` or `paused(epoch:)`, changed only by the pure `ReminderMode.transition`
+  (`ReminderModeTests`), which also names the effect:
   ask iOS, or refresh. `erased` (S52) ends the opt-in from any mode: the scheduler sends it when
   the store's erase count moved since it last looked (at a refresh or a tap made while off), so an erase held
   with no record to read still ends reminders. A kill before that refresh resets the count; the
-  next good read's moved epoch ends them then. Since lead S63 an erase taken in from another device moves the count too: `land` counts one it lands on evidence (`Mark.erased(by:)`), drawn or held undrawn. A relaunch's or connect's first record (`handOver`, from the phone's copy) at another eraseEpoch than the one drawn is held undrawn too, and `draw(_ view:)` tells `land` to count it, since a held record carries no drawn epoch for `Mark.erased(by:)` to see (lead H200; the engine's view carries `eraseEpoch`, nil from an older engine: no hold). One this phone cannot read at all does not count (H200 shapes b and c). Each tap mints an attempt (a counter, a token, not a mode). A tap while
+  next good read's moved epoch ends them then. Since lead S63 an erase taken in from another device moves the count too: `land` counts one it lands on evidence (`Mark.erased(by:)`), drawn or held undrawn. A relaunch's or connect's first record (`handOver`, from the phone's copy) at another eraseEpoch than the one drawn is held undrawn too, and `draw(_ view:)` tells `land` to count it, since a held record carries no drawn epoch for `Mark.erased(by:)` to see (lead H200; the engine's view carries `eraseEpoch`, nil from an older engine: no hold). A schema refusal affects reminders alone (H200). Each tap mints an attempt (a counter, a token, not a mode). A tap while
   asking is swallowed, and an answer that lands off, or for another attempt, is dropped:
   before, a double tap asked iOS twice, and the second grant could turn reminders back on
   after the user turned them off. The ask reads the erase epoch as it begins and again after a grant; if
@@ -1385,10 +1409,16 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   a refresh that read the record before an erase can land `read(old)` after a grant set
   `on(new)` and end the opt-in; ignoring older reads is unsafe, since a record switch can lower
   the epoch. iOS's permission stays a value read from iOS, never a case:
-  the user changes it in Settings with no event to us. Only `on` is written to the opt-in
-  file, same format as before. The switch still reads off until the grant lands. Known gap,
+  the user changes it in Settings with no event to us. The opt-in file holds the consent epoch while on or paused. The switch still reads off until the grant lands. Known gap,
   left for words: when permission is already decided the ask shows no alert, and the switch
   stays off and tappable for that moment.
+- **Newer schema (US-25 AC12b, AC16j, H200).** The engine sends a bounded erase epoch
+  with `too-new` news when available. The phone checks the same header on a local
+  schema refusal. A higher epoch ends consent; an equal or lower one keeps reminders on
+  (or lifts a pause). Only a newer record with no epoch to read pauses delivery: an empty
+  `reminders-paused` file (`SyncFiles.remindersPaused`) keeps the pause across launches until a
+  compatible read or disconnect, and only while `SyncFiles.linkedProvider` names a cloud; a
+  leftover goes at launch. A skipped poll or a network error supplies no evidence.
 - **No per-category switches.** The web has none since its v1 settings went; the schedule
   still honours any `reminderPreferences` already in the record.
 - **Erase (US-11).** When the record's erase epoch moves (an erase here or one synced in),
@@ -1893,6 +1923,9 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   `scripts/engine-signing.mjs`: signed over-the-air releases into `engine-release/` (D3).
   `engine/bridge-contract.json` is the native bridge's contract; its hash is the bridge id.
   `engine/bridge-optional.json` holds the both-way additions that keep it (D3, D14).
+  The bridge id moves when a door or an answer's wire shape changes, not when an existing answer gains a
+  declaration (US-25 AC64). Required answers outside the hash are declared for the
+  generated readers (`unhashedResult`) and frozen, append-only, in `engine/__fixtures__/required-answer-shapes.json`.
   Both are generated from `engine/contract.ts`, the one source (I-2, 2026-11-13):
   edit it, then `npx tsx ios/scripts/gen-contract.ts`; `engine/contract.test.ts` fails
   when either file differs from what it generates. Its optional doors live in
@@ -1934,9 +1967,15 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   simulator-runtime processes from runs 9 and 11 days old were still alive. The test scripts here run through
   it. Demos use their own device: a demo hold on the shared one was built and dropped the same day, because a
   second lock with its own lifetime on top of the first kept handing the device to two callers. Tested by
-  `scripts/sim-run.test.ts` with a fake xcrun (macOS only; CI skips it).
+  `scripts/sim-run.test.ts` with a fake xcrun (macOS only; CI skips it). Two slots since 2026-12-13 (Brad:
+  "You can use two simulators"): "HR Shared iPhone 2" has its own lock, holder, udid and idle files beside
+  slot 1's unchanged ones; a run takes slot 1, else slot 2, through one queue, a lease call stays on its
+  slot, and the scripts give each slot its own DerivedData (`{slot}`, `SIM_SLOT`) so two runs in one
+  checkout never share one. The limit is two shared simulators, plus the demo device when a demo is run
+  with its documented hatch (Brad 2026-12-13: "a third is fine"); sim-run still refuses or stops a run
+  while the demo device is booted.
 - `scripts/sim-guard.sh`: sim-run's one-booted-simulator guard, sourced by it (US-71 AC7, 2026-11-12): the
-  refusal (75) while another device is booted and the watchdog that stops a run (76) when one boots. Every
+  refusal (75) while a device other than the shared ones is booted and the watchdog that stops a run (76) when one boots. Every
   `simctl list` call is bounded, and its whole process group is killed when it ends, however it ends; the
   watchdog runs in its own process group, which gets TERM then, 2 s later, KILL. So neither a hung list nor
   a child it leaves holding the output keeps the lock or sim-run's stderr (review of PR 1435, R1, R5, R6).
@@ -2392,12 +2431,15 @@ app" (Brad 2026-11-23). Pinned by
 
 - **What:** `ios/engine/contract-kotlin.ts` reads the neutral `contract.schema.json`, as `contract-swift.ts` does,
   and writes `android/bridge/generated/EngineContract.kt` (bridge id, contract hash, required doors, natives,
-  required types), `EngineOptionalAnswers.kt` (types only optional answers reach) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
-  `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
+  required types), `EngineScreen.kt` and `EngineAnswers.kt` (the required doors' typed answers), `EngineOptionalAnswers.kt`
+  (types only optional answers reach) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
+  The Swift generator splits its files the same way. `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
   its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. The step still separates opaque state from effects.
+  US-25 AC64 types the screen, history, chat edits and reminders. The generators also read `contract-reader-answers.ts`
+  for the library index and page, Health writes, cloud open and cloud erase. Swift stamps cloud replies before decoding.
 
 ## Phases
 

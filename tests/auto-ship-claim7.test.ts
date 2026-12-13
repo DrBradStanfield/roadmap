@@ -5,27 +5,26 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import yaml from "js-yaml";
 import { describe, expect, it } from "vitest";
+import { evalExpr } from "./gh-expr";
 
 const WORKFLOW = join(__dirname, "..", ".github", "workflows", "auto-ship.yml");
 
-// The step's `run: |` block is the last block in the file: dedent 10 spaces.
-function stepScript(yaml: string = readFileSync(WORKFLOW, "utf8")): string {
-  const lines = yaml.split("\n");
-  const start = lines.findIndex((l) => l === "        run: |");
-  expect(start).toBeGreaterThan(-1);
-  return lines
-    .slice(start + 1)
-    .filter((l) => l.startsWith("          ") || l.trim() === "")
-    .map((l) => l.slice(10))
-    .join("\n");
+// The script of the one step in the parsed `ship` job that merges; it runs whenever the job does.
+function stepScript(text: string = readFileSync(WORKFLOW, "utf8")): string {
+  const wf = yaml.load(text) as { jobs: { ship: { steps: { if?: string; run?: string }[] } } };
+  const steps = wf.jobs.ship.steps.filter((s) => s.run?.includes("gh pr merge"));
+  expect(steps).toHaveLength(1);
+  expect(steps[0].if).toBeUndefined();
+  return steps[0].run!;
 }
 
 const FAKE_GH = `#!/usr/bin/env bash
 echo "$*" >> "$LOG"
 q() { jq -r "$1" "$SCEN"; }
 case "$1" in
-  issue) if [ "$2" = create ]; then while [ $# -gt 0 ]; do [ "$1" = --body ] && printf '%s' "$2" > "$LOG.body"; shift; done; echo "https://x/issues/99"; fi; exit 0;;
+  issue) if [ "$2" = create ]; then touch "$LOG.issued"; while [ $# -gt 0 ]; do [ "$1" = --body ] && printf '%s' "$2" > "$LOG.body"; shift; done; echo "https://x/issues/99"; fi; exit 0;;
   pr) [ "$2" = merge ] && touch "$LOG.merged"; exit 0;;
   workflow) [ "$2" = run ] && [ "$3" = deploy.yml ] && [ "$(q .failDeploy)" = true ] && exit 1
     [ "$2" = run ] && [ "$3" = pages.yml ] && [ "$(q .failPages)" = true ] && exit 1; exit 0;;
@@ -43,10 +42,17 @@ case "$p" in
   pulls/7) k=0; [ -f "$LOG.merged" ] && { k=$(( $(cat "$LOG.reads" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$LOG.reads"; }
     [ -f "$LOG.merged" ] && { [ "$(q .failMergeRead)" = true ] || [ "$k" -le "$(q '.failMergeReads // 0')" ]; } && { echo "HTTP 502" >&2; exit 1; }
     m=0; [ -f "$LOG.merged" ] && [ "$(q .staleMergeRead)" != true ] && [ "$k" -gt "$(q '.staleMergeReads // 0')" ] && m=1
-    jq -c --argjson u $upd --argjson m $m '{state:"open",merged:($m==1),title:"t",body:(.prBody // "b"),user:{login:"u"},labels:[],
+    ph=start; grep -qx "sleep 1800" "$LOG" && ph=window; [ $upd = 1 ] && ph=updated
+    # US-46 AC21: the PR's labels, as they stand at this read (opted in unless the scenario says otherwise).
+    iss=0; [ -f "$LOG.issued" ] && iss=1; cmp=$(cat "$LOG.cmp" 2>/dev/null || echo 0)
+    jq -c --argjson u $upd --argjson m $m --argjson i $iss --argjson c "$cmp" --arg ph $ph '{state:"open",merged:($m==1),title:"t",body:(.prBody // "b"),user:{login:"u"},
+    labels:(if $u==1 and has("labelsAfterUpdate") then .labelsAfterUpdate
+      elif has("labelsAfterCompare") and $c >= .labelsAfterCompare.n then .labelsAfterCompare.labels
+      elif $i==1 and has("labelsInWindow") then .labelsInWindow
+      elif has("labels") then .labels else [{name:"auto-ship"}] end),
     commits:(.prCommitCount // ((.commits // [1]) | length)), merge_commit_sha:.mergeSha,
     changed_files:(.prChangedFiles // ((.prFiles // []) | length)),
-    head:{ref:"claude/x",repo:{full_name:"o/r"},sha:(if $u==1 then .newSha else .head end)}}' "$SCEN" | out;;
+    head:{ref:"claude/x",repo:{full_name:"o/r"},sha:(if $u==1 then .newSha else .head end)}} * ((.pr // {})[$ph] // {})' "$SCEN" | out;;
   issues/7/comments*) jq -c '.comments // [{user:{type:"Bot",login:"github-actions[bot]"},body:("VERDICT: APPROVE "+.head)}]' "$SCEN" | out;;
   commits/main) jq -c '{sha:.main}' "$SCEN" | out;;
   commits/*/check-runs*) sha=\${p#commits/}; sha=\${sha%%/*}
@@ -57,9 +63,9 @@ case "$p" in
   compare/*...main) left=\${p#compare/}; left=\${left%%...*}
     jq -c --arg b "$left" '{status:(if ((.mainAncestors // []) | index($b)) != null then "ahead" else "diverged" end)}' "$SCEN" | out;;
   compare/*) left=\${p#compare/}; left=\${left%%...*}
-    if [ "$left" = "$(q .main)" ]; then jq -c --argjson u $upd '{behind_by:(if $u==1 then 0 else .behind end)}' "$SCEN" | out
+    if [ "$left" = "$(q .main)" ]; then echo $(( $(cat "$LOG.cmp" 2>/dev/null || echo 0) + 1 )) > "$LOG.cmp"; jq -c --argjson u $upd '{behind_by:(if $u==1 then 0 else .behind end)}' "$SCEN" | out
     else jq -c '{files:[{filename:(if .workflowTouched then ".github/workflows/ci.yml" else "a.ts" end)}]}' "$SCEN" | out; fi;;
-  actions/runs*) echo '{"workflow_runs":[{"path":".github/workflows/ci.yml"}]}' | out;;
+  actions/runs*) jq -c '{workflow_runs:[{path:(.runsPath // ".github/workflows/ci.yml")}]}' "$SCEN" | out;;
   *) echo "unexpected: $p" >&2; exit 9;;
 esac
 `;
@@ -473,6 +479,63 @@ describe("auto-ship claim 7 (US-46 AC5)", { timeout: 60_000 }, () => {
     });
   });
 
+  // US-46 AC21 (Brad 2026-12-13, auto-ship becomes opt-in): a PR ships only while it carries
+  // `auto-ship` and not `hold`, read live at the start, after the window, after each branch
+  // update and just before the merge. No label, or labels that cannot be read, is no opt-in.
+  describe("opt-in by the auto-ship label (US-46 AC21)", () => {
+    const issueOpened = (c: string) => c.split("\n").some((l) => l.startsWith("issue create"));
+    const START = "No 'auto-ship' label, or 'hold' present — not shipping.";
+
+    it("a PR without the auto-ship label never opens the veto issue or merges", () => {
+      for (const labels of [[], [{ name: "docs" }], [{ name: "auto-ship-later" }], [{ name: "ship" }]]) {
+        const r = run({ labels });
+        expect(r.code).toBe(0);
+        expect(issueOpened(r.calls)).toBe(false);
+        expect(merged(r.calls)).toEqual([]);
+        expect(r.calls).not.toContain("workflow run");
+        expect(r.out).toContain(START);
+      }
+    });
+    it("hold vetoes even with auto-ship on", () => {
+      const r = run({ labels: [{ name: "auto-ship" }, { name: "hold" }] });
+      expect(issueOpened(r.calls)).toBe(false);
+      expect(merged(r.calls)).toEqual([]);
+      expect(r.out).toContain(START);
+    });
+    it("labels that cannot be read are no opt-in", () => {
+      const r = run({ labels: null });
+      expect(r.code).toBe(0);
+      expect(merged(r.calls)).toEqual([]);
+      expect(r.out).toContain(START);
+    });
+    it("auto-ship and no hold opens the veto issue and merges", () => {
+      const r = run({ labels: [{ name: "docs" }, { name: "auto-ship" }] });
+      expect(issueOpened(r.calls)).toBe(true);
+      expect(merged(r.calls)).toEqual(["pr merge 7 -R o/r --merge --match-head-commit aaaa"]);
+      expect(r.issueBody).toContain("remove the `auto-ship` label");
+    });
+    it("removing auto-ship or adding hold during the window stops the merge", () => {
+      for (const labelsInWindow of [[], [{ name: "auto-ship" }, { name: "hold" }]]) {
+        const r = run({ labelsInWindow });
+        expect(merged(r.calls)).toEqual([]);
+        expect(closed(r.calls)[0]).toContain("NOT merged — 'auto-ship' label removed or 'hold' label added.");
+      }
+    });
+    it("removing auto-ship or adding hold while the branch updates stops the merge", () => {
+      for (const labelsAfterUpdate of [[], [{ name: "auto-ship" }, { name: "hold" }]]) {
+        const r = run({ behind: 1, labelsAfterUpdate });
+        expect(merged(r.calls)).toEqual([]);
+        expect(closed(r.calls)[0]).toContain("'auto-ship' label removed or 'hold' label added while updating");
+      }
+    });
+    it("removing auto-ship just before the merge stops it", () => {
+      const r = run({ labelsAfterCompare: { n: 2, labels: [] } });
+      expect(merged(r.calls)).toEqual([]);
+      expect(r.calls).not.toContain("workflow run");
+      expect(closed(r.calls)[0]).toContain("'auto-ship' label removed or 'hold' label added before the merge");
+    });
+  });
+
   // US-46 AC20 (Brad 2026-11-27, "make auto-ship refuse any PR that touches ios/"):
   // an ios/ path anywhere in the paginated file list ends the run before the veto
   // issue, with no merge; an unreadable or short list refuses too (fail closed).
@@ -516,6 +579,37 @@ describe("auto-ship claim 7 (US-46 AC5)", { timeout: 60_000 }, () => {
     it("a file list shorter than the PR's changed_files refuses (an ios/ path could be missing)", () => {
       refusedWith({ prFiles: [file("a.ts")], prChangedFiles: 3001 },
         "File list does not hold every changed file — not shipping (the ios/ check fails closed).");
+    });
+  });
+
+  // US-46 (header: VETO = close the PR or add `hold`; AC2 only ci.yml's `test` counts):
+  // each check, before and after the window and after a branch update, stops the merge.
+  // `pr.start`, `pr.window` and `pr.updated` change what the PR reads as in that phase.
+  describe("veto, fork, branch and test-origin checks (US-46)", () => {
+    const hold = { labels: [{ name: "auto-ship" }, { name: "hold" }] };
+    it.each([
+      ["closed at the start", { pr: { start: { state: "closed" } } }],
+      ["not a claude/* branch", { pr: { start: { head: { ref: "feature/x" } } } }],
+      ["from a fork", { pr: { start: { head: { repo: { full_name: "someone/r" } } } } }],
+      ["held at the start", { pr: { start: hold } }],
+      ["a `test` from another workflow", { runsPath: ".github/workflows/other.yml" }],
+      ["closed during the window", { pr: { window: { state: "closed" } } }],
+      ["new commits during the window", { pr: { window: { head: { sha: "dddd" } } } }],
+      ["held during the window", { pr: { window: hold } }],
+      ["closed while updating", { behind: 1, pr: { updated: { state: "closed" } } }],
+      ["held while updating", { behind: 1, pr: { updated: hold } }],
+    ])("%s: no merge", (_, over) => {
+      const r = run(over);
+      expect(r.code).toBe(0);
+      expect(merged(r.calls)).toEqual([]);
+    });
+
+    it("the merging job runs only after a successful Claude Review", () => {
+      const job = (yaml.load(readFileSync(WORKFLOW, "utf8")) as { jobs: { ship: { if: string } } }).jobs.ship;
+      for (const conclusion of ["success", "failure", "cancelled", "skipped"]) {
+        const runs = evalExpr(job.if, { github: { event: { workflow_run: { conclusion } } } });
+        expect(Boolean(runs), conclusion).toBe(conclusion === "success");
+      }
     });
   });
 });

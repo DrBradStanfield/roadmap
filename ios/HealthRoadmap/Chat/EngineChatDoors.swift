@@ -18,10 +18,11 @@ extension HealthEngine {
         try doorChatMessagesJson([ChatMessage].self, historyText: historyJSON, conversationId: conversationId, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
-    /// Records one question and answer by the web's rule (title, cap, tombstones). Returns the new file's text.
-    func recordChatExchange(historyJSON: String?, exchange: ChatExchange, now: Date, deviceId: String) throws -> String {
+    /// Records one question and answer by the web's rule (title, cap, tombstones). Returns the new file's text
+    /// and whether it holds the reply.
+    func recordChatExchange(historyJSON: String?, exchange: ChatExchange, now: Date, deviceId: String) throws -> ChatRecorded {
         let exchangeJSON = String(decoding: try JSONEncoder().encode(exchange), as: UTF8.self)
-        return try doorChatRecordExchangeJson(String.self, historyText: historyJSON, exchangeJson: exchangeJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
+        return try doorChatRecordExchangeJson(ChatRecorded.self, historyText: historyJSON, exchangeJson: exchangeJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)
     }
 
     /// Deletes a conversation (a tombstone, as on the web). Returns the new file's text.
@@ -33,7 +34,18 @@ extension HealthEngine {
     /// the server's proposals, converts each from its stated unit and words the lines in
     /// `units` (the per-test choices). Nothing is written here.
     func chatEdits(recordJSON: String, edits: OpaqueJSON, now: Date, deviceId: String, today: String, units: String) throws -> ChatEditsPreview {
-        let json = try doorChatEditsJson(recordJson: recordJSON, editsJson: edits.text, nowIso: now.formatted(Self.iso), deviceId: deviceId, today: today, unitsJson: units)
-        return try JSONDecoder().decode(ChatEditsPreview.self, from: Data(json.utf8))
+        try doorChatEditsJson(recordJson: recordJSON, editsJson: edits.text, nowIso: now.formatted(Self.iso), deviceId: deviceId, today: today, unitsJson: units)
     }
+}
+
+/// A settle door's answer read from the whole envelope (HealthEngine.settled): its value and the optional
+/// fields beside it (bridge-optional.json).
+protocol SettledWhole: Decodable {}
+
+/// chatRecordExchangeJson's answer: the file's text, and `saved` (US-15 AC108), false when the file does not
+/// hold the reply. An engine before it sends no saved, read as saved, as before.
+struct ChatRecorded: SettledWhole {
+    let value: String
+    private let saved: Bool?
+    var holdsReply: Bool { saved ?? true }
 }

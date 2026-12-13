@@ -21,6 +21,14 @@ extension LabFileReader {
         let filesPerPick: Int
         let fileTypes: [String: String]
         var textPageThreshold = textThreshold
+        var pdfRenderScale = 1.5
+        var pdfMaxRenderSide = 2000
+        var pdfJpegQuality = 0.8
+
+        func thumbnailSize(_ page: CGSize) -> CGSize {
+            let scale = min(CGFloat(pdfRenderScale), CGFloat(pdfMaxRenderSide) / max(page.width, page.height))
+            return CGSize(width: page.width * scale, height: page.height * scale)
+        }
 
         static let today = Limits(pdfPages: maxPages, textPageChars: maxTextChars, photoPx: 2000, filesPerPick: maxFolderFiles, fileTypes: mimeTypes)
     }
@@ -63,11 +71,15 @@ extension LabFileReader {
             let fileVerdicts = Dictionary(zip(files.map { Key(name: scalars($0.name), bytes: $0.bytes) }, read.files), uniquingKeysWith: { first, _ in first })
             let memberVerdicts = Dictionary(zip(members.map(scalars), read.zipMembers), uniquingKeysWith: { first, _ in first })
             let today = Limits.today, held = { (value: Int?, cap: Int) in value.map { min(max($0, 1), cap) } ?? cap }
+            let bounded = { (value: Double?, cap: Double) in value.flatMap { $0 > 0 ? min($0, cap) : nil } ?? cap }
             let kinds = read.fileTypes.flatMap { $0.isEmpty ? nil : $0 } ?? today.fileTypes
             let limits = Limits(pdfPages: held(read.limits.pdfPages, today.pdfPages), textPageChars: held(read.limits.textPageChars, today.textPageChars),
                                 photoPx: held(read.limits.photoPx, today.photoPx), filesPerPick: held(read.limits.filesPerPick, today.filesPerPick),
                                 fileTypes: kinds.filter { mimeTypes[$0.key] != nil },
-                                textPageThreshold: held(read.limits.textPageThreshold, today.textPageThreshold))
+                                textPageThreshold: held(read.limits.textPageThreshold, today.textPageThreshold),
+                                pdfRenderScale: bounded(read.limits.pdfRenderScale, today.pdfRenderScale),
+                                pdfMaxRenderSide: held(read.limits.pdfMaxRenderSide, today.pdfMaxRenderSide),
+                                pdfJpegQuality: bounded(read.limits.pdfJpegQuality, today.pdfJpegQuality))
             self.init(file: { name, bytes in fileVerdicts[Key(name: scalars(name), bytes: bytes)] ?? .unsupported },
                       member: { path in memberVerdicts[scalars(path)] ?? .hidden },
                       maxMemberBytes: read.limits.fileBytes, maxMembers: read.limits.zipMembers, maxTotalBytes: read.limits.folderBytes, limits: limits)

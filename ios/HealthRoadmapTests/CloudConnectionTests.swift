@@ -149,6 +149,8 @@ final class CloudConnectionTests: XCTestCase {
             row(closing, .disconnectStarted, closing, [.cancel]), // Codex C1: no second close
             row(closing, .signInReturned(key: 4, provider: .dropbox, otherAccount: false), closing, [.cancel]),
             row(closing, .disconnectEnded(attempt: 4), .phone(attempt: 4)),
+            row(closing, .disconnectEnded(attempt: 4, close: .copied), .phone(attempt: 4, copiedFrom: .dropbox)),
+            row(closing, .disconnectEnded(attempt: 4, close: .unreachable), .phone(attempt: 4)),
             row(closing, .closeFailed(attempt: 4), closedWith(nil, attempt: 4, connectedAt: 4), [.showPhone]),
         ]
         return rows
@@ -203,6 +205,25 @@ final class CloudConnectionTests: XCTestCase {
         case .disconnectEnded: "disconnectEnded"
         case .closeFailed: "closeFailed"
         }
+    }
+
+    func testDisconnectRestartsQuestionsForAnEraseInTheCopy_US25_AC16d() {
+        let empty = MyData.Profile(sex: nil, birthYear: nil, birthMonth: nil, height: nil, heightUnit: "cm", feetInches: nil)
+        let copied = C.transition(closing, .disconnectEnded(attempt: 4, close: .copied)).next
+        let local = C.transition(closing, .disconnectEnded(attempt: 4, close: .unreachable)).next
+        func change(_ connection: C, drawn: Bool = true, epoch: Int = 3, counted: CloudProvider = .dropbox,
+                    sheetUp: Bool = false) -> Cover.RecordChange? {
+            let erased = Cover.erasedElsewhere(connection: connection, open: drawn, countedSource: counted.rawValue,
+                                               countedEpoch: 2, epoch: epoch, profile: empty)
+            return Cover.onRecordChange(cover: .none, offer: .idle(asks: 0), holding: false, sheetUp: sheetUp,
+                                        erasedElsewhere: erased, uncounted: drawn)
+        }
+        XCTAssertNil(change(copied, drawn: false))
+        XCTAssertEqual(change(copied, sheetUp: true), .waitForSheets)
+        XCTAssertEqual(change(copied), .erase)
+        XCTAssertEqual(change(copied, epoch: 2), .takeCount)
+        XCTAssertEqual(change(copied, counted: .googleDrive), .takeCount)
+        XCTAssertEqual(change(local), .takeCount)
     }
 
     // MARK: Status

@@ -1,12 +1,7 @@
-/**
- * US-09 AC65: the Drive popup reconnect confirms the record file this browser
- * was saving before its grant is kept. Only Drive's definite answer that the
- * cached file is not there for the new sign-in (driveFileVersion's 404) says it
- * is not; a lookup that fails for any other reason decides nothing. A record
- * file shared with the account that signed in counts as found.
- */
+/** US-09 AC65: confirm the remembered record before keeping a Drive popup grant. */
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
-import { driveFileVersion } from '@roadmap/health-core/drive-rest';
+import type { DriveReconnectOutcome } from '@roadmap/health-core/product-events';
+import { driveFileIsLive } from '@roadmap/health-core/drive-rest';
 import { BACKEND_KEY, getSignIn, logOffId, safeGetItem } from '../lib/storage';
 import { CONFIG_KEY, TOKENS_KEY, type Stored } from './drive-config';
 import { LocalStorageAdapter } from './local-storage-adapter';
@@ -30,6 +25,8 @@ export function deviceCopyReadable(): boolean {
   }
 }
 
-/** True only on Drive's definite not-found; found, and any failed lookup, is false. */
-export const driveRecordMissing = (accessToken: string, fileId: string): Promise<boolean> =>
-  driveFileVersion(accessToken, fileId).then((version) => version === null, () => false);
+/** The remembered record file as the transfer's own membership test sees it (discoverRecord): a file by that id,
+ *  named as the record and not trashed, is `ok`; trashed, renamed or gone is `missing`; a failed lookup is `failed`. */
+export function checkDriveRecord(accessToken: string, fileId: string): Promise<Extract<DriveReconnectOutcome, 'ok' | 'missing' | 'failed'>> {
+  return driveFileIsLive(accessToken, fileId, ROADMAP_FILE_NAME).then(live => live ? 'ok' : 'missing', () => 'failed');
+}

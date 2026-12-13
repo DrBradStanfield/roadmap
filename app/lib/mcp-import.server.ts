@@ -249,9 +249,13 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
 
       // Off the critical path: it overlaps the reads below and is awaited at the end.
 
+      /** Files whose model call timed out on less than the whole EXTRACT_TIMEOUT_MS, started after three others had, in a ZIP opened with all of it left. */
+      const cutShort = new Set<string>();
+      let modelCalls = 0;
       /** One file through the model, inside what is left of the budget. */
-      const extractOne = async (name: string, bytes: Uint8Array, mimeType: SniffedType): Promise<ExtractedFile> => {
+      const extractOne = async (name: string, bytes: Uint8Array, mimeType: SniffedType, zipLeft = 0): Promise<ExtractedFile> => {
         const left = ioDeadline - Date.now();
+        const timeoutMs = Math.min(EXTRACT_TIMEOUT_MS, left);
         if (left <= 0) return fail(name, 'skipped', 'time');
         const contentHash = documentKey(sha256Hex(bytes));
         const base = { name, contentHash, mimeType };
@@ -264,15 +268,17 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         if (chargeWrites(connection, WRITE_COST.add)) { refundFile(); return { ...base, status: 'failed', reason: 'allowance' }; }
         const content = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
         const pages: PageContent[] = mimeType === 'application/pdf' ? [{ type: 'pdf', content }] : [{ type: 'image', content, mimeType }];
+        const startedBefore = modelCalls++;
         try {
           // One HTTP attempt per call, inside what is left: a malformed answer's one re-send shares the deadline.
           // Metadata only for a letter: the connector files no text, so none is asked for.
-          return { ...base, status: 'extracted', result: await extract(pages, { purpose: 'CONNECTOR', timeoutMs: Math.min(EXTRACT_TIMEOUT_MS, left), httpAttempts: 1, documentMode: 'metadata' }) };
+          return { ...base, status: 'extracted', result: await extract(pages, { purpose: 'CONNECTOR', timeoutMs, httpAttempts: 1, documentMode: 'metadata' }) };
         } catch (error) {
           const reason = failureReason(error);
           if (reason === 'time') {
             // The model never answered, so the file was not read: its day's charge comes back.
             refundFile();
+            if (timeoutMs < EXTRACT_TIMEOUT_MS && startedBefore >= EXTRACT_CONCURRENCY && zipLeft >= EXTRACT_TIMEOUT_MS) cutShort.add(name);
           } else if (error instanceof ExtractionStopError) {
             // Declined or cut off: the code and category, as on the website (US-15 AC34).
             reportExtractionStop(error.code, error.refusalCategory, 'connector');
@@ -355,7 +361,9 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
           const inZip = (read: ExtractedFile): ExtractedFile => ({ ...read, zip: unit.name });
           const inside: ExtractedFile[] = new Array<ExtractedFile>(opened.entries.length);
           results[i] = inside;
-          opened.entries.forEach((entry, k) => queue.push(async () => { inside[k] = inZip(await extractOne(member(entry.name), entry.bytes, entry.mimeType)); }));
+          const zipLeft = ioDeadline - Date.now();
+          opened.entries.forEach((entry, k) => queue.push(async () => { inside[k] = inZip(await extractOne(member(entry.name), entry.bytes, entry.mimeType, zipLeft)); }));
+          startRunners();
           for (const skip of opened.skipped) inside.push(inZip(fail(member(skip.name), 'skipped', skip.reason)));
           for (const { reason, count } of opened.more) inside.push(inZip(fail(member(`(and ${count} more)`), 'skipped', reason)));
           if (opened.deferred && !remaining.includes(unit.name)) remaining.push(unit.name);
@@ -371,18 +379,35 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         }
         results[i] = await extractOne(unit.name, bytes, mimeType);
       });
-      const runner = async () => {
-        while (queue.length) await queue.shift()!();
+      // Runners are topped up to three whenever work joins the queue: counted only at the start, a
+      // ZIP alone in the folder got one runner, and its members went one at a time (AC10). Once one
+      // throws, no runner takes more work; the reads already started finish, then the first error is thrown.
+      let running = 0;
+      let thrown: { error: unknown } | undefined;
+      const runners: Array<Promise<void>> = [];
+      const startRunners = () => {
+        for (let n = Math.min(EXTRACT_CONCURRENCY - running, queue.length); n > 0; n--) {
+          running++;
+          runners.push((async () => {
+            try { while (!thrown && queue.length) await queue.shift()!(); } catch (error) { thrown ??= { error }; } finally { running--; }
+          })());
+        }
       };
-      await Promise.all(Array.from({ length: Math.min(EXTRACT_CONCURRENCY, queue.length) }, runner));
+      startRunners();
+      for (let seen = 0; seen < runners.length;) {
+        seen = runners.length;
+        await Promise.allSettled(runners);
+      }
+      if (thrown) throw thrown.error;
 
       const files = results.flat();
       // What time cut off is `remaining`, and the assistant is told (AC2): it names those files in `fileNames`.
       // A ZIP's entry is not in the folder root, so the ZIP's own name stands for it (filed entries are
-      // skipped by hash on the re-read).
+      // skipped by hash on the re-read). A member that timed out names its ZIP only when its ZIP opened with the whole
+      // model timeout left and its call started after three others had, on less: the time it lost went to waiting.
       results.forEach((r, i) => {
         for (const f of [r].flat()) {
-          if (f.status !== 'skipped' || f.reason !== 'time') continue;
+          if (f.reason !== 'time' || (f.status !== 'skipped' && !cutShort.has(f.name))) continue;
           const name = Array.isArray(r) ? units[i].name : f.name;
           if (!remaining.includes(name)) remaining.push(name);
         }

@@ -17,7 +17,7 @@ export const BASELINE_PATH = join(ROOT, 'scripts/glossary-words-baseline.json');
 export const RULES = [
   { id: 'G3-wipe', entry: 'G3', word: 'wipe', re: /\bwip(?:e|ed|es|ing)\b/gi, where: ['copy'] },
   { id: 'G13-cloud-provider', entry: 'G13', word: 'cloud provider', re: /\bcloud providers?\b/gi, where: ['copy'] },
-  { id: 'G13-cloud-account', entry: 'G13', word: 'cloud account', re: /\bcloud accounts?\b/gi, where: ['copy'] },
+  { id: 'G13-cloud-account', entry: 'G13', word: 'cloud account', re: /\bcloud accounts?\b/gi, where: ['copy'], keep: [/Copies in a cloud account may return if you reconnect/] }, // owner-approved words, US-25 AC68
   { id: 'G21-ios-app', entry: 'G21', word: 'iOS app', re: /\biOS apps?\b/gi, where: ['copy', 'docs'] },
   { id: 'G21-native-app', entry: 'G21', word: 'native app', re: /\bnative apps?\b/gi, where: ['copy', 'docs'] },
   { id: 'G25-healthkit', entry: 'G25', word: 'HealthKit', re: /\bHealthKit\b/g, where: ['copy'], keep: [/Apple \d{4} – HealthKit/] },

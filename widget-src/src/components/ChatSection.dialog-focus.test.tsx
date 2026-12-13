@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * US-15 AC12a: opening the pop-up chat moves the focus to its title, Escape inside it closes it, and Close or Escape gives the focus
- * to the "Open chat" button that comes back. The real useChatState runs; chat-api, chat-sync, server-api and FeedbackForm are stubbed.
+ * to the "Open chat" button that comes back. The real useChatState runs; chat-api, chat-sync, and server-api are stubbed.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
@@ -11,7 +11,6 @@ vi.mock('../lib/chat-api', () => ({ getChatGate: () => null, listConversations: 
   sendMessage: vi.fn(() => new Promise(() => {})), deleteConversation: vi.fn() }));
 vi.mock('../lib/chat-sync', () => ({ postSync: vi.fn(), postInputSync: vi.fn(), subscribeSync: () => () => {}, generateInstanceId: () => 'test' }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 
 import { ChatSection } from './ChatSection';
 import { ChatHeaderTitle } from './ChatHeaderTitle';
@@ -20,10 +19,9 @@ import { ChatHeaderTitle } from './ChatHeaderTitle';
 function Page() {
   const [open, setOpen] = useState(false);
   return open
-    ? <ChatSection isLoggedIn={false} startExpanded onClose={() => setOpen(false)} />
+    ? <ChatSection isLoggedIn={false} onClose={() => setOpen(false)} />
     : <button type="button" className="chat-fab" onClick={() => setOpen(true)}>Open chat</button>;
 }
-const button = <button type="button" className="chat-fab">Open chat</button>;
 const fab = () => screen.getByRole('button', { name: 'Open chat' });
 const title = () => screen.getByRole('heading', { name: 'Discuss your health' });
 const messageBox = () => screen.getByPlaceholderText('Ask a question');
@@ -60,27 +58,18 @@ describe('US-15 AC12a: the pop-up chat takes the focus, closes on Escape and giv
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('an inline panel, drawn beside an Open chat button, takes no focus and does not close on Escape', async () => {
-    const onClose = vi.fn();
-    const { rerender } = render(button);
-    fab().focus();
-    await act(async () => { rerender(<>{button}<ChatSection isLoggedIn={false} startExpanded inline onClose={onClose} /></>); });
-    expect(document.activeElement).toBe(fab());
-    await act(async () => { fireEvent.keyDown(messageBox(), { key: 'Escape' }); });
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it('kept on the page beside an Open chat button, closed and opened again from its collapsed row, it takes the focus again', async () => {
-    const { rerender } = render(button);
-    rerender(<>{button}<ChatSection isLoggedIn={false} startExpanded /></>);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close chat' })); });
+  it('reopening from the button after closing History focuses the conversation title', async () => {
+    await openFromButton();
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
     await waitFor(() => expect(document.activeElement).toBe(fab()));
-    await act(async () => { fireEvent.click(document.querySelector('.chat-collapsed')!); });
+    await act(async () => { fireEvent.click(fab()); });
     expect(document.activeElement).toBe(title());
+    expect(messageBox()).toBeTruthy();
   });
 
   it('drawn with no Open chat button on the page (the page brought it back), it takes no focus, and Close moves none', async () => {
-    render(<ChatSection isLoggedIn={false} startExpanded />);
+    render(<ChatSection isLoggedIn={false} />);
     expect(document.activeElement).toBe(document.body);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close chat' })); });
     await act(async () => { await new Promise((r) => requestAnimationFrame(r)); }); // the frame the focus would go back on

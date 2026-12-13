@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+H437,upload,"Both clients cap scanned PDF pages before rendering",hidden link,done,"Done (2026-12-13, US-52 AC26): packages/health-core/src/upload-rules.ts pdfRenderScaleFor sets the web scale through pdf-read-rules.ts. UploadRules.swift thumbnailSize uses the same limits before LabFileReader.scanPage requests the thumbnail. pdf-render-cases.test.ts and PDFRenderTableTests.swift pin five sizes.",2888,no

@@ -8,7 +8,7 @@ import Foundation
 /// (CloudConnectionTests names every cell). The state is what a relaunch would read from disk.
 enum CloudConnection: Equatable {
     /// No cloud: the record is the phone's file.
-    case phone(attempt: Int)
+    case phone(attempt: Int, copiedFrom: CloudProvider? = nil)
     /// A cloud is connected and no session is open: before an open, or after one failed.
     case closed(Closed)
     case opening(Opening)
@@ -92,7 +92,7 @@ enum CloudConnection: Equatable {
         case eraseEnded(session: Int, Outcome, at: Date)
         case disconnectStarted
         /// The provider file is gone: the Disconnect happened.
-        case disconnectEnded(attempt: Int)
+        case disconnectEnded(attempt: Int, close: HealthEngine.CloudClose? = nil)
         /// The provider file stayed after a retry, or a switch stopped on its copy-down (US-25
         /// AC11n): the Disconnect did not happen.
         case closeFailed(attempt: Int)
@@ -140,7 +140,7 @@ enum CloudConnection: Equatable {
 
     var attempt: Int {
         switch self {
-        case .phone(let attempt): attempt
+        case .phone(let attempt, _): attempt
         case .closed(let state): state.attempt
         case .opening(let state): state.attempt
         case .open(let state): state.attempt
@@ -153,11 +153,35 @@ enum CloudConnection: Equatable {
         if case .open(let state) = self { state.session } else { nil }
     }
 
+    /// Include a schema refusal held while the session handed over its record.
+    var reminderOpen: ReminderEvent {
+        if case .open(let state) = self, case .failed(let problem) = state.save, problem.kind == .tooNew {
+            return .incompatible(epoch: problem.eraseEpoch)
+        }
+        return .compatible
+    }
+
+    /// A refused open has no shown session. All later reads belong to the shown session.
+    func reminderEvent(_ news: HealthEngine.CloudNews, session: Int) -> ReminderEvent? {
+        switch news {
+        case .failed(let problem) where problem.kind == .tooNew:
+            if session == shownSession { return .incompatible(epoch: problem.eraseEpoch) }
+            guard problem.phase == "open" else { return nil }
+            switch self {
+            case .opening: return .incompatible(epoch: problem.eraseEpoch)
+            case .closed(let state) where state.problem?.kind == .tooNew: return .incompatible(epoch: problem.eraseEpoch)
+            default: return nil
+            }
+        case .syncedRead where session == shownSession: return .compatible
+        default: return nil
+        }
+    }
+
     /// What a sign-in begun now must find when it returns: the phone's attempt, or the
     /// connection's. A reopen keeps it; a Disconnect or another connect moves it (AC11l).
     var signInKey: Int {
         switch self {
-        case .phone(let attempt): attempt
+        case .phone(let attempt, _): attempt
         case .closed(let state): state.connectedAt
         case .opening(let state): state.connectedAt
         case .open(let state): state.connectedAt
@@ -191,7 +215,7 @@ enum CloudConnection: Equatable {
         switch event {
         case .launched(let provider):
             switch state {
-            case .phone(attempt: 0): return Step(next: provider.map { .closed(Closed(provider: $0, attempt: 0, connectedAt: 0)) } ?? state)
+            case .phone(attempt: 0, copiedFrom: _): return Step(next: provider.map { .closed(Closed(provider: $0, attempt: 0, connectedAt: 0)) } ?? state)
             // Sent once, by init: any other state means it already ran.
             case .phone, .closed, .opening, .open, .closing: return stay
             }
@@ -206,7 +230,7 @@ enum CloudConnection: Equatable {
 
         case let .signInReturned(key, provider, otherAccount):
             switch state {
-            case .phone(let attempt):
+            case .phone(let attempt, _):
                 guard key == attempt else { return Step(next: state, effects: [.cancel]) }
                 return Step(next: .opening(Opening(provider: provider, attempt: attempt + 1, connectedAt: attempt + 1, firstConnect: true)),
                             effects: [.keep, .open(attempt: attempt + 1)])
@@ -278,7 +302,7 @@ enum CloudConnection: Equatable {
             case .opening(var now):
                 switch news {
                 case .failed(let problem): now.held.failures[session] = problem
-                case .saved, .synced: now.held.failures[session] = nil
+                case .saved, .synced, .syncedRead: now.held.failures[session] = nil
                 case .changed(let view): now.held.news[session] = view
                 case .saving, .other: return stay
                 }
@@ -287,7 +311,7 @@ enum CloudConnection: Equatable {
                 switch news {
                 case .saving: now.save = .saving
                 // A write landed or the marker cleared: the pending marker decides the words.
-                case .saved, .synced: now.save = .clean(at)
+                case .saved, .synced, .syncedRead: now.save = .clean(at)
                 case .failed(let problem): now.save = .failed(problem)
                 case .changed(let view): return Step(next: state, effects: [.showCloud(view)])
                 case .other: return stay
@@ -339,9 +363,10 @@ enum CloudConnection: Equatable {
             case .phone: return stay
             }
 
-        case .disconnectEnded(let attempt):
+        case .disconnectEnded(let attempt, let close):
             switch state {
-            case .closing(let now) where now.attempt == attempt: return Step(next: .phone(attempt: attempt))
+            case .closing(let now) where now.attempt == attempt:
+                return Step(next: .phone(attempt: attempt, copiedFrom: close == .copied ? now.provider : nil))
             case .phone, .closed, .opening, .open, .closing: return stay
             }
 

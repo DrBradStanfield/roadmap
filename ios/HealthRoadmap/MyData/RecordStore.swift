@@ -278,9 +278,12 @@ final class RecordStore {
     // MARK: Erase (US-25 AC16)
 
     /// What erasing the phone's own file did.
-    enum PhoneErase: Equatable, Sendable {
+    enum PhoneErase: Error, Equatable, Sendable {
         /// The record could not be read: nothing was erased.
         case unreadable
+        /// A phone-only file the app cannot interpret: nothing was erased, and it goes only once
+        /// the person confirms removing it (`removing`, US-25 AC68).
+        case uninterpretable(LocalRemoval)
         /// Erased, but the phone refused the write. `chatErased`: the chat history was.
         case notWritten(String, chatErased: Bool)
         case erased(chatErased: Bool)
@@ -292,17 +295,18 @@ final class RecordStore {
     /// edit asked for meanwhile lands after it, never under it (Codex R1). `keepChat` runs
     /// on the engine's queue, where the chat history's own read-modify-writes run, so
     /// neither lands between the other's read and write (ChatHistoryStore).
-    func erasePhone(historyJSON: String?, keepChat: @escaping @Sendable (_ chatHistory: String?, _ engineErased: Bool) -> Bool) async -> PhoneErase {
+    /// `removing`: the confirmed removal of a file the app cannot interpret (HealthEngine.readForErase).
+    func erasePhone(historyJSON: String?, removing confirmed: LocalRemoval? = nil, keepChat: @escaping @Sendable (_ chatHistory: String?) -> Bool) async -> PhoneErase {
         await chain {
             // Never on a cloud record: DataEraser takes those through the session.
-            guard case .phone = self.source, self.problem == nil else { return .unreadable }
-            let (file, deviceId) = (self.file, self.deviceId)
+            guard case .phone(let link) = self.source else { return .unreadable }
+            let (file, deviceId, readable, phoneOnly) = (self.file, self.deviceId, self.problem == nil, link == nil)
             // The file is read on the engine's queue, in the same step as the erase.
-            guard let result = try? await self.engine.perform({ engine -> HealthEngine.PhoneErase? in
-                guard let record = try? ChatHistoryStore.stored(file) else { return nil }
-                return try engine.eraseOnPhone(recordJSON: record, historyJSON: historyJSON, now: .now, deviceId: deviceId)
-            }) else { return .unreadable }
-            let chatErased = await self.engine.perform { _ in keepChat(result.chatHistory, result.chatErased) }
+            let result: HealthEngine.PhoneErase
+            do {
+                result = try await self.engine.perform { try $0.readForErase(file, historyJSON: historyJSON, deviceId: deviceId, readable: readable, phoneOnly: phoneOnly, confirmed: confirmed) }
+            } catch { return error as? PhoneErase ?? .unreadable }
+            let chatErased = await self.engine.perform { _ in keepChat(result.chatHistory) }
             do {
                 // A fresh start: no per-test choice, published only once the erase is on disk (Codex R1).
                 // Marked and counted as any phone edit is: a connect in flight that lifted
@@ -396,21 +400,13 @@ final class RecordStore {
         }
         if let erase = seen.erase { return await applyInCloud(edit, erase: erase, seen: seen) }
         if let problem { return .refused(message: problem.words, existingId: nil) }
-        // A number read in units the record no longer has, as the cloud session refuses it
-        // (guarded-edit.ts dependsOnUnits): the master switch landed while the sheet was open.
-        if Self.dependsOnUnits(edit), seen.units != (heldData?.unitSystem ?? "si") {
-            return .refused(message: "Your units changed while this was open, so this was not saved. Close this and enter the value again.", existingId: nil)
-        }
-        // Lp(a)'s unit is the record's: a number typed in another is never saved in this one.
-        if seen.lpaUnit != screen.lpaUnit, await readsLpa(edit) {
-            return .refused(message: "Your Lp(a) unit changed while this was open, so this was not saved. Close this and enter the value again.", existingId: nil)
-        }
         do {
             // The master switch clears every choice, published only with the record it
             // changed: a failed write keeps both as they were (Codex R1).
             let choices = Self.clearsChoices(edit) ? UnitChoices() : unitChoices
-            // One engine call: the edit, My health and the atomic write, off the main thread.
-            let answer = try await engine.applyOnPhone(edit, to: recordJSON, units: seen.choices, shownIn: choices.json, file: file, marking: source.link?.pending, deviceId: deviceId)
+            // One engine call: the edit checked against the units and Lp(a) unit the sheet showed
+            // (guarded-edit.ts, as the cloud session checks it), My health and the atomic write, off the main thread.
+            let answer = try await engine.applyOnPhone(edit, to: recordJSON, seen: seen, current: screen, shownIn: choices.json, file: file, marking: source.link?.pending, deviceId: deviceId)
             switch answer {
             // An edit that changed nothing (an Apple Health batch with nothing new) writes nothing.
             case .unchanged(let counts):
@@ -450,18 +446,6 @@ final class RecordStore {
     }
 
     // MARK: Per-test units (US-25 AC17e)
-
-    /// Whether an edit is a typed Lp(a) value, read in Lp(a)'s own unit. Run in a change's
-    /// turn: the history is read off the main thread, from the record that edit lands on.
-    private func readsLpa(_ edit: RecordEdit) async -> Bool {
-        switch edit {
-        case .add(let metric, _, _): return metric == "lpa"
-        case .correct(let id, _):
-            let lpa = try? await engine.history(recordJSON: recordJSON, metric: "lpa", now: .now, deviceId: deviceId, units: unitChoices.json)
-            return lpa?.rows.contains { $0.id == id } ?? false
-        default: return false
-        }
-    }
 
     /// The master switch clears every per-test choice, as the web's does, on the phone's
     /// file and in the cloud alike.

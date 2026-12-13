@@ -35,7 +35,6 @@ vi.mock('../lib/build-flags', async (original) => ({
   ...await original<typeof import('../lib/build-flags')>(),
   SHOPIFY_SURFACE: true,
 }));
-vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => <div className="feedback-form-stub" /> }));
 
 import { ChatEmbed } from './ChatEmbed';
 import { ChatSection } from './ChatSection';
@@ -122,7 +121,7 @@ describe('US-64 W1-7 pins: ChatEmbed DOM in each state', () => {
 
 describe.each([
   ['ChatEmbed', () => <ChatEmbed isLoggedIn />],
-  ['ChatSection', () => <ChatSection isLoggedIn startExpanded />],
+  ['ChatSection', () => <ChatSection isLoggedIn />],
 ] as const)('US-64 W1-7 pins: %s wires the shared controls to the hook', (_name, element) => {
   it('typing, Send, Enter, the card, Try again, New Chat and Disconnect reach their actions', () => {
     const clearKey = vi.fn();
@@ -153,22 +152,28 @@ describe.each([
 describe('US-64 W1-7 pins: ChatSection DOM in each state', () => {
   it.each(states)('%s', (_name, set) => {
     set();
-    const { asFragment } = render(<ChatSection isLoggedIn startExpanded />);
+    const { asFragment } = render(<ChatSection isLoggedIn />);
     expect(dom(asFragment())).toMatchSnapshot();
   });
-  it('inline and muted', () => {
+  it('muted', () => {
     fake.chat = chat();
-    expect(dom(render(<ChatSection isLoggedIn={false} startExpanded inline muted />).asFragment())).toMatchSnapshot();
+    expect(dom(render(<ChatSection isLoggedIn={false} muted />).asFragment())).toMatchSnapshot();
   });
-  it('collapsed (guest, with feedback open)', () => {
+  it('US-15 AC12a shows the key field again on Back from History', () => {
     fake.chat = chat();
-    const { asFragment, getByText } = render(<ChatSection isLoggedIn={false} />);
-    fireEvent.click(getByText('Send feedback'));
-    expect(dom(asFragment())).toMatchSnapshot();
+    fake.gate = keyGate(true);
+    const { container, getByText, getByLabelText } = render(<ChatSection isLoggedIn={false} />);
+    expect(getByLabelText('Anthropic API key')).toBeTruthy();
+    fireEvent.click(getByText('History'));
+    expect(container.querySelector('.chat-key-gate')).toBeNull();
+    expect(container.querySelector('.chat-thread-list')).not.toBeNull();
+    fireEvent.click(getByText('Back'));
+    expect(getByLabelText('Anthropic API key')).toBeTruthy();
+    expect(container.querySelector('textarea')).toBeNull();
   });
   it('history open', () => {
     fake.chat = chat({ messages: thread });
-    const { asFragment, getByText } = render(<ChatSection isLoggedIn startExpanded />);
+    const { asFragment, getByText } = render(<ChatSection isLoggedIn />);
     fireEvent.click(getByText('History'));
     expect(dom(asFragment())).toMatchSnapshot();
   });

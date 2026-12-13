@@ -46,7 +46,7 @@ struct ChatView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if consented { toolbar } }
             .sheet(isPresented: $showingHistory, closeAsksOffer: false) {
-                ChatHistoryList(history: history, open: open)
+                ChatHistoryList(history: history, open: open, activeId: conversationId, startNew: startNew)
             }
         }
         // "Delete all my data" erased the history: the conversation on screen goes too,
@@ -289,8 +289,10 @@ struct ChatView: View {
                     let answer = transcript.finish(answerIndex, content: content)
                     finished = true
                     chat = ChatTurn.transition(chat, .answered(turn: turn))
-                    await history.record(ChatExchange(conversationId: conversation, isNew: isNew, userText: question, assistantText: answer, isFallback: isFallback), askedAt: askedAt)
-                    if let proposed, live() { await edits.take(proposed, asked: asked) }
+                    let result = await history.record(ChatExchange(conversationId: conversation, isNew: isNew, userText: question, assistantText: answer, isFallback: isFallback), askedAt: askedAt)
+                    guard live() else { return }
+                    transcript.lines[answerIndex].settle(result)
+                    if let proposed { await edits.take(proposed, asked: asked) }
                 }
             }
             // A stream that ended with no `done` line was cut off: never history.

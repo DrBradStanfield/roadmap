@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+H435,web form,One focus state governs when About you moves,implicit state,done,"US-62 AC12. useAboutCardMove.ts handles capture and deferred release. InputPanel.tsx applies its handlers. about-card-move-machine.test.ts checks the transition table and the move with and without reduced motion.",,no

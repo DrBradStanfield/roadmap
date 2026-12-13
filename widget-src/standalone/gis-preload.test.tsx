@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * US-09 AC30: "Sign in to Google again" from the top bar, through the real
+ * US-09 AC30: "Sign in to Google Drive again" from the top bar, through the real
  * GoogleDriveAdapter and the real GIS loader; only the Google script itself is
  * stood in for. A script that loads after the click can outlast the click's
  * user activation and the popup is blocked, so GIS loads when the bar mounts,
@@ -49,7 +49,7 @@ const bar = () => document.querySelector('button.action-btn-small') as HTMLButto
 describe('US-09 AC30 — the Drive popup opens inside the click', () => {
   it('starts loading GIS as soon as the bar shows the Drive reconnect', () => {
     render(<StorageBar backend="local" />);
-    expect(bar().textContent).toBe('Sign in to Google again');
+    expect(bar().textContent).toBe('Sign in to Google Drive again');
     expect(document.querySelector('script[src="https://accounts.google.com/gsi/client"]')).not.toBeNull();
   });
 
@@ -70,7 +70,7 @@ describe('US-09 AC30 — the Drive popup opens inside the click', () => {
   });
 
   it('a Google script that failed to load is fetched again by the next tap, not waited on forever (US-09 AC30a)', () => {
-    // The bar shows "Sign in to Google again" because Drive could not be
+    // The bar shows "Sign in to Google Drive again" because Drive could not be
     // reached at page load, which is when the preload is most likely to fail.
     render(<StorageBar backend="local" />);
     const failed = document.querySelector('script[src*="gsi/client"]')!;
