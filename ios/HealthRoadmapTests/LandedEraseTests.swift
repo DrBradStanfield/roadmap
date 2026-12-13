@@ -1,69 +1,74 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Leads H113, H130 (US-25 AC11g): `LandedErase`, the landed record's erase and eraseEpoch kept apart
-/// from its drawing. Every cell of its pure transition, then the one store rule outside it: a record
-/// that lands with a problem lands at no epoch.
+/// Leads H113, H130 (US-25 AC11g, AC71): the landed record's eraseEpoch, kept apart from its drawing.
+/// Every row of `LandedErase.landed`, then the store's two landings that set no epoch: a record that
+/// lands with a problem, and one that cannot be read.
 @MainActor
 final class LandedEraseTests: XCTestCase {
-    typealias Landed = LandedErase
-
-    func testTheTransitionTable() {
-        let states: [Landed] = [.none, .at(erase: "x", epoch: 4), .at(erase: nil, epoch: 4), .unknown(erase: "x"), .unknown(erase: nil)]
-        // A drawing's epoch wins, then the epoch the caller was told, from any state.
-        for state in states {
-            XCTAssertEqual(Landed.transition(state, .shown(erase: "y", drawn: 7, told: nil)), .at(erase: "y", epoch: 7), "drawn, from \(state)")
-            XCTAssertEqual(Landed.transition(state, .shown(erase: "y", drawn: 7, told: 9)), .at(erase: "y", epoch: 7), "the drawing over the told epoch, from \(state)")
-            XCTAssertEqual(Landed.transition(state, .shown(erase: "y", drawn: nil, told: 9)), .at(erase: "y", epoch: 9), "told, from \(state)")
-            XCTAssertEqual(Landed.transition(state, .shown(erase: nil, drawn: 7, told: nil)), .at(erase: nil, epoch: 7), "the phone's file drawn, from \(state)")
-            XCTAssertEqual(Landed.transition(state, .unreadable), Landed.none, "unreadable, from \(state)")
-        }
-        let rows: [(from: Landed, event: Landed.Event, to: Landed, why: String)] = [
+    func testTheLandedEpochTable() {
+        let rows: [(old: Int?, drawn: Int?, told: Int?, sameErase: Bool, want: Int?, why: String)] = [
+            // A drawing's epoch wins, then the epoch the caller was told, whatever was held.
+            (4, 7, nil, true, 7, "drawn, the same erase"),
+            (4, 7, nil, false, 7, "drawn, another erase"),
+            (nil, 7, nil, false, 7, "drawn, nothing held"),
+            (4, 7, 9, false, 7, "the drawing over the told epoch"),
+            (4, nil, 9, false, 9, "told, another erase: a cloud view's eraseEpoch"),
+            (4, nil, 9, true, 9, "told, the same erase"),
+            (nil, nil, 9, false, 9, "told, nothing held"),
             // No drawing, told nothing: the epoch carries over only on the same cloud erase identity.
-            (.at(erase: "x", epoch: 4), .shown(erase: "x", drawn: nil, told: nil), .at(erase: "x", epoch: 4), "the same identity keeps its epoch"),
-            (.at(erase: nil, epoch: 4), .shown(erase: nil, drawn: nil, told: nil), .unknown(erase: nil), "the phone's file has no identity: nil never matches nil"),
-            (.at(erase: "x", epoch: 4), .shown(erase: "y", drawn: nil, told: nil), .unknown(erase: "y"), "another identity"),
-            (.at(erase: nil, epoch: 4), .shown(erase: "y", drawn: nil, told: nil), .unknown(erase: "y"), "from the phone's file to a cloud identity"),
-            (.at(erase: "x", epoch: 4), .shown(erase: nil, drawn: nil, told: nil), .unknown(erase: nil), "from a cloud identity to the phone's file"),
-            (.unknown(erase: "x"), .shown(erase: "x", drawn: nil, told: nil), .unknown(erase: "x"), "still unknown on the same identity"),
-            (.unknown(erase: "x"), .shown(erase: "y", drawn: nil, told: nil), .unknown(erase: "y"), "unknown, another identity"),
-            (.none, .shown(erase: "x", drawn: nil, told: nil), .unknown(erase: "x"), "nothing landed before"),
-            // A redraw of the record held.
-            (.at(erase: "x", epoch: 4), .redrawn(epoch: 5), .at(erase: "x", epoch: 5), "redrawn: the drawing's epoch"),
-            (.unknown(erase: "x"), .redrawn(epoch: 5), .at(erase: "x", epoch: 5), "redrawn: the epoch is known now"),
-            (.unknown(erase: nil), .redrawn(epoch: 5), .at(erase: nil, epoch: 5), "redrawn on the phone's file"),
-            (.none, .redrawn(epoch: 5), .none, "nothing held: redraw never draws then"),
-            (.at(erase: "x", epoch: 4), .redrawn(epoch: nil), .at(erase: "x", epoch: 4), "a drawing with no epoch changes nothing"),
-            (.unknown(erase: "x"), .redrawn(epoch: nil), .unknown(erase: "x"), "a drawing with no epoch changes nothing, unknown"),
-            (.none, .redrawn(epoch: nil), .none, "nothing held, no epoch"),
+            (4, nil, nil, true, 4, "the same identity keeps its epoch"),
+            (4, nil, nil, false, nil, "another identity, or the phone's file (nil never matches nil)"),
+            (nil, nil, nil, true, nil, "the same identity, no epoch held"),
+            (nil, nil, nil, false, nil, "nothing known"),
+            // A redraw of the record held: the drawing's epoch, else the one held.
+            (4, 5, nil, true, 5, "redrawn: the drawing's epoch"),
+            (nil, 5, nil, true, 5, "redrawn: the epoch is known now"),
+            (4, nil, nil, true, 4, "redrawn, a drawing with no epoch: the one held stays"),
         ]
-        for row in rows { XCTAssertEqual(Landed.transition(row.from, row.event), row.to, row.why) }
+        for row in rows {
+            XCTAssertEqual(LandedErase.landed(row.old, drawn: row.drawn, told: row.told, sameErase: row.sameErase), row.want, row.why)
+        }
     }
 
-    func testTheEpochIsKnownOnlyAtAnEpoch() {
-        XCTAssertEqual(Landed.at(erase: "x", epoch: 3).epoch, 3)
-        XCTAssertEqual(Landed.at(erase: nil, epoch: 0).epoch, 0)
-        XCTAssertNil(Landed.unknown(erase: "x").epoch)
-        XCTAssertNil(Landed.none.epoch)
+    private func folder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Landed Erase \(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
     }
 
     /// A phone's file that loads with a problem (here, one that is not a record) lands at no epoch: the
     /// store's mark, its screen and `readable` never report the epoch of the file drawn before it.
     func testAPhoneFileWithAProblemLandsAtNoEpoch() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "Landed Erase \(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = try RecordStore(folder: folder, engine: try HealthEngine(), deviceId: "test")
-        XCTAssertEqual(store.landed, .at(erase: nil, epoch: 0), "a new phone file, drawn")
+        XCTAssertEqual(store.landedEpoch, 0, "a new phone file, drawn")
         XCTAssertEqual(store.mark.epoch, 0)
 
         try Data("null".utf8).write(to: folder.appending(path: "health-roadmap.json"))
         await store.showPhone().value
 
         XCTAssertNotNil(store.problem, "the phone's file is not a record")
-        XCTAssertEqual(store.landed, LandedErase.none)
+        XCTAssertNil(store.landedEpoch)
         XCTAssertNil(store.mark.epoch)
         XCTAssertNil(store.screen.epoch)
         XCTAssertNil(store.readable?.eraseEpoch)
+    }
+
+    /// A phone's file that cannot be read at all (its folder is gone: `phoneUnreadable`) lands at no epoch.
+    func testAnUnreadablePhoneFileLandsAtNoEpoch() async throws {
+        let folder = try folder()
+        let store = try RecordStore(folder: folder, engine: try HealthEngine(), deviceId: "test")
+        XCTAssertEqual(store.landedEpoch, 0)
+
+        try FileManager.default.removeItem(at: folder)
+        await store.showPhone().value
+
+        XCTAssertNotNil(store.problem, "the phone's file could not be read")
+        XCTAssertEqual(store.hold, .unreadable(kept: false))
+        XCTAssertNil(store.landedEpoch)
+        XCTAssertNil(store.mark.epoch)
+        XCTAssertNil(store.screen.epoch)
     }
 }

@@ -25,8 +25,8 @@ extension RecordStore {
         }
     }
 
-    /// The epoch is the landed record's, drawn or held undrawn (`landed`, H113).
-    var mark: Mark { Mark(erase: cloudErase, epoch: landed.epoch, erasures: erasures) }
+    /// The epoch is the landed record's, drawn or held undrawn (`landedEpoch`, H113).
+    var mark: Mark { Mark(erase: cloudErase, epoch: landedEpoch, erasures: erasures) }
 
     /// `applyNow` for an Apple Health batch (US-72 AC10), on `mark`, the record it was read
     /// from. Nil when an erase since moved the mark, or the mark was taken on the other side

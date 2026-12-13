@@ -310,9 +310,12 @@ final class AppleHealthSync {
     /// Health was connected as the erase began (a pass that saw the erase first may have
     /// disconnected it already); a delete still owed (`HealthSyncMemory.owed`) is made either way.
     /// False when Health refused the delete or left an id. Neither: nothing to delete.
-    /// `epoch`: the eraseEpoch the erase's own answer names (DataEraser, H130); else the landed record's.
+    /// The erase is seen at the higher of `epoch`, the eraseEpoch the erase's own answer names (DataEraser,
+    /// H130), and the landed record's; 0 when neither is known. Erase epochs only rise.
     func erased(wasConnected: Bool, epoch: Int? = nil) async -> Bool {
-        if let source = store.recordSource { memory.eraseSeen = EraseSeen(epoch: epoch ?? store.readable?.eraseEpoch ?? 0, source: source) }
+        if let source = store.recordSource {
+            memory.eraseSeen = EraseSeen(epoch: [epoch, store.readable?.eraseEpoch].compactMap { $0 }.max() ?? 0, source: source)
+        }
         disconnect()
         guard client.isAvailable, wasConnected || !memory.owed.ids.isEmpty || memory.owedUnreadable else { return true }
         return await owed.deleteAll(deadline: .now + Self.drainBound, drain: drained, settled: refreshOwedFooter)

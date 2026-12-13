@@ -2,7 +2,7 @@ import XCTest
 @testable import HealthRoadmap
 
 /// Lead H113 (US-25 AC11g, AC16f): every reader of the record's eraseEpoch reads the landed one
-/// (`RecordStore.landed`), so a record held with no drawing still answers it. Six readers in four
+/// (`RecordStore.landedEpoch`), so a record held with no drawing still answers it. Six readers in four
 /// states, each cell an expected answer: the store's mark, its screen, the drawing (`heldData`),
 /// Apple Health's erase (`erased`), `land`'s erase count and `draw(view)`'s moved check. Built as
 /// RemoteEraseTakenInTests is: the bundled engine, its screen draw failing on demand, real erase
@@ -192,6 +192,19 @@ final class LandedEpochReadersTests: XCTestCase {
             try FileManager.default.removeItem(at: folder)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
+    }
+
+    /// Erase epochs only rise: an erase answer that names an epoch below the record now held is seen
+    /// at the record's (US-72 AC10).
+    func testAppleHealthSeesTheHigherOfTheAnswersEpochAndTheRecordsHeld_H130() async throws {
+        let built = try await build(.remoteEraseHeld)
+        XCTAssertEqual(built.store.readable?.eraseEpoch, 2, "the store holds N + 1")
+        let memory = HealthSyncMemory(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        let health = AppleHealthSync(store: built.store, engine: built.engine, client: FakeHealthStore(), memory: memory)
+
+        _ = await health.erased(wasConnected: false, epoch: 1)
+
+        XCTAssertEqual(memory.eraseSeen, EraseSeen(epoch: 2, source: "dropbox:A"))
     }
 
     /// Lead H130 (US-72 AC10, US-25 AC16g): this phone's cloud erase lands while a reopen shows another

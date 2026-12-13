@@ -46,9 +46,9 @@ final class RecordStore {
     /// The record shown is one an erase has since replaced, its draw failed: nothing is charted
     /// or kept from it (US-25 AC21).
     var predatesErase: Bool { screenErasures != erasures }
-    /// The landed record's erase and its eraseEpoch, apart from its drawing (leads H113, H130): set only by
-    /// `land` and `redraw`. `mark`, `screen` and `readable` read the epoch from here, never from the drawing.
-    private(set) var landed = LandedErase.none
+    /// The landed record's eraseEpoch, apart from its drawing (leads H113, H130): set only by `land` and
+    /// `redraw`, through `LandedErase.landed`. `mark`, `screen` and `readable` read it, never the drawing's.
+    private(set) var landedEpoch: Int?
     /// Per-test units (US-25 AC17e): this phone's preference, as the web's are its browser's.
     private(set) var unitChoices = UnitChoices.saved() { didSet { if unitChoices != oldValue { revision += 1; forgetCharts() } } }
     /// The person's own saves (US-57 AC9): a sheet's edit or a lab report's values that
@@ -197,13 +197,15 @@ final class RecordStore {
             display(drawn)
             (screenErasures, drawnOrder) = (erasures, nil)
             self.problem = problem
-            landed = .transition(landed, problem == nil ? .shown(erase: next.erase, drawn: drawn?.myData.eraseEpoch, told: told) : .unreadable)
+            // A record with a problem lands at no epoch; only a cloud erase identity carries one over.
+            landedEpoch = problem == nil ? LandedErase.landed(landedEpoch, drawn: drawn?.myData.eraseEpoch, told: told,
+                                                                sameErase: before.erase != nil && before.erase == next.erase) : nil
         case .unreadable:
             recordJSON = ""
             display(nil)
             (screenErasures, drawnOrder) = (erasures, nil)
             self.problem = problem
-            landed = .transition(landed, .unreadable)
+            landedEpoch = nil
         case .none, .drop: break
         }
         if before.erased(by: mark) {  // landed, on evidence (S70, S63, H200)
@@ -277,7 +279,7 @@ final class RecordStore {
                   let shown = try? await self.engine.screen(recordJSON: self.recordJSON, now: now, deviceId: self.deviceId, units: self.unitChoices.json)
             else { return }
             self.display(shown)
-            self.landed = .transition(self.landed, .redrawn(epoch: shown.myData.eraseEpoch))
+            self.landedEpoch = LandedErase.landed(self.landedEpoch, drawn: shown.myData.eraseEpoch, told: nil, sameErase: true)
         }
     }
 

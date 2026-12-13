@@ -297,11 +297,12 @@ final class RedrawHeldEraseTests: XCTestCase {
         store.pinScreen()
         defer { store.unpinScreen() }
         let opened = try XCTUnwrap(store.pinned, "the page's pin, as UploadSession takes it")
+        XCTAssertEqual(opened.epoch, 0, "the pin knows the epoch it opened on")
 
         let first = await store.saveUpload(state: try Self.saving(letter: letter), originals: [:], read: { _ in nil }, as: opened)
         guard case .success = first else { return XCTFail("the first pick did not land: \(first)") }
         XCTAssertEqual(store.hold, .heldUndrawn, "the first pick's record is held undrawn")
-        XCTAssertEqual(store.mark.epoch, opened.epoch, "at the eraseEpoch the page opened on")
+        XCTAssertEqual(store.mark.epoch, 0, "at the eraseEpoch the page opened on")
 
         let second = await store.saveUpload(state: try Self.saving(letter: otherLetter, named: "renal"), originals: [:], read: { _ in nil }, as: opened)
         guard case .success(let outcome) = second else { return XCTFail("the second pick was refused: \(second)") }
@@ -312,7 +313,7 @@ final class RedrawHeldEraseTests: XCTestCase {
         try screenFails(false, engine)
         await store.redraw().value
         XCTAssertEqual(store.hold, .readable)
-        XCTAssertEqual(store.mark.epoch, opened.epoch)
+        XCTAssertEqual(store.mark.epoch, 0)
         withExtendedLifetime(sync) {}
     }
 
