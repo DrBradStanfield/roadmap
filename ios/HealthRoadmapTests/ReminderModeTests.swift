@@ -89,6 +89,40 @@ final class ReminderModeTests: XCTestCase {
         ]),
     ]
 
+    func testSchemaReads_US25_AC12b() {
+        let paused = ReminderMode.paused(epoch: 5)
+        let stopped = ReminderMode.paused(epoch: nil)
+        let events: [ReminderEvent] = [.incompatible(epoch: nil), .incompatible(epoch: 4),
+                                      .incompatible(epoch: 5), .incompatible(epoch: 6), .compatible]
+        let table: [(ReminderMode, [ReminderMode])] = [
+            // Only an unknown count pauses. A known equal or lower count keeps reminders on (or lifts
+            // a pause); a known higher one ends the opt-in.
+            (.off, [stopped, .off, .off, .off, .off]),
+            (.asking(attempt: 1), [stopped, .asking(attempt: 1), .asking(attempt: 1), .asking(attempt: 1), .asking(attempt: 1)]),
+            (.on(epoch: 5), [paused, .on(epoch: 5), .on(epoch: 5), stopped, .on(epoch: 5)]),
+            (paused, [paused, .on(epoch: 5), .on(epoch: 5), stopped, .on(epoch: 5)]),
+            (stopped, [stopped, stopped, stopped, stopped, .off]),
+        ]
+        for (mode, expected) in table {
+            for (event, want) in zip(events, expected) {
+                let (next, effect) = ReminderMode.transition(mode, event)
+                XCTAssertEqual(next, want)
+                XCTAssertNil(effect)
+            }
+        }
+        for mode in [paused, stopped] {
+            for (_, event) in Self.events {
+                let (next, effect) = ReminderMode.transition(mode, event)
+                switch event {
+                case .tappedOff: XCTAssertEqual(next, stopped); XCTAssertEqual(effect, .refresh)
+                case .erased: XCTAssertEqual(next, .off); XCTAssertNil(effect)
+                case .read(epoch: .some(6)): XCTAssertEqual(next, stopped); XCTAssertNil(effect)
+                default: XCTAssertEqual(next, mode); XCTAssertNil(effect)
+                }
+            }
+        }
+    }
+
     func testEveryModeAndEvent_US25_AC12b() {
         var rows = 0
         for (mode, expected) in Self.table {

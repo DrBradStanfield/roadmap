@@ -14,7 +14,7 @@ extension HealthEngine {
     /// 'synced', 'failed' and 'changed' in cloud.ts), decoded on the engine's queue
     /// before it goes to the main thread (US-25 AC21).
     enum CloudNews: Equatable, Sendable {
-        case saving, saved, synced
+        case saving, saved, synced, syncedRead
         /// The engine's failure, from its JSON (`{"kind": "...", "detail": "..."}`).
         case failed(SyncProblem)
         /// A record the session took in, carrying the engine's stamp.
@@ -27,7 +27,7 @@ extension HealthEngine {
             switch event {
             case "saving": self = .saving
             case "saved": self = .saved
-            case "synced": self = .synced
+            case "synced": self = payload == "read" ? .syncedRead : .synced
             case "failed": self = .failed(SyncProblem(json: payload))
             case "changed":
                 guard var view = try? HealthEngine.readCloudOpen(payload) else { self = .other; return }

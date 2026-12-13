@@ -83,19 +83,21 @@ final class CloudSync: CloudPort {
         eraseRunning = { [weak eraser] in eraser?.erasing ?? false }
     }
 
+    let reminders: ReminderScheduler?
     private let engine: HealthEngine
     private let store: RecordStore
     private let oauth: OAuthClient
     private let files: SyncFiles
     private let phone: PhoneFiles
 
-    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient) {
+    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient, reminders: ReminderScheduler? = nil) {
+        self.reminders = reminders
         self.engine = engine
         self.store = store
         self.oauth = oauth
         files = SyncFiles(folder: store.file.deletingLastPathComponent())
         phone = PhoneFiles(record: store.file, pending: files.pending, sync: files)
-        let onFile = files.read(files.provider).flatMap(CloudProvider.init(rawValue:))
+        let onFile = files.linkedProvider
         // The provider file is the decision; without it, what a Disconnect or a failed
         // connect left behind goes now (AC11m).
         if onFile == nil { removeLeftovers() }
@@ -263,6 +265,7 @@ final class CloudSync: CloudPort {
         files.remove(files.pending)
         let shown = store.showPhone()
         send(.disconnectEnded(attempt: closing.attempt, close: closed))
+        reminders?.cloudRead(.compatible)
         if !forSwitch { await shown.value }
         return .done(copied: closed == .copied)
     }
@@ -377,11 +380,12 @@ final class CloudSync: CloudPort {
         // landed on the phone's file and been counted (US-09 AC4, adversary R2). The
         // session is shown in the same turn as what it held; news after that turn is its own.
         var later: [CloudConnection.Effect] = []
-        _ = await store.handOver(to: view) { [weak self] in
+        let accepted = await store.handOver(to: view) { [weak self] in
             guard let self else { return false }
             later = self.runNow(self.send(.opened(attempt: opening.attempt, session: view.session, at: .now)))
             return self.connection.shownSession == view.session
         }
+        remindersOpened(session: view.session, accepted: accepted)
         await run(later)
     }
 
@@ -409,6 +413,7 @@ final class CloudSync: CloudPort {
         if files.exists(files.account) { signOutAll() }
         files.remove(files.email)
         files.remove(files.pending)
+        files.remove(files.remindersPaused)
     }
 
     /// Deletes every cloud's tokens, not only the one disconnected: one cloud is connected at a
@@ -440,6 +445,7 @@ final class CloudSync: CloudPort {
 
     func notify(_ news: HealthEngine.CloudNews, session: Int) {
         _ = runNow(send(.news(session: session, news, at: .now)))
+        remindersHeard(news, session: session)
     }
 }
 
