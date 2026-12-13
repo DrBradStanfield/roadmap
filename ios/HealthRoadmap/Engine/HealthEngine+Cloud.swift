@@ -6,16 +6,8 @@ import JavaScriptCore
 /// these only carry text across.
 extension HealthEngine {
     /// The record and the erase it is at, as the engine hands them over.
-    struct CloudView: Decodable, Equatable {
-        let record: String
-        let erase: String
-        /// The engine session it came from; news from any other is dropped.
-        let session: Int
-        /// The engine's stamp, set in Swift (`stamp`): one stamped earlier is older.
-        var order: Int? = nil
-        /// The record's own meta.eraseEpoch (lead H200); nil from an engine before it: no evidence, no hold.
-        var eraseEpoch: Int? = nil
-    }
+    /// Swift adds the order. Older engines leave out eraseEpoch.
+    typealias CloudView = CloudRecordView
 
     /// What a cloud session reports through the `notify` native (declared in
     /// ios/engine/cloud-adapters.ts `CloudNatives`; 'saving' and 'saved' are sent there,
@@ -38,7 +30,7 @@ extension HealthEngine {
             case "synced": self = .synced
             case "failed": self = .failed(SyncProblem(json: payload))
             case "changed":
-                guard var view = try? JSONDecoder().decode(CloudView.self, from: Data(payload.utf8)) else { self = .other; return }
+                guard var view = try? HealthEngine.readCloudOpen(payload) else { self = .other; return }
                 view.order = order
                 self = .changed(view)
             default: self = .other
@@ -65,7 +57,7 @@ extension HealthEngine {
     /// A cloud that cannot be read throws `EngineError.cloud` with its reason (`SyncProblem`, US-25 AC52).
     func cloudOpen(provider: CloudProvider, deviceId: String, firstConnect: Bool, mergePhone: Bool = false) async throws -> CloudView {
         let (json, order) = try await doorCloudOpen(provider: provider.rawValue, deviceId: deviceId, firstConnect: firstConnect, mergePhone: mergePhone, read: stamped)
-        var view = try JSONDecoder().decode(CloudView.self, from: Data(json.utf8))
+        var view = try Self.readCloudOpen(json)
         view.order = order
         return view
     }

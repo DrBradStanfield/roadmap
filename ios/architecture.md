@@ -1906,7 +1906,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   `engine/bridge-contract.json` is the native bridge's contract; its hash is the bridge id.
   `engine/bridge-optional.json` holds the both-way additions that keep it (D3, D14).
   The bridge id moves when a door or an answer's wire shape changes, not when an existing answer gains a
-  declaration (US-25 AC64): the screen, history, chat edits and reminders answers are declared for the
+  declaration (US-25 AC64). Required answers outside the hash are declared for the
   generated readers (`unhashedResult`) and frozen, append-only, in `engine/__fixtures__/required-answer-shapes.json`.
   Both are generated from `engine/contract.ts`, the one source (I-2, 2026-11-13):
   edit it, then `npx tsx ios/scripts/gen-contract.ts`; `engine/contract.test.ts` fails
@@ -2420,8 +2420,8 @@ app" (Brad 2026-11-23). Pinned by
   (sharing scorecard move 1, first half). It changes no engine byte, no Swift and no bridge id.
 - **Limits:** no Kotlin compiler runs here, so the output keeps to plain kotlinx.serialization and the test checks
   its structure. Swift and Kotlin type lab search, upload verdicts, the view, planned letter text, usage and the save result (US-25 AC59 and AC60). Swift keeps the raw text methods and stamps saves locally. The step still separates opaque state from effects.
-  US-25 AC64 types the screen, history, chat edits and reminders answers. Their wire is unchanged, so the bridge id
-  stays; the declarations sit outside the hashed file. The record format stays the same.
+  US-25 AC64 types the screen, history, chat edits and reminders. The generators also read `contract-reader-answers.ts`
+  for the library index and page, Health writes, cloud open and cloud erase. Swift stamps cloud replies before decoding.
 
 ## Phases
 
