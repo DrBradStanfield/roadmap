@@ -135,7 +135,7 @@ final class TextSizeLayoutTests: XCTestCase {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let names = Array(repeating: "LDL cholesterol · 3 Dec 2026", count: 6)
         let states: [HealthRecordsImport] = [.idle, .asking, .importing, .imported(8, names: names), .upToDate,
-                                              .nothingFound, .failed(HealthRecordsText.failed)]
+                                              .noneAdded, .nothingFound, .failed(HealthRecordsText.failed)]
         let cases = [screens[0].size, CGSize(width: 320, height: 568)].flatMap { size in states.map { ($0, size) } }
         let drawn = try drawnTexts(cases.map { state, size in
             (NavigationStack { HealthRecordsList(state: state) {} }, largest, size)

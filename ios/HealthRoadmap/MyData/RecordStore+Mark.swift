@@ -37,13 +37,14 @@ extension RecordStore {
         await chain { () -> ApplyResult? in
             let now = self.mark
             guard mark.holds(at: now), (mark.erase == nil) == (now.erase == nil) else { return nil }
-            // Compare inside this turn so another save cannot supply names for this batch.
+            guard let summary else { return await self.applyInTurn(edit, as: self.screen) }
+            // A tap can lose its connection generation while queued behind another save.
+            guard summary.isCurrent else { return nil }
             let revision = self.revision
             let before = self.readable?.json
             let result = await self.applyInTurn(edit, as: self.screen)
-            if case .saved(let counts?) = result {
-                if self.revision == revision + 1 { summary?.savedRevision = self.revision }
-                summary?.include(counts, before: before, after: self.readable)
+            if summary.isCurrent, case .saved = result {
+                summary.saved(before: before, revision: revision)
             }
             return result
         }.value

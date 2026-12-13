@@ -84,6 +84,18 @@ final class HealthRecordsUITests: XCTestCase {
     }
 
     @MainActor
+    func testUnreadableResultsOfferDoneWithoutProviderSteps_US72_AC20() {
+        let app = launch("--demo-health-records-unreadable")
+        importFromUpload(app)
+        let outcome = app.staticTexts["healthRecords.outcome"]
+        XCTAssertTrue(outcome.waitForExistence(timeout: 15))
+        XCTAssertEqual(outcome.label, "No lab results could be added.")
+        XCTAssertTrue(app.staticTexts["Health Records has results, but none this app can read yet."].exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To add your provider")).firstMatch.exists)
+        XCTAssertEqual(app.buttons["healthRecords.button"].label, "Done")
+    }
+
+    @MainActor
     func testSettingsHealthRecordsRowOpensTheSamePage_US72_AC20() throws {
         let app = launch("--demo-health-records")
         app.buttons["Settings"].firstMatch.tap()

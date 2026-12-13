@@ -445,6 +445,12 @@ final class FakeHealthStore: HealthStoreClient {
     var recordsStayDue = false
     /// The lab results request fails before any sheet shows.
     var labRequestError: Error?
+    var authorizationHold: (@MainActor () async -> Void)?
+    var requestHold: (@MainActor () async -> Void)?
+    var labHold: (@MainActor () async -> Void)?
+    private(set) var requestCalls = 0
+    private var inFlight = 0
+    private(set) var peakLabReads = 0
     var onLabRead: (@MainActor () -> Void)?
     var pendingRecords: [HealthRecord] = []
     private(set) var recordReads = 0
@@ -458,6 +464,7 @@ final class FakeHealthStore: HealthStoreClient {
     var authorizationError: Error?
 
     func requestAuthorization() async throws -> Bool {
+        await authorizationHold?()
         if let authorizationError { throw authorizationError }
         authorized = true
         requests += 1
@@ -467,6 +474,8 @@ final class FakeHealthStore: HealthStoreClient {
     }
 
     func requestLabResults() async throws -> Bool {
+        requestCalls += 1
+        await requestHold?()
         if let labRequestError { throw labRequestError }
         guard recordsNotYetAsked else { return false }
         labRequests += 1
@@ -478,6 +487,10 @@ final class FakeHealthStore: HealthStoreClient {
 
     func labResults(after anchor: Data?) async throws -> HealthRecordBatch {
         if locked { throw HealthStoreError.locked }
+        inFlight += 1
+        peakLabReads = max(peakLabReads, inFlight)
+        defer { inFlight -= 1 }
+        await labHold?()
         await Task.yield()
         onLabRead?()
         recordReads += 1

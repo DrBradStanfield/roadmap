@@ -1156,24 +1156,25 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   The page reuses `LabUploadExplainer` with a heart card in place of the papers.
   `HealthRecordsImport.transition` starts work only on an accepted tap and accepts an end
   while asking or importing. `AppleHealthSync.importHealthRecords` claims one task on
-  the main actor before suspension. Both paths share that task and its observable summary
-  with overlapping callers. Back and dismissal leave it running without a prompt. A page
-  opened mid-run observes that same state through completion. A later visit starts idle.
-  A request error fails the tap. Foreground still ignores it and refreshes.
-  A connected tap refreshes from the start for labs so already saved results are visible
-  to the engine. Automatic refreshes use the saved anchor. Without a connection,
-  `importLabResultsAlone` reads labs once, keeps no anchor and starts no observer.
-  The record watcher skips the tap's own lab save only when it alone moved the revision.
-  Inside each ordered save, including a joined pass, compare active Health Records IDs
-  before and after. Keep new IDs and drop retired ones across batches. The engine counts
-  operations for AC13. The page counts surviving IDs, matching up to six to MyData labels
-  and draw days, followed by the remaining count. Saved rows take priority over a later
-  write failure on this page. Settings keeps the pass failure. With no rows, a failed
-  pass shows failure. For a successful read with no new active rows, a positive
-  `alreadyInRecord` means up to date. Zero means nothing found and only then do we
-  show the provider steps. VoiceOver announces the outcome, including a failure.
-  DEBUG demo:
-  `DemoHealthRecords` (`--demo-health-records`, `--demo-health-records-empty`).
+  the main actor before suspension, capturing the connection generation and record erase
+  count. Overlapping taps and pages opened mid-run share its observable summary.
+  Dismissal leaves it running. A later visit starts idle. An erase resets the page,
+  prevents a stale save or Connect and lets a new run take ownership immediately.
+  Foreground and a tap await one pending permission request. An error fails the tap
+  while foreground continues. Connected or disconnected, the tap requests lab reads
+  alone, queries from the start and saves through the engine. It never refreshes, reads
+  vitals, writes to Health, connects, observes or touches the sync anchor or notice.
+  Lab queries take turns. Automatic sync still reads incrementally. The record watcher
+  skips a revision caused solely by the tap's save.
+  Compare active Health Records IDs inside that ordered save and intersect new IDs
+  with the final active rows. Swift lacks a matching external lab identity, so a merge
+  in the same turn can contribute rows. New rows win even on error. List up to six
+  names and dates, omitting the list when a redraw failed and names are unavailable.
+  Otherwise report failure on error, then nothing found for an empty read (the only
+  provider steps). For a nonempty read with no additions, any active Health Records
+  row means up to date. With none, report that no results could be added. VoiceOver
+  announces the outcome. DEBUG demos use `--demo-health-records`,
+  `--demo-health-records-empty` and `--demo-health-records-unreadable`.
 - **Gotcha:** an onboarding UI test that waits for the vitals sheet
   (`UIA.Health.AuthSheet.AllCategoryButton`) meets the Health Records sheet first on a
   simulator where `supportsHealthRecords()` is true (a US region, or an account added).

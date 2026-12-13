@@ -87,9 +87,7 @@ enum DemoRecord {
     static let tokens = TokenStore(service: "com.drstanfield.healthroadmap.oauth.demo")
 }
 
-/// The demo's Apple Health (US-72 AC20): absent, unless a launch asks for Health Records. With
-/// `--demo-health-records` it offers them and holds three fictional lab results; with
-/// `--demo-health-records-empty` it offers them and holds none. Neither touches the phone's Health.
+/// The demo uses fictional records only when requested so it never touches the phone's Health.
 extension DemoRecord {
     static let healthRecordsArgument = "--demo-health-records"
     static let emptyHealthRecordsArgument = "--demo-health-records-empty"
@@ -97,6 +95,10 @@ extension DemoRecord {
     @MainActor static func health(arguments: [String] = ProcessInfo.processInfo.arguments) -> HealthStoreClient {
         if arguments.contains(healthRecordsArgument) { return DemoHealthRecords(records: DemoHealthRecords.labResults) }
         if arguments.contains(emptyHealthRecordsArgument) { return DemoHealthRecords(records: []) }
+        if arguments.contains("--demo-health-records-unreadable") {
+            return DemoHealthRecords(records: [HealthRecord(sourceId: "demo", resourceType: "Observation", fhirVersion: "4.0.1",
+                                                           json: #"{"resourceType":"Observation","id":"unknown","status":"final"}"#)])
+        }
         return NoHealth()
     }
 }

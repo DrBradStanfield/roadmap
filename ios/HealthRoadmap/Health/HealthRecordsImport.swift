@@ -4,13 +4,14 @@ import SwiftUI
 /// The Apple Health page's import (US-72 AC20) as one named state, changed only by `transition`:
 /// Health's lab results sheet asked when needed, then the import, then what it brought.
 /// Apple never tells an app that reading was refused, so none found covers that too.
-enum HealthRecordsImport: Equatable {
+enum HealthRecordsImport: Equatable, Sendable {
     case idle
     /// Health's own lab results sheet may be up.
     case asking
     case importing
     case imported(Int, names: [String])
     case upToDate
+    case noneAdded
     case nothingFound
     case failed(String)
 
@@ -20,32 +21,39 @@ enum HealthRecordsImport: Equatable {
         /// Health's sheet was answered, or none was needed: the import runs.
         case answered
         case ended(Ended)
+        case erased
     }
 
-    enum Ended: Equatable, Sendable {
-        case read(rows: Int, already: Int, names: [String])
-        case failed(String)
+    struct Ended: Equatable, Sendable {
+        var found = false
+        var active = false
+        var rows = 0
+        var names: [String] = []
+        var failure: String?
+
+        var outcome: HealthRecordsImport {
+            if rows > 0 { return .imported(rows, names: names) }
+            if let failure { return .failed(failure) }
+            if !found { return .nothingFound }
+            return active ? .upToDate : .noneAdded
+        }
     }
 
     static func transition(_ state: Self, _ event: Event) -> (state: Self, started: Bool) {
         switch (state, event) {
-        case (.idle, .tapped), (.nothingFound, .tapped), (.failed, .tapped), (.upToDate, .tapped):
+        case (_, .erased): return (.idle, false)
+        case (.idle, .tapped), (.nothingFound, .tapped), (.failed, .tapped):
             return (.asking, true)
         case (.asking, .answered): return (.importing, false)
         case (.asking, .ended(let end)), (.importing, .ended(let end)):
-            switch end {
-            case .failed(let words): return (.failed(words), false)
-            case .read(let rows, let already, let names):
-                if rows > 0 { return (.imported(rows, names: names), false) }
-                return (already > 0 ? .upToDate : .nothingFound, false)
-            }
+            return (end.outcome, false)
         default: return (state, false)
         }
     }
 
     var complete: Bool {
         switch self {
-        case .imported, .upToDate: true
+        case .imported, .upToDate, .noneAdded: true
         default: false
         }
     }
@@ -54,7 +62,7 @@ enum HealthRecordsImport: Equatable {
         switch self {
         case .idle, .nothingFound, .failed: (HealthRecordsText.importButton, true)
         case .asking, .importing: (HealthRecordsText.importButton, false)
-        case .imported, .upToDate: (HealthRecordsText.done, true)
+        case .imported, .upToDate, .noneAdded: (HealthRecordsText.done, true)
         }
     }
 
@@ -64,6 +72,7 @@ enum HealthRecordsImport: Equatable {
         case .idle, .asking, .importing: nil
         case .imported(let rows, _): (HealthRecordsText.imported(rows), nil)
         case .upToDate: (HealthRecordsText.upToDate, nil)
+        case .noneAdded: (HealthRecordsText.noneAdded, HealthRecordsText.unreadable)
         case .nothingFound: (HealthRecordsText.nothingFound, HealthRecordsText.howToAdd)
         case .failed(let words): (words, nil)
         }
@@ -79,13 +88,19 @@ enum HealthRecordsImport: Equatable {
 
     /// A page keeps the same observable summary through completion, even if it joined mid-read.
     @MainActor @Observable final class Summary {
-        private(set) var state = HealthRecordsImport.idle
-        var savedRevision: Int?
-        private var ids = Set<String>()
-        private var already = 0
-        private var names: [String] = []
-        var end: Ended { .read(rows: ids.count, already: already, names: names) }
-        var landed: Bool { !ids.isEmpty }
+        @ObservationIgnored private weak var health: AppleHealthSync?
+        private let identity: AppleHealthSync.LabIdentity
+        private var phase = HealthRecordsImport.idle
+        @ObservationIgnored private var ids = Set<String>()
+
+        init(_ health: AppleHealthSync) {
+            self.health = health
+            identity = health.labIdentity
+        }
+
+        var isCurrent: Bool { health?.labIdentity == identity }
+        // Hide the old result even during the frame before onChange delivers the erase.
+        var state: HealthRecordsImport { isCurrent ? phase : .idle }
 
         func tap(in health: AppleHealthSync) -> AppleHealthSync.LabImport? {
             guard HealthRecordsImport.transition(state, .tapped).started else { return nil }
@@ -93,7 +108,8 @@ enum HealthRecordsImport: Equatable {
         }
 
         fileprivate func send(_ event: Event) {
-            state = HealthRecordsImport.transition(state, event).state
+            phase = HealthRecordsImport.transition(phase, event).state
+            if event == .erased { ids.removeAll() }
         }
 
         /// MyData gives each test one label but only its latest date. The saved rows give every
@@ -112,25 +128,29 @@ enum HealthRecordsImport: Equatable {
             }
         }
 
-        func include(_ counts: HealthRecordCounts, before: String?, after: RecordStore.Readable?) {
-            already += counts.alreadyInRecord
-            guard counts.landed || counts.withdrawn > 0, let before, let after else { return }
-            // A correction retires its predecessor. Withdrawals and version markers are inactive.
-            let known = Set(Record.labs(before).map(\.id))
+        /// Both snapshots belong to the same ordered save. A later edit cannot add to this set.
+        func saved(before: String?, revision: Int) {
+            guard let health else { return }
+            let store = health.store
+            if store.revision == revision + 1 { health.manualLabRevision = store.revision }
+            guard let before, let after = store.readable, before != after.json else { return }
+            ids = Set(Record.labs(after.json).map(\.id)).subtracting(Record.labs(before).map(\.id))
+        }
+
+        func finish(failure: String? = nil) -> Ended {
+            guard let after = health?.store.readable else { return Ended(found: true, failure: failure) }
             let active = Record.labs(after.json)
-            let current = Set(active.map(\.id))
-            ids.formIntersection(current)
-            ids.formUnion(current.subtracting(known))
-            names = []
-            guard let data = after.drawn?.myData else { return }
+            var remaining = ids.intersection(active.map(\.id))
+            var end = Ended(found: true, active: !active.isEmpty, rows: remaining.count, failure: failure)
+            guard let data = after.drawn?.myData else { return end }
             let core = data.bloodTests + [data.psa]
-            var remaining = ids
             for lab in active where remaining.remove(lab.id) != nil {
                 let tests = lab.core == true ? core : (data.labTests ?? [])
                 guard let test = tests.first(where: { $0.metric == lab.metricName }) else { continue }
-                names.append("\(test.label) · \(DayText.short(String(lab.recordedAt.prefix(10))))")
-                if names.count == HealthRecordsImport.limit { break }
+                end.names.append("\(test.label) · \(DayText.short(String(lab.recordedAt.prefix(10))))")
+                if end.names.count == HealthRecordsImport.limit { break }
             }
+            return end
         }
     }
 }
@@ -147,6 +167,8 @@ enum HealthRecordsText {
     static let reading = "Reading Health Records…"
     static func imported(_ rows: Int) -> String { rows == 1 ? "Imported 1 lab result." : "Imported \(rows) lab results." }
     static let upToDate = "Your lab results from Health Records are already in your blood tests."
+    static let noneAdded = "No lab results could be added."
+    static let unreadable = "Health Records has results, but none this app can read yet."
     static let nothingFound = "No lab results found in Health Records."
     /// The app's name as the Health app lists it, the one the Settings path in LiveFooter names.
     static let appName = "Dr Brad"
@@ -163,50 +185,71 @@ enum HealthRecordsText {
 }
 
 extension AppleHealthSync {
-    typealias LabImport = (summary: HealthRecordsImport.Summary, task: Task<HealthRecordsImport.Ended, Never>)
-
-    var importPage: HealthRecordsImport.Summary { labImport?.summary ?? HealthRecordsImport.Summary() }
-
-    /// Claim the work synchronously. Back and sheet dismissal leave the sync's task running.
-    func importHealthRecords() -> LabImport {
-        if let labImport { return labImport }
-        let summary = HealthRecordsImport.Summary()
-        summary.send(.tapped)
-        let task = Task { [generation] in
-            let end = await self.readHealthRecords(summary, started: generation)
-            summary.send(.ended(end))
-            self.labImport = nil
-            return end
-        }
-        let work = (summary, task)
-        labImport = work
-        return work
+    struct LabIdentity: Equatable {
+        let generation, erasures: Int
     }
 
-    private func readHealthRecords(_ summary: HealthRecordsImport.Summary, started: Int) async -> HealthRecordsImport.Ended {
-        let failure = HealthRecordsImport.Ended.failed(HealthRecordsText.failed)
-        guard offersHealthRecords, generation == started else { return failure }
-        do { try await askForLabResults() } catch { return failure }
-        guard generation == started else { return failure }
-        summary.send(.answered)
-        if everConnected {
-            await refresh()
-            guard generation == started else { return failure }
-            // Settings still reports a later write failure. The saved labs are already visible.
-            if summary.landed { return summary.end }
-            switch status {
-            case .failed: return failure
-            case .waitingForUnlock: return .failed(HealthStoreError.locked.localizedDescription)
-            default: return summary.end
-            }
+    var labIdentity: LabIdentity { LabIdentity(generation: generation, erasures: store.erasures) }
+
+    /// Only the query is exclusive. Each caller checks its own erase guard after waiting.
+    func readLabs(after anchor: Data?, check: @escaping @MainActor () throws -> Void) async throws -> HealthRecordBatch {
+        let query = Task { @MainActor [labTurn] in
+            await labTurn?.value
+            try check()
+            return try await client.labResults(after: anchor)
         }
+        labTurn = Task { _ = await query.result }
+        return try await query.value
+    }
+
+    typealias LabImport = (summary: HealthRecordsImport.Summary, task: Task<HealthRecordsImport, Never>)
+
+    var importPage: HealthRecordsImport.Summary {
+        if let labImport, labImport.summary.isCurrent { return labImport.summary }
+        return HealthRecordsImport.Summary(self)
+    }
+
+    /// Claim before suspension so a second tap joins, even if the first page closed.
+    func importHealthRecords() -> LabImport {
+        if let labImport, labImport.summary.isCurrent { return labImport }
+        let summary = HealthRecordsImport.Summary(self)
+        let mark = store.mark
+        summary.send(.tapped)
+        let task = Task { @MainActor in
+            let end = await readHealthRecords(summary, on: mark)
+            if let end, summary.isCurrent { summary.send(.ended(end)) }
+            else { summary.send(.erased) }
+            if labImport?.summary === summary { labImport = nil }
+            return summary.state
+        }
+        labImport = (summary, task)
+        return (summary, task)
+    }
+
+    private func readHealthRecords(_ summary: HealthRecordsImport.Summary, on mark: RecordStore.Mark) async -> HealthRecordsImport.Ended? {
+        let failed = HealthRecordsImport.Ended(failure: HealthRecordsText.failed)
+        guard summary.isCurrent else { return nil }
+        guard offersHealthRecords else { return failed }
+        do { try await askForLabResults() } catch { return failed }
+        guard summary.isCurrent else { return nil }
+        summary.send(.answered)
         do {
-            try await importLabResultsAlone()
-            return generation == started ? summary.end : failure
+            let batch = try await readLabs(after: nil) {
+                guard summary.isCurrent else { throw CancellationError() }
+            }
+            guard summary.isCurrent else { return nil }
+            guard !batch.records.isEmpty else { return HealthRecordsImport.Ended() }
+            let result = await store.applyNow(.healthRecords(batch.records), on: mark, summary: summary)
+            guard summary.isCurrent else { return nil }
+            guard case .saved(let counts)? = result else {
+                return summary.finish(failure: HealthRecordsText.failed)
+            }
+            if counts?.landed == true { analytics?.event(.healthRecordsImported) }
+            return summary.finish()
         } catch HealthStoreError.locked {
-            return .failed(HealthStoreError.locked.localizedDescription)
+            return HealthRecordsImport.Ended(failure: HealthStoreError.locked.localizedDescription)
         } catch {
-            return failure
+            return failed
         }
     }
 }
@@ -232,6 +275,9 @@ struct HealthRecordsPage: View {
                 summary = run.summary
             }
         }
+        .onChange(of: health.labIdentity) {
+            if !summary.isCurrent { summary.send(.erased) }
+        }
         .onChange(of: summary.state) {
             if let outcome = summary.state.outcome { AccessibilityNotification.Announcement(outcome.headline).post() }
         }
@@ -256,7 +302,7 @@ struct HealthRecordsList: View {
                             if state.complete {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).accessibilityHidden(true)
                             }
-                            Text(outcome.headline).font(.headline)
+                            Text(outcome.headline).font(.headline).accessibilityIdentifier("healthRecords.outcome")
                         }
                         if let detail = outcome.detail { Text(detail).foregroundStyle(.secondary) }
                         let lines = state.lines
