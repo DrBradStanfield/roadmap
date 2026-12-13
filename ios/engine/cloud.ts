@@ -271,11 +271,13 @@ function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
 export async function cloudErase(historyText: string | null, nowIso: string, keepChat?: (text: string) => string): Promise<string> {
   checkArgs('cloudErase', arguments);
   const at = open;
-  if (!at) return eraseResult({ success: false, reason: 'unreachable', error: ERASE_UNREACHABLE, chatErased: false }, null, null, null);
+  if (!at) return eraseResult({ success: false, reason: 'unreachable', error: ERASE_UNREACHABLE, chatErased: false }, null, null, null, false);
   const before = at.session.eraseIdentity;
   if (at.host.erase().kind === 'none') at.host.store.writesOut = 0;
   let chatHistory: string | null = null;
   let cloudChat: CloudChatStep = null;
+  // Only the phone's own write of its erased chat file (keepChat asked, and true) names its chat in the words.
+  let phoneChatWritten = false;
   const result = await at.session.deleteAllData({
     chat: async () => ({
       eraseAll: async () => {
@@ -294,6 +296,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
         chatHistory = await eraseChatText(historyText, nowIso, at.host.deviceId());
         const refused = chatHistory === null ? '' : keepChat?.(chatHistory);
         if (refused) throw new Error(refused);
+        phoneChatWritten = chatHistory !== null && keepChat !== undefined;
       },
     }),
   });
@@ -306,7 +309,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
     at.host.erase({ type: 'unsent', provider: at.provider, epoch: at.session.file.meta.eraseEpoch ?? 0,
       since: at.host.clock.now(), writes: at.host.store.writesOut });
   }
-  return eraseResult(result, cloudChat, chatHistory, erased ? view(at) : null);
+  return eraseResult(result, cloudChat, chatHistory, erased ? view(at) : null, phoneChatWritten);
 }
 
 /** The erased record onto the phone, in place of the mirror the session removed

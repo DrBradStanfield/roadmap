@@ -87,16 +87,18 @@ enum EraseText {
         return text
     }
 
-    /// The cloud erase did not land (US-11 AC13; leads M6, S58a). The engine's typed reason picks the
+    /// The cloud erase did not land (US-11 AC19; leads M6, S58a). The engine's typed reason picks the
     /// words: an unreachable record keeps the app's own, which name the provider; any other says the
     /// engine's sentence from the shared table, then the website's chat when that step deleted it.
+    /// The engine names the phone's chat as deleted only when the phone's own write said so
+    /// (`keepChat` true, the same answer `chatErased` holds here), so the two never disagree.
     static func refused(_ answer: CloudEraseAnswer, chatErased: Bool, provider: CloudProvider) -> String {
         if answer.reason == .unreachable { return unreachable(provider) }
         // The engine this build bundles sends both, and an over-the-air one is never older; this is only a floor.
         guard let words = answer.words else {
             return failed(answer.error ?? "", chatErased: chatErased, cloudChatErased: answer.cloudChatErased, provider: provider)
         }
-        return answer.outcome?.cloudChat == "erased" ? words + websiteChatDeleted(provider) : words
+        return answer.cloudChat == .erased ? words + websiteChatDeleted(provider) : words
     }
 
     /// The erase failed after its chat step: a chat file may already be gone (re-check N2, L1).

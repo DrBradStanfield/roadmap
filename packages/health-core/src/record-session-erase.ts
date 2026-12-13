@@ -37,7 +37,8 @@ function newerSchema(store: SyncStorage): SchemaTooNewError | null {
   return typeof version === 'number' && version > CURRENT_SCHEMA_VERSION ? new SchemaTooNewError(version, CURRENT_SCHEMA_VERSION) : null;
 }
 
-type EraseReason = 'unreachable' | 'not-saved' | 'failed';
+/** Why an erase stopped, typed where it is decided; the iPhone's contract pins its enum to it. */
+export type EraseReason = 'unreachable' | 'not-saved' | 'failed';
 export interface EraseResult { success: boolean; error?: string; warning?: string; reason?: EraseReason }
 
 /** The steps "delete all my data" runs before the record's own erase. */

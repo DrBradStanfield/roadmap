@@ -413,29 +413,68 @@ final class DataEraserTests: XCTestCase {
         XCTAssertEqual(app.store.erasures, 0)
     }
 
-    /// US-11 AC13, US-25 AC16 (leads M6, S58a): an erase that did not land says what the engine's typed
+    /// US-11 AC19, US-25 AC16 (leads M6, S58a): an erase that did not land says what the engine's typed
     /// answer names. The reason, not the engine's sentence, picks the unreachable words; any other
     /// says the shared sentence the engine sends, then the website's chat when that step deleted it.
-    func testARefusedCloudEraseSaysTheEnginesTypedOutcome_US11_AC13() throws {
+    func testARefusedCloudEraseSaysTheEnginesTypedOutcome_US11_AC19() throws {
         let notSaved = "Your health record was not deleted: the erase could not be saved. Your chat history was deleted. Try again."
         let unreachable = "Your cloud storage could not be reached, so nothing was deleted. Try again once it answers."
         func words(_ json: String, chatErased: Bool = false) throws -> String {
             EraseText.refused(try HealthEngine.readCloudErase(json), chatErased: chatErased, provider: .dropbox)
         }
         // Unreachable: the app's own words, whatever the engine's sentence says.
-        XCTAssertEqual(try words(#"{"success":false,"erased":false,"error":"Reworded.","reason":"unreachable","words":"Reworded.","outcome":{"record":"failed","chat":null,"cloudChat":null}}"#),
+        XCTAssertEqual(try words(#"{"success":false,"erased":false,"error":"Reworded.","reason":"unreachable","words":"Reworded."}"#),
                        EraseText.unreachable(.dropbox))
         // Put back after the chat step: the shared sentence, then the website's chat.
-        XCTAssertEqual(try words(#"{"success":false,"erased":false,"chatErased":true,"cloudChatErased":true,"reason":"not-saved","words":"\#(notSaved)","outcome":{"record":"not-saved","chat":"erased","cloudChat":"erased"}}"#, chatErased: true),
+        XCTAssertEqual(try words(#"{"success":false,"erased":false,"chatErased":true,"cloudChatErased":true,"reason":"not-saved","words":"\#(notSaved)"}"#, chatErased: true),
                        notSaved + " Any website chat history in Dropbox was deleted.")
-        XCTAssertEqual(try words(#"{"success":false,"erased":false,"chatErased":true,"reason":"not-saved","words":"\#(notSaved)","outcome":{"record":"not-saved","chat":"erased","cloudChat":"unreached"}}"#, chatErased: true),
+        XCTAssertEqual(try words(#"{"success":false,"erased":false,"chatErased":true,"reason":"not-saved","words":"\#(notSaved)"}"#, chatErased: true),
                        notSaved)
         // Words that merely contain "could not be reached" under another reason are said as sent.
-        XCTAssertEqual(try words(#"{"success":false,"erased":false,"error":"\#(unreachable)","reason":"failed","words":"\#(unreachable)","outcome":{"record":"failed","chat":null,"cloudChat":null}}"#),
+        XCTAssertEqual(try words(#"{"success":false,"erased":false,"error":"\#(unreachable)","reason":"failed","words":"\#(unreachable)"}"#),
                        unreachable)
         // An answer with none of the typed fields: the words before them.
         XCTAssertEqual(try words(#"{"success":false,"erased":false,"error":"Saving failed.","chatErased":true}"#, chatErased: true),
                        "Your record was not erased. Saving failed. Your chat history was deleted.")
+    }
+
+    /// US-11 AC19 (lead S58a), end to end through the eraser: Dropbox refuses the record as full and the
+    /// phone's folder is read-only, so the erase lands nowhere after its chat step and is put back. The
+    /// phone never wrote its erased chat file, so the words never say its chat history was deleted, and
+    /// the file keeps its bytes. Here the chat file is not UTF-8, so the engine is never asked to write it.
+    func testAPutBackEraseWithAChatFileThatIsNotTextNeverSaysTheChatWasDeleted_US11_AC19() async throws {
+        try await putBackLeavesTheChat { _ in try Data([0xFF, 0xFE, 0x00, 0x81]).write(to: self.chatFile) }
+    }
+
+    /// The same, with a chat the phone can read: its write of the erased file is refused (keepChat false).
+    func testAPutBackEraseWhosePhoneChatWriteFailedNeverSaysTheChatWasDeleted_US11_AC19() async throws {
+        try await putBackLeavesTheChat { app in await self.seedChat(app.chat) }
+    }
+
+    private func putBackLeavesTheChat(_ seed: (App) async throws -> Void) async throws {
+        dropbox.put(try record(days: ["2026-10-01"]))
+        let app = try app(connected: true)
+        await app.sync.start()
+        try await seed(app)
+        let chatBefore = try Data(contentsOf: chatFile)
+        let cloudBefore = dropbox.file!.text
+        // Dropbox refuses the record outright (AC35's full store: nothing was written).
+        let fake = dropbox!
+        StubHTTP.handler = { request in
+            let arg = (try? JSONSerialization.jsonObject(with: Data((request.headers["dropbox-api-arg"] ?? "{}").utf8))) as? [String: Any]
+            guard request.url.path.hasSuffix("/files/upload"), arg?["path"] as? String == "/health-roadmap.json" else { return fake.answer(request) }
+            return .init(status: 409, body: Data(#"{"error_summary":"path/insufficient_space/.."}"#.utf8))
+        }
+        let path = folder.path(percentEncoded: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path) }
+
+        guard case .refused(let words) = await app.eraser.eraseAll() else { return XCTFail("an erase that landed nowhere is refused") }
+
+        XCTAssertEqual(words, "Your health record was not deleted: the erase could not be saved. Try again. Any website chat history in Dropbox was deleted.")
+        XCTAssertEqual(try Data(contentsOf: chatFile), chatBefore, "the phone's chat file keeps its bytes")
+        XCTAssertEqual(dropbox.file!.text, cloudBefore, "the cloud record is as it was")
+        XCTAssertEqual(app.store.erasures, 0)
     }
 
     func testConnectedWithNoOpenSessionRefusesAsTheWebDoes() async throws {

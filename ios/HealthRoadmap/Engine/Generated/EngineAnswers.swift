@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 55a66ed6e5ff3606
+// contractHash: 4644c4fa4acc2b76
 
 import Foundation
 
@@ -36,10 +36,9 @@ struct CloudEraseAnswer: Decodable, Equatable, Sendable {
     var warning: String?
     var view: CloudRecordView?
     var reason: EraseReason?
-    var outcome: CloudEraseOutcome?
     var words: String?
 
-    private enum Key: String, CodingKey { case success, error, erased, chatErased, cloudChatErased, cloudChatProblem, warning, view, reason, outcome, words }
+    private enum Key: String, CodingKey { case success, error, erased, chatErased, cloudChatErased, cloudChatProblem, warning, view, reason, words }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         success = try c.decode(Bool.self, forKey: .success)
@@ -51,15 +50,8 @@ struct CloudEraseAnswer: Decodable, Equatable, Sendable {
         warning = try? c.decode(String.self, forKey: .warning)
         view = try? c.decode(CloudRecordView.self, forKey: .view)
         reason = try? c.decode(EraseReason.self, forKey: .reason)
-        outcome = try? c.decode(CloudEraseOutcome.self, forKey: .outcome)
         words = try? c.decode(String.self, forKey: .words)
     }
-}
-
-struct CloudEraseOutcome: Decodable, Equatable, Sendable {
-    let record: String
-    var chat: String?
-    var cloudChat: String?
 }
 
 struct CloudRecordView: Decodable, Equatable, Sendable {
