@@ -1,2 +1,2 @@
 id,section,title,status,evidence,pr,durability_check,needs_brad
-T-9,"S1 tools, scripts, CI",Drop the health-core source aliases,done,"US-64 AC24. The widget Vite configs, Vitest and both package tsconfigs use the workspace exports in packages/health-core/package.json. Each resolves units to src/units.ts and rejects units.ts.",,tests/health-core-manifest.test.ts and widget-src/vite-configs.test.ts,no
+T-9,"S1 tools, scripts, CI",Drop the health-core source aliases,done,"US-64 AC24. The widget Vite configs, Vitest and both package tsconfigs use the workspace exports in packages/health-core/package.json. Each resolves units to src/units.ts and rejects units.ts.",2844,tests/health-core-manifest.test.ts and widget-src/vite-configs.test.ts,no

@@ -1,2 +1,2 @@
 id,area,title,kind,status,evidence,pr,needs_brad
-A37,web chat,FeedbackForm ships in the storefront chat chunk but never shows there,surplus code,done,US-15 AC99. site-chat.tsx mounts ChatWindow. Only ChatSection supplies CollapsedChat with FeedbackForm. widget-src/chat-bundle-chunks.test.ts checks the built modules and request path. chat-panel-pins.test.tsx covers the tool form.,2557,no
+A37,web chat,FeedbackForm ships in the storefront chat chunk but never shows there,surplus code,done,US-15 AC99. site-chat.tsx mounts ChatWindow. Only ChatSection supplies CollapsedChat with FeedbackForm. widget-src/chat-bundle-chunks.test.ts checks the built modules and request path. chat-panel-pins.test.tsx covers the tool form.,2557;2844,no
