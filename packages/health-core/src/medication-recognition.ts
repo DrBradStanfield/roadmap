@@ -65,7 +65,7 @@ export function targets(r: Row): Target[] {
   const pair = pairs.find((t) => t.ingredients.every((s) => ingredients.has(s)));
   // An unapproved second ingredient cannot inherit an approved one's plan choice.
   const ingredientsOnly = name.replace(/\b(?:extended-release|delayed-release|film-coated)\b/gi, ' ');
-  const parts = ingredientsOnly.split(/[+,]|(?<=[\p{L}\p{M}])-(?=\p{L})|\b(?:and|with)\b|\/(?!\s*(?:\d*\.?\d*\s*)?(?:ml|dose|l|tablet|unit)\b)/iu);
+  const parts = ingredientsOnly.split(/[+,]|(?<=[\p{L}\p{M}])\s*[-–—]\s*(?=\p{L})|\b(?:and|with)\b|\/(?!\s*(?:\d*\.?\d*\s*)?(?:ml|dose|l|tablet|unit)\b)/iu);
   if (parts.length > 1 && parts.some((part) => !word('metformin').test(part)
     && !table.some((t) => t.brand.test(part)) && !singles.some((t) => t.match.test(part)))) return [];
   const target = (key: RecordDrugKey, drugs: string[], combination: boolean) => strength(r, name, key, drugs, combination);

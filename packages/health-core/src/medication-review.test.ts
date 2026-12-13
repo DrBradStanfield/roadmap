@@ -244,3 +244,15 @@ it('reports invalid Save and retains the draft for correction', () => {
   expect(refused).toEqual({ kind: 'reviewing', draft: invalid, problem: 'invalid' });
   expect(transition(refused, { kind: 'edit', index: 0, choice: dismiss })).toEqual({ kind: 'reviewing', draft });
 });
+it('reopens a dismissed medicine that was stopped on a date and later started again under a new order', () => {
+  const order = (patch: Record<string, unknown>) => sample(renewedDrug, { meta: { versionId: String(patch.v) }, ...patch }, 'MedicationOrder', '1.0.2');
+  const first = save(read(order({ v: 1, dateWritten: earlier })), dismiss).file;
+  const stopped = order({ v: 2, status: 'stopped', dateWritten: earlier, dateEnded: later });
+  const restart = sample(renewedDrug, { id: 'rx2', dateWritten: '2026-12-05T00:00:00Z' }, 'MedicationOrder', '1.0.2');
+  expect(offers(update(first, stopped, restart))).toHaveLength(1);
+});
+it('reopens when a version with another dose expired between the decision and a return to the first dose', () => {
+  const other = version('2', { authoredOn: later, dispenseRequest: { validityPeriod: { end: later } } }, 'Lipitor 40 mg');
+  const back = version('3', { authoredOn: '2026-12-04T00:00:00Z' }, renewedDrug);
+  expect(offers(update(decidedOrder(dismiss), other, back))).toHaveLength(1);
+});

@@ -69,13 +69,15 @@ function memory(file: RoadmapFile, now: string) {
       const equivalent = (v: Row) => matches(v).some((t) => material(t) === signature);
       // A sibling order can carry the same treatment through retirement of this order.
       // A reinstatement on this identity cannot itself bridge its own earlier stop.
-      const covered = currentOrders.some((v) => !group.includes(v) && equivalent(v));
+      // It must already have been in place when this order stopped: a later restart is a return, not a bridge.
+      const covered = (at: number) => currentOrders.some((s) => !group.includes(s) && equivalent(s)
+        && (!Number.isFinite(at) || evidenceTime(s) <= at));
       const changed = (v: Row) => {
         if (v.resourceType === 'MedicationDispense') return false;
         if (current({ ...v, status: 'active' }, now)) return !taking || !equivalent(v);
         // Expiry limits the order's validity without establishing a break in treatment.
-        if (v.providerStatus === 'active' && v.dates.some((d) => d.path === 'dispenseRequest.validityPeriod.end')) return false;
-        return taking && !covered;
+        if (v.providerStatus === 'active' && v.dates.some((d) => d.path === 'dispenseRequest.validityPeriod.end')) return !equivalent(v);
+        return taking && !covered(stopTime(v));
       };
       if (group.some((v) => succeeds(v, anchor) && changed(v))) return false;
       const start = evidenceTime(anchor), end = evidenceTime(row);

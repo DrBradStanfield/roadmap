@@ -99,7 +99,7 @@ it('withholds conflicting display names and unknown additional components', () =
 });
 
 it.each(['amlodipine-atorvastatin 5-20 mg oral tablet', 'empagliflozin-linagliptin-metformin 10-5-1000 mg tablet',
-  'simvastatin-niacin', 'niacin, simvastatin', 'e\u0301atorvastatin', 'Lipitor\u0301'])('rejects partial match %s', (name) => {
+  'simvastatin-niacin', 'niacin, simvastatin', 'amlodipine - atorvastatin 5-20 mg oral tablet', 'simvastatin \u2013 niacin', 'amlodipine\u2014atorvastatin', 'e\u0301atorvastatin', 'Lipitor\u0301'])('rejects partial match %s', (name) => {
   expect(drugs(name)).toEqual([]);
 });
 it('preserves approved hyphen pairs and form modifiers', () => {
