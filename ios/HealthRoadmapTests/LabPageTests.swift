@@ -35,7 +35,9 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(ChartPoint.points(history).map(\.limit), [true, false])
     }
 
-    func testChartNumbersAndOlderEngineFallback_US25_AC62() throws {
+    /// US-25 AC62; US-25 AC74: only the engine's numbers are plotted. A row without them (an engine older
+    /// than the app's own) plots nothing, never its printed text read as a number.
+    func testChartNumbersAreTheEnginesOnly_US25_AC62_AC74() throws {
         func points(_ metric: String, _ fields: String) throws -> [ChartPoint] {
             let json = """
             {"metric":"\(metric)","label":"","unit":"","excluded":false,"rows":[
@@ -45,14 +47,16 @@ final class LabPageTests: XCTestCase {
         }
         XCTAssertEqual(try points("weight", #""value":"72.6","number":72.57"#).map(\.value), [72.57])
         XCTAssertEqual(try points("weight", #""value":"160","number":159.98927339999997"#).map(\.value), [72.57 * 2.20462])
-        XCTAssertEqual(try points("weight", #""value":"72.6""#).map(\.value), [72.6])
+        XCTAssertEqual(try points("weight", #""value":"72.6""#).map(\.value), [], "no number: no point")
         let limit = try points("ldl", #""value":"< 0.5","bound":0.5"#)
         XCTAssertEqual(limit.map(\.value), [0.5])
         XCTAssertEqual(limit.map(\.limit), [true])
-        let pair = try points("blood_pressure", #""value":"128/82","systolic":"128","diastolic":"82","systolicValue":128.4"#)
+        let pair = try points("blood_pressure", #""value":"128/82","systolic":"128","diastolic":"82","systolicValue":128.4,"diastolicValue":82"#)
         XCTAssertEqual(pair.map(\.value), [128.4, 82])
         let single = try points("blood_pressure", #""value":"128/–","systolic":"128","systolicValue":128.4"#)
         XCTAssertEqual(single.map(\.value), [128.4])
+        let unstored = try points("blood_pressure", #""value":"128/82","systolic":"128","diastolic":"82","systolicValue":128.4"#)
+        XCTAssertEqual(unstored.map(\.value), [128.4], "a half without its stored value plots nothing")
     }
 
     /// VoiceOver's audio graph speaks each point as its row prints it, with the unit, while the point sits at the
