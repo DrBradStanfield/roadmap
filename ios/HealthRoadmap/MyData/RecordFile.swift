@@ -201,38 +201,16 @@ extension HealthEngine {
     /// One edit to the phone's file: the engine's write rules, checked against the units and Lp(a) unit
     /// `seen` showed (US-25 AC17e, US-05 AC2), My health's rows and the plan in `shownIn` (the per-test
     /// units in force after it), then the atomic write. The store has already checked the pin and the hold.
-    func applyOnPhone(_ edit: RecordEdit, to record: String, seen: RecordStore.Screen, current: RecordStore.Screen, shownIn: String, file: URL, marking: PhoneFiles?, deviceId: String) throws -> PhoneApply {
-        let outcome: EditOutcome
-        if let text = try doorPhoneEdit(recordJson: record, editJson: String(decoding: try JSONEncoder().encode(edit), as: UTF8.self),
-                                        shownEpoch: seen.epoch ?? 0, shownUnits: seen.units, shownLpaUnit: seen.lpaUnit,
-                                        nowIso: Date.now.formatted(Self.iso), deviceId: deviceId, unitsJson: seen.choices) {
-            outcome = try Self.readPhoneEdit(text)
-        } else {
-            try checkUnits(edit, record: record, seen: seen, current: current, deviceId: deviceId)
-            outcome = try apply(edit, to: record, now: .now, deviceId: deviceId, units: seen.choices)
-        }
+    /// An engine without the `phoneEdit` door saves nothing: the app never runs one older than its own.
+    func applyOnPhone(_ edit: RecordEdit, to record: String, seen: RecordStore.Screen, shownIn: String, file: URL, marking: PhoneFiles?, deviceId: String) throws -> PhoneApply {
+        guard let text = try doorPhoneEdit(recordJson: record, editJson: String(decoding: try JSONEncoder().encode(edit), as: UTF8.self),
+                                           shownEpoch: seen.epoch ?? 0, shownUnits: seen.units, shownLpaUnit: seen.lpaUnit,
+                                           nowIso: Date.now.formatted(Self.iso), deviceId: deviceId, unitsJson: seen.choices)
+        else { throw EngineError.callFailed("HealthEngine.phoneEdit is not defined") }
+        let outcome = try Self.readPhoneEdit(text)
         guard let next = outcome.record else { throw EngineError.callFailed("the edit answered no record") }
         if next == record { return .unchanged(healthRecords: outcome.healthRecords) }
         return .saved(record: next, drawn: try drawAndWrite(next, units: shownIn, to: file, marking: marking, deviceId: deviceId), healthRecords: outcome.healthRecords)
-    }
-
-    /// An engine without `phoneEdit` (an over-the-air engine older than the app): the app makes the
-    /// door's units and Lp(a) unit checks itself, in the same words. Goes when every engine has the door.
-    private func checkUnits(_ edit: RecordEdit, record: String, seen: RecordStore.Screen, current: RecordStore.Screen, deviceId: String) throws {
-        // A number read in units the record no longer has: the master switch landed while the sheet was open.
-        if RecordStore.dependsOnUnits(edit), seen.units != current.units {
-            throw EngineError.refused("Your units changed while this was open, so this was not saved. Close this and enter the value again.")
-        }
-        // Lp(a)'s unit is the record's: a number typed in another is never saved in this one.
-        guard seen.lpaUnit != current.lpaUnit else { return }
-        switch edit {
-        case .add(let metric, _, _) where metric == "lpa": break
-        case .correct(let id, _):
-            let lpa = try? history(recordJSON: record, metric: "lpa", now: .now, deviceId: deviceId, units: current.choices)
-            guard lpa?.rows.contains(where: { $0.id == id }) == true else { return }
-        default: return
-        }
-        throw EngineError.refused("Your Lp(a) unit changed while this was open, so this was not saved. Close this and enter the value again.")
     }
 }
 

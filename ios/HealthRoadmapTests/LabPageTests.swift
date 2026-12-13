@@ -197,13 +197,6 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(ChartPoint.points(history).map(\.value).sorted(), [0.001, 0.004])
     }
 
-    /// Review R7: a lab correction does not hang on the record's units.
-    func testALabCorrectionDoesNotDependOnTheRecordsUnits_US25_AC25() {
-        XCTAssertFalse(RecordStore.dependsOnUnits(.labCorrect(id: "f1", value: 1)))
-        XCTAssertFalse(RecordStore.dependsOnUnits(.labAdd(series: "ferritin", value: 1, day: "2026-10-01", unit: "µg/L")))
-        XCTAssertTrue(RecordStore.dependsOnUnits(.correct(id: "w1", value: 1)))
-    }
-
     /// Review N1: a lab test filed as "lpa" is read in its own unit, never the record's Lp(a)
     /// unit (nmol/L): its correction shows and saves its unit, its add is refused, and its page
     /// has no Lp(a) picker. A lab test filed as "HDL" shows no core HDL guide. Each is printed in a unit

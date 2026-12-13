@@ -1,9 +1,9 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC11g, AC16f, AC17e, AC49 and US-05 AC2: every outcome of an edit to the phone's file, the
-/// same result and the same words through the engine's phoneEdit door and through an engine without
-/// it (an over-the-air engine can be older than the app), where the app makes the units checks itself.
+/// US-25 AC11g, AC16f, AC17e, AC49 and US-05 AC2: every outcome of an edit to the phone's file through
+/// the engine's phoneEdit door. An engine without the door saves nothing (the app never runs one older
+/// than its own, so the app keeps no units checks of its own).
 @MainActor
 final class PhoneEditTests: XCTestCase {
     private let changed = "Your record changed while this was open, so this was not saved. Close this and enter the value again."
@@ -40,11 +40,10 @@ final class PhoneEditTests: XCTestCase {
 
     private func bytes(_ store: RecordStore) throws -> Data { try Data(contentsOf: RecordStore.file(in: folders.last!)) }
 
-    func testEachEditOutcomeIsTheSameWithAndWithoutThePhoneEditDoor() async throws {
-        var seenWords: [String] = []
-        for absent in [nil, "phoneEdit"] {
-            let name = absent.map { "without \($0)" } ?? "with phoneEdit"
-            let engine = try engine(without: absent)
+    func testEachEditOutcomeThroughThePhoneEditDoor() async throws {
+        do {
+            let name = "with phoneEdit"
+            let engine = try engine(without: nil)
             let store = try makeStore(engine)
             let weight = RecordEdit.add(metric: "weight", value: 80, day: "2026-10-01")
 
@@ -64,7 +63,7 @@ final class PhoneEditTests: XCTestCase {
             let occupied = await store.apply(.add(metric: "weight", value: 82, day: "2026-10-01"))
             guard case .refused(let words, let id?) = occupied else { return XCTFail("\(name): \(occupied)") }
             XCTAssertEqual(id, row.id, name)
-            seenWords.append(words)
+            XCTAssertFalse(words.isEmpty, name)
 
             // Stale record: a sheet opened on another erase epoch.
             let stale = RecordStore.Screen(erase: nil, epoch: (seen.epoch ?? 0) + 1, erasures: seen.erasures, units: seen.units, choices: seen.choices, lpaUnit: seen.lpaUnit)
@@ -108,8 +107,16 @@ final class PhoneEditTests: XCTestCase {
             let heldResult = await held.apply(.add(metric: "weight", value: 81, day: "2026-10-02"))
             XCTAssertEqual(heldResult, .refused(message: changed, existingId: nil), name)
         }
-        XCTAssertEqual(seenWords.count, 2)
-        XCTAssertEqual(Set(seenWords).count, 1, "the occupied day's words: \(seenWords)")
-        XCTAssertFalse(seenWords[0].isEmpty)
+    }
+
+    /// An engine with the phoneEdit door deleted: the edit fails in the app's generic words and
+    /// nothing is saved, neither the file nor My health (US-25 AC17e, the app's own units checks gone).
+    func testAnEngineWithoutThePhoneEditDoorSavesNothing() async throws {
+        let store = try makeStore(try engine(without: "phoneEdit"))
+        let before = try? bytes(store)
+        let result = await store.apply(.add(metric: "weight", value: 80, day: "2026-10-01"))
+        XCTAssertEqual(result, .refused(message: "Something went wrong inside the app.", existingId: nil))
+        XCTAssertEqual(try? bytes(store), before)
+        XCTAssertNil(store.myData?.vitals.first { $0.metric == "weight" }?.latest)
     }
 }
