@@ -22,21 +22,19 @@ final class EraseUninterpretableUITests: XCTestCase {
         XCTAssertNil(try? JSONSerialization.jsonObject(with: before), "the seeded file is not JSON")
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "the settings sheet")
+        openErasePage(app)
 
-        // (1) The second question, with its words and its two buttons.
-        let alert = askToDelete(app)
-        XCTAssertTrue(alert.buttons["Delete everything"].exists, "its Delete everything button")
-        XCTAssertTrue(alert.buttons["Cancel"].exists, "its Cancel button")
-
-        // (2) Cancel: the question goes and the file holds the same bytes.
+        // (1) The second question, with its words; (2) Cancel closes it and the file holds the same bytes.
+        let alert = ask(app)
         alert.buttons["Cancel"].tap()
-        XCTAssertTrue(waitForGone(alert), "the question is gone")
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the question is gone")
+        XCTAssertEqual(app.alerts.count, 0, "no alert is showing")
         XCTAssertTrue(app.navigationBars["Delete all my data"].exists, "still on the erase page")
         XCTAssertEqual(try Data(contentsOf: file), before, "Cancel leaves the file's bytes as they were")
 
-        // (3) Asked again, Delete everything replaces the file and the new-user questions start again.
-        app.navigationBars["Delete all my data"].buttons.element(boundBy: 0).tap()
-        let again = askToDelete(app)
+        // (3) Asked again from the same page, Delete everything replaces the file and the new-user questions start again.
+        let again = ask(app)
+        XCTAssertEqual(try Data(contentsOf: file), before, "nothing wrote the file after Cancel")
         again.buttons["Delete everything"].tap()
         let words = app.alerts["Delete all my data"]
         XCTAssertTrue(words.waitForExistence(timeout: 15), "the erase's words")
@@ -47,33 +45,33 @@ final class EraseUninterpretableUITests: XCTestCase {
         let after = try Data(contentsOf: file)
         XCTAssertNotEqual(after, before, "the file is replaced")
         let record = try XCTUnwrap(try JSONSerialization.jsonObject(with: after) as? [String: Any], "a record")
-        XCTAssertNotNil(record["schemaVersion"], "a fresh record")
+        XCTAssertNotNil(record["schemaVersion"], "a record the app writes")
+        XCTAssertEqual((record["measurements"] as? [Any])?.count, 0, "a fresh record: no measurements")
+        XCTAssertEqual((record["labValues"] as? [Any])?.count, 0, "a fresh record: no lab values")
     }
 
-    /// From Settings: Delete all my data, its Delete everything, the first alert's Delete everything;
-    /// returns the second question once its words show.
+    /// From Settings: Delete all my data, to the erase page.
     @MainActor
-    private func askToDelete(_ app: XCUIApplication) -> XCUIElement {
+    private func openErasePage(_ app: XCUIApplication) {
         let delete = app.buttons["Delete all my data"].firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 5), "Delete all my data in Settings")
         for _ in 0..<12 where !(delete.exists && delete.isHittable) { app.swipeUp() }
         delete.tap()
         XCTAssertTrue(app.navigationBars["Delete all my data"].waitForExistence(timeout: 5), "the erase page")
+    }
+
+    /// From the erase page: its Delete everything, then the first alert's Delete everything; returns the
+    /// alert once the second question's words show. Both questions share the title.
+    @MainActor
+    private func ask(_ app: XCUIApplication) -> XCUIElement {
         app.buttons["Delete everything"].firstMatch.tap()
         let first = app.alerts["Delete everything?"]
         XCTAssertTrue(first.waitForExistence(timeout: 5), "the first question")
         first.buttons["Delete everything"].tap()
-        // Both questions share the title; the second is the one with the owner's words.
-        let second = app.alerts["Delete everything?"]
         // A subscript caps a query at 128 characters; the words are longer, so match the label.
-        let words = second.staticTexts.matching(NSPredicate(format: "label == %@", Self.question)).firstMatch
+        let words = first.staticTexts.matching(NSPredicate(format: "label == %@", Self.question)).firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 10), "the second question, in the owner's words")
-        return second
-    }
-
-    private func waitForGone(_ element: XCUIElement) -> Bool {
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        return XCTWaiter.wait(for: [gone], timeout: 5) == .completed
+        return first
     }
 
     /// The simulator keeps every app's container beside this runner's: find the one holding the demo file.
