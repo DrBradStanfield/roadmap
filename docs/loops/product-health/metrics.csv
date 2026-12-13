@@ -902,3 +902,7 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W50,prs_merged,208,215,-3,github,"opened->merged, PRs merged in the 7d window; 177 Brad / 31 contributor; 3 bot PRs left out"
 2026-W50,pr_cycle_time_median_h,0.8,0.4,100,github,"2 merged PRs open >7d before merging, longest 571.6h; 0 open PRs >7d now"
 2026-W50,pr_cycle_time_p90_h,13.2,61.8,-79,github,nearest-rank p90
+2026-W50,mutation_score_calculations,93.5,92.8,1,stryker,"374 killed, 24 survived, 2 nocov; calculations.ts 82.1% weakest file; new-line survivors in kidney.ts, calc-grades.ts, calc-basic.ts (mostly moved code, 4bc4be6f9), record-plan.ts:106 nocov (25bdaa7a3). Run needed suggestions-order.test.ts excluded and the demo-video ignore pattern narrowed (copy only)"
+2026-W50,mutation_score_suggestions,92.5,91.3,1,stryker,"1390 killed, 112 survived; suggestions-lipids 86.2% (75 survived); 175 'new' across all files one-to-one, ~134 discounting file moves"
+2026-W50,mutation_score_units,96.1,96.1,0,stryker,"414 killed + 32 timeouts, 18 survived; no commits since 12-04"
+2026-W50,mutation_score_merge,93.7,94.5,-1,stryker,"478 killed + 15 timeouts, 30 survived, 3 nocov; merge-rows.ts:201-202 mergeScreeningHistory status checks survive (f3bbb5157, 12-09, US-77); record-time.ts still not mutated"
