@@ -41,6 +41,19 @@ final class MedicationImportTests: XCTestCase {
         return (record?["medicationRecords"] as? [[String: Any]])?.count ?? 0
     }
 
+    func testButtonAndOutcomes_US78_AC17() {
+        typealias S = MedicationImport
+        for state in [S.idle, .failed, .nothingFound] { XCTAssertTrue(state.button == ("Import medicines", true)) }
+        for state in [S.asking, .importing] { XCTAssertTrue(state.button == ("Import medicines", false)) }
+        for state in [S.imported(1), .upToDate] { XCTAssertTrue(state.button == ("Done", true)) }
+        for state in [S.idle, .asking, .importing] { XCTAssertNil(state.outcome) }
+        XCTAssertEqual(S.imported(1).outcome, "Imported 1 medicine.")
+        XCTAssertEqual(S.imported(3).outcome, "Imported 3 medicines.")
+        XCTAssertEqual(S.upToDate.outcome, "Your medicines from Health Records are already in your record.")
+        XCTAssertEqual(S.nothingFound.outcome, "No medicines found in Health Records.")
+        XCTAssertEqual(S.failed.outcome, HealthRecordsText.failed)
+    }
+
     func testTransitions_US78_AC17() {
         typealias S = MedicationImport
         let new = MedicationImportCounts(added: 1, withdrawn: 1, alreadyInRecord: 1, notRead: 1)
@@ -445,6 +458,8 @@ final class MedicationImportTests: XCTestCase {
         let old = Data("older".utf8)
         medicines.advance(old, rules: 0)
         let sync = try parts(engine: engine)
+        let button = await sync.availableMedicinePage()
+        XCTAssertNil(button)
         let before = sync.store.recordJSON
         await sync.refresh()
         let manual = await sync.importMedicines().task.value

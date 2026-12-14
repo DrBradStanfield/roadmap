@@ -7,6 +7,14 @@ import JavaScriptCore
 
 extension HealthEngine {
 
+    var hasMedicineDoors: Bool {
+        optionalCall("medicationRecordsRulesJson")
+            && optionalCall("medicationListJson")
+            && optionalCall("medicationReviewJson")
+            && optionalCall("medicationImportJson")
+            && optionalCall("medicationReviewSaveJson")
+    }
+
     /// `applyEditJson`: answers at once.
     func doorApplyEditJson(recordJson: String, editJson: String, nowIso: String, deviceId: String, unitsJson: String) throws -> EditOutcome {
         try JSONDecoder().decode(EditOutcome.self, from: Data(call("applyEditJson", [recordJson, editJson, nowIso, deviceId, unitsJson]).utf8))

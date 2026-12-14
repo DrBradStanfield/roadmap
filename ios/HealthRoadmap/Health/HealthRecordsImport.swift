@@ -159,10 +159,16 @@ enum HealthRecordsImport: Equatable, Sendable {
 enum HealthRecordsText {
     /// The source row in Add medical records, and the page it opens.
     static let source = "Apple Health"
-    static let sourceDetail = "Lab results from Health Records"
-    static let sourceFooter = "Lab results your healthcare provider sent to the Health app. The app reads those and nothing else from your health records."
-    static let about = "Your healthcare provider can send lab results to the Health app on this iPhone. This app reads those lab results, and nothing else from your health records, and adds the ones it recognises to your blood tests."
+    static let sourceDetail = "Lab results and medicines from Health Records"
+    static let sourceFooter = "Lab results and medicines your healthcare provider sent to the Health app. The app reads those and nothing else from your health records."
+    static let about = "Your healthcare provider can send lab results and medicines to the Health app on this iPhone. This app reads those lab results and medicines, and nothing else from your health records. It adds the lab results it recognises to your blood tests, and lists your medicines for you to review."
     static let importButton = "Import lab results"
+    static let importMedicines = "Import medicines"
+    static func importedMedicines(_ count: Int) -> String {
+        count == 1 ? "Imported 1 medicine." : "Imported \(count) medicines."
+    }
+    static let medicinesUpToDate = "Your medicines from Health Records are already in your record."
+    static let noMedicines = "No medicines found in Health Records."
     static let done = "Done"
     static let reading = "Reading Health Records…"
     static func imported(_ rows: Int) -> String { rows == 1 ? "Imported 1 lab result." : "Imported \(rows) lab results." }
@@ -179,12 +185,44 @@ enum HealthRecordsText {
     static let footnote = "Health Records is offered by Apple in the US, Canada and the UK. Results stay in your record, on this iPhone or in your own cloud."
     /// Settings' row.
     static let settingsRow = "Health Records"
-    static let settingsStatus = "Lab results"
+    static let settingsStatus = "Lab results and medicines"
     /// Onboarding's Apple Health page, where Health Records works.
     static let onboarding = "Lab results your healthcare provider sent to Health Records come in too, so your blood tests fill in by themselves."
 }
 
+extension MedicationImport {
+    var complete: Bool {
+        switch self {
+        case .imported, .upToDate: true
+        default: false
+        }
+    }
+
+    var button: (title: String, enabled: Bool) {
+        switch self {
+        case .idle, .nothingFound, .failed: (HealthRecordsText.importMedicines, true)
+        case .asking, .importing: (HealthRecordsText.importMedicines, false)
+        case .imported, .upToDate: (HealthRecordsText.done, true)
+        }
+    }
+
+    var outcome: String? {
+        switch self {
+        case .idle, .asking, .importing: nil
+        case .imported(let count): HealthRecordsText.importedMedicines(count)
+        case .upToDate: HealthRecordsText.medicinesUpToDate
+        case .nothingFound: HealthRecordsText.noMedicines
+        case .failed: HealthRecordsText.failed
+        }
+    }
+}
+
 extension AppleHealthSync {
+    func availableMedicinePage() async -> MedicationImport.Summary? {
+        guard offersHealthRecords, await store.engine.hasMedicineDoors else { return nil }
+        return medicineImportPage
+    }
+
     struct LabIdentity: Equatable {
         let generation, erasures: Int
     }
@@ -284,6 +322,7 @@ struct HealthRecordsPage: View {
     let done: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var summary: HealthRecordsImport.Summary
+    @State private var medicines: MedicationImport.Summary?
 
     init(health: AppleHealthSync, done: (() -> Void)?) {
         self.health = health
@@ -291,13 +330,32 @@ struct HealthRecordsPage: View {
         _summary = State(initialValue: health.importPage)
     }
 
+    private func finish() {
+        if let done { done() } else { dismiss() }
+    }
+
+    private func tapMedicines() {
+        guard let medicines else { return }
+        if medicines.state.complete {
+            finish()
+        } else if let run = medicines.tap(in: health) {
+            self.medicines = run.summary
+        }
+    }
+
     var body: some View {
-        HealthRecordsList(state: summary.state) {
+        HealthRecordsList(state: summary.state, medicine: medicines.map { ($0.state, tapMedicines) }) {
             if summary.state.complete {
-                if let done { done() } else { dismiss() }
+                finish()
             } else if let run = summary.tap(in: health) {
                 summary = run.summary
             }
+        }
+        .task {
+            if medicines == nil { medicines = await health.availableMedicinePage() }
+        }
+        .onChange(of: medicines?.state) {
+            if let outcome = medicines?.state.outcome { AccessibilityNotification.Announcement(outcome).post() }
         }
         .onChange(of: health.labIdentity) {
             if !summary.isCurrent { summary.send(.erased) }
@@ -311,23 +369,28 @@ struct HealthRecordsPage: View {
 /// The page as drawn for one state, apart so TextSizeLayoutTests lays out every state.
 struct HealthRecordsList: View {
     let state: HealthRecordsImport
+    var medicine: (state: MedicationImport, tap: () -> Void)? = nil
     let tapped: () -> Void
+
+    private func headline(_ text: String, complete: Bool, id: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            if complete {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).accessibilityHidden(true)
+            }
+            Text(text).font(.headline).accessibilityIdentifier(id)
+        }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                LabUploadExplainer(healthRecords: state)
+                LabUploadExplainer(healthRecords: state, medicines: medicine?.state)
                     .padding()
                     .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
                     .accessibilityIdentifier("healthRecords.picture")
                 if let outcome = state.outcome {
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .firstTextBaseline) {
-                            if state.complete {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).accessibilityHidden(true)
-                            }
-                            Text(outcome.headline).font(.headline).accessibilityIdentifier("healthRecords.outcome")
-                        }
+                        headline(outcome.headline, complete: state.complete, id: "healthRecords.outcome")
                         if let detail = outcome.detail { Text(detail).foregroundStyle(.secondary) }
                         let lines = state.lines
                         if !lines.isEmpty {
@@ -344,6 +407,15 @@ struct HealthRecordsList: View {
                     .buttonStyle(.accent)
                     .disabled(!state.button.enabled)
                     .accessibilityIdentifier("healthRecords.button")
+                if let (medicines, tap) = medicine {
+                    Button(medicines.button.title, action: tap)
+                        .buttonStyle(.accent)
+                        .disabled(!medicines.button.enabled)
+                        .accessibilityIdentifier("healthRecords.importMedicines")
+                    if let outcome = medicines.outcome {
+                        headline(outcome, complete: medicines.complete, id: "healthRecords.medicineOutcome")
+                    }
+                }
                 Text(HealthRecordsText.footnote).font(.footnote).foregroundStyle(.secondary)
             }
             .padding()

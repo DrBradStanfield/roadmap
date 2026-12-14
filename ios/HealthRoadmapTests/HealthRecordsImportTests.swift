@@ -114,12 +114,12 @@ final class HealthRecordsImportTests: XCTestCase {
 
     func testThePageAndSourceWords_US72_AC20() {
         XCTAssertEqual(HealthRecordsText.source, "Apple Health")
-        XCTAssertEqual(HealthRecordsText.sourceDetail, "Lab results from Health Records")
-        XCTAssertEqual(HealthRecordsText.sourceFooter, "Lab results your healthcare provider sent to the Health app. The app reads those and nothing else from your health records.")
-        XCTAssertEqual(HealthRecordsText.about, "Your healthcare provider can send lab results to the Health app on this iPhone. This app reads those lab results, and nothing else from your health records, and adds the ones it recognises to your blood tests.")
+        XCTAssertEqual(HealthRecordsText.sourceDetail, "Lab results and medicines from Health Records")
+        XCTAssertEqual(HealthRecordsText.sourceFooter, "Lab results and medicines your healthcare provider sent to the Health app. The app reads those and nothing else from your health records.")
+        XCTAssertEqual(HealthRecordsText.about, "Your healthcare provider can send lab results and medicines to the Health app on this iPhone. This app reads those lab results and medicines, and nothing else from your health records. It adds the lab results it recognises to your blood tests, and lists your medicines for you to review.")
         XCTAssertEqual(HealthRecordsText.footnote, "Health Records is offered by Apple in the US, Canada and the UK. Results stay in your record, on this iPhone or in your own cloud.")
         XCTAssertEqual(HealthRecordsText.settingsRow, "Health Records")
-        XCTAssertEqual(HealthRecordsText.settingsStatus, "Lab results")
+        XCTAssertEqual(HealthRecordsText.settingsStatus, "Lab results and medicines")
     }
 
     // MARK: Only where Health Records works

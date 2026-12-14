@@ -75,11 +75,37 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertGreaterThan(height(String(repeating: "A long provider name ", count: 5)), height("A"))
     }
 
+    func testManualButtonImportsOnlyMedicines_US78_AC17() async throws {
+        let health = FakeHealthStore()
+        let sync = try parts(health, engine: HealthEngine())
+        let unavailable = await sync.availableMedicinePage()
+        XCTAssertNil(unavailable)
+        health.supportsHealthRecords = true
+        health.pendingMedicines = [MedicationImportTests.order]
+        let available = await sync.availableMedicinePage()
+        let page = try XCTUnwrap(available)
+        XCTAssertEqual(page.state, .idle)
+        XCTAssertEqual(health.medicationRequests, 0)
+        XCTAssertTrue(health.medicationAnchors.isEmpty)
+        let run = try XCTUnwrap(page.tap(in: sync))
+        XCTAssertEqual(run.summary.state, .asking)
+        XCTAssertNil(run.summary.tap(in: sync))
+        let result = await run.task.value
+        XCTAssertEqual(result, .imported(1))
+        XCTAssertEqual(health.medicationRequests, 1)
+        XCTAssertEqual(health.medicationAnchors, [nil])
+        XCTAssertEqual(health.requestCalls, 0)
+        XCTAssertEqual(health.recordReads, 0)
+        XCTAssertEqual(health.requests, 0)
+    }
+
     func testMissingDoorHidesTheCard_US78_AC6() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let strip = "HealthEngine = Object.assign({}, HealthEngine); delete HealthEngine.medicationListJson;"
         let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
         let sync = try parts(DemoRecord.health(arguments: ["--demo-health-records"]), engine: engine)
+        let button = await sync.availableMedicinePage()
+        XCTAssertNil(button)
         _ = await sync.importMedicines().task.value
         let page = MedicationPage()
         await page.refresh(sync)

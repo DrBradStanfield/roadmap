@@ -52,6 +52,10 @@ Built by Dr Brad Stanfield, a medical doctor. The code is open source.
 Health Roadmap is for education only. It does not diagnose or treat any condition.
 Talk to your doctor before you change anything about your health or your medicines.
 
+**What's New (0.7):**
+
+Import your medicines from Health Records in Apple Health (US, Canada and UK). See the full list your provider sent, then choose which ones go into your plan.
+
 ## Privacy policy
 
 Published at https://drstanfield.com/pages/app-privacy (the URL for App Store Connect).

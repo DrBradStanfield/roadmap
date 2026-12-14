@@ -71,6 +71,33 @@ final class MedicineReviewUITests: HealthRecordsTestCase {
     }
 
     @MainActor
+    func testImportMedicinesFromSettingsShowsCard_US78_AC17() {
+        let app = launch("--demo-health-records")
+        app.buttons["Settings"].firstMatch.tap()
+        let settings = app.navigationBars["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        let row = app.buttons["settings.healthRecords"]
+        XCTAssertTrue(scrollTo(row, in: app))
+        row.tap()
+        let button = app.buttons["healthRecords.importMedicines"]
+        XCTAssertTrue(scrollTo(button, in: app))
+        XCTAssertEqual(button.label, "Import medicines")
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        button.tap()
+        let outcome = app.staticTexts["healthRecords.medicineOutcome"]
+        XCTAssertTrue(outcome.waitForExistence(timeout: 15))
+        XCTAssertEqual(outcome.label, "Imported 4 medicines.")
+        XCTAssertEqual(app.buttons["healthRecords.button"].label, "Import lab results")
+        XCTAssertFalse(app.staticTexts["healthRecords.outcome"].exists)
+        XCTAssertEqual(button.label, "Done")
+        button.tap()
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.buttons["Done"].tap()
+        XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(scrollTo(card(app).staticTexts["From Health Records"], in: app))
+    }
+
+    @MainActor
     func testProviderCardAndWholeReviewRow_US78_AC6_AC7_AC9() {
         let app = connectAppleHealth()
         openReview(app)

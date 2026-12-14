@@ -43,9 +43,9 @@ cloud until you delete it.
 
 ## Apple Health
 
-The app uses Apple Health only if you allow it. It reads weight, height, waist, blood pressure and, with Health Records, lab results, and adds them to your record. It writes the weight, waist and blood pressure in
+The app uses Apple Health only if you allow it. It reads weight, height, waist, blood pressure and, with Health Records, lab results and medicines, and adds them to your record. It writes the weight, waist and blood pressure in
 your record to Apple Health, except readings that came from Apple Health in the first place.
-It never writes height. Where your iPhone supports Health Records, it also asks to read lab results your healthcare provider sent to Health. It reads lab results only, keeps the ones its plan uses (such as cholesterol, HbA1c and creatinine) in your record, and never writes to Health Records. If you use the chat, they can be part of the record summary each question carries.
+It never writes height. Where your iPhone supports Health Records, it also asks to read lab results and medicines your healthcare provider sent to Health. It reads lab results and medicines only. It keeps the lab results its plan uses (such as cholesterol, HbA1c and creatinine) and the list of medicines your provider sent, and never writes to Health Records. A medicine changes your plan only after you review it and save. If you use the chat, lab results can be part of the record summary each question carries; the medicine list from Health Records is not sent.
 
 When you connect Apple Health during setup, it also reads your sex and your date of birth.
 It saves your sex and the month and year you were born to your record straight away,
