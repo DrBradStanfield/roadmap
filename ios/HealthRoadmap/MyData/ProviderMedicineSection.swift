@@ -57,9 +57,7 @@ struct ProviderMedicineSection: View {
                             .contentShape(.interaction, Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityLabel(title)
+                        // The button is already one element named by its text; wrapping it made two.
                         .accessibilityIdentifier("providerMedicines.reviewRow")
                     }
                     section("Current", current)
