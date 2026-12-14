@@ -33,6 +33,13 @@
   margin: 0;
   padding: 0;
 }
+.provider-medicines {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.provider-medicines + .provider-medicines,
 .md-rows > li + li .md-row,
 .about-rows > li + li .about-row {
   border-top: 1px solid var(--bt-ink-100, #eceef0);

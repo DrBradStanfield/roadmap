@@ -9,6 +9,8 @@ import { createPortal } from 'react-dom';
 import { byNewestDocument, DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
 import { isLabArchiveDocument, type DocumentView } from '@roadmap/health-core/document-save';
 import { TOPICS, type TopicId } from '@roadmap/health-core/plan-sections';
+import { medicationList } from '@roadmap/health-core/health-records-medications';
+import { readableRecordSync } from '../lib/roadmap-data';
 import { planTopics, type PlanTopic, type TopicQuestions } from '@roadmap/health-core/plan-topics';
 import type { UsSuggestion } from '@roadmap/health-core/us-products';
 import { UPLOAD_LABS_PLACEMENTS } from '@roadmap/health-core/product-events';
@@ -131,6 +133,48 @@ const RowsCard = memo(function RowsCard({ rows, onOpen, extra }: { rows: Array<R
   );
 });
 
+const resourceLabels = {
+  MedicationOrder: 'Order', MedicationRequest: 'Order', MedicationStatement: 'Statement', MedicationDispense: 'Supply',
+};
+
+function ProviderMedicineCard() {
+  const file = readableRecordSync();
+  if (!file) return null;
+  const { current, past, empty } = medicationList(file, new Date().toISOString());
+  if (empty) return null;
+
+  const section = (title: string, groups: typeof current) => groups.length > 0 && (
+    <>
+      <h5 className="mh-group-label">{title}</h5>
+      <ul className="md-rows">
+        {groups.map(group => (
+          <li className="provider-medicines" key={group[0].group}>
+            {group.map(line => (
+              <div className="md-row-name" key={line.row.id}>
+                <strong className="md-row-label">{line.displayName}</strong>
+                <span>{line.directions}</span>
+                <span className="md-row-meta">{resourceLabels[line.row.resourceType]} · {line.providerStatus}</span>
+                <span className="md-row-meta">{line.date}</span>
+                {line.note && <strong>{line.note}</strong>}
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+  return (
+    <div className="section-card">
+      <section className="health-section">
+        <h4 className="mh-group-label">From Health Records</h4>
+        <p className="health-section-desc">Imported by the Health Roadmap iPhone app. Review them there.</p>
+        {section('Current', current)}
+        {section('Past', past)}
+      </section>
+    </div>
+  );
+}
+
 export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
   sectionsRef, healthDocuments, onDocumentDeleted, setShowUploadModal, onPlanReadyDismiss, titleRef, readyTitleRef }: MyHealthProps) {
   // The form's row opener changes every render; the rows take a stable one, so memo'd rows stay put.
@@ -206,6 +250,7 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
         {t.cards.length > 0 && <PlanCardList cards={t.cards} ids={ids?.others ?? []} plan={plan}/>}
         {t.ownershipLine && <p className="us-ownership no-print">{t.ownershipLine}</p>}
         {t.questions !== 'cancer-screening' && questions}
+        {id === 'cholesterol' && <ProviderMedicineCard/>}
       </section>
     );
   };
