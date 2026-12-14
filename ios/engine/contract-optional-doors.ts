@@ -137,7 +137,7 @@ export const OPTIONAL_DOORS = {
     args: [['recordsJson', text], ['recordJson', text], ['recordId', text], ['erase', text], ['nowIso', text], ['deviceId', text]],
     result: z.object({
       ok: flag, record: text, erase: z.optional(text),
-      outcome: z.object({ added: z.int(), withdrawn: z.int(), alreadyInRecord: z.int(), notRead: z.int() }).check(z.meta({ id: 'MedicationImportCounts' })),
+      outcome: z.object({ medicines: z.int(), added: z.int(), withdrawn: z.int(), alreadyInRecord: z.int(), notRead: z.int() }).check(z.meta({ id: 'MedicationImportCounts' })),
     }).check(z.meta({ id: 'MedicationImportResult' })),
     returns: 'US-78 AC24. HealthRecord[] into the live session at recordId and erase, or recordJson for phone and empty erase. {ok, record, erase?, outcome} with counts only in outcome.',
   },

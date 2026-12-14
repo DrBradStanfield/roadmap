@@ -3,7 +3,7 @@ import Observation
 
 /// Apple hides read refusal. An empty answer cannot say why nothing came back.
 enum MedicationImport: Equatable, Sendable {
-    case idle, asking, importing, imported(Int), upToDate, nothingFound, failed
+    case idle, asking, importing, imported(Int), updated, upToDate, nothingFound, failed
 
     enum Event: Equatable {
         case tapped, answered, ended(MedicationImportCounts?), erased
@@ -16,8 +16,8 @@ enum MedicationImport: Equatable, Sendable {
         case (.asking, .answered): return .importing
         case (.asking, .ended(let counts)), (.importing, .ended(let counts)):
             guard let counts else { return .failed }
-            let added = counts.added + counts.withdrawn
-            if added > 0 { return .imported(added) }
+            if counts.medicines > 0 { return .imported(counts.medicines) }
+            if counts.withdrawn > 0 { return .updated }
             if counts.notRead > 0 { return .failed }
             return counts.alreadyInRecord > 0 ? .upToDate : .nothingFound
         default: return state
@@ -174,7 +174,7 @@ extension AppleHealthSync {
         guard target == clinicalTarget else { throw MedicationFailure.moved }
         if batch.records.isEmpty && batch.missingResources == 0 {
             medicationMemory.finish(mode, batch: batch, notRead: 0)
-            return MedicationImportCounts(added: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0)
+            return MedicationImportCounts(medicines: 0, added: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0)
         }
         let result = await saveMedicines(.batch(batch, mode), on: target)
         guard target == clinicalTarget else { throw MedicationFailure.moved }
@@ -259,7 +259,7 @@ enum MedicationOutcome: Equatable, Sendable {
 
     var event: Analytics.Event? {
         switch self {
-        case .imported(let counts) where counts.added + counts.withdrawn > 0: .medicineListImported
+        case .imported(let counts) where counts.medicines > 0 || counts.withdrawn > 0: .medicineListImported
         case .reviewed(let counts) where counts.confirmed > 0: .medicinesReviewed
         default: nil
         }
@@ -290,7 +290,7 @@ extension HealthEngine {
             let answer = try Self.readMedicationImportJson(json)
             guard answer.ok else { throw MedicationFailure.unavailable }
             let counts = answer.outcome
-            let total = MedicationImportCounts(added: counts.added, withdrawn: counts.withdrawn,
+            let total = MedicationImportCounts(medicines: counts.medicines, added: counts.added, withdrawn: counts.withdrawn,
                 alreadyInRecord: counts.alreadyInRecord, notRead: counts.notRead + read.missingResources)
             return MedicationSave(record: answer.record, erase: answer.erase, outcome: .imported(total), order: order)
         case .review(let draft):

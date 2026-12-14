@@ -78,11 +78,11 @@ final class MedicationReviewTests: XCTestCase {
     func testManualButtonImportsOnlyMedicines_US78_AC17() async throws {
         let health = FakeHealthStore()
         let sync = try parts(health, engine: HealthEngine())
-        let unavailable = await sync.availableMedicinePage()
+        let unavailable = sync.availableMedicinePage
         XCTAssertNil(unavailable)
         health.supportsHealthRecords = true
         health.pendingMedicines = [MedicationImportTests.order]
-        let available = await sync.availableMedicinePage()
+        let available = sync.availableMedicinePage
         let page = try XCTUnwrap(available)
         XCTAssertEqual(page.state, .idle)
         XCTAssertEqual(health.medicationRequests, 0)
@@ -99,12 +99,34 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertEqual(health.requests, 0)
     }
 
+    func testMedicineCountsAcrossRenewalsAndWithdrawals_US78_AC17() async throws {
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        let sync = try parts(health, engine: HealthEngine())
+        func order(_ id: String, _ version: Int, status: String = "active") -> HealthRecord {
+            HealthRecord(sourceId: "fiction", resourceType: "MedicationRequest", fhirVersion: "4.0.1", json: """
+            {"resourceType":"MedicationRequest","id":"\(id)","meta":{"versionId":"\(version)"},"status":"\(status)",
+             "intent":"order","medicationCodeableConcept":{"text":"Medicine \(id)"}}
+            """)
+        }
+        health.pendingMedicines = ["A", "B", "C"].flatMap { id in (1...5).map { order(id, $0) } }
+        let first = await sync.importMedicines().task.value
+        XCTAssertEqual(first.outcome, "Imported 3 medicines.")
+        health.pendingMedicines = [order("A", 6, status: "entered-in-error")]
+        let withdrawal = await sync.importMedicines().task.value
+        XCTAssertEqual(withdrawal.outcome, "Updated your medicines from Health Records.")
+        XCTAssertTrue(withdrawal.complete)
+        health.pendingMedicines = [order("B", 6, status: "entered-in-error"), order("D", 1)]
+        let mixed = await sync.importMedicines().task.value
+        XCTAssertEqual(mixed.outcome, "Imported 1 medicine.")
+    }
+
     func testMissingDoorHidesTheCard_US78_AC6() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let strip = "HealthEngine = Object.assign({}, HealthEngine); delete HealthEngine.medicationListJson;"
         let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
         let sync = try parts(DemoRecord.health(arguments: ["--demo-health-records"]), engine: engine)
-        let button = await sync.availableMedicinePage()
+        let button = sync.availableMedicinePage
         XCTAssertNil(button)
         _ = await sync.importMedicines().task.value
         let page = MedicationPage()
@@ -367,7 +389,7 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertEqual(sdk.calls.filter { $0.hasPrefix("event ") && $0 != "event Health Records imported" },
                        ["event Medicine list imported", "event Medicines reviewed and saved"])
         XCTAssertNil(MedicationOutcome.reviewed(.init(confirmed: 0)).event)
-        XCTAssertEqual(MedicationOutcome.imported(.init(added: 0, withdrawn: 1, alreadyInRecord: 0, notRead: 0)).event,
+        XCTAssertEqual(MedicationOutcome.imported(.init(medicines: 0, added: 0, withdrawn: 1, alreadyInRecord: 0, notRead: 0)).event,
                        .medicineListImported)
     }
 }

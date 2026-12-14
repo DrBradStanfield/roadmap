@@ -1042,9 +1042,9 @@ labelled dates from health-core. The provider fields stay unchanged.
 - `readRecords` takes the same `labTurn` for both anchored queries. Swift passes the
   source bundle id, resource type, FHIR version and JSON through unchanged. A medicine
   tap reads from the start, even disconnected. `MedicationImport.transition` owns the
-  summary. The shared Apple Health page offers "Import medicines" only with all five doors. Taps share one task through navigation. A new saved version, including a
-  withdrawal, counts as imported. Otherwise an unread item or error fails, repeats mean
-  up to date, and an empty query means nothing found. Health hides read refusal.
+  summary. The shared Apple Health page offers "Import medicines" only with all five doors.
+  It joins any running import immediately. Each history with a new non-withdrawn version counts once. Withdrawals alone show "Updated your medicines from Health Records."
+  Otherwise an unread item or error fails, repeats mean up to date, and an empty query means nothing found. Health hides read refusal.
   A tap leaves both anchors alone and its revision alone starts no sync. Automatic
   reads never post to the summary. No provider text or counts go to telemetry or errors.
 - `MedicationMemory` keeps the ask date and cursor on this phone, separate from labs.
@@ -1203,8 +1203,8 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   Add medical records offers "Apple Health" as its first source, in the shared `SourceRow`,
   and pushes `HealthRecordsPage` inside the sheet. Settings pushes the same page inside
   its own stack from "Health Records" (status "Lab results and medicines"), replacing the old sharing
-  row and footer. Done closes Add medical records or pops back to Settings. Onboarding
-  names lab results too. None of these entry points depends on connection or permission.
+  row and footer. Done closes Add medical records or pops back to Settings. Onboarding adds Lab results and Medicines. "Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check."
+  VoiceOver reads "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines." None of these entry points depends on connection or permission.
   The page reuses `LabUploadExplainer` with a heart card in place of the papers.
   `HealthRecordsImport.transition` starts work only on an accepted tap and accepts an end
   while asking or importing. `AppleHealthSync.importHealthRecords` claims one task on

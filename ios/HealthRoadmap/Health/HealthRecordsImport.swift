@@ -167,6 +167,7 @@ enum HealthRecordsText {
     static func importedMedicines(_ count: Int) -> String {
         count == 1 ? "Imported 1 medicine." : "Imported \(count) medicines."
     }
+    static let medicinesUpdated = "Updated your medicines from Health Records."
     static let medicinesUpToDate = "Your medicines from Health Records are already in your record."
     static let noMedicines = "No medicines found in Health Records."
     static let done = "Done"
@@ -187,13 +188,13 @@ enum HealthRecordsText {
     static let settingsRow = "Health Records"
     static let settingsStatus = "Lab results and medicines"
     /// Onboarding's Apple Health page, where Health Records works.
-    static let onboarding = "Lab results your healthcare provider sent to Health Records come in too, so your blood tests fill in by themselves."
+    static let onboarding = "Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check."
 }
 
 extension MedicationImport {
     var complete: Bool {
         switch self {
-        case .imported, .upToDate: true
+        case .imported, .updated, .upToDate: true
         default: false
         }
     }
@@ -202,7 +203,7 @@ extension MedicationImport {
         switch self {
         case .idle, .nothingFound, .failed: (HealthRecordsText.importMedicines, true)
         case .asking, .importing: (HealthRecordsText.importMedicines, false)
-        case .imported, .upToDate: (HealthRecordsText.done, true)
+        case .imported, .updated, .upToDate: (HealthRecordsText.done, true)
         }
     }
 
@@ -210,6 +211,7 @@ extension MedicationImport {
         switch self {
         case .idle, .asking, .importing: nil
         case .imported(let count): HealthRecordsText.importedMedicines(count)
+        case .updated: HealthRecordsText.medicinesUpdated
         case .upToDate: HealthRecordsText.medicinesUpToDate
         case .nothingFound: HealthRecordsText.noMedicines
         case .failed: HealthRecordsText.failed
@@ -218,8 +220,8 @@ extension MedicationImport {
 }
 
 extension AppleHealthSync {
-    func availableMedicinePage() async -> MedicationImport.Summary? {
-        guard offersHealthRecords, await store.engine.hasMedicineDoors else { return nil }
+    var availableMedicinePage: MedicationImport.Summary? {
+        guard offersHealthRecords, store.engine.hasMedicineDoors else { return nil }
         return medicineImportPage
     }
 
@@ -328,6 +330,7 @@ struct HealthRecordsPage: View {
         self.health = health
         self.done = done
         _summary = State(initialValue: health.importPage)
+        _medicines = State(initialValue: health.availableMedicinePage)
     }
 
     private func finish() {
@@ -350,9 +353,6 @@ struct HealthRecordsPage: View {
             } else if let run = summary.tap(in: health) {
                 summary = run.summary
             }
-        }
-        .task {
-            if medicines == nil { medicines = await health.availableMedicinePage() }
         }
         .onChange(of: medicines?.state) {
             if let outcome = medicines?.state.outcome { AccessibilityNotification.Announcement(outcome).post() }

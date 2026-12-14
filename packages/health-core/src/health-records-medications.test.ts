@@ -43,7 +43,7 @@ it('bounds outside text, ignores unrelated data and counts malformed resources w
     sample('X', {}, 'MedicationOrder'), sample('X', { id: 'bad#id' }), sample('X', { dosageInstruction: 1 }),
     sample('X'.repeat(4097)), { ...good, fhirVersion: '5.0.1' }];
   const result = apply(empty(), [...bad, good], ctx);
-  expect(result.counts).toEqual({ added: 1, alreadyInRecord: 0, withdrawn: 0, notRead: bad.length });
+  expect(result.counts).toEqual({ medicines: 1, added: 1, alreadyInRecord: 0, withdrawn: 0, notRead: bad.length });
   expect(result.incomplete).toBe(true);
   expect(result.file.medicationRecords[0]).toMatchObject({ displayName: 'A B', codes: [{ system: null, code: 'x', display: 'C' }] });
   expect(medicationOffers(read(sample()), { ...ctx, incomplete: result.incomplete })).toHaveLength(1);
@@ -72,12 +72,27 @@ it('uses canonical SHA-256 on Unicode, padding boundaries and ordered instructio
   const changed = apply({ ...empty(), meta: { ...empty().meta, eraseEpoch: 1 } }, [a], ctx).file;
   expect(changed.medicationRecords[0].id).not.toBe(read(a).medicationRecords[0].id);
 });
+it('counts each history once across four renewals and excludes withdrawals and replays', () => {
+  const orders = ['A', 'B', 'C'].flatMap((id) => ['1', '2', '3', '4', '5'].map((v) => version(v, { id }, id)));
+  const { file, counts } = apply(empty(), orders, ctx);
+  expect(counts).toMatchObject({ medicines: 3, added: 15 });
+  const withdrawal = version('6', { id: 'A', status: 'entered-in-error' });
+  expect(apply(file, [...orders, withdrawal], ctx).counts).toMatchObject({ medicines: 0, withdrawn: 1 });
+  expect(apply(file, [withdrawal, sample('D')], ctx).counts).toMatchObject({ medicines: 1, withdrawn: 1 });
+  expect(apply(file, [version('6', { id: 'B' }, 'B')], ctx).counts.medicines).toBe(1);
+});
+it('counts a medicine once when the provider renewed it as separate orders (US-78 AC17)', () => {
+  const renewals = ['Atorvastatin', 'Ezetimibe', 'Metformin'].flatMap((name) => ['1', '2', '3', '4'].map((n) => sample(name, { id: name + n })));
+  const { file, counts } = apply(empty(), renewals, ctx);
+  expect(counts).toMatchObject({ medicines: 3, added: 12 });
+  expect(apply(file, [...renewals, sample('Atorvastatin', { id: 'Atorvastatin5' })], ctx).counts).toMatchObject({ medicines: 1, added: 1 });
+});
 it('links the proven predecessor in either batch order and preserves sticky withdrawal evidence', () => {
   const first = version('2'), second = version('10'), withdrawal = version('11', { status: 'entered-in-error' }, '');
   const batch = [withdrawal, first, second];
   const { file, counts } = apply(empty(), batch, ctx);
   const [w, a, b] = file.medicationRecords;
-  expect(counts).toEqual({ added: 2, withdrawn: 1, alreadyInRecord: 0, notRead: 0 });
+  expect(counts).toEqual({ medicines: 1, added: 2, withdrawn: 1, alreadyInRecord: 0, notRead: 0 });
   expect([w.correctsId, b.correctsId, a.correctsId]).toEqual([b.id, a.id, null]);
   expect(file.medicationRecords.every((r) => r.status === 'entered-in-error')).toBe(true);
   expect(apply(file, batch, ctx).file).toBe(file);

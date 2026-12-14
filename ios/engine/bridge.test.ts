@@ -109,7 +109,7 @@ describe('bridge contract (US-25 AC18)', () => {
     medicationImportJson: {
       args: ['recordsJson', 'recordJson', 'recordId', 'erase', 'nowIso', 'deviceId'],
       call: ['[]', provider, 'phone', '', now, 'phone'], envelope: true,
-      shape: { ok: 'boolean', record: 'string', outcome: { added: 'number', alreadyInRecord: 'number', withdrawn: 'number', notRead: 'number' } },
+      shape: { ok: 'boolean', record: 'string', outcome: { medicines: 'number', added: 'number', alreadyInRecord: 'number', withdrawn: 'number', notRead: 'number' } },
     },
     medicationListJson: {
       args: ['recordJson', 'nowIso', 'deviceId'], call: [provider, now, 'phone'], envelope: true,

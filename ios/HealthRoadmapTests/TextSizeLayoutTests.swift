@@ -129,16 +129,16 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-72 AC20: Add medical records' Apple Health page cuts no words short in any of its states,
-    /// on an SE at the largest size; the list scrolls instead.
     func testTheHealthRecordsPageNeverCutsItsWords_US72_AC20() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let names = Array(repeating: "LDL cholesterol · 3 Dec 2026", count: 6)
         let states: [HealthRecordsImport] = [.idle, .asking, .importing, .imported(8, names: names), .upToDate,
                                               .noneAdded, .nothingFound, .failed(HealthRecordsText.failed)]
-        let cases = [screens[0].size, CGSize(width: 320, height: 568)].flatMap { size in states.map { ($0, size) } }
-        let drawn = try drawnTexts(cases.map { state, size in
-            (NavigationStack { HealthRecordsList(state: state, medicine: (.upToDate, {})) {} }, largest, size)
+        let outcomes: [MedicationImport?] = [nil, .imported(3), .updated, .upToDate, .nothingFound, .failed]
+        let pages = states.map { ($0, Optional(MedicationImport.upToDate)) } + outcomes.map { (HealthRecordsImport.idle, $0) }
+        let cases = [screens[0].size, CGSize(width: 320, height: 568)].flatMap { size in pages.map { ($0, size) } }
+        let drawn = try drawnTexts(cases.map { page, size in
+            (NavigationStack { HealthRecordsList(state: page.0, medicine: page.1.map { ($0, {}) }) {} }, largest, size)
         })
         for ((state, _), texts) in zip(cases, drawn) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(state): the page drew its words")
@@ -166,10 +166,7 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-54 AC8: at accessibility sizes the real Apple Health page keeps its buttons on
-    /// screen and at least 120 pt for its scrolling words, on an SE and a 17e. The scroll
-    /// region gets only what the buttons leave, so a block of buttons too tall for the
-    /// screen squeezes it to nothing and pushes them off the bottom.
+    /// Tall buttons can squeeze the scrolling grid off screen at accessibility sizes.
     func testTheAppleHealthPageKeepsRoomToScrollAboveItsButtons_US54_AC8() throws {
         for screen in screens {
             let room = CGSize(width: screen.size.width, height: screen.size.height - screen.insets)
@@ -194,12 +191,15 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-54 AC8b: each Apple Health tile's name fits its tile, shrunk at most to the
-    /// tile's 0.8 scale, at every size on both screens: the grid drops columns as text grows.
-    /// (SwiftUI draws a text with a minimum scale factor outside the probe above, so this
-    /// one is measured.)
+    /// Scaled labels bypass the truncation probe, so measure their widths directly.
     func testEveryAppleHealthTileNameFitsItsTile_US54_AC8b() throws {
+        XCTAssertEqual(HealthFillScene.items(labResults: true).count, 8)
+        XCTAssertEqual(HealthFillScene.columns(at: .large), 3)
+        XCTAssertEqual(HealthFillScene.columns(at: .accessibility5), 1)
         for screen in screens {
+            let width = screen.size.width - 48
+            let six = try measure(HealthFillScene(), at: largest, width: width)
+            XCTAssertGreaterThan(try measure(HealthFillScene(labResults: true), at: largest, width: width).height, six.height)
             for category in sizes + [.accessibilityLarge, .accessibilityExtraExtraLarge] {
                 let columns = CGFloat(HealthFillScene.columns(at: DynamicTypeSize(category) ?? .large))
                 let tile = (screen.size.width - 48 - HealthFillScene.spacing * (columns - 1)) / columns // the page's margins

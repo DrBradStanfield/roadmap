@@ -269,13 +269,16 @@ function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, deco
 }
 
 /** EngineDoors.swift: one typed method per door on HealthEngine, the app's only way to a door. */
-export function engineDoorsSwift(): string {
-  const schema = contractSchema();
+export function engineDoorsSwift(schema = contractSchema()): string {
   const lines = [HEADER(contractHash()), 'import Foundation', 'import JavaScriptCore', '', 'extension HealthEngine {'];
   // The manual import needs the whole medicine flow, including the list and choice save.
-  const medicines = Object.entries(schema.doors).filter(([name, door]) => door.optionalDoor && name.startsWith('medication'));
-  lines.push('', '    var hasMedicineDoors: Bool {',
-    ...medicines.map(([name], i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }');
+  const medicines = ['medicationRecordsRulesJson', 'medicationListJson', 'medicationReviewJson',
+    'medicationImportJson', 'medicationReviewSaveJson'];
+  for (const name of medicines) {
+    if (!schema.doors[name]?.optionalDoor) throw new Error(`Expected ${name} to exist as an optional medicine door`);
+  }
+  lines.push('', '    static func medicineDoorsAvailable(_ optionalCall: (String) -> Bool) -> Bool {',
+    ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }');
   for (const [name, door] of Object.entries(schema.doors)) lines.push(...swiftDoor(name, door));
   for (const [name, payload] of Object.entries(schema.eventPayloads)) {
     const method = `read${name[0].toUpperCase()}${name.slice(1)}Event`;

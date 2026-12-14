@@ -5,6 +5,7 @@ import XCTest
 /// US-78 AC5, AC15–17, AC24. Real engine and phone file, synthetic provider records.
 @MainActor
 final class MedicationImportTests: XCTestCase {
+    private typealias S = MedicationImport
     private var folder: URL!
     private var defaults: UserDefaults!
     private var suite: String!
@@ -42,31 +43,31 @@ final class MedicationImportTests: XCTestCase {
     }
 
     func testButtonAndOutcomes_US78_AC17() {
-        typealias S = MedicationImport
         for state in [S.idle, .failed, .nothingFound] { XCTAssertTrue(state.button == ("Import medicines", true)) }
         for state in [S.asking, .importing] { XCTAssertTrue(state.button == ("Import medicines", false)) }
-        for state in [S.imported(1), .upToDate] { XCTAssertTrue(state.button == ("Done", true)) }
+        for state in [S.imported(1), .updated, .upToDate] { XCTAssertTrue(state.button == ("Done", true)) }
         for state in [S.idle, .asking, .importing] { XCTAssertNil(state.outcome) }
         XCTAssertEqual(S.imported(1).outcome, "Imported 1 medicine.")
         XCTAssertEqual(S.imported(3).outcome, "Imported 3 medicines.")
+        XCTAssertEqual(S.updated.outcome, "Updated your medicines from Health Records.")
         XCTAssertEqual(S.upToDate.outcome, "Your medicines from Health Records are already in your record.")
         XCTAssertEqual(S.nothingFound.outcome, "No medicines found in Health Records.")
         XCTAssertEqual(S.failed.outcome, HealthRecordsText.failed)
     }
 
     func testTransitions_US78_AC17() {
-        typealias S = MedicationImport
-        let new = MedicationImportCounts(added: 1, withdrawn: 1, alreadyInRecord: 1, notRead: 1)
-        let repeatOnly = MedicationImportCounts(added: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 0)
-        let empty = MedicationImportCounts(added: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0)
-        let partial = MedicationImportCounts(added: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 1)
-        let events: [S.Event] = [.tapped, .answered, .ended(new), .ended(repeatOnly), .ended(empty), .ended(partial), .ended(nil), .erased]
-        for state in [S.idle, .nothingFound, .failed, .asking, .importing, .imported(2), .upToDate] {
+        let mixed = MedicationImportCounts(medicines: 1, added: 1, withdrawn: 1, alreadyInRecord: 1, notRead: 1)
+        let withdrawal = MedicationImportCounts(medicines: 0, added: 0, withdrawn: 1, alreadyInRecord: 0, notRead: 0)
+        let repeatOnly = MedicationImportCounts(medicines: 0, added: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 0)
+        let empty = MedicationImportCounts(medicines: 0, added: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0)
+        let partial = MedicationImportCounts(medicines: 0, added: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 1)
+        let events: [S.Event] = [.tapped, .answered, .ended(mixed), .ended(withdrawal), .ended(repeatOnly), .ended(empty), .ended(partial), .ended(nil), .erased]
+        for state in [S.idle, .nothingFound, .failed, .asking, .importing, .imported(1), .updated, .upToDate] {
             let expected: [S]
             switch state {
-            case .idle, .nothingFound, .failed: expected = [.asking, state, state, state, state, state, state, .idle]
-            case .asking, .importing: expected = [state, .importing, .imported(2), .upToDate, .nothingFound, .failed, .failed, .idle]
-            case .imported, .upToDate: expected = Array(repeating: state, count: 7) + [.idle]
+            case .idle, .nothingFound, .failed: expected = [.asking] + Array(repeating: state, count: events.count - 2) + [.idle]
+            case .asking, .importing: expected = [state, .importing, .imported(1), .updated, .upToDate, .nothingFound, .failed, .failed, .idle]
+            case .imported, .updated, .upToDate: expected = Array(repeating: state, count: events.count - 1) + [.idle]
             }
             XCTAssertEqual(events.map { S.transition(state, $0) }, expected)
         }
@@ -81,7 +82,7 @@ final class MedicationImportTests: XCTestCase {
         let first = sync.importMedicines()
         let other = sync.importMedicines()
         XCTAssertTrue(first.summary === other.summary)
-        XCTAssertTrue(sync.medicineImportPage === first.summary)
+        XCTAssertTrue(sync.availableMedicinePage === first.summary)
         for _ in 0..<100 where first.summary.state == .asking { await Task.yield() }
         XCTAssertEqual(first.summary.state, .importing)
         XCTAssertTrue(health.medicationAnchors.isEmpty)
@@ -458,8 +459,7 @@ final class MedicationImportTests: XCTestCase {
         let old = Data("older".utf8)
         medicines.advance(old, rules: 0)
         let sync = try parts(engine: engine)
-        let button = await sync.availableMedicinePage()
-        XCTAssertNil(button)
+        XCTAssertNil(sync.availableMedicinePage)
         let before = sync.store.recordJSON
         await sync.refresh()
         let manual = await sync.importMedicines().task.value

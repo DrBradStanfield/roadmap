@@ -1,14 +1,14 @@
 import SwiftUI
 
 /// The Apple Health step's picture (Brad 2026-10-23: "needs some magic and
-/// delight"): the six things the app reads, seven with lab results where Health Records
+/// delight"): the six things the app reads, eight with labs and medicines where Health Records
 /// works (US-72 AC20), light up one by one, each ticked as
 /// if filled in. Apple's sheet comes next and is the system's: an app cannot turn
 /// its switches on, so the page offers no switch of its own, only a hint above its
 /// button (OnboardingView). Loops; under Reduce Motion it shows everything ticked
-/// and still. VoiceOver reads the six as one list.
+/// and still. VoiceOver reads the tiles as one list.
 struct HealthFillScene: View {
-    /// Health Records works on this phone: a seventh tile, lab results.
+    /// Health Records makes both clinical tiles available together.
     var labResults = false
     @State private var filled = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,13 +26,13 @@ struct HealthFillScene: View {
             ("heart.fill", .red, "Blood pressure"),
         ]
         // Blood tests' own symbol and tint (SectionTitle.bloodTests).
-        return labResults ? vitals + [("drop.fill", Color.blue, "Lab results")] : vitals
+        return labResults ? vitals + [("drop.fill", Color.blue, "Lab results"), ("pills.fill", .teal, "Medicines")] : vitals
     }
 
     /// VoiceOver's one sentence for the tiles, the count matching them.
     static func spoken(labResults: Bool) -> String {
         let names = items(labResults: labResults).map { $0.name.lowercased() }
-        return "Apple Health fills in \(labResults ? "seven" : "six") things: \(names.joined(separator: ", "))."
+        return "Apple Health fills in \(labResults ? "eight" : "six") things: \(names.joined(separator: ", "))."
     }
 
     private var items: [Item] { Self.items(labResults: labResults) }

@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: d5c24d9b99966923
+// contractHash: 81bec4da1f3a2a15
 
 import Foundation
 
@@ -80,6 +80,7 @@ struct LabSearchMatch: Codable, Equatable, Hashable, Sendable {
 }
 
 struct MedicationImportCounts: Codable, Equatable, Hashable, Sendable {
+    let medicines: Int
     let added: Int
     let withdrawn: Int
     let alreadyInRecord: Int

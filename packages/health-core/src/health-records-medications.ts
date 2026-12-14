@@ -45,7 +45,7 @@ export function histories(rows: Row[]): Row[][] {
 }
 
 export function importHealthRecordMedications(file: RoadmapFile, batch: unknown, { now }: { now: string }) {
-  const counts = { added: 0, alreadyInRecord: 0, withdrawn: 0, notRead: 0 };
+  const counts = { medicines: 0, added: 0, alreadyInRecord: 0, withdrawn: 0, notRead: 0 };
   let skippedDetail = 0;
   const known = new Set(file.medicationRecords.map((r) => r.externalId));
   const fresh = new Set<string>();
@@ -61,6 +61,8 @@ export function importHealthRecordMedications(file: RoadmapFile, batch: unknown,
     if (row.providerStatus === 'entered-in-error') counts.withdrawn++;
     else counts.added++;
   }
+  // A renewal is a new order for the same medicine: count medicines as the list groups them.
+  counts.medicines = new Set(rows.filter((r) => fresh.has(r.externalId) && r.providerStatus !== 'entered-in-error').map(groupKey)).size;
   const errors = new Set<string>();
   const links = new Map<string, string>();
   for (const group of histories(rows)) {

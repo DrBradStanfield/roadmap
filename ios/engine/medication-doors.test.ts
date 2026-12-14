@@ -8,12 +8,21 @@ import { medicationList } from '../../packages/health-core/src/health-records-me
 import { reviewSnapshot, saveMedicationReview, type Draft } from '../../packages/health-core/src/medication-review';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { days, FakeDropbox, phone, recordWith } from './cloud.test-helpers';
-import { generatedFiles } from './contract-swift';
+import { contractSchema, engineDoorsSwift, generatedFiles } from './contract-swift';
 import * as entry from './entry';
 
 const batch = JSON.stringify([sample('Lipitor 20 mg')]);
 const ctx = { now, recordId: 'phone', incomplete: false };
 const names = ['medicationImportJson', 'medicationListJson', 'medicationReviewJson', 'medicationReviewSaveJson', 'medicationRecordsRulesJson'] as const;
+
+it.each(names)('requires %s to exist and stay optional for the Swift availability check', (name) => {
+  const schema = contractSchema();
+  const door = schema.doors[name];
+  delete schema.doors[name];
+  expect(() => engineDoorsSwift(schema)).toThrow(name);
+  schema.doors[name] = { ...door, optionalDoor: undefined };
+  expect(() => engineDoorsSwift(schema)).toThrow(name);
+});
 
 it('keeps every new door optional and the installed bridge unchanged', () => {
   const bytes = readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8');
@@ -30,8 +39,8 @@ it('keeps every new door optional and the installed bridge unchanged', () => {
 it('returns counts alone beside the phone copy, replays without writing and draws the shared views', async () => {
   const call = (record: string) => entry.medicationImportJson(batch, record, 'phone', '', now, 'phone');
   const first = JSON.parse(await call(''));
-  expect(first.outcome).toEqual({ added: 1, alreadyInRecord: 0, withdrawn: 0, notRead: 0 });
-  expect(JSON.parse(await call(first.record))).toEqual({ ...first, outcome: { ...first.outcome, added: 0, alreadyInRecord: 1 } });
+  expect(first.outcome).toEqual({ medicines: 1, added: 1, alreadyInRecord: 0, withdrawn: 0, notRead: 0 });
+  expect(JSON.parse(await call(first.record))).toEqual({ ...first, outcome: { ...first.outcome, medicines: 0, added: 0, alreadyInRecord: 1 } });
   const file = JSON.parse(first.record) as RoadmapFile;
   expect(file.schemaVersion).toBe(5);
   expect(file.medications).toEqual([]);

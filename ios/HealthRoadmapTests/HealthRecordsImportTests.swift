@@ -124,16 +124,16 @@ final class HealthRecordsImportTests: XCTestCase {
 
     // MARK: Only where Health Records works
 
-    func testOnboardingNamesLabResultsOnlyWhereHealthRecordsWorks_US72_AC20() {
+    func testOnboardingNamesLabsAndMedicinesOnlyWhereHealthRecordsWorks_US72_AC20() {
         let without = OnboardingView.healthDetail(labResults: false)
         XCTAssertEqual(without, "So you type less. Your sex, birth date, height, weight, waist and blood pressure go only into your record, on this iPhone or in your own cloud. Values you add here are saved back to Apple Health.")
         XCTAssertEqual(OnboardingView.healthDetail(labResults: true),
-                       without + " Lab results your healthcare provider sent to Health Records come in too, so your blood tests fill in by themselves.")
+                       without + " Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check.")
 
         XCTAssertEqual(HealthFillScene.items(labResults: false).map { $0.name }, ["Sex", "Birth date", "Height", "Weight", "Waist", "Blood pressure"])
-        XCTAssertEqual(HealthFillScene.items(labResults: true).map { $0.name }.last, "Lab results")
+        XCTAssertEqual(HealthFillScene.items(labResults: true).suffix(2).map { $0.name }, ["Lab results", "Medicines"])
         XCTAssertEqual(HealthFillScene.spoken(labResults: false), "Apple Health fills in six things: sex, birth date, height, weight, waist, blood pressure.")
-        XCTAssertEqual(HealthFillScene.spoken(labResults: true), "Apple Health fills in seven things: sex, birth date, height, weight, waist, blood pressure, lab results.")
+        XCTAssertEqual(HealthFillScene.spoken(labResults: true), "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines.")
     }
 
     // MARK: The import, by starting state

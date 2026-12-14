@@ -110,7 +110,7 @@
     "LibrarySection": {"type":"object","fields":[{"name":"heading","type":"string"},{"name":"blocks","type":"array","items":{"type":"ref","ref":"LibraryBlock"}}]},
     "LibrarySource": {"type":"object","fields":[{"name":"label","type":"string"},{"name":"url","type":"string"}]},
     "LibrarySummary": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"summary","type":"string"}]},
-    "MedicationImportCounts": {"type":"object","fields":[{"name":"added","type":"int"},{"name":"withdrawn","type":"int"},{"name":"alreadyInRecord","type":"int"},{"name":"notRead","type":"int"}]},
+    "MedicationImportCounts": {"type":"object","fields":[{"name":"medicines","type":"int"},{"name":"added","type":"int"},{"name":"withdrawn","type":"int"},{"name":"alreadyInRecord","type":"int"},{"name":"notRead","type":"int"}]},
     "MedicationImportResult": {"type":"object","fields":[{"name":"ok","type":"bool"},{"name":"record","type":"string"},{"name":"erase","type":"string","optional":true},{"name":"outcome","type":"ref","ref":"MedicationImportCounts"}]},
     "MedicationProblem": {"type":"object","fields":[{"name":"code","type":"ref","ref":"MedicationProblemCode"},{"name":"index","type":"int","optional":true}]},
     "MedicationProblemCode": {"type":"enum","values":["dose","form","duplicate","empty","invalid"]},

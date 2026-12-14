@@ -47,6 +47,7 @@ actor HealthEngine {
     /// The global `HealthEngine` the bundle sets (ios/engine/bundle.ts): entry.ts's doors, the
     /// envelope doors answering `{ok, value}` or the failure (US-25 AC49).
     private let exports: JSValue
+    nonisolated let hasMedicineDoors: Bool
     /// HTTP, timers and the cloud calls the engine reaches Swift through.
     let natives: EngineNatives
     /// Set when this is a downloaded engine on trial (EngineBoot, US-25 AC18).
@@ -71,7 +72,7 @@ actor HealthEngine {
         // Made on the engine's queue, the only one that ever touches it.
         let queue = DispatchSerialQueue(label: "engine", qos: .userInitiated)
         self.queue = queue
-        (context, exports, natives) = try queue.sync {
+        (context, exports, natives, hasMedicineDoors) = try queue.sync {
             guard let context = JSContext() else { throw EngineError.missingBundle }
 
             // A bare JSContext has no console. The engine may log a warning; drop it,
@@ -89,7 +90,8 @@ actor HealthEngine {
 
             guard let exports = context.objectForKeyedSubscript("HealthEngine"), !exports.isUndefined
             else { throw EngineError.loadFailed("HealthEngine is not defined") }
-            return (context, exports, natives)
+            let available = Self.medicineDoorsAvailable { exports.objectForKeyedSubscript($0)?.isUndefined == false }
+            return (context, exports, natives, available)
         }
     }
 
