@@ -1,3 +1,4 @@
+import { monthYearOfDay, shortDay } from './chart-days';
 import { compareDigits } from './health-records-import';
 import { parseMedication } from './health-records-medication-fhir';
 import type { FileMedicationRecord as Row, RoadmapFile } from './roadmap-file';
@@ -87,11 +88,31 @@ export function importHealthRecordMedications(file: RoadmapFile, batch: unknown,
 
 export const missing = 'Not supplied';
 const dateLabels: Record<string, string> = {
-  dateWritten: 'Written', dateEnded: 'Ended', authoredOn: 'Authored', whenHandedOver: 'Handed over',
-  whenPrepared: 'Prepared', dateAsserted: 'Asserted', effectiveDateTime: 'Effective',
-  'effectivePeriod.start': 'Effective from', 'effectivePeriod.end': 'Effective until',
+  dateWritten: 'Prescribed', dateEnded: 'Ended', authoredOn: 'Prescribed', whenHandedOver: 'Supplied',
+  whenPrepared: 'Prepared', dateAsserted: 'Recorded', effectiveDateTime: 'From',
+  'effectivePeriod.start': 'From', 'effectivePeriod.end': 'Until',
   'dispenseRequest.validityPeriod.start': 'Valid from', 'dispenseRequest.validityPeriod.end': 'Valid until',
 };
+
+const kinds = {
+  MedicationOrder: 'Prescription', MedicationRequest: 'Prescription', MedicationStatement: 'Reported', MedicationDispense: 'Supplied',
+};
+
+function statusText(status: string | null) {
+  if (!status || status === 'unknown') return 'Status not given';
+  if (status === 'entered-in-error') return 'Withdrawn';
+  if (status === 'intended') return 'Planned';
+  return (status[0].toUpperCase() + status.slice(1)).replaceAll('-', ' ');
+}
+
+// Keep the provider's calendar day even for timestamps with a different offset.
+function dateText(value: string) {
+  if (/^\d{4}$/.test(value)) return value;
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return monthYearOfDay(value + '-01', 'en-GB');
+  const day = /^(\d{4}-\d\d-\d\d)(?:T|$)/.exec(value)?.[1];
+  if (!day || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) return missing;
+  return shortDay(day, 'en-GB');
+}
 
 export function current(r: Row, now: string): boolean {
   if (r.status !== 'active' || r.providerStatus !== 'active' ||
@@ -146,12 +167,12 @@ export function medicationList(file: RoadmapFile, now: string) {
       const unclear = heads.length !== 1 || (!withdrawn && row.status === 'entered-in-error');
       const prior = latest(history.filter((v) => v.displayName && succeeds(row, v)));
       const context = withdrawn && !row.displayName && prior.length === 1 ? prior[0] : row;
-      const dates = row.dates.map((d) => (dateLabels[d.path] ?? d.path) + ' ' + d.value);
-      if (withdrawn && row.lastUpdated) dates.unshift('Withdrawn ' + row.lastUpdated);
+      const dates = row.dates.map((d) => (dateLabels[d.path] ?? d.path) + ' ' + dateText(String(d.value)));
+      if (withdrawn && row.lastUpdated) dates.unshift('Withdrawn ' + dateText(row.lastUpdated));
       return {
         row, context, unclear, withdrawn, current: !unclear && current(row, now), group: groupKey(context),
         displayName: context.displayName ?? missing, directions: directionsOf(row),
-        providerStatus: row.providerStatus ?? missing, date: dates.join(', ') || missing,
+        kind: kinds[row.resourceType], providerStatus: statusText(row.providerStatus), date: dates.join(', ') || missing,
         note: unclear ? 'Order unclear' : withdrawn ? 'Withdrawn' : null,
       };
     });
@@ -165,5 +186,5 @@ export function medicationList(file: RoadmapFile, now: string) {
     }
     return [...groups.values()];
   }
-  return { current: section(true), past: section(false), empty: lines.length ? null : 'No medicines from Health Records yet.' };
+  return { current: section(true), past: section(false) };
 }

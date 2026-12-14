@@ -27,7 +27,9 @@ for (const legacy of [false, true]) {
       const line = lines(input).current[0][0];
       expect(line.directions).toContain('20 mg, once daily');
       expect(line.directions).toContain('Second');
-      expect(line.date).toContain(start);
+      expect(line.date).toContain('1 Jan 2026');
+      expect(line.row.dates[0].value).toBe(start);
+      expect(line.kind).toBe(statement ? 'Reported' : type === 'MedicationDispense' ? 'Supplied' : 'Prescription');
       expect(line.row.dates).toHaveLength(2);
       expect(line.row.directions).toContainEqual({ path: path + '[1].text', value: 'Second' });
       expect(JSON.stringify(line.row)).not.toMatch(/fictional subject|":90/);
@@ -57,7 +59,7 @@ it('keeps sparse rows and prefers concept text, then coding, resolving only a un
   expect(row({ contained: [item, item] }).displayName).toBe('Fallback');
   expect(row({ medicationReference: { reference: 'Medication/local' } }).displayName).toBeNull();
   expect(lines(sample('')).current[0][0]).toMatchObject({ displayName: 'Not supplied', date: 'Not supplied', directions: 'Not supplied' });
-  expect(lines().empty).toBe('No medicines from Health Records yet.');
+  expect(lines()).toEqual({ current: [], past: [] });
 });
 it('uses canonical SHA-256 on Unicode, padding boundaries and ordered instruction content', () => {
   for (const n of [0, 50, 51, 52, 55, 56, 60, 4096]) {
@@ -178,4 +180,31 @@ it('caps repeated details before validation and counts skipped entries', () => {
   expect(result.counts).toMatchObject({ added: 1, skippedDetail: 8 });
   expect(result.file.medicationRecords[0].codes).toHaveLength(64);
   expect(medicationOffers(result.file, ctx)[0].dose).toBeNull();
+});
+
+it.each([
+  ['active', 'Active'], ['completed', 'Completed'], ['stopped', 'Stopped'], ['cancelled', 'Cancelled'],
+  ['on-hold', 'On hold'], ['draft', 'Draft'], ['entered-in-error', 'Withdrawn'], ['not-taken', 'Not taken'],
+  ['intended', 'Planned'], ['unknown', 'Status not given'], [undefined, 'Status not given'], ['some-new-code', 'Some new code'],
+])('displays status %s without changing the record', (status, expected) => {
+  const { current, past } = lines(sample('X', { status }));
+  const [line] = [...current, ...past].flat();
+  expect(line.providerStatus).toBe(expected);
+  expect(line.row.providerStatus).toBe(status ?? null);
+});
+
+it('labels dates at their supplied precision, including withdrawal timestamps', () => {
+  const day = '2026-12-02';
+  const dates = (patch: object, kind = 'MedicationRequest') => {
+    const { current, past } = lines(sample('X', { ...patch }, kind, kind === 'MedicationOrder' ? '1.0.2' : '4.0.1'));
+    return [...current, ...past].flat()[0].date.split(', ').sort();
+  };
+  expect(dates({ authoredOn: day, dispenseRequest: { validityPeriod: { start: '2026', end: '2026-12' } } }))
+    .toEqual(['Prescribed 2 Dec 2026', 'Valid from 2026', 'Valid until Dec 2026']);
+  expect(dates({ dateWritten: day, dateEnded: day }, 'MedicationOrder')).toEqual(['Ended 2 Dec 2026', 'Prescribed 2 Dec 2026']);
+  expect(dates({ whenHandedOver: day, whenPrepared: day }, 'MedicationDispense')).toEqual(['Prepared 2 Dec 2026', 'Supplied 2 Dec 2026']);
+  expect(dates({ effectivePeriod: { start: day, end: day }, dateAsserted: day }, 'MedicationStatement'))
+    .toEqual(['From 2 Dec 2026', 'Recorded 2 Dec 2026', 'Until 2 Dec 2026']);
+  expect(dates({ effectiveDateTime: day }, 'MedicationStatement')).toEqual(['From 2 Dec 2026']);
+  expect(dates({ status: 'entered-in-error', meta: { lastUpdated: start } })).toEqual(['Withdrawn 1 Jan 2026']);
 });

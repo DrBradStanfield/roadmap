@@ -1,5 +1,6 @@
 // The optional doors (contract.ts, bridge-optional.json optionalDoors): exported by entry.ts but left
 // out of the hashed file, so adding one keeps the bridge id. DOORS spreads them in at this place.
+import { problemCodes } from '../../packages/health-core/src/medication-review';
 import * as z from '../../packages/health-core/src/zod';
 import type { Door } from './contract';
 import { callback, flag, text } from './contract-wire';
@@ -145,9 +146,12 @@ export const OPTIONAL_DOORS = {
     args: [['draftJson', text], ['incomplete', flag], ['recordJson', text], ['recordId', text], ['erase', text], ['nowIso', text], ['deviceId', text]],
     result: z.object({
       ok: flag, record: text, erase: z.optional(text),
+      problem: z.optional(z.object({
+        code: z.enum(problemCodes).check(z.meta({ id: 'MedicationProblemCode' })), index: z.optional(z.int()),
+      }).check(z.meta({ id: 'MedicationProblem' }))),
       outcome: z.object({ confirmed: z.int() }).check(z.meta({ id: 'MedicationReviewCounts' })),
     }).check(z.meta({ id: 'MedicationReviewResult' })),
-    returns: 'US-78 AC24. Draft (snapshot plus choices) on the same target as medicationImportJson. {ok, record, erase?, outcome: {confirmed}} or refusal, record-changed for stale choices.',
+    returns: 'US-78 AC24. Draft (snapshot plus choices) on the same target as medicationImportJson. {ok, record, erase?, outcome: {confirmed}, problem?} or refusal, record-changed for stale choices.',
   },
   labResultsRulesJson: {
     kind: 'sync',

@@ -1,3 +1,4 @@
+import table from './__fixtures__/medication-review-cases.json';
 import { expect, it } from 'vitest';
 import { importHealthRecordMedications, medicationList } from './health-records-medications';
 import { mergeFiles } from './merge';
@@ -125,11 +126,12 @@ it('validates every answer, live version, affected reset, session and epoch befo
     expect(save(file, taking('atorvastatin'), choice).file).toBe(file);
   }
   const competing = read(sample(), sample('Crestor', { id: 'other' }));
-  expect(save(competing, taking('rosuvastatin'), taking('atorvastatin')).ok).toBe(false);
+  expect(save(competing, taking('rosuvastatin'), taking('atorvastatin')))
+    .toMatchObject({ ok: false, reason: 'invalid', problem: { code: 'duplicate', index: 1 } });
 });
 it('requires explicit form choice and allows either answer or Back', () => {
   const file = read(sample('semaglutide'));
-  expect(save(file, { kind: 'chooseForm' }).ok).toBe(false);
+  expect(save(file, { kind: 'chooseForm' })).toMatchObject({ ok: false, problem: { code: 'form', index: 0 } });
   for (const drug of ['semaglutide_injection', 'semaglutide_oral']) expect(save(file, taking(drug)).file.medications[0].drugName).toBe(drug);
   const snapshot = reviewSnapshot(file, ctx);
   const pending = { kind: 'pending', snapshot } as const;
@@ -141,35 +143,39 @@ it('requires explicit form choice and allows either answer or Back', () => {
 const snapshot = reviewSnapshot(read(sample()), ctx);
 const draft = { ...snapshot, choices: [dismiss] };
 const requestId = 'claim';
-const states: Review[] = [
-  { kind: 'empty' }, { kind: 'pending', snapshot }, { kind: 'reviewing', draft },
-  { kind: 'saving', draft, requestId }, { kind: 'failed', reason: 'save', draft },
-  { kind: 'failed', reason: 'stale', draft }, { kind: 'saved', remaining: snapshot },
-  { kind: 'reviewing', draft: { ...snapshot, choices: [{ kind: 'untouched' }] } },
-];
-// Columns follow states above. A dash requires reference equality, including ignored late replies.
-const events: [Event, string][] = [
-  [{ kind: 'refresh', snapshot }, 'pending pending - - - pending pending -'],
-  [{ kind: 'open' }, '- reviewing - - - - - -'],
-  [{ kind: 'edit', index: 0, choice: taking('atorvastatin') }, '- - reviewing - reviewing - - reviewing'],
-  [{ kind: 'back' }, '- - pending - pending empty - pending'],
-  [{ kind: 'save', requestId }, '- - saving - saving - - invalid'],
-  [{ kind: 'failure', requestId, reason: 'save' }, '- - - failed - - - -'],
-  [{ kind: 'failure', requestId, reason: 'stale' }, '- - - failed - - - -'],
-  [{ kind: 'success', requestId, remaining: snapshot }, '- - - saved - - - -'],
-  [{ kind: 'success', requestId: 'late', remaining: snapshot }, '- - - - - - - -'],
-  [{ kind: 'failure', requestId: 'late', reason: 'save' }, '- - - - - - - -'],
-  [{ kind: 'finish' }, '- - - - - - pending -'],
-  [{ kind: 'erase' }, 'empty empty empty empty empty empty empty empty'],
-];
-it.each(events)('handles review event %# from every state', (event, expected) => {
-  states.forEach((state, i) => {
-    const result = transition(state, event);
-    const kind = expected.split(' ')[i];
-    if (kind === '-') expect(result).toBe(state);
-    else if (kind === 'invalid') expect(result).toEqual({ ...state, problem: 'invalid' });
-    else expect(result.kind).toBe(kind);
-    if (result.kind === 'failed' && state.kind === 'saving') expect(result.draft).toBe(draft);
+const states: Record<string, Review> = {
+  empty: { kind: 'empty' }, pending: { kind: 'pending', snapshot }, reviewing: { kind: 'reviewing', draft },
+  saving: { kind: 'saving', draft, requestId }, failed: { kind: 'failed', reason: 'save', draft },
+  stale: { kind: 'failed', reason: 'stale', draft }, saved: { kind: 'saved', remaining: snapshot },
+  untouched: { kind: 'reviewing', draft: { ...snapshot, choices: [{ kind: 'untouched' }] } },
+  correction: { kind: 'reviewing', draft, problem: 'invalid', detail: { code: 'empty' } },
+};
+const events: Record<string, Event> = {
+  refresh: { kind: 'refresh', snapshot }, open: { kind: 'open' },
+  edit: { kind: 'edit', index: 0, choice: taking('atorvastatin') }, back: { kind: 'back' },
+  save: { kind: 'save', requestId }, failure: { kind: 'failure', requestId, reason: 'save' },
+  stale: { kind: 'failure', requestId, reason: 'stale' }, success: { kind: 'success', requestId, remaining: snapshot },
+  invalid: { kind: 'invalid', requestId, detail: { code: 'empty' } },
+  lateSuccess: { kind: 'success', requestId: 'late', remaining: snapshot },
+  lateFailure: { kind: 'failure', requestId: 'late', reason: 'save' },
+  lateInvalid: { kind: 'invalid', requestId: 'late', detail: { code: 'empty' } },
+  finish: { kind: 'finish' }, erase: { kind: 'erase' },
+};
+it('shares every state and event with the phone', () => {
+  expect(table.states).toEqual(Object.keys(states));
+  expect(Object.keys(table.events)).toEqual(Object.keys(events));
+});
+it.each(Object.entries(table.events))('handles %s from every state', (name, row) => {
+  const cells = row.trim().split(/\s+/);
+  expect(cells).toHaveLength(table.states.length);
+  table.states.forEach((key, i) => {
+    const state = states[key];
+    const result = transition(state, events[name]);
+    const expected = cells[i];
+    if (expected === '-') expect(result).toBe(state);
+    else if (expected === 'edited') expect(result).toEqual({ kind: 'reviewing', draft: { ...draft, choices: [taking('atorvastatin')] } });
+    else if (expected === 'saving') expect(result).toEqual({ kind: 'saving', requestId, draft: 'draft' in state && state.draft });
+    else expect(result).toEqual(states[expected]);
   });
 });
 it('finishes empty when the last choice is saved', () => {
@@ -240,8 +246,11 @@ it('withholds only stop questions on an incomplete read', () => {
 });
 it('reports invalid Save and retains the draft for correction', () => {
   const invalid = { ...draft, choices: [taking('atorvastatin', 9)] };
-  const refused = transition({ kind: 'reviewing', draft: invalid }, { kind: 'save', requestId });
-  expect(refused).toEqual({ kind: 'reviewing', draft: invalid, problem: 'invalid' });
+  const saving = transition({ kind: 'reviewing', draft: invalid }, { kind: 'save', requestId });
+  const result = saveMedicationReview(read(sample()), invalid, ctx);
+  if (result.ok || result.reason !== 'invalid') throw new Error('Expected dose refusal');
+  const refused = transition(saving, { kind: 'invalid', requestId, detail: result.problem });
+  expect(refused).toEqual({ kind: 'reviewing', draft: invalid, problem: 'invalid', detail: { code: 'dose', index: 0 } });
   expect(transition(refused, { kind: 'edit', index: 0, choice: dismiss })).toEqual({ kind: 'reviewing', draft });
 });
 it('reopens a dismissed medicine that was stopped on a date and later started again under a new order', () => {

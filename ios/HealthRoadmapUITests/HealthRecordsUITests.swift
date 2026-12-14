@@ -3,20 +3,7 @@ import XCTest
 /// US-72 AC20, on the demo record (`--demo-record --demo-sample`, DEBUG only) and the demo's Health Records, never a
 /// real one: Add medical records offers Apple Health first; its page imports the demo's three lab results, or with
 /// none in Health Records says how to add a provider. Settings' Health Records row opens the same page.
-final class HealthRecordsUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
-
-    @MainActor
-    private func launch(_ healthRecords: String? = nil) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
-        if let healthRecords { app.launchArguments.append(healthRecords) }
-        app.launch()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Screening")).firstMatch.waitForExistence(timeout: 20),
-                      "My health is up")
-        return app
-    }
-
+final class HealthRecordsUITests: HealthRecordsTestCase {
     @MainActor
     private func openUpload(_ app: XCUIApplication) {
         let upload = app.buttons["Upload labs"].firstMatch

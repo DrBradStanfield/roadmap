@@ -168,7 +168,7 @@
         "nowIso",
         "deviceId"
       ],
-      "returns": "US-78 AC24. Draft (snapshot plus choices) on the same target as medicationImportJson. {ok, record, erase?, outcome: {confirmed}} or refusal, record-changed for stale choices."
+      "returns": "US-78 AC24. Draft (snapshot plus choices) on the same target as medicationImportJson. {ok, record, erase?, outcome: {confirmed}, problem?} or refusal, record-changed for stale choices."
     },
     "labResultsRulesJson": {
       "args": [],

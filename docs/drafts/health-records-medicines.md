@@ -195,8 +195,8 @@ some resources were unread. A clean incremental read cannot clear an earlier gap
 Build the view in health-core. For each identity take the latest version,
 including a withdrawal. Show provider `active` under Current unless negated,
 expired or unresolved. Put the rest under Past with the actual status and any
-uncertainty. Label the date by its field, such as “Written” or “Handed over”.
-Show the effective interval where supplied. Preserve all dates in the detail.
+uncertainty. Show “Prescription”, “Reported” or “Supplied” and a plain status such as “On hold” or “Status not given”.
+Label dates “Prescribed”, “Ended”, “Supplied”, “Prepared”, “From”, “Until”, “Recorded”, “Valid from” or “Valid until”. Show “2 Dec 2026”, “Dec 2026” or “2026” at the supplied precision. Keep all dates in the detail.
 Show “Not supplied” when absent. The list describes what the provider sent.
 An active prescription is no proof of use. A completed supply is no proof of a stop.
 
@@ -207,7 +207,7 @@ status and date on its own line within the group. Never merge identities or
 transfer a stop between them. Different codes can leave two groups for the
 same medicine. Two identical labels can share a heading without sharing an answer.
 Keep the section readable when disconnected or unsupported. Hide empty groups.
-Use AC7's empty text on both clients.
+On both clients, hide the card when the record has no provider medicines.
 
 ## Recognition (AC8, AC22)
 
@@ -282,9 +282,9 @@ choice or stop question for it in 0.7.
 
 ## What the person decides (AC9 to AC14, AC23)
 
-Offer eligible Current rows on iPhone. Count distinct targets. Show supporting
-records, conflicting instructions and existing answers together. Require one
-choice per affected class. Never choose by newest prescription across identities.
+Count distinct targets in “N medicines to review”. Show names, directions and existing answers.
+Choose “I take this” or “I don't take this” (dismiss). Nest form and dose under the first. Leave unanswered offers pending.
+Require at least one response and at most one plan answer per class. Never choose by newest prescription across identities.
 A taking offer defers the class stop question. Confirmation replaces the answer. Dismissal can reveal the stop on refresh. Leave competing choices pending unless dismissed.
 
 Skip “taking” if the plan already names the same drug and form and doses

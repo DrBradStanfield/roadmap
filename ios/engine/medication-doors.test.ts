@@ -42,12 +42,29 @@ it('returns counts alone beside the phone copy, replays without writing and draw
   expect(JSON.parse(entry.medicationReviewJson(first.record, 'phone', true, now, 'phone')).offers).toEqual(snapshot.offers);
   const draft: Draft = { ...snapshot, choices: [{ kind: 'taking', drug: 'atorvastatin', dose: 20 }] };
   const save = (record: string, incomplete = false) => entry.medicationReviewSaveJson(JSON.stringify(draft), incomplete, record, 'phone', '', now, 'phone');
+  for (const [choice, problem] of [
+    [{ kind: 'untouched' }, { code: 'empty' }],
+    [{ kind: 'taking', drug: 'atorvastatin', dose: 'unconfirmed' }, { code: 'dose', index: 0 }],
+  ]) {
+    const json = JSON.stringify({ ...draft, choices: [choice] });
+    expect(JSON.parse(await entry.medicationReviewSaveJson(json, false, first.record, 'phone', '', now, 'phone')))
+      .toEqual({ ok: false, problem, record: '', outcome: { confirmed: 0 } });
+  }
   expect(JSON.parse(await save(first.record, true)).outcome).toEqual({ confirmed: 1 });
   const saved = JSON.parse(await save(first.record));
   expect(saved.outcome).toEqual({ confirmed: 1 });
   const stripIds = (f: RoadmapFile) => JSON.parse(JSON.stringify(f, (k, v) => k === 'id' ? undefined : v));
   expect(stripIds(JSON.parse(saved.record))).toEqual(stripIds(saveMedicationReview(file, draft, ctx).file));
   await expect(save(saved.record)).rejects.toMatchObject({ reason: 'record-changed' });
+});
+
+it('returns the form problem when taking semaglutide without choosing a form', async () => {
+  const orders = JSON.stringify([sample('semaglutide')]);
+  const { record } = JSON.parse(await entry.medicationImportJson(orders, '', 'phone', '', now, 'phone'));
+  const snapshot = JSON.parse(entry.medicationReviewJson(record, 'phone', false, now, 'phone'));
+  const draft = JSON.stringify({ ...snapshot, choices: [{ kind: 'chooseForm' }] });
+  const reply = await entry.medicationReviewSaveJson(draft, false, record, 'phone', '', now, 'phone');
+  expect(JSON.parse(reply)).toMatchObject({ ok: false, problem: { code: 'form', index: 0 } });
 });
 
 async function opened() {

@@ -4,11 +4,11 @@ import Observation
 /// Both screens use the same lines. Only medicationListJson chooses their groups and order.
 struct ProviderMedicine: Decodable, Equatable, Identifiable {
     struct Resource: Decodable, Equatable {
-        let externalId, resourceType: String
+        let externalId: String
     }
 
     let row: Resource
-    let displayName, directions, providerStatus, date: String
+    let displayName, directions, kind, providerStatus, date: String
     let note: String?
     var id: String { row.externalId }
 }
@@ -37,7 +37,7 @@ enum ProviderMedicines: Equatable {
 }
 
 /// US-78 AC10. The optional doors read a snapshot and save a draft. There is no
-/// transition door. MedicationReviewTests follows medication-review.test.ts in order.
+/// transition door. Both clients replay medication-review-cases.json.
 enum MedicationReview: Equatable {
     case empty
     case pending(Snapshot)
@@ -46,13 +46,13 @@ enum MedicationReview: Equatable {
     case failed(Draft, Failure)
     case saved(Snapshot)
 
-    enum Problem { case invalid }
+    enum Problem: Equatable { case invalid(MedicationProblem) }
     enum Failure { case stale, save }
     enum Event {
         case refresh(Snapshot), open, back, erase, finish
         case edit(Int, Choice), save(String)
         case success(String, Snapshot), failure(String, Failure)
-        case invalid(String)
+        case invalid(String, MedicationProblem)
     }
 
     struct Snapshot: Equatable {
@@ -75,7 +75,7 @@ enum MedicationReview: Equatable {
     }
 
     enum Choice: Equatable, Encodable {
-        case untouched, chooseForm, keep, stop, dismiss, remove
+        case untouched, chooseForm, keep, stop, dismiss
         case taking(String, Dose)
 
         enum Dose: Equatable {
@@ -93,7 +93,6 @@ enum MedicationReview: Equatable {
             case .keep: kind = "keep"
             case .stop: kind = "stop"
             case .dismiss: kind = "dismiss"
-            case .remove: kind = "remove"
             case .taking(let drug, let dose):
                 kind = "taking"
                 try values.encode(drug, forKey: .drug)
@@ -118,32 +117,6 @@ enum MedicationReview: Equatable {
             let data = try JSONEncoder().encode(choices)
             return String(snapshot.json.dropLast()) + ",\"choices\":" + String(decoding: data, as: UTF8.self) + "}"
         }
-
-        var correction: String? {
-            guard choices.count == snapshot.offers.count else { return "Review your choices." }
-            var answered = Set<String>()
-            var resolved = false
-            for (choice, offer) in zip(choices, snapshot.offers) {
-                if choice == .untouched { continue }
-                resolved = true
-                if choice == .dismiss || choice == .remove { continue }
-                guard answered.insert(offer.row.key).inserted else {
-                    return "Choose only one medicine for \(offer.row.label)."
-                }
-                switch (offer.kind, choice) {
-                case (.stop, .keep), (.stop, .stop): continue
-                case (.taking, .chooseForm): return "Choose the injection or the tablet."
-                case (.taking, .taking(let drug, let dose)):
-                    guard let option = offer.drugs.first(where: { $0.value == drug }) else { return "Review your choices." }
-                    if dose == .unknown { continue }
-                    guard case .listed(let mg) = dose, option.doses.contains(mg) else {
-                        return "Choose your dose for \(option.label) or say you do not know it."
-                    }
-                default: return "Review your choices."
-                }
-            }
-            return resolved ? nil : "Choose at least one medicine to review."
-        }
     }
 
     private static func pendingOrEmpty(_ snapshot: Snapshot) -> Self {
@@ -155,7 +128,8 @@ enum MedicationReview: Equatable {
         case (_, .erase): return .empty
         case (.saving(_, let id), .success(let reply, let next)) where reply == id: return .saved(next)
         case (.saving(let draft, let id), .failure(let reply, let reason)) where reply == id: return .failed(draft, reason)
-        case (.saving(let draft, let id), .invalid(let reply)) where reply == id: return .reviewing(draft, .invalid)
+        case (.saving(let draft, let id), .invalid(let reply, let detail)) where reply == id:
+            return .reviewing(draft, .invalid(detail))
         case (.saving, _), (.reviewing, .refresh), (.failed(_, .save), .refresh): return state
         case (_, .refresh(let snapshot)): return pendingOrEmpty(snapshot)
         case (.saved(let next), .finish): return pendingOrEmpty(next)
@@ -170,7 +144,7 @@ enum MedicationReview: Equatable {
             draft.choices[i] = choice
             return .reviewing(draft)
         case (.reviewing(let draft, _), .save(let id)), (.failed(let draft, _), .save(let id)):
-            return draft.correction == nil ? .saving(draft, id) : .reviewing(draft, .invalid)
+            return .saving(draft, id)
         default: return state
         }
     }
@@ -178,7 +152,7 @@ enum MedicationReview: Equatable {
     var rowTitle: String? {
         guard case .pending(let snapshot) = self else { return nil }
         let count = snapshot.offers.count
-        return count == 1 ? "1 medicine from Health Records to review" : "\(count) medicines from Health Records to review"
+        return count == 1 ? "1 medicine to review" : "\(count) medicines to review"
     }
 
     var draft: Draft? {
@@ -194,11 +168,24 @@ enum MedicationReview: Equatable {
     }
 
     var message: String? {
+        let failedSave = "Your choices could not be saved. Try again."
         switch self {
-        case .reviewing(let draft, .invalid): draft.correction ?? "Review your choices."
-        case .failed(_, .save): "Your choices could not be saved. Try again."
-        case .failed(_, .stale): "Your record changed. Reload the medicines and check your choices again."
-        default: nil
+        case .reviewing(let draft, .invalid(let detail)):
+            switch detail.code {
+            case .empty: return "Choose at least one medicine."
+            case .form: return "Choose the injection or the tablet."
+            case .duplicate, .dose:
+                guard let i = detail.index, draft.snapshot.offers.indices.contains(i), draft.choices.indices.contains(i) else { return failedSave }
+                let offer = draft.snapshot.offers[i]
+                if detail.code == .duplicate { return "Choose only one medicine for \(offer.row.label)." }
+                guard case .taking(let value, _) = draft.choices[i],
+                      let drug = offer.drugs.first(where: { $0.value == value }) else { return failedSave }
+                return "Choose your dose for \(drug.label) or say you are not sure."
+            case .invalid: return failedSave
+            }
+        case .failed(_, .save): return failedSave
+        case .failed(_, .stale): return "Your record changed. Check your choices again."
+        default: return nil
         }
     }
 }
@@ -244,10 +231,25 @@ extension MedicationReview.Snapshot {
 
     private(set) var list = ProviderMedicines.unavailable
     private(set) var review = Review.empty
+    // Two consecutive refusals can have identical text, even within one render.
+    private(set) var messageClaim: String?
+
+    // Keep the opening identity through the dismissal animation, even after Back drops the draft.
+    private var sheetTarget: AppleHealthSync.ClinicalTarget?
+
+    func asksOffer(on target: AppleHealthSync.ClinicalTarget?) -> Bool {
+        sheetTarget != nil && sheetTarget == target
+    }
 
     func send(_ event: Review.Event) {
+        let previous = review
         review = Review.transition(review, event)
-        if case .erase = event { list = .unavailable }
+        if case .saving(_, let id) = previous, review.message != nil { messageClaim = id }
+        if case .open = event, let draft = review.draft { sheetTarget = draft.snapshot.target }
+        if case .erase = event {
+            sheetTarget = nil
+            list = .unavailable
+        }
     }
 
     /// Only publish answers from one draw. A refresh while editing never replaces
@@ -269,11 +271,18 @@ extension MedicationReview.Snapshot {
                                         rows: health.store.myData?.medicines?.value ?? [])
     }
 
-    func refresh(_ health: AppleHealthSync) async {
+    func refresh(_ health: AppleHealthSync, reload: Bool = false) async {
         let screen = Screen(health)
         do {
             let snapshot = try await read(health, on: screen)
-            send(.refresh(snapshot))
+            // An automatic refresh must not close a stale sheet or reopen one left with Back.
+            if case .failed(_, .stale) = review {
+                guard reload else { return }
+                send(.refresh(snapshot))
+                send(.open)
+            } else if !reload {
+                send(.refresh(snapshot))
+            }
         } catch {
             guard !Task.isCancelled, screen == Screen(health), review.draft == nil else { return }
             // An older engine can have a list without a review door.
@@ -281,9 +290,16 @@ extension MedicationReview.Snapshot {
         }
     }
 
-    func save(_ health: AppleHealthSync) async {
+    @discardableResult
+    func save(_ health: AppleHealthSync) -> Task<Void, Never>? {
+        guard !review.busy else { return nil }
         let id = UUID().uuidString
         send(.save(id))
+        guard case .saving(_, let claim) = review, claim == id else { return nil }
+        return Task { await write(health, id: id) }
+    }
+
+    private func write(_ health: AppleHealthSync, id: String) async {
         guard case .saving(let draft, let claim) = review, claim == id else { return }
         let target = draft.snapshot.target
         guard let json = try? draft.encoded() else { send(.failure(id, .save)); return }
@@ -291,7 +307,7 @@ extension MedicationReview.Snapshot {
         guard case .saving(_, let current) = review, current == id else { return }
         switch result {
         case .failure(.moved): send(.erase)
-        case .failure(.invalid): send(.invalid(id))
+        case .failure(.invalid(let detail)): send(.invalid(id, detail))
         case .failure(.stale): send(.failure(id, .stale))
         case .failure: send(.failure(id, .save))
         case .success:

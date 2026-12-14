@@ -28,16 +28,16 @@ final class MedicationReviewTests: XCTestCase {
                                memory: HealthSyncMemory(defaults: defaults), medicationMemory: MedicationMemory(defaults: defaults))
     }
 
-    private func opened() async throws -> (AppleHealthSync, MedicationPage) {
+    private func opened(engine: HealthEngine? = nil) async throws -> (AppleHealthSync, MedicationPage) {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
         health.pendingMedicines = [MedicationImportTests.order]
-        let sync = try parts(health, engine: HealthEngine())
+        let sync = try parts(health, engine: engine ?? HealthEngine())
         let imported = await sync.importMedicines().task.value
         XCTAssertEqual(imported, .imported(1))
         let page = MedicationPage()
         await page.refresh(sync)
-        XCTAssertEqual(page.review.rowTitle, "1 medicine from Health Records to review")
+        XCTAssertEqual(page.review.rowTitle, "1 medicine to review")
         page.send(.open)
         XCTAssertEqual(page.review.draft?.choices, [.untouched])
         return (sync, page)
@@ -46,25 +46,27 @@ final class MedicationReviewTests: XCTestCase {
     func testListKeepsTheEnginesSectionsGroupsAndOrder_US78_AC6() throws {
         let json = """
         {"current":[[
-          {"row":{"externalId":"first","resourceType":"MedicationRequest"},"displayName":"Z",
-           "directions":"One daily","providerStatus":"active","date":"Written 2026-12-02"},
-          {"row":{"externalId":"second","resourceType":"MedicationStatement"},"displayName":"A",
-           "directions":"Not supplied","providerStatus":"active","date":"Not supplied"}]],
-         "past":[[{"row":{"externalId":"old","resourceType":"MedicationDispense"},"displayName":"A",
-           "directions":"Not supplied","providerStatus":"active","date":"Not supplied","note":"Order unclear"}]]}
+          {"row":{"externalId":"first","resourceType":"MedicationRequest"},"kind":"Prescription","displayName":"Z",
+           "directions":"One daily","providerStatus":"Active","date":"Prescribed 2 Dec 2026"},
+          {"row":{"externalId":"second","resourceType":"MedicationStatement"},"kind":"Reported","displayName":"A",
+           "directions":"Not supplied","providerStatus":"Active","date":"Not supplied"}]],
+         "past":[[{"row":{"externalId":"old","resourceType":"MedicationDispense"},"kind":"Supplied","displayName":"A",
+           "directions":"Not supplied","providerStatus":"Active","date":"Not supplied","note":"Order unclear"}]]}
         """
         guard case .listed(let current, let past) = try ProviderMedicines.read(json) else { return XCTFail() }
         XCTAssertEqual(current.map { $0.lines.map(\.displayName) }, [["Z", "A"]])
-        XCTAssertEqual(current[0].lines.first?.date, "Written 2026-12-02")
+        XCTAssertEqual(current[0].lines.first?.date, "Prescribed 2 Dec 2026")
+        XCTAssertEqual(current[0].lines.map(\.kind), ["Prescription", "Reported"])
+        XCTAssertEqual(past[0].lines.first?.kind, "Supplied")
         XCTAssertEqual(current[0].lines.last?.directions, "Not supplied")
         XCTAssertEqual(past.first?.lines.first?.note, "Order unclear")
-        XCTAssertEqual(try ProviderMedicines.read(#"{"current":[],"past":[],"empty":"No medicines from Health Records yet."}"#), .empty)
+        XCTAssertEqual(try ProviderMedicines.read(#"{"current":[],"past":[]}"#), .empty)
     }
 
     func testLongProviderNameWrapsAtLargestSize_US78_AC6() {
         func height(_ name: String) -> CGFloat {
-            let line = ProviderMedicine(row: .init(externalId: "demo", resourceType: "MedicationRequest"),
-                                        displayName: name, directions: "Not supplied", providerStatus: "active",
+            let line = ProviderMedicine(row: .init(externalId: "demo"),
+                                        displayName: name, directions: "Not supplied", kind: "Prescription", providerStatus: "Active",
                                         date: "Not supplied", note: nil)
             let host = UIHostingController(rootView: ProviderMedicineLine(line: line).dynamicTypeSize(.accessibility5))
             host.safeAreaRegions = []
@@ -85,52 +87,68 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertNil(page.review.rowTitle)
     }
 
-    /// Columns and rows follow medication-review.test.ts, including late replies.
     func testTransitionTable_US78_AC10() async throws {
+        struct Table: Decodable {
+            let states: [String]
+            let events: [String: String]
+        }
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "medication-review-cases", withExtension: "json"))
+        let table = try JSONDecoder().decode(Table.self, from: Data(contentsOf: url))
         let (_, page) = try await opened()
         let snapshot = try XCTUnwrap(page.review.draft?.snapshot)
         let draft = S.Draft(snapshot: snapshot, choices: [.dismiss])
-        let states: [S] = [
-            .empty, .pending(snapshot), .reviewing(draft), .saving(draft, "claim"),
-            .failed(draft, .save), .failed(draft, .stale), .saved(snapshot), page.review
+        let problem = MedicationProblem(code: .empty, index: nil)
+        let edit = S.Choice.taking("atorvastatin", .unknown)
+        let states: [String: S] = [
+            "empty": .empty, "pending": .pending(snapshot), "reviewing": .reviewing(draft),
+            "saving": .saving(draft, "claim"), "failed": .failed(draft, .save), "stale": .failed(draft, .stale),
+            "saved": .saved(snapshot), "untouched": page.review, "correction": .reviewing(draft, .invalid(problem))
         ]
-        let table: [(S.Event, String)] = [
-            (.refresh(snapshot), "pending pending - - - pending pending -"),
-            (.open, "- reviewing - - - - - -"),
-            (.edit(0, .taking("atorvastatin", .unknown)), "- - reviewing - reviewing - - reviewing"),
-            (.back, "- - pending - pending empty - pending"),
-            (.save("claim"), "- - saving - saving - - invalid"),
-            (.failure("claim", .save), "- - - failed - - - -"),
-            (.failure("claim", .stale), "- - - failed - - - -"),
-            (.success("claim", snapshot), "- - - saved - - - -"),
-            (.success("late", snapshot), "- - - - - - - -"),
-            (.failure("late", .save), "- - - - - - - -"),
-            (.finish, "- - - - - - pending -"),
-            (.erase, "empty empty empty empty empty empty empty empty")
+        let events: [String: S.Event] = [
+            "refresh": .refresh(snapshot), "open": .open, "edit": .edit(0, edit), "back": .back,
+            "save": .save("claim"), "failure": .failure("claim", .save), "stale": .failure("claim", .stale),
+            "success": .success("claim", snapshot), "invalid": .invalid("claim", problem),
+            "lateSuccess": .success("late", snapshot), "lateFailure": .failure("late", .save),
+            "lateInvalid": .invalid("late", problem), "finish": .finish, "erase": .erase
         ]
-        for (event, cells) in table {
-            let expected = cells.split(separator: " ")
-            XCTAssertEqual(expected.count, states.count)
-            for (state, cell) in zip(states, expected) {
-                let next = S.transition(state, event)
-                if cell == "-" { XCTAssertEqual(next, state); continue }
-                let kind: String
-                switch next {
-                case .empty: kind = "empty"
-                case .pending: kind = "pending"
-                case .reviewing(_, .invalid): kind = "invalid"
-                case .reviewing: kind = "reviewing"
-                case .saving: kind = "saving"
-                case .failed(let kept, _):
-                    XCTAssertEqual(kept, draft)
-                    kind = "failed"
-                case .saved: kind = "saved"
+        XCTAssertEqual(Set(table.states), Set(states.keys))
+        XCTAssertEqual(Set(table.events.keys), Set(events.keys))
+        for (name, row) in table.events {
+            let event = try XCTUnwrap(events[name])
+            let cells = row.split(separator: " ")
+            XCTAssertEqual(cells.count, table.states.count)
+            for (key, cell) in zip(table.states, cells) {
+                let state = try XCTUnwrap(states[key])
+                let expected: S
+                switch cell {
+                case "-": expected = state
+                case "edited": expected = .reviewing(.init(snapshot: snapshot, choices: [edit]))
+                case "saving": expected = .saving(try XCTUnwrap(state.draft), "claim")
+                default: expected = try XCTUnwrap(states[String(cell)])
                 }
-                XCTAssertEqual(kind, String(cell))
+                XCTAssertEqual(S.transition(state, event), expected, "\(key) × \(name)")
             }
         }
-        XCTAssertEqual(S.transition(states[3], .invalid("claim")), .reviewing(draft, .invalid))
-        XCTAssertEqual(S.transition(states[3], .invalid("late")), states[3])
+    }
+
+    func testDismissLeavesPlanEmptyAndNormalBackAllowsOffer_US78_AC12() async throws {
+        let (sync, page) = try await opened()
+        let target = sync.clinicalTarget
+        let other = AppleHealthSync.ClinicalTarget(identity: target.identity, mark: target.mark, recordId: "another")
+        XCTAssertFalse(page.asksOffer(on: other))
+        page.send(.back)
+        XCTAssertTrue(page.asksOffer(on: sync.clinicalTarget))
+        page.send(.open)
+        await page.save(sync)?.value
+        XCTAssertEqual(page.review.message, "Choose at least one medicine.")
+        page.send(.edit(0, .dismiss))
+        await page.save(sync)?.value
+        XCTAssertEqual(page.review, .empty)
+        let record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sync.store.recordJSON.utf8)) as? [String: Any])
+        let decisions = try XCTUnwrap(record["medicationDecisions"] as? [[String: Any]])
+        XCTAssertEqual(decisions.compactMap { $0["action"] as? String }, ["dismissed"])
+        XCTAssertEqual((record["medications"] as? [Any])?.count, 0)
+        XCTAssertTrue(page.asksOffer(on: sync.clinicalTarget))
     }
 
     func testSaveMatchesTheTypedSheet_US78_AC11_AC12() async throws {
@@ -139,11 +157,11 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertEqual(offer.label, "Strength from your record: confirm your dose")
         XCTAssertEqual(offer.dose, 20)
         page.send(.edit(0, .taking("atorvastatin", .unconfirmed)))
-        await page.save(sync)
-        XCTAssertNotNil(page.review.message)
+        await page.save(sync)?.value
+        XCTAssertEqual(page.review.message, "Choose your dose for Atorvastatin or say you are not sure.")
         XCTAssertNil(sync.store.myData?.medicineRows("cholesterol").first?.summary)
         page.send(.edit(0, .taking("atorvastatin", .listed(20))))
-        await page.save(sync)
+        await page.save(sync)?.value
         XCTAssertEqual(page.review, .empty)
         let reviewed = try XCTUnwrap(sync.store.myData?.medicineRows("cholesterol").first { $0.key == "statin" })
         XCTAssertEqual(reviewed.summary, "Atorvastatin 20 mg")
@@ -175,14 +193,17 @@ final class MedicationReviewTests: XCTestCase {
         let first = try XCTUnwrap(draft.snapshot.offers.first)
         XCTAssertEqual(Set(first.drugs.map(\.value)), ["semaglutide_injection", "semaglutide_oral"])
         let before = sync.store.recordJSON
+        page.send(.edit(0, .chooseForm))
+        await page.save(sync)?.value
+        XCTAssertEqual(page.review.message, "Choose the injection or the tablet.")
         page.send(.edit(0, .taking("semaglutide_oral", .unknown)))
         page.send(.edit(1, .taking("tirzepatide", .unknown)))
-        await page.save(sync)
-        XCTAssertNotNil(page.review.message)
+        await page.save(sync)?.value
+        XCTAssertEqual(page.review.message, "Choose only one medicine for GLP-1.")
         XCTAssertEqual(sync.store.recordJSON, before)
         page.send(.edit(1, .untouched))
-        await page.save(sync)
-        XCTAssertEqual(page.review.rowTitle, "1 medicine from Health Records to review")
+        await page.save(sync)?.value
+        XCTAssertEqual(page.review.rowTitle, "1 medicine to review")
     }
 
     func testFailedPhoneWriteKeepsTheDraftAcrossRefreshAndRetry_US78_AC12() async throws {
@@ -195,14 +216,15 @@ final class MedicationReviewTests: XCTestCase {
         let manager = FileManager.default
         try manager.moveItem(at: file, to: kept)
         try manager.createDirectory(at: file, withIntermediateDirectories: false)
-        await page.save(sync)
+        await page.save(sync)?.value
         XCTAssertEqual(page.review, .failed(draft, .save))
+        XCTAssertEqual(page.review.message, "Your choices could not be saved. Try again.")
         XCTAssertEqual(sync.store.recordJSON, before)
         try manager.removeItem(at: file)
         try manager.moveItem(at: kept, to: file)
         await page.refresh(sync)
         XCTAssertEqual(page.review, .failed(draft, .save))
-        await page.save(sync)
+        await page.save(sync)?.value
         XCTAssertEqual(page.review, .empty)
         XCTAssertEqual(sync.store.myData?.medicineRows("cholesterol").first?.summary, "Atorvastatin")
     }
@@ -212,20 +234,38 @@ final class MedicationReviewTests: XCTestCase {
         page.send(.edit(0, .dismiss))
         await XCTAssertSaved(await sync.store.apply(.form(.medicine(key: "statin", status: "taking", drug: "atorvastatin", dose: 20))))
         let before = sync.store.recordJSON
-        await page.save(sync)
+        await page.save(sync)?.value
         guard case .failed(_, .stale) = page.review else { return XCTFail() }
-        await page.save(sync)
+        await page.save(sync)?.value
         XCTAssertEqual(sync.store.recordJSON, before)
-        await page.refresh(sync)
+        XCTAssertEqual(page.review.message, "Your record changed. Check your choices again.")
+        await page.refresh(sync, reload: true)
         XCTAssertEqual(page.review, .empty)
+        XCTAssertTrue(page.asksOffer(on: sync.clinicalTarget))
+    }
+
+    func testReloadReopensFreshOffers_US78_AC12() async throws {
+        let (sync, page) = try await opened()
+        page.send(.edit(0, .dismiss))
+        await XCTAssertSaved(await sync.store.apply(.form(.medicine(key: "statin", status: "taking", drug: "atorvastatin", dose: 40))))
+        await page.save(sync)?.value
+        await page.refresh(sync)
+        guard case .failed(_, .stale) = page.review else { return XCTFail() }
+        await page.refresh(sync, reload: true)
+        let fresh = try XCTUnwrap(page.review.draft)
+        XCTAssertEqual(fresh.choices, [.untouched])
+        XCTAssertEqual(fresh.snapshot.offers.first?.row.summary, "Atorvastatin 40 mg")
+        page.send(.erase)
+        XCTAssertFalse(page.asksOffer(on: sync.clinicalTarget))
     }
 
     func testErasedPhoneRefusesOpenSheet_US78_AC5() async throws {
         let (sync, page) = try await opened()
         page.send(.edit(0, .taking("atorvastatin", .listed(20))))
         _ = await sync.store.erasePhone(historyJSON: nil) { _ in true }
+        XCTAssertFalse(page.asksOffer(on: sync.clinicalTarget))
         let erased = sync.store.recordJSON
-        await page.save(sync)
+        await page.save(sync)?.value
         XCTAssertEqual(sync.store.recordJSON, erased)
         XCTAssertEqual(page.review, .empty)
         XCTAssertEqual(page.list, .unavailable)
@@ -238,10 +278,9 @@ final class MedicationReviewTests: XCTestCase {
         let pause = ClinicalHold()
         let line = sync.store.chain { await pause.pause() }
         await pause.waitForPause()
-        let save = Task { await page.save(sync) }
-        for _ in 0..<100 where !page.review.busy { await Task.yield() }
+        let save = try XCTUnwrap(page.save(sync))
         XCTAssertTrue(page.review.busy)
-        await page.save(sync)
+        XCTAssertNil(page.save(sync))
         _ = await sync.erased(wasConnected: false)
         pause.release()
         await line.value
@@ -250,7 +289,10 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertEqual(sync.store.recordJSON, before)
     }
 
-    func testSampleOffersDatedStopAndTwoReplacements_US78_AC13() async throws {
+    func testYesKeeps_US78_AC13() async throws { try await answerStop(.keep) }
+    func testNoStops_US78_AC13() async throws { try await answerStop(.stop) }
+
+    private func answerStop(_ choice: S.Choice) async throws {
         try Data(DemoSample.json.utf8).write(to: RecordStore.file(in: folder))
         let sync = try parts(DemoRecord.health(arguments: ["--demo-health-records"]), engine: HealthEngine())
         _ = await sync.importMedicines().task.value
@@ -261,10 +303,11 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertEqual(draft.choices, [.untouched, .untouched, .untouched])
         let i = try XCTUnwrap(draft.snapshot.offers.firstIndex { $0.kind == .stop })
         XCTAssertEqual(draft.snapshot.offers[i].row.key, "ezetimibe")
-        page.send(.edit(i, .stop))
-        await page.save(sync)
-        XCTAssertEqual(page.review.rowTitle, "2 medicines from Health Records to review")
-        XCTAssertEqual(sync.store.myData?.medicineRows("cholesterol").first { $0.key == "ezetimibe" }?.status, .notTaking)
+        page.send(.edit(i, choice))
+        await page.save(sync)?.value
+        XCTAssertEqual(page.review.rowTitle, "2 medicines to review")
+        XCTAssertEqual(sync.store.myData?.medicineRows("cholesterol").first { $0.key == "ezetimibe" }?.status,
+                       choice == .keep ? .taking : .notTaking)
     }
 
     func testDemoAndFixedEvents_US78_AC9_AC18() async throws {
@@ -280,16 +323,19 @@ final class MedicationReviewTests: XCTestCase {
         await page.refresh(sync)
         guard case .listed(let current, let past) = page.list else { return XCTFail() }
         XCTAssertEqual(current.count, 3)
+        XCTAssertEqual(current.first?.lines.first?.kind, "Prescription")
+        XCTAssertEqual(current.first?.lines.first?.providerStatus, "Active")
+        XCTAssertEqual(current.first?.lines.first?.date, "Prescribed 2 Dec 2026")
         XCTAssertEqual(past.first?.lines.first?.displayName, "Ezetimibe")
-        XCTAssertEqual(page.review.rowTitle, "2 medicines from Health Records to review")
+        XCTAssertEqual(page.review.rowTitle, "2 medicines to review")
         page.send(.open)
         page.send(.edit(0, .dismiss))
-        await page.save(sync)
-        XCTAssertEqual(page.review.rowTitle, "1 medicine from Health Records to review")
+        await page.save(sync)?.value
+        XCTAssertEqual(page.review.rowTitle, "1 medicine to review")
         page.send(.open)
         let drug = try XCTUnwrap(page.review.draft?.snapshot.offers.first?.drugs.first)
         page.send(.edit(0, .taking(drug.value, .unknown)))
-        await page.save(sync)
+        await page.save(sync)?.value
         XCTAssertEqual(page.review, .empty)
         XCTAssertEqual(page.list.lines.count, 4)
         XCTAssertEqual(sdk.calls.filter { $0.hasPrefix("event ") && $0 != "event Health Records imported" },

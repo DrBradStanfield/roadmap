@@ -85,12 +85,12 @@ it('shows grouped resources below the cholesterol questions without changing the
   const groups = within(current).getAllByRole('listitem');
   expect(groups).toHaveLength(2);
   const rows = (group: HTMLElement) => [...group.children].map(row => [...row.children].map(field => field.textContent));
-  expect(rows(groups[0])).toEqual([['Lipitor 20 mg', 'Not supplied', 'Order · active', 'Not supplied']]);
+  expect(rows(groups[0])).toEqual([['Lipitor 20 mg', 'Not supplied', 'Prescription · Active', 'Not supplied']]);
   expect(rows(groups[1])).toEqual(expect.arrayContaining([
-    ['Metformin', '500 mg with dinner', 'Statement · active', 'Not supplied'],
-    ['Metformin', 'One daily', 'Order · active', 'Written 2026-12-02'],
+    ['Metformin', '500 mg with dinner', 'Reported · Active', 'Not supplied'],
+    ['Metformin', 'One daily', 'Prescription · Active', 'Prescribed 2 Dec 2026'],
   ]));
-  expect(rows(within(past).getByRole('listitem'))).toEqual([['Metformin', 'Not supplied', 'Supply · completed', 'Handed over 2026-12-02']]);
+  expect(rows(within(past).getByRole('listitem'))).toEqual([['Metformin', 'Not supplied', 'Supplied · Completed', 'Supplied 2 Dec 2026']]);
   expect(full.context).toEqual(empty.context);
   expect(cholesterolEvents()).toEqual(baseline);
 });
@@ -119,5 +119,6 @@ it('keeps unclear versions and a withdrawal in Past and hides Current', async ()
   expect(list.queryByText('Current')).toBeNull();
   expect(list.getByText('Past')).toBeTruthy();
   expect(list.getAllByText('Order unclear')).toHaveLength(2);
+  expect(list.getByText('Prescription · Withdrawn')).toBeTruthy();
   expect(list.getByText('Withdrawn')).toBeTruthy();
 });

@@ -63,7 +63,7 @@ extension RecordStore {
         if let erase = saved.erase {
             await showSavedRecord(saved.record, erase: erase, order: saved.order)
         } else {
-            guard try await commitPhoneDocument(saved.record, over: before) else { throw MedicationFailure.save }
+            guard try await commitPhoneDocument(saved.record, over: before) else { throw MedicationFailure.moved }
         }
         return saved
     }

@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 0f2ffbb519cb6663
+// contractHash: d5c24d9b99966923
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -71,6 +71,21 @@ data class MedicationImportResult(
 )
 
 @Serializable
+data class MedicationProblem(
+    val code: MedicationProblemCode,
+    val index: Long? = null
+)
+
+@Serializable
+enum class MedicationProblemCode {
+    @SerialName("dose") DOSE,
+    @SerialName("form") FORM,
+    @SerialName("duplicate") DUPLICATE,
+    @SerialName("empty") EMPTY,
+    @SerialName("invalid") INVALID
+}
+
+@Serializable
 data class MedicationReviewCounts(
     val confirmed: Long
 )
@@ -80,6 +95,7 @@ data class MedicationReviewResult(
     val ok: Boolean,
     val record: String,
     val erase: String? = null,
+    val problem: MedicationProblem? = null,
     val outcome: MedicationReviewCounts
 )
 

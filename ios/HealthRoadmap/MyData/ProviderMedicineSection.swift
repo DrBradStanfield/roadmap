@@ -23,7 +23,7 @@ struct MedicationPresentation: ViewModifier {
                 Task { await page.refresh(health) }
             }
             .sheet(isPresented: showing, onDismiss: {
-                sheetClosed(asksOffer: true)
+                sheetClosed(asksOffer: page.asksOffer(on: health?.clinicalTarget))
                 // Back restores the opening snapshot. Pick up edits made while it was open.
                 if let health { Task { await page.refresh(health) } }
             }) {
@@ -43,25 +43,32 @@ struct ProviderMedicineSection: View {
                     if let title = page.review.rowTitle {
                         Button { page.send(.open) } label: {
                             HStack(spacing: 12) {
-                                Text(title).fixedSize(horizontal: false, vertical: true)
+                                Text(title)
+                                    .foregroundStyle(Color.accentColor)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 8)
                                 Image(systemName: "chevron.right")
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(.tertiary)
                                     .accessibilityHidden(true)
                             }
-                            .frame(minHeight: 44)
                             .padding(.horizontal, 16)
-                            .contentShape(Rectangle())
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(.interaction, Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.borderless)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityAddTraits(.isButton)
                         .accessibilityLabel(title)
+                        .accessibilityIdentifier("providerMedicines.reviewRow")
                     }
                     section("Current", current)
                     section("Past", past)
                 }
                 .padding(.bottom, 4)
                 .cardGround()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("providerMedicines.card")
                 .analyticsMasked()
                 .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 .listRowBackground(Color.clear)
@@ -91,20 +98,11 @@ struct ProviderMedicineSection: View {
 struct ProviderMedicineLine: View {
     let line: ProviderMedicine
 
-    private var source: String {
-        switch line.row.resourceType {
-        case "MedicationOrder", "MedicationRequest": "Order"
-        case "MedicationStatement": "Statement"
-        case "MedicationDispense": "Supply"
-        default: line.row.resourceType
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(line.displayName).font(.body.weight(.medium))
             Text(line.directions)
-            Text("\(source) · \(line.providerStatus)").foregroundStyle(.secondary)
+            Text("\(line.kind) · \(line.providerStatus)").foregroundStyle(.secondary)
             Text(line.date).foregroundStyle(.secondary)
             if let note = line.note { Text(note).fontWeight(.medium) }
         }
@@ -116,12 +114,12 @@ struct ProviderMedicineLine: View {
     }
 
     private var spokenLine: String {
-        let words: [String?] = [line.displayName, line.directions, source, line.providerStatus, line.date, line.note]
+        let words: [String?] = [line.displayName, line.directions, line.kind, line.providerStatus, line.date, line.note]
         return words.compactMap { $0 }.joined(separator: ", ")
     }
 }
 
-private struct MedicationReviewSheet: View {
+struct MedicationReviewSheet: View {
     let page: MedicationPage
     let health: AppleHealthSync
 
@@ -141,11 +139,11 @@ private struct MedicationReviewSheet: View {
         return page.review.message
     }
 
-    private func submit() {
+    func submit() {
         if case .failed(_, .stale) = page.review {
-            Task { await page.refresh(health) }
+            Task { await page.refresh(health, reload: true) }
         } else {
-            Task { await page.save(health) }
+            page.save(health)
         }
     }
 
@@ -163,7 +161,6 @@ private struct MedicationReviewSheet: View {
                     }
                 }
             }
-            .analyticsMasked()
             .firmTopEdge()
             .safeAreaInset(edge: .bottom) {
                 if let message = correction {
@@ -186,19 +183,21 @@ private struct MedicationReviewSheet: View {
                         ProgressView().accessibilityLabel(action)
                     } else {
                         Button(action, action: submit)
+                            .accessibilityIdentifier("medicineReview.save")
                     }
                 }
             }
         }
+        .analyticsMasked()
         .interactiveDismissDisabled(page.review.busy)
         .pinsRecord()
-        .onChange(of: page.review.message) {
+        .onChange(of: page.messageClaim) {
             if let message = page.review.message { AccessibilityNotification.Announcement(message).post() }
         }
     }
 }
 
-private struct MedicineProposal: View {
+struct MedicineProposal: View {
     typealias Choice = MedicationReview.Choice
     let offer: MedicationReview.Offer
     let choice: Choice
@@ -206,69 +205,99 @@ private struct MedicineProposal: View {
 
     var body: some View {
         Section {
-            ForEach(offer.records) { line in ProviderMedicineLine(line: line) }
+            ForEach(offer.records) { line in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(line.displayName).fontWeight(.medium)
+                    Text(line.directions).font(.subheadline)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
             if let summary = offer.row.summary {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Your answer for \(offer.row.label)")
-                    Text(summary).fontWeight(.medium)
-                    if replacing { Text("Saving will replace this answer.").foregroundStyle(.secondary) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Your answer for \(offer.row.label)")
+                        Text(summary).fontWeight(.medium)
+                    }
+                    .accessibilityElement(children: .combine)
+                    if takingSelected { Text("Saving will replace this answer.").foregroundStyle(.secondary) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
             switch offer.kind {
             case .stop:
-                Text("Did you stop taking this medicine?").fixedSize(horizontal: false, vertical: true)
-                option("Yes, I stopped", .stop)
-                option("No, still taking", .keep)
+                Text("Do you still take this medicine?").fixedSize(horizontal: false, vertical: true)
+                option("Yes, still taking", .keep)
+                option("No, I stopped", .stop)
             case .taking:
-                taking
+                button("I take this", selected: takingSelected) {
+                    if takingSelected { edit(.untouched) }
+                    else if offer.drugs.count == 1, let drug = offer.drugs.first { edit(initial(drug)) }
+                    else { edit(.chooseForm) }
+                }
+                if takingSelected {
+                    if offer.drugs.count > 1 {
+                        group("Which form do you take?") {
+                            ForEach(offer.drugs) { drug in
+                                let selected = selectedDrug?.value == drug.value
+                                button(drug.value == "semaglutide_oral" ? "Tablet" : "Injection", selected: selected) {
+                                    edit(selected ? .chooseForm : initial(drug))
+                                }
+                            }
+                        }
+                    }
+                    if let drug = selectedDrug, MedicineSheet.needsDose(row: offer.row, choice: drug) {
+                        doses(for: drug)
+                    }
+                }
+                option("I don't take this", .dismiss)
             }
-            option("Not mine", .remove)
-            option("Dismiss", .dismiss)
         } header: {
             Text(offer.row.label).textCase(nil)
         }
     }
 
-    private var replacing: Bool {
+    private var takingSelected: Bool {
         switch choice {
-        case .taking, .stop: true
+        case .taking, .chooseForm: true
         default: false
         }
     }
 
-    @ViewBuilder private var taking: some View {
-        ForEach(offer.information.indices, id: \.self) { index in
-            Text(offer.information[index]).fixedSize(horizontal: false, vertical: true)
-        }
-        if let label = offer.label, let dose = offer.dose {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label)
-                Text("\(SupplementSheet.doseText(dose)) mg").fontWeight(.medium)
-            }
-        }
-        if offer.drugs.count > 1 {
-            Text("Which form do you take?")
-        }
-        ForEach(offer.drugs) { drug in
-            let needsDose = MedicineSheet.needsDose(row: offer.row, choice: drug)
-            let initial = Choice.taking(drug.value, needsDose ? .unconfirmed : .unknown)
-            let title = "I take \(drug.label)"
-            if case .taking(let value, _) = choice, value == drug.value {
-                button(title, selected: true) { edit(.untouched) }
-                if needsDose { doses(for: drug, clear: initial) }
-            } else {
-                button(title, selected: false) { edit(initial) }
-            }
-        }
+    private var selectedDrug: MyData.MedicineChoice? {
+        guard case .taking(let value, _) = choice else { return nil }
+        return offer.drugs.first { $0.value == value }
     }
 
-    // Each dose has a full row so the longest answer can wrap at accessibility sizes.
-    @ViewBuilder private func doses(for drug: MyData.MedicineChoice, clear: Choice) -> some View {
-        ForEach(drug.doses, id: \.self) { mg in
-            option("\(SupplementSheet.doseText(mg)) mg", .taking(drug.value, .listed(mg)), clear: clear)
+    private func initial(_ drug: MyData.MedicineChoice) -> Choice {
+        .taking(drug.value, MedicineSheet.needsDose(row: offer.row, choice: drug) ? .unconfirmed : .unknown)
+    }
+
+    private func group<Content: View>(_ title: String, caption: String? = nil, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                if let caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            content()
         }
-        option("I do not know my dose", .taking(drug.value, .unknown), clear: clear)
+        .padding(12)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.leading, 20)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func doses(for drug: MyData.MedicineChoice) -> some View {
+        group("Your dose", caption: offer.label) {
+            ForEach(offer.information.indices, id: \.self) { index in
+                Text(offer.information[index]).font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(drug.doses, id: \.self) { mg in
+                option("\(SupplementSheet.doseText(mg)) mg", .taking(drug.value, .listed(mg)), clear: initial(drug))
+            }
+            option("Not sure", .taking(drug.value, .unknown), clear: initial(drug))
+        }
     }
 
     private func option(_ title: String, _ value: Choice, clear: Choice = .untouched) -> some View {

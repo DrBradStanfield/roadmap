@@ -213,6 +213,7 @@ final class MedicationImportTests: XCTestCase {
         try FileManager.default.removeItem(at: file)
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
         await sync.refresh()
+        guard case .failed = sync.status else { return XCTFail("Expected a phone write failure") }
         XCTAssertEqual(health.medicationAnchors, [nil])
         XCTAssertEqual(medicines.anchor, old)
         XCTAssertEqual(medicines.rules, 0)
@@ -370,6 +371,33 @@ final class MedicationImportTests: XCTestCase {
         XCTAssertEqual(health.medicationAnchors, [old, old, old])
         XCTAssertNotEqual(try XCTUnwrap(medicines.anchor), old)
         XCTAssertEqual(try rows(store), 1)
+    }
+
+    func testInvalidBatchKeepsMemoryAndAllowsTypedWrites_US78_AC16() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let refusal = """
+        HealthEngine = Object.assign({}, HealthEngine);
+        HealthEngine.medicationImportJson = () => Promise.resolve({
+            ok:false, kind:'refused', reason:'invalid-edit', message:'invalid'
+        });
+        """
+        memory.connected = true
+        let old = Data("old".utf8)
+        medicines.advance(old, rules: 1)
+        medicines.incomplete = true
+        let source = try String(contentsOf: url, encoding: .utf8)
+        let sync = try parts(engine: HealthEngine(source: source + "\n" + refusal, sourceURL: nil))
+        await XCTAssertSaved(await sync.store.apply(.add(metric: "weight", value: 82, day: "2026-10-20")))
+        for _ in 1...2 {
+            await sync.refresh()
+            guard case .upToDate = sync.status else { return XCTFail("Expected a completed pass") }
+            XCTAssertEqual(health.saved.map(\.values), [["weight": 82]])
+            XCTAssertEqual(medicines.anchor, old)
+            XCTAssertEqual(medicines.rules, 1)
+            XCTAssertTrue(medicines.incomplete)
+            XCTAssertEqual(try rows(sync.store), 0)
+        }
+        XCTAssertEqual(health.medicationAnchors, [old, old])
     }
 
     func testLockedMedicineReadWaitsForUnlockAndRetries_US78_AC16() async throws {

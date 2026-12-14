@@ -63,7 +63,11 @@ export function medicationEdit(edit: Edit, record: string, recordId: string, era
     }
     const draft = DRAFT.parse(JSON.parse(edit.draft));
     const result = saveMedicationReview(current, draft, { recordId, now, incomplete: edit.incomplete });
-    if (!result.ok) throw new Refusal(result.reason === 'stale' ? 'record-changed' : 'invalid-edit', 'Review the choices again.');
+    if (!result.ok) {
+      if (result.reason === 'stale') throw new Refusal('record-changed', 'Your record changed. Check your choices again.');
+      // No record is committed or returned on a validation failure.
+      return JSON.stringify({ ok: false, record: '', outcome: { confirmed: 0 }, problem: result.problem });
+    }
     const confirmed = draft.choices.filter(({ kind }) => kind === 'taking' || kind === 'stop' || kind === 'keep').length;
     return save(result.file, { confirmed });
   }));

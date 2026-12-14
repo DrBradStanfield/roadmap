@@ -9,10 +9,12 @@ export type Choice =
   | { kind: 'taking'; drug: string; dose: number | null | 'unconfirmed' };
 type Snapshot = { recordId: string; epoch: number; offers: Offer[] };
 export type Draft = Snapshot & { choices: Choice[] };
+export const problemCodes = ['dose', 'form', 'duplicate', 'empty', 'invalid'] as const;
+type Problem = { code: typeof problemCodes[number]; index?: number };
 export type Review =
   | { kind: 'empty' }
   | { kind: 'pending'; snapshot: Snapshot }
-  | { kind: 'reviewing'; draft: Draft; problem?: 'invalid' }
+  | { kind: 'reviewing'; draft: Draft; problem?: 'invalid'; detail?: Problem }
   | { kind: 'saving'; draft: Draft; requestId: string }
   | { kind: 'failed'; draft: Draft; reason: 'stale' | 'save' }
   | { kind: 'saved'; remaining: Snapshot };
@@ -21,6 +23,7 @@ export type Event =
   | { kind: 'open' | 'back' | 'erase' | 'finish' }
   | { kind: 'edit'; index: number; choice: Choice }
   | { kind: 'save'; requestId: string }
+  | { kind: 'invalid'; requestId: string; detail: Problem }
   | { kind: 'success'; requestId: string; remaining: Snapshot }
   | { kind: 'failure'; requestId: string; reason: 'stale' | 'save' };
 
@@ -33,6 +36,9 @@ const pending = (snapshot: Snapshot): Review => snapshot.offers.length ? { kind:
 export function transition(state: Review, event: Event): Review {
   if (event.kind === 'erase') return { kind: 'empty' };
   if (state.kind === 'saving') {
+    if (event.kind === 'invalid' && state.requestId === event.requestId) {
+      return { kind: 'reviewing', draft: state.draft, problem: 'invalid', detail: event.detail };
+    }
     if ((event.kind === 'success' || event.kind === 'failure') && state.requestId === event.requestId) {
       return event.kind === 'success' ? { kind: 'saved', remaining: event.remaining }
         : { kind: 'failed', draft: state.draft, reason: event.reason };
@@ -56,17 +62,16 @@ export function transition(state: Review, event: Event): Review {
     const choices = draft.choices.map((choice, i) => i === event.index ? event.choice : choice);
     return { kind: 'reviewing', draft: { ...draft, choices } };
   }
-  if (event.kind === 'save') return prepare(draft)
-    ? { kind: 'saving', draft, requestId: event.requestId }
-    : { kind: 'reviewing', draft, problem: 'invalid' };
+  // Claim before crossing the async door. Only its matching reply can return the draft for correction.
+  if (event.kind === 'save') return { kind: 'saving', draft, requestId: event.requestId };
   return state;
 }
 
 type Write = NonNullable<ReturnType<typeof recordMedicineWrite>>;
 type Resolution = { offer: Offer; action: FileMedicationDecision['action']; write?: Write };
 
-function prepare({ choices, offers }: Draft): Resolution[] | null {
-  if (choices.length !== offers.length) return null;
+function prepare({ choices, offers }: Draft): Resolution[] | Problem {
+  if (choices.length !== offers.length) return { code: 'invalid' };
   const resolved: Resolution[] = [];
   const answered = new Set<string>();
   for (const [i, choice] of choices.entries()) {
@@ -77,7 +82,8 @@ function prepare({ choices, offers }: Draft): Resolution[] | null {
       resolved.push({ offer, action: choice.kind === 'dismiss' ? 'dismissed' : 'removed' });
       continue;
     }
-    if (answered.has(key)) return null;
+    if (answered.has(key)) return { code: 'duplicate', index: i };
+    if (choice.kind === 'chooseForm') return { code: 'form', index: i };
     answered.add(key);
     if (offer.kind === 'stop' && choice.kind === 'keep') {
       resolved.push({ offer, action: 'kept' });
@@ -85,19 +91,19 @@ function prepare({ choices, offers }: Draft): Resolution[] | null {
     }
     if (offer.kind === 'stop' && choice.kind === 'stop') {
       const write = recordMedicineWrite({ key, status: 'notTaking', drug: null, dose: null });
-      if (!write) return null;
+      if (!write) return { code: 'invalid' };
       resolved.push({ offer, write, action: 'stopped' });
       continue;
     }
-    if (offer.kind !== 'taking' || choice.kind !== 'taking' || !drugs.includes(choice.drug)) return null;
+    if (offer.kind !== 'taking' || choice.kind !== 'taking' || !drugs.includes(choice.drug)) return { code: 'invalid' };
     const { drug, dose } = choice;
     const listed = recordMedicineRows([]).find((m) => m.key === key)?.choices.find((c) => c.value === drug)?.doses;
-    if (dose === 'unconfirmed' || (dose !== null && !listed?.includes(dose))) return null;
+    if (dose === 'unconfirmed' || (dose !== null && !listed?.includes(dose))) return { code: 'dose', index: i };
     const write = recordMedicineWrite({ key, status: 'taking', drug, dose });
-    if (!write) return null;
+    if (!write) return { code: 'invalid' };
     resolved.push({ offer, write, action: 'confirmed' });
   }
-  return resolved.length ? resolved : null;
+  return resolved.length ? resolved : { code: 'empty' };
 }
 
 // The ordered caller supplies the live session identity. Validate the whole batch before allocating ids.
@@ -106,7 +112,7 @@ export function saveMedicationReview(file: RoadmapFile, draft: Draft, context: R
   const live = reviewSnapshot(file, context);
   if (live.recordId !== draft.recordId || live.epoch !== draft.epoch) return stale;
   const resolutions = prepare(draft);
-  if (!resolutions) return { ok: false, reason: 'invalid', file } as const;
+  if (!Array.isArray(resolutions)) return { ok: false, reason: 'invalid', problem: resolutions, file } as const;
   // A newly competing choice in the same class also needs review. Other classes can change independently.
   const affected = new Set(resolutions.map((r) => r.offer.key));
   const visible = (snapshot: Snapshot) => snapshot.offers.filter((o) => affected.has(o.key)).map((o) => stableStringify(o)).sort();

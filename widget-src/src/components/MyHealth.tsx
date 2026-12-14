@@ -133,15 +133,11 @@ const RowsCard = memo(function RowsCard({ rows, onOpen, extra }: { rows: Array<R
   );
 });
 
-const resourceLabels = {
-  MedicationOrder: 'Order', MedicationRequest: 'Order', MedicationStatement: 'Statement', MedicationDispense: 'Supply',
-};
-
 function ProviderMedicineCard() {
   const file = readableRecordSync();
   if (!file) return null;
-  const { current, past, empty } = medicationList(file, new Date().toISOString());
-  if (empty) return null;
+  const { current, past } = medicationList(file, new Date().toISOString());
+  if (!current.length && !past.length) return null;
 
   const section = (title: string, groups: typeof current) => groups.length > 0 && (
     <>
@@ -153,7 +149,7 @@ function ProviderMedicineCard() {
               <div className="md-row-name" key={line.row.id}>
                 <strong className="md-row-label">{line.displayName}</strong>
                 <span>{line.directions}</span>
-                <span className="md-row-meta">{resourceLabels[line.row.resourceType]} · {line.providerStatus}</span>
+                <span className="md-row-meta">{line.kind} · {line.providerStatus}</span>
                 <span className="md-row-meta">{line.date}</span>
                 {line.note && <strong>{line.note}</strong>}
               </div>
