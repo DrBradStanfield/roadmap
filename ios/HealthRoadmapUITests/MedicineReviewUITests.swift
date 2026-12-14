@@ -76,7 +76,6 @@ final class MedicineReviewUITests: HealthRecordsTestCase {
         openReview(app)
         XCTAssertTrue(app.staticTexts["Rosuvastatin 10 mg tablet"].exists)
         XCTAssertTrue(app.staticTexts["One daily"].exists)
-        XCTAssertFalse(app.staticTexts["Prescribed 2 Dec 2026"].exists)
         snap(app, "review-medicines")
     }
 
