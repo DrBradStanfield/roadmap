@@ -179,7 +179,9 @@ function inkOf(text: Element): { capTop: number; baseline: number } | null {
   if (!pen) return null;
   const font = getComputedStyle(text);
   pen.font = `${font.fontStyle} ${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;
-  const { fontBoundingBoxDescent: descent, actualBoundingBoxAscent: cap } = pen.measureText('H');
+  const ink: TextMetrics | undefined = pen.measureText('H'); // nothing on one iOS 26 Safari (US-62 AC8b)
+  if (!ink) return null;
+  const { fontBoundingBoxDescent: descent, actualBoundingBoxAscent: cap } = ink;
   return { capTop: lines[0].bottom - descent - cap, baseline: lines[lines.length - 1].bottom - descent };
 }
 
