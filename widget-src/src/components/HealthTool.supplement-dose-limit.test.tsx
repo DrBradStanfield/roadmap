@@ -139,6 +139,16 @@ describe('US-06 AC25: the web dose box uses the shared limit', () => {
     expect(dose(view.container).value).toBe(typed);
   });
 
+  // US-06 AC32a: pasted text with white space after the three digits counts too, as the shared reader trims it.
+  it.each(['1.000 ', '1.000\u00A0'])('US-06 AC32a: %j pasted over "1.00" leaves the dose from before the edit stored', async typed => {
+    const view = await page(25);
+    await typeKeys(view.container, '1.00', true);
+    fireEvent.change(dose(view.container), { target: { value: typed } });
+    await settle();
+    expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 25 });
+    expect(view.getByRole('alert').textContent).toBe(REFUSED);
+  });
+
   // US-06 AC32a, AC1b: a refused number with two or four digits after the mark keeps the last dose saved.
   it.each([
     ['100000.00', '99999', 99999], ['1.2345', '1.23', 1.23],
