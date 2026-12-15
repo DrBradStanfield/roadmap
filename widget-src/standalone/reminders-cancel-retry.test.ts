@@ -54,8 +54,9 @@ function cloudWrites(cloud: MemoryCloud, next: FileReminderOptIn | undefined, ch
   cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: entry.version + 1 });
 }
 
-/** One app open: fresh modules over the same cloud and the same browser storage. */
-async function open(cloud: MemoryCloud) {
+/** One app open: fresh modules over the same cloud and the same browser storage. `failLoad`: the
+ *  chosen cloud cannot be read, so boot's real `startOnBackend` runs the page on the device record. */
+async function open(cloud: MemoryCloud, failLoad = false) {
   vi.resetModules();
   vi.restoreAllMocks();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -68,7 +69,14 @@ async function open(cloud: MemoryCloud) {
   vi.spyOn(storage.DropboxAdapter.prototype, 'accountEmail').mockResolvedValue(OTHER);
   vi.spyOn(storage.GitHubAdapter.prototype, 'accountEmail').mockResolvedValue(OTHER);
   vi.spyOn(storage.GoogleDriveAdapter.prototype, 'getReminderIdToken').mockResolvedValue(PROOF);
-  await data.initRoadmapStore(new MemoryAdapter(cloud));
+  const adapter = new MemoryAdapter(cloud);
+  if (failLoad) {
+    // The class from this open's module graph, so connect's isStorageFailure() takes it.
+    const { StorageError } = await import('@roadmap/health-core/adapter');
+    vi.spyOn(adapter, 'read').mockRejectedValue(new StorageError('Drive unreachable (test)', undefined, undefined, 503, undefined, 'no-answer'));
+    const { startOnBackend } = await import('./connect');
+    expect((await startOnBackend({ adapter, backend: 'google-drive' }, data.initRoadmapStore)).backend).toBe('local');
+  } else await data.initRoadmapStore(adapter);
   data.setPreEraseHook(reminders.cancelRemindersForErase); // as standalone/app.tsx registers it
   posts.length = 0;
   return { data, reminders, storage };
@@ -176,6 +184,14 @@ describe('US-11 AC20: a failed cancel of a superseded enrolment is sent again on
     expect(localStorage.getItem(OWED_KEY)).toBeNull();
   });
 
+  it('another token held active is not consent for the owed one: the owed token is still cancelled (I3 reads the token)', async () => {
+    const cloud = seed(row(A, 'active', 3));
+    localStorage.setItem(OWED_KEY, JSON.stringify([{ token: B, provider: 'dropbox', record: RECORD }]));
+    await (await open(cloud)).reminders.autoEnrolReminders('dropbox');
+    expect(cancels().map((p) => p.token)).toEqual([B]);
+    expect(localStorage.getItem(OWED_KEY)).toBeNull();
+  });
+
   it('a Drive token the record turns active while its proof is fetched gets no cancel (I3: decided after the proof)', async () => {
     const cloud = seed(row(A, 'active', 1, 'google-drive'));
     localStorage.setItem(OWED_KEY, JSON.stringify([{ token: B, provider: 'google-drive', record: RECORD }]));
@@ -187,6 +203,18 @@ describe('US-11 AC20: a failed cancel of a superseded enrolment is sent again on
     await next.reminders.autoEnrolReminders('google-drive');
     expect(cancels()).toEqual([]);
     expect(localStorage.getItem(OWED_KEY)).toBeNull();
+  });
+
+  it('another tab\'s accepted Turn on while this open fetches the Drive proof: the owed cancel is not sent', async () => {
+    const cloud = seed();
+    await oweAfterErase(cloud, 'google-drive');
+    const page = await open(cloud);
+    vi.spyOn(page.storage.GoogleDriveAdapter.prototype, 'getReminderIdToken').mockImplementation(async () => {
+      localStorage.removeItem(OWED_KEY); // the other tab's forgetOwedCancels
+      return PROOF;
+    });
+    await page.reminders.autoEnrolReminders('google-drive');
+    expect(cancels()).toEqual([]);
   });
 
   it('a Turn on the server takes drops every owed cancel: a refreshed row may be the one it turned back on (I3)', async () => {
@@ -211,6 +239,22 @@ describe('US-11 AC20: a failed cancel of a superseded enrolment is sent again on
     expect(JSON.parse(localStorage.getItem(OWED_KEY)!)).toEqual([{ token: B, provider: 'google-drive', record: RECORD }]);
     // Back on its own record, which holds it active: no cancel, no longer owed.
     localStorage.setItem('health_roadmap_backend', 'memory');
+    await (await open(cloud)).reminders.autoEnrolReminders('google-drive');
+    expect(cancels()).toEqual([]);
+    expect(localStorage.getItem(OWED_KEY)).toBeNull();
+  });
+
+  it('an open whose Drive record cannot be read runs on the device record: the owed cancel waits for an open of the Drive record', async () => {
+    const cloud = seed();
+    await oweAfterErase(cloud, 'google-drive');
+    // Turned on with Drive again elsewhere: the verified lane gives back the same token, now active in the record.
+    cloudWrites(cloud, row(B, 'active', 6, 'google-drive'));
+    // The next open cannot read the Drive file and falls back on-device; the device record holds no token.
+    const fallback = await open(cloud, true);
+    await fallback.reminders.autoEnrolReminders('local');
+    expect(cancels()).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(OWED_KEY)!)).toEqual([{ token: B, provider: 'google-drive', record: RECORD }]);
+    // The open after reads the Drive record, which holds it active: no cancel, no longer owed.
     await (await open(cloud)).reminders.autoEnrolReminders('google-drive');
     expect(cancels()).toEqual([]);
     expect(localStorage.getItem(OWED_KEY)).toBeNull();
