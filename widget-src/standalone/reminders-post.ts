@@ -7,7 +7,7 @@
 import { GoogleDriveAdapter } from '../src/storage';
 import { googleDriveConfig } from './google-config';
 import { BRAD_SERVER_ORIGIN } from './server-origin';
-import { safeGetItem, safeRemoveItem, safeSetItem } from '../src/lib/storage';
+import { chosenRecord, safeGetItem, safeRemoveItem, safeSetItem } from '../src/lib/storage';
 import type { ReminderBackend } from './providers';
 
 const REMINDERS_API_URL = `${BRAD_SERVER_ORIGIN}/api/reminders-v2`;
@@ -46,14 +46,15 @@ export function postCancel(token: string, idToken: string | null, keepalive = fa
 }
 
 /** A superseded enrolment's cancels that failed (US-11 AC20): each token with
- *  its provider, nothing else, kept until its cancel lands. */
+ *  its provider and the record this browser had chosen (`chosenRecord`: the
+ *  store and the sign-in), nothing else, kept until its cancel lands. */
 const OWED_KEY = 'hr_reminders_cancel_owed';
-type Owed = { token: string; provider: ReminderBackend };
+type Owed = { token: string; provider: ReminderBackend; record: string };
 
 function owed(): Owed[] {
   try {
     const list: unknown = JSON.parse(safeGetItem(OWED_KEY) ?? '[]');
-    return Array.isArray(list) ? list.filter((o): o is Owed => typeof o?.token === 'string' && o.token !== '') : [];
+    return Array.isArray(list) ? list.filter((o): o is Owed => typeof o?.token === 'string' && o.token !== '' && typeof o.record === 'string') : [];
   } catch {
     return [];
   }
@@ -65,15 +66,30 @@ function keepOwed(list: Owed[]): void {
 }
 
 export function oweCancel(token: string, provider: ReminderBackend): void {
-  keepOwed([...owed().filter((o) => o.token !== token), { token, provider }]);
+  keepOwed([...owed().filter((o) => o.token !== token), { token, provider, record: chosenRecord() }]);
 }
 
-/** Sends each owed cancel again, one at a time, and forgets it once it lands.
+/** A Turn on the server took may have turned an owed token's row back on (rows are keyed by address): none is sent. */
+export function forgetOwedCancels(): void {
+  safeRemoveItem(OWED_KEY);
+}
+
+/** An entry from an earlier sign-in: a log-off came since, so its record is never open here again. */
+function signInEnded(record: string): boolean {
+  try {
+    return chosenRecord(String((JSON.parse(record) as unknown[])[0])) !== record;
+  } catch {
+    return true;
+  }
+}
+
+/** Sends each owed cancel of the record open now again, one at a time, and forgets it once it lands.
  *  A token `isActive` says the record holds active is consent: forgotten, never cancelled (I3). */
 export async function retryOwedCancels(isActive: (token: string) => boolean): Promise<void> {
-  for (const { token, provider } of owed()) {
-    const proof = await cancelProofFor(provider);
-    const done = isActive(token) || await postCancel(token, proof).then((res) => res.ok, () => false);
+  for (const { token, provider, record } of owed()) {
+    const ours = record === chosenRecord();
+    const proof = ours ? await cancelProofFor(provider) : null;
+    const done = ours ? isActive(token) || await postCancel(token, proof).then((res) => res.ok, () => false) : signInEnded(record);
     if (done) keepOwed(owed().filter((o) => o.token !== token));
   }
 }

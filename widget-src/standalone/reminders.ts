@@ -41,7 +41,7 @@ import {
 import type { EraseSeen } from '../src/lib/roadmap-data';
 import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter } from '../src/storage';
 import { eraseCancelTransition, toCancel } from './reminders-erase-cancel';
-import { cancelProofFor, oweCancel, post, postCancel, retryOwedCancels } from './reminders-post';
+import { cancelProofFor, forgetOwedCancels, oweCancel, post, postCancel, retryOwedCancels } from './reminders-post';
 import { cancelReminders, unchangedSince } from './reminders-turn-off';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { addressKey, rowsOf, shownOptIn } from '@roadmap/health-core/reminder-rows';
@@ -202,6 +202,7 @@ export async function optInToReminders(
     throw new Error(body.error || `Could not set up reminders (${res.status}).`);
   }
   const reply = (await res.json()) as { token?: string; email: string };
+  forgetOwedCancels(); // the row this Turn on refreshed may be one owed a cancel (US-11 AC20, I3)
   if (!reply.token) return { email: reply.email, refreshed: true };
   // The silent path awaited lookups and posts since it read the file, and an
   // erase, a Turn off or another device may have decided meanwhile (US-11 AC4,
@@ -361,7 +362,7 @@ export async function autoEnrolReminders(backend: Backend): Promise<void> {
   } finally {
     // The marker only guards an ACTIVE opt-in. Once the file holds none (an
     // erase or a toggle-off landed during this run, whatever the enrolment
-    // answered), no reminder token stays on the device (US-11 AC4).
+    // answered), it goes; only a cancel still owed (US-11 AC20) stays.
     if (getReminderOptIn()?.status !== 'active') safeRemoveItem(SWITCH_CANCELLED_KEY);
   }
 }
