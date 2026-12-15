@@ -84,10 +84,11 @@ function signInEnded(record: string): boolean {
 }
 
 /** Sends each owed cancel of the record open now again, one at a time, and forgets it once it lands.
- *  A token `isActive` says the record holds active is consent: forgotten, never cancelled (I3). */
-export async function retryOwedCancels(isActive: (token: string) => boolean): Promise<void> {
+ *  A token `isActive` says the record holds active is consent: forgotten, never cancelled (I3).
+ *  `loaded` false (an on-device fallback page holds another record than the chosen one): none is sent. */
+export async function retryOwedCancels(isActive: (token: string) => boolean, loaded: boolean): Promise<void> {
   for (const { token, provider, record } of owed()) {
-    const ours = record === chosenRecord();
+    const ours = loaded && record === chosenRecord();
     const proof = ours ? await cancelProofFor(provider) : null;
     if (!owed().some((o) => o.token === token)) continue; // another tab's Turn on dropped it meanwhile
     const done = ours ? isActive(token) || await postCancel(token, proof).then((res) => res.ok, () => false) : signInEnded(record);
