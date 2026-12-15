@@ -895,8 +895,8 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     expect(cut.remaining).toEqual([]);
   });
 
-  // US-35 AC10 with AC2: a call that extracted no file names no ZIP in remaining, so an assistant that keeps asking for
-  // `remaining` stops. A lone ZIP of four or seven whose every model call times out: the fourth and later members start
+  // US-35 AC10 with AC2: a call in which the model read no file names no ZIP in remaining for time, so asking again for
+  // `remaining` ends. A lone ZIP of four or seven whose every model call times out: the fourth and later members start
   // on the 16 s left, and the seventh never starts, yet the ZIP is not named.
   it('a lone ZIP of four or more whose every model call times out is not named in remaining: the call extracted nothing (AC10, AC2)', async () => {
     for (const [members, expected] of [[4, [20_000, 20_000, 20_000, 16_000]], [7, [20_000, 20_000, 20_000, 16_000, 16_000, 16_000]]] as const) {
