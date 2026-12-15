@@ -123,6 +123,34 @@ describe('US-06 AC25: the web dose box uses the shared limit', () => {
     expect(dose(view.container).value).toBe(typed);
   });
 
+  // US-06 AC32a: refused text ending in a decimal mark and exactly three digits may group thousands ("1.000" in many
+  // places is one thousand), so the dose from before the edit goes back even where the shared reader reads a number.
+  // One row or more per mark the reader takes: the dot, the comma, and the Arabic decimal mark (ASCII and Arabic-Indic digits).
+  it.each([
+    ['1.000', false], ['1.000', true], ['5.000', true], ['12.345', true],
+    ['0,250', true],
+    ['1\u066B000', true], ['\u0661\u066B\u0660\u0660\u0660', true],
+  ])('US-06 AC32a: %s (partial saves landing: %s) is refused and leaves the dose from before the edit stored', async (typed, pause) => {
+    const view = await page(25);
+    await typeKeys(view.container, typed, pause);
+    await settle();
+    expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 25 });
+    expect(view.getByRole('alert').textContent).toBe(REFUSED);
+    expect(dose(view.container).value).toBe(typed);
+  });
+
+  // US-06 AC32a, AC1b: a refused number with two or four digits after the mark keeps the last dose saved.
+  it.each([
+    ['100000.00', '99999', 99999], ['1.2345', '1.23', 1.23],
+  ])('US-06 AC32a: %s after %s is refused and keeps the last dose saved', async (typed, before, kept) => {
+    const view = await page(25);
+    await typeKeys(view.container, before, true);
+    fireEvent.change(dose(view.container), { target: { value: typed } });
+    await settle();
+    expect((await persisted()).supplements[0]).toMatchObject({ doseValue: kept });
+    expect(view.getByRole('alert').textContent).toBe(REFUSED);
+  });
+
   it('US-06 AC32: "5000" typed key by key saves 5000', async () => {
     const view = await page(25);
     await typeKeys(view.container, '5000');

@@ -8,7 +8,7 @@ import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
 import { canAddTypedSupplement, supplementDoseSave, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
@@ -129,8 +129,10 @@ useEffect(() => {
                   if (save.kind === 'refused') {
                     // Text that reads as no number at all ("5,000", "2,5,1"): a partial dose this edit sent on the way
                     // ("5") meant something else, so the dose from before the edit goes back, unless a dose from elsewhere
-                    // has replaced it since (US-06 AC32). A number past the rule ("100000") keeps the last one (AC1b).
-                    if (parseLocalisedNumber(raw) === undefined && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                    // has replaced it since (US-06 AC32). So does text ending in a decimal mark and exactly three digits
+                    // ("1.000", "0,250"), which may group thousands (AC32a). A number past the rule ("100000") keeps the last one (AC1b).
+                    const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
+                    if ((parseLocalisedNumber(raw) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
                       onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
                     }
                     return;
