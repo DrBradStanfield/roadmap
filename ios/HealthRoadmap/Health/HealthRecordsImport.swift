@@ -365,6 +365,17 @@ struct HealthRecordsPage: View {
     }
 }
 
+/// The accent button's shape without its fill: an import still to do, beside the page's one filled Done.
+private struct QuietWideButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role, action: configuration.trigger) {
+            configuration.label.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+}
+
 /// The page as drawn for one state, apart so TextSizeLayoutTests lays out every state.
 struct HealthRecordsList: View {
     let state: HealthRecordsImport
@@ -423,7 +434,7 @@ struct HealthRecordsList: View {
                 if buttons.done == .hidden {
                     imports(buttons).buttonStyle(.accent)
                 } else {
-                    imports(buttons).buttonStyle(.bordered).controlSize(.large)
+                    imports(buttons).buttonStyle(QuietWideButtonStyle())
                     Button(HealthRecordsText.done, action: finish)
                         .buttonStyle(.accent)
                         .disabled(buttons.done == .disabled)
