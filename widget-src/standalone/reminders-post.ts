@@ -7,6 +7,7 @@
 import { GoogleDriveAdapter } from '../src/storage';
 import { googleDriveConfig } from './google-config';
 import { BRAD_SERVER_ORIGIN } from './server-origin';
+import { safeGetItem, safeRemoveItem, safeSetItem } from '../src/lib/storage';
 import type { ReminderBackend } from './providers';
 
 const REMINDERS_API_URL = `${BRAD_SERVER_ORIGIN}/api/reminders-v2`;
@@ -42,4 +43,37 @@ export async function cancelProofFor(backend: ReminderBackend): Promise<string |
  *  `.optional()` takes a missing key but answers null with a 400 (US-17 AC1b). */
 export function postCancel(token: string, idToken: string | null, keepalive = false): Promise<Response> {
   return post({ op: 'cancel', token, ...(idToken ? { idToken } : {}) }, keepalive);
+}
+
+/** A superseded enrolment's cancels that failed (US-11 AC20): each token with
+ *  its provider, nothing else, kept until its cancel lands. */
+const OWED_KEY = 'hr_reminders_cancel_owed';
+type Owed = { token: string; provider: ReminderBackend };
+
+function owed(): Owed[] {
+  try {
+    const list: unknown = JSON.parse(safeGetItem(OWED_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((o): o is Owed => typeof o?.token === 'string' && o.token !== '') : [];
+  } catch {
+    return [];
+  }
+}
+
+function keepOwed(list: Owed[]): void {
+  if (list.length > 0) safeSetItem(OWED_KEY, JSON.stringify(list));
+  else safeRemoveItem(OWED_KEY);
+}
+
+export function oweCancel(token: string, provider: ReminderBackend): void {
+  keepOwed([...owed().filter((o) => o.token !== token), { token, provider }]);
+}
+
+/** Sends each owed cancel again, one at a time, and forgets it once it lands.
+ *  A token `isActive` says the record holds active is consent: forgotten, never cancelled (I3). */
+export async function retryOwedCancels(isActive: (token: string) => boolean): Promise<void> {
+  for (const { token, provider } of owed()) {
+    const proof = await cancelProofFor(provider);
+    const done = isActive(token) || await postCancel(token, proof).then((res) => res.ok, () => false);
+    if (done) keepOwed(owed().filter((o) => o.token !== token));
+  }
 }

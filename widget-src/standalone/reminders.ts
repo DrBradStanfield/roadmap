@@ -41,7 +41,7 @@ import {
 import type { EraseSeen } from '../src/lib/roadmap-data';
 import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter } from '../src/storage';
 import { eraseCancelTransition, toCancel } from './reminders-erase-cancel';
-import { cancelProofFor, post, postCancel } from './reminders-post';
+import { cancelProofFor, oweCancel, post, postCancel, retryOwedCancels } from './reminders-post';
 import { cancelReminders, unchangedSince } from './reminders-turn-off';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { addressKey, rowsOf, shownOptIn } from '@roadmap/health-core/reminder-rows';
@@ -242,9 +242,11 @@ export async function optInToReminders(
   const proof = await cancelProofFor(backend);
   // Check consent again after the proof lookup, just before sending (I3).
   if (written ? !supersededByErase() : holdsActive(getReminderOptIn())) throw refused;
-  // Reported by its HTTP status alone, or 'unsent' when no answer came, as the erase's cancel is.
+  // Reported by its HTTP status alone, or 'unsent' when no answer came, as the erase's cancel is,
+  // and owed: the next app open sends it again (US-11 AC20).
   const status = await postCancel(reply.token, proof).then((res) => (res.ok ? null : String(res.status)), () => 'unsent');
   if (status) Sentry.captureException(new Error(`Superseded reminder row cancel failed (${status}).`), { tags: { area: 'reminders', op: 'superseded-cancel' } });
+  if (status) oweCancel(reply.token, backend);
   // A failed save left the token active in the working copy, under the erase it was written for: mark it
   // cancelled there, so a later retry of that save cannot carry it back as live.
   if (written && holdsActive(getReminderOptIn())) setReminderRows([{ status: 'cancelled', token: reply.token, email: reply.email, provider: backend }], erase);
@@ -272,6 +274,8 @@ export async function optInToReminders(
  * them, and the visible statement of exactly that ships alongside (AC1).
  */
 export async function autoEnrolReminders(backend: Backend): Promise<void> {
+  // First, a superseded enrolment's cancel that failed on an earlier visit (US-11 AC20).
+  await retryOwedCancels((token) => rowsOf(getReminderOptIn()).some((row) => row.status === 'active' && row.token === token));
   // Shopify surface only. The Pages / self-host build is marketed as "no Brad
   // server" and runs uploads + chat on the user's OWN key; enrolling THAT user
   // unprompted would post their account email to Brad's server at page load,
@@ -400,7 +404,7 @@ export async function cancelRemindersForErase(): Promise<(seen?: EraseSeen) => P
   }
   // `seen.observed`: the erase's observed set; `seen.landed`: the copy that took its write (US-11 AC15).
   return async ({ observed, landed }: EraseSeen = { observed: undefined, landed: undefined }) => {
-    // An erase leaves no reminder token on the device, not even a cancelled one.
+    // An erase leaves no switch marker on the device; a cancel still owed (US-11 AC20) stays until it lands.
     safeRemoveItem(SWITCH_CANCELLED_KEY);
     const held = teardown;
     teardown = eraseCancelTransition(teardown, { type: 'committed' });
