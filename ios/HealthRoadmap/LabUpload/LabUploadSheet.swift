@@ -12,6 +12,8 @@ struct LabUploadSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.analytics) private var analytics
+    /// Apple Health, the first source where Health Records works (US-72 AC20).
+    @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
     /// The sheet's one named state, moved only by `send(_:)` (LabUploadFlow).
     @State private var step = LabUploadFlow.Step.choose
     /// The source picker on screen, if any: Files, Photos or Scan, never two (`Pick.transition`).
@@ -155,13 +157,29 @@ struct LabUploadSheet: View {
     private var chooser: some View {
         List {
             Section { LabUploadExplainer() }
+            // US-72 AC20: Apple Health first, in its own card, where Health Records works; the header goes with the first card.
+            let appleHealth = health?.offersHealthRecords == true
+            if let health, appleHealth {
+                Section {
+                    NavigationLink {
+                        HealthRecordsPage(health: health) { dismiss() }
+                    } label: {
+                        SourceRow(title: HealthRecordsText.source, symbol: "heart.text.square", detail: HealthRecordsText.sourceDetail)
+                    }
+                    .accessibilityIdentifier("labSource.appleHealth")
+                } header: {
+                    Text(Self.sourcesHeader)
+                } footer: {
+                    Text(HealthRecordsText.sourceFooter)
+                }
+            }
             Section {
                 Button { pick = Pick.transition(pick, .raise(.files)) } label: {
                     SourceRow(title: "Files", symbol: "folder", detail: "A PDF, photo, ZIP or folder")
                 }
                 .accessibilityIdentifier("labSource.files")
             } header: {
-                Text("Where are your medical records?")
+                if !appleHealth { Text(Self.sourcesHeader) }
             } footer: {
                 Text("Files reaches Dropbox, Google Drive and iCloud Drive when their apps are on this iPhone. The app gets only the file you pick.")
             }
@@ -224,6 +242,8 @@ struct LabUploadSheet: View {
             }
         }
     }
+
+    static let sourcesHeader = "Where are your medical records?"
 
     /// The app's words for a pick it could not read at all (an engine too old for the upload).
     static let notRead = "Something went wrong, so this report was not read. Please try again."

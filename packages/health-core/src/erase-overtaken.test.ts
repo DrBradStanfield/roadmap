@@ -20,7 +20,7 @@ function host(cloud: MemoryCloud, heard: Array<RemoteChange | 'resolved'>): Reco
   return {
     tier: 'cloud',
     store: new MemoryAdapter(cloud),
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     deviceId: () => 'phone',
     clock: { now: () => clock },
     timers: { set: () => null, clear: () => {} },

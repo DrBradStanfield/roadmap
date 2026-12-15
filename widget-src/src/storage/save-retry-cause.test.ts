@@ -68,7 +68,7 @@ function host(store: StorageAdapter): RecordHost {
       pending: { get: () => false, set: () => {}, clear: () => {} },
       writesStopped: () => false, wipe: async () => {}, opened: () => {},
     },
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     deviceId: () => 'web-1', clock: { now: () => Date.now() },
     timers: { set: () => ({}), clear: () => {} },
     remoteChanged: () => {}, failureCause: () => 'other', report: () => {},

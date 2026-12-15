@@ -5,6 +5,7 @@
  * history with a correction, and document metadata. Synthetic:
  * plain ids, round numbers, an example.com address and a test token.
  */
+import { provider, decision } from './medication-record.fixtures';
 import { createCoreRow } from './blood-tests';
 import {
   CURRENT_SCHEMA_VERSION, createLabValue, createMeasurement,
@@ -61,6 +62,7 @@ function base(profile: RoadmapProfile, screenings: FileScreenings, extraLabs: Fi
     supplements: [{ id: 'sup-1', supplementKey: 'omega3', supplementName: 'Omega-3', doseValue: 1000, doseUnit: 'mg', status: 'active', startedAt: '2025-04-01T00:00:00.000Z', updatedAt: BEFORE, lamport: 1 }],
     supplementHistory: [{ id: 'sh-1', supplementKey: 'omega3', supplementName: 'Omega-3', doseValue: 1000, doseUnit: 'mg', status: 'active', startedAt: '2025-04-01T00:00:00.000Z', changeType: 'started', updatedAt: '2025-04-01T00:00:00.000Z' }],
     screenings,
+    medicationRecords: [structuredClone(provider)], medicationDecisions: [{ ...decision }],
     screeningHistory: [{ id: 'st-1', screening: 'colorectal', method: 'fit_annual', date: '2025-09', result: 'normal', createdAt: '2025-09-15T08:00:00.000Z', status: 'active', correctsId: null }],
     labValues: [
       lab('l-ldl-1', 'ldl', 3.4, '2026-04-01'),

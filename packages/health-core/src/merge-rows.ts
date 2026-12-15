@@ -1,7 +1,7 @@
-import { stableStringify, type FileDocument, type RecommendationSnapshot } from './roadmap-file';
+import { stableStringify, type FileMedicationRecord, type FileDocument, type RecommendationSnapshot } from './roadmap-file';
 import type { MeasurementStatus } from './validation';
 import { v2FormOf } from './core-rows';
-import { cmpStr, dayOf } from './record-time';
+import { cmpStr, dayOf, latestStamp } from './record-time';
 
 /** A row that participates in append-only slot resolution. */
 interface SlottableRow {
@@ -211,6 +211,19 @@ export function mergeScreeningHistory<T extends Pick<SlottableRow, 'id' | 'creat
  */
 export function unionLog<T extends { id: string }>(local: T[], remote: T[]): T[] {
   return unionRows([...remote, ...local]).sort((a, b) => cmpStr(a.id, b.id));
+}
+
+// Two phones can see one version at different times and know different
+// predecessors. Neither observation changes the provider's content (US-78).
+export function mergeMedicationRecords(local: FileMedicationRecord[], remote: FileMedicationRecord[]): FileMedicationRecord[] {
+  return unionRows([...remote, ...local], ['status', 'createdAt', 'correctsId'], (target, source) => {
+    if (source.status === 'entered-in-error') target.status = source.status;
+    // The later import time is kept so every order of copies gives one row. No erase rule reads it:
+    // an erase that listed nothing drops these rows from the lower epoch (merge.ts CREATED_STAMPS).
+    target.createdAt = latestStamp(target.createdAt, source.createdAt);
+    const link = source.correctsId;
+    if (link != null && (target.correctsId == null || link < target.correctsId)) target.correctsId = link;
+  }).sort((a, b) => cmpStr(a.id, b.id));
 }
 
 /**

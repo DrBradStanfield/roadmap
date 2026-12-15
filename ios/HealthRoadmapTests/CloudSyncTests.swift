@@ -446,6 +446,8 @@ final class CloudSyncTests: XCTestCase, CloudFixtures {
         let us = try engine.blocking { try $0.apply(.units("conventional"), to: web, now: .now, deviceId: "web") }
         dropbox.put(try JSONSerialization.jsonObject(with: Data(try XCTUnwrap(us.record).utf8)) as! [String: Any])
         await sync.syncNow()
+        // The store draws the cloud's news a turn after the sync returns: wait for it, as R1 does.
+        await drawn(store) { store.myData?.unitSystem == "conventional" }
         XCTAssertEqual(store.myData?.unitSystem, "conventional")
         await XCTAssertSaved(await store.apply(.profile(sex: "female")), "an edit with no number in units still saves (F5)")
         guard case .refused = await store.apply(.correct(id: rowId, value: 79)) else { return XCTFail("the replace path: 79 kg must not be 79 lb") }

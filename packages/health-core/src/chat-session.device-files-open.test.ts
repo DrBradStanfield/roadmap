@@ -33,7 +33,7 @@ function host(sync: DeviceStore, state: { fence: string | null; open?: boolean }
   return {
     store: new MemoryAdapter(), deviceId: () => 'laptop', clock: { now: () => (clock += 1) },
     timers: { set: () => 0, clear: () => {} }, remoteChanged: () => {}, failureCause: () => 'other', report: () => {},
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     tier: 'device', sync, clearNamedFiles: () => {}, eraseFence: () => state.fence,
     ...(omit ? {} : { deviceFilesOpen: () => state.open !== false }),
   } as RecordHost;

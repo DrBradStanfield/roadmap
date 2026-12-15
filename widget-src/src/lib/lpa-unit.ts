@@ -8,7 +8,7 @@ import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { LpaUnit, UnitSystem } from '@roadmap/health-core/units';
 import { getLpaUnit, getShownErase, setLpaUnit } from './roadmap-data';
 import { trackProductEvent } from './server-api';
-import { getJson, LPA_CHECK_KEPT_KEY, pageOnChosenRecord, safeGetItem, setJson } from './storage';
+import { chosenRecord, DRAFTS_CLEARED_EVENT, getJson, LPA_CHECK_KEPT_KEY, pageOnChosenRecord, safeGetItem, setJson } from './storage';
 import { answerId } from './stamped-storage';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 
@@ -86,8 +86,9 @@ const TYPED_SOURCES: readonly unknown[] = ['manual', 'manual_correction', 'lab_i
 // panel waiting on a question that is no longer shown (US-04 AC5).
 const keptHere = new Set<string>();
 
-// Read on every page, ungated: kept ids are random row ids, so another record's ids never match this
-// page's rows, and gating the read would only make a page off the chosen record ask again.
+// Read on every page, ungated: kept ids are row ids, which only the record holding those rows carries (a
+// transfer of that record carries its answers too, US-11 AC6); gating the read would only make a page off the
+// chosen record ask again.
 const stored = (): unknown[] => {
   const kept = getJson<unknown>(LPA_CHECK_KEPT_KEY);
   return Array.isArray(kept) ? kept : [];
@@ -122,10 +123,23 @@ export function keepLpaAsIs(id: string): void {
   // written only by a page on the chosen record (US-11 AC6): any other keeps
   // them on this page only, as when the browser refuses the store, so the
   // answer still frees Move (AC2e).
-  // The stored items are written back as they are, so a stamp another tab wrote is kept (US-11 AC17).
-  if (pageOnChosenRecord()) setJson(LPA_CHECK_KEPT_KEY, [...stored(), ...keptHere, id]);
+  // Each answer is stored with its record and the erase the page shows, so an erase clears only earlier
+  // ones (US-11 AC6). Those kept on this page only are written with it, then held here no longer.
+  if (pageOnChosenRecord()) {
+    setJson(LPA_CHECK_KEPT_KEY, [...stored(), ...[...keptHere, id].map((kept) => ({ id: kept, erase: getShownErase(), record: chosenRecord() }))]);
+  }
   if (!stored().map(answerId).includes(id)) keptHere.add(id);
+  else if (pageOnChosenRecord()) keptHere.clear();
   for (const onChange of listeners) onChange();
+}
+
+// An erase this page takes in, or a log-off, drops what the page holds: an answer kept here before it is
+// never written after it (US-11 AC6).
+if (typeof window !== 'undefined') {
+  window.addEventListener(DRAFTS_CLEARED_EVENT, () => {
+    keptHere.clear();
+    for (const onChange of listeners) onChange();
+  });
 }
 
 /** Re-renders the caller when a row is kept as saved: the move panel waits on

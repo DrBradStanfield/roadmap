@@ -1158,7 +1158,7 @@ describe('one blood-test table (US-66)', () => {
       expect(base().schemaVersion).toBe(1);
       expect(edited(base(), { kind: 'add', metric: 'ldl', value: 3.1, day: '2026-09-01' }).schemaVersion).toBe(3);
       expect(edited(base(), { kind: 'add', metric: 'weight', value: 80, day: '2026-09-01' }).schemaVersion).toBe(1);
-      expect(engineSchemaVersion).toBe(4);
+      expect(engineSchemaVersion).toBe(5);
     });
 
     it('a write the phone refused is asked for again: the same old text gives it on the next open', () => {

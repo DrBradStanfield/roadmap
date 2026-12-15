@@ -11,6 +11,7 @@ import { isClinicalDay } from '@roadmap/health-core/measurement-history';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { clearedEraseFor } from './cleared-erase';
 import { randomId } from './random-id';
+import { adoptEntry, clearEntry, restampEntry, type EntryKind } from './stamped-storage';
 
 /** The mirror: HealthTool's copy of the saved record, which the chatbot embed
  *  and the blog bubble read (US-15 AC10). It holds what is saved, never a
@@ -122,6 +123,11 @@ function chosenStore(): string {
  *  a cloud is chosen. Read live; callers import it, never copy it. */
 export function ownsOffFileData(storeId: string): boolean {
   return healthWritesAllowed() && logOffId() === logOffIdAtLoad && chosenStore() === storeId;
+}
+/** Which record this browser has chosen, as an off-file entry names it: the store and the log-off id of its sign-in
+ *  (US-11 AC6). A switch of store, or a log-off, names another record. */
+export function chosenRecord(store = chosenStore()): string {
+  return JSON.stringify([store, logOffId()]);
 }
 /** The same rule for the record this page is on: the device record for a guest, the cloud it fell back from for a
  *  fallback page, the cloud whose record opened last on a cloud. A page still loading is on no record yet and owns
@@ -272,28 +278,32 @@ export const LPA_CHECK_KEPT_KEY = 'health_roadmap_lpa_check_kept';
 /** US-09 AC67: followed by the provider; holds the UTC day of the last cloud id count. Log-off removes them. */
 export const IDENTITY_DAY_KEY = 'hr_cloud_identity_day_';
 
-/**
- * Remove the stored document blobs, both matrices' unsaved drafts and the
- * Lp(a) check's kept answers — the on-device health data an erase would
- * otherwise leave behind. `keepDocument` spares the blobs of documents an
- * erase did not remove (US-09 AC20, AC23): by default none is spared.
- * Answers whether every key it removed reads back as gone: safeRemoveItem
- * drops the error of a remove the storage refused (US-11 AC6). The check reads
- * strictly: a read or a listing that throws is not clean.
- */
-export function clearOffFileHealthData(keepDocument: (ref: string) => boolean = () => false): boolean {
-  const keep = (key: string) => keepDocument(key.slice(DOC_KEY_PREFIX.length));
-  safeRemoveItem(BT_TIMELINE_DRAFT_KEY);
-  safeRemoveItem(VITALS_DRAFT_KEY);
-  dropDraftsOnScreen();
-  removeByPrefix(DOC_KEY_PREFIX, keep);
-  safeRemoveItem(LPA_CHECK_KEPT_KEY);
+/** Visit both drafts, kept answers and all originals. A failed read or listing fails the clear (US-11 AC6). */
+function visitEntries(visit: (key: string, kind: EntryKind) => boolean): boolean {
+  const run = (key: string, kind: EntryKind) => { try { return visit(key, kind); } catch { return false; } };
+  let clean = [run(BT_TIMELINE_DRAFT_KEY, 'draft'), run(VITALS_DRAFT_KEY, 'draft'), run(LPA_CHECK_KEPT_KEY, 'answers')].every(Boolean);
   try {
-    return Object.keys(localStorage).filter((key) => key.startsWith(DOC_KEY_PREFIX)).every(keep)
-      && [BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY].every((key) => localStorage.getItem(key) === null);
-  } catch {
-    return false;
-  }
+    for (const key of Object.keys(localStorage)) if (key.startsWith(DOC_KEY_PREFIX) && !run(key, 'document')) clean = false;
+  } catch { return false; }
+  return clean;
+}
+
+/** At a session's open, each entry written before entries carried their erase takes `erase` and the chosen record (US-11 AC6). */
+export function adoptLegacyEntries(erase: string): void {
+  visitEntries((key, kind) => { adoptEntry(key, kind, erase, chosenRecord()); return true; });
+}
+
+/** A transfer that carried the record from store `from` to store `to` carries this browser's entries too (US-11 AC6). */
+export function carryEntries(from: string, to: string): void {
+  visitEntries((key) => { restampEntry(key, chosenRecord(from), chosenRecord(to)); return true; });
+}
+
+/** Log-off drops all entries and screen drafts. Otherwise clear foreign and older entries, sparing live originals.
+ *  Plain entries take `legacy`. Check that each removal reads back as gone (US-11 AC6). */
+export function clearOffFileHealthData(keepOriginals: ReadonlySet<string> = new Set(), erase?: string, legacy: string | null = null): boolean {
+  if (erase === undefined) dropDraftsOnScreen();
+  const record = chosenRecord();
+  return visitEntries((key, kind) => (kind === 'document' && keepOriginals.has(key.slice(DOC_KEY_PREFIX.length))) || clearEntry(key, kind, erase, legacy, record));
 }
 
 /** Fired by `dropDraftsOnScreen`: a matrix on screen drops its own copy of
@@ -306,19 +316,11 @@ export function dropDraftsOnScreen(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(DRAFTS_CLEARED_EVENT));
 }
 
-/** Remove every stored key under `prefix` (document blobs, named record
- *  files), except those `keep` names. */
-export function removeByPrefix(prefix: string, keep: (key: string) => boolean = () => false): void {
-  for (const key of keysUnder(prefix)) if (!keep(key)) safeRemoveItem(key);
-}
-
-/** The stored keys under `prefix`; none when storage is unavailable. */
-function keysUnder(prefix: string): string[] {
+/** Remove every stored key under `prefix` (document blobs, named record files); none when storage is unavailable. */
+export function removeByPrefix(prefix: string): void {
   try {
-    return Object.keys(localStorage).filter((key) => key.startsWith(prefix));
-  } catch {
-    return [];
-  }
+    for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) safeRemoveItem(key);
+  } catch { /* storage unavailable */ }
 }
 
 /**

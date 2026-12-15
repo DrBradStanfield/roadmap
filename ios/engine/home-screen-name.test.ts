@@ -42,8 +42,11 @@ const lineWith = (source: string, marker: string) => {
   if (!line) throw new Error(`no line with ${marker}`);
   return line;
 };
-const liveCards = swift('AppleHealthMetrics/LiveCards.swift');
+const healthRecords = swift('Health/HealthRecordsImport.swift');
+const appName = /static let appName = "([^"]+)"/.exec(healthRecords)?.[1] ?? '';
+const liveCards = swift('AppleHealthMetrics/LiveCards.swift').replaceAll('\\(HealthRecordsText.appName)', appName);
 const named = {
+  'the Health Records sharing path': lineWith(healthRecords, 'static let howToAdd').replace('\\(appName)', appName),
   'the Health settings path (LiveCards healthPath)': lineWith(liveCards, 'Data Access & Devices ›'),
   'the Health access line (LiveCards access)': lineWith(liveCards, 'static var access'),
   'the delete-it-yourself steps (EraseText)': lineWith(swift('MyData/EraseText.swift'), 'healthDeleteSteps ='),
@@ -56,11 +59,11 @@ const permissionPrompts: Record<string, string> = {
   NSCameraUsageDescription:
     "This app uses the camera to scan a paper lab report. With your agreement, the pages are sent to Dr Brad's server and an AI service to be read.",
   NSHealthShareUsageDescription:
-    'This app reads your sex, month and year of birth, weight, height, waist and blood pressure from Apple Health, so your record and your plan stay up to date without typing. It never keeps your day of birth. Those go only into your record, on this iPhone or in the Dropbox or Google Drive you connect. It also reads your resting heart rate, sleep, VO2 max and steps, which it shows you and keeps only on this iPhone, never in your record.',
+    'This app reads your sex, month and year of birth, weight, height, waist and blood pressure from Apple Health, so your record stays up to date without typing. It never keeps your day of birth. Those go only into your record, on this iPhone or in the Dropbox or Google Drive you connect. It also reads your resting heart rate, sleep, VO2 max and steps, which it shows you and keeps only on this iPhone, never in your record.',
   NSHealthUpdateUsageDescription:
     'This app saves the weight, waist and blood pressure you type into the app to Apple Health.',
   NSHealthClinicalHealthRecordsShareUsageDescription:
-    "This app reads the lab results your healthcare provider sent to Health, so they appear in your plan. They are kept in your record, on this iPhone or in the Dropbox or Google Drive you connect. If you use the chat, your question is sent with your record's values and their recent history.",
+    "This app reads the lab results and medicines your healthcare provider sent to Health. Lab results appear with your other blood tests, and medicines appear in your medicine list. They are kept in your record, on this iPhone or in the Dropbox or Google Drive you connect. If you use the chat, your question is sent with your record's values and their recent history. The medicine list from Health Records is not sent.",
 };
 
 describe('US-25 AC29: directions and the notification title use the home screen name', () => {

@@ -47,6 +47,7 @@ actor HealthEngine {
     /// The global `HealthEngine` the bundle sets (ios/engine/bundle.ts): entry.ts's doors, the
     /// envelope doors answering `{ok, value}` or the failure (US-25 AC49).
     private let exports: JSValue
+    nonisolated let hasMedicineDoors: Bool
     /// HTTP, timers and the cloud calls the engine reaches Swift through.
     let natives: EngineNatives
     /// Set when this is a downloaded engine on trial (EngineBoot, US-25 AC18).
@@ -71,7 +72,7 @@ actor HealthEngine {
         // Made on the engine's queue, the only one that ever touches it.
         let queue = DispatchSerialQueue(label: "engine", qos: .userInitiated)
         self.queue = queue
-        (context, exports, natives) = try queue.sync {
+        (context, exports, natives, hasMedicineDoors) = try queue.sync {
             guard let context = JSContext() else { throw EngineError.missingBundle }
 
             // A bare JSContext has no console. The engine may log a warning; drop it,
@@ -89,7 +90,8 @@ actor HealthEngine {
 
             guard let exports = context.objectForKeyedSubscript("HealthEngine"), !exports.isUndefined
             else { throw EngineError.loadFailed("HealthEngine is not defined") }
-            return (context, exports, natives)
+            let available = Self.medicineDoorsAvailable { exports.objectForKeyedSubscript($0)?.isUndefined == false }
+            return (context, exports, natives, available)
         }
     }
 
@@ -216,21 +218,26 @@ actor HealthEngine {
         try await doorDocumentOriginal(id: id) { EngineNatives.data($0) ?? Data() }
     }
 
+    /// Inspect availability without calling a door that can change the open record.
+    func optionalCall(_ name: String) -> Bool {
+        checkJSThread()
+        guard let function = exports.objectForKeyedSubscript(name) else { return false }
+        return !function.isUndefined
+    }
+
     /// Calls an optional door (bridge-optional.json `optionalDoors`, D3): one the hashed contract
     /// leaves out, so the bridge id stays. A door the engine lacks answers nil, the feature
     /// unavailable, never a crash. The app normally runs an engine at least as new as its bundled
     /// one, so the nil is insurance, not the expected path; but safety rests on it, not on that.
     /// The app's only way to an optional door (EngineBridgeContractTests).
     func optionalCall(_ name: String, _ arguments: [Any]) throws -> String? {
-        checkJSThread()
-        guard let function = exports.objectForKeyedSubscript(name), !function.isUndefined else { return nil }
+        guard optionalCall(name) else { return nil }
         return try call(name, arguments)
     }
 
     /// `optionalCall` for a door that answers a Promise: `read` makes the settled value Swift's.
     func optionalCall<T: Sendable>(_ name: String, _ arguments: [Any], read: @escaping (JSValue) throws -> T) async throws -> T? {
-        checkJSThread()
-        guard let function = exports.objectForKeyedSubscript(name), !function.isUndefined else { return nil }
+        guard optionalCall(name) else { return nil }
         return try await callAsync(name, arguments, read: read)
     }
 

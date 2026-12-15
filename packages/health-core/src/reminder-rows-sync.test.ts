@@ -39,7 +39,7 @@ function host(cloud: MemoryCloud, deviceId: string, writes: string[], announced:
   store.write = (...args: Parameters<MemoryAdapter['write']>) => { writes.push(deviceId); return write(...args); };
   return {
     store,
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     deviceId: () => deviceId,
     clock: { now: () => (tick += 60_000) },
     timers: { set: () => 0, clear: () => {} },

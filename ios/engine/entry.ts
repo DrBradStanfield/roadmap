@@ -41,6 +41,7 @@ import { documentShelf } from './documents';
 import { fileVerdict, PHONE_FILE_TYPES, UPLOAD_LIMITS, zipMemberVerdict } from '../../packages/health-core/src/upload-rules';
 import { checkArgs } from './contract';
 import { uploadPlanOf, uploadStart, uploadStep, uploadUsage, uploadViewOf } from './upload-doors';
+import { medicationEdit, medicationView } from './medication-doors';
 import { uploadSaveRun, type OriginalReader } from './upload-save-door';
 
 // The web APIs the cloud adapters need, over Swift's natives (shim.ts). Absent
@@ -472,3 +473,28 @@ export function remindersJson(recordJson: string, nowIso: string, deviceId: stri
   return JSON.stringify(phoneReminders(file, new Date(nowIso), undefined, firstSeenJson !== undefined));
 }
 
+
+export function medicationRecordsRulesJson(): string {
+  checkArgs('medicationRecordsRulesJson', arguments);
+  return JSON.stringify({ version: 1 });
+}
+
+export function medicationListJson(recordJson: string, nowIso: string, deviceId: string): string {
+  checkArgs('medicationListJson', arguments);
+  return medicationView(recordJson, nowIso, deviceId);
+}
+
+export function medicationReviewJson(recordJson: string, recordId: string, incomplete: boolean, nowIso: string, deviceId: string): string {
+  checkArgs('medicationReviewJson', arguments);
+  return medicationView(recordJson, nowIso, deviceId, { recordId, incomplete });
+}
+
+export async function medicationImportJson(recordsJson: string, recordJson: string, recordId: string, erase: string, nowIso: string, deviceId: string): Promise<string> {
+  checkArgs('medicationImportJson', arguments);
+  return medicationEdit({ records: recordsJson }, recordJson, recordId, erase, nowIso, deviceId);
+}
+
+export async function medicationReviewSaveJson(draftJson: string, incomplete: boolean, recordJson: string, recordId: string, erase: string, nowIso: string, deviceId: string): Promise<string> {
+  checkArgs('medicationReviewSaveJson', arguments);
+  return medicationEdit({ draft: draftJson, incomplete }, recordJson, recordId, erase, nowIso, deviceId);
+}

@@ -127,7 +127,7 @@ async function eraseOutcome(c: Case): Promise<'put back' | 'kept'> {
   stub(c, () => armed);
   const host: RecordHost = {
     tier: 'cloud', store: adapterOf(c),
-    clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+    clearOffFileData: () => {},
     deviceId: () => 'phone', clock: { now: () => Date.parse(NOW) },
     timers: { set: () => ({}), clear: () => {} }, remoteChanged: () => {},
     failureCause: () => 'QuotaExceededError', report: () => {},

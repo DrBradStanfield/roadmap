@@ -45,8 +45,8 @@ function restore() {
 }
 
 describe('the version constants', () => {
-  it('names 4 for history rows; the app reads 4', () => {
-    expect([SCREENING_HISTORY_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION]).toEqual([4, 4]);
+  it('names 4 for history rows; the app reads 5', () => {
+    expect([SCREENING_HISTORY_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION]).toEqual([4, 5]);
   });
 });
 
@@ -139,8 +139,8 @@ describe('a current client', () => {
     expect(migrated.schemaVersion).toBe(1);
   });
 
-  it('refuses a version 5 file', () => {
-    expect(() => migrateFile({ ...(raw(plain()) as object), schemaVersion: 5 }, CTX)).toThrow(SchemaTooNewError);
+  it('refuses a version 6 file', () => {
+    expect(() => migrateFile({ ...(raw(plain()) as object), schemaVersion: 6 }, CTX)).toThrow(SchemaTooNewError);
   });
 });
 

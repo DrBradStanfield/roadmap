@@ -119,7 +119,7 @@ final class TextSizeLayoutTests: XCTestCase {
     /// on an SE and a 17e, from the default size to accessibility XL; the page scrolls instead.
     func testTheAppleHealthPageNeverCutsItsWords_US54_AC8b() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
-        let page = NavigationStack { OnboardingView.healthPage(connecting: false, allow: {}) }
+        let page = NavigationStack { OnboardingView.healthPage(connecting: false, labResults: true, allow: {}) }
         let cases = screens.flatMap { screen in sizes.map { (screen, $0) } }
         let drawn = try drawnTexts(cases.map { (page, $0.1, $0.0.size) })
         for ((screen, category), texts) in zip(cases, drawn) {
@@ -129,10 +129,44 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-54 AC8: at accessibility sizes the real Apple Health page keeps its buttons on
-    /// screen and at least 120 pt for its scrolling words, on an SE and a 17e. The scroll
-    /// region gets only what the buttons leave, so a block of buttons too tall for the
-    /// screen squeezes it to nothing and pushes them off the bottom.
+    func testTheHealthRecordsPageNeverCutsItsWords_US72_AC20() throws {
+        guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
+        let names = Array(repeating: "LDL cholesterol · 3 Dec 2026", count: 6)
+        let states: [HealthRecordsImport] = [.idle, .asking, .importing, .imported(8, names: names), .upToDate,
+                                              .noneAdded, .nothingFound, .failed(HealthRecordsText.failed)]
+        let outcomes: [MedicationImport?] = [nil, .idle, .asking, .importing, .imported(3), .updated, .upToDate, .nothingFound, .failed]
+        let pages: [(HealthRecordsImport, MedicationImport?)] = states.map { ($0, .upToDate) } + outcomes.flatMap { [(.idle, $0), (.imported(8, names: names), $0)] }
+        let cases = [screens[0].size, CGSize(width: 320, height: 568)].flatMap { size in pages.map { ($0, size) } }
+        let drawn = try drawnTexts(cases.map { page, size in
+            (NavigationStack { HealthRecordsList(state: page.0, medicine: page.1, finish: {}) {} }, largest, size)
+        })
+        for ((state, _), texts) in zip(cases, drawn) {
+            XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(state): the page drew its words")
+            XCTAssertEqual(texts.cut, 0, "\(state): no words end in …")
+        }
+    }
+
+    func testUploadAndHealthRecordsPicturesFit_US72_AC20() throws {
+        let states: [HealthRecordsImport?] = [nil, .idle, .importing, .imported(1, names: [])]
+        for state in states {
+            let picture = LabUploadExplainer(healthRecords: state)
+            let size = try measure(picture, at: largest, width: 320 - 64)
+            XCTAssertLessThanOrEqual(size.width, 256)
+            XCTAssertGreaterThan(size.height, 130)
+        }
+    }
+
+    func testHealthRecordsPictureHoldsAllTicksAfterImport_US72_AC20() {
+        for date in [Date(timeIntervalSinceReferenceDate: 0), Date(timeIntervalSinceReferenceDate: 3)] {
+            XCTAssertEqual(LabUploadExplainer.progress(at: date, reduceMotion: true, finished: false), 0.62)
+            for reduce in [false, true] {
+                let end = LabUploadExplainer.progress(at: date, reduceMotion: reduce, finished: true)
+                XCTAssertEqual(LabUploadExplainer.landed(at: end), 3)
+            }
+        }
+    }
+
+    /// Tall buttons can squeeze the scrolling grid off screen at accessibility sizes.
     func testTheAppleHealthPageKeepsRoomToScrollAboveItsButtons_US54_AC8() throws {
         for screen in screens {
             let room = CGSize(width: screen.size.width, height: screen.size.height - screen.insets)
@@ -141,7 +175,7 @@ final class TextSizeLayoutTests: XCTestCase {
                 let window = UIWindow(windowScene: scene)
                 window.frame = CGRect(origin: .zero, size: room)
                 window.traitOverrides.preferredContentSizeCategory = category
-                let host = UIHostingController(rootView: NavigationStack { OnboardingView.healthPage(connecting: false, allow: {}) })
+                let host = UIHostingController(rootView: NavigationStack { OnboardingView.healthPage(connecting: false, labResults: true, allow: {}) })
                 host.safeAreaRegions = []
                 window.rootViewController = host
                 window.makeKeyAndVisible()
@@ -157,16 +191,19 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-54 AC8b: each Apple Health tile's name fits its tile, shrunk at most to the
-    /// tile's 0.8 scale, at every size on both screens: the grid drops columns as text grows.
-    /// (SwiftUI draws a text with a minimum scale factor outside the probe above, so this
-    /// one is measured.)
+    /// Scaled labels bypass the truncation probe, so measure their widths directly.
     func testEveryAppleHealthTileNameFitsItsTile_US54_AC8b() throws {
+        XCTAssertEqual(HealthFillScene.items(labResults: true).count, 8)
+        XCTAssertEqual(HealthFillScene.columns(at: .large), 3)
+        XCTAssertEqual(HealthFillScene.columns(at: .accessibility5), 1)
         for screen in screens {
+            let width = screen.size.width - 48
+            let six = try measure(HealthFillScene(), at: largest, width: width)
+            XCTAssertGreaterThan(try measure(HealthFillScene(labResults: true), at: largest, width: width).height, six.height)
             for category in sizes + [.accessibilityLarge, .accessibilityExtraExtraLarge] {
                 let columns = CGFloat(HealthFillScene.columns(at: DynamicTypeSize(category) ?? .large))
                 let tile = (screen.size.width - 48 - HealthFillScene.spacing * (columns - 1)) / columns // the page's margins
-                for item in HealthFillScene.items {
+                for item in HealthFillScene.items(labResults: true) {
                     let name = try measure(Text(item.name).font(.caption.weight(.medium)).fixedSize(), at: category).width
                     XCTAssertLessThanOrEqual(name * 0.8, tile, "\(screen.name) \(category.rawValue): \(item.name) fits \(Int(columns)) columns")
                 }

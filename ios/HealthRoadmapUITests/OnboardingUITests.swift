@@ -22,11 +22,6 @@ final class OnboardingUITests: XCTestCase {
         return app
     }
 
-    @MainActor
-    private func snap(_ app: XCUIApplication, _ name: String) {
-        keepScreenshot(app.screenshot(), named: name)
-    }
-
     /// Waits for `element` to hold the keyboard: a box focused by its screen (Brad 2026-10-23).
     private func hasFocus(_ element: XCUIElement) -> Bool {
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: element)
@@ -562,15 +557,6 @@ final class OnboardingUITests: XCTestCase {
         let below = (tip.maxY + screen.maxY - 90) / 2, above = (screen.minY + 70 + tip.minY) / 2
         let y = screen.maxY - 90 - tip.maxY >= 60 ? below : above
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: screen.midX, dy: y)).tap()
-    }
-
-    /// Scrolls the screen until `element` can be tapped: up to 30 swipes, as the page is several
-    /// times longer at the largest text size.
-    @MainActor
-    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        _ = element.waitForExistence(timeout: 5)
-        for _ in 0..<30 where !(element.exists && element.isHittable) { app.swipeUp() }
-        return element.exists && element.isHittable
     }
 
     /// Blood tests' heading is on screen, clear of the status bar and the tab bar; the jump pill

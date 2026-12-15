@@ -138,7 +138,7 @@ function recoveredClock(raw: Record<string, unknown>): string {
     ['measurements', 'createdAt'], ['labValues', 'createdAt'], ['documents', 'addedAt'],
     ['medications', 'updatedAt'], ['medicationHistory', 'updatedAt'],
     ['supplements', 'updatedAt'], ['supplementHistory', 'updatedAt'], ['reminderPreferences', 'updatedAt'],
-    ['screeningHistory', 'createdAt'],
+    ['screeningHistory', 'createdAt'], ['medicationRecords', 'createdAt'], ['medicationDecisions', 'createdAt'],
   ]) {
     for (const row of asArray(raw[key])) {
       if (isObject(row)) stamps.push(row[clock]);
@@ -372,6 +372,8 @@ export function migrateFile(
     profile: singleton(raw.profile),
     measurements: blood.measurements,
     medications: stamped(idRowsOf(raw.medications)),
+    medicationRecords: idRowsOf(raw.medicationRecords),
+    medicationDecisions: idRowsOf(raw.medicationDecisions),
     medicationHistory: stamped(idRowsOf(raw.medicationHistory)),
     supplements: stamped(idRowsOf(raw.supplements)),
     supplementHistory: stamped(idRowsOf(raw.supplementHistory)),

@@ -91,6 +91,7 @@ final class Analytics {
         /// US-72: Health showed its lab results sheet (HealthKit said it was needed), and a
         /// batch of lab results landed at least one row. Never a value, a test's name or a count.
         case healthRecordsAsked = "Health Records asked", healthRecordsImported = "Health Records imported"
+        case medicineListImported = "Medicine list imported", medicinesReviewed = "Medicines reviewed and saved"
         /// US-73: one of My health's jump pills tapped, and a save from the Add blood test sheet.
         /// Never which pill, which test or a value.
         case jumpPillTapped = "Jump pill tapped", bloodTestAdded = "Blood test added"

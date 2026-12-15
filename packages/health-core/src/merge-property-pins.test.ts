@@ -92,7 +92,13 @@ function smallFile(r: () => number, side: string): RoadmapFile {
   return file;
 }
 
-const digest = (file: RoadmapFile) => createHash('sha256').update(stableStringify(file) ?? '').digest('hex').slice(0, 16);
+// The seeds hold no provider medicine rows (US-78), so the two arrays must come back empty; they are left out of
+// the digest so the snapshot stays the one written before they existed and proves no other row moved.
+const digest = (file: RoadmapFile) => {
+  const { medicationRecords, medicationDecisions, ...before } = file;
+  expect([medicationRecords, medicationDecisions]).toEqual([[], []]);
+  return createHash('sha256').update(stableStringify(before) ?? '').digest('hex').slice(0, 16);
+};
 
 describe('US-64 A1-2: mergeFiles on 200 seeded pairs matches the snapshot main wrote', () => {
   it('gives the file main gave, byte for byte, in each order', () => {

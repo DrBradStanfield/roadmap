@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: c612cf7a0399dbd7
+// contractHash: 81bec4da1f3a2a15
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -69,6 +69,11 @@ enum class EngineDoor(
     UPLOAD_USAGE_JSON("uploadUsageJson", DoorKind.SYNC, true, true, false, listOf("stateJson"), listOf(), "UploadUsage"),
     UPLOAD_SAVE_JSON("uploadSaveJson", DoorKind.PROMISE, true, true, false, listOf("stateJson", "recordJson", "erase", "nowIso", "deviceId", "originalsJson", "readOriginal"), listOf(), "UploadSaveResult"),
     PHONE_UNIT_SYSTEM("phoneUnitSystem", DoorKind.SYNC, true, true, false, listOf("locale", "timeZone", "measurement", "regionMeasurement"), listOf(), null),
+    MEDICATION_RECORDS_RULES_JSON("medicationRecordsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),
+    MEDICATION_LIST_JSON("medicationListJson", DoorKind.SYNC, true, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf(), null),
+    MEDICATION_REVIEW_JSON("medicationReviewJson", DoorKind.SYNC, true, true, false, listOf("recordJson", "recordId", "incomplete", "nowIso", "deviceId"), listOf(), null),
+    MEDICATION_IMPORT_JSON("medicationImportJson", DoorKind.PROMISE, true, true, false, listOf("recordsJson", "recordJson", "recordId", "erase", "nowIso", "deviceId"), listOf(), "MedicationImportResult"),
+    MEDICATION_REVIEW_SAVE_JSON("medicationReviewSaveJson", DoorKind.PROMISE, true, true, false, listOf("draftJson", "incomplete", "recordJson", "recordId", "erase", "nowIso", "deviceId"), listOf(), "MedicationReviewResult"),
     LAB_RESULTS_RULES_JSON("labResultsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),
     PHONE_EDIT("phoneEdit", DoorKind.SYNC, true, true, false, listOf("recordJson", "editJson", "shownEpoch", "shownUnits", "shownLpaUnit", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome");
 }

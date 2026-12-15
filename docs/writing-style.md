@@ -31,6 +31,10 @@ Source: Wikipedia "Signs of AI writing" (Aug 2026), distilled to what matters fo
 
 **Vague authority.** "Experts argue", "studies show", "research suggests" without the named study = ban. Name the trial, year, and number (this is already citation discipline — same rule, style angle).
 
+**Bare facts side by side (Brad 2026-12-14).** Two flat sentences next to each other look like an argument without making one. Try "because", "although" or "so" between them: if one fits, say it; if none fits, one of the sentences goes. A study's limit always carries its "so" for the viewer.
+- ❌ "The trial was small, and 70 percent of the men smoked."
+- ✅ Brad's fix: "…so that population doesn't represent today's population and because the trial is small, the results can easily swing one way or the other due to chance."
+
 **Formulaic wrap-ups.** No "In summary / In conclusion / Overall", no paragraph restating what the reader just read (once-and-done), no "Despite these challenges…" pivots, no "Future outlook" sections.
 
 **Narrator meta vs Brad's signposts (scripts; Brad 2026-10-19).** Banned AI narrator meta: compressed aphorisms ("Supplements face the same wall"), recap stacks, "And in [year] came the X", "Here's the difference / Here's the change", one-word verdict fragments ("Encouraging."), self-praising "honest", and the staged self-correction "I had thought most of this came from cells in a dish. It didn't." Allowed, because Brad writes them himself: plain viewer-directed signposts that name the next subject, his verdict or an earlier set-up ("Which brings us to astaxanthin.", "So here's my take on Lp(a).", "Here are 5 potential explanations." (a numbered list inside one section, only after the opening paragraph of Section 2, per `writing-rules-voice.md` Rule 30's position test), "But I don't think so, and here's why.", "Let's keep going to find out.", "As I mentioned earlier…"). The test: does the line name the next subject, question or verdict (allowed), or the script's structure, meaning or a recap (banned)? Don't flag Brad's signposts in a style audit.
@@ -61,7 +65,8 @@ Source: Wikipedia "Signs of AI writing" (Aug 2026), distilled to what matters fo
 4. Scan for "not just… but", "isn't… it's", triplet lists.
 5. Read the last paragraph: if it summarizes, cut it.
 6. Read once for mannered prose: any metaphor or flourish a literal phrase could replace, replace.
-7. Then run the CLAUDE.md forbidden-words scan as usual.
+7. Read each study limit and each pair of short flat sentences: is the "so" or "because" said?
+8. Then run the CLAUDE.md forbidden-words scan as usual.
 
 A draft that fails any step gets rewritten, not annotated.
 

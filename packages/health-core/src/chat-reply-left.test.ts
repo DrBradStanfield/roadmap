@@ -52,7 +52,7 @@ describe('US-15 AC92: repliesLeft, the left branch of done read before it runs',
 const cloudHost = (store: MemoryAdapter) => ({
   store, deviceId: () => 'phone', clock: { now: () => Date.parse(T0) }, timers: { set: () => 0, clear: () => {} },
   remoteChanged: () => {}, failureCause: () => 'other', report: () => {}, clearOffFileData: () => {},
-  clearedErase: () => null, noteCleared: () => {}, tier: 'cloud',
+  tier: 'cloud',
   mirror: { adapter: new MemoryAdapter(), pending: { get: () => false, set: () => {}, clear: () => {} }, writesStopped: () => false, wipe: async () => {}, opened: () => {} },
 }) as unknown as RecordHost;
 const exchange = { conversationId: 'c1', isNew: true, userText: 'synthetic question', assistantText: 'synthetic answer', assistantMessageId: 'assistant-n1' };

@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: c612cf7a0399dbd7
+// contractHash: 81bec4da1f3a2a15
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -52,6 +52,52 @@ data class LabSearchMatch(
     val key: String,
     val kind: String,
     val units: List<String>
+)
+
+@Serializable
+data class MedicationImportCounts(
+    val medicines: Long,
+    val added: Long,
+    val withdrawn: Long,
+    val alreadyInRecord: Long,
+    val notRead: Long
+)
+
+@Serializable
+data class MedicationImportResult(
+    val ok: Boolean,
+    val record: String,
+    val erase: String? = null,
+    val outcome: MedicationImportCounts
+)
+
+@Serializable
+data class MedicationProblem(
+    val code: MedicationProblemCode,
+    val index: Long? = null
+)
+
+@Serializable
+enum class MedicationProblemCode {
+    @SerialName("dose") DOSE,
+    @SerialName("form") FORM,
+    @SerialName("duplicate") DUPLICATE,
+    @SerialName("empty") EMPTY,
+    @SerialName("invalid") INVALID
+}
+
+@Serializable
+data class MedicationReviewCounts(
+    val confirmed: Long
+)
+
+@Serializable
+data class MedicationReviewResult(
+    val ok: Boolean,
+    val record: String,
+    val erase: String? = null,
+    val problem: MedicationProblem? = null,
+    val outcome: MedicationReviewCounts
 )
 
 @Serializable(with = UploadEffectSerializer::class)

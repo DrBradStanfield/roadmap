@@ -15,7 +15,7 @@ let clock = Date.parse('2026-12-02T10:00:00.000Z');
 const base = (store: MemoryAdapter) => ({
   store, deviceId: () => 'phone', clock: { now: () => (clock += 1) },
   timers: { set: () => 0, clear: () => {} }, remoteChanged: () => {}, failureCause: () => 'other', report: () => {},
-  clearOffFileData: () => {}, clearedErase: () => null, noteCleared: () => {},
+  clearOffFileData: () => {},
 });
 const cloudHost = (store: MemoryAdapter) => ({
   ...base(store), tier: 'cloud',

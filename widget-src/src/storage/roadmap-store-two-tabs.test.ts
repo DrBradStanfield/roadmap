@@ -197,6 +197,7 @@ describe('US-10 AC5 — a tab-close write never drops another tab\'s save', () =
   // unsaved hdl, so it did not list it (residual b).
   it('a hide that merges the other tab\'s erase takes it in: the drafts go, the page is told, the unsaved edit and a later one survive', async () => {
     const [a, b] = await twoTabs();
+    a.showErase(a.eraseIdentity); // what A's page shows, as roadmap-data marks it at open
     a.addMeasurement('hdl', 1.4, TODAY, a.shownErase); // unsaved when B erases
     vi.setSystemTime(new Date('2026-09-25T10:01:00.000Z'));
     expect((await b.deleteAllData()).success).toBe(true);
@@ -215,7 +216,8 @@ describe('US-10 AC5 — a tab-close write never drops another tab\'s save', () =
     expect(cleared).toHaveBeenCalledTimes(1);
     expect(changed).toHaveBeenCalledTimes(1);
     expect(a.loadAllHistory().map((m) => m.metricType)).toEqual(['hdl']); // the seeded weight was listed
-    // A now works at the erase's epoch, so its next edit is kept.
+    // A now works at the erase's epoch, and its page shows it, so its next edit is kept.
+    a.showErase(a.eraseIdentity);
     a.addMeasurement('ldl', 3.1, TODAY, a.shownErase);
     await a.flush();
     expect(rows()).toEqual(['hdl 1.4 active', 'ldl 3.1 active']);
@@ -901,6 +903,7 @@ describe('US-34 AC6 — another tab\'s save reaches this tab as it lands', () =>
 
   it('takes the other tab\'s erase in: the drafts go, the page hears it once, and a later edit is kept', async () => {
     const { a, b, adapterA } = await listeningTabs();
+    a.showErase(a.eraseIdentity); // what A's page shows, as roadmap-data marks it at open
     expect((await b.deleteAllData()).success).toBe(true);
     // A's matrices still hold drafts typed on the old record. One localStorage
     // and one window serve both tabs here, so B's erase already cleared them:
@@ -921,7 +924,8 @@ describe('US-34 AC6 — another tab\'s save reaches this tab as it lands', () =>
     expect(cleared).toHaveBeenCalledTimes(1);
     expect(heard).toHaveBeenCalledTimes(1);
     expect(write).not.toHaveBeenCalled();
-    // A now works at the erase's epoch, so its next edit is kept.
+    // A now works at the erase's epoch, and its page shows it, so its next edit is kept.
+    a.showErase(a.eraseIdentity);
     a.addMeasurement('ldl', 3.1, TODAY, a.shownErase);
     await a.flush();
     expect(stored().meta.eraseEpoch).toBe(1);
