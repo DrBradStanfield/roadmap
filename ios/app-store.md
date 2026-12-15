@@ -159,15 +159,16 @@ declares the three rows below; declare them as written.
   app first.
 - Health Records (clinical records, the `health-records` HealthKit entitlement; for the
   version that adds it): where the iPhone supports Health Records (Canada, the UK and the
-  US), the same Apple Health request also asks to read lab results; Health shows them on
-  their own sheet. The app reads lab results only (never conditions, medications or
-  other record types), turns each one it recognises (cholesterol, HbA1c, ApoB,
-  creatinine, PSA, Lp(a), ferritin, TSH, eGFR) into a value in the person's record so
-  their plan uses their latest blood tests, and writes nothing back (clinical records are
+  US), the same Apple Health request also asks to read lab results and medications; Health
+  shows them on their own sheet. The app reads lab results and medications only (never
+  conditions or other record types). It turns each lab result it recognises (cholesterol,
+  HbA1c, ApoB, creatinine, PSA, Lp(a), ferritin, TSH, eGFR) into a value in the person's
+  record, and lists the medications for the person to review; a medication changes their
+  plan only after they review it and save. It writes nothing back (clinical records are
   read-only). The record stays on the iPhone or in the Dropbox or Google Drive the person
   connects; lab results reach our server only inside the record summary a chat question
-  carries, after the user agrees to the chat. To test: on a simulator, Health › Browse ›
-  Health Records › Add Account, choose a sample institution, then open the app.
+  carries, after the user agrees to the chat. The medication list from Health Records is
+  not sent.
 - Guideline 5.1.3: HealthKit data is not used for advertising or marketing, not sold,
   and not stored in iCloud by us. It reaches our server only inside the record summary
   a chat question carries, after the user agrees to the chat; the server keeps no copy

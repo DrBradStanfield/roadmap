@@ -60,7 +60,8 @@ Apple settings, as it does for every app.
 
 A value imported from Apple Health becomes part of your record, so it goes where your record
 goes: this iPhone, the Dropbox or Google Drive you connect, and, if you use the chat, the
-summary of your record that each question carries (below). The app sends it nowhere else.
+summary of your record that each question carries (below). The medicine list from Health Records is the exception: it stays in your record and is not part of that summary.
+The app sends it nowhere else.
 
 ### Resting heart rate, sleep, VO2 max and steps
 
@@ -93,7 +94,7 @@ readings themselves stay where they are: in Apple Health, under your Apple setti
 The chat is optional and asks your permission before the first question. Each question
 sends three things to our server: your question, the earlier messages in that conversation,
 and a summary of your record. The summary holds your profile, your latest values and their
-history, your medications and your screening answers, including any values that came from
+history, the medications you have saved to your plan, and your screening answers, including any values that came from
 Apple Health. Our server passes them to Anthropic's API, from the company that makes Claude,
 to write the answer.
 
