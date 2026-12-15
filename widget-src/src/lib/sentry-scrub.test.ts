@@ -48,7 +48,8 @@ describe('scrubEvent — a busy original write (op write-document-busy)', () => 
 // strict branch, as 'cloud-sync' does. Synthetic text.
 describe('scrubEvent — the erase capture (area erase)', () => {
   // US-10 AC14: 'page-hide', a save stage that throws as the page hides, takes the same branch.
-  it.each([['erase', 'delete-all'], ['cloud-sync', 'load'], ['page-hide', 'persist']])('area %s: message, exception text, breadcrumbs and extras go; the stack frames, the area and op %s stay', (area, op) => {
+  // US-11 AC6b (Sentry JAVASCRIPT-REMIX-81): the upkeep reports keep their op, clear-off-file and after-save.
+  it.each([['erase', 'delete-all'], ['cloud-sync', 'load'], ['page-hide', 'persist'], ['cloud-sync', 'clear-off-file'], ['cloud-sync', 'after-save']])('area %s: message, exception text, breadcrumbs and extras go; the stack frames, the area and op %s stay', (area, op) => {
     const marker = 'zinc-report.pdf weird';
     const frames = { frames: [{ filename: 'useErase.ts', function: 'eraseAll', lineno: 9 }] };
     const scrubbed = scrubEvent(makeEvent({

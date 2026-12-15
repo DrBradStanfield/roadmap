@@ -98,6 +98,11 @@ export function isSyncPending(): boolean {
   return safeGetItem(PENDING_MIRROR_KEY) != null;
 }
 
+/** The page can reach localStorage: a browser that blocks storage throws on the bare access (SecurityError). */
+function storageReachable(): boolean {
+  try { return Boolean(window.localStorage); } catch { return false; }
+}
+
 /**
  * The record host's `stillChosen` on the web. The cloud page's device copy is
  * still its mirror only while ALL hold (US-09 AC2, AC2c): this page may write
@@ -130,7 +135,8 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
         droppedFor = erase;
         dropDraftsOnScreen();
       }
-      if (!ownsOffFileData(store.id)) return;
+      // Storage the page cannot reach at all holds nothing it could clear (US-11 AC6b).
+      if (!ownsOffFileData(store.id) || !storageReachable()) return;
       // Another tab can advance the mirror key while a legacy writer still edits the old record.
       // A plain entry has no evidence of a newer erase than this page has seen. Stamps always win.
       const page = shown ?? openedAt;
