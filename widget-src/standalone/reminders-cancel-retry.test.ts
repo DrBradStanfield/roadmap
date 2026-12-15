@@ -277,4 +277,50 @@ describe('US-11 AC20: a failed cancel of a superseded enrolment is sent again on
     expect(cancels()).toEqual([]);
     expect(localStorage.getItem(OWED_KEY)).toBeNull();
   });
+
+  it('another tab switches this browser to another store after this page loaded: that store\'s kept cancel is not sent from this page, nor its Drive proof looked up', async () => {
+    const Y = JSON.stringify(['test-store-y', null]);
+    localStorage.setItem(OWED_KEY, JSON.stringify([{ token: 'test-token-c', provider: 'google-drive', record: Y }]));
+    const page = await open(seed(row(A, 'active', 1)));
+    localStorage.setItem('health_roadmap_backend', 'test-store-y'); // the other tab's switch
+    await page.reminders.autoEnrolReminders('dropbox');
+    expect(cancels()).toEqual([]);
+    expect(page.storage.GoogleDriveAdapter.prototype.getReminderIdToken).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(OWED_KEY)!)).toEqual([{ token: 'test-token-c', provider: 'google-drive', record: Y }]);
+  });
+
+  it('another tab\'s store switch during this open\'s Drive proof lookup: nothing is sent and both entries are kept for their own opens', async () => {
+    const Y = JSON.stringify(['test-store-y', null]);
+    const kept = [{ token: B, provider: 'google-drive', record: RECORD }, { token: 'test-token-c', provider: 'dropbox', record: Y }];
+    localStorage.setItem(OWED_KEY, JSON.stringify(kept));
+    const page = await open(seed(row(A, 'active', 1)));
+    vi.spyOn(page.storage.GoogleDriveAdapter.prototype, 'getReminderIdToken').mockImplementation(async () => {
+      localStorage.setItem('health_roadmap_backend', 'test-store-y');
+      return PROOF;
+    });
+    await page.reminders.autoEnrolReminders('dropbox');
+    expect(cancels()).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(OWED_KEY)!)).toEqual(kept);
+  });
+
+  it('an on-device fallback page of the chosen cloud sends nothing, though that cloud is still the chosen store (control)', async () => {
+    localStorage.setItem(OWED_KEY, JSON.stringify([{ token: B, provider: 'google-drive', record: RECORD }]));
+    await (await open(seed(), true)).reminders.autoEnrolReminders('local');
+    expect(cancels()).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(OWED_KEY)!)).toEqual([{ token: B, provider: 'google-drive', record: RECORD }]);
+  });
+
+  it('another tab switches this browser to another store while this page\'s Turn on is out: the failed cancel is not kept under that store', async () => {
+    const cloud = seed();
+    const page = await open(cloud);
+    answer = (body) => {
+      if (body.op === 'cancel') return new Response('{}', { status: 503 });
+      cloudWrites(cloud, ERASED, (f) => { f.meta.eraseEpoch = 1; });
+      localStorage.setItem('health_roadmap_backend', 'test-store-y'); // the other tab's switch
+      return new Response(JSON.stringify({ token: B, email: OTHER }));
+    };
+    await expect(page.reminders.optInToReminders('dropbox', { email: OTHER })).rejects.toThrow(/superseded/);
+    expect(cancels().map((p) => p.token)).toEqual([B]);
+    expect(localStorage.getItem(OWED_KEY)).toBeNull();
+  });
 });
