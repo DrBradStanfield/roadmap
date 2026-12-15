@@ -287,6 +287,8 @@ extension MedicationReview.Snapshot {
             guard !Task.isCancelled, screen == Screen(health), review.draft == nil else { return }
             // An older engine can have a list without a review door.
             review = Review.transition(review, .erase)
+            // The list stays; only the sheet's claim on the backup offer goes.
+            sheetTarget = nil
         }
     }
 

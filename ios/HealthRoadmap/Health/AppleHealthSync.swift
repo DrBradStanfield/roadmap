@@ -168,8 +168,11 @@ final class AppleHealthSync {
     func foreground() async {
         await deleteOwed()
         if memory.connected, followErase() {
-            if memory.labResultsAsked == nil { try? await askForRecords([.labs]) }
-            if memory.connected, medicationMemory.asked == nil { try? await askForRecords([.medicines]) }
+            // One sheet for both types still due, never two in a row.
+            var due = Set<ClinicalKind>()
+            if memory.labResultsAsked == nil { due.insert(.labs) }
+            if medicationMemory.asked == nil { due.insert(.medicines) }
+            if !due.isEmpty { try? await askForRecords(due) }
         }
         await refresh()
     }

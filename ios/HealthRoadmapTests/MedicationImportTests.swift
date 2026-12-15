@@ -145,6 +145,20 @@ final class MedicationImportTests: XCTestCase {
         XCTAssertEqual(try rows(sync.store), 0)
     }
 
+    /// A connection older than both clinical types asks for them in one sheet, never two in a row.
+    func testForegroundAsksForBothClinicalTypesInOneRequest_US78_AC15() async throws {
+        memory.connected = true
+        memory.labResultsAsked = nil
+        health.recordsStayDue = true
+        let sync = try parts(engine: HealthEngine())
+        await sync.foreground()
+        XCTAssertEqual(health.clinicalRequests, [[.labs, .medicines]])
+        XCTAssertNotNil(memory.labResultsAsked)
+        XCTAssertNotNil(medicines.asked)
+        await sync.foreground()
+        XCTAssertEqual(health.clinicalRequests.count, 1)
+    }
+
     func testForegroundAndTapShareOneMedicineRequestAndRememberClosedSheet_US78_AC15() async throws {
         memory.connected = true
         memory.labResultsAsked = .now
