@@ -25,9 +25,12 @@ const ADDRESS = 'old-address@example.test';
 const OTHER = 'new-address@example.test';
 const PROOF = 'test-proof';
 const OWED_KEY = 'hr_reminders_cancel_owed';
+/** The record this browser has chosen in these tests: the store and the sign-in (`chosenRecord`, US-11 AC6). */
+const RECORD = JSON.stringify(['memory', null]);
 const T = (n: number) => `2026-11-0${n}T00:00:00.000Z`;
 const row = (token: string, status: 'active' | 'cancelled', n: number, provider: ReminderTokenRow['provider'] = 'dropbox'): ReminderTokenRow =>
   ({ status, token, email: ADDRESS, provider, updatedAt: T(n), lamport: n });
+const ERASED: FileReminderOptIn = { status: 'cancelled', token: '', email: '', provider: 'dropbox', updatedAt: T(5), lamport: 5 };
 
 type Posted = { op: string; token?: string; idToken?: string };
 const posts: Posted[] = [];
@@ -68,7 +71,21 @@ async function open(cloud: MemoryCloud) {
   await data.initRoadmapStore(new MemoryAdapter(cloud));
   data.setPreEraseHook(reminders.cancelRemindersForErase); // as standalone/app.tsx registers it
   posts.length = 0;
-  return { data, reminders };
+  return { data, reminders, storage };
+}
+
+/** An erase from another device lands while this page's automatic Turn on is out; the cancel of the token it got fails. */
+async function oweAfterErase(cloud: MemoryCloud, backend: 'dropbox' | 'google-drive') {
+  const page = await open(cloud);
+  answer = (body) => {
+    if (body.op === 'cancel') return new Response('{}', { status: 503 });
+    cloudWrites(cloud, ERASED, (f) => { f.meta.eraseEpoch = 1; });
+    return new Response(JSON.stringify({ token: B, email: OTHER }));
+  };
+  await expect(page.reminders.optInToReminders(backend, { silent: { from: undefined } })).rejects.toThrow(/superseded/);
+  expect(JSON.parse(localStorage.getItem(OWED_KEY)!)).toEqual([{ token: B, provider: backend, record: RECORD }]);
+  answer = () => new Response('{}', { status: 200 });
+  return page;
 }
 
 beforeEach(() => {
@@ -97,13 +114,13 @@ describe('US-11 AC20: a failed cancel of a superseded enrolment is sent again on
     answer = (body) => {
       if (body.op === 'cancel') return new Response('{}', { status: 503 });
       // Another device erases while the enrolment is out.
-      cloudWrites(cloud, { status: 'cancelled', token: '', email: '', provider: 'dropbox', updatedAt: T(5), lamport: 5 }, (f) => { f.meta.eraseEpoch = 1; });
+      cloudWrites(cloud, ERASED, (f) => { f.meta.eraseEpoch = 1; });
       return new Response(JSON.stringify({ token: B, email: OTHER }));
     };
     await expect(first.reminders.optInToReminders(backend, { email: OTHER })).rejects.toThrow(/superseded/);
     expect(cancels().map((p) => p.token)).toEqual([B]);
-    // Kept on this device: the token and its provider, nothing else.
-    expect(JSON.parse(localStorage.getItem(OWED_KEY)!)).toEqual([{ token: B, provider: backend }]);
+    // Kept on this device: the token, its provider and the record this browser had chosen, nothing else.
+    expect(JSON.parse(localStorage.getItem(OWED_KEY)!)).toEqual([{ token: B, provider: backend, record: RECORD }]);
 
     // Next open: no answer again; still owed.
     answer = (body) => { if (body.op === 'cancel') throw new TypeError('Failed to fetch'); return new Response('{}'); };
@@ -143,11 +160,68 @@ describe('US-11 AC20: a failed cancel of a superseded enrolment is sent again on
 
   it('an owed token the record holds active at the next open is live consent: no cancel, no longer owed (I3)', async () => {
     const cloud = seed(row(B, 'active', 2));
-    localStorage.setItem(OWED_KEY, JSON.stringify([{ token: B, provider: 'dropbox' }]));
+    localStorage.setItem(OWED_KEY, JSON.stringify([{ token: B, provider: 'dropbox', record: RECORD }]));
     const next = await open(cloud);
     await next.reminders.autoEnrolReminders('dropbox');
     expect(cancels()).toEqual([]);
     expect(localStorage.getItem(OWED_KEY)).toBeNull();
     expect(next.data.getReminderOptIn()).toMatchObject({ status: 'active', token: B });
+  });
+
+  it('an owed token held active in a row beneath a newer one is live consent too (US-17 AC19)', async () => {
+    const cloud = seed({ ...row(A, 'active', 3), tokens: [row(B, 'active', 2)] });
+    localStorage.setItem(OWED_KEY, JSON.stringify([{ token: B, provider: 'dropbox', record: RECORD }]));
+    await (await open(cloud)).reminders.autoEnrolReminders('dropbox');
+    expect(cancels()).toEqual([]);
+    expect(localStorage.getItem(OWED_KEY)).toBeNull();
+  });
+
+  it('a Drive token the record turns active while its proof is fetched gets no cancel (I3: decided after the proof)', async () => {
+    const cloud = seed(row(A, 'active', 1, 'google-drive'));
+    localStorage.setItem(OWED_KEY, JSON.stringify([{ token: B, provider: 'google-drive', record: RECORD }]));
+    const next = await open(cloud);
+    vi.spyOn(next.storage.GoogleDriveAdapter.prototype, 'getReminderIdToken').mockImplementation(async () => {
+      next.data.setReminderRows([{ status: 'active', token: B, email: ADDRESS, provider: 'google-drive' }], next.data.getShownErase());
+      return PROOF;
+    });
+    await next.reminders.autoEnrolReminders('google-drive');
+    expect(cancels()).toEqual([]);
+    expect(localStorage.getItem(OWED_KEY)).toBeNull();
+  });
+
+  it('a Turn on the server takes drops every owed cancel: a refreshed row may be the one it turned back on (I3)', async () => {
+    const cloud = seed();
+    const page = await oweAfterErase(cloud, 'dropbox');
+    // Rows are keyed by address: the server turns row B back on and returns no token, so nothing is written.
+    answer = (body) => new Response(JSON.stringify(body.op === 'optin' ? { email: OTHER } : {}));
+    expect(await page.reminders.optInToReminders('dropbox')).toEqual({ email: OTHER, refreshed: true });
+    await (await open(cloud)).reminders.autoEnrolReminders('dropbox');
+    expect(cancels()).toEqual([]);
+    expect(localStorage.getItem(OWED_KEY)).toBeNull();
+  });
+
+  it('an owed cancel is sent only while its own record is open: another store\'s record leaves it owed', async () => {
+    const cloud = seed();
+    await oweAfterErase(cloud, 'google-drive');
+    // Turned on with Drive again elsewhere: the verified lane gives back the same token, now active in the record.
+    cloudWrites(cloud, row(B, 'active', 6, 'google-drive'));
+    localStorage.setItem('health_roadmap_backend', 'test-other-store');
+    await (await open(seed(row(A, 'active', 1)))).reminders.autoEnrolReminders('dropbox');
+    expect(cancels()).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(OWED_KEY)!)).toEqual([{ token: B, provider: 'google-drive', record: RECORD }]);
+    // Back on its own record, which holds it active: no cancel, no longer owed.
+    localStorage.setItem('health_roadmap_backend', 'memory');
+    await (await open(cloud)).reminders.autoEnrolReminders('google-drive');
+    expect(cancels()).toEqual([]);
+    expect(localStorage.getItem(OWED_KEY)).toBeNull();
+  });
+
+  it('after a log-off every later sign-in is another record: the owed cancel is dropped unsent', async () => {
+    const cloud = seed();
+    await oweAfterErase(cloud, 'dropbox');
+    localStorage.setItem('health_roadmap_log_off_id', 'test-sign-in-2');
+    await (await open(cloud)).reminders.autoEnrolReminders('dropbox');
+    expect(cancels()).toEqual([]);
+    expect(localStorage.getItem(OWED_KEY)).toBeNull();
   });
 });
