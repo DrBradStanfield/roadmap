@@ -100,7 +100,7 @@ export function isSyncPending(): boolean {
 
 /** The page can reach localStorage: a browser that blocks storage throws on the bare access (SecurityError). */
 function storageReachable(): boolean {
-  try { return Boolean(window.localStorage); } catch { return false; }
+  try { return Boolean(localStorage); } catch { return false; }
 }
 
 /**
