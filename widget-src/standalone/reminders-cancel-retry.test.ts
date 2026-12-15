@@ -268,4 +268,13 @@ describe('US-11 AC20: a failed cancel of a superseded enrolment is sent again on
     expect(cancels()).toEqual([]);
     expect(localStorage.getItem(OWED_KEY)).toBeNull();
   });
+
+  it('after a log-off, an open on the device record drops the owed cancel unsent too', async () => {
+    const cloud = seed();
+    await oweAfterErase(cloud, 'dropbox');
+    localStorage.setItem('health_roadmap_log_off_id', 'test-sign-in-2');
+    await (await open(cloud, true)).reminders.autoEnrolReminders('local');
+    expect(cancels()).toEqual([]);
+    expect(localStorage.getItem(OWED_KEY)).toBeNull();
+  });
 });
