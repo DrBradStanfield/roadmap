@@ -278,7 +278,7 @@ store ezetimibe by name. Never match yes, other, negative or escalation answers.
 | sglt2i | canagliflozin | canagliflozin | Invokana |
 
 **List only.** Metformin stays visible with its directions. No iPhone plan
-choice or stop question for it in 0.7.
+choice or stop question for it in 0.6.1.
 
 ## What the person decides (AC9 to AC14, AC23)
 

@@ -104,7 +104,7 @@ function statusText(status: string | null) {
   if (!status || status === 'unknown') return 'Status not given';
   if (status === 'entered-in-error') return 'Withdrawn';
   if (status === 'intended') return 'Planned';
-  return (status[0].toUpperCase() + status.slice(1)).replaceAll('-', ' ');
+  return (status[0].toUpperCase() + status.slice(1)).replace(/-/g, ' ');
 }
 
 // Keep the provider's calendar day even for timestamps with a different offset.
