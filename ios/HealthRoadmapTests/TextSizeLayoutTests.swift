@@ -134,11 +134,11 @@ final class TextSizeLayoutTests: XCTestCase {
         let names = Array(repeating: "LDL cholesterol · 3 Dec 2026", count: 6)
         let states: [HealthRecordsImport] = [.idle, .asking, .importing, .imported(8, names: names), .upToDate,
                                               .noneAdded, .nothingFound, .failed(HealthRecordsText.failed)]
-        let outcomes: [MedicationImport?] = [nil, .imported(3), .updated, .upToDate, .nothingFound, .failed]
-        let pages = states.map { ($0, Optional(MedicationImport.upToDate)) } + outcomes.map { (HealthRecordsImport.idle, $0) }
+        let outcomes: [MedicationImport?] = [nil, .idle, .asking, .importing, .imported(3), .updated, .upToDate, .nothingFound, .failed]
+        let pages: [(HealthRecordsImport, MedicationImport?)] = states.map { ($0, .upToDate) } + outcomes.flatMap { [(.idle, $0), (.imported(8, names: names), $0)] }
         let cases = [screens[0].size, CGSize(width: 320, height: 568)].flatMap { size in pages.map { ($0, size) } }
         let drawn = try drawnTexts(cases.map { page, size in
-            (NavigationStack { HealthRecordsList(state: page.0, medicine: page.1.map { ($0, {}) }) {} }, largest, size)
+            (NavigationStack { HealthRecordsList(state: page.0, medicine: page.1.map { ($0, {}) }, finish: {}) {} }, largest, size)
         })
         for ((state, _), texts) in zip(cases, drawn) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(state): the page drew its words")

@@ -78,7 +78,6 @@ final class HealthRecordsImportTests: XCTestCase {
     func testEachStateSaysItsWords_US72_AC20() {
         XCTAssertEqual(S.noneAdded.outcome?.headline, "No new lab results to add.")
         XCTAssertEqual(S.noneAdded.outcome?.detail, "The results in Health Records are already in your record, or are not ones this app reads yet.")
-        XCTAssertTrue(S.noneAdded.button == ("Done", true))
         XCTAssertTrue(S.noneAdded.complete)
         XCTAssertNil(S.idle.outcome)
         XCTAssertNil(S.asking.outcome)
@@ -86,7 +85,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(HealthRecordsText.reading, "Reading Health Records…")
         XCTAssertEqual(S.upToDate.outcome?.headline, "Your lab results from Health Records are already in your blood tests.")
         XCTAssertNil(S.upToDate.outcome?.detail)
-        XCTAssertTrue(S.upToDate.button == ("Done", true))
         XCTAssertTrue(S.upToDate.complete)
         XCTAssertTrue(S.upToDate.lines.isEmpty)
         XCTAssertTrue(S.imported(1, names: ["Name · Day"]).complete)
@@ -100,9 +98,8 @@ final class HealthRecordsImportTests: XCTestCase {
                        "To add your provider: open the Health app, tap Browse, then Health Records, then Add Account. To let this app read them: Health app › Sharing › Apps › Dr Brad.")
         XCTAssertEqual(S.failed(HealthRecordsText.failed).outcome?.headline, "Something went wrong inside the app.")
 
-        for state in [S.idle, .nothingFound, .failed("Failed")] { XCTAssertTrue(state.button == ("Import lab results", true), "\(state)") }
-        for state in [S.asking, .importing] { XCTAssertTrue(state.button == ("Import lab results", false), "\(state)") }
-        XCTAssertTrue(S.imported(3, names: []).button == ("Done", true))
+        XCTAssertEqual(HealthRecordsText.importButton, "Import lab results")
+        XCTAssertEqual(HealthRecordsText.done, "Done")
     }
 
     /// The Sharing path names the app as the Health app lists it.

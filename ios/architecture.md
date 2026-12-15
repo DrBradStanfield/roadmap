@@ -1205,7 +1205,8 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   its own stack from "Health Records" (status "Lab results and medicines"), replacing the old sharing
   row and footer. Done closes Add medical records or pops back to Settings. Onboarding adds Lab results and Medicines. "Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check."
   VoiceOver reads "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines." None of these entry points depends on connection or permission.
-  The page reuses `LabUploadExplainer` with a heart card in place of the papers.
+  Below the `LabUploadExplainer` heart card, lab and medicine outcomes precede the buttons. `HealthRecordsButtons` derives actions from both imports.
+  Each completed import disappears in favour of one filled Done. Any remaining import is bordered. Done is disabled while either import asks or reads.
   `HealthRecordsImport.transition` starts work only on an accepted tap and accepts an end
   while asking or importing. `AppleHealthSync.importHealthRecords` claims one task on
   the main actor before suspension, capturing the connection generation and record erase
@@ -1216,8 +1217,7 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   while foreground continues. Connected or disconnected, the tap requests lab reads
   alone, queries from the start and saves through the engine. It never refreshes, reads
   vitals, writes to Health, connects, observes or touches the sync anchor or notice.
-  Lab queries take turns. Automatic sync still reads incrementally. The record watcher
-  skips a revision caused solely by the tap's save.
+  Lab queries take turns. Automatic sync still reads incrementally. The record watcher skips a revision caused solely by the tap's save.
   Compare active Health Records IDs inside that ordered save and intersect new IDs
   with the final active rows. Swift lacks a matching external lab identity, so a merge
   in the same turn can contribute rows. New rows win even on error. List up to six

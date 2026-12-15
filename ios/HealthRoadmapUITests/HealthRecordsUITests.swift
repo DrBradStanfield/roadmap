@@ -42,6 +42,7 @@ final class HealthRecordsUITests: HealthRecordsTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["healthRecords.picture"].exists)
         let button = app.buttons["healthRecords.button"]
         XCTAssertEqual(button.label, "Import lab results")
+        XCTAssertFalse(app.buttons["healthRecords.done"].exists)
         button.tap()
     }
 
@@ -55,7 +56,8 @@ final class HealthRecordsUITests: HealthRecordsTestCase {
         for name in ["LDL cholesterol", "HbA1c", "Creatinine"] {
             XCTAssertTrue(list.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", name + " · ")).firstMatch.exists)
         }
-        let done = app.buttons["healthRecords.button"]
+        XCTAssertFalse(app.buttons["healthRecords.button"].exists)
+        let done = app.buttons["healthRecords.done"]
         XCTAssertEqual(done.label, "Done")
         if !done.isHittable { app.swipeUp() }
         done.tap()
@@ -67,6 +69,8 @@ final class HealthRecordsUITests: HealthRecordsTestCase {
         let app = launch("--demo-health-records-empty")
         importFromUpload(app)
         XCTAssertTrue(app.staticTexts["No lab results found in Health Records."].waitForExistence(timeout: 15), "none found")
+        XCTAssertFalse(app.buttons["healthRecords.done"].exists)
+        XCTAssertTrue(app.buttons["healthRecords.button"].isEnabled)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To add your provider")).firstMatch.exists)
     }
 
@@ -79,7 +83,8 @@ final class HealthRecordsUITests: HealthRecordsTestCase {
         XCTAssertEqual(outcome.label, "No new lab results to add.")
         XCTAssertTrue(app.staticTexts["The results in Health Records are already in your record, or are not ones this app reads yet."].exists)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To add your provider")).firstMatch.exists)
-        XCTAssertEqual(app.buttons["healthRecords.button"].label, "Done")
+        XCTAssertFalse(app.buttons["healthRecords.button"].exists)
+        XCTAssertEqual(app.buttons["healthRecords.done"].label, "Done")
     }
 
     @MainActor
@@ -98,9 +103,11 @@ final class HealthRecordsUITests: HealthRecordsTestCase {
             button.tap()
             XCTAssertTrue(app.staticTexts[headline].waitForExistence(timeout: 15))
             XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To add your provider")).firstMatch.exists)
-            XCTAssertEqual(button.label, "Done")
-            if !button.isHittable { app.swipeUp() }
-            button.tap()
+            XCTAssertFalse(button.exists)
+            let done = app.buttons["healthRecords.done"]
+            XCTAssertEqual(done.label, "Done")
+            if !done.isHittable { app.swipeUp() }
+            done.tap()
             XCTAssertTrue(settings.waitForExistence(timeout: 5), "Done pops back to Settings")
         }
     }

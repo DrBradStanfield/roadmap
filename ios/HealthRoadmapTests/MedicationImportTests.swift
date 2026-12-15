@@ -43,9 +43,7 @@ final class MedicationImportTests: XCTestCase {
     }
 
     func testButtonAndOutcomes_US78_AC17() {
-        for state in [S.idle, .failed, .nothingFound] { XCTAssertTrue(state.button == ("Import medicines", true)) }
-        for state in [S.asking, .importing] { XCTAssertTrue(state.button == ("Import medicines", false)) }
-        for state in [S.imported(1), .updated, .upToDate] { XCTAssertTrue(state.button == ("Done", true)) }
+        XCTAssertEqual(HealthRecordsText.importMedicines, "Import medicines")
         for state in [S.idle, .asking, .importing] { XCTAssertNil(state.outcome) }
         XCTAssertEqual(S.imported(1).outcome, "Imported 1 medicine.")
         XCTAssertEqual(S.imported(3).outcome, "Imported 3 medicines.")

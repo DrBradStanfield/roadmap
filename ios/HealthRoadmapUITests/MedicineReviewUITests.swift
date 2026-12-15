@@ -87,10 +87,17 @@ final class MedicineReviewUITests: HealthRecordsTestCase {
         let outcome = app.staticTexts["healthRecords.medicineOutcome"]
         XCTAssertTrue(outcome.waitForExistence(timeout: 15))
         XCTAssertEqual(outcome.label, "Imported 4 medicines.")
-        XCTAssertEqual(app.buttons["healthRecords.button"].label, "Import lab results")
+        let labs = app.buttons["healthRecords.button"]
+        XCTAssertEqual(labs.label, "Import lab results")
+        XCTAssertTrue(labs.isEnabled)
         XCTAssertFalse(app.staticTexts["healthRecords.outcome"].exists)
-        XCTAssertEqual(button.label, "Done")
-        button.tap()
+        XCTAssertFalse(button.exists)
+        let done = app.buttons["healthRecords.done"]
+        XCTAssertTrue(scrollTo(done, in: app))
+        XCTAssertEqual(done.label, "Done")
+        XCTAssertLessThan(outcome.frame.maxY, labs.frame.minY)
+        XCTAssertLessThan(labs.frame.maxY, done.frame.minY)
+        done.tap()
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.buttons["Done"].tap()
         XCTAssertTrue(settings.waitForNonExistence(timeout: 5))

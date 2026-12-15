@@ -58,14 +58,6 @@ enum HealthRecordsImport: Equatable, Sendable {
         }
     }
 
-    var button: (title: String, enabled: Bool) {
-        switch self {
-        case .idle, .nothingFound, .failed: (HealthRecordsText.importButton, true)
-        case .asking, .importing: (HealthRecordsText.importButton, false)
-        case .imported, .upToDate, .noneAdded: (HealthRecordsText.done, true)
-        }
-    }
-
     /// Only a finished run has a sentence for VoiceOver to announce.
     var outcome: (headline: String, detail: String?)? {
         switch self {
@@ -199,14 +191,6 @@ extension MedicationImport {
         }
     }
 
-    var button: (title: String, enabled: Bool) {
-        switch self {
-        case .idle, .nothingFound, .failed: (HealthRecordsText.importMedicines, true)
-        case .asking, .importing: (HealthRecordsText.importMedicines, false)
-        case .imported, .updated, .upToDate: (HealthRecordsText.done, true)
-        }
-    }
-
     var outcome: String? {
         switch self {
         case .idle, .asking, .importing: nil
@@ -318,6 +302,30 @@ extension AppleHealthSync {
     }
 }
 
+struct HealthRecordsButtons {
+    enum Availability { case hidden, enabled, disabled }
+    let labs, medicines, done: Availability
+
+    static func buttons(for labs: HealthRecordsImport, medicine: MedicationImport?) -> Self {
+        let labButton: Availability = switch labs {
+        case .asking, .importing: .disabled
+        default: labs.complete ? .hidden : .enabled
+        }
+        let medicineButton: Availability = switch medicine {
+        case nil: .hidden
+        case .asking, .importing: .disabled
+        case let state?: state.complete ? .hidden : .enabled
+        }
+        let done: Availability
+        if labs.complete || medicine?.complete == true {
+            done = labButton == .disabled || medicineButton == .disabled ? .disabled : .enabled
+        } else {
+            done = .hidden
+        }
+        return Self(labs: labButton, medicines: medicineButton, done: done)
+    }
+}
+
 struct HealthRecordsPage: View {
     let health: AppleHealthSync
     /// Add medical records closes its sheet. Settings pops just this page.
@@ -338,21 +346,12 @@ struct HealthRecordsPage: View {
     }
 
     private func tapMedicines() {
-        guard let medicines else { return }
-        if medicines.state.complete {
-            finish()
-        } else if let run = medicines.tap(in: health) {
-            self.medicines = run.summary
-        }
+        if let run = medicines?.tap(in: health) { medicines = run.summary }
     }
 
     var body: some View {
-        HealthRecordsList(state: summary.state, medicine: medicines.map { ($0.state, tapMedicines) }) {
-            if summary.state.complete {
-                finish()
-            } else if let run = summary.tap(in: health) {
-                summary = run.summary
-            }
+        HealthRecordsList(state: summary.state, medicine: medicines.map { ($0.state, tapMedicines) }, finish: finish) {
+            if let run = summary.tap(in: health) { summary = run.summary }
         }
         .onChange(of: medicines?.state) {
             if let outcome = medicines?.state.outcome { AccessibilityNotification.Announcement(outcome).post() }
@@ -370,6 +369,7 @@ struct HealthRecordsPage: View {
 struct HealthRecordsList: View {
     let state: HealthRecordsImport
     var medicine: (state: MedicationImport, tap: () -> Void)? = nil
+    let finish: () -> Void
     let tapped: () -> Void
 
     private func headline(_ text: String, complete: Bool, id: String) -> some View {
@@ -378,6 +378,19 @@ struct HealthRecordsList: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).accessibilityHidden(true)
             }
             Text(text).font(.headline).accessibilityIdentifier(id)
+        }
+    }
+
+    @ViewBuilder private func imports(_ buttons: HealthRecordsButtons) -> some View {
+        if buttons.labs != .hidden {
+            Button(HealthRecordsText.importButton, action: tapped)
+                .disabled(buttons.labs == .disabled)
+                .accessibilityIdentifier("healthRecords.button")
+        }
+        if let medicine, buttons.medicines != .hidden {
+            Button(HealthRecordsText.importMedicines, action: medicine.tap)
+                .disabled(buttons.medicines == .disabled)
+                .accessibilityIdentifier("healthRecords.importMedicines")
         }
     }
 
@@ -403,18 +416,18 @@ struct HealthRecordsList: View {
                         }
                     }
                 }
-                Button(state.button.title, action: tapped)
-                    .buttonStyle(.accent)
-                    .disabled(!state.button.enabled)
-                    .accessibilityIdentifier("healthRecords.button")
-                if let (medicines, tap) = medicine {
-                    Button(medicines.button.title, action: tap)
+                if let medicine, let outcome = medicine.state.outcome {
+                    headline(outcome, complete: medicine.state.complete, id: "healthRecords.medicineOutcome")
+                }
+                let buttons = HealthRecordsButtons.buttons(for: state, medicine: medicine?.state)
+                if buttons.done == .hidden {
+                    imports(buttons).buttonStyle(.accent)
+                } else {
+                    imports(buttons).buttonStyle(.bordered).controlSize(.large)
+                    Button(HealthRecordsText.done, action: finish)
                         .buttonStyle(.accent)
-                        .disabled(!medicines.button.enabled)
-                        .accessibilityIdentifier("healthRecords.importMedicines")
-                    if let outcome = medicines.outcome {
-                        headline(outcome, complete: medicines.complete, id: "healthRecords.medicineOutcome")
-                    }
+                        .disabled(buttons.done == .disabled)
+                        .accessibilityIdentifier("healthRecords.done")
                 }
                 Text(HealthRecordsText.footnote).font(.footnote).foregroundStyle(.secondary)
             }
@@ -427,5 +440,5 @@ struct HealthRecordsList: View {
 }
 
 #Preview {
-    NavigationStack { HealthRecordsList(state: .nothingFound) {} }
+    NavigationStack { HealthRecordsList(state: .nothingFound, finish: {}) {} }
 }
