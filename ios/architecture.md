@@ -1034,15 +1034,15 @@ use the same `saveRecordMedication` as typing. Both clients draw kind, status an
 labelled dates from health-core. The provider fields stay unchanged.
 
 - Where Health Records works, Connect adds read-only `.medicationRecord` beside lab results.
-  The clinical types share one permission queue. A tap joins Connect or its own type's
-  request. A different type waits, since two sheets cannot present together. Foreground
+  The clinical types share one permission queue. A request joins Connect or a pending clinical
+  request covering its types. Other requests wait so sheets cannot overlap. Foreground
   checks each unasked type separately. Remember a due sheet even if closed, since Health
   can keep reporting it due. Observers, background delivery and unlock use refresh and
   never ask. Actual resource shapes and background delivery need a device check.
 - `readRecords` takes the same `labTurn` for both anchored queries. Swift passes the
-  source bundle id, resource type, FHIR version and JSON through unchanged. A medicine
-  tap reads from the start, even disconnected. `MedicationImport.transition` owns the
-  summary. The shared Apple Health page offers "Import medicines" only with all five doors.
+  source bundle id, resource type, FHIR version and JSON through unchanged. A manual medicine
+  import reads from the start, even disconnected. `MedicationImport.transition` owns the
+  summary. The shared Apple Health page includes medicines only with all five doors.
   It joins any running import immediately. Each history with a new non-withdrawn version counts once. Withdrawals alone show "Updated your medicines from Health Records."
   Otherwise an unread item or error fails, repeats mean up to date, and an empty query means nothing found. Health hides read refusal.
   A tap leaves both anchors alone and its revision alone starts no sync. Automatic
@@ -1096,7 +1096,7 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   last shown (by connect, by coming forward or by Settings' row); once set, coming forward
   never asks. Someone upgrading from an earlier build has no date yet, so they may see the
   sheet once more on their first open after the update. "Ask Before Sharing" people get no
-  automatic ask for later results. They can tap "Import lab results" (AC14, AC20).
+  automatic ask for later results. They can use the import button (AC14, AC20).
   A deliberate connect can still show the sheet too, but once connected the live cards'
   Turn On shows only while the live types are due. The import page and onboarding name
   lab results. No other explainer comes before Apple's sheet.
@@ -1206,18 +1206,18 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   row and footer. Done closes Add medical records or pops back to Settings. Onboarding adds Lab results and Medicines. "Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check."
   VoiceOver reads "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines." None of these entry points depends on connection or permission.
   Below the `LabUploadExplainer` heart card, lab and medicine outcomes precede the buttons. `HealthRecordsButtons` derives actions from both imports.
-  Each completed import disappears in favour of one filled Done. Any remaining import is bordered. Done is disabled while either import asks or reads.
-  `HealthRecordsImport.transition` starts work only on an accepted tap and accepts an end
-  while asking or importing. `AppleHealthSync.importHealthRecords` claims one task on
-  the main actor before suspension, capturing the connection generation and record erase
-  count. Overlapping taps and pages opened mid-run share its observable summary.
+  “Import from Health Records” starts every unfinished import. Without medicine doors it reads “Import lab results”.
+  The first completion adds filled Done. The import button becomes bordered until both finish, then disappears. Both buttons are disabled while either asks or imports.
+  Each transition accepts an end only while asking or importing. Before suspension the main actor claims a task
+  for each unfinished kind, capturing the connection generation and record erase count.
+  A second tap does nothing. Pages opened mid-run share each running task’s observable summary.
   Dismissal leaves it running. A later visit starts idle. An erase resets the page,
   prevents a stale save or Connect and lets a new run take ownership immediately.
-  Foreground and a tap await one pending permission request. An error fails the tap
-  while foreground continues. Connected or disconnected, the tap requests lab reads
-  alone, queries from the start and saves through the engine. It never refreshes, reads
+  `tapRecords` gives both runs the same permission task. HealthKit checks each type and asks once for the requested set if needed.
+  Both runs take the same clinical target after permission, read in turn through `labTurn` and save through the record chain.
+  Each reports its own outcome. A retry asks only for unfinished kinds. Connected or disconnected, the tap reads from the start. It never refreshes, reads
   vitals, writes to Health, connects, observes or touches the sync anchor or notice.
-  Lab queries take turns. Automatic sync still reads incrementally. The record watcher skips a revision caused solely by the tap's save.
+  Automatic sync still reads incrementally. The record watcher skips a revision caused solely by the tap's save.
   Compare active Health Records IDs inside that ordered save and intersect new IDs
   with the final active rows. Swift lacks a matching external lab identity, so a merge
   in the same turn can contribute rows. New rows win even on error. List up to six

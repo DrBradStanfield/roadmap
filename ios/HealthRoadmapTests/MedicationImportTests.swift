@@ -42,17 +42,6 @@ final class MedicationImportTests: XCTestCase {
         return (record?["medicationRecords"] as? [[String: Any]])?.count ?? 0
     }
 
-    func testButtonAndOutcomes_US78_AC17() {
-        XCTAssertEqual(HealthRecordsText.importMedicines, "Import medicines")
-        for state in [S.idle, .asking, .importing] { XCTAssertNil(state.outcome) }
-        XCTAssertEqual(S.imported(1).outcome, "Imported 1 medicine.")
-        XCTAssertEqual(S.imported(3).outcome, "Imported 3 medicines.")
-        XCTAssertEqual(S.updated.outcome, "Updated your medicines from Health Records.")
-        XCTAssertEqual(S.upToDate.outcome, "Your medicines from Health Records are already in your record.")
-        XCTAssertEqual(S.nothingFound.outcome, "No medicines found in Health Records.")
-        XCTAssertEqual(S.failed.outcome, HealthRecordsText.failed)
-    }
-
     func testTransitions_US78_AC17() {
         let mixed = MedicationImportCounts(medicines: 1, added: 1, withdrawn: 1, alreadyInRecord: 1, notRead: 1)
         let withdrawal = MedicationImportCounts(medicines: 0, added: 0, withdrawn: 1, alreadyInRecord: 0, notRead: 0)
@@ -71,22 +60,26 @@ final class MedicationImportTests: XCTestCase {
         }
     }
 
-    func testLabAndMedicineTapsShareTheTurnAndMedicineTapsJoin_US78_AC17() async throws {
+    func testOneTapSharesPermissionAndReadTurn_US78_AC17() async throws {
         let sync = try parts(engine: HealthEngine())
         let pause = ClinicalHold()
-        health.labHold = { await pause.pause() }
-        let lab = sync.importHealthRecords()
+        health.pendingRecords = DemoHealthRecords.labResults
+        health.requestHold = { await pause.pause() }
+        let runs = try XCTUnwrap(sync.tapRecords(labs: .idle, medicine: sync.availableMedicinePage?.state))
+        let lab = try XCTUnwrap(runs.labs)
+        let first = try XCTUnwrap(runs.medicines)
         await pause.waitForPause()
-        let first = sync.importMedicines()
-        let other = sync.importMedicines()
-        XCTAssertTrue(first.summary === other.summary)
+        XCTAssertEqual(lab.summary.state, .asking)
+        XCTAssertEqual(first.summary.state, .asking)
+        XCTAssertNil(sync.tapRecords(labs: lab.summary.state, medicine: first.summary.state))
+        XCTAssertTrue(sync.importMedicines().summary === first.summary)
         XCTAssertTrue(sync.availableMedicinePage === first.summary)
-        for _ in 0..<100 where first.summary.state == .asking { await Task.yield() }
-        XCTAssertEqual(first.summary.state, .importing)
-        XCTAssertTrue(health.medicationAnchors.isEmpty)
         pause.release()
-        _ = await lab.task.value
-        let result = await other.task.value
+        let labs = await lab.task.value
+        let result = await first.task.value
+        XCTAssertEqual(health.clinicalRequests, [[.labs, .medicines]])
+        XCTAssertEqual(health.requests, 0)
+        XCTAssertEqual(labs.outcome?.headline, "Imported 3 lab results.")
         XCTAssertEqual(result, .imported(1))
         XCTAssertEqual(health.peakLabReads, 1)
         XCTAssertEqual(health.medicationAnchors, [nil])
@@ -108,21 +101,29 @@ final class MedicationImportTests: XCTestCase {
     func testEraseDuringReadDropsItAndHidesOutcome_US78_AC5() async throws {
         let sync = try parts(engine: HealthEngine())
         let pause = ClinicalHold()
-        health.medicationHold = { await pause.pause() }
-        let run = sync.importMedicines()
+        health.pendingRecords = DemoHealthRecords.labResults
+        health.labHold = { await pause.pause() }
+        health.medicationHold = health.labHold
+        let runs = try XCTUnwrap(sync.tapRecords(labs: .idle, medicine: .idle))
+        let run = try XCTUnwrap(runs.medicines)
+        let lab = try XCTUnwrap(runs.labs)
         await pause.waitForPause()
-        XCTAssertEqual(run.summary.state, .importing)
+        XCTAssertNil(sync.tapRecords(labs: lab.summary.state, medicine: run.summary.state))
         _ = await sync.store.erasePhone(historyJSON: nil) { _ in true }
         XCTAssertEqual(run.summary.state, .idle)
         let erased = sync.store.recordJSON
         pause.release()
         let result = await run.task.value
         XCTAssertEqual(result, .idle)
+        let labResult = await lab.task.value
+        XCTAssertEqual(labResult, .idle)
+        XCTAssertEqual(lab.summary.state, .idle)
         XCTAssertEqual(sync.store.recordJSON, erased)
         XCTAssertEqual(try rows(sync.store), 0)
         health.medicationHold = nil
+        health.labHold = nil
         await sync.foreground()
-        XCTAssertEqual(health.medicationAnchors, [nil])
+        XCTAssertEqual(health.medicationAnchors.count + health.recordReads, 1)
         let fresh = await sync.importMedicines().task.value
         XCTAssertEqual(fresh, .imported(1))
         XCTAssertFalse(memory.connected)

@@ -75,7 +75,7 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertGreaterThan(height(String(repeating: "A long provider name ", count: 5)), height("A"))
     }
 
-    func testManualButtonImportsOnlyMedicines_US78_AC17() async throws {
+    func testRetryAfterLabsCompleteImportsOnlyMedicines_US78_AC17() async throws {
         let health = FakeHealthStore()
         let sync = try parts(health, engine: HealthEngine())
         let unavailable = sync.availableMedicinePage
@@ -87,14 +87,14 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertEqual(page.state, .idle)
         XCTAssertEqual(health.medicationRequests, 0)
         XCTAssertTrue(health.medicationAnchors.isEmpty)
-        let run = try XCTUnwrap(page.tap(in: sync))
+        let run = try XCTUnwrap(sync.tapRecords(labs: .upToDate, medicine: page.state)?.medicines)
         XCTAssertEqual(run.summary.state, .asking)
-        XCTAssertNil(run.summary.tap(in: sync))
+        XCTAssertNil(sync.tapRecords(labs: .upToDate, medicine: run.summary.state))
         let result = await run.task.value
         XCTAssertEqual(result, .imported(1))
         XCTAssertEqual(health.medicationRequests, 1)
         XCTAssertEqual(health.medicationAnchors, [nil])
-        XCTAssertEqual(health.requestCalls, 0)
+        XCTAssertEqual(health.clinicalRequests, [[.medicines]])
         XCTAssertEqual(health.recordReads, 0)
         XCTAssertEqual(health.requests, 0)
     }
@@ -125,9 +125,18 @@ final class MedicationReviewTests: XCTestCase {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let strip = "HealthEngine = Object.assign({}, HealthEngine); delete HealthEngine.medicationListJson;"
         let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
-        let sync = try parts(DemoRecord.health(arguments: ["--demo-health-records"]), engine: engine)
-        let button = sync.availableMedicinePage
-        XCTAssertNil(button)
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        health.pendingRecords = DemoHealthRecords.labResults
+        health.pendingMedicines = DemoHealthRecords.orders
+        let sync = try parts(health, engine: engine)
+        XCTAssertNil(sync.availableMedicinePage)
+        let runs = try XCTUnwrap(sync.tapRecords(labs: .idle, medicine: sync.availableMedicinePage?.state))
+        XCTAssertNil(runs.medicines)
+        let labs = await runs.labs?.task.value
+        XCTAssertEqual(labs?.outcome?.headline, "Imported 3 lab results.")
+        XCTAssertEqual(health.clinicalRequests, [[.labs]])
+        XCTAssertTrue(health.medicationAnchors.isEmpty)
         _ = await sync.importMedicines().task.value
         let page = MedicationPage()
         await page.refresh(sync)

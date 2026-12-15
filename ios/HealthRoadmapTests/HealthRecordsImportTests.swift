@@ -29,8 +29,6 @@ final class HealthRecordsImportTests: XCTestCase {
         return (store, AppleHealthSync(store: store, engine: engine, client: health, memory: HealthSyncMemory(defaults: defaults)))
     }
 
-    // MARK: The one state
-
     /// Every state against every event: the whole table.
     func testTheTransitionTable_US72_AC20() {
         let imported = S.imported(1, names: ["Name · Day"])
@@ -98,6 +96,7 @@ final class HealthRecordsImportTests: XCTestCase {
                        "To add your provider: open the Health app, tap Browse, then Health Records, then Add Account. To let this app read them: Health app › Sharing › Apps › Dr Brad.")
         XCTAssertEqual(S.failed(HealthRecordsText.failed).outcome?.headline, "Something went wrong inside the app.")
 
+        XCTAssertEqual(HealthRecordsText.importRecords, "Import from Health Records")
         XCTAssertEqual(HealthRecordsText.importButton, "Import lab results")
         XCTAssertEqual(HealthRecordsText.done, "Done")
     }
@@ -164,9 +163,9 @@ final class HealthRecordsImportTests: XCTestCase {
             XCTAssertEqual(reopened?.state, .importing)
         }
         let page = sync.importPage
-        let first = try XCTUnwrap(page.tap(in: sync))
+        let first = try XCTUnwrap(sync.tapRecords(labs: page.state, medicine: nil)?.labs)
         XCTAssertEqual(first.summary.state, .asking)
-        XCTAssertNil(first.summary.tap(in: sync), "second tap before the task gets a turn")
+        XCTAssertNil(sync.tapRecords(labs: first.summary.state, medicine: nil), "second tap before the task gets a turn")
         let second = sync.importHealthRecords()
         XCTAssertTrue(first.task == second.task)
         XCTAssertTrue(sync.importPage === first.summary)
@@ -175,6 +174,7 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(result, firstRead)
         XCTAssertEqual(original, result)
         XCTAssertEqual(reopened?.state, result)
+        XCTAssertEqual(health.clinicalRequests, [[.labs]])
         XCTAssertEqual(sync.importPage.state, .idle)
         XCTAssertEqual(health.labRequests, 1)
         XCTAssertEqual(health.recordReads, 1)

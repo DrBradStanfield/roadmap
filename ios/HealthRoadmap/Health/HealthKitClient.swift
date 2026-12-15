@@ -22,23 +22,29 @@ final class HealthKitClient: HealthStoreClient {
             try await store.requestAuthorization(toShare: share, read: read)
             return []
         }
-        // Once the sheet closes HealthKit no longer says which types were due.
-        var due = Set<ClinicalKind>()
-        for kind in [ClinicalKind.labs, .medicines] {
-            if try await needsRequest(kind) { due.insert(kind) }
-        }
+        let due = try await dueRecords([.labs, .medicines])
         try await store.requestAuthorization(toShare: share, read: read.union([Self.labResults, Self.medicationRecords]))
         return due
     }
 
-    private func needsRequest(_ kind: ClinicalKind) async throws -> Bool {
-        try await store.statusForAuthorizationRequest(toShare: [], read: [Self.type(for: kind)]) == .shouldRequest
+    // Once the sheet closes HealthKit no longer says which types were due.
+    private func dueRecords(_ kinds: Set<ClinicalKind>) async throws -> Set<ClinicalKind> {
+        var due = Set<ClinicalKind>()
+        for kind in kinds {
+            if try await store.statusForAuthorizationRequest(toShare: [], read: [Self.type(for: kind)]) == .shouldRequest {
+                due.insert(kind)
+            }
+        }
+        return due
     }
 
-    func requestRecords(_ kind: ClinicalKind) async throws -> Bool {
-        guard supportsHealthRecords, try await needsRequest(kind) else { return false }
-        try await store.requestAuthorization(toShare: [], read: [Self.type(for: kind)])
-        return true
+    func requestRecords(_ kinds: Set<ClinicalKind>) async throws -> Set<ClinicalKind> {
+        guard supportsHealthRecords else { return [] }
+        let due = try await dueRecords(kinds)
+        guard !due.isEmpty else { return [] }
+        let read: Set<HKObjectType> = Set(kinds.map { Self.type(for: $0) })
+        try await store.requestAuthorization(toShare: [], read: read)
+        return due
     }
 
     /// Everything the app asks Apple Health for, in one request (Brad 2026-10-26: "just do it

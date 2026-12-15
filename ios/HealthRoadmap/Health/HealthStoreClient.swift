@@ -13,8 +13,8 @@ protocol HealthStoreClient: AnyObject {
     var supportsHealthRecords: Bool { get }
     /// Connect asks once for everything supported. Remember which sheets were due separately.
     func requestAuthorization() async throws -> Set<ClinicalKind>
-    /// A tap or foreground asks for just this type if needed.
-    func requestRecords(_ kind: ClinicalKind) async throws -> Bool
+    /// Return the types due before the single clinical sheet closed.
+    func requestRecords(_ kinds: Set<ClinicalKind>) async throws -> Set<ClinicalKind>
     /// Readings added since `anchor` (nil: all of them), our own writes left out.
     /// Deletions are not returned: the record is append-only (D6).
     func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch

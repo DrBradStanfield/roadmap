@@ -79,24 +79,23 @@ final class MedicineReviewUITests: HealthRecordsTestCase {
         let row = app.buttons["settings.healthRecords"]
         XCTAssertTrue(scrollTo(row, in: app))
         row.tap()
-        let button = app.buttons["healthRecords.importMedicines"]
+        let button = app.buttons["healthRecords.button"]
         XCTAssertTrue(scrollTo(button, in: app))
-        XCTAssertEqual(button.label, "Import medicines")
+        XCTAssertEqual(button.label, "Import from Health Records")
         XCTAssertGreaterThanOrEqual(button.frame.height, 44)
         button.tap()
         let outcome = app.staticTexts["healthRecords.medicineOutcome"]
         XCTAssertTrue(outcome.waitForExistence(timeout: 15))
         XCTAssertEqual(outcome.label, "Imported 4 medicines.")
-        let labs = app.buttons["healthRecords.button"]
-        XCTAssertEqual(labs.label, "Import lab results")
-        XCTAssertTrue(labs.isEnabled)
-        XCTAssertFalse(app.staticTexts["healthRecords.outcome"].exists)
+        let labs = app.staticTexts["healthRecords.outcome"]
+        XCTAssertTrue(labs.waitForExistence(timeout: 15))
+        XCTAssertEqual(labs.label, "Imported 3 lab results.")
         XCTAssertFalse(button.exists)
         let done = app.buttons["healthRecords.done"]
         XCTAssertTrue(scrollTo(done, in: app))
         XCTAssertEqual(done.label, "Done")
-        XCTAssertLessThan(outcome.frame.maxY, labs.frame.minY)
-        XCTAssertLessThan(labs.frame.maxY, done.frame.minY)
+        XCTAssertLessThan(labs.frame.maxY, outcome.frame.minY)
+        XCTAssertLessThan(outcome.frame.maxY, done.frame.minY)
         done.tap()
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.buttons["Done"].tap()

@@ -138,7 +138,7 @@ final class TextSizeLayoutTests: XCTestCase {
         let pages: [(HealthRecordsImport, MedicationImport?)] = states.map { ($0, .upToDate) } + outcomes.flatMap { [(.idle, $0), (.imported(8, names: names), $0)] }
         let cases = [screens[0].size, CGSize(width: 320, height: 568)].flatMap { size in pages.map { ($0, size) } }
         let drawn = try drawnTexts(cases.map { page, size in
-            (NavigationStack { HealthRecordsList(state: page.0, medicine: page.1.map { ($0, {}) }, finish: {}) {} }, largest, size)
+            (NavigationStack { HealthRecordsList(state: page.0, medicine: page.1, finish: {}) {} }, largest, size)
         })
         for ((state, _), texts) in zip(cases, drawn) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(state): the page drew its words")

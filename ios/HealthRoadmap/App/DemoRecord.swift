@@ -151,7 +151,7 @@ final class DemoHealthRecords: HealthStoreClient {
     let isAvailable = true
     let supportsHealthRecords = true
     func requestAuthorization() async throws -> Set<ClinicalKind> { [] }
-    func requestRecords(_ kind: ClinicalKind) async throws -> Bool { false }
+    func requestRecords(_ kinds: Set<ClinicalKind>) async throws -> Set<ClinicalKind> { [] }
     func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch { HealthBatch(samples: [], anchor: nil) }
     private(set) var recordReads = 0
     func records(_ kind: ClinicalKind, after anchor: Data?) async throws -> HealthRecordBatch {
@@ -174,7 +174,7 @@ final class NoHealth: HealthStoreClient {
     let isAvailable = false
     let supportsHealthRecords = false
     func requestAuthorization() async throws -> Set<ClinicalKind> { [] }
-    func requestRecords(_ kind: ClinicalKind) async throws -> Bool { false }
+    func requestRecords(_ kinds: Set<ClinicalKind>) async throws -> Set<ClinicalKind> { [] }
     func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch { HealthBatch(samples: [], anchor: nil) }
     func records(_ kind: ClinicalKind, after anchor: Data?) async throws -> HealthRecordBatch { HealthRecordBatch(records: [], anchor: nil) }
     func canWrite(_ kind: HealthKind) -> Bool { false }

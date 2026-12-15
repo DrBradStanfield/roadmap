@@ -16,7 +16,6 @@ enum HealthRecordsImport: Equatable, Sendable {
     case failed(String)
 
     enum Event: Equatable {
-        /// "Import lab results" tapped.
         case tapped
         /// Health's sheet was answered, or none was needed: the import runs.
         case answered
@@ -81,23 +80,21 @@ enum HealthRecordsImport: Equatable, Sendable {
     /// A page keeps the same observable summary through completion, even if it joined mid-read.
     @MainActor @Observable final class Summary {
         @ObservationIgnored private weak var health: AppleHealthSync?
-        private let identity: AppleHealthSync.LabIdentity
+        fileprivate var target: AppleHealthSync.ClinicalTarget
         private var phase = HealthRecordsImport.idle
         @ObservationIgnored private var ids = Set<String>()
 
         init(_ health: AppleHealthSync) {
             self.health = health
-            identity = health.labIdentity
+            target = health.clinicalTarget
         }
 
-        var isCurrent: Bool { health?.labIdentity == identity }
+        var isCurrent: Bool {
+            // A cloud opened during permission becomes the destination. Once reading, even a queued save must still belong to it.
+            phase == .asking ? health?.labIdentity == target.identity : health?.clinicalTarget == target
+        }
         // Hide the old result even during the frame before onChange delivers the erase.
         var state: HealthRecordsImport { isCurrent ? phase : .idle }
-
-        func tap(in health: AppleHealthSync) -> AppleHealthSync.LabImport? {
-            guard HealthRecordsImport.transition(state, .tapped).started else { return nil }
-            return health.importHealthRecords()
-        }
 
         fileprivate func send(_ event: Event) {
             phase = HealthRecordsImport.transition(phase, event).state
@@ -155,7 +152,7 @@ enum HealthRecordsText {
     static let sourceFooter = "Lab results and medicines your healthcare provider sent to the Health app. The app reads those and nothing else from your health records."
     static let about = "Your healthcare provider can send lab results and medicines to the Health app on this iPhone. This app reads those lab results and medicines, and nothing else from your health records. It adds the lab results it recognises to your blood tests, and lists your medicines for you to review."
     static let importButton = "Import lab results"
-    static let importMedicines = "Import medicines"
+    static let importRecords = "Import from Health Records"
     static func importedMedicines(_ count: Int) -> String {
         count == 1 ? "Imported 1 medicine." : "Imported \(count) medicines."
     }
@@ -215,18 +212,20 @@ extension AppleHealthSync {
 
     var labIdentity: LabIdentity { LabIdentity(generation: generation, erasures: store.erasures) }
 
-    /// nil is Connect. A tap can join that sheet or one for its own type. Different
-    /// requests wait their turn so HealthKit never has to present two sheets at once.
-    func askForRecords(_ kind: ClinicalKind?) async throws {
-        if let pending = requests[nil] ?? requests[kind] { return try await pending.value }
-        guard kind == nil || offersHealthRecords else { return }
+    /// Connect covers every kind. Foreground can also join a combined clinical sheet.
+    func askForRecords(_ kinds: Set<ClinicalKind>?) async throws {
+        if let pending = requests[nil] { return try await pending.value }
+        if let kinds, let pending = requests[kinds] ?? requests[[.labs, .medicines]] {
+            return try await pending.value
+        }
+        guard kinds == nil || offersHealthRecords else { return }
         let started = labIdentity
         let request = Task { @MainActor [requests] in
-            defer { self.requests[kind] = nil }
+            defer { self.requests[kinds] = nil }
             for earlier in requests.values { _ = await earlier.result }
             guard started == labIdentity else { throw CancellationError() }
             let due: Set<ClinicalKind>
-            if let kind { due = try await client.requestRecords(kind) ? [kind] : [] }
+            if let kinds { due = try await client.requestRecords(kinds) }
             else { due = try await client.requestAuthorization() }
             if due.contains(.medicines) { medicationMemory.asked = .now }
             if due.contains(.labs) {
@@ -234,7 +233,7 @@ extension AppleHealthSync {
                 analytics?.event(.healthRecordsAsked)
             }
         }
-        requests[kind] = request
+        requests[kinds] = request
         try await request.value
     }
 
@@ -256,13 +255,36 @@ extension AppleHealthSync {
         return HealthRecordsImport.Summary(self)
     }
 
-    /// Claim before suspension so a second tap joins, even if the first page closed.
-    func importHealthRecords() -> LabImport {
+    typealias RecordsPermission = Task<ClinicalTarget, Error>
+
+    // Capture the destination once after Apple's sheet, even if one reader resumes later.
+    func permission(for kinds: Set<ClinicalKind>) -> RecordsPermission {
+        let identity = labIdentity
+        return Task { @MainActor in
+            guard identity == labIdentity else { throw CancellationError() }
+            try await askForRecords(kinds)
+            return clinicalTarget
+        }
+    }
+
+    func tapRecords(labs: HealthRecordsImport, medicine: MedicationImport?) -> (labs: LabImport?, medicines: MedicationRun?)? {
+        guard HealthRecordsButtons.buttons(for: labs, medicine: medicine).start == .enabled else { return nil }
+        guard labImport?.summary.isCurrent != true, medicationImport?.summary.isCurrent != true else { return nil }
+        var kinds = Set<ClinicalKind>()
+        if HealthRecordsImport.transition(labs, .tapped).started { kinds.insert(.labs) }
+        if let medicine, MedicationImport.transition(medicine, .tapped) == .asking { kinds.insert(.medicines) }
+        let request = permission(for: kinds)
+        return (kinds.contains(.labs) ? importHealthRecords(request) : nil,
+                kinds.contains(.medicines) ? importMedicines(request) : nil)
+    }
+
+    /// Claim before suspension so a second page joins even if the first closed.
+    func importHealthRecords(_ request: RecordsPermission? = nil) -> LabImport {
         if let labImport, labImport.summary.isCurrent { return labImport }
         let summary = HealthRecordsImport.Summary(self)
         summary.send(.tapped)
         let task = Task { @MainActor in
-            let end = await readHealthRecords(summary)
+            let end = await readHealthRecords(summary, request: request)
             if let end, summary.isCurrent { summary.send(.ended(end)) }
             else { summary.send(.erased) }
             if labImport?.summary === summary { labImport = nil }
@@ -272,22 +294,22 @@ extension AppleHealthSync {
         return (summary, task)
     }
 
-    private func readHealthRecords(_ summary: HealthRecordsImport.Summary) async -> HealthRecordsImport.Ended? {
+    private func readHealthRecords(_ summary: HealthRecordsImport.Summary, request: RecordsPermission?) async -> HealthRecordsImport.Ended? {
         let failed = HealthRecordsImport.Ended(failure: HealthRecordsText.failed)
         guard summary.isCurrent else { return nil }
         guard offersHealthRecords else { return failed }
-        do { try await askForRecords(.labs) } catch { return failed }
-        guard summary.isCurrent else { return nil }
+        let target: ClinicalTarget
+        do { target = try await (request ?? permission(for: [.labs])).value } catch { return failed }
+        guard summary.isCurrent, target == clinicalTarget else { return nil }
+        summary.target = target
         summary.send(.answered)
-        // Taken after Apple's sheet: a cloud linked or unlinked while it showed is not a failure. An erase is `isCurrent`'s.
-        let mark = store.mark
         do {
             let batch = try await readRecords(.labs, after: nil) {
                 guard summary.isCurrent else { throw CancellationError() }
             }
             guard summary.isCurrent else { return nil }
             guard !batch.records.isEmpty else { return HealthRecordsImport.Ended() }
-            let result = await store.applyNow(.healthRecords(batch.records), on: mark, summary: summary)
+            let result = await store.applyNow(.healthRecords(batch.records), on: target.mark, summary: summary)
             guard summary.isCurrent else { return nil }
             guard case .saved(let counts)? = result else {
                 return summary.finish(failure: HealthRecordsText.failed)
@@ -304,25 +326,13 @@ extension AppleHealthSync {
 
 struct HealthRecordsButtons {
     enum Availability { case hidden, enabled, disabled }
-    let labs, medicines, done: Availability
+    let start, done: Availability
 
     static func buttons(for labs: HealthRecordsImport, medicine: MedicationImport?) -> Self {
-        let labButton: Availability = switch labs {
-        case .asking, .importing: .disabled
-        default: labs.complete ? .hidden : .enabled
-        }
-        let medicineButton: Availability = switch medicine {
-        case nil: .hidden
-        case .asking, .importing: .disabled
-        case let state?: state.complete ? .hidden : .enabled
-        }
-        let done: Availability
-        if labs.complete || medicine?.complete == true {
-            done = labButton == .disabled || medicineButton == .disabled ? .disabled : .enabled
-        } else {
-            done = .hidden
-        }
-        return Self(labs: labButton, medicines: medicineButton, done: done)
+        let busy = labs == .asking || labs == .importing || medicine == .asking || medicine == .importing
+        let visible: Availability = busy ? .disabled : .enabled
+        return Self(start: labs.complete && (medicine?.complete ?? true) ? .hidden : visible,
+                    done: labs.complete || medicine?.complete == true ? visible : .hidden)
     }
 }
 
@@ -345,13 +355,11 @@ struct HealthRecordsPage: View {
         if let done { done() } else { dismiss() }
     }
 
-    private func tapMedicines() {
-        if let run = medicines?.tap(in: health) { medicines = run.summary }
-    }
-
     var body: some View {
-        HealthRecordsList(state: summary.state, medicine: medicines.map { ($0.state, tapMedicines) }, finish: finish) {
-            if let run = summary.tap(in: health) { summary = run.summary }
+        HealthRecordsList(state: summary.state, medicine: medicines?.state, finish: finish) {
+            guard let runs = health.tapRecords(labs: summary.state, medicine: medicines?.state) else { return }
+            if let labs = runs.labs { summary = labs.summary }
+            if let run = runs.medicines { medicines = run.summary }
         }
         .onChange(of: medicines?.state) {
             if let outcome = medicines?.state.outcome { AccessibilityNotification.Announcement(outcome).post() }
@@ -379,7 +387,7 @@ private struct QuietWideButtonStyle: PrimitiveButtonStyle {
 /// The page as drawn for one state, apart so TextSizeLayoutTests lays out every state.
 struct HealthRecordsList: View {
     let state: HealthRecordsImport
-    var medicine: (state: MedicationImport, tap: () -> Void)? = nil
+    var medicine: MedicationImport? = nil
     let finish: () -> Void
     let tapped: () -> Void
 
@@ -392,23 +400,19 @@ struct HealthRecordsList: View {
         }
     }
 
-    @ViewBuilder private func imports(_ buttons: HealthRecordsButtons) -> some View {
-        if buttons.labs != .hidden {
-            Button(HealthRecordsText.importButton, action: tapped)
-                .disabled(buttons.labs == .disabled)
+    @ViewBuilder private func importButton(_ buttons: HealthRecordsButtons) -> some View {
+        if buttons.start != .hidden {
+            Button(medicine == nil ? HealthRecordsText.importButton : HealthRecordsText.importRecords, action: tapped)
+                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                .disabled(buttons.start == .disabled)
                 .accessibilityIdentifier("healthRecords.button")
-        }
-        if let medicine, buttons.medicines != .hidden {
-            Button(HealthRecordsText.importMedicines, action: medicine.tap)
-                .disabled(buttons.medicines == .disabled)
-                .accessibilityIdentifier("healthRecords.importMedicines")
         }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                LabUploadExplainer(healthRecords: state, medicines: medicine?.state)
+                LabUploadExplainer(healthRecords: state, medicines: medicine)
                     .padding()
                     .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
                     .accessibilityIdentifier("healthRecords.picture")
@@ -427,14 +431,14 @@ struct HealthRecordsList: View {
                         }
                     }
                 }
-                if let medicine, let outcome = medicine.state.outcome {
-                    headline(outcome, complete: medicine.state.complete, id: "healthRecords.medicineOutcome")
+                if let medicine, let outcome = medicine.outcome {
+                    headline(outcome, complete: medicine.complete, id: "healthRecords.medicineOutcome")
                 }
-                let buttons = HealthRecordsButtons.buttons(for: state, medicine: medicine?.state)
+                let buttons = HealthRecordsButtons.buttons(for: state, medicine: medicine)
                 if buttons.done == .hidden {
-                    imports(buttons).buttonStyle(.accent)
+                    importButton(buttons).buttonStyle(.accent)
                 } else {
-                    imports(buttons).buttonStyle(QuietWideButtonStyle())
+                    importButton(buttons).buttonStyle(QuietWideButtonStyle())
                     Button(HealthRecordsText.done, action: finish)
                         .buttonStyle(.accent)
                         .disabled(buttons.done == .disabled)

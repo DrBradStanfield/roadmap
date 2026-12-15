@@ -73,7 +73,7 @@ final class AppleHealthSync {
     /// Who waits for the running pass to end: a refresh asked for during it, an erase's `drained`.
     private(set) var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
     private var started = false
-    @ObservationIgnored var requests: [ClinicalKind?: Task<Void, Error>] = [:]
+    @ObservationIgnored var requests: [Set<ClinicalKind>?: Task<Void, Error>] = [:]
     /// Where the two Health Records events go (US-72 AC13); RootView sets it.
     @ObservationIgnored var analytics: Analytics?
 
@@ -168,8 +168,8 @@ final class AppleHealthSync {
     func foreground() async {
         await deleteOwed()
         if memory.connected, followErase() {
-            if memory.labResultsAsked == nil { try? await askForRecords(.labs) }
-            if memory.connected, medicationMemory.asked == nil { try? await askForRecords(.medicines) }
+            if memory.labResultsAsked == nil { try? await askForRecords([.labs]) }
+            if memory.connected, medicationMemory.asked == nil { try? await askForRecords([.medicines]) }
         }
         await refresh()
     }

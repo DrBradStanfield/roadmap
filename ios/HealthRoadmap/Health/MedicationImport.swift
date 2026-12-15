@@ -41,11 +41,6 @@ enum MedicationImport: Equatable, Sendable {
         }
         var state: MedicationImport { isCurrent ? phase : .idle }
 
-        func tap(in health: AppleHealthSync) -> AppleHealthSync.MedicationRun? {
-            guard MedicationImport.transition(state, .tapped) != state else { return nil }
-            return health.importMedicines()
-        }
-
         fileprivate func send(_ event: Event) {
             phase = MedicationImport.transition(phase, event)
         }
@@ -114,13 +109,13 @@ extension AppleHealthSync {
         return MedicationImport.Summary(self)
     }
 
-    func importMedicines() -> MedicationRun {
+    func importMedicines(_ request: RecordsPermission? = nil) -> MedicationRun {
         if let medicationImport, medicationImport.summary.isCurrent { return medicationImport }
         let summary = MedicationImport.Summary(self)
         summary.send(.tapped)
         let task = Task { @MainActor in
             do {
-                let counts = try await readMedicines(summary)
+                let counts = try await readMedicines(summary, request: request)
                 summary.send(summary.isCurrent ? .ended(counts) : .erased)
             } catch MedicationFailure.moved {
                 summary.send(.erased)
@@ -134,11 +129,10 @@ extension AppleHealthSync {
         return (summary, task)
     }
 
-    private func readMedicines(_ summary: MedicationImport.Summary) async throws -> MedicationImportCounts {
+    private func readMedicines(_ summary: MedicationImport.Summary, request: RecordsPermission?) async throws -> MedicationImportCounts {
         guard summary.isCurrent, offersHealthRecords else { throw MedicationFailure.unavailable }
-        try await askForRecords(.medicines)
-        guard summary.isCurrent else { throw MedicationFailure.moved }
-        let target = clinicalTarget
+        let target = try await (request ?? permission(for: [.medicines])).value
+        guard summary.isCurrent, target == clinicalTarget else { throw MedicationFailure.moved }
         summary.target = target
         summary.send(.answered)
         return try await readMedicineBatch(on: target, mode: .manual)

@@ -67,7 +67,18 @@ final class FakeHealthStore: HealthStoreClient {
         return due
     }
 
-    func requestRecords(_ kind: ClinicalKind) async throws -> Bool {
+    private(set) var clinicalRequests: [Set<ClinicalKind>] = []
+
+    func requestRecords(_ kinds: Set<ClinicalKind>) async throws -> Set<ClinicalKind> {
+        clinicalRequests.append(kinds)
+        var due = Set<ClinicalKind>()
+        for kind in kinds {
+            if try await requestDue(kind) { due.insert(kind) }
+        }
+        return due
+    }
+
+    private func requestDue(_ kind: ClinicalKind) async throws -> Bool {
         if kind == .medicines {
             medicationRequests += 1
             await medicationRequestHold?()
