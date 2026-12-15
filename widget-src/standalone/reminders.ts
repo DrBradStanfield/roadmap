@@ -29,6 +29,7 @@
 import {
   computeCurrentReminderSchedule,
   flushRoadmapStore,
+  getBackendKind,
   getReminderOptIn,
   getEraseIdentity,
   getLandedReminder,
@@ -275,8 +276,9 @@ export async function optInToReminders(
  * them, and the visible statement of exactly that ships alongside (AC1).
  */
 export async function autoEnrolReminders(backend: Backend): Promise<void> {
-  // First, a superseded enrolment's cancel that failed on an earlier visit (US-11 AC20).
-  await retryOwedCancels((token) => rowsOf(getReminderOptIn()).some((row) => row.status === 'active' && row.token === token));
+  // First, a superseded enrolment's cancel that failed on an earlier visit (US-11 AC20). Not on an on-device
+  // fallback page: it keeps the cloud as chosen but holds the device record, so the active check would read the wrong one.
+  if (getBackendKind() === 'cloud') await retryOwedCancels((token) => rowsOf(getReminderOptIn()).some((row) => row.status === 'active' && row.token === token));
   // Shopify surface only. The Pages / self-host build is marketed as "no Brad
   // server" and runs uploads + chat on the user's OWN key; enrolling THAT user
   // unprompted would post their account email to Brad's server at page load,

@@ -89,6 +89,7 @@ export async function retryOwedCancels(isActive: (token: string) => boolean): Pr
   for (const { token, provider, record } of owed()) {
     const ours = record === chosenRecord();
     const proof = ours ? await cancelProofFor(provider) : null;
+    if (!owed().some((o) => o.token === token)) continue; // another tab's Turn on dropped it meanwhile
     const done = ours ? isActive(token) || await postCancel(token, proof).then((res) => res.ok, () => false) : signInEnded(record);
     if (done) keepOwed(owed().filter((o) => o.token !== token));
   }
