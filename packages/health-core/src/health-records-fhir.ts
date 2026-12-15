@@ -12,7 +12,7 @@ import type { ClinicalRecordInput } from './health-records-import';
 /** DSTU2 (1.0.x) and R4 (4.0.x): the two `HKFHIRVersion`s Apple sends. */
 const FHIR_VERSIONS = /^(1\.0|4\.0)\.\d+$/;
 /** FHIR's id type: no `#`, so the first `#` in an `externalId` ends the identity. */
-const FHIR_ID = /^[A-Za-z0-9\-.]{1,64}$/;
+export const FHIR_ID = /^[A-Za-z0-9\-.]{1,64}$/;
 /**
  * The id HealthKit gives a result it took out of a lab's panel (AC17): Apple hands each
  * contained Observation over as its own record, its id `DiagnosticReport/<report id>#<result id>`,
@@ -22,13 +22,12 @@ const FROM_PANEL = /^DiagnosticReport\/([A-Za-z0-9\-.]{1,64})#([A-Za-z0-9\-.]{1,
 /** A provider's JSON is external text: bounded before it is parsed. */
 const MAX_JSON = 1_000_000;
 
-const input = z.object({
+export const clinicalEnvelope = {
   sourceId: z.string().check(z.minLength(1), z.maxLength(512), z.refine((s) => !s.includes('#'))),
-  // A US lab can file a panel as one DiagnosticReport whose results are contained Observations.
-  resourceType: z.enum(['Observation', 'DiagnosticReport']),
   fhirVersion: z.string().check(z.regex(FHIR_VERSIONS)),
   json: z.string().check(z.maxLength(MAX_JSON)),
-});
+};
+const input = z.object({ ...clinicalEnvelope, resourceType: z.enum(['Observation', 'DiagnosticReport']) });
 
 /** The parts of a Quantity this reads; DSTU2 and R4 spell it the same way. */
 export const quantity = z.object({
@@ -47,7 +46,7 @@ export const quantity = z.object({
  * not listed is dropped; a reference range in a shape this cannot read is
  * dropped too, never the result.
  */
-const meta = z.object({ versionId: z.optional(z.string().check(z.maxLength(64))), lastUpdated: z.optional(z.string().check(z.maxLength(64))) });
+export const meta = z.object({ versionId: z.optional(z.string().check(z.maxLength(64))), lastUpdated: z.optional(z.string().check(z.maxLength(64))) });
 /** A date that is there but cannot be read is kept as '' (AC18): present, so the date chosen
  *  before it is still the one judged, and unreadable, so the result is undated, never re-dated.
  *  JSON null is absent, not malformed: the next date is used. */

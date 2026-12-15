@@ -15,7 +15,7 @@ final class PhonePlanRowsTableTests: XCTestCase {
     private let checkedCases = 37
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the phone against each changed case, then update this pin.
-    static let tableSHA256 = "fe66cbc324235acfc9015b185906919fb44fb562b04f03f8ac1249dc586e55a9"
+    static let tableSHA256 = "3c204fca0eb5dd2147b5ebe195ed4d608ad583f225af310f9563a566c126d0a9"
 
     private struct Table: Decodable {
         let now: String

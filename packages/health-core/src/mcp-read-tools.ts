@@ -40,6 +40,7 @@ function plain<T extends object>(row: T): Plain<T> {
  */
 export function redactRecord(file: RoadmapFile) {
   const {
+    medicationRecords: _records, medicationDecisions: _decisions,
     meta: _meta, reminderOptIn: _optIn, reminderPreferences: _prefs, recommendationSnapshots: _snapshots, erasedRows: _erased,
     profile, screenings, screeningHistory, measurements, labValues, medications, medicationHistory, supplements, supplementHistory, documents, ...rest
   } = file;

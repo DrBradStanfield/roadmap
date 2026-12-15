@@ -1,5 +1,7 @@
 // The optional doors (contract.ts, bridge-optional.json optionalDoors): exported by entry.ts but left
 // out of the hashed file, so adding one keeps the bridge id. DOORS spreads them in at this place.
+import { problemCodes } from '../../packages/health-core/src/medication-review';
+import * as z from '../../packages/health-core/src/zod';
 import type { Door } from './contract';
 import { callback, flag, text } from './contract-wire';
 import { UPLOAD_STEP } from './contract-upload-step';
@@ -115,6 +117,41 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['locale', text], ['timeZone', text], ['measurement', text], ['regionMeasurement', text]],
     returns: "US-05 AC8: one bare word, never JSON (health-core phoneUnitSystem): \"conventional\" or \"si\", the units a new record starts in, for the phone's BCP 47 tag, IANA time zone, measurement system and its region's own one (CLDR's ms values: \"metric\", \"ussystem\", \"uksystem\"). The US system gives \"conventional\"; another system chosen over the region's gives \"si\"; else health-core detectUnitSystem, the web's first-visit rule. An app runs only an engine at least as new as its bundled one, so the door is there; without it (a broken engine) optionalCall answers nil, and the app takes newRecordJson's region answer.",
+  },
+  medicationRecordsRulesJson: {
+    kind: 'sync', envelope: true, optionalDoor: true, args: [],
+    returns: 'US-78 AC16. {version} for provider parsing. A changed version requires a full read.',
+  },
+  medicationListJson: {
+    kind: 'sync', envelope: true, optionalDoor: true,
+    args: [['recordJson', text], ['nowIso', text], ['deviceId', text]],
+    returns: 'US-78 AC6. health-core medicationList {current, past, empty}, grouped provider lines for drawing.',
+  },
+  medicationReviewJson: {
+    kind: 'sync', envelope: true, optionalDoor: true,
+    args: [['recordJson', text], ['recordId', text], ['incomplete', flag], ['nowIso', text], ['deviceId', text]],
+    returns: 'US-78 AC9. reviewSnapshot {recordId, epoch, offers}. recordId is phone or the open session number as text. An incomplete read blocks offers.',
+  },
+  medicationImportJson: {
+    kind: 'promise', envelope: true, optionalDoor: true,
+    args: [['recordsJson', text], ['recordJson', text], ['recordId', text], ['erase', text], ['nowIso', text], ['deviceId', text]],
+    result: z.object({
+      ok: flag, record: text, erase: z.optional(text),
+      outcome: z.object({ medicines: z.int(), added: z.int(), withdrawn: z.int(), alreadyInRecord: z.int(), notRead: z.int() }).check(z.meta({ id: 'MedicationImportCounts' })),
+    }).check(z.meta({ id: 'MedicationImportResult' })),
+    returns: 'US-78 AC24. HealthRecord[] into the live session at recordId and erase, or recordJson for phone and empty erase. {ok, record, erase?, outcome} with counts only in outcome.',
+  },
+  medicationReviewSaveJson: {
+    kind: 'promise', envelope: true, optionalDoor: true,
+    args: [['draftJson', text], ['incomplete', flag], ['recordJson', text], ['recordId', text], ['erase', text], ['nowIso', text], ['deviceId', text]],
+    result: z.object({
+      ok: flag, record: text, erase: z.optional(text),
+      problem: z.optional(z.object({
+        code: z.enum(problemCodes).check(z.meta({ id: 'MedicationProblemCode' })), index: z.optional(z.int()),
+      }).check(z.meta({ id: 'MedicationProblem' }))),
+      outcome: z.object({ confirmed: z.int() }).check(z.meta({ id: 'MedicationReviewCounts' })),
+    }).check(z.meta({ id: 'MedicationReviewResult' })),
+    returns: 'US-78 AC24. Draft (snapshot plus choices) on the same target as medicationImportJson. {ok, record, erase?, outcome: {confirmed}, problem?} or refusal, record-changed for stale choices.',
   },
   labResultsRulesJson: {
     kind: 'sync',

@@ -124,7 +124,7 @@ describe('US-33 AC3 — the sample is a record the app can read', () => {
     const ctx = { deviceId: 'us33_test', now: '2026-09-02T00:00:00Z' };
     const migrated = migrateFile(JSON.parse(JSON.stringify(sample)), ctx);
     expect(migrated.schemaVersion).toBe(3);
-    expect({ ...migrated, measurements: [], labValues: [] }).toEqual({ ...sample, schemaVersion: 3, screeningHistory: [], measurements: [], labValues: [] });
+    expect({ ...migrated, measurements: [], labValues: [] }).toEqual({ ...sample, schemaVersion: 3, screeningHistory: [], medicationRecords: [], medicationDecisions: [], measurements: [], labValues: [] });
     expect(migrated).toEqual(migrateFile(JSON.parse(JSON.stringify(migrated)), ctx));
     expect(toOldShape(migrated).measurements).toEqual(expect.arrayContaining(sample.measurements));
   });

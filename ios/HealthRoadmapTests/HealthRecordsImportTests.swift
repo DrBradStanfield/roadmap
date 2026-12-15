@@ -29,8 +29,6 @@ final class HealthRecordsImportTests: XCTestCase {
         return (store, AppleHealthSync(store: store, engine: engine, client: health, memory: HealthSyncMemory(defaults: defaults)))
     }
 
-    // MARK: The one state
-
     /// Every state against every event: the whole table.
     func testTheTransitionTable_US72_AC20() {
         let imported = S.imported(1, names: ["Name · Day"])
@@ -78,7 +76,6 @@ final class HealthRecordsImportTests: XCTestCase {
     func testEachStateSaysItsWords_US72_AC20() {
         XCTAssertEqual(S.noneAdded.outcome?.headline, "No new lab results to add.")
         XCTAssertEqual(S.noneAdded.outcome?.detail, "The results in Health Records are already in your record, or are not ones this app reads yet.")
-        XCTAssertTrue(S.noneAdded.button == ("Done", true))
         XCTAssertTrue(S.noneAdded.complete)
         XCTAssertNil(S.idle.outcome)
         XCTAssertNil(S.asking.outcome)
@@ -86,7 +83,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(HealthRecordsText.reading, "Reading Health Records…")
         XCTAssertEqual(S.upToDate.outcome?.headline, "Your lab results from Health Records are already in your blood tests.")
         XCTAssertNil(S.upToDate.outcome?.detail)
-        XCTAssertTrue(S.upToDate.button == ("Done", true))
         XCTAssertTrue(S.upToDate.complete)
         XCTAssertTrue(S.upToDate.lines.isEmpty)
         XCTAssertTrue(S.imported(1, names: ["Name · Day"]).complete)
@@ -100,9 +96,9 @@ final class HealthRecordsImportTests: XCTestCase {
                        "To add your provider: open the Health app, tap Browse, then Health Records, then Add Account. To let this app read them: Health app › Sharing › Apps › Dr Brad.")
         XCTAssertEqual(S.failed(HealthRecordsText.failed).outcome?.headline, "Something went wrong inside the app.")
 
-        for state in [S.idle, .nothingFound, .failed("Failed")] { XCTAssertTrue(state.button == ("Import lab results", true), "\(state)") }
-        for state in [S.asking, .importing] { XCTAssertTrue(state.button == ("Import lab results", false), "\(state)") }
-        XCTAssertTrue(S.imported(3, names: []).button == ("Done", true))
+        XCTAssertEqual(HealthRecordsText.importRecords, "Import from Health Records")
+        XCTAssertEqual(HealthRecordsText.importButton, "Import lab results")
+        XCTAssertEqual(HealthRecordsText.done, "Done")
     }
 
     /// The Sharing path names the app as the Health app lists it.
@@ -114,26 +110,26 @@ final class HealthRecordsImportTests: XCTestCase {
 
     func testThePageAndSourceWords_US72_AC20() {
         XCTAssertEqual(HealthRecordsText.source, "Apple Health")
-        XCTAssertEqual(HealthRecordsText.sourceDetail, "Lab results from Health Records")
-        XCTAssertEqual(HealthRecordsText.sourceFooter, "Lab results your healthcare provider sent to the Health app. The app reads those and nothing else from your health records.")
-        XCTAssertEqual(HealthRecordsText.about, "Your healthcare provider can send lab results to the Health app on this iPhone. This app reads those lab results, and nothing else from your health records, and adds the ones it recognises to your blood tests.")
+        XCTAssertEqual(HealthRecordsText.sourceDetail, "Lab results and medicines from Health Records")
+        XCTAssertEqual(HealthRecordsText.sourceFooter, "Lab results and medicines your healthcare provider sent to the Health app. The app reads those and nothing else from your health records.")
+        XCTAssertEqual(HealthRecordsText.about, "Your healthcare provider can send lab results and medicines to the Health app on this iPhone. This app reads those lab results and medicines, and nothing else from your health records. It adds the lab results it recognises to your blood tests, and lists your medicines for you to review.")
         XCTAssertEqual(HealthRecordsText.footnote, "Health Records is offered by Apple in the US, Canada and the UK. Results stay in your record, on this iPhone or in your own cloud.")
         XCTAssertEqual(HealthRecordsText.settingsRow, "Health Records")
-        XCTAssertEqual(HealthRecordsText.settingsStatus, "Lab results")
+        XCTAssertEqual(HealthRecordsText.settingsStatus, "Lab results and medicines")
     }
 
     // MARK: Only where Health Records works
 
-    func testOnboardingNamesLabResultsOnlyWhereHealthRecordsWorks_US72_AC20() {
+    func testOnboardingNamesLabsAndMedicinesOnlyWhereHealthRecordsWorks_US72_AC20() {
         let without = OnboardingView.healthDetail(labResults: false)
         XCTAssertEqual(without, "So you type less. Your sex, birth date, height, weight, waist and blood pressure go only into your record, on this iPhone or in your own cloud. Values you add here are saved back to Apple Health.")
         XCTAssertEqual(OnboardingView.healthDetail(labResults: true),
-                       without + " Lab results your healthcare provider sent to Health Records come in too, so your blood tests fill in by themselves.")
+                       without + " Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check.")
 
         XCTAssertEqual(HealthFillScene.items(labResults: false).map { $0.name }, ["Sex", "Birth date", "Height", "Weight", "Waist", "Blood pressure"])
-        XCTAssertEqual(HealthFillScene.items(labResults: true).map { $0.name }.last, "Lab results")
+        XCTAssertEqual(HealthFillScene.items(labResults: true).suffix(2).map { $0.name }, ["Lab results", "Medicines"])
         XCTAssertEqual(HealthFillScene.spoken(labResults: false), "Apple Health fills in six things: sex, birth date, height, weight, waist, blood pressure.")
-        XCTAssertEqual(HealthFillScene.spoken(labResults: true), "Apple Health fills in seven things: sex, birth date, height, weight, waist, blood pressure, lab results.")
+        XCTAssertEqual(HealthFillScene.spoken(labResults: true), "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines.")
     }
 
     // MARK: The import, by starting state
@@ -167,9 +163,9 @@ final class HealthRecordsImportTests: XCTestCase {
             XCTAssertEqual(reopened?.state, .importing)
         }
         let page = sync.importPage
-        let first = try XCTUnwrap(page.tap(in: sync))
+        let first = try XCTUnwrap(sync.tapRecords(labs: page.state, medicine: nil)?.labs)
         XCTAssertEqual(first.summary.state, .asking)
-        XCTAssertNil(first.summary.tap(in: sync), "second tap before the task gets a turn")
+        XCTAssertNil(sync.tapRecords(labs: first.summary.state, medicine: nil), "second tap before the task gets a turn")
         let second = sync.importHealthRecords()
         XCTAssertTrue(first.task == second.task)
         XCTAssertTrue(sync.importPage === first.summary)
@@ -178,32 +174,16 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(result, firstRead)
         XCTAssertEqual(original, result)
         XCTAssertEqual(reopened?.state, result)
+        XCTAssertEqual(health.clinicalRequests, [[.labs]])
         XCTAssertEqual(sync.importPage.state, .idle)
         XCTAssertEqual(health.labRequests, 1)
         XCTAssertEqual(health.recordReads, 1)
     }
 
-    @MainActor private final class Hold {
-        private var resume: CheckedContinuation<Void, Never>?
-
-        func pause() async {
-            await withCheckedContinuation { resume = $0 }
-        }
-
-        func waitForPause() async {
-            while resume == nil { await Task.yield() }
-        }
-
-        func release() {
-            resume?.resume()
-            resume = nil
-        }
-    }
-
     func testConnectAndRefreshQueueBehindManualRead_US72_AC20() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.labHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let tap = sync.importHealthRecords()
@@ -226,7 +206,7 @@ final class HealthRecordsImportTests: XCTestCase {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
         health.pendingRecords = [Self.result]
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.requestHold = { await hold.pause() }
         let (store, sync) = try parts(health)
         let tap = sync.importHealthRecords()
@@ -246,7 +226,7 @@ final class HealthRecordsImportTests: XCTestCase {
     func testFreshTapAfterEraseOwnsItsCompletion_US72_AC20() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
-        let first = Hold(), second = Hold()
+        let first = ClinicalHold(), second = ClinicalHold()
         health.labHold = { await first.pause() }
         health.pendingRecords = [Self.result]
         let (store, sync) = try parts(health)
@@ -281,7 +261,7 @@ final class HealthRecordsImportTests: XCTestCase {
     func testDisconnectDropsAnUnfinishedTap_US72_AC20() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.labHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let run = sync.importHealthRecords()
@@ -296,7 +276,7 @@ final class HealthRecordsImportTests: XCTestCase {
 
     func testEraseWhileConnectingLeavesHealthDisconnected_US72_AC20() async throws {
         let health = FakeHealthStore()
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.authorizationHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let connect = Task { await sync.connect() }
@@ -313,7 +293,7 @@ final class HealthRecordsImportTests: XCTestCase {
         memory.connected = true
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.requestHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let foreground = Task { await sync.foreground() }
@@ -337,7 +317,7 @@ final class HealthRecordsImportTests: XCTestCase {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
         health.labRequestError = CocoaError(.featureUnsupported)
-        let hold = Hold()
+        let hold = ClinicalHold()
         health.requestHold = { await hold.pause() }
         let (_, sync) = try parts(health)
         let foreground = Task { await sync.foreground() }

@@ -15,7 +15,8 @@ Tools that enforce this contract for you: `tools/get-plan.ts`, `tools/edit-recor
   [`docs/health-roadmap-file.schema.json`](health-roadmap-file.schema.json),
   published at
   `https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/docs/health-roadmap-file.schema.json`
-- Current `schemaVersion`: **4**, the highest the app reads. A file holding a
+- Current `schemaVersion`: **5**, the highest the app reads. A file holding a
+  `medicationRecords` or `medicationDecisions` row is **5** (US-78). One with neither that holds a
   `screeningHistory` row (any status) is **4** (US-77). One with no history row that holds a core
   blood row (a `labValues` row with `core: true`, any status) is **3** (US-66 AC15). One with
   neither that carries `erasedRows` (rule 6), or a `reminderOptIn.tokens` row (rule 12, US-17
@@ -53,7 +54,7 @@ document has `fileRef: ""`.
 ## How to read
 
 1. Parse the JSON.
-2. Check `schemaVersion`. If it is greater than 4, stop, a newer app wrote this file and
+2. Check `schemaVersion`. If it is greater than 5, stop, a newer app wrote this file and
    you may not understand every field. Read if you like; do not write. A file at 2 carries
    `erasedRows` (rule 6) or nested reminder rows in `reminderOptIn.tokens` (rule 12), a
    file at 3 holds core blood rows in `labValues`, and a file at 4 holds `screeningHistory`
@@ -86,6 +87,9 @@ document has `fileRef: ""`.
    `{ id, screening, method, date (YYYY-MM), result, createdAt, status, correctsId }`, one active row per
    (screening, method, date); a corrected row stays `entered-in-error`. A record that holds a
    row is schema version 4. Agents read it; no tool writes it.
+   `medicationRecords` and `medicationDecisions` (US-78, schema version 5) belong to the app: the
+   medicines a provider sent and what the person chose. No tool returns or writes them; an agent
+   that edits the file itself keeps both arrays exactly as it found them.
    `profile` and `screenings` are singletons. `screenings.colorectalFollowupIntervalYears` (whole years, 1 to 10) is the repeat interval the colonoscopy report gave after an abnormal colorectal result; absent means the report gave none, and the plan then uses 3 years.
    Each may carry `fieldStamps`, the merge's
    clock for each field; it is not part of what the record says, so skip it when reading.

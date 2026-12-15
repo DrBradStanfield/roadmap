@@ -3,20 +3,7 @@ import XCTest
 /// US-72 AC20, on the demo record (`--demo-record --demo-sample`, DEBUG only) and the demo's Health Records, never a
 /// real one: Add medical records offers Apple Health first; its page imports the demo's three lab results, or with
 /// none in Health Records says how to add a provider. Settings' Health Records row opens the same page.
-final class HealthRecordsUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
-
-    @MainActor
-    private func launch(_ healthRecords: String? = nil) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
-        if let healthRecords { app.launchArguments.append(healthRecords) }
-        app.launch()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Screening")).firstMatch.waitForExistence(timeout: 20),
-                      "My health is up")
-        return app
-    }
-
+final class HealthRecordsUITests: HealthRecordsTestCase {
     @MainActor
     private func openUpload(_ app: XCUIApplication) {
         let upload = app.buttons["Upload labs"].firstMatch
@@ -54,21 +41,24 @@ final class HealthRecordsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Apple Health"].waitForExistence(timeout: 5), "its page")
         XCTAssertTrue(app.descendants(matching: .any)["healthRecords.picture"].exists)
         let button = app.buttons["healthRecords.button"]
-        XCTAssertEqual(button.label, "Import lab results")
+        XCTAssertEqual(button.label, "Import from Health Records")
+        XCTAssertFalse(app.buttons["healthRecords.done"].exists)
         button.tap()
     }
 
     @MainActor
-    func testTheDemosThreeLabResultsImport_US72_AC20() throws {
+    func testOneTapImportsThreeLabResultsAndFourMedicines_US72_AC20() throws {
         let app = launch("--demo-health-records")
         importFromUpload(app)
         XCTAssertTrue(app.staticTexts["Imported 3 lab results."].waitForExistence(timeout: 15), "the count")
+        XCTAssertTrue(app.staticTexts["Imported 4 medicines."].waitForExistence(timeout: 15))
         let list = app.descendants(matching: .any)["healthRecords.list"]
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         for name in ["LDL cholesterol", "HbA1c", "Creatinine"] {
             XCTAssertTrue(list.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", name + " · ")).firstMatch.exists)
         }
-        let done = app.buttons["healthRecords.button"]
+        XCTAssertFalse(app.buttons["healthRecords.button"].exists)
+        let done = app.buttons["healthRecords.done"]
         XCTAssertEqual(done.label, "Done")
         if !done.isHittable { app.swipeUp() }
         done.tap()
@@ -80,6 +70,9 @@ final class HealthRecordsUITests: XCTestCase {
         let app = launch("--demo-health-records-empty")
         importFromUpload(app)
         XCTAssertTrue(app.staticTexts["No lab results found in Health Records."].waitForExistence(timeout: 15), "none found")
+        XCTAssertTrue(app.staticTexts["No medicines found in Health Records."].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["healthRecords.done"].exists)
+        XCTAssertTrue(app.buttons["healthRecords.button"].isEnabled)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To add your provider")).firstMatch.exists)
     }
 
@@ -92,7 +85,9 @@ final class HealthRecordsUITests: XCTestCase {
         XCTAssertEqual(outcome.label, "No new lab results to add.")
         XCTAssertTrue(app.staticTexts["The results in Health Records are already in your record, or are not ones this app reads yet."].exists)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To add your provider")).firstMatch.exists)
-        XCTAssertEqual(app.buttons["healthRecords.button"].label, "Done")
+        XCTAssertTrue(app.staticTexts["No medicines found in Health Records."].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["healthRecords.button"].isEnabled)
+        XCTAssertEqual(app.buttons["healthRecords.done"].label, "Done")
     }
 
     @MainActor
@@ -107,13 +102,15 @@ final class HealthRecordsUITests: XCTestCase {
             row.tap()
             XCTAssertTrue(app.navigationBars["Apple Health"].waitForExistence(timeout: 5))
             let button = app.buttons["healthRecords.button"]
-            XCTAssertEqual(button.label, "Import lab results")
+            XCTAssertEqual(button.label, "Import from Health Records")
             button.tap()
             XCTAssertTrue(app.staticTexts[headline].waitForExistence(timeout: 15))
             XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To add your provider")).firstMatch.exists)
-            XCTAssertEqual(button.label, "Done")
-            if !button.isHittable { app.swipeUp() }
-            button.tap()
+            XCTAssertTrue(button.waitForNonExistence(timeout: 15))
+            let done = app.buttons["healthRecords.done"]
+            XCTAssertEqual(done.label, "Done")
+            if !done.isHittable { app.swipeUp() }
+            done.tap()
             XCTAssertTrue(settings.waitForExistence(timeout: 5), "Done pops back to Settings")
         }
     }

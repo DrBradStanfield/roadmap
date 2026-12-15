@@ -1808,8 +1808,8 @@ describe('US-32 — every tool answers with structured content that fits its out
     // `folder` is the nudge (US-37) and `units` the SI contract (US-32 AC35):
     // both are a read's addition, not a section of the record.
     const added = new Set(['folder', 'units']);
-    // US-32 AC41: the sync bookkeeping and the reminder settings never leave.
-    const withheld = new Set(['meta', 'reminderPreferences', 'recommendationSnapshots']);
+    // US-32 AC41 and US-78 AC18 keep bookkeeping, reminders and provider data private.
+    const withheld = new Set(['meta', 'reminderPreferences', 'recommendationSnapshots', 'medicationRecords', 'medicationDecisions']);
     expect(published.filter((k) => !added.has(k)).sort()).toEqual(keys.filter((k) => !withheld.has(k)).sort());
   });
 });

@@ -40,7 +40,8 @@ final class AppleHealthCloudTests: XCTestCase {
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
         let sync = CloudSync(engine: engine, store: store, oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()))
         let health = FakeHealthStore()
-        let healthSync = AppleHealthSync(store: store, engine: engine, client: health, memory: HealthSyncMemory(defaults: defaults)) { [weak self] in
+        let healthSync = AppleHealthSync(store: store, engine: engine, client: health, memory: HealthSyncMemory(defaults: defaults),
+                                         medicationMemory: MedicationMemory(defaults: defaults)) { [weak self] in
             self?.rereads += 1
             await sync.syncNow()
         }
@@ -103,15 +104,7 @@ final class AppleHealthCloudTests: XCTestCase {
         let (store, sync, healthSync, health) = try app()
         await sync.start()
         store.pinScreen()
-        var erased = before
-        var meta = before["meta"] as! [String: Any]
-        let at = Date().addingTimeInterval(-3600).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
-        meta["eraseEpoch"] = 1
-        meta["erasedAt"] = at
-        meta["updatedAt"] = at
-        meta["lamport"] = ((meta["lamport"] as? Int) ?? 0) + 10
-        erased["meta"] = meta
-        erased["erasedRows"] = ["fromEpoch": 1, "ids": [String]()]
+        let erased = erasedRecord(before)
         dropbox.put(erased)
         await sync.syncNow()
         XCTAssertNotEqual(store.cloudErase, nil)
@@ -123,5 +116,101 @@ final class AppleHealthCloudTests: XCTestCase {
 
         XCTAssertEqual(appleHealthRows(dropbox.record).count, 1, "the import landed in the record as it is after the erase")
         XCTAssertEqual(rereads, 0, "the sheet's stale pin never refused it")
+    }
+
+    private func erasedRecord(_ before: [String: Any]) -> [String: Any] {
+        var erased = before
+        var meta = before["meta"] as! [String: Any]
+        let at = Date().addingTimeInterval(-3600).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        meta["eraseEpoch"] = 1
+        meta["erasedAt"] = at
+        meta["updatedAt"] = at
+        meta["lamport"] = ((meta["lamport"] as? Int) ?? 0) + 10
+        erased["meta"] = meta
+        erased["erasedRows"] = ["fromEpoch": 1, "ids": [String]()]
+        return erased
+    }
+
+    func testMedicinePassRetriesAfterSameEpochDisconnect_US78_AC16() async throws {
+        dropbox.put(try webRecord())
+        let (store, cloud, sync, health) = try app()
+        await cloud.start()
+        let before = sync.clinicalTarget
+        sync.memory.connected = true
+        health.supportsHealthRecords = true
+        health.pendingMedicines = [MedicationImportTests.order]
+        let pause = ClinicalHold()
+        health.medicationHold = { await pause.pause() }
+        let pass = Task { await sync.refresh() }
+        await pause.waitForPause()
+        health.medicationHold = nil
+        let copied = await cloud.disconnect()
+        XCTAssertTrue(copied)
+        XCTAssertTrue(before.mark.holds(at: store.mark))
+        XCTAssertNotEqual(before.recordId, sync.clinicalTarget.recordId)
+        pause.release()
+        await pass.value
+        XCTAssertEqual(health.medicationAnchors, [nil, nil])
+        XCTAssertNotNil(sync.medicationMemory.anchor)
+        let record = try JSONSerialization.jsonObject(with: Data(store.recordJSON.utf8)) as? [String: Any]
+        XCTAssertEqual((record?["medicationRecords"] as? [[String: Any]])?.count, 1)
+        XCTAssertNil((dropbox.record["medicationRecords"] as? [[String: Any]])?.first)
+    }
+
+    func testMedicineTapUsesCloudOpenedDuringPermission_US78_AC17() async throws {
+        dropbox.put(try webRecord())
+        let (_, cloud, sync, health) = try app()
+        health.supportsHealthRecords = true
+        health.pendingMedicines = [MedicationImportTests.order]
+        let pause = ClinicalHold()
+        health.medicationRequestHold = { await pause.pause() }
+        let before = sync.clinicalTarget
+        let run = sync.importMedicines()
+        await pause.waitForPause()
+        await cloud.start()
+        XCTAssertNotEqual(before.recordId, sync.clinicalTarget.recordId)
+        XCTAssertTrue(sync.medicineImportPage === run.summary)
+        pause.release()
+        let outcome = await run.task.value
+        XCTAssertEqual(outcome, .imported(1))
+        XCTAssertEqual(run.summary.state, outcome)
+        await cloud.background()
+        XCTAssertEqual((dropbox.record["medicationRecords"] as? [[String: Any]])?.count, 1)
+    }
+
+    func testRemoteEraseStopsMedicineReadsUntilReconnect_US78_AC5_AC16() async throws {
+        let before = try webRecord()
+        dropbox.put(before)
+        let (store, cloud, sync, health) = try app()
+        await cloud.start()
+        health.supportsHealthRecords = true
+        health.pendingMedicines = [MedicationImportTests.order]
+        await sync.connect()
+        await cloud.background()
+        XCTAssertNotNil(sync.medicationMemory.asked)
+        XCTAssertNotNil(sync.medicationMemory.anchor)
+        let rows = try XCTUnwrap(dropbox.record["medicationRecords"] as? [[String: Any]])
+        XCTAssertEqual(rows.count, 1)
+        var erased = erasedRecord(before)
+        erased["erasedRows"] = ["fromEpoch": 1, "ids": rows.compactMap { $0["id"] as? String }]
+        dropbox.put(erased)
+        sync.medicationMemory.incomplete = true
+        await cloud.syncNow()
+        await sync.refresh()
+        XCTAssertFalse(sync.medicationMemory.incomplete)
+        XCTAssertFalse(sync.everConnected)
+        XCTAssertNil(sync.medicationMemory.anchor)
+        XCTAssertEqual(store.mark.epoch, 1)
+        let reads = health.medicationAnchors.count
+        await sync.foreground()
+        await sync.refresh()
+        XCTAssertEqual(health.medicationAnchors.count, reads)
+        await sync.connect()
+        XCTAssertTrue(sync.connected)
+        XCTAssertGreaterThan(health.medicationAnchors.count, reads)
+        XCTAssertNil(health.medicationAnchors.dropFirst(reads).first ?? nil)
+        XCTAssertNotNil(sync.medicationMemory.anchor)
+        await cloud.background()
+        XCTAssertEqual((dropbox.record["medicationRecords"] as? [[String: Any]])?.count, 1)
     }
 }

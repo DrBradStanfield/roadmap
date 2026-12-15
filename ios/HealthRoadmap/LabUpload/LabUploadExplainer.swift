@@ -7,6 +7,7 @@ import SwiftUI
 struct LabUploadExplainer: View {
     /// A pushed Health Records page has one source instead of two papers.
     var healthRecords: HealthRecordsImport? = nil
+    var medicines: MedicationImport? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// One loop, in seconds: the scan, then three results flying in turn.
@@ -24,7 +25,8 @@ struct LabUploadExplainer: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            let finished = healthRecords?.complete == true
+            let reading = healthRecords == .importing || medicines == .importing
+            let finished = !reading && (healthRecords?.complete == true || medicines?.complete == true)
             TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || finished)) { timeline in
                 let t = Self.progress(at: timeline.date, reduceMotion: reduceMotion, finished: finished)
                 GeometryReader { geometry in
@@ -47,7 +49,7 @@ struct LabUploadExplainer: View {
             // The drawing's boxes are fixed; past this its labels outgrow them (review R6). The sentence below grows freely.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityHidden(true)
-            if healthRecords == .importing {
+            if reading {
                 Text(HealthRecordsText.reading).font(.headline)
             }
             Text(healthRecords != nil ? HealthRecordsText.about : "Point the app at your medical records: a folder, a ZIP, or one PDF or photo. It reads the test results in your lab reports and clinic letters. You check each one before it's saved.\n\nClaude reads them through Dr Brad's server, which keeps no copy. Your originals stay in your own cloud.")

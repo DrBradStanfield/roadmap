@@ -43,9 +43,9 @@ cloud until you delete it.
 
 ## Apple Health
 
-The app uses Apple Health only if you allow it. It reads weight, height, waist, blood pressure and, with Health Records, lab results, and adds them to your record. It writes the weight, waist and blood pressure in
+The app uses Apple Health only if you allow it. It reads weight, height, waist, blood pressure and, with Health Records, lab results and medicines, and adds them to your record. It writes the weight, waist and blood pressure in
 your record to Apple Health, except readings that came from Apple Health in the first place.
-It never writes height. Where your iPhone supports Health Records, it also asks to read lab results your healthcare provider sent to Health. It reads lab results only, keeps the ones its plan uses (such as cholesterol, HbA1c and creatinine) in your record, and never writes to Health Records. If you use the chat, they can be part of the record summary each question carries.
+It never writes height. Where your iPhone supports Health Records, it also asks to read lab results and medicines your healthcare provider sent to Health. It reads lab results and medicines only. It keeps the lab results its plan uses (such as cholesterol, HbA1c and creatinine) and the list of medicines your provider sent, and never writes to Health Records. A medicine changes your plan only after you review it and save. If you use the chat, lab results can be part of the record summary each question carries; the medicine list from Health Records is not sent.
 
 When you connect Apple Health during setup, it also reads your sex and your date of birth.
 It saves your sex and the month and year you were born to your record straight away,
@@ -60,7 +60,8 @@ Apple settings, as it does for every app.
 
 A value imported from Apple Health becomes part of your record, so it goes where your record
 goes: this iPhone, the Dropbox or Google Drive you connect, and, if you use the chat, the
-summary of your record that each question carries (below). The app sends it nowhere else.
+summary of your record that each question carries (below). The medicine list from Health Records is the exception: it stays in your record and is not part of that summary.
+The app sends it nowhere else.
 
 ### Resting heart rate, sleep, VO2 max and steps
 
@@ -93,7 +94,7 @@ readings themselves stay where they are: in Apple Health, under your Apple setti
 The chat is optional and asks your permission before the first question. Each question
 sends three things to our server: your question, the earlier messages in that conversation,
 and a summary of your record. The summary holds your profile, your latest values and their
-history, your medications and your screening answers, including any values that came from
+history, the medications you have saved to your plan, and your screening answers, including any values that came from
 Apple Health. Our server passes them to Anthropic's API, from the company that makes Claude,
 to write the answer.
 

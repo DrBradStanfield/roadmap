@@ -31,10 +31,7 @@ extension RecordStore {
             if let erase = seen.erase {
                 // The engine's session took it; the screen follows unless it has moved on to another record.
                 guard cloudErase == erase, let nextErase = answer.erase else { return .success(outcome) }
-                if next != recordJSON {
-                    await draw(next, order: stamped?.order, as: .cloudEdited(erase: nextErase), holdUndrawn: true)
-                    onEdit?()
-                }
+                await showSavedRecord(next, erase: nextErase, order: stamped?.order)
                 return .success(outcome)
             }
             guard try await commitPhoneDocument(next, over: before) else {
@@ -44,6 +41,31 @@ extension RecordStore {
         } catch {
             return .failure(LabRefusal(message: Self.uploadNotSaved))
         }
+    }
+
+    /// Cloud saves arrive stamped on the engine queue. A later redraw must win.
+    private func showSavedRecord(_ next: String, erase: String, order: Int?) async {
+        if next != recordJSON {
+            await draw(next, order: order, as: .cloudEdited(erase: erase), holdUndrawn: true)
+            onEdit?()
+        }
+    }
+
+    /// US-78 AC24. The caller holds the store's turn and checked the connection generation.
+    /// Only the phone path supplies record text. The cloud edits its own working copy.
+    func saveMedicationInTurn(_ edit: MedicationEdit, on target: AppleHealthSync.ClinicalTarget,
+                              incomplete: Bool) async throws -> HealthEngine.MedicationSave {
+        guard hold == .readable, target.mark == mark else { throw MedicationFailure.moved }
+        let before = recordJSON
+        let saved = try await engine.medicationSave(edit, record: cloudErase == nil ? before : "",
+            recordId: target.recordId, erase: cloudErase ?? "", deviceId: deviceId, incomplete: incomplete)
+        guard mark == target.mark, saved.erase == cloudErase else { throw MedicationFailure.moved }
+        if let erase = saved.erase {
+            await showSavedRecord(saved.record, erase: erase, order: saved.order)
+        } else {
+            guard try await commitPhoneDocument(saved.record, over: before) else { throw MedicationFailure.moved }
+        }
+        return saved
     }
 
     /// A refused or failed save.

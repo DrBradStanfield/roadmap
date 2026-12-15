@@ -7,7 +7,7 @@ import XCTest
 /// names are fixed words, and no code anywhere unmasks a view.
 @MainActor
 final class AnalyticsMaskingTests: XCTestCase {
-    private final class FakeSDK: AnalyticsSDK {
+    final class FakeSDK: AnalyticsSDK {
         var calls: [String] = []
         func mask(_ view: UIView) { calls.append(view is UIWindow ? "mask window" : "mask view") }
         func start(projectId: String) -> Bool { calls.append("start \(projectId)"); return true }
@@ -47,6 +47,7 @@ final class AnalyticsMaskingTests: XCTestCase {
             "Alcohol answered", // US-60's usage signal: never the answer
             "Chat edit proposed", "Chat edit saved", // US-67 AC6: never a value or field name
             "Health Records asked", "Health Records imported", // US-72 AC13: never a value, a test's name or a count
+            "Medicine list imported", "Medicines reviewed and saved",
             "Jump pill tapped", "Blood test added", // US-73's usage signal: never which pill, test or value
             "Lab save all", "Lab save one", // US-52 AC8b: once per save action, never a count or a name
             "Lab review show all", "Lab review not saved opened", "Lab review untick", // US-13 AC13: never a value, name or count

@@ -1,0 +1,19 @@
+{
+  "states": ["empty", "pending", "reviewing", "saving", "failed", "stale", "saved", "untouched", "correction"],
+  "events": {
+    "refresh":     "pending pending - - - pending pending - -",
+    "open":        "- untouched - - - - - - -",
+    "edit":        "- - edited - edited - - edited edited",
+    "back":        "- - pending - pending empty - pending pending",
+    "save":        "- - saving - saving - - saving saving",
+    "failure":     "- - - failed - - - - -",
+    "stale":       "- - - stale - - - - -",
+    "success":     "- - - saved - - - - -",
+    "invalid":     "- - - correction - - - - -",
+    "lateSuccess": "- - - - - - - - -",
+    "lateFailure": "- - - - - - - - -",
+    "lateInvalid": "- - - - - - - - -",
+    "finish":      "- - - - - - pending - -",
+    "erase":       "empty empty empty empty empty empty empty empty empty"
+  }
+}
