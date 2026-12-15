@@ -27,6 +27,9 @@ Add your height, weight, blood pressure and blood tests. Apple Health can fill i
 the vitals, and you can upload a lab report from your phone, Dropbox or Google
 Drive. The app reads it and asks you to confirm each value before saving it.
 
+In the US, Canada and UK, the app can also import the lab results and medicines your
+healthcare provider sent to Health Records in Apple Health.
+
 If you allow it, My health also shows your resting heart rate, sleep, VO2
 max and steps from Apple Health, with a chart for each. They stay out of your record
 and never leave your iPhone.
