@@ -54,8 +54,8 @@ function once(id: string, change: (files: Copy[]) => void) {
   };
 }
 
-const open = () => RecordSession.open({
-  tier: 'cloud', store: new DriveAdapter('test-token-good'),
+const open = (store = new DriveAdapter('test-token-good')) => RecordSession.open({
+  tier: 'cloud', store,
   clearOffFileData() {},
   deviceId: () => 'test', clock: { now: () => Date.parse(now) },
   timers: { set: () => ({}), clear() {} }, remoteChanged() {},
@@ -197,6 +197,28 @@ describe('US-10 AC4a Drive record erase', () => {
 
   /** A copy this app cannot read (a newer schema) whose raw erase count is `epoch`. */
   const newer = (epoch: number) => JSON.stringify({ ...record('U', epoch), schemaVersion: 999 });
+
+  it('US-10 AC24 keeps the count Drive wrote through the next save', async () => {
+    const { files, uploads } = fakeDrive([JSON.stringify(record('A', 4)), newer(5)]);
+    const store = new DriveAdapter('test-token-good');
+    const write = vi.spyOn(store, 'write');
+    const session = await open(store);
+    expect(session.file.meta.eraseEpoch).toBe(4);
+    expect((await session.erase()).success).toBe(true);
+    expect(write.mock.calls[0][1]).toMatchObject({ meta: { eraseEpoch: 5 } });
+    expect(epochOf(files[0].content)).toBe(6);
+    expect(session.file.meta.eraseEpoch).toBe(6);
+
+    // Replace the unreadable duplicate with the saved copy so AC22 allows ordinary saves.
+    files[1].content = files[0].content;
+    files[1].version++;
+    expect(session.edit(file => { file.measurements.push(...record('B').measurements); }, session.eraseIdentity)).toBe(true);
+    await session.flush();
+    expect(uploads).toEqual(['0', '0']);
+    expect(ids(files[0].content)).toEqual(['B']);
+    expect(epochOf(files[0].content)).toBe(6);
+    expect(session.file.meta.eraseEpoch).toBe(6);
+  });
 
   async function save(contents: string[], epoch: number, everyCopy = false) {
     const drive = fakeDrive(contents);
