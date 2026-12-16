@@ -166,7 +166,7 @@ held 0 (7 Dec: 18, 7, 4, 3, 1). Changed state: R30 done (PR 2433); R17 done (PR 
 |---:|---|---|---|---|
 | 1 | Lab file limits | health-core `UPLOAD_LIMITS` (engine sends them, US-52 AC19) | `LabFileReader.swift:52-54,112` literals | Swift literals are the older-engine fallback and the ceiling; no test pins them to health-core (none found) |
 | 2 | PDF text page threshold (50), render side (2000) | threshold: `UPLOAD_LIMITS.textPageThreshold` (PR 2676); render: `pdf-extract.ts:17` | `LabFileReader.swift:57` fallback, `:178` | threshold shared with a fallback; render side still twice, not pinned |
-| 3 | PDF text layout | health-core `pdf-layout.ts` (PR 2577) | absent on phone | a divergence still; "the phone still reads no layout" (PR 2676) |
+| 3 | PDF text layout | health-core `pdf-layout.ts` (PR 2577) | PDFKit `page.string` | Move 2b closed 2026-12-17 |
 | 4 | Erase flow | health-core `erase-machine.ts` + table | `DataEraser.swift:39` | not pinned: Swift does not replay the table |
 | 5 | Erase words | `erase-copy.ts` | `EraseText.swift` | the chat-deleted line pinned (`shared-constants.json`, PR 2668); the rest not (S58a) |
 | 6 | Sync status words | `sync-control.tsx` | `SyncStatusText.swift` | pinned per provider (`syncWords`, PR 2668) |
@@ -180,7 +180,7 @@ held 0 (7 Dec: 18, 7, 4, 3, 1). Changed state: R30 done (PR 2433); R17 done (PR 
 | # | Move | 12 Dec | Evidence | Left |
 |---:|---|---|---|---|
 | 1 | Kotlin emitter; type the opaque door answers (I-2) | part done | PR 2655, `android/bridge/generated/` | 29 of 32 required answers untyped |
-| 2 | Lab file reading rules to health-core | part done | PR 2676 (threshold), PR 2577 (web layout in health-core) | phone layout; render size; Swift fallbacks unpinned |
+| 2 | Lab file reading rules to health-core | part done | PR 2676 (threshold), PR 2577 (web layout in health-core) | render size; Swift fallbacks unpinned |
 | 3 | Erase and account-switch machines to health-core, Swift held to tables | part done | PRs 2691, 2692 (moves and tables) | the erase port replaying its table; the switch half closed (twin check) |
 | 4 | Port `chat-turn.ts` to Swift by table | done | PR 2669, `ChatTurnTableTests` (44 cases) | |
 | 5 | Sync status and erase words in one table (S58a) | part done | PR 2668 pins sync words and one chat line | one source for the erase words (S58a decided, not started) |
@@ -191,6 +191,8 @@ held 0 (7 Dec: 18, 7, 4, 3, 1). Changed state: R30 done (PR 2433); R17 done (PR 
 | 10 | Document original transitions to health-core | done | PRs 2660, 2680 | |
 | 11 | Correction form and chat-edit banner as health-core states | closed | PR 2690 (`value-entry-draft.ts`, web), PR 2722 (BP correction table replayed on the phone) | nothing: two flows, not one (twin check) |
 | 12 | Units choice machine to health-core | closed | PR 2659 (29933043d, pure move) | nothing: two flows, not one (twin check) |
+
+**Move 2b (iPhone PDF layout) closed 2026-12-17** on the owner’s word. The iPhone keeps sending page text. The web keeps the shared layout. Reopen if the iPhone misreads a real report.
 
 Move 3's erase half still matters most: it holds the open erase fixes (R3, R7, R8, R12), and the web half is now a table a
 Swift or Kotlin port can replay.
