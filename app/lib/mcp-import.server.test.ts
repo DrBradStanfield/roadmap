@@ -840,17 +840,22 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const cloud = new MemoryCloud();
     cloud.docs.set('bundle.zip', new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
     const adapter = new MemoryAdapter(cloud);
-    // The first three entries' model calls run side by side (AC10) and run the clock out; the fourth is the one cut off,
-    // never started. Entries whose call started and timed out also name the ZIP: pinned in the next test.
-    const cut = await surfaceOver(adapter, async () => { await vi.advanceTimersByTimeAsync(MCP_IMPORT_BUDGET_MS); throw new DOMException('signal timed out', 'TimeoutError'); })
-      .extract({}, file, NOW, deadline());
+    // The first three entries' model calls run side by side (AC10): two run the clock out, then the first answers; the
+    // fourth is the one cut off, never started. The skipped member names the ZIP.
+    // Entries whose call started late and timed out also name it.
+    const letter = { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null };
+    let calls = 0;
+    const cut = await surfaceOver(adapter, async () => {
+      if (calls++ === 0) return new Promise((resolve) => setTimeout(() => resolve(letter), 20));
+      await vi.advanceTimersByTimeAsync(MCP_IMPORT_BUDGET_MS);
+      throw new DOMException('signal timed out', 'TimeoutError');
+    }).extract({}, file, NOW, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
     expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual([
-      ['bundle.zip/labs/a.pdf', 'failed', 'time'], ['bundle.zip/labs/b.pdf', 'failed', 'time'], ['bundle.zip/labs/c.pdf', 'failed', 'time'], ['bundle.zip/labs/d.pdf', 'skipped', 'time'],
+      ['bundle.zip/labs/a.pdf', 'extracted', undefined], ['bundle.zip/labs/b.pdf', 'failed', 'time'], ['bundle.zip/labs/c.pdf', 'failed', 'time'], ['bundle.zip/labs/d.pdf', 'skipped', 'time'],
     ]);
     // An entry's inner path is not a file in the folder root: naming it would make the next call refuse whole.
     expect(cut.remaining).toEqual(['bundle.zip']);
-    const letter = { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null };
     const again = await surfaceOver(adapter, async () => letter).extract({ fileNames: cut.remaining }, file, NOW, deadline());
     if (!('files' in again)) throw new Error(again.refusal);
     expect(again.files.map((f) => [f.name, f.status])).toEqual([['bundle.zip/labs/a.pdf', 'extracted'], ['bundle.zip/labs/b.pdf', 'extracted'], ['bundle.zip/labs/c.pdf', 'extracted'], ['bundle.zip/labs/d.pdf', 'extracted']]);
@@ -890,18 +895,77 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     expect(cut.remaining).toEqual([]);
   });
 
-  // US-35 AC10 with AC2: the fourth member starts only when the first three have run 20 s, so it gets the 16 s left
-  // before the reserve. It timed out on less than the whole 20 s, so the ZIP is named in remaining for it.
-  it('a ZIP member that started late, on less than the whole 20 s, and timed out names the ZIP in remaining (AC10, AC2)', async () => {
+  it('US-35 AC10: when every ZIP member times out, next asks for one named retry and then stops', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const adapter = await zipOf(4);
+    await adapter.write(ROADMAP_FILE_NAME, file, null);
+    const call = async (args: unknown) => {
+      vi.setSystemTime(new Date(NOW));
+      const result = await runToolOverSync(recordSync(adapter, 'mcp', NOW), 'import_documents', args, NOW, {
+        importer: surfaceOver(adapter, hangsForItsTimeout([])),
+      });
+      return OUTPUTS.import_documents.parse(result.structured);
+    };
+    const first = await call({});
+    expect(first.remaining).toEqual(['bundle.zip']);
+    expect(first.next).toContain('call again with fileNames set to remaining.');
+    const second = await call({ fileNames: first.remaining });
+    expect(second.files.map((f) => [f.status, f.reason])).toEqual(Array(4).fill(['failed', 'time']));
+    expect(second.remaining).toEqual([]);
+    expect(second.next).not.toContain('call again with fileNames set to remaining.');
+  });
+
+  // The fourth and later members start on the 16 s left, and the seventh never starts.
+  it('a ZIP of four or seven gets a first retry when every model call times out (AC10, AC2)', async () => {
+    for (const [members, expected] of [[4, [20_000, 20_000, 20_000, 16_000]], [7, [20_000, 20_000, 20_000, 16_000, 16_000, 16_000]]] as const) {
+      vi.useRealTimers();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(NOW));
+      const timeouts: number[] = [];
+      const cut = await surfaceOver(await zipOf(members), hangsForItsTimeout(timeouts)).extract!({}, file, NOW, deadline());
+      if (!('files' in cut)) throw new Error(cut.refusal);
+      expect(timeouts).toEqual(expected);
+      expect(cut.files.map((f) => [f.status, f.reason])).toEqual([...Array(expected.length).fill(['failed', 'time']), ...Array(members - expected.length).fill(['skipped', 'time'])]);
+      expect(cut.remaining).toEqual(['bundle.zip']);
+    }
+  });
+
+  // US-35 AC10 with AC2, followed twice, as the assistant follows it: extract, commit, ask again for `remaining`. Call 1:
+  // m0 answers after 17 s, so m3 and m4 start behind three other model calls on less than 20 s, time out and name the
+  // ZIP. Call 2, with m0 filed by the commit, asks for `remaining` while every model call times out: m4 again starts
+  // late, on 16 s, but the call extracted nothing (m0 is already_imported), so the ZIP is not named and the loop ends.
+  it('a lone ZIP of five followed through remaining twice: named after a call that extracted a member, then not, so the loop ends (AC10, AC2)', async () => {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
-    const timeouts: number[] = [];
-    const cut = await surfaceOver(await zipOf(4), hangsForItsTimeout(timeouts)).extract!({}, file, NOW, deadline());
+    const adapter = await zipOf(5);
+    const letter = { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null };
+    let timeouts: number[] = [];
+    const hang = hangsForItsTimeout(timeouts);
+    let calls = 0;
+    const answersFirst: Extractor = async (pages, opts) => {
+      if (calls++ > 0) return hang(pages, opts);
+      timeouts.push(opts.timeoutMs);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      vi.setSystemTime(Date.now() + 17_000);
+      return letter;
+    };
+    const cut = await surfaceOver(adapter, answersFirst).extract!({}, file, NOW, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
-    expect(timeouts).toEqual([20_000, 20_000, 20_000, 16_000]);
-    expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual([0, 1, 2, 3].map((i) => [`bundle.zip/labs/m${i}.pdf`, 'failed', 'time']));
+    expect(timeouts).toEqual([20_000, 20_000, 20_000, 19_000, 16_000]);
+    expect(cut.files.map((f) => [f.status, f.reason ?? null])).toEqual([['extracted', null], ...Array(4).fill(['failed', 'time'])]);
     expect(cut.remaining).toEqual(['bundle.zip']);
+    // What the commit of call 1's receipt leaves in the record: m0 filed as a metadata-only row (AC8).
+    const row = { id: 'doc-m0', title: 'Clinic letter', type: 'clinic_letter', date: null, fileRef: '', contentHash: cut.files[0].contentHash!, mimeType: 'application/pdf', extractedText: '', addedAt: NOW, metadata: { importedVia: 'connector' }, sourceFileName: cut.files[0].name };
+    const filed = { ...file, documents: [row] } as unknown as typeof file;
+    vi.setSystemTime(new Date(NOW));
+    timeouts = [];
+    const again = await surfaceOver(adapter, hangsForItsTimeout(timeouts)).extract!({ fileNames: cut.remaining }, filed, NOW, deadline());
+    if (!('files' in again)) throw new Error(again.refusal);
+    expect(timeouts).toEqual([20_000, 20_000, 20_000, 16_000]);
+    expect(again.files.map((f) => [f.status, f.reason ?? null])).toEqual([['already_imported', null], ...Array(4).fill(['failed', 'time'])]);
+    expect(again.remaining).toEqual([]);
   });
 
   /** A lone ZIP of `members` with `spent` ms of the budget gone before the first model call; the first `answering` calls answer. */
@@ -953,8 +1017,8 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     expect(cut.remaining).toEqual([]);
   });
 
-  /** A lone ZIP of four with `spent` ms gone before the first model call: three members come back unreadable after `failAfter` ms, the fourth hangs. */
-  async function threeUnreadableThenHang(spent: number, failAfter: number) {
+  /** A lone ZIP of four with `spent` ms gone before the first model call: three members come back unreadable (or answer) after `failAfter` ms, the fourth hangs. */
+  async function threeUnreadableThenHang(spent: number, failAfter: number, answer = false) {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
@@ -967,6 +1031,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
       timeouts.push(opts.timeoutMs);
       await new Promise((resolve) => setTimeout(resolve, 5));
       vi.setSystemTime(Math.max(Date.now(), start + failAfter));
+      if (answer) return { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null };
       throw new Error('model answer did not parse');
     };
     const cut = await surfaceOver(await zipOf(4), extract).extract!({}, file, NOW, deadline() - spent);
@@ -975,24 +1040,34 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
   }
 
   // US-35 AC10 with AC2: with 17 s gone before the ZIP opens, it opens with less than the whole 20 s left, so the
-  // fourth member's 19 s were lost to the reads before it, not to waiting behind the three that failed at once: as on
-  // main, it does not name the ZIP. Opened with exactly 20 s left, the fourth that waited 1 s behind the others does.
-  it('a lone ZIP of four whose first three come back unreadable: the fourth that timed out names the ZIP only when the ZIP opened with the whole 20 s left (AC10, AC2)', async () => {
-    const statuses = [...Array(3).fill(['failed', 'unreadable']), ['failed', 'time']];
-    expect(await threeUnreadableThenHang(17_000, 0)).toEqual({ timeouts: Array(4).fill(19_000), statuses, remaining: [] });
-    expect(await threeUnreadableThenHang(16_000, 1_000)).toEqual({ timeouts: [20_000, 20_000, 20_000, 19_000], statuses, remaining: ['bundle.zip'] });
+  // fourth member's 19 s were lost to the reads before it, not to waiting behind the three ahead: as on main, it does
+  // not name the ZIP. Opened with exactly 20 s left, the fourth that waited 1 s behind three that answered does. Behind
+  // three unreadable files it also gets a first retry.
+  it('a lone ZIP of four whose first three answer or come back unreadable: the fourth that timed out names the ZIP only when the ZIP opened with the whole 20 s left (AC10, AC2)', async () => {
+    const unreadable = [...Array(3).fill(['failed', 'unreadable']), ['failed', 'time']];
+    const answered = [...Array(3).fill(['extracted', undefined]), ['failed', 'time']];
+    expect(await threeUnreadableThenHang(17_000, 0)).toEqual({ timeouts: Array(4).fill(19_000), statuses: unreadable, remaining: [] });
+    expect(await threeUnreadableThenHang(16_000, 1_000)).toEqual({ timeouts: [20_000, 20_000, 20_000, 19_000], statuses: unreadable, remaining: ['bundle.zip'] });
+    expect(await threeUnreadableThenHang(17_000, 0, true)).toEqual({ timeouts: Array(4).fill(19_000), statuses: answered, remaining: [] });
+    expect(await threeUnreadableThenHang(16_000, 1_000, true)).toEqual({ timeouts: [20_000, 20_000, 20_000, 19_000], statuses: answered, remaining: ['bundle.zip'] });
   });
 
-  /** As hangsForItsTimeout, but no call moves the clock until `first` calls have started. */
-  function hangsOnceStarted(first: number, timeouts: number[]): Extractor {
+  /** As hangsForItsTimeout, but no call moves the clock until `first` calls have started; the call started first answers `answerAfter` ms after it starts, if given. */
+  function hangsOnceStarted(first: number, timeouts: number[], answerAfter?: number): Extractor {
     const hang = hangsForItsTimeout(timeouts);
     let calls = 0;
     let go: () => void = () => undefined;
     const started = new Promise<void>((resolve) => { go = resolve; });
     return async (pages, opts) => {
-      if (++calls === first) go();
+      const n = calls++;
+      const start = Date.now();
+      if (calls === first) go();
       await started;
-      return hang(pages, opts);
+      if (n > 0 || answerAfter === undefined) return hang(pages, opts);
+      timeouts.push(opts.timeoutMs);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      vi.setSystemTime(Math.max(Date.now(), start + answerAfter));
+      return { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null };
     };
   }
   async function zipBeside(loose: string[], zipName: string) {
@@ -1005,28 +1080,44 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
   }
 
   // US-35 AC10 with AC2: the model calls of loose files count among the three. The ZIP, listed first, opens with the whole
-  // 20 s left; its member starts fourth, behind three hung PDFs, on the 16 s left, and names the ZIP. Asked for again
-  // alone, the member is the first model call and has the whole 20 s, so the ZIP is not named and the loop ends.
-  it('a ZIP of one opened beside three hung PDFs: its member starts fourth on less than 20 s and names the ZIP; asked for again alone it does not (AC10, AC2)', async () => {
+  // 20 s left; its member starts fourth, behind three PDFs (the first answers after 17 s, two hang), on the 19 s left,
+  // and names the ZIP. With all three hung the ZIP still gets a first retry. Asked for again alone,
+  // the member is the first model call and has the whole 20 s, so the ZIP is not named and the loop ends.
+  it('a ZIP of one opened beside three PDFs, one answering: its member starts fourth on less than 20 s and names the ZIP; asked for again alone it does not (AC10, AC2)', async () => {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
     const adapter = await zipBeside(['b.pdf', 'c.pdf', 'd.pdf'], 'a.zip');
     let timeouts: number[] = [];
-    const cut = await surfaceOver(adapter, hangsOnceStarted(3, timeouts)).extract!({}, file, NOW, deadline());
+    const hung = await surfaceOver(adapter, hangsOnceStarted(3, timeouts)).extract!({}, file, NOW, deadline());
+    if (!('files' in hung)) throw new Error(hung.refusal);
+    expect([timeouts, hung.remaining]).toEqual([[20_000, 20_000, 20_000, 16_000], ['a.zip']]);
+    vi.setSystemTime(new Date(NOW));
+    timeouts = [];
+    const cut = await surfaceOver(adapter, hangsOnceStarted(3, timeouts, 17_000)).extract!({}, file, NOW, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
-    expect(timeouts).toEqual([20_000, 20_000, 20_000, 16_000]);
-    expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual(['a.zip/labs/m0.pdf', 'b.pdf', 'c.pdf', 'd.pdf'].map((name) => [name, 'failed', 'time']));
+    expect([...timeouts].sort()).toEqual([19_000, 20_000, 20_000, 20_000]);
+    expect(cut.files.map((f) => f.status).sort()).toEqual(['extracted', 'failed', 'failed', 'failed']);
+    expect(cut.files[0]).toMatchObject({ name: 'a.zip/labs/m0.pdf', reason: 'time' });
     expect(cut.remaining).toEqual(['a.zip']);
+    // A loose PDF answering on a named retry cannot keep the ZIP in the loop.
+    vi.setSystemTime(new Date(NOW));
+    const mixed = await surfaceOver(adapter, hangsOnceStarted(3, [], 17_000)).extract!(
+      { fileNames: ['a.zip', 'b.pdf', 'c.pdf', 'd.pdf'] }, file, NOW, deadline());
+    if (!('files' in mixed)) throw new Error(mixed.refusal);
+    expect(mixed.files.map((f) => f.status).sort()).toEqual(['extracted', 'failed', 'failed', 'failed']);
+    expect(mixed.remaining).toEqual([]);
+    vi.setSystemTime(new Date(NOW));
     timeouts = [];
     const again = await surfaceOver(adapter, hangsForItsTimeout(timeouts)).extract!({ fileNames: cut.remaining }, file, NOW, deadline());
     if (!('files' in again)) throw new Error(again.refusal);
     expect([timeouts, again.remaining]).toEqual([[20_000], []]);
   });
 
-  // US-35 AC10 with AC2: only model calls that started count among the three, not a file refused for quota. Two hung PDFs
-  // start; c.pdf is refused for quota; the ZIP opens with the whole 20 s left; e.pdf's download takes 17 s and fails; the
-  // member then starts on 19 s behind two model calls, not three, so it does not name the ZIP.
+  // US-35 AC10 with AC2: only model calls that started count among the three, not a file refused for quota. Two PDFs
+  // start (a.pdf answers, so the call extracted a file; b.pdf hangs); c.pdf is refused for quota; the ZIP opens with the
+  // whole 20 s left; e.pdf's download takes 17 s and fails; the member then starts on 19 s behind two model calls, not
+  // three, so it does not name the ZIP.
   it('a file refused for quota is not counted among the three model calls ahead of a ZIP member (AC10, AC2)', async () => {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -1045,13 +1136,13 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
       return read(ref, signal);
     };
     const timeouts: number[] = [];
-    const hang = hangsOnceStarted(3, timeouts);
+    const hang = hangsOnceStarted(3, timeouts, 0);
     let calls = 0;
     const cut = await surfaceOver(adapter, async (pages, opts) => { if (++calls === 2) twoStarted(); return hang(pages, opts); }).extract!({}, file, NOW, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
     expect(timeouts).toEqual([20_000, 20_000, 19_000]);
     expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual([
-      ['a.pdf', 'failed', 'time'], ['b.pdf', 'failed', 'time'], ['c.pdf', 'failed', 'quota'], ['d.zip/labs/m0.pdf', 'failed', 'time'], ['e.pdf', 'failed', 'unreadable'],
+      ['a.pdf', 'extracted', undefined], ['b.pdf', 'failed', 'time'], ['c.pdf', 'failed', 'quota'], ['d.zip/labs/m0.pdf', 'failed', 'time'], ['e.pdf', 'failed', 'unreadable'],
     ]);
     expect(cut.remaining).toEqual([]);
   });
