@@ -64,8 +64,8 @@ export function targets(r: Row): Target[] {
   const metformin = word('metformin').test(name);
   const pair = pairs.find((t) => t.ingredients.every((s) => ingredients.has(s)));
   // An unapproved second ingredient cannot inherit an approved one's plan choice.
-  const ingredientsOnly = name.replace(/\b(?:extended-release|delayed-release|film-coated)\b/gi, ' ');
-  const parts = ingredientsOnly.split(/[+,]|(?<=[\p{L}\p{M}])\s*[-–—]\s*(?=\p{L})|\b(?:and|with)\b|\/(?!\s*(?:\d*\.?\d*\s*)?(?:ml|dose|l|tablet|unit)\b)/iu);
+  const ingredientsOnly = name.replace(/\b(?:(?:extended|delayed)[\p{Pd}−]release|film[\p{Pd}−]coated)\b/giu, ' ');
+  const parts = ingredientsOnly.split(/[+,&]|(?<=[\p{L}\p{M}])\s*[\p{Pd}−]\s*(?=\p{L})|\b(?:and|with)\b|\/(?!\s*(?:\d*\.?\d*\s*)?(?:ml|dose|l|tablet|unit)\b)/iu);
   if (parts.length > 1 && parts.some((part) => !word('metformin').test(part)
     && !table.some((t) => t.brand.test(part)) && !singles.some((t) => t.match.test(part)))) return [];
   const target = (key: RecordDrugKey, drugs: string[], combination: boolean) => strength(r, name, key, drugs, combination);
@@ -86,9 +86,11 @@ export function targets(r: Row): Target[] {
   return [target('glp1', (found.length ? found : forms).map((t) => t.drug), false)];
 }
 
+const mgStrengths = (name: string) => [...name.matchAll(/(?<![\d.,])\d+(?:\.\d+)?(?=\s*mg(?!\p{L}))/giu)].map(([s]) => s);
+
 function strength(r: Row, name: string, key: RecordDrugKey, drugs: string[], combination: boolean): Target {
   const listed = classes.find((c) => c.key === key)?.choices.find((c) => c.value === drugs[0])?.doses ?? [];
-  const strengths = [...name.matchAll(/(?<![\d.,])\d+(?:\.\d+)?(?=\s*mg(?!\p{L}))/giu)].map(([s]) => s);
+  const strengths = mgStrengths(name);
   const clear = !/\b(?:pens?|vials?|ml|litres?|liters?|per|dose|injection|solution|suspension)\b|\d\s*(?:mg\s*)?(?:[-–—]|to)\s*\d|mg\s*\/\s*(?:\d*\.?\d*\s*)?(?:ml|dose|l)\b/i.test(name);
   const mg = strengths[0];
   const embedded = word('half|twice|two|every\\s+other\\s+day|weekly|alternate\\s+days|thrice').test(name);
@@ -102,6 +104,7 @@ function strength(r: Row, name: string, key: RecordDrugKey, drugs: string[], com
 
 // Accept only an affirmative single daily instruction. A contradictory structured field vetoes free text.
 function consistent(r: Row, mg: number) {
+  if (r.codes.some(({ display }) => display && mgStrengths(display).some(s => s.replace(/\.0+$/, '') !== String(mg)))) return false;
   const fields = new Map(r.directions.map((d) => [d.path, d.value]));
   for (const [path, value] of fields) {
     if (path.startsWith('contained')) {
