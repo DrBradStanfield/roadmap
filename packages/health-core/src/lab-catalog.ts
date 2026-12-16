@@ -420,8 +420,8 @@ export function normalizeLabUnit(raw: string): string {
  * a listed unitAlias), else the typography-normalized reported unit. Genuinely
  * different units are never relabeled (AC3) — they surface via mixedUnits.
  */
-export function displayLabUnit(reportedUnit: string, entry?: LabCatalogEntry): string {
-  const norm = normalizeLabUnit(reportedUnit);
+export function displayLabUnit(reportedUnit: string | null | undefined, entry?: LabCatalogEntry): string {
+  const norm = normalizeLabUnit(reportedUnit ?? '');
   if (entry) {
     const lower = norm.toLowerCase();
     if (lower === entry.unit.toLowerCase() || entry.unitAliases?.includes(lower) || (!lower && factorOf(entry, lower) === 1)) return entry.unit;
