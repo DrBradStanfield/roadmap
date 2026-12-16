@@ -21,6 +21,7 @@ struct HealthRoadmapApp: App {
                     #if DEBUG
                     .onAppear { LaunchClock.mark("app shown") }
                     .defaultAppStorage(.app)
+                    .task { await DemoRecord.remoteEraseIfAsked(parts.store) }
                     #endif
             case .failed(let error):
                 // No delete or disconnect here: both need the parts that failed to start (US-25 AC69).
