@@ -23,7 +23,8 @@
  */
 import type { RecordHost } from './record-host';
 import { REMOTE_POLL_MS, REMOTE_THROTTLE_MS, type RecordSession } from './record-session';
-import { ROADMAP_FILE_NAME } from './adapter';
+import { ROADMAP_FILE_NAME, StorageError } from './adapter';
+import { SchemaTooNewError } from './migrate';
 import type { SaveRetry } from './save-retry-words';
 
 /** At most one retry of a failed save per this long, per page (US-09 AC30). */
@@ -40,20 +41,39 @@ export interface LiveRefreshOptions {
 type ReadState =
   | { kind: 'quiet' }
   | { kind: 'waiting'; wait: number; attempt: number }
-  | { kind: 'reading'; attempt: number };
-type ReadEvent = { wait: number } | 'due' | 'failed' | 'clear';
+  | { kind: 'reading'; attempt: number }
+  | { kind: 'owed' } // Still reading. One more read follows.
+  | { kind: 'draining' }; // Hidden or stopped. The read still has to finish.
+type ReadEvent = { wait: number } | { remaining: number; retry?: boolean } | 'due' | 'clear' | 'discard';
 const quiet: ReadState = { kind: 'quiet' };
 
+function requestRead(wait: number): ReadState {
+  return wait > 0 ? { kind: 'waiting', wait, attempt: 0 } : { kind: 'reading', attempt: 0 };
+}
+
 export function transition(state: ReadState, event: ReadEvent): ReadState {
-  if (typeof event === 'object') {
-    if (state.kind === 'waiting' && state.attempt === 0) return state;
-    return event.wait > 0 ? { kind: 'waiting', wait: event.wait, attempt: 0 } : { kind: 'reading', attempt: 0 };
+  if (event === 'discard') return quiet;
+  if (typeof event === 'object' && 'remaining' in event) {
+    if (state.kind === 'owed') return requestRead(event.remaining);
+    if (state.kind === 'reading' && event.retry && state.attempt < 3) {
+      return { kind: 'waiting', wait: REMOTE_THROTTLE_MS * 2 ** state.attempt, attempt: state.attempt + 1 };
+    }
+    return quiet;
   }
-  if (event === 'due' && state.kind === 'waiting') return { kind: 'reading', attempt: state.attempt };
-  if (event === 'failed' && state.kind === 'reading' && state.attempt < 3) {
-    return { kind: 'waiting', wait: REMOTE_THROTTLE_MS * 2 ** state.attempt, attempt: state.attempt + 1 };
+  if (state.kind === 'reading' || state.kind === 'owed' || state.kind === 'draining') {
+    return event === 'clear' ? { kind: 'draining' } : { kind: 'owed' };
   }
-  return quiet;
+  if (event === 'clear') return quiet;
+  if (event === 'due') return state.kind === 'waiting' ? { kind: 'reading', attempt: state.attempt } : quiet;
+  if (state.kind === 'waiting' && state.attempt === 0) return state;
+  return requestRead(event.wait);
+}
+
+function canRetryRead(error: unknown): boolean {
+  if (error instanceof SchemaTooNewError) return false;
+  if (!(error instanceof StorageError)) return true;
+  const { reason } = error;
+  return reason !== 'reconnect' && reason !== 'auth' && reason !== 'forbidden' && reason !== 'not-found';
 }
 
 export class LiveRefresh {
@@ -111,10 +131,10 @@ export class LiveRefresh {
     this.startWatch();
     const sync = this.host.sync;
     if (sync && sync.revision(ROADMAP_FILE_NAME) === this.session.seenRevision) return;
-    // The return's catch-up waits out the throttle; it is never dropped. Once
-    // it has read, a second trigger may be (two return signals fire together).
+    // A return waits out the throttle. A focus can leave a pending timer
+    // alone, but during a read it always requests one follow-up.
     if (this.session.lastRefreshAt <= this.hiddenAt) this.pushed();
-    else if (this.read.kind === 'quiet' || this.waitForRead() <= 0) this.updateRead({ wait: 0 });
+    else if (this.read.kind !== 'waiting' || this.waitForRead() <= 0) this.updateRead({ wait: 0 });
   }
 
   /** The page went off screen. */
@@ -148,16 +168,18 @@ export class LiveRefresh {
         if (this.read === next) this.updateRead(this.opts.isVisible() ? 'due' : 'clear');
       }, next.wait);
     } else if (next.kind === 'reading') {
-      // Only this read can settle its notice. A later push, hide or stop supersedes it.
       void this.opts.reread().then(
-        () => { if (this.read === next) this.updateRead('clear'); },
-        () => {
-          if (this.read !== next) return;
-          const retry = this.host.tier === 'cloud' && this.host.watch && this.opts.isVisible();
-          this.updateRead(retry ? 'failed' : 'clear');
-        },
+        () => this.settleRead(false),
+        (error) => this.settleRead(canRetryRead(error)),
       );
     }
+  }
+
+  private settleRead(retry: boolean): void {
+    // Measure the remaining throttle now. The read itself may have outlasted it.
+    this.updateRead(this.opts.isVisible()
+      ? { remaining: this.waitForRead(), retry: retry && this.host.tier === 'cloud' && !!this.host.watch }
+      : 'discard');
   }
 
   /** Retry a failed save, on the cloud tier, unless a retry started a pass

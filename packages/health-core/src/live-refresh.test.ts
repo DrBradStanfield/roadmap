@@ -8,6 +8,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { LiveRefresh, transition } from './live-refresh';
 import { REMOTE_POLL_MS, REMOTE_THROTTLE_MS, type RecordSession } from './record-session';
 import type { RecordHost } from './record-host';
+import { StorageError } from './adapter';
+import { SchemaTooNewError } from './migrate';
 import { MemoryAdapter } from './memory-adapter';
 
 function rig(opts: { tier?: 'device' | 'cloud'; watch?: boolean; revision?: () => string | null } = {}) {
@@ -55,11 +57,12 @@ function rig(opts: { tier?: 'device' | 'cloud'; watch?: boolean; revision?: () =
 }
 
 describe('LiveRefresh (US-34)', () => {
-  it('polls every minute while visible, and reads nothing while hidden (AC1)', () => {
+  it('polls every minute while visible, and reads nothing while hidden (AC1)', async () => {
     const r = rig();
     r.live.start();
     r.advance(REMOTE_POLL_MS);
     expect(r.reread).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
     r.setVisible(false);
     r.live.hidden();
     r.advance(2 * REMOTE_POLL_MS);
@@ -80,18 +83,19 @@ describe('LiveRefresh (US-34)', () => {
     expect(r.reread).toHaveBeenCalledTimes(1);
   });
 
-  it('holds a push the throttle swallowed until the window is out', () => {
+  it('holds a push the throttle swallowed until the window is out', async () => {
     const r = rig({ watch: true });
     r.live.start();
     r.push();
     r.advance(1_000);
     r.push(); // inside the window: waits, never dropped
     expect(r.reread).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
     r.advance(REMOTE_THROTTLE_MS);
     expect(r.reread).toHaveBeenCalledTimes(2);
   });
 
-  it('drops a cloud watch while hidden and takes it up on return; the catch-up waits out the throttle', () => {
+  it('drops a cloud watch while hidden and takes it up on return; the catch-up waits out the throttle', async () => {
     const r = rig({ watch: true });
     r.live.start();
     r.push();
@@ -103,6 +107,7 @@ describe('LiveRefresh (US-34)', () => {
     expect(r.watching()).toBe(1);
     // It read within the window just before hiding: the catch-up is queued, not dropped.
     expect(r.reread).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
     r.advance(REMOTE_THROTTLE_MS);
     expect(r.reread).toHaveBeenCalledTimes(2);
   });
@@ -146,14 +151,93 @@ describe('LiveRefresh (US-34)', () => {
 describe('US-34 AC15: a cloud change on an open page', () => {
   const reading = { kind: 'reading', attempt: 0 } as const;
   const retry = { kind: 'waiting', wait: 5_000, attempt: 1 } as const;
+  const owed = { kind: 'owed' } as const;
   it.each([
-    [reading, 'failed', retry],
+    [reading, { wait: 0 }, owed],
+    [reading, 'due', owed],
+    [owed, { wait: 100 }, owed],
+    [owed, { remaining: 0 }, reading],
+    [owed, { remaining: 200 }, { kind: 'waiting', wait: 200, attempt: 0 }],
+    [owed, { remaining: 0, retry: true }, reading],
+    [owed, 'clear', { kind: 'draining' }],
+    [{ kind: 'draining' }, { remaining: 0, retry: true }, { kind: 'quiet' }],
+    [reading, { remaining: 0, retry: true }, retry],
     [retry, 'due', { kind: 'reading', attempt: 1 }],
     [retry, { wait: 0 }, reading],
     [retry, 'clear', { kind: 'quiet' }],
-    [{ kind: 'reading', attempt: 3 }, 'failed', { kind: 'quiet' }],
+    [{ kind: 'reading', attempt: 3 }, { remaining: 0, retry: true }, { kind: 'quiet' }],
   ] as const)('moves from %j on %j to %j', (state, event, expected) => {
     expect(transition(state, event)).toEqual(expected);
+  });
+
+  it.each(['notice', 'focus', 'return', 'early focus'] as const)(
+    'coalesces repeated %s events during a slow read into one follow-up', async (trigger) => {
+      const r = rig({ watch: true });
+      let finish!: () => void;
+      r.reread.mockImplementationOnce(() => {
+        r.session.lastRefreshAt = r.now();
+        return new Promise<void>((resolve) => { finish = resolve; });
+      });
+      r.live.start();
+      r.push();
+      if (trigger === 'return') r.live.hidden();
+      if (trigger !== 'early focus') r.advance(6_000);
+      for (let i = 0; i < 3; i++) {
+        if (trigger === 'notice') r.push();
+        else r.live.visible();
+      }
+      r.advance(6_000);
+      expect(r.reread).toHaveBeenCalledTimes(1);
+      finish();
+      await Promise.resolve();
+      expect(r.reread).toHaveBeenCalledTimes(2);
+      await Promise.resolve();
+      r.advance(60_000);
+      expect(r.reread).toHaveBeenCalledTimes(2);
+      r.live.stop();
+    },
+  );
+
+  it.each([
+    new SchemaTooNewError(2, 1),
+    new StorageError('grant', undefined, undefined, 401, 'reconnect', 'refused'),
+    new StorageError('auth', undefined, undefined, 401, undefined, 'refused'),
+    new StorageError('forbidden', undefined, undefined, 403, undefined, 'refused'),
+    new StorageError('missing', undefined, undefined, undefined, 'not-found', 'refused'),
+  ])('does not retry %s', async (error) => {
+    const r = rig({ watch: true });
+    r.reread.mockRejectedValueOnce(error);
+    r.live.start();
+    r.push();
+    await Promise.resolve();
+    r.advance(60_000);
+    expect(r.reread).toHaveBeenCalledTimes(1);
+    r.live.stop();
+  });
+
+  it('honours a notice during a failed retry without starting another backoff', async () => {
+    const r = watched(2);
+    await Promise.resolve();
+    r.advance(5_000); // The retry has started. Its rejection has yet to settle.
+    r.push();
+    r.advance(6_000);
+    expect(r.reread).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+    expect(r.shown()).toBe('updated');
+    await r.tick(60_000);
+    expect(r.reread).toHaveBeenCalledTimes(3);
+    r.live.stop();
+  });
+
+  it('retries a rate-limited 403 on focus', async () => {
+    const r = rig({ watch: true });
+    r.reread.mockRejectedValueOnce(new StorageError('limit', undefined, undefined, 403, 'rate-limited', 'refused'));
+    r.live.start();
+    r.live.visible();
+    await Promise.resolve();
+    r.advance(REMOTE_THROTTLE_MS);
+    expect(r.reread).toHaveBeenCalledTimes(2);
+    r.live.stop();
   });
 
   function watched(failures: number) {
