@@ -1,18 +1,7 @@
 import { createRoot } from 'react-dom/client';
-import { isStorageFailure } from '@roadmap/health-core/sync-manager';
-import { RecordShapeError, SchemaTooNewError } from '@roadmap/health-core/migrate';
-import { StorageError } from '@roadmap/health-core/adapter';
+import { isRecordRefusal, isStorageFailure } from '@roadmap/health-core/sync-manager';
+import { SchemaTooNewError } from '@roadmap/health-core/migrate';
 import { HOST_ROOT } from '../src/lib/host-page';
-
-/**
- * A record this build refuses (US-65 AC5): a newer schema, not a record, or
- * not JSON. The device copy's parse failure is the one `StorageError` whose
- * cause is a `SyntaxError` (local-storage-adapter.ts `readSync`).
- */
-function isRefusal(error: unknown): boolean {
-  return error instanceof SchemaTooNewError || error instanceof RecordShapeError
-    || (error instanceof StorageError && error.cause instanceof SyntaxError);
-}
 
 const NEWER_SCHEMA_LINE = 'A newer version of Health by Dr Brad wrote this record. Reload the page to get that version; if this stays, the newer version is not on the web yet. Nothing was written.';
 /** The single-topic widgets' line: their stores are de-doctored, so no name (US-74, review U5). */
@@ -29,7 +18,7 @@ const NEWER_SCHEMA_NEUTRAL = 'A newer version of this tool wrote this record. Re
 export function LoadFailurePanel({ error, connectFailed, neutral = false, className = 'health-tool-error' }: {
   error: unknown; connectFailed?: string; neutral?: boolean; className?: string;
 }) {
-  const refused = isRefusal(error);
+  const refused = isRecordRefusal(error);
   const storage = isStorageFailure(error);
   return (
     <div className={className} role="alert">

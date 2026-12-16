@@ -22,7 +22,7 @@ import {
   type ChatHistoryFile,
 } from './chat-history';
 import { transition as saveTransition, writtenOf, type HeldReplies, type SaveChange, type SaveEvent, type WrittenFile } from './chat-save';
-import type { RecordHost, SyncStorage } from './record-host';
+import { contextOf, type RecordHost, type SyncStorage } from './record-host';
 import { SyncManager, type DocumentSpec, type SyncContext } from './sync-manager';
 
 /** What the conversation list shows — everything but the message bodies. */
@@ -440,8 +440,4 @@ export class ChatSession {
       }
     }
   }
-}
-
-function contextOf(host: RecordHost): SyncContext {
-  return { deviceId: host.deviceId(), now: new Date(host.clock.now()).toISOString() };
 }

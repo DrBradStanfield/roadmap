@@ -26,10 +26,10 @@ import {
   request,
 } from './drive-rest-files';
 import { withHeld } from './erase-held';
-import { counterOf, MAX_COUNTER, RecordShapeError, SchemaTooNewError } from './migrate';
+import { counterOf, MAX_COUNTER, SchemaTooNewError } from './migrate';
 import { ROADMAP_DOC } from './roadmap-doc';
 import { CURRENT_SCHEMA_VERSION, type RoadmapFile } from './roadmap-file';
-import { verifyPersistedFile } from './sync-manager';
+import { isRecordRefusal, verifyPersistedFile } from './sync-manager';
 
 // --- The health record (US-10 AC4a) -------------------------------------------
 // Drive allows two files with one name, and two first saves can race to make
@@ -145,13 +145,6 @@ async function recordSnapshot(token: string, known: Set<string>, signal?: AbortS
   return { copies, versions, token: JSON.stringify({ driveRecord: 1, winner: copies[0].id, copies: copies.map((copy, i) => [copy.id, versions[i]]) }) };
 }
 
-/** A copy this app cannot parse or migrate. Its rows stay out of the merged
- *  read, so a save over the winner could hide them for good. */
-function unreadableCopy(error: unknown): boolean {
-  return error instanceof SchemaTooNewError || error instanceof RecordShapeError
-    || (error instanceof StorageError && error.cause instanceof SyntaxError);
-}
-
 /** The read binds each readable target to the snapshot that supplied its bytes. */
 interface Copies {
   of: string;
@@ -208,7 +201,9 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
       signal?.throwIfAborted();
       parsed = ROADMAP_DOC.migrate(raw, context);
     } catch (error) {
-      if (!unreadableCopy(error)) throw error;
+      // A copy this app cannot parse or migrate. Its rows stay out of the merged
+      // read, so a save over the winner could hide them for good.
+      if (!isRecordRefusal(error)) throw error;
       if (!(refusal instanceof SchemaTooNewError)) refusal = error; // "update the app" outranks "damaged"
       seen = Math.max(seen, rawEraseEpoch(raw));
       continue;

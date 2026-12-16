@@ -174,6 +174,17 @@ describe('US-52 AC7e: every gate or validation failure answers as /lab-import do
 });
 
 describe('US-52 AC7e: an accepted read streams NDJSON', () => {
+  it('accepts thirty reads per key in a day and refuses the next before extraction', async () => {
+    await registered();
+    for (let i = 0; i < 30; i++) {
+      const res = await appLabRead(signed(NEW, body), store, slots);
+      expect(res.status).toBe(200);
+      expect((await lines(res)).at(-1)).toMatchObject({ status: 200 });
+    }
+    expect((await appLabRead(signed(NEW, body), store, slots)).status).toBe(429);
+    expect(mocks.extract).toHaveBeenCalledTimes(30);
+  });
+
   it('spends the counter before the headers are sent, and sends them before the read ends', async () => {
     await registered();
     let finish!: (v: unknown) => void;
@@ -255,6 +266,15 @@ describe('US-52 AC7e: an accepted read streams NDJSON', () => {
 const UNAVAILABLE = { success: false, error: 'This is not available right now. Please try again later.', reason: 'unavailable' };
 
 describe('US-52 AC7e: reads in flight are capped, inside the gate', () => {
+  it('admits five reads per key and ten across keys by default', () => {
+    for (const key of ['first', 'second']) {
+      for (let i = 0; i < 5; i++) expect(slots.take(key)).toBeTypeOf('function');
+      expect(slots.take(key)).toBeNull();
+    }
+    expect(slots.take('third')).toBeNull();
+    expect(slots.inFlight()).toBe(10);
+  });
+
   /** A read the test ends: `finish` answers it. */
   function pendingRead() {
     const ends: Array<{ finish: (v: unknown) => void }> = [];

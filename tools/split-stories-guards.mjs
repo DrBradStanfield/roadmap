@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { checkoutEnv, GIT_CHECKOUT_VARS } from './secret-rules.mjs';
 import { INDEX } from './stories.mjs';
 
 /** A refusal. `partway`, when set, says what a write had already changed before it failed. */
@@ -17,12 +18,11 @@ export class SplitRefusal extends Error {
 }
 
 // The variables that point git at another repo. A run refuses when any is set; git runs with them removed besides.
-const MOVERS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE'];
-const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !MOVERS.includes(k)));
+const gitEnv = checkoutEnv(process.env);
 export const gitIn = (root) => (...args) => execFileSync('git', args, { cwd: root, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 30 });
 /** Throws SplitRefusal, naming them, when any of git's GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR or GIT_INDEX_FILE is set. */
 export function checkGitEnv() {
-  const set = MOVERS.filter((k) => process.env[k] !== undefined);
+  const set = GIT_CHECKOUT_VARS.filter((k) => process.env[k] !== undefined);
   if (!set.length) return;
   const names = set.length === 1 ? set[0] : `${set.slice(0, -1).join(', ')} and ${set.at(-1)}`;
   throw new SplitRefusal(`${names} ${set.length === 1 ? 'is' : 'are'} set; unset GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR and GIT_INDEX_FILE and run from the checkout`);

@@ -150,7 +150,7 @@ export interface ImportSurface {
    * `import_documents` refuses in words; `file_results` needs none of it —
    * the assistant read the file — so it runs on the stdio server too (US-36).
    */
-  extract?(request: ImportRequest, file: RoadmapFile, now: string, deadline: number): Promise<ImportBundle | ImportRefusal>;
+  extract?(request: ImportRequest, file: RoadmapFile, deadline: number): Promise<ImportBundle | ImportRefusal>;
 }
 
 export const IMPORT_HOSTED_ONLY =
@@ -369,7 +369,7 @@ export const importDocumentsTool: ImportTool<ImportRequest> = {
   async bundle(request, file, surface, ctx) {
     // Reading files is the surface's; without a reader (the stdio server, AC11) the tool refuses in words.
     if (!surface.extract) return { refusal: IMPORT_HOSTED_ONLY };
-    const bundle = await surface.extract(request, file, ctx.now, ctx.deadline);
+    const bundle = await surface.extract(request, file, ctx.deadline);
     if ('refusal' in bundle) return bundle;
     // A list of pairs on the wire (ChatGPT's tool renderer drops a map-shaped
     // param, and the model then declares the field missing; live 2026-09-07), a map here.

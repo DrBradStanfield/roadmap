@@ -3,8 +3,9 @@
  * (tools/secret-rules.mjs) and isSecretName (tools/secret-names.mjs), imported directly. Cases ported
  * from the retired tools/codex-review.test.ts (2026-11-30), with the fake values unchanged.
  */
-import { describe, expect, it } from 'vitest';
-import { PATTERNS } from './secret-rules.mjs';
+import { describe, expect, it, vi } from 'vitest';
+import { checkGitEnv, SplitRefusal } from './split-stories-guards.mjs';
+import { checkoutEnv, PATTERNS } from './secret-rules.mjs';
 import { isSecretName } from './secret-names.mjs';
 
 // Every shape is assembled at run time, so this file never holds one.
@@ -96,4 +97,17 @@ describe('US-63 AC6: credential file names', () => {
   const ORDINARY = ['environment.ts', 'env.ts', 'env.d.ts', 'vite-env.d.ts', 'env.test.ts', 'envelope.txt', 'dotenv.js', 'src/env/config.ts', 'my.environment.md'];
   it.each(CREDENTIAL)('%s is a credential file', (p) => expect(isSecretPath(p)).toBe(true));
   it.each(ORDINARY)('%s is not', (p) => expect(isSecretPath(p)).toBe(false));
+});
+
+const checkoutVars = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE'];
+it.each(checkoutVars)('filters %s for Git and refuses it for split-stories', (name) => {
+  expect(checkoutEnv({ [name]: 'other', GIT_AUTHOR_NAME: 'test' })).toEqual({ GIT_AUTHOR_NAME: 'test' });
+  try {
+    for (const key of checkoutVars) vi.stubEnv(key, undefined);
+    vi.stubEnv(name, 'other');
+    expect(checkGitEnv).toThrow(SplitRefusal);
+    expect(checkGitEnv).toThrow(`${name} is set; unset GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR and GIT_INDEX_FILE and run from the checkout`);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

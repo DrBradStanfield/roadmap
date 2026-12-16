@@ -7,16 +7,11 @@
  * No DOM and no Node: engine-portability.test.ts checks.
  */
 import { ROADMAP_FILE_NAME } from './adapter';
-import type { RecordHost } from './record-host';
+import { contextOf, type RecordHost } from './record-host';
 import { saveRecordInto } from './record-session';
 import { recordSync, ROADMAP_DOC } from './roadmap-doc';
-import type { SyncContext } from './sync-manager';
 
 type CloudHost = Extract<RecordHost, { tier: 'cloud' }>;
-
-function ctxOf(host: RecordHost): SyncContext {
-  return { deviceId: host.deviceId(), now: new Date(host.clock.now()).toISOString() };
-}
 
 /**
  * First connect: merge this device's copy up into the cloud (US-09 AC3). A
@@ -40,7 +35,7 @@ export async function liftDeviceCopy(host: CloudHost): Promise<'lifted' | 'empty
     return 'empty';
   }
   try {
-    const { verified } = await saveRecordInto(host.store, body, ctxOf(host));
+    const { verified } = await saveRecordInto(host.store, body, contextOf(host));
     if (verified) host.mirror.verified?.(verified.meta.eraseEpoch ?? 0);
   } catch (error) {
     host.mirror.pending.set();
@@ -58,7 +53,7 @@ export async function liftDeviceCopy(host: CloudHost): Promise<'lifted' | 'empty
 export async function copyCloudDown(host: CloudHost): Promise<void> {
   const { body } = await host.store.read(ROADMAP_FILE_NAME);
   if (body == null) return;
-  const ctx = ctxOf(host);
+  const ctx = contextOf(host);
   const device = recordSync(host.mirror.adapter, ctx.deviceId, ctx.now);
   await device.save(ROADMAP_DOC.merge(await device.load(), ROADMAP_DOC.migrate(body, ctx), ctx));
 }

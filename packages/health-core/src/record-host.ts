@@ -258,3 +258,7 @@ export function liftMissed(mirror: DeviceMirror, copyRevision: string | null | u
   mirror.pending.set();
   return true;
 }
+
+export function contextOf(host: Pick<RecordHost, 'deviceId' | 'clock'>): SyncContext {
+  return { deviceId: host.deviceId(), now: new Date(host.clock.now()).toISOString() };
+}

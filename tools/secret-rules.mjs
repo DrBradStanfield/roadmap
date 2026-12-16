@@ -34,6 +34,9 @@ export const PATTERNS = {
   meta_token: `${NB}EAA[A-Za-z0-9]{50}`,
 };
 
+export const GIT_CHECKOUT_VARS = Object.freeze(['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE']);
+export const checkoutEnv = (env) => Object.fromEntries(Object.entries(env).filter(([key]) => !GIT_CHECKOUT_VARS.includes(key)));
+
 /** A real folder: a directory that is not itself a symlink. */
 const realFolder =(d) => { try { const st = lstatSync(d); return st.isDirectory() && !st.isSymbolicLink(); } catch { return false; } };
 
@@ -44,7 +47,7 @@ const realFolder =(d) => { try { const st = lstatSync(d); return st.isDirectory(
 export const mainOf = (dir) => {
   try {
     // GIT_DIR and friends would redirect the answer to another repo (adversary R4).
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(DIR|COMMON_DIR|WORK_TREE|INDEX_FILE)$/.test(k)));
+    const env = checkoutEnv(process.env);
     const common = execFileSync("git", ["-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8", env, stdio: ["ignore", "pipe", "ignore"] }).trim();
     if (basename(common) === ".git" && realFolder(common)) return realpathSync(dirname(common));
   } catch { /* null below */ }
