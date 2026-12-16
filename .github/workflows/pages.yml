@@ -23,6 +23,7 @@ on:
       - 'docs/loops/**'
       - 'scripts/build-fleet-dashboard.mjs'
       - 'docs/user-stories.md'
+      - 'docs/stories/**'
       - 'scripts/build-user-stories-html.ts'
   workflow_dispatch:
 

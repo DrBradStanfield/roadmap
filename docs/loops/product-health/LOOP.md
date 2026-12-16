@@ -15,9 +15,10 @@ regressions caught before Brad notices them himself. If reports go unread and
 unacted for a quarter, say so in the retro and propose the fleet review.
 
 ## Orient (read yourself, not via workers)
-1. `docs/user-stories.md` — the product spec; anchor every finding to a US-id
-   (no covering story = a spec hole = itself a finding). Count its `### US-`
-   sections against last week's report: a story that vanished is a CRITICAL
+1. `docs/user-stories.md` — follow story links if present. Anchor every finding to a US-id
+   (no covering story = a spec hole = itself a finding). From the repo root, count stories with
+   `node --input-type=module -e "import {loadStories} from './tools/stories.mjs'; console.log(loadStories().match(/^### US-/gm)?.length ?? 0)"`.
+   Compare with last week's report: a story that vanished is a CRITICAL
    finding (2026-09-01: 17 stories lost to a truncated read written back
    whole, invisible for 4 days). The build gate
    (`scripts/build-user-stories-html.ts --check-against`) refuses such a source in CI now.
@@ -167,7 +168,7 @@ append rows to metrics.csv) · New errors · New feedback · Proposed backlog
 + LEARNINGS line counts).
 
 ## Write scope (beyond the default `docs/loops/product-health/**`)
-- Usage-evidence lines ONLY in `docs/user-stories.md` (never ACs or test
+- Usage-evidence lines ONLY in `docs/user-stories.md` or the linked `docs/stories/US-NN.md` (never ACs or test
   status — those belong to build sessions). Never commit the .html: Pages
   builds it (US-64 AC11).
 - `docs/loops/repo-health/{ledger,metrics,feature-backlog}.csv`, and comments

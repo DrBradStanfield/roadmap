@@ -1,6 +1,6 @@
 /**
  * US-64 AC39: `node tools/loop-push.mjs` pushes HEAD's one sha to origin's main only when every path it adds is a
- * loop's own (docs/loops/ minus Brad's files, plus docs/user-stories.md). Each test builds a bare remote and a clone
+ * loop's own (docs/loops/ minus Brad's files, plus the index and numbered stories). Each test builds a bare remote and a clone
  * in a temp folder whose main holds this script, runs `node tools/loop-push.mjs` there with a temp HOME, and checks
  * the remote's main afterwards, not just the exit code.
  */
@@ -118,8 +118,8 @@ describe('loop-push: what lands (US-64 AC39)', () => {
     expect(remoteMain()).toBe(sha);
   });
 
-  it('pushes docs/user-stories.md', () => {
-    const sha = commit(work, { 'docs/user-stories.md': '# stories\n- AC1\n' });
+  it.each(['docs/user-stories.md', 'docs/stories/US-123.md'])('pushes a change to %s alone', (path) => {
+    const sha = commit(work, { [path]: '# stories\n- AC1\n' });
     expect(run(work).status).toBe(0);
     expect(remoteMain()).toBe(sha);
   });
@@ -236,6 +236,15 @@ describe('loop-push: scope (US-64 AC39)', () => {
       expectRefused(run(work), before, /Brad's file/);
     });
   }
+
+  it.each(['_constitution.md', 'notes.md', 'US-1a.md', 'nested/US-01.md', 'US-01.md.bak'])('refuses docs/stories/%s', (name) => {
+    const before = remoteMain();
+    const path = 'docs/stories/' + name;
+    commit(work, { [path]: 'text\n' });
+    const result = run(work);
+    expectRefused(result, before, /outside a loop's scope/);
+    expect(result.out).toContain(path);
+  });
 
   it('refuses docs/blog/x.md', () => {
     const before = remoteMain();

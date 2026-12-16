@@ -57,7 +57,7 @@ burns the day's budget on Brad's own robots.
 2. The two most recent reports here.
 3. `docs/loops/sentry-fix/ledger.csv` — a crash a user reports and a Sentry
    issue for the same crash are ONE bug. If sentry-fix has it, it is theirs.
-4. `docs/user-stories.md` — every claim about what the tool should do anchors
+4. Open `docs/user-stories.md` and follow the story link if present. Every claim about what the tool should do anchors
    to an AC. No covering story = a spec hole = a finding, never a licence.
 
 ## Gather (`gh`, repo-scoped; every unreachable source is a NAMED gap)
@@ -159,10 +159,10 @@ the ask. Same rule chat-health follows (Brad, 2026-09-10).
 ## Write scope — a list, not a category
 
 `docs/loops/repo-health/**` **and nothing else in the tree.** No code grant, no
-`docs/user-stories.md` edit, not even an added AC; a spec hole is a finding.
+edit to `docs/user-stories.md` or its parts, not even an added AC; a spec hole is a finding.
 **A reproduction test is not an exception**: run it from a scratch path outside
 the repo and paste the output into the report. `tools/loop-push.mjs` refuses any path
-outside `docs/loops/` and `docs/user-stories.md`, so a test file committed in
+outside `docs/loops/`, `docs/user-stories.md` and `docs/stories/US-<digits>.md`, so a test file committed in
 the tree strands the report commit. A loop with no code grant leaves no code.
 
 Externally, exactly two things: post a comment under the Public speech rules,

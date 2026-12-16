@@ -135,7 +135,7 @@ jobs:
             preference. Specifically verify by READING:
             1. Acceptance criteria are the spec. Find the US-id the change
                claims (commit message, PR body, or test comment), then OPEN
-               `docs/user-stories.md`, read that story's ACs, and check the
+               `docs/user-stories.md`, follow the story link if present, read its ACs, and check the
                diff against EACH one. An AC the diff contradicts is a REJECT;
                an AC it silently ignores is a finding. If the change cites no
                US-id, or the story has no AC covering this behaviour, say so —

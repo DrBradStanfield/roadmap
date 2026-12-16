@@ -23,7 +23,7 @@ export const RULES = [
   { id: 'G25-healthkit', entry: 'G25', word: 'HealthKit', re: /\bHealthKit\b/g, where: ['copy'], keep: [/Apple \d{4} – HealthKit/] },
 ];
 
-const HISTORY = /^(docs\/(blog|untangle|drafts|reviews|knowledge-refresh|chat-question-archive|examples|chatbot)\/|CHANGELOG\.md$|docs\/glossary\.md$|docs\/user-stories\.md$)|20\d\d-\d\d/;
+const HISTORY = /^(docs\/(blog|untangle|drafts|reviews|knowledge-refresh|chat-question-archive|examples|chatbot)\/|CHANGELOG\.md$|docs\/glossary\.md$|docs\/(user-stories|stories\/(US-\d+|_constitution))\.md$)|20\d\d-\d\d/;
 const TESTS = /\.(test|spec)\.|\.golden\.|test-helpers|\.fixtures\.|(^|\/)(tests?|__tests__|__snapshots__|fixtures?|testing)\/|^ios\/HealthRoadmap(UI)?Tests\//;
 const COPY_CODE = /^(widget-src\/(src|standalone)|ios\/(HealthRoadmap|engine)|app\/routes|packages\/health-core\/src)\/.*\.(tsx?|swift)$/;
 // Code in those folders whose strings people do not read: agent text, the Shopify admin, the engine's bridge contract.

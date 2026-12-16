@@ -36,7 +36,7 @@ token, auth error, non-200) is not a no-op: write a report naming the gap.
 1. `ledger.csv` here — what's already triaged/claimed (NEVER re-chase a
    ledgered issue unless Sentry shows it regressed).
 2. `RULES.md` + `LEARNINGS.md` here + the two most recent fix reports.
-3. `docs/user-stories.md` — every fix anchors to a violated AC (add the AC if
+3. Open `docs/user-stories.md` and follow the story link if present. Every fix anchors to a violated AC (add the AC if
    the spec was incomplete — that's Lane A rule 1).
 
 ## Gather (SENTRY_AUTH_TOKEN; org `dr-brad-inc`)
@@ -99,7 +99,7 @@ updates · Data gaps · Retro (incl. charter + LEARNINGS line counts).
   security surfaces: HMAC/CORS/auth code incl. `route-helpers.server.ts`,
   `local-first-route.server.ts`, `shopify.server.ts`). Bugs rooted in
   excluded files → Tier 0: propose with evidence, never edit.
-- ACs in `docs/user-stories.md` may be ADDED (never changed) when a bug
+- ACs in `docs/user-stories.md` or the linked `docs/stories/US-NN.md` may be ADDED (never changed) when a bug
   reveals a spec hole — cite the Sentry issue; never commit the .html (Pages
   builds it, US-64 AC11).
 

@@ -42,6 +42,7 @@ describe('glossary-words: what is scanned', () => {
 
   it('never scans the blog, dated docs, story records, tests, this glossary or health-core agent code', () => {
     for (const p of ['docs/blog/x.md', 'docs/drafts/x.md', 'docs/plan-2026-11-01.md', 'docs/user-stories.md', 'CHANGELOG.md',
+      'docs/stories/US-01.md', 'docs/stories/US-123.md', 'docs/stories/_constitution.md',
       'docs/glossary.md', 'widget-src/src/a.test.tsx', 'tests/x.ts', 'ios/HealthRoadmapTests/A.swift', 'packages/health-core/src/mcp-tools.ts',
       'docs/loops/x/NOTES.md', 'docs/chatbot/x.md', 'docs/untangle/x.md', 'docs/reviews/x.md', 'docs/knowledge-refresh/x.md',
       'docs/chat-question-archive/x.md', 'docs/examples/x.md', 'widget-src/src/a.spec.ts', 'app/routes/a.golden.ts',
