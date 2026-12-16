@@ -33,12 +33,12 @@ this loop on reasoning alone: if you cannot measure it, you propose it.
 
 ## Ground truth (established by measurement — challenge only with evidence)
 
-1. **The router sees ONE string per entry: `[type] handle: summary`.** The
-   `keywords` frontmatter is read by nothing at runtime. Discoverability =
-   editing the **summary**. (Verified: an `ncah` keyword fix changed no
-   behaviour at all.)
+1. **The router sees ONE string per entry: `[type] handle: summary`.**
+   The router falls back to the title when the summary is missing. It ignores
+   `keywords`. The connector's search scores them alongside the summary,
+   title and handle (`app/lib/search-knowledge.ts`).
 2. **Summaries truncate at 150 chars** (`ROUTER_SUMMARY_MAX_CHARS` in
-   `chat-router.server.ts`). Anything past that is invisible to the router.
+   `app/lib/router-view.ts`). Anything past that is invisible to the router.
 3. **Longer is not better.** 150 → 96.3%; 250 → 92.6%; uncapped 269 → 92.6%.
 4. **Blanket rewrites lose; targeted fixes win.** The auto-derived originals
    beat every hand-rewrite, but fixing *individual entries with an identified
@@ -172,7 +172,7 @@ LEARNINGS line counts). The lint adds a section: compact the others to stay ≤1
 
 - Default `docs/loops/chat-health/**`, plus:
 - The `summary:` frontmatter line of individual
-  `docs/pathway|guideline|blog/*.md` files — **max 5 per run**, each with
+  `docs/guideline/*.md` or `docs/blog/*.md` files — **max 5 per run**, each with
   before/after harness evidence in the report (no numbers, no edit).
 - `tools/test-queries.json` (append regression cases).
 - Code changes: **Tier 0 — propose only.** Never edit the prompts
@@ -180,7 +180,7 @@ LEARNINGS line counts). The lint adds a section: compact the others to stay ≤1
   `chat-classifier-prompt.md`, `chat-posture-*.md` — compliance and
   clinical-safety carriers) and never edit clinical body content
   (`health_roadmap_algorithm.md`, `packages/health-core/src/evidence*.ts`, `roadmap_text.html`, or any
-  pathway/blog body) — constitution Guardrails apply above all of this.
+  guideline or blog body) — constitution Guardrails apply above all of this.
 
 ## Delivery
 

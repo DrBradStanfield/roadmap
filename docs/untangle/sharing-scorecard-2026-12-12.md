@@ -225,3 +225,12 @@ engine-stepped flows (a bridge change) or matching the two designs (an owner dec
 - The mode table rechecks only the 7 Dec fifteen; no new hunt for modes was run.
 - I did not run the iPhone tests, the simulator or a build; "replays a table" means the test file loads it.
 - Section B, the per-feature lines and the Android costs were not recounted.
+
+## Update, 17 Dec 2026
+
+- **I-2 closed.** The contract generates the Swift bridge. `contract-drift.test.ts` checks the generated files.
+- **S58a done.** The iPhone reads the engine's shared erase refusal text in `EraseText.refused`.
+- **I-8 done.** `OnboardingSteps.change` now chooses the edit for each answer.
+- **M22 done.** `plan-card-words.test.ts` checks the iPhone's question and priority labels against the web's words.
+- **33 of 52 answers are typed** (21 of 32 required, 12 of 20 optional). I counted each entry in
+  `android/bridge/generated/EngineDoors.kt` with a non-null final argument (`result`) and grouped by `optional`.
