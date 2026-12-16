@@ -141,11 +141,12 @@ export class SyncManager<T extends SyncedFile> {
         observe?.(base);
         const merged = this.doc.merge(local, base, this.ctx());
         try {
-          const { version: newVersion, warning } = await this.adapter.write(this.doc.fileName, merged, version, signal, writeOptions);
+          const { version: newVersion, warning, written } = await this.adapter.write(this.doc.fileName, merged, version, signal, writeOptions);
           mayHaveWritten = true;
           landedWarning = warning;
-          const verified = this.doc.verify !== false ? await this.verifyAfterWrite(merged, signal, observe) : undefined;
-          return { file: merged, version: newVersion, attempts: attempt, ...(warning ? { warning } : {}), ...(verified ? { verified } : {}) };
+          const file = written ? this.doc.migrate(written, this.ctx()) : merged;
+          const verified = this.doc.verify !== false ? await this.verifyAfterWrite(file, signal, observe) : undefined;
+          return { file, version: newVersion, attempts: attempt, ...(warning ? { warning } : {}), ...(verified ? { verified } : {}) };
         } catch (error) {
           lastError = error;
           if (error instanceof LostUpdateError) mayHaveWritten = true;

@@ -231,8 +231,9 @@ export async function readDriveRecord(token: string, known: Set<string>, signal?
  *  passes from the readable copies' epoch, goes past every epoch seen, and also
  *  goes to every other readable copy, never an unreadable one. At the counter
  *  cap every save refuses. */
-export async function writeDriveRecord(token: string, body: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal, { expectedId, everyCopy = false }: { expectedId?: string; everyCopy?: boolean } = {}): Promise<WriteResult & { fileId: string }> {
+export async function writeDriveRecord(token: string, requested: object, expected: string | null, folder: () => Promise<string>, known: Set<string>, signal?: AbortSignal, { expectedId, everyCopy = false }: { expectedId?: string; everyCopy?: boolean } = {}): Promise<WriteResult & { fileId: string }> {
   const context = recordContext();
+  let body = requested;
   const copies: Copies | null = expected?.startsWith('{') ? JSON.parse(expected) : null;
   if (copies?.refuse !== undefined) {
     const epoch = ROADMAP_DOC.migrate(body, context).meta.eraseEpoch ?? 0;
@@ -326,6 +327,7 @@ export async function writeDriveRecord(token: string, body: object, expected: st
     }
   }
   if (!result) throw new ConflictError(`${PROVIDER} record membership changed`);
+  if (body !== requested) result.written = body;
   const warning = [copies?.refuse !== undefined && ERASE_KEPT_COPY, skipped && UNREACHABLE_HINT].filter(Boolean).join(' ');
   return warning ? { ...result, warning } : result;
 }
