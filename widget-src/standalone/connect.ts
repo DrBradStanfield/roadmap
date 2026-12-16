@@ -24,6 +24,7 @@ import { BACKEND_KEY, LIFTED_REVISION_KEY, webRecordHost } from '../src/storage/
 import { clearGuestSessionToken } from '../src/lib/chat-request';
 import { getChatGate } from '../src/lib/chat-api'; // byok-chat on Pages; null on Shopify
 import { clearAutoEnrolBlock } from './reminders';
+import { forgetOwedCancels } from './reminders-post';
 import { didNotConnect, signInRefused, switchStopCause, switchStopMessage } from './switch-stop';
 import { PROVIDERS, SIGN_IN_KEYS, providerOf, type CloudBackend } from './providers';
 import { carryEntries, clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
@@ -294,6 +295,7 @@ export async function logOff(backend: Backend): Promise<void> {
   // Close the local-write barrier BEFORE any await: disconnect, an in-flight
   // failed save, and the navigation lifecycle can all race the device wipe.
   beginRoadmapLogOff();
+  forgetOwedCancels(); // Clear retained tokens before disconnect can stall (US-11 AC20).
   // Sign out of the active cloud (drops its tokens locally; the remote file is
   // left untouched — adapter.disconnect() issues no remote delete).
   try {
