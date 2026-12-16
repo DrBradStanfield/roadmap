@@ -1,5 +1,5 @@
 ---
-title: "I Changed My Mind About Multivitamins (New Study)"
+title: "The Benefits of Multivitamins Have Changed (New Study)"
 url: "https://drstanfield.com/blogs/articles/i-changed-my-mind-about-multivitamins-new-study"
 commerceUrl: "https://microvitamin.com/blogs/articles/do-multivitamins-work-cosmos-data"
 youtube: "https://www.youtube.com/watch?v=GqS_6wQF8Gs"
