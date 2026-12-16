@@ -1,2 +1,2 @@
 id,area,title,kind,status,evidence,pr,needs_brad
-S78,iPhone state,Changing records clears both Health Records results,implicit state,done,"US-78 AC5. The Apple Health page clears the lab and medicine results together. HealthRecordsImportTests checks both before and after a disconnect.",,no
+S78,iPhone state,Changing records clears both Health Records results,implicit state,done,"US-78 AC5. The Apple Health page clears the lab and medicine results together. HealthRecordsImportTests checks both before and after an erase.",,no

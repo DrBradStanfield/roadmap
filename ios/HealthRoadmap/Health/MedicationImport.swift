@@ -38,7 +38,6 @@ enum MedicationImport: Equatable, Sendable {
         case (.asking, .answered(let target)): return .importing(target)
         case (.asking, .failed): return .refused
         case (.importing(let target), .failed): return .finished(target, nil)
-        case (.asking, .ended(let target, let counts)): return .finished(target, counts)
         case (.importing(let target), .ended(let reply, let counts)) where target == reply: return .finished(target, counts)
         default: return phase
         }

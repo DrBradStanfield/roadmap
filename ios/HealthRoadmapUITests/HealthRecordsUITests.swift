@@ -17,7 +17,12 @@ final class HealthRecordsUITests: HealthRecordsTestCase {
         let app = launch()
         openUpload(app)
         let source = app.buttons["labSource.appleHealth"]
-        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        let photos = app.buttons["labSource.photos"]
+        for _ in 0..<5 where !(source.exists && source.isHittable) { app.swipeUp() }
+        XCTAssertTrue(source.isHittable)
+        XCTAssertTrue(photos.exists)
+        XCTAssertGreaterThan(source.frame.minY, photos.frame.minY)
+        XCTAssertTrue(source.label.contains("Not available on this iPhone") || source.value as? String == "Not available on this iPhone")
         source.tap()
         checkUnavailableAndFinish(app)
         let settings = app.buttons["Settings"].firstMatch

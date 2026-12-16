@@ -51,8 +51,10 @@ final class MedicationImportTests: XCTestCase {
         let results = batches.map { S.Phase.finished(target, $0) } + [.finished(target, nil)]
         XCTAssertEqual(results.map(\.state), [.imported(1), .updated, .upToDate, .nothingFound, .failed, .failed])
         func row(_ phase: S.Phase) -> [S.Phase] { events.map { S.transition(phase, $0) } }
-        XCTAssertEqual(row(.asking), [.asking, .importing(target)] + Array(results.dropLast()) + [.refused, .idle])
+        XCTAssertEqual(row(.asking), [.asking, .importing(target)] + Array(repeating: .asking, count: batches.count) + [.refused, .idle])
         XCTAssertEqual(row(.importing(target)), [.importing(target), .importing(target)] + results + [.idle])
+        let other = S.Target(identity: target.identity, mark: target.mark, recordId: "other")
+        XCTAssertEqual(S.transition(.importing(target), .ended(other, batches[0])), .importing(target))
         // Only the first three outcomes complete the import. The rest allow another tap.
         for phase in [S.Phase.idle, .refused] + Array(results.suffix(3)) {
             XCTAssertEqual(row(phase), [.asking] + Array(repeating: phase, count: events.count - 2) + [.idle])
