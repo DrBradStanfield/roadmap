@@ -107,10 +107,7 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
   const list = medicationList(file, now);
   const active = list.current.flat();
   const past = list.past.flat();
-  const blockers = new Set([
-    ...active.flatMap(l => stopBlockers(l.context)),
-    ...past.filter(l => l.unclear).flatMap(l => targets(l.context).flatMap(t => t.drugs)),
-  ]);
+  const blockers = new Set([...active, ...past.filter(l => l.unclear)].flatMap(l => stopBlockers(l.context)));
   const answers = recordMedicineRows(file.medications);
   const remembered = memory(file, now);
   // Current rows run first so dismissing the replacement can reveal the stop on the next refresh.

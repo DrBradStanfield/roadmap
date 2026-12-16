@@ -83,6 +83,40 @@ describe('US-78 AC13', () => {
     expect(offers('Lipitor', sample('atorvastatin'))).toEqual([]);
   });
 
+  it('withholds the Lipitor stop while a combination has conflicting statuses', () => {
+    const combo = 'amlodipine & atorvastatin';
+    const siblings = [sample(combo), sample(combo, { status: 'stopped' })];
+    expect(medicationList(read(...siblings), ctx.now).past.flat().map(l => l.unclear)).toEqual([true, true]);
+    expect(offers('Lipitor', ...siblings)).toEqual([]);
+    expect(offers('Lipitor').map(o => o.kind)).toEqual(['stop']);
+  });
+
+  const oral = 'Rybelsus 7 mg tablet';
+  const injection = 'Ozempic 1 mg pen';
+  function semaglutidePlan(name: string, sibling: unknown) {
+    const drug = name === oral ? 'semaglutide_oral' : 'semaglutide_injection';
+    const write = recordMedicineWrite({ key: 'glp1', status: 'taking', drug, dose: null })!;
+    return saveRecordMedication(read(stopped(name), sibling), write, '2026-12-10T00:00:00Z').file;
+  }
+
+  it.each([
+    [oral, injection], [injection, oral], [oral, 'semaglutide'], [oral, 'semaglutide & atorvastatin'],
+  ])('asks about stopped %s with an active %s statement', (name, active) => {
+    const file = semaglutidePlan(name, sample(active, {}, 'MedicationStatement'));
+    expect(medicationOffers(file, ctx).map(o => o.kind)).toEqual(['stop']);
+  });
+
+  it('asks about stopped Rybelsus after dismissing the Ozempic taking offer', () => {
+    const file = semaglutidePlan(oral, sample(injection));
+    expect(medicationOffers(file, ctx).map(o => o.kind)).toEqual(['taking']);
+    const saved = saveMedicationReview(file, { ...reviewSnapshot(file, ctx), choices: [{ kind: 'dismiss' }] }, ctx);
+    expect(medicationOffers(saved.file, ctx).map(o => o.kind)).toEqual(['stop']);
+  });
+
+  it('withholds the Rybelsus stop with a second active Rybelsus statement', () => {
+    expect(medicationOffers(semaglutidePlan(oral, sample(oral, {}, 'MedicationStatement')), ctx)).toEqual([]);
+  });
+
   it('a stopped unapproved combination never initiates a stop question', () => {
     const combination = 'amlodipine & atorvastatin';
     expect(offers(combination, sample('Lipitor'))).toEqual([]);

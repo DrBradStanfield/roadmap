@@ -63,16 +63,24 @@ function recognizedIngredients(r: Row) {
   return ingredients;
 }
 
-// An active ingredient can rule out a stop even when the product cannot be offered.
+// Only a unique generic identifies a drug without a form. Semaglutide needs a resolved form.
+const uniqueGenerics = table.filter(t => !table.some(other => other !== t && other.generic === t.generic));
+
 export function stopBlockers(r: Row) {
   const ingredients = recognizedIngredients(r);
-  return table.filter(t => t.ingredients.every(i => ingredients?.has(i))).map(t => t.drug);
+  if (!ingredients) return [];
+  const resolved = resolveTargets(r, ingredients).flatMap(t => t.drugs.length === 1 ? t.drugs : []);
+  return resolved.concat(uniqueGenerics.filter(t => t.ingredients.every(i => ingredients.has(i))).map(t => t.drug));
 }
 
 export function targets(r: Row): Target[] {
-  const name = r.displayName;
   const ingredients = recognizedIngredients(r);
-  if (!name || !ingredients) return [];
+  return ingredients ? resolveTargets(r, ingredients) : [];
+}
+
+function resolveTargets(r: Row, ingredients: Set<string>): Target[] {
+  const name = r.displayName;
+  if (!name) return [];
   const metformin = word('metformin').test(name);
   const pair = pairs.find((t) => t.ingredients.every((s) => ingredients.has(s)));
   // An unapproved second ingredient cannot inherit an approved one's plan choice.
