@@ -23,7 +23,7 @@
  * (documents are immutable under merge).
  */
 import { busyWait } from './adapter';
-import { buildDocumentRef, splitDocumentRef } from './document-path';
+import { buildDocumentRef, extensionOf, splitDocumentRef } from './document-path';
 import { documentRow, documentView, isLabArchiveDocument, LAB_ARCHIVE_ROWS, labArchiveFields, listedRows, withStoredOriginal, type DocumentFields, type DocumentView } from './document-rows';
 import { isReadableRow } from './readable-rows';
 import { newId as freshId } from './record-edits';
@@ -198,19 +198,11 @@ export async function saveDocuments<F>(
   const now = io.now ?? (() => new Date().toISOString());
   const newId = io.newId ?? freshId;
   const out: FileDocument[] = [];
-  // Names in use, a hidden row's too, so nothing is overwritten (US-14): a text fileRef and every text
-  // in a list or object one, keys too (US-65 AC2a). Past 10,000 values in one row the Save refuses.
-  const existingRefs = new Set<string>();
-  for (const d of current.documents) {
-    const stack: unknown[] = [d.fileRef];
-    for (let n = 1; stack.length; n++) {
-      if (n > 10_000) throw new Error('A document row holds too many values to check which file names it uses.');
-      const ref = stack.pop();
-      if (typeof ref === 'string') existingRefs.add(ref);
-      else if (Array.isArray(ref)) for (const v of ref) stack.push(v);
-      else if (ref && typeof ref === 'object') for (const [k, v] of Object.entries(ref)) stack.push(k, v);
-    }
-  }
+  // Names in use, a hidden row's too, so nothing is overwritten (US-14). A fileRef that is not text may name
+  // any stored file, so with one in the record each new original's name holds its own row's id (US-65 AC2a).
+  const refs: unknown[] = current.documents.map((d) => d.fileRef).filter(Boolean);
+  const tagged = refs.some((ref) => typeof ref !== 'string');
+  const existingRefs = new Set(refs.filter((ref): ref is string => typeof ref === 'string'));
   // Content-hash dedup: re-uploading a file the record already holds with its
   // original must not create a second entry or a " (2)" blob. The review step
   // dedups extracted VALUES but knows nothing about originals.
@@ -263,13 +255,15 @@ export async function saveDocuments<F>(
     }
     const held = pendingRowsFor(metadataOnly, hash, lab)[0];
     if (d.file) {
-      const ref = buildDocumentRef({
+      const built = buildDocumentRef({
         type: doc.type,
         title: doc.title,
         date: doc.date,
         sourceFileName: d.sourceFileName,
         existingRefs,
       });
+      const ext = extensionOf(d.sourceFileName);
+      const ref = tagged ? `${built.slice(0, built.length - ext.length)} (${doc.id})${ext}` : built;
       existingRefs.add(ref);
       // The metadata-only rows for these bytes are tombstoned only once the
       // blob lands, or a changed row replaces them: a failed write must not

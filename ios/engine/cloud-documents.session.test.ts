@@ -79,12 +79,15 @@ describe('documentSave on a record holding a document row this build cannot read
     const dated = JSON.stringify({ ...JSON.parse(choice), documentDate: '2026-09-14' });
     const answer = JSON.parse(await documentSave('', letter, dated, new Uint8Array([1]).buffer, '[0,null]', NOW, 'phone'));
     expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: true });
-    expect(a.puts).toEqual(['Clinic letters/2026-09-14 Synthetic letter.pdf']);
     expect(cloud.commits).toHaveLength(1);
-    expect((cloud.commits[0] as [unknown, { documents: FileDocument[] }])[1].documents[0]).toEqual(hidden);
+    const [kept, added] = (cloud.commits[0] as [unknown, { documents: FileDocument[] }])[1].documents;
+    expect(kept).toEqual(hidden);
+    // The name holds the new row's own id, so no stored file can hold it.
+    expect(a.puts).toEqual([`Clinic letters/2026-09-14 Synthetic letter (${added.id}).pdf`]);
+    expect(added.fileRef).toBe(a.puts[0]);
   });
 
-  it('a row whose fileRef is an object holding the new name: the original is put under " (2)", never that name', async () => {
+  it('a row whose fileRef is an object holding the new name: the original is put under a name holding its row id, never that name', async () => {
     const a = session('a');
     const hidden = { id: 'hidden', title: 'Older letter', type: 'clinic_letter', date: '2026-09-14', fileRef: { path: 'Clinic letters/2026-09-14 Synthetic letter.pdf' },
       contentHash: 'sha256-older', mimeType: 'application/pdf', extractedText: '', addedAt: NOW, metadata: {}, sourceFileName: 'older.pdf' } as unknown as FileDocument;
@@ -94,6 +97,7 @@ describe('documentSave on a record holding a document row this build cannot read
     const dated = JSON.stringify({ ...JSON.parse(choice), documentDate: '2026-09-14' });
     const answer = JSON.parse(await documentSave('', letter, dated, new Uint8Array([1]).buffer, '[0,null]', NOW, 'phone'));
     expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: true });
-    expect(a.puts).toEqual(['Clinic letters/2026-09-14 Synthetic letter (2).pdf']);
+    const added = (cloud.commits[0] as [unknown, { documents: FileDocument[] }])[1].documents[1];
+    expect(a.puts).toEqual([`Clinic letters/2026-09-14 Synthetic letter (${added.id}).pdf`]);
   });
 });

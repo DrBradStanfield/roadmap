@@ -99,6 +99,8 @@ describe('uploadSave: one step for values and rows (US-52 AC8c)', () => {
     const out = await saveOn(MIXED, withDocs([heldDoc({}), hidden]), true, io);
     expect(out.outcome).toEqual({ values: 2, documents: 1, archived: 1, unstored: 0 });
     expect(io.stored.size).toBe(3);
+    // Each original's name holds the id of the row that files it (the record holds a fileRef this build cannot read).
+    for (const ref of io.stored.keys()) expect(out.file.documents.some((d) => d.fileRef === ref && ref.includes(` (${d.id})`)), ref).toBe(true);
     expect(out.file.documents.find((d) => d.id === 'hidden')).toEqual(hidden);
   });
 
