@@ -293,6 +293,16 @@ describe('the whole connection, end to end (US-32)', () => {
     expect(renewedAccess.isError).toBe(false);
   });
 
+  it('US-32 AC41a: a newer pressure half with a null status is not current; the older complete pair is', async () => {
+    const bp = (id: string, metricType: string, value: number, day: string) => createMeasurement({ id, metricType, value, recordedAt: day, createdAt: `${day}T08:00:00Z` });
+    seedRecord((file) => ({ ...file, measurements: [{ ...bp('s-new', 'systolic_bp', 142, '2026-07-20'), status: null as unknown as 'active' },
+      bp('d-new', 'diastolic_bp', 88, '2026-07-20'), bp('s-old', 'systolic_bp', 150, '2026-07-10'), bp('d-old', 'diastolic_bp', 95, '2026-07-10')] }));
+    const { access } = await connect();
+    const read = await callTool(access, 'read_record', {});
+    const rows = JSON.parse(read.text).measurements as Array<{ id: string; current: boolean }>;
+    expect(rows.map((m) => [m.id, m.current])).toEqual([['s-new', false], ['d-new', false], ['s-old', true], ['d-old', true]]);
+  });
+
   it('never writes a health value into a log line', async () => {
     seedRecord();
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});

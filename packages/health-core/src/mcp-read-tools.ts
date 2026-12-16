@@ -2,7 +2,7 @@
  * The two read tools, `read_record` and `get_plan`, as pure functions, and the
  * redaction a read applies. Split out of `mcp-tools.ts`, which runs every tool.
  */
-import { isCoreRow, labRowSlot } from './blood-tests';
+import { isActive, isCoreRow, labRowSlot } from './blood-tests';
 import { dayOf } from './merge';
 import { labSlotKey, looseFold } from './lab-catalog';
 import { latestActivePerMetric } from './measurement-history';
@@ -46,8 +46,8 @@ export function redactRecord(file: RoadmapFile) {
   } = file;
   const { reportEmailCaptured: _emailFlag, ...shownProfile } = plain(profile);
   // By position, never by id: a reused id must not make a second row current.
-  // Blood pressure: the newest complete reading's two rows (US-07 AC30).
-  const currentMeasurements = new Set(planCurrentRows(measurements.map((m, at) => ({ ...m, at }))).map((r) => r.at));
+  // Blood pressure: the newest complete reading's two rows (US-07 AC30). A null status is not active, as the plan reads it (AC41a).
+  const currentMeasurements = new Set(planCurrentRows(measurements.flatMap((m, at) => (isActive(m) ? [{ ...m, at }] : []))).map((r) => r.at));
   // A core row counts only in its core unit, as the plan reads it (US-66 AC7).
   const counted = labValues.flatMap((l, at) => (isCoreRow(l) && l.unit !== CORE_BLOOD_UNITS[l.metricName] ? [] : [{ ...l, metricType: labRowSlot(l), at }]));
   const currentLabs = new Set(latestActivePerMetric(counted).map((r) => r.at));
