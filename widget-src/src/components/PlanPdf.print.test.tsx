@@ -142,7 +142,19 @@ describe('US-18 AC6 (leads P8, P10): the capture\'s send after a refused window'
     expect(note(view)[0]).toBe(region[0]); // the same region, never remounted
   });
 
-  it('a send after an opened window shows no note', async () => {
+  it('US-09 AC19: an erase clears the address and the failed send message', async () => {
+    mocks.sendGuestReport.mockResolvedValueOnce({ success: false, error: 'Please retry' });
+    const view = showPlan();
+    const input = view.container.querySelector('#guestEmail')!;
+    fireEvent.change(input, { target: { value: 'reader@example.com' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await view.findByText('Please retry');
+    view.rerender(<PlanHost results={results} isValid showEmailCapture formStage={3} shownErase="new"/>);
+    expect(view.container.querySelector<HTMLInputElement>('#guestEmail')!.value).toBe('');
+    expect(view.queryByText('Please retry')).toBeNull();
+  });
+
+  it('US-18 AC7: Enter during a send opens no second window and shows no note', async () => {
     let settle: (r: { success: boolean }) => void = () => {};
     mocks.sendGuestReport.mockImplementation(() => new Promise((r) => { settle = r; }));
     const view = showPlan();
@@ -153,14 +165,17 @@ describe('US-18 AC6 (leads P8, P10): the capture\'s send after a refused window'
     const box = input.closest('.email-capture')!;
     expect(box.querySelector('button')!.textContent).toBe('Sending...');
     expect([...note(view)].map((n) => n.textContent)).toEqual(['']);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(window.open).toHaveBeenCalledOnce();
     settle({ success: true });
     await waitFor(() => expect(view.container.querySelector('#guestEmail')).toBeNull());
+    expect(mocks.sendGuestReport).toHaveBeenCalledOnce();
   });
 });
 
 // Review R1 on PR 1740: a throw in the window (a restricted window's document.write) must
-// still end the try, so the next press runs at either button. The throw itself still
-// reaches the click, as on main, so these tests catch the unhandled rejection it makes.
+// still end the try, so the next press runs at either button. Only the standalone Save as PDF
+// still propagates the rejection to the click.
 describe('US-18 AC6: a throw while printing ends the try', () => {
   let caught: unknown[];
   let restore: () => void;
@@ -192,23 +207,39 @@ describe('US-18 AC6: a throw while printing ends the try', () => {
     expect(window.open).toHaveBeenCalledTimes(2);
   });
 
-  it('capture: the send never runs and the record is not marked captured; the next press opens the window and captures', async () => {
+  it('US-18 AC7 and US-44 AC3: a rejected reminder signup lets me edit and retry', async () => {
+    mocks.sendGuestReport.mockRejectedValueOnce(new Error('offline'));
+    const view = showPlan();
+    const input = view.container.querySelector<HTMLInputElement>('#reminderEmail')!;
+    fireEvent.change(input, { target: { value: 'reader@example.com' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await view.findByText('Failed to send. Please try again.');
+    expect(input.value).toBe('reader@example.com');
+    fireEvent.change(input, { target: { value: 'next@example.com' } });
+    expect(view.queryByText('Failed to send. Please try again.')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Remind me' }));
+    await waitFor(() => expect(mocks.markReportEmailCaptured).toHaveBeenCalledOnce());
+    expect(mocks.sendGuestReport).toHaveBeenLastCalledWith('next@example.com');
+    expect(window.open).not.toHaveBeenCalled();
+  });
+
+  it('US-18 AC7: a failed print keeps the address and lets me retry with the button', async () => {
     mocks.skip.value = false;
     throwingWindow();
     const view = showPlan();
-    const input = view.container.querySelector('#guestEmail')!;
+    const input = view.container.querySelector<HTMLInputElement>('#guestEmail')!;
     fireEvent.change(input, { target: { value: 'reader@example.com' } });
     fireEvent.click(view.getByRole('button', { name: GUEST_CAPTURE_BUTTON_LABEL }));
-    await waitFor(() => expect(caught).toHaveLength(1));
-    // As on main, the throw stops submit before its send: the button stays at Sending...
-    // (only Enter reaches the box now), and nothing is sent or marked.
+    const box = input.closest('.email-capture')!;
+    await waitFor(() => expect(box.querySelector('button')!.disabled).toBe(false));
+    expect(caught).toHaveLength(0);
+    expect(input.value).toBe('reader@example.com');
     expect(mocks.sendGuestReport).not.toHaveBeenCalled();
     expect(mocks.markReportEmailCaptured).not.toHaveBeenCalled();
-    const box = input.closest('.email-capture')!;
-    expect(box.querySelector('button')!.textContent).toBe('Sending...');
+    expect(box.querySelector('[role=alert]')?.textContent).toBe('Failed to send. Please try again.');
     expect([...note(view)].map((n) => n.textContent)).toEqual(['']); // no Save as PDF on screen: the region says nothing (P10)
     openWindow();
-    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(view.getByRole('button', { name: GUEST_CAPTURE_BUTTON_LABEL }));
     await waitFor(() => expect(view.container.querySelector('#guestEmail')).toBeNull());
     expect(window.open).toHaveBeenCalledTimes(2);
     expect(mocks.sendGuestReport).toHaveBeenCalledOnce();
