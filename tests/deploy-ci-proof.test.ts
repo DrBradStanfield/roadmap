@@ -266,6 +266,9 @@ describe("deploy job: the suite is skipped only for the proven commit (US-64 AC4
     const builds = steps.find((s) => s.run?.includes("npm run build:shopify-prod"))!;
     expect(builds.if).toBeUndefined();
     expect(builds.run).toContain("npm run build:widget");
+    const suite = steps.find((s) => s.run === "npm run test:all")!;
+    expect(steps.indexOf(builds)).toBeLessThan(steps.indexOf(suite));
+    expect(suite.env?.REQUIRE_STOREFRONT).toBe("true");
   });
   it("deploy waits on ci-proof, which reads actions only and holds no secret", () => {
     expect(wf.jobs.deploy.needs).toEqual(expect.arrayContaining(["gate", "pages-smoke", "ci-proof"]));

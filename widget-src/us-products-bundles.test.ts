@@ -3,10 +3,11 @@
  * us-products.ts beside a SHOPIFY_SURFACE gate, so the GitHub Pages build must
  * tree-shake it away. This builds the Pages app in memory and greps every file
  * it would publish, sourcemaps included (pages.yml uploads them, and their
- * sourcesContent carries comments), for the product text. The committed
+ * sourcesContent carries comments), for the product text. The production
  * Shopify bundle is the control: the same grep must find it there, or the
  * markers have gone stale and the Pages check proves nothing.
  */
+import { assetsDir, missingBundles } from '../tests/storefront-bundles';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -23,8 +24,8 @@ function found(text: string): string[] {
 }
 
 describe('US-61 AC5: the product blocks never reach the GitHub Pages bundle', () => {
-  it('the committed Shopify bundle carries them (the control)', () => {
-    const shopify = readFileSync(resolve(__dirname, '../extensions/health-tool-widget/assets/health-plan-v2.js'), 'utf8');
+  it.skipIf(missingBundles('main'))('the Shopify bundle carries them (the control)', () => {
+    const shopify = readFileSync(resolve(assetsDir, 'health-plan-v2.js'), 'utf8');
     expect(found(shopify)).toEqual(MARKERS);
   });
 

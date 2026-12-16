@@ -375,6 +375,11 @@ jobs:
             echo "The full suite runs here: CI proved '${PROVEN_SHA:-no commit}', and this run deploys ${head}."
           fi
 
+      - name: Build widget bundles (main v2 and its lazy chunks + chat and widgets side bundles)
+        run: |
+          npm run build:shopify-prod
+          npm run build:widget
+
       - name: Full test suite (final gate on the exact deployed commit)
         # The PR ran the suite in UTC only (US-64 AC22); this is the
         # zone-behind-UTC run before production, unless main's push CI run
@@ -382,6 +387,7 @@ jobs:
         if: steps.suite.outputs.skip != 'true'
         env:
           TZ: America/Los_Angeles
+          REQUIRE_STOREFRONT: 'true'
         run: npm run test:all
 
       - name: Typecheck (widget-src + health-core + server + iPhone engine)
@@ -389,11 +395,6 @@ jobs:
         # same commit, so it is skipped exactly when the suite is.
         if: steps.suite.outputs.skip != 'true'
         run: npm run typecheck:all
-
-      - name: Build widget bundles (main v2 and its lazy chunks + chat and widgets side bundles)
-        run: |
-          npm run build:shopify-prod
-          npm run build:widget
 
       - name: Upload widget sourcemaps to Sentry
         env:

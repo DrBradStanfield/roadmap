@@ -27,8 +27,8 @@ concurrency:
   cancel-in-progress: true
 
 # Three jobs (US-64 AC12, Brad 2026-11-04): the suite took 7.6 of CI's 9
-# minutes on one runner, and every PR waited on it. `checks` runs everything
-# but the suite; `unit` splits the suite by file over 6 runners per zone; `test` passes
+# minutes on one runner, and every PR waited on it. `checks` runs the builds
+# and storefront bundle tests; `unit` splits the suite by file over 6 runners per zone; `test` passes
 # only when both did. Its name is the check auto-ship.yml waits for, so keep it.
 # The suite runs twice, in UTC and in Los Angeles (US-64 AC22, Brad 2026-11-06):
 # a test that assumes UTC passed CI and failed on Brad's Mac in Auckland (PR 911),
@@ -137,7 +137,13 @@ jobs:
       - run: npm run typecheck:all
 
       - run: npm run build
+      - run: npm run build:shopify-prod
       - run: npm run build:widget
+      - name: Test the storefront bundles
+        env:
+          REQUIRE_STOREFRONT: 'true'
+          ZONE_FREE_TESTS: skip # The UTC shard builds Pages.
+        run: npx vitest run tests/safari-floor-apis.test.ts widget-src/us-products-bundles.test.ts widget-src/src/lib/sentry-bundles.test.ts
 
   unit:
     runs-on: ubuntu-latest

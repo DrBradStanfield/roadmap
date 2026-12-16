@@ -61,6 +61,19 @@ health-roadmap.json
 health-roadmap.json.*
 health_roadmap_file*
 
+# Shopify storefront builds
+/extensions/health-tool-widget/assets/health-plan-v2-HistoryPanel.js
+/extensions/health-tool-widget/assets/health-plan-v2-UploadModal.js
+/extensions/health-tool-widget/assets/health-plan-v2-jszip.js
+/extensions/health-tool-widget/assets/health-plan-v2-pdf-extract.js
+/extensions/health-tool-widget/assets/health-plan-v2.css
+/extensions/health-tool-widget/assets/health-plan-v2.js
+/extensions/health-tool-widget/assets/health-site-chat-chat-bundle.js
+/extensions/health-tool-widget/assets/health-site-chat.css
+/extensions/health-tool-widget/assets/health-site-chat.js
+/extensions/health-tool-widget/assets/health-widgets.css
+/extensions/health-tool-widget/assets/health-widgets.js
+
 # Sourcemaps — stripped before Shopify deploy; never tracked
 *.map
 

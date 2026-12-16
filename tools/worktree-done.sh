@@ -70,6 +70,13 @@ finish() { # $1 = worktree path, $2 = 1 to unlock a locked worktree; prints one 
     # tracked file never reaches this list, `git status` above refuses its edits). .claude/ (settings, hooks) never flows back: a worktree's settings.local.json must not
     # reach the main checkout; those files are listed, not copied, and go with the worktree.
     case "/$f" in */.claude/*) skipped+=("$f"); continue;; esac
+    case "$f" in extensions/health-tool-widget/assets/*)
+      case "${f#extensions/health-tool-widget/assets/}" in
+        health-plan-v2.js|health-plan-v2.css|health-plan-v2-HistoryPanel.js|health-plan-v2-UploadModal.js|\
+        health-plan-v2-jszip.js|health-plan-v2-pdf-extract.js|health-site-chat-chat-bundle.js|\
+        health-site-chat.js|health-site-chat.css|health-widgets.js|health-widgets.css) continue;;
+      esac
+    esac
     case "/$f" in */.DS_Store|*/._*|*/node_modules/*|*/dist/*|*/dist-pages/*|*/_site/*|*/build/*|*/.cache/*|\
       */.react-router/*|*/.vite/*|*/.stryker-tmp*|*/reports/mutation/*|*.map|\
       /ios/HealthRoadmap/Engine/health-engine.js|/ios/HealthRoadmap/Engine/health-engine.json|/ios/HealthRoadmapTests/Fixtures/*) continue;; esac

@@ -61,6 +61,7 @@ agent-channel-downloads/
 **/health_roadmap_file*
 **/*.map
 widget-src/dist-pages/
+/extensions/health-tool-widget/assets/
 # Raw fetched third-party source text: never in the Fly image.
 docs/wiki/research/
 **/_*.mjs
