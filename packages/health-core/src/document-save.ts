@@ -198,7 +198,8 @@ export async function saveDocuments<F>(
   const now = io.now ?? (() => new Date().toISOString());
   const newId = io.newId ?? freshId;
   const out: FileDocument[] = [];
-  const existingRefs = new Set(current.documents.map((d) => d.fileRef).filter(Boolean));
+  // Names in use, a hidden row's too, so nothing is overwritten; only text is a name (US-65 AC2a).
+  const existingRefs = new Set(current.documents.map((d) => d.fileRef).filter((ref) => typeof ref === 'string'));
   // Content-hash dedup: re-uploading a file the record already holds with its
   // original must not create a second entry or a " (2)" blob. The review step
   // dedups extracted VALUES but knows nothing about originals.

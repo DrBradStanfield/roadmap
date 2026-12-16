@@ -4,7 +4,7 @@
 // open session the test swaps, as in upload-save-door.session.test.ts.
 import { describe, expect, it, vi } from 'vitest';
 import { BusyError } from '../../packages/health-core/src/adapter';
-import { createEmptyFile } from '../../packages/health-core/src/roadmap-file';
+import { createEmptyFile, type FileDocument } from '../../packages/health-core/src/roadmap-file';
 
 const NOW = '2026-10-21T08:00:00.000Z';
 const cloud = vi.hoisted(() => ({ open: null as unknown, commits: [] as unknown[] }));
@@ -65,5 +65,22 @@ describe('documentSave checks for an erase before every write, retries included 
     expect(JSON.parse(await answer)).toMatchObject({ ok: false, reason: 'erased' });
     expect(a.puts).toHaveLength(1);
     expect(cloud.commits).toEqual([]);
+  });
+});
+
+describe('documentSave on a record holding a document row this build cannot read (US-65 AC2a)', () => {
+  it('a row whose fileRef is not text: the original is put, the row committed, the hidden row kept', async () => {
+    const a = session('a');
+    const hidden = { id: 'hidden', title: 'Older scan', type: 'scan_result', date: '2025-06-01', fileRef: 42, contentHash: 'sha256-older',
+      mimeType: 'image/jpeg', extractedText: '', addedAt: NOW, metadata: {}, sourceFileName: 'older.jpg' } as unknown as FileDocument;
+    a.at.session.file.documents = [hidden];
+    cloud.open = a.at;
+    cloud.commits.length = 0;
+    const dated = JSON.stringify({ ...JSON.parse(choice), documentDate: '2026-09-14' });
+    const answer = JSON.parse(await documentSave('', letter, dated, new Uint8Array([1]).buffer, '[0,null]', NOW, 'phone'));
+    expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: true });
+    expect(a.puts).toEqual(['Clinic letters/2026-09-14 Synthetic letter.pdf']);
+    expect(cloud.commits).toHaveLength(1);
+    expect((cloud.commits[0] as [unknown, { documents: FileDocument[] }])[1].documents[0]).toEqual(hidden);
   });
 });
