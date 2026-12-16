@@ -75,6 +75,14 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertGreaterThan(height(String(repeating: "A long provider name ", count: 5)), height("A"))
     }
 
+    func testUnavailableTapRequestsNoPermission_US72_AC21() throws {
+        let health = FakeHealthStore()
+        let sync = try parts(health, engine: HealthEngine())
+        XCTAssertNil(sync.tapRecords(labs: .idle, medicine: .idle))
+        XCTAssertTrue(health.clinicalRequests.isEmpty)
+        XCTAssertEqual(health.requests, 0)
+    }
+
     func testRetryAfterLabsCompleteImportsOnlyMedicines_US78_AC17() async throws {
         let health = FakeHealthStore()
         let sync = try parts(health, engine: HealthEngine())

@@ -1199,11 +1199,9 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   Brad's rule:** an erase admits the lower-epoch side's rows written after it, so the merge
   can return results drawn before an erase (AC10); the fix is merge-class work, Brad's call.
   US-72 AC5, AC8, AC9 and AC10 claim their own rules only on a phone that already holds the record.
-- **Named in the app (US-72 AC20, 2026-12-14).** Where `supportsHealthRecords` is true,
-  Add medical records offers "Apple Health" as its first source, in the shared `SourceRow`,
-  and pushes `HealthRecordsPage` inside the sheet. Settings pushes the same page inside
-  its own stack from "Health Records" (status "Lab results and medicines"), replacing the old sharing
-  row and footer. Done closes Add medical records or pops back to Settings. Onboarding adds Lab results and Medicines. "Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check."
+- **Named in the app (US-72 AC20–21).** Every iPhone opens `HealthRecordsPage` from the first source in Add medical records ("Apple Health") or from Settings ("Health Records"). Done closes the sheet or returns to Settings.
+  Where Health Records is unavailable, Settings says "Not available on this iPhone" and the page shows the heading, explanation, availability message and Done without requesting permission.
+  Where available, Settings says "Lab results and medicines" and onboarding adds Lab results and Medicines. "Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check."
   VoiceOver reads "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines." None of these entry points depends on connection or permission.
   Below the `LabUploadExplainer` heart card, lab and medicine outcomes precede the buttons. `HealthRecordsButtons` derives actions from both imports.
   “Import from Health Records” starts every unfinished import. Without medicine doors it reads “Import lab results”.

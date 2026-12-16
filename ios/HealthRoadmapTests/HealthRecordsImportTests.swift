@@ -2,7 +2,7 @@ import XCTest
 @testable import HealthRoadmap
 
 /// US-72 AC20: Health Records named in the app. The Apple Health page's one state and its words,
-/// the entry points only where Health Records works, the import through the one existing path,
+/// the import through the one existing path,
 /// onboarding's words, and the demo's Health Records. HealthKit is faked (`FakeHealthStore`).
 @MainActor
 final class HealthRecordsImportTests: XCTestCase {

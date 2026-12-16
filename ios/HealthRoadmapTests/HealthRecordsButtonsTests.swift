@@ -13,6 +13,15 @@ final class HealthRecordsButtonsTests: XCTestCase {
         XCTAssertEqual(S.failed.outcome, HealthRecordsText.failed)
     }
 
+    func testUnavailableHidesBothOutcomes_US72_AC21() {
+        let page = HealthRecordsDisplay.unavailable
+        XCTAssertEqual(page.buttons.start, .hidden)
+        XCTAssertEqual(page.buttons.done, .enabled)
+        XCTAssertEqual(page.message, "Health Records is not available on this iPhone. Apple offers it in the US, Canada and the UK.")
+        XCTAssertNil(page.labs.outcome)
+        XCTAssertNil(page.medicine?.outcome)
+    }
+
     func testButtonsForEveryImportPair_US78_AC17() {
         typealias Availability = HealthRecordsButtons.Availability
         let labs: [(HealthRecordsImport, Availability)] = [
@@ -28,7 +37,11 @@ final class HealthRecordsButtonsTests: XCTestCase {
         for (lab, labButton) in labs {
             for (medicine, medicineButton) in medicines {
                 let pair = "\(lab), \(String(describing: medicine))"
-                let buttons = HealthRecordsButtons.buttons(for: lab, medicine: medicine)
+                let page = HealthRecordsDisplay.available(lab, medicine)
+                XCTAssertNil(page.message, pair)
+                XCTAssertEqual(page.labs, lab, pair)
+                XCTAssertEqual(page.medicine, medicine, pair)
+                let buttons = page.buttons
                 let start: Availability
                 switch (labButton, medicineButton) {
                 case (.hidden, .hidden): start = .hidden
