@@ -83,6 +83,24 @@ enum DemoRecord {
         try? await Task.sleep(for: .seconds(4))
     }
 
+    /// With `--remote-erase-after <seconds>` under `--ui-testing`, the demo record is erased as another
+    /// device erases it, that many seconds after launch: the engine erases the file's record and it is
+    /// written, then the store reads the file again as a Disconnect's copy-down lands (showPhone). No
+    /// eraser runs here, so RootView meets an erase it did not make (UI test, US-25 AC16d, S16, S65).
+    @MainActor static func remoteEraseIfAsked(_ store: RecordStore) async {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isOn, arguments.contains(Analytics.uiTestingArgument),
+              let at = arguments.firstIndex(of: "--remote-erase-after"), arguments.indices.contains(at + 1),
+              let seconds = Double(arguments[at + 1]) else { return }
+        try? await Task.sleep(for: .seconds(seconds))
+        let (file, deviceId) = (store.file, store.deviceId)
+        guard let erased = try? await store.engine.perform({
+            try $0.readForErase(file, historyJSON: nil, deviceId: deviceId, readable: true, phoneOnly: true, confirmed: nil).record
+        }) else { return }
+        try? Data(erased.utf8).write(to: file, options: .atomic)
+        await store.showPhone().value
+    }
+
     /// A Keychain service no sign-in ever wrote: the cloud's tokens are never read.
     static let tokens = TokenStore(service: "com.drstanfield.healthroadmap.oauth.demo")
 }
