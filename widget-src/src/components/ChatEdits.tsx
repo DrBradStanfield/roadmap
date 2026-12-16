@@ -2,7 +2,7 @@
 // a field fills its matrix cell or form field as a draft, a medication
 // change saves at once with a one-shot Undo, and a sex or height waits in a
 // banner for Save. HealthTool owns the form; this owns what the chat asked.
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useReducer, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
@@ -69,26 +69,61 @@ interface ChatEditsDeps {
   fullForm: boolean;
 }
 
+// What the chat's banners show, as one state (US-16 AC2e, AC6, US-67 AC2).
+// Undo: a one-shot undo for a medication change the chat just applied (medications
+// auto-save, so the chat states the change; only this banner offers Undo). It holds every
+// row the change wrote, as it was before. 'unavailable': the change replaced a row this
+// build cannot read, so the banner offers no Undo (US-67 N3).
+// profileProposal: a sex or height the chat proposed, waiting for the user's Save (US-16
+// AC2). The form writes these on change, so nothing reaches the form until then.
+// medications, review: a part of the reply that could not be read, one sentence per part,
+// the iPhone's words, each beside its own part's banner. They go at the next send or
+// conversation switch, as the iPhone's do.
+// Refusal: a reply's edits refused because the record moved since the question (`at` is the
+// erase it was refused at, so the line outlasts that erase and no later one), or because the
+// reply landed while this tab's erase read ('erasing'; it goes when that erase stops short,
+// A6 R2). A refusal replaces the whole state: no earlier Undo or Save stays beside it.
+type Undo = ChatMedicationRow[] | 'unavailable';
+type Lines = ReturnType<typeof chatRefusalLines>;
+type Edits = Lines & { kind: 'edits'; medUndo: Undo | null; profileProposal: ProposedProfileEdit | null };
+type Refusal = { kind: 'recordChanged' | 'erasing'; at: string };
+type Banners = Edits | Refusal;
+type BannerEvent =
+  | { type: 'reply'; lines: Lines; undo: Undo | null; profile: ProposedProfileEdit | null | undefined }
+  | { type: 'refused'; notice: Refusal }
+  | { type: 'eraseShown'; at: string }
+  | { type: 'clearNotice' }
+  | { type: 'dismiss'; part: keyof Lines | 'medUndo' | 'profileProposal' };
+
+const empty: Edits = { kind: 'edits', medUndo: null, profileProposal: null, medications: null, review: null };
+
+export function transition(state: Banners, event: BannerEvent): Banners {
+  switch (event.type) {
+    case 'refused': return event.notice;
+    case 'eraseShown': return state.kind !== 'edits' && state.at === event.at ? state : empty;
+    case 'clearNotice': return state.kind === 'edits' ? { ...state, medications: null, review: null } : empty;
+    case 'dismiss': return state.kind === 'edits' ? { ...state, [event.part]: null } : state;
+    case 'reply': {
+      const prior = state.kind === 'edits' ? state : empty;
+      return {
+        kind: 'edits', ...event.lines,
+        medUndo: event.undo ?? (event.lines.medications ? null : prior.medUndo),
+        // No proposal keeps the earlier one. An already saved proposal clears it.
+        profileProposal: event.profile === undefined ? prior.profileProposal : event.profile,
+      };
+    }
+  }
+}
+
 export function useChatEdits({
   medications, inputs, inputsRef, unitSystem, eraseUnshown, erasing, handleInputChange, handleMedicationChange,
   medicationWaiting, vitalsPrefillRef, bloodTestPrefillRef, showForm, reveal, chatWeight, fullForm,
 }: ChatEditsDeps) {
-  // A one-shot undo for a medication change the chat just applied (meds
-  // auto-save, so the chat states the change; only this banner offers Undo): every row the
-  // change wrote, as it was before. 'unavailable': the change replaced a row
-  // this build cannot read, so the banner offers no Undo (US-67 N3).
-  const [medUndo, setMedUndo] = useState<ChatMedicationRow[] | 'unavailable' | null>(null);
-  // US-16 AC2: a sex or height the chat proposed, waiting for the user's Save.
-  // The form writes these on change, so nothing reaches the form until then.
-  const [profileProposal, setProfileProposal] = useState<ProposedProfileEdit | null>(null);
-  // A reply's edits refused: because the record moved since the question (the
-  // erase it was refused at, so the line outlasts that erase and no later one),
-  // or because a part of the reply could not be read (US-67 AC2: one sentence
-  // per part, the iPhone's words, each shown beside its own part's banner).
-  // It goes at the next send or conversation switch too, as the iPhone's does.
-  // 'erasing': the reply landed while this tab's erase read; it goes when that erase stops short (A6 R2).
-  const [notice, setNotice] = useState<{ kind: 'recordChanged' | 'erasing'; at: string } | { kind: 'unreadable'; medications: string | null; review: string | null } | null>(null);
-  if (notice?.kind === 'erasing' && !erasing) setNotice(null); // nothing was deleted: "being deleted" never stands beside that
+  const [state, dispatch] = useReducer(transition, empty);
+  const { medUndo, profileProposal, medications: medicationLine, review } = state.kind === 'edits' ? state : empty;
+  const notice = state.kind === 'edits' ? null : state;
+  // If the erase stops short, nothing is being deleted anymore.
+  if (notice?.kind === 'erasing' && !erasing) dispatch({ type: 'clearNotice' });
   // The form's medications, unsaved changes included: a chat change is
   // judged against these as well as the saved ones (US-06 AC12).
   const medicationsRef = useRef(medications);
@@ -164,11 +199,11 @@ export function useChatEdits({
   const answerProfileProposal = (save: boolean) => {
     if (!pendingProfile) return;
     // The store holds an erase the screen does not show: write nothing (US-16 AC2a).
-    if (eraseUnshown()) { setProfileProposal(null); return; }
+    if (eraseUnshown()) { dispatch({ type: 'dismiss', part: 'profileProposal' }); return; }
     if (save && pendingProfile.sex) handleInputChange('sex', pendingProfile.sex);
     if (save && pendingProfile.heightCm !== null) handleInputChange('heightCm', pendingProfile.heightCm);
     for (const field of profileFields(pendingProfile)) trackProductEvent('chat_profile_edit', { field, choice: save ? 'saved' : 'declined' });
-    setProfileProposal(null);
+    dispatch({ type: 'dismiss', part: 'profileProposal' });
   };
 
   const handleProposeEdit = useCallback((edits: ProposedEdit[], asked: string, stayed: boolean, refusals: ChatEditRefusal[] = []) => {
@@ -181,14 +216,9 @@ export function useChatEdits({
     const standing = replyStanding(asked, stayed);
     if (standing === 'threadLeft') return;
     if (standing === 'recordChanged' || standing === 'erasing') {
-      setMedUndo(null);
-      setNotice({ kind: standing, at: getEraseIdentity() });
+      dispatch({ type: 'refused', notice: { kind: standing, at: getEraseIdentity() } });
       return;
     }
-    // A refused part saves nothing; its line takes the place of an earlier reply's Undo for medications.
-    const refused = chatRefusalLines(refusals);
-    setNotice(refusals.length > 0 ? { kind: 'unreadable', ...refused } : null);
-    if (refused.medications) setMedUndo(null);
     let editedField: string | null = null;
     let inGrid = false;
     const stated = new Set(edits.flatMap(e => (e.kind === 'medication' ? [e.medicationKey] : [])));
@@ -210,17 +240,14 @@ export function useChatEdits({
         default: break;
       }
     }
-    if (!undoable) setMedUndo('unavailable');
-    else if (undo.length > 0) setMedUndo(undo);
     // A reply's profile proposal replaces any pending one; within the reply, a
     // later stated field wins. A field already saved with the same value (as
     // the user sees it) needs no Save.
     const profile = statedProfile(edits);
-    if (profile) {
-      const pending = unsavedProfile(profile, inputsRef.current, unitSystem);
-      setProfileProposal(pending);
-      for (const field of pending ? profileFields(pending) : []) trackProductEvent('chat_profile_edit', { field, choice: 'shown' });
-    }
+    const pending = profile ? unsavedProfile(profile, inputsRef.current, unitSystem) : undefined;
+    dispatch({ type: 'reply', lines: chatRefusalLines(refusals), profile: pending,
+      undo: !undoable ? 'unavailable' : undo.length ? undo : null });
+    if (pending) for (const field of profileFields(pending)) trackProductEvent('chat_profile_edit', { field, choice: 'shown' });
     // Hand-off: the grid holding the pre-filled cell shows (US-62 AC11), and
     // on a phone the form's tab opens, so they SEE it and its Save button
     // (they were on the chat tab). Mirror landOnMyHealth.
@@ -231,36 +258,30 @@ export function useChatEdits({
   }, [applyFieldEdit, applyMedicationEdit, unitSystem, inputsRef, showForm, reveal]);
   /** The chat's turn asks under the erase shown as it sends (US-16 AC2a). */
   const chatEditTarget: ChatEditTarget = useMemo(() => ({
-    ask: () => { setNotice(null); return askedUnder(); },
+    ask: () => { dispatch({ type: 'clearNotice' }); return askedUnder(); },
     take: handleProposeEdit,
-    leave: () => setNotice(null),
+    leave: () => dispatch({ type: 'clearNotice' }),
   }), [handleProposeEdit]);
 
   const undoMedEdit = useCallback(() => {
     if (!Array.isArray(medUndo)) return;
     // The store holds an erase the screen does not show: write nothing (US-16 AC2a).
     if (!eraseUnshown()) for (const m of medUndo) handleMedicationChange(m.medicationKey, m.drugName, m.doseValue, m.doseUnit);
-    setMedUndo(null);
+    dispatch({ type: 'dismiss', part: 'medUndo' });
   }, [medUndo, handleMedicationChange, eraseUnshown]);
 
   /** The screen moved to another erase: what the chat asked of the old record goes. */
   const clearChatEdits = useCallback(() => {
-    setMedUndo(null);
-    setProfileProposal(null);
-    setNotice((n) => (n && n.kind !== 'unreadable' && n.at === getEraseIdentity() ? n : null));
+    dispatch({ type: 'eraseShown', at: getEraseIdentity() });
   }, []);
   /** The user's own sex or height outranks a chat proposal for it (US-16 AC2). */
-  const dropProfileProposal = useCallback(() => setProfileProposal(null), []);
+  const dropProfileProposal = useCallback(() => dispatch({ type: 'dismiss', part: 'profileProposal' }), []);
 
   /** A part's refusal (US-67 AC2), in that part's place; dismissing it leaves the other part's. */
   const unreadable = (part: 'medications' | 'review') => {
-    const words = notice?.kind === 'unreadable' ? notice[part] : null;
+    const words = part === 'medications' ? medicationLine : review;
     if (!words) return null;
-    const dismiss = () => setNotice(n => {
-      if (n?.kind !== 'unreadable') return n;
-      const rest = { ...n, [part]: null };
-      return rest.medications || rest.review ? rest : null;
-    });
+    const dismiss = () => dispatch({ type: 'dismiss', part });
     return (
       <div className="chat-med-undo chat-edit-refusal" data-part={part} role="status">
         <span className="chat-med-undo-text">{words}</span>
@@ -273,12 +294,12 @@ export function useChatEdits({
   // the chat applies + states the change; this banner offers the Undo).
   // Both portal outside the masked widget root, so their column carries
   // the Clarity mask (US-09 AC8), and stacks them (styles.css .chat-banners).
-  const banners = (medUndo || pendingProfile || notice) && createPortal(
+  const banners = (medUndo || pendingProfile || notice || medicationLine || review) && createPortal(
     <div className="chat-banners no-print" data-clarity-mask="true">
-      {notice && notice.kind !== 'unreadable' && (
+      {notice && (
         <div className="chat-med-undo" role="status">
           <span className="chat-med-undo-text">{notice.kind === 'erasing' ? ERASE_IN_PROGRESS : RECORD_CHANGED_SINCE_ASKED}</span>
-          <button type="button" className="chat-med-undo-dismiss" aria-label="Dismiss" onClick={() => setNotice(null)}>✕</button>
+          <button type="button" className="chat-med-undo-dismiss" aria-label="Dismiss" onClick={() => dispatch({ type: 'clearNotice' })}>✕</button>
         </div>
       )}
       {unreadable('medications')}
@@ -293,7 +314,7 @@ export function useChatEdits({
             type="button"
             className="chat-med-undo-dismiss"
             aria-label="Dismiss"
-            onClick={() => setMedUndo(null)}
+            onClick={() => dispatch({ type: 'dismiss', part: 'medUndo' })}
           >✕</button>
         </div>
       )}

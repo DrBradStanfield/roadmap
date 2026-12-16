@@ -199,6 +199,9 @@ function useGuestEmailCapture(printReport: () => Promise<void>, { state, setStat
         setState: (s) => { if (mine()) setState(s); },
         setEmailError: (e) => { if (mine()) setEmailError(e); },
       });
+    } catch {
+      // US-18 AC7: a print window that throws returns the box to its form, so the button can retry.
+      if (mine()) { setEmailError('Failed to send. Please try again.'); setState(gateSkipped ? 'skipped' : 'idle'); }
     } finally {
       if (mine()) sending.current = null;
     }
