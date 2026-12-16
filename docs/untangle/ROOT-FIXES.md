@@ -9,7 +9,7 @@ an engine release, so it cannot land on CI alone.
 
 ## Ranked
 
-33 fixes (29 done, 1 open, 1 blocked, 2 part done), counted 2026-12-17.
+33 fixes (30 done, 1 blocked, 2 part done), counted 2026-12-17.
 
 Where each fix stands, last checked 2026-12-12 against `main` at 1db858b6b, each named PR's state (`gh pr view`) and
 the code. Rows R11, R15, R17 and R30 changed state then; R1, R4, R6, R8 and R16 changed what is left. Rows R4, R6, R7,
@@ -37,7 +37,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R16 | The phone reads its constants and rules from the engine | done | nothing: M1 (`HealthSyncMemory.labResultsRulesVersion` deleted, engine `labResultsRulesVersion` used) and M16's welcome demo units (`WelcomeStory.swift:12,47,57-63,260-266` reads `regionUnits`) merged in PR 2895. Done: M1 M2 M3 M4 M5 M7 M9 M11 M14 M16 U14; M11's five region cases where the clients differ await the owner (PR 2470) | 1913, 2365, 2371, 2373, 2384, 2388, 2389, 2406, 2415, 2433, 2470, 2508, 2895 | |
 | R11 | After a remote erase the questions cover waits on one sheets-closed state | part done | S16 and S65 done in code, a simulator run on them still owed (lead rows). S71 done: a Disconnect that copies an erased record down restarts the questions (US-25 AC16d) | 2436, 2468, 2863 (S71) | |
 | R15 | Chat history open is one state that retries | done | nothing: the iPhone half of lead A2 merged (US-15 AC108: the History list is one state, each reply one save state); the web half (US-15 AC84, AC86, AC89, AC92), C22 and C26b were done | 1643, 2078, 2372, 2375, 2383, 2395, 2875 (2151 closed unmerged) | |
-| R19 | Reminders toggle is one union; the switch hold one state | open | the switch hold only (lead A4: `switchHoldsOldToken` and `SWITCH_CANCELLED_KEY`, `reminders.ts:130,133`); toggle done (H116, US-17 AC18) | 2058 | none: R1 is done (owner's order: R1, then the hold union, behaviour kept) |
+| R19 | Reminders toggle is one union; the switch hold one state | done | nothing: the switch hold is one union with a pure transition (`reminders-switch-hold.ts`, lead A4, PR 2972); toggle done (H116, US-17 AC18) | 2058 | none: R1 is done (owner's order: R1, then the hold union, behaviour kept) |
 | R21 | One page-hide path | done | nothing (lead H92) | 2095, 2097 | |
 | R20 | A save failure is reported once per cause and grant | done | nothing (lead A25 closed: the iPhone sends no error reports) | 2130 | |
 | R23 | Upload ticks and save-all stops from one engine rule | done | closed, superseded by the shared upload engine (U12 keeps a test gap) | 1913, 1972 | |
@@ -226,7 +226,7 @@ which waits for Brad's look.
 - **R9** design settled by the owner: per-token rows, "option B" (design note PRs 2215 and 2220, merged). The
   build merged later that day: PR 2230, which carries PR 2221, as 9b90e9aaa; Deploy 45959526193 and engine release
   45961796099 green. Live on the web and in the iPhone engine.
-- **R19** blocked by R1: the owner's order was R1, then R9, then the switch hold union; R9 is done.
+- **R19** done 2026-12-17 (PR 2972), after R1 and R9: the owner's order was R1, then R9, then the switch hold union.
 - **R2, R22, R28** done, as recorded above.
 - **R29** built (US-52 AC17, lead C24): the iPhone's conversation read is one `ChatThreadRead` state; a failed read
   says so in the web's words and keeps Send locked.
