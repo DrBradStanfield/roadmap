@@ -35,6 +35,7 @@ import { AdditionalLabRows } from './AdditionalLabRows';
 import { reportedToCanonical } from '@roadmap/health-core/units-reported';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { validateTypedValue } from '../lib/blood-test-cell';
+import { saveErrorText } from '../lib/value-cell-state';
 
 beforeEach(() => {
   held.splice(0);
@@ -156,6 +157,62 @@ describe('US-21 phase 2 — AddLabTest', () => {
       fireEvent.click(await findByRole('button', { name: 'Replace 45 µg/L with 54' }));
       expect(await findByText('This value changed on another device, so your edit was not saved.')).toBeTruthy();
       expect(getByLabelText('Test')).toBeTruthy(); // the form stays open
+    });
+
+    // US-21 AC13a: a Replace refused as `changed` names a value another device replaced (45 corrected
+    // to 60 there), so the offer goes, as the cell editor closes; any other refusal keeps it for a retry.
+    const theirs = { ...held, id: 'held2', value: 60, createdAt: `${todayIso()}T09:00:00.000Z`, correctsId: 'held1' };
+    async function replacedElsewhere(pageShows: Array<typeof held>, storeHolds: Array<Record<string, unknown>> = [{ ...held, status: 'entered-in-error' }, theirs]) {
+      const utils = duplicate('54');
+      utils.onCorrect.mockResolvedValue('changed');
+      fireEvent.click(await utils.findByRole('button', { name: 'Replace 45 µg/L with 54' }));
+      await utils.findByText('This value changed on another device, so your edit was not saved.');
+      holding(...storeHolds);
+      utils.rerender(<AddLabTest onAdded={utils.onAdded} labValues={pageShows} onCorrect={utils.onCorrect} />);
+      return utils;
+    }
+
+    it('US-21 AC13a: once the page shows 60, the offer is gone and the next Save offers to replace 60', async () => {
+      const { getByRole, queryByRole, findByRole, getByText, getByLabelText, onCorrect } = await replacedElsewhere([theirs]);
+      expect(queryByRole('button', { name: /^Replace/ })).toBeNull();
+      expect((getByLabelText('Value') as HTMLInputElement).value).toBe('54');
+      onCorrect.mockResolvedValue('ok');
+      fireEvent.click(getByRole('button', { name: 'Save' }));
+      fireEvent.click(await findByRole('button', { name: 'Replace 60 µg/L with 54' }));
+      expect(getByText('That test already has 60 µg/L for that date.')).toBeTruthy();
+      await waitFor(() => expect(onCorrect).toHaveBeenLastCalledWith('held2', 54, 'erase-1'));
+      expect(onCorrect.mock.calls.map((c) => c[0])).toEqual(['held1', 'held2']);
+    });
+
+    it('US-21 AC13a: while the page still shows 45, the next Save names 60 and offers no Replace', async () => {
+      const { container, queryByRole, findByText, onCorrect } = await replacedElsewhere([held]);
+      const button = container.querySelector('.alr-add-save')!;
+      fireEvent.click(button); // the form's one action button, whatever it reads
+      expect(onCorrect).toHaveBeenCalledTimes(1); // the replaced 45 is not sent again
+      expect(await findByText('That test already has 60 µg/L for that date.')).toBeTruthy();
+      expect(button.textContent).toBe('Save');
+      expect(queryByRole('button', { name: /^Replace/ })).toBeNull();
+    });
+
+    it('US-21 AC13a: when the other device moved 45 to another day, the next Save adds 54 as the one active row', async () => {
+      const { getByRole, onAdded, onCorrect } = await replacedElsewhere([held], [{ ...held, status: 'entered-in-error' }]);
+      fireEvent.click(getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
+      expect(onCorrect).toHaveBeenCalledTimes(1); // the moved 45 is not sent again
+      expect(addLabValue).toHaveBeenLastCalledWith({ metricName: 'ferritin', unit: 'µg/L', value: 54, day: todayIso() }, 'erase-1');
+      const { file } = await addLabValue.mock.results.at(-1)!.value;
+      expect(file.labValues.filter((r: FileLabValue) => r.metricName === 'ferritin' && r.status === 'active').map((r: FileLabValue) => r.value)).toEqual([54]);
+    });
+
+    it('US-21 AC13a: a Replace refused for any other reason keeps its offer (pass)', async () => {
+      for (const status of ['error', 'invalid', { refused: 'Not saved: test refusal.' }] as const) {
+        const { findByRole, findByText, onCorrect, unmount } = duplicate('54');
+        onCorrect.mockResolvedValue(status);
+        fireEvent.click(await findByRole('button', { name: 'Replace 45 µg/L with 54' }));
+        await findByText(saveErrorText(status));
+        expect(await findByRole('button', { name: 'Replace 45 µg/L with 54' })).toBeTruthy();
+        unmount();
+      }
     });
   });
 
@@ -522,6 +579,7 @@ describe('US-21 AC27: a save never leaves the form stuck, and a late answer chan
       [saving(), { type: 'recordChanged', form }, closed(RECORD_CHANGED)],
       [saving(), { type: 'failed', form, notice: 'f', held }, open('f', held)],
       [saving('n', held), { type: 'failed', form, notice: 'f' }, open('f', held)], // a refused Replace keeps its offer
+      [saving('n', held), { type: 'failed', form, notice: 'f', held: null }, open('f')], // US-21 AC13a: unless the value it named went
       [saving(), { type: 'failed', form: other, notice: 'f' }, saving()], // another opening's answer
       [saving(), { type: 'saved', form: other }, saving()],
       [open(), { type: 'saved', form }, open()],

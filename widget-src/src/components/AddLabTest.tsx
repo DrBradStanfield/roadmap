@@ -56,7 +56,7 @@ export type AddEvent =
   | { type: 'refuse'; notice: string }   // refused before any write
   | { type: 'save' }                     // a new value: the old notice goes
   | { type: 'replace' }                  // a correction: the offer stays named while it writes
-  | { type: 'failed'; form: symbol; notice: string; held?: Held }
+  | { type: 'failed'; form: symbol; notice: string; held?: Held | null }
   | { type: 'saved'; form: symbol }
   | { type: 'recordChanged'; form: symbol }
   | { type: 'cancel' };
@@ -73,8 +73,9 @@ export function addTransition(state: AddMode, event: AddEvent): AddMode {
   if (state.kind !== 'saving' || state.form !== event.form) return state;
   if (event.type === 'saved') return { kind: 'closed', notice: null };
   if (event.type === 'recordChanged') return { kind: 'closed', notice: RECORD_CHANGED };
-  // A refused add may name a value to replace; a refused Replace keeps the one it named.
-  return { ...state, kind: 'open', notice: event.notice, held: event.held ?? state.held };
+  // A refused add may name a value to replace; a refused Replace keeps the one it named, unless
+  // the answer drops it (null).
+  return { ...state, kind: 'open', notice: event.notice, held: event.held === undefined ? state.held : event.held };
 }
 
 export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect, preset, dirtyRef }: {
@@ -172,7 +173,8 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
       const status = await onCorrect!(there.id, stored!, openAt);
       if (status === 'ok') send({ type: 'saved', form });
       else if (openAt !== getEraseIdentity()) send({ type: 'recordChanged', form });
-      else send({ type: 'failed', form, notice: saveErrorText(status) });
+      // The value it names changed on another device: the offer goes, as the cell editor closes (US-21 AC13a).
+      else send({ type: 'failed', form, notice: saveErrorText(status), held: status === 'changed' ? null : undefined });
     } catch {
       send({ type: 'failed', form, notice: TRY_AGAIN });
     }
