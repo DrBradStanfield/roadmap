@@ -54,6 +54,8 @@ describe('read_record `current` reads a null status as the plan does (US-32 AC41
       [S, 142, '2026-10-28', null], [S, 150, '2026-10-26', 'active'], [D, 95, '2026-10-26', 'active'], [D, 88, '2026-10-28', 'active']], ['m1', 'm2']],
     ['a newer null weight: the older weight', [['weight', 81, '2026-10-28', null], ['weight', 80, '2026-10-26', 'active']], ['m1']],
     ['no status at all reads as active: the pair', [[S, 142, '2026-10-26', undefined], [D, 88, '2026-10-26', undefined]], ['m0', 'm1']],
+    ['a null half sharing its day with an active twin: the active twin', [
+      [S, 142, '2026-10-26', 'active'], [S, 160, '2026-10-26', null], [D, 88, '2026-10-26', 'active']], ['m0', 'm2']],
   ];
   it.each(cases)('US-32 AC41a: %s', (_name, rows, expected) => {
     const file = fileOf(rows);
