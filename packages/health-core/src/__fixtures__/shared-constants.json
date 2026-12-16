@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, erase.ts, erase-outcome.ts, sync-words.ts",
+  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts",
   "birthYearMin": 1900,
   "latestBirthMonth": [
     {
@@ -104,6 +104,23 @@
     "cholesterol",
     "bloodTests"
   ],
+  "phoneUploadLimits": {
+    "fileBytes": 10485760,
+    "zipBytes": 20971520,
+    "filesPerPick": 200,
+    "zipMembers": 200,
+    "pdfPages": 20,
+    "textPageChars": 100000,
+    "textPageThreshold": 50,
+    "pdfRenderScale": 1.5,
+    "pdfMaxRenderSide": 2000,
+    "pdfJpegQuality": 0.8,
+    "folderBytes": 209715200,
+    "photoPx": 2000,
+    "sendsInFlight": 5,
+    "convertsInFlight": 3,
+    "listsInFlight": 2
+  },
   "syncWords": {
     "saving": "Saving to {provider}…",
     "synced": "Synced to {provider}",

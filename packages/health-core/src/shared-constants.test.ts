@@ -29,6 +29,7 @@ import { eraseOutcomeWords } from './erase-outcome';
 import { LAB_TINT, METRIC_TINT } from './metric-tint';
 import { TOPICS } from './plan-sections';
 import { UPLOAD_LABS_PLACEMENTS } from './upload-events';
+import { UPLOAD_LIMITS } from './upload-rules';
 import { CHANGES_WAIT_ON, NOT_REACHED, NOT_SYNCED, PLACE, SAVING_TO, SIGN_IN_AGAIN, SIGN_IN_TO_KEEP_SYNCING, SYNCED_TO } from './sync-words';
 import { LPA_UNITS, UNIT_DEFS } from './units';
 import { cmToFeetInches } from './units-display';
@@ -57,7 +58,7 @@ function feetAndInches() {
 
 function generate() {
   return {
-    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, erase.ts, erase-outcome.ts, sync-words.ts',
+    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts',
     birthYearMin: BIRTH_YEAR_MIN,
     latestBirthMonth: MOMENTS.flatMap(({ now, years }) => years.map((year) => ({ now, year, month: latestMonth(year, now) }))),
     ...feetAndInches(),
@@ -67,6 +68,7 @@ function generate() {
     lpaUnits: LPA_UNITS,
     topicIds: TOPICS.map((t) => t.topic),
     uploadLabsPlacements: UPLOAD_LABS_PLACEMENTS,
+    phoneUploadLimits: UPLOAD_LIMITS.phone,
     syncWords: { saving: SAVING_TO('{provider}'), synced: SYNCED_TO('{provider}'), notSynced: NOT_SYNCED },
     syncProblemWords: { signInAgain: SIGN_IN_AGAIN('{provider}'), signInDetail: SIGN_IN_TO_KEEP_SYNCING, notReached: `${NOT_REACHED('{provider}')}. ${CHANGES_WAIT_ON(PLACE.phone)}` },
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
@@ -96,12 +98,32 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     const one = (file: string, pattern: string) => {
       const m = new RegExp(`^[ \\t]*${pattern}[ \\t]*$`, 'm').exec(swiftSource(file));
       expect(m, `${file}: ${pattern}`).not.toBeNull();
-      return m!.slice(1).map(Number);
+      return m!.slice(1).map((value) => Number(value.replaceAll('_', '')));
     };
     expect(one('DayText.swift', 'static let earliestBirthYear = (\\d+)')).toEqual([table.birthYearMin]);
     expect(one('FeetInchesSheet.swift', 'static let feetRange = (\\d+)\\.\\.\\.(\\d+)')).toEqual([table.heightFeet.min, table.heightFeet.max]);
     expect(one('FeetInchesSheet.swift', 'static let inchesRange = (\\d+)\\.\\.\\.(\\d+)')).toEqual([table.heightInches.min, table.heightInches.max]);
     expect(one('SystolicAdvance.swift', 'static let pause = Duration\\.milliseconds\\((\\d+)\\)')).toEqual([table.advancePauseMs]);
+
+    // Older engines omit these fields. Check the defaults and the names wired into Limits.today.
+    const reader = 'LabUpload/LabFileReader.swift';
+    const rules = 'LabUpload/UploadRules.swift';
+    const limits = table.phoneUploadLimits;
+    expect(one(reader, 'static let maxPages = (\\d+)')).toEqual([limits.pdfPages]);
+    expect(one(reader, 'static let maxTextChars = ([\\d_]+)')).toEqual([limits.textPageChars]);
+    expect(one(reader, 'static let textThreshold = (\\d+)')).toEqual([limits.textPageThreshold]);
+    // The folder cap also bounds the ZIP member count in Rules.init.
+    const files = one(reader, 'static let maxFolderFiles = (\\d+)');
+    expect(files).toEqual([limits.filesPerPick]);
+    expect(files).toEqual([limits.zipMembers]);
+    const bytes = (name: string) => one(reader, `static let ${name} = (\\d+) \\* 1024 \\* 1024`)[0] * 1024 * 1024;
+    expect(bytes('maxFileBytes')).toBe(limits.fileBytes);
+    expect(bytes('maxFolderBytes')).toBe(limits.folderBytes);
+    expect(one(rules, 'static let today = Limits\\(pdfPages: maxPages, textPageChars: maxTextChars, photoPx: (\\d+), filesPerPick: maxFolderFiles, fileTypes: mimeTypes\\)')).toEqual([limits.photoPx]);
+    expect(swiftSource(rules)).toMatch(/^[ \t]*var textPageThreshold = textThreshold[ \t]*$/m);
+    expect(one(rules, 'var pdfRenderScale = (\\d+\\.\\d+)')).toEqual([limits.pdfRenderScale]);
+    expect(one(rules, 'var pdfMaxRenderSide = (\\d+)')).toEqual([limits.pdfMaxRenderSide]);
+    expect(one(rules, 'var pdfJpegQuality = (\\d+\\.\\d+)')).toEqual([limits.pdfJpegQuality]);
   });
 
   it('US-25 AC43: the Swift Lp(a) units equal LPA_UNITS, in order', () => {
