@@ -564,6 +564,49 @@ describe('US-62 AC10 review fixes: what Add expects is frozen when entry begins 
     expect(fileRows('ldl').find(r => r.id === remote.id)!.status).toBe('entered-in-error');
   });
 
+  it('US-62 AC10d: a day another device filled that the page has not read yet: the refusal names it, and the next press corrects it', async () => {
+    // Force the order where the re-read is not yet drawn when the save answers: jsdom keeps the click
+    // as `window.event` through the save's awaits, which would let React draw it first.
+    const own = Object.getOwnPropertyDescriptor(window, 'event');
+    Object.defineProperty(window, 'event', { get: () => undefined, configurable: true });
+    try {
+      await seed();
+      const view = await renderTool();
+      fireEvent.click(row(view, 'LDL cholesterol'));
+      fireEvent.change(page(view).querySelector('input[type="date"]')!, { target: { value: '2026-10-30' } });
+      fireEvent.change(within(page(view)).getByLabelText(/Value/), { target: { value: '2.2' } });
+      await addMeasurement('ldl', 5.0, '2026-10-30T00:00:00.000Z', getShownErase()); // no re-read: the page does not show it
+      await flushRoadmapStore();
+      fireEvent.click(within(page(view)).getByRole('button', { name: 'Add' }));
+      await waitFor(() => expect(within(page(view)).getByRole('alert').textContent).toBe('This value changed on another device, so your edit was not saved.'));
+      await waitFor(() => expect(page(view).querySelector('.md-add-note')?.textContent).toBe('This day has 5.0 mmol/L already. Saving corrects it.'));
+      const remote = fileRows('ldl').find(r => r.recordedAt.startsWith('2026-10-30'))!;
+      fireEvent.click(within(page(view)).getByRole('button', { name: 'Save correction' }));
+      await waitFor(() => expect(fileRows('ldl').find(r => r.correctsId === remote.id)).toMatchObject({ value: 2.2, status: 'active' }));
+      expect(fileRows('ldl').find(r => r.id === remote.id)!.status).toBe('entered-in-error');
+    } finally {
+      if (own) Object.defineProperty(window, 'event', own); else delete (window as { event?: unknown }).event;
+    }
+  });
+
+  it('US-62 AC10d: the same day, with jsdom drawing the re-read before the save answers: the refusal still names it', async () => {
+    // The other draw order: jsdom keeps the click as `window.event`, so React draws the re-read first.
+    await seed();
+    const view = await renderTool();
+    fireEvent.click(row(view, 'LDL cholesterol'));
+    fireEvent.change(page(view).querySelector('input[type="date"]')!, { target: { value: '2026-10-30' } });
+    fireEvent.change(within(page(view)).getByLabelText(/Value/), { target: { value: '2.2' } });
+    await addMeasurement('ldl', 5.0, '2026-10-30T00:00:00.000Z', getShownErase()); // no re-read: the page does not show it
+    await flushRoadmapStore();
+    fireEvent.click(within(page(view)).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(within(page(view)).getByRole('alert').textContent).toBe('This value changed on another device, so your edit was not saved.'));
+    await waitFor(() => expect(page(view).querySelector('.md-add-note')?.textContent).toBe('This day has 5.0 mmol/L already. Saving corrects it.'));
+    const remote = fileRows('ldl').find(r => r.recordedAt.startsWith('2026-10-30'))!;
+    fireEvent.click(within(page(view)).getByRole('button', { name: 'Save correction' }));
+    await waitFor(() => expect(fileRows('ldl').find(r => r.correctsId === remote.id)).toMatchObject({ value: 2.2, status: 'active' }));
+    expect(fileRows('ldl').find(r => r.id === remote.id)!.status).toBe('entered-in-error');
+  });
+
   it('a held day corrected on another device while a correction is typed: refused, only the other device\'s correction stands', async () => {
     await seed();
     const view = await renderTool();

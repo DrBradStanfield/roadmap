@@ -24,6 +24,7 @@ import {
   stampUpdatedAt,
 } from './record-edits';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
+import { isReadableRow } from './readable-rows';
 import type { RoadmapFile } from './roadmap-file';
 import { comparatorOf } from './lab-limits';
 import { IMPORT_REFUSALS } from './import-hints';
@@ -183,7 +184,7 @@ export const FOLDER_NUDGE_HINT =
  * surface lists and hands the names in — and `undefined` when there is
  * nothing to offer, so the field is absent rather than empty.
  *
- * The nudge's own rule (AC1): a live row with this `sourceFileName`, hashed
+ * The nudge's own rule (AC1): a live row this build reads (US-65 AC3c) with this `sourceFileName`, hashed
  * or not. `isAlreadyImported`'s name rule matches hashless rows only, by
  * design (twins named `Results.pdf`); here there are no bytes to hash, and
  * that rule would nag every folder-imported file forever. The trade-off runs
@@ -191,7 +192,7 @@ export const FOLDER_NUDGE_HINT =
  * is why the sentence says "not in your record", never "new".
  */
 export function folderNudge(file: RoadmapFile, entryNames: string[]): z.infer<typeof folderNudgeOutput> | undefined {
-  const filed = new Set(file.documents.filter((d) => !d.deleted).flatMap((d) => (d.sourceFileName == null ? [] : dedupFileName(d.sourceFileName))));
+  const filed = new Set(file.documents.filter((d) => isReadableRow('documents', d) && !d.deleted).flatMap((d) => (d.sourceFileName == null ? [] : dedupFileName(d.sourceFileName))));
   const unimported = entryNames
     .flatMap((name) => importableFileName(name) ?? [])
     .filter((name) => !filed.has(dedupFileName(name)))

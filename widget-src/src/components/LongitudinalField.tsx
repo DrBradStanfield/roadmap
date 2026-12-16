@@ -131,7 +131,7 @@ export function LongitudinalField({
           className={errors[field] ? 'error' : ''}
         />
         {hasApiResponse && inputs[field] !== undefined && (
-          <CommitTickButton ariaLabel={`Save ${field}`} onClick={flushLongitudinalSave}/>
+          <CommitTickButton ariaLabel={`Save ${name.toLowerCase()}`} onClick={flushLongitudinalSave}/>
         )}
       </div>
       {previous && inputs[field] !== undefined && (

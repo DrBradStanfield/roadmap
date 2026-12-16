@@ -293,6 +293,16 @@ describe('the whole connection, end to end (US-32)', () => {
     expect(renewedAccess.isError).toBe(false);
   });
 
+  it('US-32 AC41a: a newer pressure half with a null status is not current; the older complete pair is', async () => {
+    const bp = (id: string, metricType: string, value: number, day: string) => createMeasurement({ id, metricType, value, recordedAt: day, createdAt: `${day}T08:00:00Z` });
+    seedRecord((file) => ({ ...file, measurements: [{ ...bp('s-new', 'systolic_bp', 142, '2026-07-20'), status: null as unknown as 'active' },
+      bp('d-new', 'diastolic_bp', 88, '2026-07-20'), bp('s-old', 'systolic_bp', 150, '2026-07-10'), bp('d-old', 'diastolic_bp', 95, '2026-07-10')] }));
+    const { access } = await connect();
+    const read = await callTool(access, 'read_record', {});
+    const rows = JSON.parse(read.text).measurements as Array<{ id: string; current: boolean }>;
+    expect(rows.map((m) => [m.id, m.current])).toEqual([['s-new', false], ['d-new', false], ['s-old', true], ['d-old', true]]);
+  });
+
   it('never writes a health value into a log line', async () => {
     seedRecord();
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -2032,6 +2042,26 @@ describe('US-37 — a Dropbox read lists folder files that are not in the record
     expect(storedRecord().documents[0].contentHash).toMatch(/^sha256-/);
     expect(OUTPUTS.get_plan.parse((await callTool(access, 'get_plan', {})).structured).folder).toBeUndefined();
     expect(OUTPUTS.read_record.parse((await callTool(access, 'read_record', {})).structured).folder).toBeUndefined();
+  });
+
+  it('US-65 AC3c: a document row whose sourceFileName is not text: get_plan and a whole read_record answer, with the folder file named', async () => {
+    const hidden = { id: 'doc-0', title: 'Lab results', type: 'pathology_report', date: '2026-08-01', fileRef: '', mimeType: 'application/pdf',
+      contentHash: '', extractedText: '', addedAt: '2026-01-01T00:00:00.000Z', metadata: {}, sourceFileName: 42 };
+    seedRecord((file) => withProfile({ ...file, documents: [hidden] as unknown as RoadmapFile['documents'] }));
+    cloud.docs.set('labs.pdf', new Blob([PDF_BYTES as Uint8Array<ArrayBuffer>]));
+    const { access } = await connect();
+
+    const plan = await callTool(access, 'get_plan', {});
+    expect(plan.isError).toBe(false);
+    expect(OUTPUTS.get_plan.parse(plan.structured).folder?.unimported).toEqual(['labs.pdf']);
+    const whole = await callTool(access, 'read_record', {});
+    expect(whole.isError).toBe(false);
+    const data = OUTPUTS.read_record.parse(whole.structured);
+    expect(data.folder?.unimported).toEqual(['labs.pdf']);
+    expect(data.documents).toEqual([]);
+    // The hidden row stays in the stored record, and the reads write nothing (US-65 AC1).
+    expect(storedRecord().documents).toEqual([hidden]);
+    expect(cloud.files.get(ROADMAP_FILE_NAME)!.version).toBe(1);
   });
 
   it('a listing that fails, or does not answer inside two seconds, leaves the read intact with `folder` absent (AC2)', async () => {

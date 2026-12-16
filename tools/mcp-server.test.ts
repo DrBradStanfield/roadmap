@@ -150,6 +150,18 @@ describe('US-32 — tools/call against a real file', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('US-32 AC41a: a newer pressure half with a null status is not current; the older complete pair is', async () => {
+    const file = fixture();
+    const bp = (id: string, metricType: string, value: number, day: string) => createMeasurement({ id, metricType, value, recordedAt: day, createdAt: `${day}T08:00:00Z` });
+    file.measurements.push(bp('s-new', 'systolic_bp', 142, '2026-07-20'), bp('d-new', 'diastolic_bp', 88, '2026-07-20'),
+      bp('s-old', 'systolic_bp', 150, '2026-07-10'), bp('d-old', 'diastolic_bp', 95, '2026-07-10'));
+    (file.measurements[1] as { status: string | null }).status = null;
+    const { dir, path } = writeFixture(file);
+    const rows = JSON.parse(text(await call(path, 'read_record'))).measurements as Array<{ id: string; current: boolean }>;
+    expect(rows.map((m) => [m.id, m.current])).toEqual([['s-new', false], ['d-new', false], ['s-old', true], ['d-old', true]]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it('computes the plan, hedging and citations intact', async () => {
     const { dir, path } = writeFixture(fixture());
     const plan = JSON.parse(text((await call(path, 'get_plan'))));
