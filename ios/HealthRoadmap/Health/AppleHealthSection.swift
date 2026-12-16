@@ -21,18 +21,7 @@ struct AppleHealthSection: View {
                         Label("Connect Apple Health", systemImage: "heart.text.square")
                     }
                 }
-                if health.offersHealthRecords {
-                    NavigationLink {
-                        HealthRecordsPage(health: health, done: nil)
-                    } label: {
-                        LabeledContent {
-                            Text(HealthRecordsText.settingsStatus)
-                        } label: {
-                            Label(HealthRecordsText.settingsRow, systemImage: "list.clipboard")
-                        }
-                    }
-                    .accessibilityIdentifier("settings.healthRecords")
-                }
+                recordsRow(health)
             } header: {
                 SectionTitle.appleHealth()
             } footer: {
@@ -46,15 +35,28 @@ struct AppleHealthSection: View {
                     if live?.available == true { Text(LiveFooter.cards) }
                 }
             }
-        } else if live?.available == true {
-            // No record sync here (a demo record), but the live cards still read Health.
+        } else if health != nil || live?.available == true {
             Section {
+                if let health { recordsRow(health) }
             } header: {
                 SectionTitle.appleHealth()
             } footer: {
-                Text(LiveFooter.cards)
+                if live?.available == true { Text(LiveFooter.cards) }
             }
         }
+    }
+
+    private func recordsRow(_ health: AppleHealthSync) -> some View {
+        NavigationLink {
+            HealthRecordsPage(health: health, done: nil)
+        } label: {
+            LabeledContent {
+                Text(health.offersHealthRecords ? HealthRecordsText.settingsStatus : HealthRecordsText.settingsUnavailable)
+            } label: {
+                Label(HealthRecordsText.settingsRow, systemImage: "list.clipboard")
+            }
+        }
+        .accessibilityIdentifier("settings.healthRecords")
     }
 
     /// A lab result was skipped for a bad date (US-72 AC18, the owner's words).

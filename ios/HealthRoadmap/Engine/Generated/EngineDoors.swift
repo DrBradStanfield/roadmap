@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 81bec4da1f3a2a15
+// contractHash: e1da18e8c8d0be74
 
 import Foundation
 import JavaScriptCore
@@ -77,7 +77,7 @@ extension HealthEngine {
         try await callAsync("cloudErase", [historyText.map { $0 as Any } ?? NSNull(), nowIso, keepChat], read: read)
     }
 
-    /// Read the stamped reply from `cloudErase`.
+    /// Read the JSON reply from `cloudErase`.
     static func readCloudErase(_ text: String) throws -> CloudEraseAnswer {
         try JSONDecoder().decode(CloudEraseAnswer.self, from: Data(text.utf8))
     }
@@ -109,7 +109,7 @@ extension HealthEngine {
         try await callAsync("cloudOpen", [provider, deviceId, firstConnect, mergePhone], read: read)
     }
 
-    /// Read the stamped reply from `cloudOpen`.
+    /// Read the JSON reply from `cloudOpen`.
     static func readCloudOpen(_ text: String) throws -> CloudRecordView {
         try JSONDecoder().decode(CloudRecordView.self, from: Data(text.utf8))
     }
@@ -139,6 +139,11 @@ extension HealthEngine {
     /// `documentSave`, its settled value read by `read` on the engine's queue.
     func doorDocumentSave<T: Sendable>(recordJson: String, extractionJson: String, choiceJson: String, original: Data?, erase: String, nowIso: String, deviceId: String, read: @escaping (JSValue) throws -> T) async throws -> T {
         try await callAsync("documentSave", [recordJson, extractionJson, choiceJson, original.map { arrayBuffer($0) as Any } ?? NSNull(), erase, nowIso, deviceId], read: read)
+    }
+
+    /// Read the JSON reply from `documentSave`.
+    static func readDocumentSave(_ text: String) throws -> DocumentSaveAnswer {
+        try JSONDecoder().decode(DocumentSaveAnswer.self, from: Data(text.utf8))
     }
 
     /// `erasePhoneJson`: a settle door, read through settledJson.
@@ -171,6 +176,11 @@ extension HealthEngine {
     /// `numberJson`: answers at once.
     func doorNumberJson(text: String) throws -> String {
         try call("numberJson", [text])
+    }
+
+    /// Read the JSON reply from `numberJson`.
+    static func readNumberJson(_ text: String) throws -> Double? {
+        try JSONDecoder().decode(Double?.self, from: Data(text.utf8))
     }
 
     /// `convertJson`: answers at once.
@@ -217,9 +227,19 @@ extension HealthEngine {
         try call("sectionsJson", [planJson])
     }
 
+    /// Read the JSON reply from `sectionsJson`.
+    static func readSectionsJson(_ text: String) throws -> [PlanSection] {
+        try JSONDecoder().decode([PlanSection].self, from: Data(text.utf8))
+    }
+
     /// `fileNamesJson`: answers at once.
     func doorFileNamesJson(filesJson: String) throws -> String {
         try call("fileNamesJson", [filesJson])
+    }
+
+    /// Read the JSON reply from `fileNamesJson`.
+    static func readFileNamesJson(_ text: String) throws -> [String] {
+        try JSONDecoder().decode([String].self, from: Data(text.utf8))
     }
 
     /// `settledJson`: answers at once.
@@ -346,6 +366,11 @@ extension HealthEngine {
         try optionalCall("medicationRecordsRulesJson", [])
     }
 
+    /// `medicationRecordsRulesJson`'s answer read as ClinicalRulesVersion: a field this build does not know is ignored, an optional one left out is nil.
+    static func readMedicationRecordsRulesJson(_ text: String) throws -> ClinicalRulesVersion {
+        try JSONDecoder().decode(ClinicalRulesVersion.self, from: Data(text.utf8))
+    }
+
     /// `medicationListJson`: answers at once; nil from an engine without it.
     func doorMedicationListJson(recordJson: String, nowIso: String, deviceId: String) throws -> String? {
         try optionalCall("medicationListJson", [recordJson, nowIso, deviceId])
@@ -389,6 +414,11 @@ extension HealthEngine {
     /// `labResultsRulesJson`: answers at once; nil from an engine without it.
     func doorLabResultsRulesJson() throws -> String? {
         try optionalCall("labResultsRulesJson", [])
+    }
+
+    /// `labResultsRulesJson`'s answer read as ClinicalRulesVersion: a field this build does not know is ignored, an optional one left out is nil.
+    static func readLabResultsRulesJson(_ text: String) throws -> ClinicalRulesVersion {
+        try JSONDecoder().decode(ClinicalRulesVersion.self, from: Data(text.utf8))
     }
 
     /// `phoneEdit`: answers at once; nil from an engine without it.

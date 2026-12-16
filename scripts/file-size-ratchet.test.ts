@@ -26,6 +26,13 @@ describe('file-size ratchet (US-64 AC23)', () => {
     ]);
   });
 
+  it('flags a production file over the cap but skips its equally large fixture', () => {
+    const rules = 'packages/health-core/src/screening-rules.ts';
+    const fixture = 'packages/health-core/src/screening-rules.fixtures.ts';
+    const count = (f: string) => f === rules || f === fixture ? LIMIT + 1 : 0;
+    expect(overLimit({}, count)).toEqual({ [rules]: LIMIT + 1 });
+  });
+
   it(`no file outside the baseline is over ${LIMIT} lines`, () => {
     const fresh = Object.entries(now)
       .filter(([f]) => !(f in baseline.files))

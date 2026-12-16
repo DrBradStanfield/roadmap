@@ -81,7 +81,7 @@ enum HealthRecordsImport: Equatable, Sendable {
     @MainActor @Observable final class Summary {
         @ObservationIgnored private weak var health: AppleHealthSync?
         fileprivate var target: AppleHealthSync.ClinicalTarget
-        private var phase = HealthRecordsImport.idle
+        private(set) var phase = HealthRecordsImport.idle
         @ObservationIgnored private var ids = Set<String>()
 
         init(_ health: AppleHealthSync) {
@@ -151,6 +151,8 @@ enum HealthRecordsText {
     static let sourceDetail = "Lab results and medicines from Health Records"
     static let sourceFooter = "Lab results and medicines your healthcare provider sent to the Health app. The app reads those and nothing else from your health records."
     static let about = "Your healthcare provider can send lab results and medicines to the Health app on this iPhone. This app reads those lab results and medicines, and nothing else from your health records. It adds the lab results it recognises to your blood tests, and lists your medicines for you to review."
+    static let unavailable = "Health Records is not available on this iPhone. Apple offers it in the US, Canada and the UK."
+    static let settingsUnavailable = "Not available on this iPhone"
     static let importButton = "Import lab results"
     static let importRecords = "Import from Health Records"
     static func importedMedicines(_ count: Int) -> String {
@@ -267,12 +269,16 @@ extension AppleHealthSync {
         }
     }
 
+    func recordsDisplay(labs: HealthRecordsImport, medicine: MedicationImport?) -> HealthRecordsDisplay {
+        offersHealthRecords ? .available(labs, medicine) : .unavailable
+    }
+
     func tapRecords(labs: HealthRecordsImport, medicine: MedicationImport?) -> (labs: LabImport?, medicines: MedicationRun?)? {
-        guard HealthRecordsButtons.buttons(for: labs, medicine: medicine).start == .enabled else { return nil }
+        guard recordsDisplay(labs: labs, medicine: medicine).buttons.start == .enabled else { return nil }
         guard labImport?.summary.isCurrent != true, medicationImport?.summary.isCurrent != true else { return nil }
         var kinds = Set<ClinicalKind>()
         if HealthRecordsImport.transition(labs, .tapped).started { kinds.insert(.labs) }
-        if let medicine, MedicationImport.transition(medicine, .tapped) == .asking { kinds.insert(.medicines) }
+        if let medicine, !medicine.complete { kinds.insert(.medicines) }
         let request = permission(for: kinds)
         return (kinds.contains(.labs) ? importHealthRecords(request) : nil,
                 kinds.contains(.medicines) ? importMedicines(request) : nil)
@@ -324,18 +330,6 @@ extension AppleHealthSync {
     }
 }
 
-struct HealthRecordsButtons {
-    enum Availability { case hidden, enabled, disabled }
-    let start, done: Availability
-
-    static func buttons(for labs: HealthRecordsImport, medicine: MedicationImport?) -> Self {
-        let busy = labs == .asking || labs == .importing || medicine == .asking || medicine == .importing
-        let visible: Availability = busy ? .disabled : .enabled
-        return Self(start: labs.complete && (medicine?.complete ?? true) ? .hidden : visible,
-                    done: labs.complete || medicine?.complete == true ? visible : .hidden)
-    }
-}
-
 struct HealthRecordsPage: View {
     let health: AppleHealthSync
     /// Add medical records closes its sheet. Settings pops just this page.
@@ -351,24 +345,30 @@ struct HealthRecordsPage: View {
         _medicines = State(initialValue: health.availableMedicinePage)
     }
 
+    static func identityChanged(_ labs: HealthRecordsImport.Summary, _ medicines: MedicationImport.Summary?) {
+        if !labs.isCurrent { labs.send(.erased) }
+        if let medicines, !medicines.isCurrent { medicines.send(.erased) }
+    }
+
     private func finish() {
         if let done { done() } else { dismiss() }
     }
 
     var body: some View {
-        HealthRecordsList(state: summary.state, medicine: medicines?.state, finish: finish) {
+        let page = health.recordsDisplay(labs: summary.state, medicine: medicines?.state)
+        HealthRecordsList(page: page, finish: finish) {
             guard let runs = health.tapRecords(labs: summary.state, medicine: medicines?.state) else { return }
             if let labs = runs.labs { summary = labs.summary }
             if let run = runs.medicines { medicines = run.summary }
         }
-        .onChange(of: medicines?.state) {
-            if let outcome = medicines?.state.outcome { AccessibilityNotification.Announcement(outcome).post() }
+        .onChange(of: page.medicine) {
+            if let outcome = page.medicine?.outcome { AccessibilityNotification.Announcement(outcome).post() }
         }
         .onChange(of: health.labIdentity) {
-            if !summary.isCurrent { summary.send(.erased) }
+            Self.identityChanged(summary, medicines)
         }
-        .onChange(of: summary.state) {
-            if let outcome = summary.state.outcome { AccessibilityNotification.Announcement(outcome.headline).post() }
+        .onChange(of: page.labs) {
+            if let outcome = page.labs.outcome { AccessibilityNotification.Announcement(outcome.headline).post() }
         }
     }
 }
@@ -386,8 +386,9 @@ private struct QuietWideButtonStyle: PrimitiveButtonStyle {
 
 /// The page as drawn for one state, apart so TextSizeLayoutTests lays out every state.
 struct HealthRecordsList: View {
-    let state: HealthRecordsImport
-    var medicine: MedicationImport? = nil
+    let page: HealthRecordsDisplay
+    private var state: HealthRecordsImport { page.labs }
+    private var medicine: MedicationImport? { page.medicine }
     let finish: () -> Void
     let tapped: () -> Void
 
@@ -416,6 +417,9 @@ struct HealthRecordsList: View {
                     .padding()
                     .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
                     .accessibilityIdentifier("healthRecords.picture")
+                if let message = page.message {
+                    Text(message).accessibilityIdentifier("healthRecords.unavailable")
+                }
                 if let outcome = state.outcome {
                     VStack(alignment: .leading, spacing: 8) {
                         headline(outcome.headline, complete: state.complete, id: "healthRecords.outcome")
@@ -434,7 +438,7 @@ struct HealthRecordsList: View {
                 if let medicine, let outcome = medicine.outcome {
                     headline(outcome, complete: medicine.complete, id: "healthRecords.medicineOutcome")
                 }
-                let buttons = HealthRecordsButtons.buttons(for: state, medicine: medicine)
+                let buttons = page.buttons
                 if buttons.done == .hidden {
                     importButton(buttons).buttonStyle(.accent)
                 } else {
@@ -444,7 +448,9 @@ struct HealthRecordsList: View {
                         .disabled(buttons.done == .disabled)
                         .accessibilityIdentifier("healthRecords.done")
                 }
-                Text(HealthRecordsText.footnote).font(.footnote).foregroundStyle(.secondary)
+                if case .available = page {
+                    Text(HealthRecordsText.footnote).font(.footnote).foregroundStyle(.secondary)
+                }
             }
             .padding()
         }
@@ -455,5 +461,5 @@ struct HealthRecordsList: View {
 }
 
 #Preview {
-    NavigationStack { HealthRecordsList(state: .nothingFound, finish: {}) {} }
+    NavigationStack { HealthRecordsList(page: .available(.nothingFound, nil), finish: {}) {} }
 }

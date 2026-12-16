@@ -3,7 +3,7 @@ import { compareDigits } from './health-records-import';
 import { parseMedication } from './health-records-medication-fhir';
 import type { FileMedicationRecord as Row, RoadmapFile } from './roadmap-file';
 import { stampUpdatedAt } from './record-edits';
-import { cmpStr, stampInstant } from './record-time';
+import { cmpStr, localDay, stampInstant } from './record-time';
 
 export const identityOf = (r: Row) => JSON.stringify([r.sourceId, r.resourceType, r.fhirId]);
 export const instant = (s: string | null) =>
@@ -123,9 +123,14 @@ export function current(r: Row, now: string): boolean {
     if (path !== 'dateEnded' && !path.endsWith('.end') && !path.endsWith('.start')) return false;
     const s = String(value);
     const start = path.endsWith('.start');
-    const day = /^\d{4}-\d\d-\d\d$/.test(s);
-    const at = day ? stampInstant(s) : instant(s);
-    return !Number.isFinite(at) || (start ? at > stampInstant(now) : at + (day ? 86400000 : 0) <= stampInstant(now));
+    if (/^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/.test(s) ||
+      (/^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(stampInstant(s)))) {
+      // At the provider's precision, equality includes the entire local period.
+      const period = localDay(now).slice(0, s.length);
+      return start ? s > period : s < period;
+    }
+    const at = instant(s);
+    return !Number.isFinite(at) || (start ? at > stampInstant(now) : at <= stampInstant(now));
   });
 }
 

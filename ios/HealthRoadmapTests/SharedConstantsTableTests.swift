@@ -12,7 +12,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// SHA-256 of the table file's bytes these copies were checked against. After a regenerated
     /// table, check the copies against each changed value, then update this pin.
-    static let tableSHA256 = "c9b6a5aa0b938772c92fe22ead695e3b2f6e134b46e4b55ba123e16ce1b3369d"
+    static let tableSHA256 = "2a35a59bab05ab867dc5d1b6a96f32d9b0545bf64065551b1dbfd2e0dbe660fe"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -50,6 +50,23 @@ final class SharedConstantsTableTests: XCTestCase {
     func testTheBloodPressurePauseIsHealthCores_US25_AC42() throws {
         let ms = try XCTUnwrap(try table()["advancePauseMs"] as? Int)
         XCTAssertEqual(SystolicAdvance.pause, .milliseconds(ms), "ADVANCE_PAUSE_MS")
+    }
+
+    /// An older engine can omit reader limits, so the defaults must match today's engine.
+    func testTheLabReaderFallbacksAreHealthCores_US25_AC42() throws {
+        let limits = try XCTUnwrap(try table()["phoneUploadLimits"] as? Row)
+        let today = LabFileReader.Limits.today
+        XCTAssertEqual(today.pdfPages, limits["pdfPages"] as? Int)
+        XCTAssertEqual(today.textPageChars, limits["textPageChars"] as? Int)
+        XCTAssertEqual(today.textPageThreshold, limits["textPageThreshold"] as? Int)
+        XCTAssertEqual(today.pdfRenderScale, limits["pdfRenderScale"] as? Double)
+        XCTAssertEqual(today.pdfMaxRenderSide, limits["pdfMaxRenderSide"] as? Int)
+        XCTAssertEqual(today.pdfJpegQuality, limits["pdfJpegQuality"] as? Double)
+        XCTAssertEqual(today.photoPx, limits["photoPx"] as? Int)
+        XCTAssertEqual(today.filesPerPick, limits["filesPerPick"] as? Int)
+        XCTAssertEqual(LabFileReader.maxFolderFiles, limits["zipMembers"] as? Int)
+        XCTAssertEqual(LabFileReader.maxFileBytes, limits["fileBytes"] as? Int)
+        XCTAssertEqual(LabFileReader.maxFolderBytes, limits["folderBytes"] as? Int)
     }
 
     /// US-25 AC43: Lp(a)'s unit menu offers health-core's LPA_UNITS, in the web's order.

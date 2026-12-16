@@ -8,6 +8,7 @@ import { buildErasedFile } from '../../packages/health-core/src/erase';
 import { MAX_COUNTER } from '../../packages/health-core/src/migrate';
 import { CURRENT_SCHEMA_VERSION } from '../../packages/health-core/src/roadmap-file';
 import { add, damagedCopy, FakeDropbox, FakeDrive, heldEraseNews, phone, recordWith, withOtherCopy } from './cloud.test-helpers';
+import * as entry from './entry';
 import { settledJson } from './app-doors';
 import { eventPayloads, readerAnswers } from './contract-reader-answers';
 import { DOORS } from './contract';
@@ -200,6 +201,35 @@ async function sentFields(): Promise<Set<string>> {
     walk((schema.doors[name] as { result: WireType }).result, parsed);
     return parsed;
   };
+  const box = new FakeDropbox();
+  box.put(await recordWith([], 'web'));
+  const { engine: cloud } = await phone(box);
+  const { erase } = JSON.parse(await cloud.cloudOpen('dropbox', deviceId, false, false));
+  const choice = JSON.stringify({ kind: 'labArchive', sourceFileName: 'Labs.pdf', mimeType: 'application/pdf',
+    reportDay: null, contentHash: 'sha256-labs' });
+  const labs = JSON.stringify({ classification: 'lab_report', values: [], additionalValues: [] });
+  const bytes = new Uint8Array([1, 2]).buffer;
+  const saved = await cloud.documentSave('', labs, choice, bytes, erase, now, deviceId);
+  expect(check('documentSave', saved)).toStrictEqual(JSON.parse(saved));
+  expect(JSON.parse(saved)).toMatchObject({ saved: 1, stored: true });
+  const local = await entry.documentSave(JSON.stringify(sample), labs, choice, null, '', now, deviceId);
+  expect(check('documentSave', local)).toStrictEqual(JSON.parse(local));
+  expect(JSON.parse(local).stored).toBeNull();
+
+  const plan = entry.planJson(JSON.stringify(sample), now, deviceId);
+  const sections = JSON.parse(entry.sectionsJson(plan));
+  expect(sections.length).toBeGreaterThan(0);
+  expect(check('sectionsJson', JSON.stringify(sections))).toStrictEqual(sections);
+  const files = JSON.stringify([{ name: 'Labs.pdf' }, { zip: 'Labs.zip', path: 'labs/a.pdf' }]);
+  const names = entry.fileNamesJson(files);
+  expect(check('fileNamesJson', names)).toStrictEqual(JSON.parse(names));
+  expect(check('numberJson', entry.numberJson('1.5'))).toBe(1.5);
+  expect(check('numberJson', entry.numberJson('invalid'))).toBeNull();
+  for (const name of ['medicationRecordsRulesJson', 'labResultsRulesJson'] as const) {
+    const rules = entry[name]();
+    expect(check(name, rules)).toStrictEqual(JSON.parse(rules));
+  }
+
   const refusal = newerReminder(MAX_COUNTER);
   walk(schema.doors.remindersJson.refusal!, DOORS.remindersJson.refusal.parse(refusal));
   const { failed } = await cloudEvents();

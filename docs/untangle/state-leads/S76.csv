@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S76,iPhone state,Reload reads the latest medicine choices once,implicit state,done,"US-78 AC12. A second tap starts no read while Reload is disabled. A failed read allows another try. The phone tests count reads and check that Back clears the message and a failed refresh drops the sheet’s claim on the backup offer.",,no

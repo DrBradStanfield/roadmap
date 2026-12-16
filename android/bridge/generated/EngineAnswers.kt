@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 81bec4da1f3a2a15
+// contractHash: e1da18e8c8d0be74
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -128,6 +128,17 @@ value class CloudRefreshAnswer(val value: String) {
         val KNOWN: List<CloudRefreshAnswer> = listOf(CHANGED, SAME)
     }
 }
+
+@Serializable
+data class DocumentSaveAnswer(
+    val ok: Boolean,
+    val record: String,
+    val erase: String? = null,
+    val saved: Long,
+    val unstored: Long,
+    val stored: Boolean?,
+    val stale: Boolean
+)
 
 @Serializable
 @JvmInline

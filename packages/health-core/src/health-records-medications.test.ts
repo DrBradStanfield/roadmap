@@ -223,3 +223,12 @@ it('labels dates at their supplied precision, including withdrawal timestamps', 
   expect(dates({ effectiveDateTime: day }, 'MedicationStatement')).toEqual(['From 2 Dec 2026']);
   expect(dates({ status: 'entered-in-error', meta: { lastUpdated: start } })).toEqual(['Withdrawn 1 Jan 2026']);
 });
+
+it('US-78 AC7 includes the whole start and end periods', () => {
+  for (const validityPeriod of [{ start: '2019' }, { start: '2026-01' }, { end: '2027' }, { end: '2026-12' }]) {
+    expect(lines(sample('Lipitor', { dispenseRequest: { validityPeriod } })).current.flat()).toHaveLength(1);
+  }
+  for (const validityPeriod of [{ start: '2027' }, { end: '2025' }, { end: '2026-13' }]) {
+    expect(lines(sample('Lipitor', { dispenseRequest: { validityPeriod } })).past.flat()).toHaveLength(1);
+  }
+});

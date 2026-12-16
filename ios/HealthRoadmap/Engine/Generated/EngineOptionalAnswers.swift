@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 81bec4da1f3a2a15
+// contractHash: e1da18e8c8d0be74
 
 import Foundation
 
@@ -34,6 +34,10 @@ enum BpAdvance: Codable, Hashable, Sendable {
         var json = encoder.singleValueContainer()
         try json.encode(rawValue)
     }
+}
+
+struct ClinicalRulesVersion: Codable, Equatable, Hashable, Sendable {
+    let version: Int
 }
 
 enum EraseHeldAnswer: Codable, Hashable, Sendable {

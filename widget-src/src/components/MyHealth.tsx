@@ -246,7 +246,6 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
         {t.cards.length > 0 && <PlanCardList cards={t.cards} ids={ids?.others ?? []} plan={plan}/>}
         {t.ownershipLine && <p className="us-ownership no-print">{t.ownershipLine}</p>}
         {t.questions !== 'cancer-screening' && questions}
-        {id === 'cholesterol' && <ProviderMedicineCard/>}
       </section>
     );
   };
@@ -339,6 +338,7 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
             {topics.map(topicSection)}
             {/* In the topics' column, so the desktop list beside it reaches it (US-62 AC33). */}
             {documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
+            <ProviderMedicineCard/>
           </div>
         </div>
       )}

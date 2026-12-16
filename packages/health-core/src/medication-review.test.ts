@@ -149,6 +149,7 @@ const states: Record<string, Review> = {
   stale: { kind: 'failed', reason: 'stale', draft }, saved: { kind: 'saved', remaining: snapshot },
   untouched: { kind: 'reviewing', draft: { ...snapshot, choices: [{ kind: 'untouched' }] } },
   correction: { kind: 'reviewing', draft, problem: 'invalid', detail: { code: 'empty' } },
+  reloading: { kind: 'reloading', draft, requestId },
 };
 const events: Record<string, Event> = {
   refresh: { kind: 'refresh', snapshot }, open: { kind: 'open' },
@@ -160,6 +161,10 @@ const events: Record<string, Event> = {
   lateFailure: { kind: 'failure', requestId: 'late', reason: 'save' },
   lateInvalid: { kind: 'invalid', requestId: 'late', detail: { code: 'empty' } },
   finish: { kind: 'finish' }, erase: { kind: 'erase' },
+  reload: { kind: 'reload', requestId }, reloaded: { kind: 'reloaded', requestId, snapshot },
+  reloadFailed: { kind: 'reloadFailed', requestId },
+  lateReload: { kind: 'reloaded', requestId: 'late', snapshot },
+  lateReloadFailure: { kind: 'reloadFailed', requestId: 'late' },
 };
 it('shares every state and event with the phone', () => {
   expect(table.states).toEqual(Object.keys(states));

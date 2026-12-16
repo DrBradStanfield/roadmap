@@ -301,10 +301,13 @@ Ask about an explicit stop or withdrawal only for a matching current plan
 answer, even a typed one. Use the same identity's prior recognised drug
 for a sparse withdrawal. Require no current active record for that drug
 across all sources. For a class-only answer check the whole class and ask
-by class. Require a dated stop (explicit end or withdrawal time) strictly
-after the answer's `updatedAt`. R4 stopped orders carry no end date. Only a source with a dated end can establish a stop.
-Withhold if uncertain. Test active siblings, older, equal, missing and later dates, expiry, completed supplies and silence.
-Only the later explicit event without active evidence qualifies. “Yes” keeps
+by class. For a stop or withdrawal with a time, ask only if it is strictly
+after the plan answer's `updatedAt`. For a date-only stop, ask from that day
+if the answer was saved on or before it, using the person's local day.
+On the same day the order is uncertain, so asking is the safer choice.
+R4 stopped orders carry no end date. Only a source with a dated end can establish a stop.
+Test active siblings, older, equal, missing and later dates, expiry, completed supplies and silence.
+“Yes” keeps
 the answer. “No” requires Save and writes the existing not-taking value.
 
 ```ts

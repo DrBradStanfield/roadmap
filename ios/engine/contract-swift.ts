@@ -316,11 +316,13 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   const type = door.result && swiftType(door.result) + (door.result.nullable ? '?' : '');
   // A bare word is not JSON: its open enum reads the text itself.
   const word = door.result?.word;
+  // Parity and upload tests still compare the original JSON from these sync calls.
+  const separateReader = ['numberJson', 'sectionsJson', 'fileNamesJson'].includes(name);
   const reader = word ? [
     '', `    static func read${method.slice(4)}(_ text: String) -> ${type} { ${type}(rawValue: text) }`,
-  ] : type && (door.optionalDoor || door.kind === 'promise') ? [
+  ] : type && (separateReader || door.optionalDoor || door.kind === 'promise') ? [
     '', door.optionalDoor ? `    /// \`${name}\`'s answer read as ${type}: a field this build does not know is ignored, an optional one left out is nil.`
-      : `    /// Read the stamped reply from \`${name}\`.`,
+      : `    /// Read the JSON reply from \`${name}\`.`,
     `    static func read${name[0].toUpperCase()}${name.slice(1)}(_ text: String) throws -> ${type} {`,
     `        try JSONDecoder().decode(${type}.self, from: Data(text.utf8))`, '    }'] : [];
   if (door.kind === 'settle') {
@@ -338,7 +340,7 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   if (word && !door.optionalDoor) throw new Error(`${name}: a bare word from a required sync door is not generated yet`);
   // A declared refusal field is read only on its own door's refusal (US-25 AC76).
   const refusal = door.refusal ? `, refusal: ${swiftType(door.refusal)}.self` : '';
-  if (type && !door.optionalDoor) {
+  if (type && !door.optionalDoor && !separateReader) {
     return ['', doc, signature('', '', type, 'throws'), ...body, `        ${ret}try JSONDecoder().decode(${type}.self, from: Data(call(${quote(name)}, ${args}${refusal}).utf8))`, '    }'];
   }
   if (refusal) throw new Error(`${name}: a refusal field is read only on a typed sync door`);

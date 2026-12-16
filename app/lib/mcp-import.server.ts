@@ -276,7 +276,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         } catch (error) {
           const reason = failureReason(error);
           if (reason === 'time') {
-            // The model never answered, so the file was not read: its day's charge comes back.
+            // Refund both file counters whenever the read runs out of time.
             refundFile();
             if (timeoutMs < EXTRACT_TIMEOUT_MS && startedBefore >= EXTRACT_CONCURRENCY && zipLeft >= EXTRACT_TIMEOUT_MS) cutShort.add(name);
           } else if (error instanceof ExtractionStopError) {

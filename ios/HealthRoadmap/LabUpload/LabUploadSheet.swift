@@ -157,29 +157,16 @@ struct LabUploadSheet: View {
     private var chooser: some View {
         List {
             Section { LabUploadExplainer() }
-            // US-72 AC20: Apple Health first, in its own card, where Health Records works; the header goes with the first card.
-            let appleHealth = health?.offersHealthRecords == true
-            if let health, appleHealth {
-                Section {
-                    NavigationLink {
-                        HealthRecordsPage(health: health) { dismiss() }
-                    } label: {
-                        SourceRow(title: HealthRecordsText.source, symbol: "heart.text.square", detail: HealthRecordsText.sourceDetail)
-                    }
-                    .accessibilityIdentifier("labSource.appleHealth")
-                } header: {
-                    Text(Self.sourcesHeader)
-                } footer: {
-                    Text(HealthRecordsText.sourceFooter)
-                }
-            }
+            // US-72 AC20, AC21: first where Health Records works; last, and saying so, where it does not.
+            let records = health?.offersHealthRecords == true
+            if let health, records { recordsCard(health, offered: true) }
             Section {
                 Button { pick = Pick.transition(pick, .raise(.files)) } label: {
                     SourceRow(title: "Files", symbol: "folder", detail: "A PDF, photo, ZIP or folder")
                 }
                 .accessibilityIdentifier("labSource.files")
             } header: {
-                if !appleHealth { Text(Self.sourcesHeader) }
+                if !records { Text(Self.sourcesHeader) }
             } footer: {
                 Text("Files reaches Dropbox, Google Drive and iCloud Drive when their apps are on this iPhone. The app gets only the file you pick.")
             }
@@ -195,6 +182,23 @@ struct LabUploadSheet: View {
                     .accessibilityIdentifier("labSource.scan")
                 }
             }
+            if let health, !records { recordsCard(health, offered: false) }
+        }
+    }
+
+    private func recordsCard(_ health: AppleHealthSync, offered: Bool) -> some View {
+        Section {
+            NavigationLink {
+                HealthRecordsPage(health: health) { dismiss() }
+            } label: {
+                SourceRow(title: HealthRecordsText.source, symbol: "heart.text.square",
+                          detail: offered ? HealthRecordsText.sourceDetail : HealthRecordsText.settingsUnavailable)
+            }
+            .accessibilityIdentifier("labSource.appleHealth")
+        } header: {
+            if offered { Text(Self.sourcesHeader) }
+        } footer: {
+            if offered { Text(HealthRecordsText.sourceFooter) }
         }
     }
 
