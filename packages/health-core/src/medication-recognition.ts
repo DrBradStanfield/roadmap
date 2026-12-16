@@ -48,10 +48,9 @@ export function isOrder(r: Row) {
     (r.resourceType === 'MedicationRequest' && r.qualifiers.some((q) => q.path === 'intent' && q.value === 'order'));
 }
 
-// Stop evidence needs the same vocabulary as taking, including on prior versions of sparse withdrawals.
-export function targets(r: Row): Target[] {
+function recognizedIngredients(r: Row) {
   const name = r.displayName;
-  if (!name || excluded.test(name)) return [];
+  if (!name || excluded.test(name)) return null;
   // Coding displays may contradict the primary name. They can clarify form but never add an ingredient.
   const brands = table.filter((t) => t.brand.test(name));
   const ingredients = new Set(brands.flatMap((t) => t.ingredients));
@@ -59,8 +58,29 @@ export function targets(r: Row): Target[] {
   for (const { display } of r.codes) {
     if (!display || display === name) continue;
     if (excluded.test(display) || singles.some((t) => (t.match.test(display) || t.brand.test(display)) && !ingredients.has(t.generic))
-      || pairs.some((t) => t.brand.test(display) && t.ingredients.some((i) => !ingredients.has(i)))) return [];
+      || pairs.some((t) => t.brand.test(display) && t.ingredients.some((i) => !ingredients.has(i)))) return null;
   }
+  return ingredients;
+}
+
+// Only a unique generic identifies a drug without a form. Semaglutide needs a resolved form.
+const uniqueGenerics = table.filter(t => !table.some(other => other !== t && other.generic === t.generic));
+
+export function stopBlockers(r: Row) {
+  const ingredients = recognizedIngredients(r);
+  if (!ingredients) return [];
+  const resolved = resolveTargets(r, ingredients).flatMap(t => t.drugs.length === 1 ? t.drugs : []);
+  return resolved.concat(uniqueGenerics.filter(t => t.ingredients.every(i => ingredients.has(i))).map(t => t.drug));
+}
+
+export function targets(r: Row): Target[] {
+  const ingredients = recognizedIngredients(r);
+  return ingredients ? resolveTargets(r, ingredients) : [];
+}
+
+function resolveTargets(r: Row, ingredients: Set<string>): Target[] {
+  const name = r.displayName;
+  if (!name) return [];
   const metformin = word('metformin').test(name);
   const pair = pairs.find((t) => t.ingredients.every((s) => ingredients.has(s)));
   // An unapproved second ingredient cannot inherit an approved one's plan choice.
