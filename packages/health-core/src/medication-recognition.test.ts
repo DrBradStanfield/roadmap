@@ -128,6 +128,14 @@ it('US-78 AC22 keeps a single brand with or without a form modifier', () => {
   expect(drugs('Lipitor film-coated tablet')).toEqual(['atorvastatin']);
 });
 
+it.each([
+  'Atorvastatin 20 mg film‑coated tablet',
+  'Lipitor 20 mg extended‐release tablet',
+  'Lipitor 20 mg delayed−release tablet',
+])('US-78 AC22 keeps the single ingredient and dose in %s', name => {
+  expect(offers(name)).toMatchObject([{ drugs: ['atorvastatin'], dose: 20 }]);
+});
+
 it('US-78 AC11 withholds only the dose when a coding strength disagrees', () => {
   const text = 'Lipitor 20 mg';
   for (const [display, dose] of [['atorvastatin 40 MG Oral Tablet', null], ['atorvastatin 20.0 MG', 20], ['atorvastatin', 20]] as const) {

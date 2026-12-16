@@ -1,7 +1,6 @@
 // The checks one screening test edit passes before it writes (screening-history.ts): record, correct and retract,
 // each a test the screening offers, in a month the form offers, against a row the file holds. Any client sends these
 // three edits (the iPhone through its engine, ios/engine/screening-tests.ts) and gets the same refusals.
-import { readableView } from './readable-rows';
 import { localDay } from './merge';
 import { screeningMonths } from './input-form';
 import { SCREENING_TEST_IDS, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
@@ -32,9 +31,8 @@ function checked(edit: TestFields, now: string): ScreeningTest | null {
  *  holds): it passes only when the reader shows one that the write can take into the history (a test the screening
  *  offers, as the write adopts it), so no record without one answers a null id as saved. */
 function known(file: RoadmapFile, screening: ScreeningTestId, id: string | null, now: string): boolean {
-  const visible = readableView(file).file;
-  if (id !== null) return visible.screeningHistory.some((r) => r.id === id && r.status === 'active' && r.screening === screening);
-  const shown = screeningHistory(visible, screening).find((e) => e.derived);
+  if (id !== null) return file.screeningHistory.some((r) => r.id === id && r.status === 'active' && r.screening === screening);
+  const shown = screeningHistory(file, screening).find((e) => e.derived);
   return !!shown && isScreeningTest({ screening, method: shown.method, date: shown.date, result: shown.result }, now);
 }
 

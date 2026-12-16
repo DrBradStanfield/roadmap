@@ -338,11 +338,11 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
             {topics.map(topicSection)}
             {/* In the topics' column, so the desktop list beside it reaches it (US-62 AC33). */}
             {documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
+            <ProviderMedicineCard/>
           </div>
         </div>
       )}
       {!form.fullForm && documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
-      <ProviderMedicineCard/>
       {!settingsOpen && storageCard && <div className="mh-foot-storage" hidden={!storageAtFoot}>{storageCard}</div>}
       {!form.fullForm && plan.pdf}
       {plan.foot}

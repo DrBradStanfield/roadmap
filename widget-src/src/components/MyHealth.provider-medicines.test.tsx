@@ -23,7 +23,6 @@ vi.mock('../lib/upload-loader', async original => ({ ...await original<typeof im
 useHealthToolLifecycle();
 beforeEach(async () => {
   trackLiveRefresh();
-  await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1970, birthMonth: 1 }, [['weight', 70], ['ldl', 3.5]], [['statin', 'atorvastatin', 10]]);
 });
 afterEach(stopLiveRefresh);
 
@@ -36,7 +35,7 @@ const medicines = [
   sample('Metformin', { dosageInstruction: [{ text: 'One daily' }], dateWritten: '2026-12-02' }, 'MedicationOrder', '1.0.2'),
 ];
 
-async function open(batch: typeof medicines) {
+async function renderRecord(batch: typeof medicines) {
   const adapter = new LocalStorageAdapter();
   const { version } = await adapter.read(ROADMAP_FILE_NAME);
   const { file } = importHealthRecordMedications(recordFileSync()!, batch, ctx);
@@ -45,7 +44,12 @@ async function open(batch: typeof medicines) {
   const before = structuredClone(recordFileSync());
   chat.read = null;
   vi.mocked(trackProductEvent).mockClear();
-  const view = render(<HealthTool/>);
+  return { view: render(<HealthTool/>), before };
+}
+
+async function open(batch: typeof medicines) {
+  await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1970, birthMonth: 1 }, [['weight', 70], ['ldl', 3.5]], [['statin', 'atorvastatin', 10]]);
+  const { view, before } = await renderRecord(batch);
   await screen.findByText('Your cholesterol medications');
   const context = await waitFor(() => {
     const payload = chat.read?.();
@@ -67,9 +71,18 @@ function cholesterolEvents() {
 function card() {
   const root = screen.getByText(title).closest<HTMLElement>('.section-card')!;
   expect(root.closest('[data-topic]')).toBeNull();
-  expect(root.closest('.mh-page')).toBeTruthy();
+  expect(root.parentElement?.classList.contains('mh-topics')).toBe(true);
   return root;
 }
+
+it('US-78 AC7 hides provider medicines while the form is incomplete', async () => {
+  await seedGuest({});
+  const { view } = await renderRecord(medicines);
+  await settle();
+  expect(view.container.querySelector('.mh-page')).toBeTruthy();
+  expect(view.container.querySelector('.mh-topics')).toBeNull();
+  expect(screen.queryByText(title)).toBeNull();
+});
 
 it('US-78 AC7 shows one card after the topics only when provider medicines exist', async () => {
   const empty = await open([]);
@@ -80,7 +93,7 @@ it('US-78 AC7 shows one card after the topics only when provider medicines exist
   fireEvent.click(within(full.view.container.querySelector<HTMLElement>('.mh-pills')!).getByText('Blood tests'));
   expect(screen.getAllByText(title)).toHaveLength(1);
   const root = card();
-  expect(root.previousElementSibling?.classList.contains('mh-sections')).toBe(true);
+  expect(root.parentElement?.lastElementChild).toBe(root);
   expect(within(root).getByText('Imported by the Health Roadmap iPhone app. Review them there.')).toBeTruthy();
   expect(root.querySelector('button,input,select,textarea,a,dialog,[role="button"],[tabindex]')).toBeNull();
   expect([...root.querySelectorAll('h5')].map(h => h.textContent)).toEqual(['Current', 'Past']);

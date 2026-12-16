@@ -23,15 +23,16 @@ function stopTime(r: Row): number {
   if (r.providerStatus === 'entered-in-error') return instant(r.lastUpdated);
   const date = stopDate(r);
   if (!date || !/^\d{4}-\d\d-\d\d$/.test(date)) return instant(date);
-  return Number.isFinite(stampInstant(date)) ? Date.parse(date + 'T00:00:00') : NaN;
+  return stampInstant(date);
 }
 
-function stopAppliesToAnswer(r: Row, updatedAt: string) {
+function stopAppliesToAnswer(r: Row, updatedAt: string, now: string) {
   const date = stopDate(r);
   const answer = stampInstant(updatedAt);
-  if (!Number.isFinite(answer)) return false;
-  if (date && /^\d{4}-\d\d-\d\d$/.test(date)) return localDay(new Date(answer)) <= date;
-  return stopTime(r) > answer;
+  const stop = stopTime(r);
+  if (!Number.isFinite(answer) || !Number.isFinite(stop)) return false;
+  if (date && /^\d{4}-\d\d-\d\d$/.test(date)) return localDay(now) >= date && localDay(new Date(answer)) <= date;
+  return stop <= stampInstant(now) && stop > answer;
 }
 
 function sameDrug(a: Target, b: Target) {
@@ -118,7 +119,7 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
   for (const line of [...active, ...past]) {
     const { row, context, unclear, current: taking } = line;
     if ((!taking && incomplete) || unclear || (taking && !isOrder(row))) continue;
-    if (!taking && (row.status !== 'active' && !line.withdrawn || !(stopTime(row) <= stampInstant(now)))) continue;
+    if (!taking && row.status !== 'active' && !line.withdrawn) continue;
     if (!taking && context.qualifiers.some((q) => q.path === 'intent' ? q.value !== 'order'
       : ['doNotPerform', 'wasNotTaken'].includes(q.path) && q.value === true)) continue;
     for (const target of targets(context)) {
@@ -129,7 +130,7 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
       if (taking) {
         if (matches && (dose == null || held.dose == null || (dose === held.dose && answer?.doseUnit === 'mg'))) continue;
       } else if (takingClasses.has(key) || !matches || blockers.some((b) => sameDrug(b, target)) ||
-        !answer || !stopAppliesToAnswer(row, answer.updatedAt)) continue;
+        !answer || !stopAppliesToAnswer(row, answer.updatedAt, now)) continue;
       if (remembered(row, target, taking)) continue;
       if (taking) takingClasses.add(key);
       const kind = taking ? 'taking' : 'stop';
