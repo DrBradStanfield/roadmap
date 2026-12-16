@@ -48,6 +48,7 @@ import {
 } from './mcp-tool-contract';
 import type { ExtractedFile, ImportBundle, ImportCandidate, ImportDocument, ImportPayload, ImportRoute } from './mcp-import';
 import { ASK_NOT_RESEND } from './mcp-import-file-results';
+import { cutText } from './chat-history';
 
 /** The sentence for an `already_imported` entry: which row, when, and the way past it (AC13). Names a file, never a title. */
 function alreadyImportedHint(match: ImportedMatch | null): string {
@@ -421,6 +422,6 @@ export function prepareImport(
     return first ? { ...rest, sameDayAs: first } : rest;
   });
   const payload: ImportPayload = { id: ctx.payloadId, route: bundle.route, createdAt: ctx.now, candidates: offered, documents };
-  // Every line, whatever pushed it, is cut here (US-35 AC10b).
-  return { payload, files, unrecognized: unrecognized.slice(0, MAX_UNRECOGNIZED_LINES).map((line) => line.slice(0, MAX_UNRECOGNIZED_LINE_LENGTH)), refused: unrecognized.length };
+  // Every line, whatever pushed it, is cut here, never through a character (US-35 AC10b).
+  return { payload, files, unrecognized: unrecognized.slice(0, MAX_UNRECOGNIZED_LINES).map((line) => cutText(line, MAX_UNRECOGNIZED_LINE_LENGTH)), refused: unrecognized.length };
 }

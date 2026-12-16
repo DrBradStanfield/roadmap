@@ -22,9 +22,11 @@ const lab = (extra: Partial<UnifiedExtractionResult>): UnifiedExtractionResult =
 const bp = (metric: 'systolic_bp' | 'diastolic_bp', valueSI: number) =>
   ({ metric, valueSI, displayValue: valueSI, displayUnit: 'mmHg', displaySystem: 'si' as const, confidence: 'high' as const });
 
+// The file_results bundle is always `checked: true` (mcp-import-file-results.ts), so the assistant route passes it here too.
 function linesOf(name: string, result: UnifiedExtractionResult, route: 'dropbox' | 'assistant' = 'dropbox'): string[] {
   const file: ExtractedFile = { name, contentHash: `sha256-${name.length}`, mimeType: 'application/pdf', status: 'extracted', result };
-  return prepareImport(createEmptyFile({ deviceId: 'line-length', now: NOW }), { route, files: [file], remaining: [] },
+  const checked = route === 'assistant' ? { checked: true as const } : null;
+  return prepareImport(createEmptyFile({ deviceId: 'line-length', now: NOW }), { route, files: [file], remaining: [], ...checked },
     { now: NOW, latestDay: '2026-09-01', payloadId: 'p1' }).unrecognized;
 }
 
@@ -45,9 +47,26 @@ describe('US-35 AC10b: each unrecognized line is cut to MAX_UNRECOGNIZED_LINE_LE
     expect(lines[0].startsWith(start)).toBe(true);
   });
 
-  it('the file_results route cuts its lines the same way', () => {
-    const lines = linesOf('a.pdf', lab({ unrecognized: [LONG], additionalValues: [{ name: LAB_CATALOG[0].label, value: 5, unit: LONG }] }), 'assistant');
+  it('the file_results route cuts its lines the same way: a long line and a blood pressure line naming a long file', () => {
+    const result = lab({
+      unrecognized: [LONG], values: [bp('systolic_bp', 70), bp('diastolic_bp', 120)],
+      additionalValues: [{ name: LAB_CATALOG[0].label, value: 140, unit: LAB_CATALOG[0].unit }],
+    });
+    const lines = linesOf(LONG_NAME, result, 'assistant');
     expect(lines.map((line) => line.length)).toEqual([MAX_UNRECOGNIZED_LINE_LENGTH, MAX_UNRECOGNIZED_LINE_LENGTH]);
+    expect(lines[0].startsWith('uuu')).toBe(true);
+    // The blood pressure line keeps its file name and only the start of its reason.
+    expect(lines[1]).toBe(`Blood pressure on 2026-08-20 in ${LONG_NAME}: ${PRESSURE_ORDER}`.slice(0, MAX_UNRECOGNIZED_LINE_LENGTH));
+  });
+
+  it('a character astride the bound is dropped, not halved', () => {
+    // Emoji are two UTF-16 code units each; started at both parities, one of them sits astride the bound,
+    // and cutText drops it rather than splitting it.
+    const lines = [0, 1].map((pad) => linesOf('a.pdf', lab({
+      additionalValues: [{ name: LAB_CATALOG[0].label, value: 5, unit: `${'u'.repeat(pad)}${'\u{1F600}'.repeat(200)}` }],
+    }))[0]);
+    expect(lines.map((line) => line.length).sort((a, b) => a - b)).toEqual([MAX_UNRECOGNIZED_LINE_LENGTH - 1, MAX_UNRECOGNIZED_LINE_LENGTH]);
+    for (const line of lines) expect(line).not.toMatch(/[\uD800-\uDBFF]$/);
   });
 
   it('the import_documents answer carries the cut lines', async () => {
