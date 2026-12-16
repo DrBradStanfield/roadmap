@@ -1,5 +1,5 @@
 // One blood pressure pair's typing rules (US-02 AC4-AC9), shared by the vitals
-// grid's cell (BpInputCell) and the blood pressure widget (US-75 AC2): digits
+// grid's cell (BpInputCell), ValuePage and the blood pressure widget (US-75 AC2): digits
 // only, each half's range by the grid's own reading, a pair the wrong way up as
 // the pair's error, both held back while more digits could still give a pair
 // that saves, and the systolic -> diastolic auto-advance. Each caller draws its
@@ -20,7 +20,8 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   clash?: string;
   onSysChange: (v: string) => void;
   onDiaChange: (v: string) => void;
-  onEnter: () => void;
+  /** A form settles the wait in its own submit handler, including native Enter. */
+  onEnter: 'submit' | (() => void);
   /** The box after the diastolic, when a complete diastolic moves on to it (US-75 AC2); only while it is empty. */
   next?: () => HTMLInputElement | null;
 }) {
@@ -31,7 +32,7 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   // three (onBeforeInput below); a paste that breaks the rule is refused in the change handlers below (US-02 AC20).
   const onKey: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
     blockNonIntegerKeys(e);
-    if (e.key === 'Enter') { e.preventDefault(); rangeWait.settle(); onEnter(); }
+    if (e.key === 'Enter' && onEnter !== 'submit') { e.preventDefault(); rangeWait.settle(); onEnter(); }
   };
   // US-02 AC9, US-03 AC16: the half being typed keeps back its range error and the
   // pair's order while more digits could still give a pair that saves, judged

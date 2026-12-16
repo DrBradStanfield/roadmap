@@ -10,10 +10,7 @@ import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadm
 import { type CellUnit, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
 import { RANGE_NOT_DIAGNOSIS, rangeShown, type StatTile } from '@roadmap/health-core/stat-tiles';
-import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
-import { pressureBoxText, sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
-import { pressureStillSaves } from '@roadmap/health-core/pressure-box-wait';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
 import { localDay } from '@roadmap/health-core/merge';
 import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
 import { limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
@@ -21,7 +18,7 @@ import { limitUngraded, pressureStatus, valueStatus } from '@roadmap/health-core
 import { rowTarget } from '@roadmap/health-core/row-target';
 import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
 import { LAB_EGFR, TILE_PAGES, type ValueSubject } from '@roadmap/health-core/plan-rows';
-import { blockBadNumericKeys, blockNonIntegerKeys, bpSysAdvance, mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
+import { blockBadNumericKeys, mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import { pressureReadings, readingsOf, type DayReading } from '@roadmap/health-core/day-readings';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
@@ -33,7 +30,8 @@ import { draftDay, draftOn, transition as draftTransition, typedInOther, type Dr
 import { ErrorBoundary } from './ErrorBoundary';
 import { scrollToTop } from '../lib/reveal';
 import { useIsMobile } from '../lib/useIsMobile';
-import { useAutoAdvance } from '../lib/useAutoAdvance';
+import { useBpPair } from '../lib/useBpPair';
+import { bpPairForSave } from '../lib/vitals-cells';
 import { useRangeWait } from '../lib/useRangeWait';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
@@ -248,8 +246,6 @@ function PressureValue({ reading, ctx }: { reading: DayReading; ctx: RowContext 
 }
 
 /** The Add form's boxes; a pressure's two by their metric. */
-type Box = 'value' | 'sys' | 'dia';
-const BOX_METRIC = { sys: 'systolic_bp', dia: 'diastolic_bp' } as const;
 const PAIR = ['systolic_bp', 'diastolic_bp'] as const;
 /** The active row of each metric on `day`. */
 const dayRows = (history: ApiMeasurement[], metrics: readonly MetricType[], day: string) => {
@@ -283,9 +279,6 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   // Correct on a history row brings the form to that reading.
   const firstRef = useRef<HTMLInputElement>(null);
   useEffect(() => { if (draft.opened) firstRef.current?.focus(); }, []);
-  // The systolic moves on to the diastolic as the grid's pressure cell does (US-02 AC6, AC6c; Codex R2, H71).
-  const diaRef = useRef<HTMLInputElement>(null);
-  const advanceToDia = useAutoAdvance();
 
   const metrics = metric ? [metric] : PAIR;
   const rowsOn = (day: string) => dayRows(history, metrics, day);
@@ -303,32 +296,15 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   // The number typed is in the unit shown as it was typed. Another device's
   // unit choice (Lp(a)'s is in the record) would read it in the new one, so
   // the form clears and says so, as the grid's editor does (US-05 AC2).
-  // Each box's range error as it is typed, the table cell's words and wait (US-02 AC9, AC18); a blood pressure half
-  // waits by the grid's rule, beside the other half as it reads now (`pressureStillSaves`, US-03 AC16).
   const rangeWait = useRangeWait();
   const errorId = useId();
-  const check = (box: Box, typedText: string) => validateTypedValue(box === 'value' ? metric! : BOX_METRIC[box], typedText, box === 'value' ? unit : 'si');
-  const stillFits = (box: Box, typedText: string) => {
-    const { range } = check(box, typedText);
-    return box === 'value' ? mayStillFit(typedText, range.min, range.max)
-      : pressureStillSaves(typedText, range, parseLocalisedNumber(box === 'sys' ? dia : text), box === 'sys');
-  };
-  const waits = (box: Box, typedText: string) => rangeWait.waits(box, typedText) && (box === 'value' || stillFits(box, typedText));
-  const boxError = (box: Box, typedText: string) => {
-    const { error } = check(box, typedText);
-    return error && !waits(box, typedText) ? error : null;
-  };
-  const typed = (box: Box, value: string) => {
-    rangeWait.typed(box, value, stillFits(box, value));
-    sendDraft({ type: 'typed', box: box === 'dia' ? 'dia' : 'text', value, rows: rowsOn(date), erase: getShownErase(), unit });
+  const typed = (box: 'text' | 'dia', value: string) => {
+    if (metric) {
+      const { range } = validateTypedValue(metric, value, unit);
+      rangeWait.typed('value', value, mayStillFit(value, range.min, range.max));
+    }
+    sendDraft({ type: 'typed', box, value, rows: rowsOn(date), erase: getShownErase(), unit });
     send({ type: 'edited' });
-  };
-  // A blood pressure half takes the pressure rule's text, or refuses the change, as the grid's halves do (US-02 AC20).
-  const typedHalf = (box: 'sys' | 'dia', old: string, next: string): string | null => {
-    const value = pressureBoxText(old, next);
-    if (value === old) return null;
-    typed(box, value);
-    return value;
   };
   useEffect(() => {
     if (!typedInOther(entry, unit)) return;
@@ -345,21 +321,22 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   const takenText = !taken ? '' : metric ? `${savedCellText(metric, held[0]!.value, unit, held[0]!.comparator)} ${cellLabel(metric, unit)}`
     : held[0] && held[1] ? `${Math.round(held[0].value)}/${Math.round(held[1].value)} mmHg` : 'part of a reading';
 
+  const pair = useBpPair({
+    sys: metric ? '' : text, dia: metric ? '' : dia, onEnter: 'submit',
+    onSysChange: value => typed('text', value), onDiaChange: value => typed('dia', value),
+  });
+  const settle = metric ? rangeWait.settle : pair.settle;
   const parse = (): Record<string, number> | string => {
     if (!date || date > today) return 'Choose a day up to today.';
     if (metric) {
       const fault = text === '' ? 'Enter a value' : validateTypedValue(metric, text, unit).error;
       return fault ?? { [metric]: cellToSI(metric, readTypedValue(metric, text, unit)!, unit) };
     }
-    const fault = (text === '' || dia === '' ? 'Enter both numbers' : null)
-      ?? validateTypedValue('systolic_bp', text, 'si').error ?? validateTypedValue('diastolic_bp', dia, 'si').error;
-    if (fault) return fault;
-    const values = { systolic_bp: readTypedValue('systolic_bp', text, 'si')!, diastolic_bp: readTypedValue('diastolic_bp', dia, 'si')! };
-    return pressureInverted(values.systolic_bp, values.diastolic_bp) ? PRESSURE_ORDER : values;
+    return bpPairForSave(text, dia);
   };
 
   const add = () => withClaim(claim, async () => {
-    rangeWait.settle();
+    settle();
     const values = parse();
     if (typeof values === 'string') { send({ type: 'faulted', message: values }); return; }
     send({ type: 'sent' });
@@ -401,12 +378,11 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   // clear on ok wipes nothing typed after the press (H301, US-03 AC2b).
   const saving = form.kind === 'saving';
   // The refusal Add answered, then each box's own error, each said once; a box is described by its line.
-  // A pair the wrong way up shows before Add, as in the grid, and waits as a range error does (US-03 AC16).
-  const order = !metric && !waits('sys', text) && !waits('dia', dia) && pressureInverted(parseLocalisedNumber(text), parseLocalisedNumber(dia)) ? PRESSURE_ORDER : null;
-  const [valueError, sysError, diaError] = metric ? [boxError('value', text), null, null] : [null, boxError('sys', text) ?? order, boxError('dia', dia) ?? order];
+  const valueError = metric && !rangeWait.waits('value', text) ? validateTypedValue(metric, text, unit).error : null;
+  const { sysError, diaError } = pair;
   const alert = form.kind === 'ready' ? form.message : null;
   const lines = [...new Set([alert, valueError, sysError, diaError].filter((m): m is string => !!m))];
-  const box = (error: string | null) => ({ 'aria-invalid': !!error, 'aria-describedby': error ? `${errorId}${lines.indexOf(error)}` : undefined, onBlur: rangeWait.settle });
+  const box = (error: string | null | undefined) => ({ 'aria-invalid': !!error, 'aria-describedby': error ? `${errorId}${lines.indexOf(error)}` : undefined, onBlur: settle });
   return (
     <form ref={formRef} className="md-add" noValidate onSubmit={e => { e.preventDefault(); void add(); }}>
       <label className="md-add-field">
@@ -421,7 +397,7 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
         <label className="md-add-field">
           <span>Value</span>
           <span className="md-add-input">
-            <input type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('value', e.target.value)} {...box(valueError)}/>
+            <input type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)} {...box(valueError)}/>
             <span className="md-add-unit">{cellLabel(metric, unit)}</span>
           </span>
         </label>
@@ -429,16 +405,11 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
         <div className="md-add-field">
           <span>Reading</span>
           <span className="md-add-input">
-            <input ref={firstRef} type="text" inputMode="numeric" aria-label="Systolic (top number)" value={text} readOnly={saving} onKeyDown={blockNonIntegerKeys} onBeforeInput={refuseTypedPast('pressure')}
-                   {...box(sysError)} onChange={e => {
-                     const v = typedHalf('sys', text, e.target.value);
-                     if (v === null) return;
-                     const adv = bpSysAdvance(v, dia);
-                     advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
-                   }}/>
+            <input ref={firstRef} type="text" inputMode="numeric" aria-label="Systolic (top number)" value={text} readOnly={saving} onKeyDown={pair.onKey} onBeforeInput={pair.onBeforeInput}
+                   {...box(sysError)} onChange={e => pair.handleSysChange(e.target.value)}/>
             <span aria-hidden="true">/</span>
-            <input ref={diaRef} type="text" inputMode="numeric" aria-label="Diastolic (bottom number)" value={dia} readOnly={saving} onKeyDown={blockNonIntegerKeys} onBeforeInput={refuseTypedPast('pressure')}
-                   onChange={e => typedHalf('dia', dia, e.target.value)} {...box(diaError)}/>
+            <input ref={pair.diaRef} type="text" inputMode="numeric" aria-label="Diastolic (bottom number)" value={dia} readOnly={saving} onKeyDown={pair.onKey} onBeforeInput={pair.onBeforeInput}
+                   onChange={e => pair.handleDiaChange(e.target.value)} {...box(diaError)}/>
             <span className="md-add-unit">mmHg</span>
           </span>
         </div>

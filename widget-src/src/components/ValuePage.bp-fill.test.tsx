@@ -4,7 +4,7 @@
  * reading (today's as the page opens, or a day picked), shows that reading's
  * two numbers in the untouched boxes, so changing one and pressing "Save
  * correction" corrects it. Before, the boxes stayed empty and the save said
- * "Enter both numbers". Synthetic values.
+ * "A blood pressure needs both numbers.". Synthetic values.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -90,7 +90,7 @@ describe('US-03 AC13: a saved day picked in the Add form brings its reading', ()
     fireEvent.change(date, { target: { value: DAY } });
     expect([sys.value, dia.value]).toEqual(['140', '']);
     fireEvent.submit(view.container.querySelector('form.md-add')!);
-    await vi.waitFor(() => expect(screen.queryByRole('alert')?.textContent).toBe('Enter both numbers'));
+    await vi.waitFor(() => expect(screen.queryByRole('alert')?.textContent).toBe('A blood pressure needs both numbers.'));
     expect(onSave).not.toHaveBeenCalled();
   });
 
