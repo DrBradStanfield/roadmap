@@ -26,6 +26,7 @@ function stopTime(r: Row): number {
   return stampInstant(date);
 }
 
+// A day-only stop covers the whole local day it names; a stop with a time is compared as an instant.
 function stopAppliesToAnswer(r: Row, updatedAt: string, now: string) {
   const date = stopDate(r);
   const answer = stampInstant(updatedAt);
