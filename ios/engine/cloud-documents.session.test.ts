@@ -83,4 +83,17 @@ describe('documentSave on a record holding a document row this build cannot read
     expect(cloud.commits).toHaveLength(1);
     expect((cloud.commits[0] as [unknown, { documents: FileDocument[] }])[1].documents[0]).toEqual(hidden);
   });
+
+  it('a row whose fileRef is an object holding the new name: the original is put under " (2)", never that name', async () => {
+    const a = session('a');
+    const hidden = { id: 'hidden', title: 'Older letter', type: 'clinic_letter', date: '2026-09-14', fileRef: { path: 'Clinic letters/2026-09-14 Synthetic letter.pdf' },
+      contentHash: 'sha256-older', mimeType: 'application/pdf', extractedText: '', addedAt: NOW, metadata: {}, sourceFileName: 'older.pdf' } as unknown as FileDocument;
+    a.at.session.file.documents = [hidden];
+    cloud.open = a.at;
+    cloud.commits.length = 0;
+    const dated = JSON.stringify({ ...JSON.parse(choice), documentDate: '2026-09-14' });
+    const answer = JSON.parse(await documentSave('', letter, dated, new Uint8Array([1]).buffer, '[0,null]', NOW, 'phone'));
+    expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: true });
+    expect(a.puts).toEqual(['Clinic letters/2026-09-14 Synthetic letter (2).pdf']);
+  });
 });

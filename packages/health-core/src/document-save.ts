@@ -198,8 +198,19 @@ export async function saveDocuments<F>(
   const now = io.now ?? (() => new Date().toISOString());
   const newId = io.newId ?? freshId;
   const out: FileDocument[] = [];
-  // Names in use, a hidden row's too, so nothing is overwritten; only text is a name (US-65 AC2a).
-  const existingRefs = new Set(current.documents.map((d) => d.fileRef).filter((ref) => typeof ref === 'string'));
+  // Names in use, a hidden row's too, so nothing is overwritten (US-14): a text fileRef and every text
+  // in a list or object one, keys too (US-65 AC2a). Past 10,000 values in one row the Save refuses.
+  const existingRefs = new Set<string>();
+  for (const d of current.documents) {
+    const stack: unknown[] = [d.fileRef];
+    for (let n = 1; stack.length; n++) {
+      if (n > 10_000) throw new Error('A document row holds too many values to check which file names it uses.');
+      const ref = stack.pop();
+      if (typeof ref === 'string') existingRefs.add(ref);
+      else if (Array.isArray(ref)) for (const v of ref) stack.push(v);
+      else if (ref && typeof ref === 'object') for (const [k, v] of Object.entries(ref)) stack.push(k, v);
+    }
+  }
   // Content-hash dedup: re-uploading a file the record already holds with its
   // original must not create a second entry or a " (2)" blob. The review step
   // dedups extracted VALUES but knows nothing about originals.
