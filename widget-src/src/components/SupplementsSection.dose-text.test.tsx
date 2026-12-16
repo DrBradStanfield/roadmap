@@ -46,3 +46,24 @@ it('US-06 AC32: a refused edit puts back the dose from before it, but never over
   expect(box().value).toBe('5,0001');
   expect(screen.getByRole('alert')).not.toBeNull();
 });
+
+it('US-06 AC32a: "1.000" puts back the dose from before the edit, but never over a dose delivered since', () => {
+  const onSupplementChange = vi.fn();
+  const props = { onSupplementChange, onSupplementDelete: vi.fn() };
+  const view = render(<SupplementsSection supplements={[row(25)]} {...props}/>);
+  const box = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Test dose' });
+  for (const typed of ['1', '1.', '1.0', '1.00']) {
+    fireEvent.change(box(), { target: { value: typed } });
+    view.rerender(<SupplementsSection supplements={[row(1)]} {...props}/>);
+  }
+  fireEvent.change(box(), { target: { value: '1.000' } });
+  expect(onSupplementChange).toHaveBeenLastCalledWith('custom_test', 'Test', 25, 'mg');
+  view.rerender(<SupplementsSection supplements={[row(25)]} {...props}/>);
+  // A sync delivers 40 while the refused text shows; the next refused text with three digits after the mark leaves it.
+  view.rerender(<SupplementsSection supplements={[row(40)]} {...props}/>);
+  const calls = onSupplementChange.mock.calls.length;
+  fireEvent.change(box(), { target: { value: '2.000' } });
+  expect(onSupplementChange).toHaveBeenCalledTimes(calls);
+  expect(box().value).toBe('2.000');
+  expect(screen.getByRole('alert')).not.toBeNull();
+});
