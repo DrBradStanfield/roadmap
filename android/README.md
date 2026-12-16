@@ -24,8 +24,8 @@ value class, so a reason a later engine adds still decodes.
 
 No Kotlin compiler runs in this repo. The output keeps to plain kotlinx.serialization, and the test
 checks its structure (balanced brackets, no Swift left in it, every type declared), not a compile.
-The contract types 33 of 52 door answers (21 of 32 required and 12 of 20 optional).
-The client reads the other 19 as JSON text.
+The contract types 39 of 52 door answers (25 of 32 required and 14 of 20 optional).
+The client reads the other 13 as JSON text.
 
 ## How an Android client shares a rule
 

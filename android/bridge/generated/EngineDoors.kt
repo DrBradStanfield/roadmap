@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 81bec4da1f3a2a15
+// contractHash: e1da18e8c8d0be74
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -39,13 +39,13 @@ enum class EngineDoor(
     CLOUD_OPEN("cloudOpen", DoorKind.PROMISE, false, true, false, listOf("provider", "deviceId", "firstConnect", "mergePhone"), listOf(), "CloudRecordView"),
     CLOUD_REFRESH("cloudRefresh", DoorKind.PROMISE, false, true, false, listOf(), listOf(), "CloudRefreshAnswer"),
     CLOUD_VISIBLE("cloudVisible", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
-    DOCUMENT_SAVE("documentSave", DoorKind.PROMISE, false, true, false, listOf("recordJson", "extractionJson", "choiceJson", "original", "erase", "nowIso", "deviceId"), listOf(), null),
+    DOCUMENT_SAVE("documentSave", DoorKind.PROMISE, false, true, false, listOf("recordJson", "extractionJson", "choiceJson", "original", "erase", "nowIso", "deviceId"), listOf(), "DocumentSaveAnswer"),
     ERASE_PHONE_JSON("erasePhoneJson", DoorKind.SETTLE, false, true, false, listOf("recordText", "historyText", "nowIso", "deviceId"), listOf(), "PhoneEraseAnswer"),
     HEALTH_WRITES_JSON("healthWritesJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf(), "List<HealthWrite>"),
     HISTORY_JSON("historyJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "metric", "nowIso", "deviceId", "unitsJson"), listOf("series"), "MetricHistory"),
     MERGE_JSON("mergeJson", DoorKind.SYNC, false, true, false, listOf("localJson", "remoteJson", "nowIso", "deviceId"), listOf(), null),
     NEW_RECORD_JSON("newRecordJson", DoorKind.SYNC, false, true, false, listOf("nowIso", "deviceId", "locale", "timeZone"), listOf(), null),
-    NUMBER_JSON("numberJson", DoorKind.SYNC, false, true, false, listOf("text"), listOf(), null),
+    NUMBER_JSON("numberJson", DoorKind.SYNC, false, true, false, listOf("text"), listOf(), "Double?"),
     CONVERT_JSON("convertJson", DoorKind.SYNC, false, true, false, listOf("metric", "value", "from", "to"), listOf(), "UnitConversion"),
     PLAN_JSON("planJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf(), null),
     LIBRARY_INDEX_JSON("libraryIndexJson", DoorKind.SYNC, false, true, false, listOf(), listOf(), "LibraryIndex"),
@@ -53,8 +53,8 @@ enum class EngineDoor(
     ABOUT_PAGE_FOR("aboutPageFor", DoorKind.SYNC, false, true, false, listOf("metricKey"), listOf(), "LibraryLink?"),
     REMINDERS_JSON("remindersJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf("firstSeenJson"), "PhoneReminders"),
     SCREEN_JSON("screenJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf("isUS"), "ScreenAnswer"),
-    SECTIONS_JSON("sectionsJson", DoorKind.SYNC, false, true, false, listOf("planJson"), listOf(), null),
-    FILE_NAMES_JSON("fileNamesJson", DoorKind.SYNC, false, true, false, listOf("filesJson"), listOf(), null),
+    SECTIONS_JSON("sectionsJson", DoorKind.SYNC, false, true, false, listOf("planJson"), listOf(), "List<PlanSection>"),
+    FILE_NAMES_JSON("fileNamesJson", DoorKind.SYNC, false, true, false, listOf("filesJson"), listOf(), "List<String>"),
     SETTLED_JSON("settledJson", DoorKind.SYNC, false, false, false, listOf(), listOf(), null),
     LAB_SEARCH_JSON("labSearchJson", DoorKind.SYNC, true, true, false, listOf("text"), listOf(), "List<LabSearchMatch>"),
     BP_SYS_ADVANCE("bpSysAdvance", DoorKind.SYNC, true, true, false, listOf("systolic", "diastolic"), listOf(), "BpAdvance"),
@@ -69,11 +69,11 @@ enum class EngineDoor(
     UPLOAD_USAGE_JSON("uploadUsageJson", DoorKind.SYNC, true, true, false, listOf("stateJson"), listOf(), "UploadUsage"),
     UPLOAD_SAVE_JSON("uploadSaveJson", DoorKind.PROMISE, true, true, false, listOf("stateJson", "recordJson", "erase", "nowIso", "deviceId", "originalsJson", "readOriginal"), listOf(), "UploadSaveResult"),
     PHONE_UNIT_SYSTEM("phoneUnitSystem", DoorKind.SYNC, true, true, false, listOf("locale", "timeZone", "measurement", "regionMeasurement"), listOf(), null),
-    MEDICATION_RECORDS_RULES_JSON("medicationRecordsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),
+    MEDICATION_RECORDS_RULES_JSON("medicationRecordsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), "ClinicalRulesVersion"),
     MEDICATION_LIST_JSON("medicationListJson", DoorKind.SYNC, true, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf(), null),
     MEDICATION_REVIEW_JSON("medicationReviewJson", DoorKind.SYNC, true, true, false, listOf("recordJson", "recordId", "incomplete", "nowIso", "deviceId"), listOf(), null),
     MEDICATION_IMPORT_JSON("medicationImportJson", DoorKind.PROMISE, true, true, false, listOf("recordsJson", "recordJson", "recordId", "erase", "nowIso", "deviceId"), listOf(), "MedicationImportResult"),
     MEDICATION_REVIEW_SAVE_JSON("medicationReviewSaveJson", DoorKind.PROMISE, true, true, false, listOf("draftJson", "incomplete", "recordJson", "recordId", "erase", "nowIso", "deviceId"), listOf(), "MedicationReviewResult"),
-    LAB_RESULTS_RULES_JSON("labResultsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),
+    LAB_RESULTS_RULES_JSON("labResultsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), "ClinicalRulesVersion"),
     PHONE_EDIT("phoneEdit", DoorKind.SYNC, true, true, false, listOf("recordJson", "editJson", "shownEpoch", "shownUnits", "shownLpaUnit", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome");
 }
