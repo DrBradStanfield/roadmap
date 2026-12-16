@@ -297,6 +297,9 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   // meanwhile refuses it (US-16 AC2a).
   const seen = entry.phase === 'blank' ? null : entry.seen;
   const held = seen ? seen.rows : rowsOn(date);
+  // After each `changed` answer the rows are read from the render that shows the save's re-read, never the press's (US-62 AC10d).
+  const [refusals, countRefusal] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { if (refusals) sendDraft({ type: 'refused', form: draft.form, rows: rowsOn(date), erase: getShownErase() }); }, [refusals]);
   // The number typed is in the unit shown as it was typed. Another device's
   // unit choice (Lp(a)'s is in the record) would read it in the new one, so
   // the form clears and says so, as the grid's editor does (US-05 AC2).
@@ -384,7 +387,7 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
     send({ type: 'settled', why: why ?? null });
     if (why) {
       // The form now shows what is there, so the next press is a deliberate correction of it.
-      if (why === 'changed') sendDraft({ type: 'refused', form: draft.form, rows: rowsOn(date), erase: getShownErase() });
+      if (why === 'changed') countRefusal();
       return;
     }
     say(unchanged ? 'No change.' : taken ? 'Corrected.' : 'Added.');
