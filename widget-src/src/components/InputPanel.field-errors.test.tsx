@@ -7,7 +7,7 @@
  * cases below only check that About you's height still has it.
  */
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, isInaccessible, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, isInaccessible, render, screen, within } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
 import { withForms } from '../testing/panel-forms';
 import { myHealth } from '../testing/my-health-props';
@@ -131,6 +131,21 @@ it('US-02 AC5a: the onboarding\'s weight box carries its error; a cleared saved 
   expect(invalid(cleared('weightKg'))).toBeNull();
   expect(cleared('weightKg').getAttribute('aria-describedby')).toBe('weight-still-counts');
   expect(description(cleared('weightKg'))).toMatch(/^Your plan still uses 80 kg from /);
+});
+
+// US-06 AC15b: every control LongitudinalField draws (InputPanel's weight box is its one caller) is named by the
+// words on screen, in both unit systems. The tick shows only its icon, so its name is all a screen reader says.
+it.each([
+  ['si', 'Weight kg', 'kg', 'Save weight'],
+  ['conventional', 'Weight lbs', 'lbs', 'Save weight'],
+] as const)('US-06 AC15b: in %s units the onboarding weight box, its unit pill and its save tick are named %j, %j, %j', (unitSystem, box, pill, tick) => {
+  const field = renderPanel({ onboarding: WEIGHT_BOX, unitSystem })('weightKg').closest<HTMLElement>('.health-field')!;
+  expect(within(field).getAllByRole('spinbutton').map(el => el.id)).toEqual(['weightKg']);
+  expect(within(field).getByRole('spinbutton', { name: box }).id).toBe('weightKg');
+  expect(within(field).getAllByRole('button')).toEqual([
+    within(field).getByRole('button', { name: pill }), within(field).getByRole('button', { name: tick })]);
+  const tickButton = within(field).getByRole('button', { name: tick });
+  expect([tickButton.className, tickButton.getAttribute('aria-label')]).toEqual(['commit-tick-inline', tick]);
 });
 
 it('US-02 AC5a: the PSA box and the pack-years box carry their errors', () => {
