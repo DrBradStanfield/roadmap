@@ -67,3 +67,34 @@ it('US-06 AC32a: "1.000" puts back the dose from before the edit, but never over
   expect(box().value).toBe('2.000');
   expect(screen.getByRole('alert')).not.toBeNull();
 });
+
+it.each(['before', 'after'])('US-06 AC32a: a dose delivered %s the first refusal survives backspace and retyping', timing => {
+  const onSupplementChange = vi.fn();
+  const props = { onSupplementChange, onSupplementDelete: vi.fn() };
+  const section = (dose: number) => <SupplementsSection supplements={[row(dose)]} {...props}/>;
+  const view = render(section(25));
+  const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Test dose' });
+  const type = (value: string) => fireEvent.change(box, { target: { value } });
+  for (const value of ['1', '1.', '1.0', '1.00']) {
+    type(value);
+    view.rerender(section(1));
+  }
+  if (timing === 'before') view.rerender(section(40));
+  onSupplementChange.mockClear();
+  type('1.000');
+  if (timing === 'after') {
+    expect(onSupplementChange).toHaveBeenCalledWith('custom_test', 'Test', 25, 'mg');
+    view.rerender(section(25));
+    view.rerender(section(40));
+  } else {
+    expect(onSupplementChange).not.toHaveBeenCalled();
+  }
+  expect(box.value).toBe('1.000');
+  type('1.00');
+  expect(onSupplementChange).toHaveBeenLastCalledWith('custom_test', 'Test', 1, 'mg');
+  view.rerender(section(1));
+  type('1.000');
+  expect(onSupplementChange).toHaveBeenLastCalledWith('custom_test', 'Test', 40, 'mg');
+  expect(box.value).toBe('1.000');
+  expect(screen.getByRole('alert')).not.toBeNull();
+});
