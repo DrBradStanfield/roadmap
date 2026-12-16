@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S83,server,"Module timers beside their state: daily-cron.server.ts (day, intervalId) and discord-bot.server.ts (client, isRunning)",tidy,closed,"Closed 2026-12-17, tidy-up only: each start runs once at boot; a second start or a stop between login and ready does not happen in practice (realism bar).",,no

@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S84,iPhone Apple Health,LiveHealth.swift refresh keeps one started time across a queued second pass,tidy,closed,"Closed 2026-12-17: at most one extra read of Apple Health; nothing a person sees (realism bar).",,no

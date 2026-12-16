@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S85,tidy,"Paired values with no disagreement found: youtube-bot-api.server.ts token and expiry; ChatTranscript.swift pending, finished, error",tidy,closed,"Closed 2026-12-17: read end to end, every reader checks both; no change.",,no
