@@ -995,7 +995,7 @@
        },
        "reason": {
         "type": "string",
-        "description": "Why it was skipped or failed: unsupported, nested_zip, too_large, no_date, bad_date, quota, allowance, time, unreadable, too_many. The hint says it in the user’s words."
+        "description": "Why it was skipped or failed: unsupported, nested_zip, too_large, no_date, bad_date, quota, allowance, time, unreadable, too_many, refused, too_long. The hint says it in the user’s words."
        },
        "hint": {
         "type": "string",
@@ -1485,7 +1485,7 @@
        },
        "reason": {
         "type": "string",
-        "description": "Why it was skipped or failed: unsupported, nested_zip, too_large, no_date, bad_date, quota, allowance, time, unreadable, too_many. The hint says it in the user’s words."
+        "description": "Why it was skipped or failed: unsupported, nested_zip, too_large, no_date, bad_date, quota, allowance, time, unreadable, too_many, refused, too_long. The hint says it in the user’s words."
        },
        "hint": {
         "type": "string",
