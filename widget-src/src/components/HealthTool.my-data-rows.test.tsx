@@ -565,8 +565,8 @@ describe('US-62 AC10 review fixes: what Add expects is frozen when entry begins 
   });
 
   it('US-62 AC10d: a day another device filled that the page has not read yet: the refusal names it, and the next press corrects it', async () => {
-    // A browser runs the save's awaits with no current event, so React draws the re-read after the save answers.
-    // jsdom keeps the click as `window.event` through them; without this the re-read draws first.
+    // Force the order where the re-read is not yet drawn when the save answers: jsdom keeps the click
+    // as `window.event` through the save's awaits, which would let React draw it first.
     const own = Object.getOwnPropertyDescriptor(window, 'event');
     Object.defineProperty(window, 'event', { get: () => undefined, configurable: true });
     try {
