@@ -134,7 +134,7 @@ it('US-02 AC5a: the onboarding\'s weight box carries its error; a cleared saved 
 });
 
 // US-06 AC15b: every control LongitudinalField draws (InputPanel's weight box is its one caller) is named by the
-// words on screen, in both unit systems. The tick shows only its icon, so its name is all a screen reader says.
+// words on screen, in both unit systems. The tick shows only its icon, so its aria-label is its whole accessible name.
 it.each([
   ['si', 'Weight kg', 'kg', 'Save weight'],
   ['conventional', 'Weight lbs', 'lbs', 'Save weight'],
