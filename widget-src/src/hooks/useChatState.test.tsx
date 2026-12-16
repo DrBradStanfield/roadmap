@@ -143,7 +143,7 @@ describe('US-15 AC57 — a failed send puts the question back in the box', () =>
     expect(hook.result.current.state.inputText).toBe('What about ApoB?');
     expect(hook.result.current.state.error).toBe('Network error');
     // Other tabs mirror the box, so they get the question back too.
-    expect(postInputSync).toHaveBeenLastCalledWith('test', 'What about ApoB?');
+    expect(postInputSync).toHaveBeenLastCalledWith('test', { text: 'What about ApoB?', cut: false, erase: 'erase-1' });
   });
 
   it('text already in the box (mirrored from another tab) is kept', async () => {

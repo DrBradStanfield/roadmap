@@ -87,9 +87,8 @@ export function sendsOnEnter(e: React.KeyboardEvent): boolean {
 
 export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemoteConversationSelected, onProposeEdit, articleHandle }: UseChatStateOptions) {
   const [instanceId] = useState(generateInstanceId);
-  const [inputText, setInputText] = useState('');
   // A paste cut at MAX_CHARS (US-15 AC26): said in the error line until the box is next edited.
-  const [cut, setCut] = useState(false);
+  const [{ text: inputText, cut }, setDraft] = useState({ text: '', cut: false });
   // A landed answer's thinking summary and articles read, by message id, for
   // this session only (AC17/AC22). Never persisted: not in `messages` (so not synced
   // to other tabs or written to the user's cloud chat history) and never sent to the server.
@@ -103,7 +102,10 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   // The box as typed, before the re-render (US-15 AC57): a failed send puts its question back only into an empty box.
   const inputTextRef = useRef(inputText);
-  useEffect(() => { inputTextRef.current = inputText; }, [inputText]);
+  const showDraft = useCallback((text: string, cut: boolean) => {
+    inputTextRef.current = text;
+    setDraft({ text, cut });
+  }, []);
 
   // Other tabs' sends in flight (US-15 AC17c); this tab's own is the store's turn.
   const { othersBusy, othersReplyIn, othersBusyNow, ownEnded, onRemote } = useChatBusy();
@@ -200,6 +202,11 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
 
   const setCards = useCallback((next: Record<string, SubscriptionCardState>) => { cardsRef.current = next; setCardsById(next); }, []);
 
+  const writeDraft = useCallback((text: string, cut: boolean) => {
+    showDraft(text, cut);
+    postInputSync(instanceId, { text, cut, erase: store.getSnapshot().erase.shown });
+  }, [instanceId, showDraft, store]);
+
   /** Each effect through its door, in the order the store lists them. */
   function run(effect: Effect): Promise<void> | void {
     const p = latest.current;
@@ -210,15 +217,15 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
       case 'take-edits': return p.onProposeEdit?.take(effect.edits, effect.erase, effect.stayed, effect.refusals);
       case 'edits-ask': p.onProposeEdit?.ask(); return;
       case 'edits-leave': return p.onProposeEdit?.leave();
-      case 'set-input': // the box is set now, before the re-render (US-15 AC57); other tabs mirror it
-        inputTextRef.current = effect.text;
-        setInputText(effect.text);
-        setCut(false);
-        return postInputSync(instanceId, effect.text);
+      case 'set-input': return writeDraft(effect.text, false);
       case 'focus-input': return inputRef.current?.focus();
       case 'keep-approach': return setApproachById((prev) => ({ ...prev, [effect.id]: effect.approach }));
       case 'add-card': return setCards({ ...cardsRef.current, [effect.id]: { card: effect.card as SubscriptionCard, phase: 'idle' } });
-      case 'clear-extras': setApproachById({}); return setCards({});
+      case 'clear-extras':
+        postInputSync(instanceId, null);
+        showDraft('', false);
+        setApproachById({});
+        return setCards({});
       case 'remote-selected': return p.onRemoteConversationSelected?.();
       case 'post-state': return postState();
       case 'post-new': return postSync({ instanceId, type: 'thread-new', payload: {}, ts: Date.now() });
@@ -232,7 +239,9 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     if (msg.instanceId === instanceId) return;
     if (msg.type === 'input') {
       // Only mirror if this instance's input isn't focused (focus = authoritative)
-      if (document.activeElement !== inputRef.current) setInputText(msg.payload.text);
+      const { text, cut, erase } = msg.payload;
+      if (document.activeElement !== inputRef.current && erase === store.getSnapshot().erase.shown
+        && typeof text === 'string' && text.length <= MAX_CHARS) showDraft(text, Boolean(cut));
       return;
     }
     if (msg.type === 'state') {
@@ -244,7 +253,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     }
     if (msg.type === 'thread-new') void store.dispatch({ type: 'mirror-new' });
     else if (msg.type === 'thread-deleted') void store.dispatch({ type: 'thread-gone', id: msg.payload.id, tell: false });
-  }), [instanceId, store, onRemote]);
+  }), [instanceId, store, onRemote, showDraft]);
 
   const loadConversationsIfNeeded = useCallback(() => store.dispatch({ type: 'list-wanted', guest: !isLoggedIn }), [isLoggedIn, store]);
 
@@ -283,17 +292,12 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
 
   const dismissSubscription = useCallback((messageId: string) => {
     const entry = cardsRef.current[messageId];
-    if (entry?.phase === 'idle') setCards({ ...cardsRef.current, [messageId]: { ...entry, phase: 'closed', dismissed: true } });
+    if (entry?.phase === 'idle') setCards({ ...cardsRef.current, [messageId]: { card: entry.card, phase: 'closed', dismissed: true } });
   }, [setCards]);
 
   const handleInputChange = useCallback((text: string) => {
-    const sliced = cutText(text, MAX_CHARS);
-    // Say so when a paste is cut (US-15 AC26); the next edit within the cap clears it.
-    setCut(text.length > MAX_CHARS);
-    inputTextRef.current = sliced;
-    setInputText(sliced);
-    postInputSync(instanceId, sliced);
-  }, [instanceId]);
+    writeDraft(cutText(text, MAX_CHARS), text.length > MAX_CHARS);
+  }, [writeDraft]);
 
   return {
     state: {
