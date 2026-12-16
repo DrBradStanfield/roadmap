@@ -139,7 +139,7 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    compare what main changed since the PR's green run with what the PR changes (`git diff --name-only
    origin/main...HEAD` and `git diff --name-only HEAD...origin/main`). **Merge main in first only if** main
    changed a file the PR changes, a file the PR's changed files import directly, a generated file's output or
-   its generator script (`tools/generated-files.json` lists them), or a workflow file, or GitHub says the PR conflicts. Changes on main to `docs/user-stories.md`,
+   its generator script (`tools/generated-files.json` lists them), or a workflow file, or GitHub says the PR conflicts. Changes on main to `docs/user-stories.md`, `docs/stories/*.md`,
    `docs/untangle/**`, `docs/gotchas.md` or `scripts/file-size-baseline.json` do not count when the PR merges
    without conflict. To merge main in: `git merge --no-edit origin/main` (its own command), re-review that
    part (PR 150), push, and let CI run again; otherwise merge as is. What that skips (main changed a file the
@@ -304,8 +304,9 @@ and Brad merges them. One at a time, each merge made the rest conflict and re-ru
    with a skipped one that main lacks (built on its head or a middle commit: skip both, or neither); a skipped
    head it cannot fetch stops it (exit 4). Before anything merges it fetches each head and refuses a moved one
    (exit 1); then it merges the reviewed head as is (GitHub then marks the PR merged when the batch lands), and
-   merges add-only `docs/user-stories.md` conflicts (both sides' `- AC`
-   lines, in order). The tool proves that merge changed the stories file by exactly the PR's own lines
+   merges add-only conflicts in story files. Edit ACs in `docs/user-stories.md` or the linked
+   `docs/stories/US-NN.md`. The tool keeps both sides' added ACs or new story links in order.
+   It proves each file changed by exactly the PR's own lines
    (exit 3 and the merge undone if not), so those conflicts need no reviewer re-check. An AC number repeated in a block with different text, one the story already has outside the block, or any other conflict
    stops it (exit 2): fix it by hand and get one scoped re-check by a fresh adversary, since the fix is new lines.
    A conflict in a generated file (the engine contract in `ios/HealthRoadmap/Engine/Generated/` and

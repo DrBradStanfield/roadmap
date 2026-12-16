@@ -1,6 +1,6 @@
 # Medicines from Health Records
 
-[US-78](../user-stories.md#us-78--i-see-all-my-medicines-from-health-records-and-choose-what-goes-into-my-plan) · Design, 14 December 2026. Record readers and engine held for integration.
+[US-78](../user-stories.md) · Design, 14 December 2026. Record readers and engine held for integration.
 
 A provider can send an order, a statement of use and a supply for the same medicine.
 Show all three. Only the person can say which medicine they take. Keep that answer

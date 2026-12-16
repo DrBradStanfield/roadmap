@@ -20,7 +20,7 @@
  *
  * Scope: `docs/loops/**` except Brad's files (docs/loops/REGISTRY.md and _TEMPLATE.md, and a segment LOOP.md,
  * RULES.md or lint-allowlist.json at any depth; each as a file or a folder, case ignored), plus exactly
- * docs/user-stories.md. Loop paths are printable ASCII (0x20-0x7e) and hold no segment starting `.git`, case
+ * docs/user-stories.md and docs/stories/US-<digits>.md. Loop paths are printable ASCII (0x20-0x7e) and hold no segment starting `.git`, case
  * ignored. Never a gitlink or a symlink. Checked on the net change, on every non-merge commit since main against
  * its parent, and on every merge by its combined diff (what the merge itself made, never what it brought from
  * main). Anything else goes by a `claude/` branch and PR (docs/loops/LOOP.md § Repo rules). Cloud copies are
@@ -146,7 +146,8 @@ function isBrads(path) {
 }
 
 function inScope(path) {
-  return path === 'docs/user-stories.md' || (path.startsWith('docs/loops/') && path.length > 'docs/loops/'.length);
+  return path === 'docs/user-stories.md' || /^docs\/stories\/US-\d+\.md$/.test(path)
+    || (path.startsWith('docs/loops/') && path.length > 'docs/loops/'.length);
 }
 
 /**
@@ -282,7 +283,7 @@ function main() {
   if (bad.size) {
     const list = [...bad];
     refuse(`outside a loop's scope: ${list.slice(0, 5).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more` : ''}. `
-      + 'Loops push only docs/loops/ in plain ASCII, no .git* names (not REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md or lint-allowlist.json) and docs/user-stories.md; '
+      + 'Loops push only docs/loops/ in plain ASCII, no .git* names (not REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md or lint-allowlist.json), docs/user-stories.md and docs/stories/US-<digits>.md; '
       + 'land the rest by a claude/ branch and PR.');
   }
 

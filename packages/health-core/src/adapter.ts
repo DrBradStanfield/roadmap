@@ -264,6 +264,8 @@ export interface WriteOptions { everyCopy?: boolean }
 
 export interface WriteResult {
   version: string;
+  /** The uploaded body when the adapter changed it before writing (US-10 AC24). */
+  written?: object;
   /** What the user should hear about a write that landed (US-10 AC4a). */
   warning?: string;
 }
