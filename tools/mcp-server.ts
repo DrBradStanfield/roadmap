@@ -82,26 +82,31 @@ in this process's memory between the two calls; a restart loses them).
  * restart loses a pending import, and the answer is to extract again. No
  * `extract`: nothing here has a key or a network (AC11).
  */
-const pending = new Map<string, { payload: ImportPayload; expiresAt: number }>();
+const pending = new Map<string, { payload: ImportPayload; expiresAt: number; timer: NodeJS.Timeout }>();
+
+function forget(id: string): void {
+  clearTimeout(pending.get(id)?.timer);
+  pending.delete(id);
+}
+
 const receipts: ImportSurface = {
   budgetMs: 30_000,
   async stash(payload) {
-    const nowMs = Date.parse(payload.createdAt);
-    // An extract never committed would otherwise sit in memory for the process's life.
-    for (const [id, entry] of pending) if (entry.expiresAt <= nowMs) pending.delete(id);
-    const expiresAt = nowMs + RECEIPT_LIFETIME_SECONDS * 1000;
-    pending.set(payload.id, { payload, expiresAt });
+    const expiresAt = Date.parse(payload.createdAt) + RECEIPT_LIFETIME_SECONDS * 1000;
+    const timer = setTimeout(forget, expiresAt - Date.now(), payload.id).unref();
+    pending.set(payload.id, { payload, expiresAt, timer });
     return { receipt: payload.id, expiresAt: new Date(expiresAt).toISOString() };
   },
   async open(commit: ImportCommit, _file, now) {
     const entry = pending.get(commit.receipt);
     if (!entry || entry.expiresAt <= Date.parse(now)) {
+      if (entry) forget(commit.receipt);
       return { refusal: 'That receipt is not one this server is holding, or it has expired (the server keeps a pending import in memory for an hour, and loses it on restart). Nothing was written. Extract again and show the user the fresh candidates.' };
     }
     return entry.payload;
   },
   async discard(payload) {
-    pending.delete(payload.id);
+    forget(payload.id);
   },
 };
 
@@ -183,6 +188,7 @@ export const MAX_LINE_BYTES = 8 * 1024 * 1024;
  * a backup rotation on nothing.
  */
 export async function serve(input: NodeJS.ReadableStream, output: Output, path: string): Promise<void> {
+  const refuseLine = () => output.write(`${JSON.stringify(rpcFailure(null, INVALID_REQUEST, 'That line is too long to read'))}\n`);
   let buffer = '';
   let overlong = false;
   input.setEncoding('utf8');
@@ -199,6 +205,10 @@ export async function serve(input: NodeJS.ReadableStream, output: Output, path: 
       lines.shift();
     }
     for (const raw of lines) {
+      if (Buffer.byteLength(raw) > MAX_LINE_BYTES) {
+        refuseLine();
+        continue;
+      }
       const line = raw.trim();
       if (!line) continue;
       let response: object | null;
@@ -211,9 +221,8 @@ export async function serve(input: NodeJS.ReadableStream, output: Output, path: 
       }
       if (response) output.write(`${JSON.stringify(response)}\n`);
     }
-    // Checked on the leftover part-line, after the complete ones are answered.
-    if (buffer.length > MAX_LINE_BYTES) {
-      output.write(`${JSON.stringify(rpcFailure(null, INVALID_REQUEST, 'That line is too long to read'))}\n`);
+    if (Buffer.byteLength(buffer) > MAX_LINE_BYTES) {
+      refuseLine();
       buffer = '';
       overlong = true;
     }
