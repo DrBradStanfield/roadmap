@@ -341,7 +341,7 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     expect(profileBanner()).toBeNull();
   });
 
-  it.each([ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED])('US-16 AC2e.i: "%s" replaces an earlier Save and Undo', async words => {
+  it.each([ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED])('US-16 AC6: "%s" replaces an earlier Save and Undo', async words => {
     const cloud = new MemoryCloud();
     const adapter = new HeldCloud(cloud);
     const view = await userOnStatin(adapter);

@@ -69,7 +69,7 @@ interface ChatEditsDeps {
   fullForm: boolean;
 }
 
-// What the chat's banners show, as one state (US-16 AC2e, US-67 AC2).
+// What the chat's banners show, as one state (US-16 AC2e, AC6, US-67 AC2).
 // Undo: a one-shot undo for a medication change the chat just applied (medications
 // auto-save, so the chat states the change; only this banner offers Undo). It holds every
 // row the change wrote, as it was before. 'unavailable': the change replaced a row this
