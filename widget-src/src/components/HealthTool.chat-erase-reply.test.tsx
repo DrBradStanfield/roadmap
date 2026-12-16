@@ -122,10 +122,10 @@ async function userOnStatin(adapter: HeldCloud, seed?: () => Promise<unknown>): 
 }
 
 /** The user asks a question in the real chat panel; the reply is held. */
-async function ask(view: RenderResult) {
+async function ask(view: RenderResult, value = 'I switched to atorvastatin 20 mg, my LDL was 3.2, and I am female') {
   const before = chatCall.sent;
   const box = view.container.querySelector('.health-tool-chat textarea')!;
-  fireEvent.change(box, { target: { value: 'I switched to atorvastatin 20 mg, my LDL was 3.2, and I am female' } });
+  fireEvent.change(box, { target: { value } });
   fireEvent.click(view.container.querySelector('.health-tool-chat [aria-label="Send"]')!);
   await waitFor(() => expect(chatCall.sent).toBe(before + 1));
 }
@@ -138,7 +138,7 @@ async function replyLands() {
     parseProposedEdit('propose_profile_edit', { sex: 'female' })!,
   ];
   await act(async () => {
-    chatCall.answer!({ result: { conversationId: 'conv-1', messageId: 'msg-1', content: 'Done, I have updated your statin.', proposedEdits }, error: null });
+    chatCall.answer!({ result: { conversationId: 'conv-1', messageId: `msg-${chatCall.sent}`, content: 'Done, I have updated your statin.', proposedEdits }, error: null });
   });
   await wait(1500);
 }
@@ -341,7 +341,7 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     expect(profileBanner()).toBeNull();
   });
 
-  it('a refused reply takes an earlier reply\'s Undo with it: "Not saved" and Undo never show together', async () => {
+  it.each([ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED])('US-16 AC2e.i: "%s" replaces an earlier Save and Undo', async words => {
     const cloud = new MemoryCloud();
     const adapter = new HeldCloud(cloud);
     const view = await userOnStatin(adapter);
@@ -349,19 +349,20 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await replyLands();
     expect(bodyText()).toContain('Medication updated from chat.');
     expect(undoButton()).toBeTruthy();
-    await ask(view);
-    const erase = adapter.hold();
+    expect(profileBanner()?.textContent).toContain('Save');
+    await ask(view, 'Please update my statin to atorvastatin 20 mg');
+    const erase = words === ERASE_IN_PROGRESS ? adapter.holdRead() : adapter.hold();
     const alert = vi.fn();
     vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
     fireEvent.click(await waitFor(() => deleteButton()));
     await erase.reached;
     await replyLands();
-    const shown = { notice: bodyText().includes(RECORD_CHANGED_SINCE_ASKED), undo: !!undoButton(), medLine: bodyText().includes('Medication updated from chat.') };
+    const shown = { notice: bodyText().includes(words), profile: !!profileBanner(), undo: !!undoButton(), medLine: bodyText().includes('Medication updated from chat.') };
     erase.release();
     await waitFor(() => expect(alert).toHaveBeenCalled());
     await wait(1500);
-    expect(shown).toEqual({ notice: true, undo: false, medLine: false });
+    expect(shown).toEqual({ notice: true, profile: false, undo: false, medLine: false });
   });
 
   // Chat-turn R6 (slice 2): the chat keeps its own copy of the erase shown, moved by useErase's mark effect.
