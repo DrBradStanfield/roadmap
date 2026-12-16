@@ -68,6 +68,26 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+it.each(['PDF', 'reminder'])('US-18 AC9: the %s address stays focusable and read-only until a failed send lets me edit it', async (box) => {
+  mocks.skip.value = box === 'reminder';
+  let fail!: () => void;
+  mocks.sendGuestReport.mockImplementationOnce(() => new Promise((resolve) => {
+    fail = () => resolve({ success: false, error: 'Please retry' });
+  }));
+  const view = showPlan();
+  const input = view.container.querySelector<HTMLInputElement>('input[type="email"]')!;
+  fireEvent.change(input, { target: { value: 'reader@example.com' } });
+  input.focus();
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await waitFor(() => expect(mocks.sendGuestReport).toHaveBeenCalledWith(input.value));
+  expect(document.activeElement).toBe(input);
+  expect(input.disabled).toBe(false);
+  expect(input.readOnly).toBe(true);
+  fail();
+  await view.findByText('Please retry');
+  expect(input.readOnly).toBe(false);
+});
+
 describe('US-18 AC6: what Save as PDF shows in each print state', () => {
   it('idle: Save as PDF, enabled, an empty note, no hidden report, no pulse', () => {
     const view = showPlan();

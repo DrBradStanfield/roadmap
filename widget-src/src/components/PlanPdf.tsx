@@ -279,6 +279,7 @@ function ReminderSignup({ hook }: { hook: GuestEmailHook }) {
           id="reminderEmail"
           placeholder="Email"
           value={email}
+          readOnly={state === 'sending'}
           onChange={(e) => { setEmail(e.target.value); setEmailError(''); }}
           onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
           className={emailError ? 'error' : ''}
@@ -329,6 +330,7 @@ export function GuestEmailCapture({ hook, formStage }: {
           aria-invalid={!!emailError}
           placeholder="Email"
           value={email}
+          readOnly={state === 'sending'}
           onChange={(e) => { setEmail(e.target.value); setEmailError(''); }}
           onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
           className={emailError ? 'error' : ''}
