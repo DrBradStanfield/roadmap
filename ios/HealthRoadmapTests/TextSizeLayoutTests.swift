@@ -115,6 +115,37 @@ final class TextSizeLayoutTests: XCTestCase {
         XCTAssertEqual(texts.cut, 0, "no words end in …")
     }
 
+    /// US-77 AC20: each question button's longer label wraps, never ends in "…", on an SE (the suite's narrowest
+    /// screen) from XXXL to the largest accessibility size, in an inset list as My health draws it.
+    func testTheQuestionButtonLabelsWrapAndNeverCut_US77_AC20() throws {
+        guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
+        let se = screens[0]
+        let cases = QuestionCard.all.flatMap { card in
+            [UIContentSizeCategory.extraExtraExtraLarge, .accessibilityExtraLarge, largest].map { (card, $0) }
+        }
+        let drawn = try drawnTexts(cases.map { card, category in
+            (List { QuestionCardButton(cards: [card]) }.listStyle(.insetGrouped), category, se.size)
+        })
+        for ((card, category), texts) in zip(cases, drawn) {
+            let say = "\(card.id) \(category.rawValue)"
+            XCTAssertGreaterThanOrEqual(texts.drawn, 1, "\(say): the label drew")
+            XCTAssertEqual(texts.cut, 0, "\(say): no words end in …")
+            if category == largest { XCTAssertGreaterThan(texts.lines, 1, "\(say): the label wraps") }
+        }
+    }
+
+    /// Brad 2026-12-11: a guide's "What numbers to look at" callout, its group labels (BMI, HbA1c) included, cuts no
+    /// words short on an SE at the largest size; the sheet scrolls instead. The callout sits under the lead.
+    func testTheNumbersCalloutNeverCutsItsWords() throws {
+        guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
+        let cards = QuestionCard.all.filter { !$0.numbers.isEmpty }
+        let drawn = try drawnTexts(cards.map { card in (NavigationStack { QuestionCardSheet(card: card) }, largest, screens[0].size) })
+        for (card, texts) in zip(cards, drawn) {
+            XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(card.id): the title, the lead and the callout drew")
+            XCTAssertEqual(texts.cut, 0, "\(card.id): no words end in …")
+        }
+    }
+
     /// US-54 AC8b: the real Apple Health page cuts no words short, its tiles included,
     /// on an SE and a 17e, from the default size to accessibility XL; the page scrolls instead.
     func testTheAppleHealthPageNeverCutsItsWords_US54_AC8b() throws {

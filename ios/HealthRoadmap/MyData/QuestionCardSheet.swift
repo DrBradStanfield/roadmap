@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A question card, open (`QuestionCard`): the question as its title, a one-line lead, then each short section
+/// A question card, open (`QuestionCard`): the question as its title, a one-line lead, the "What numbers to look
+/// at" callout when the card has one, then each short section
 /// under a small heading, its bullets or steps drawn by the library's own block views, then the sources. Static
 /// text, the same for every reader. A comfortable measure on wide screens, Dynamic Type throughout, a heading trait
 /// on every heading. While Clarity can see it, the screen is named "Library", as a library page is (US-77).
@@ -16,7 +17,7 @@ struct QuestionCardSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(card.label)
+                    Text(card.title)
                         .font(.title.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
@@ -25,6 +26,7 @@ struct QuestionCardSheet: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if !card.numbers.isEmpty { NumbersCallout(groups: card.numbers, note: card.numbersNote) }
                 ForEach(card.sections, id: \.heading) { section in
                     VStack(alignment: .leading, spacing: 12) {
                         Text(section.heading)
@@ -50,5 +52,46 @@ struct QuestionCardSheet: View {
             analytics?.event(.libraryPageOpened)
         }
         .onDisappear { presence?.pagesOpen -= 1 }
+    }
+}
+
+/// "What numbers to look at": a quiet reference box under the lead, in the diagrams' neutral fill (no status colour,
+/// no icon). Its title matches the section headings; a group's label (BMI, HbA1c) is a small grey caption read before
+/// its lines; the lines are plain rows, numbers unstyled; a card's note closes the box, small and grey. Static lines, the same for every reader: it reads no record.
+private struct NumbersCallout: View {
+    let groups: [QuestionCard.NumbersGroup]
+    let note: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(QuestionCard.numbersTitle)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                VStack(alignment: .leading, spacing: 8) {
+                    if let label = group.label {
+                        Text(label)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    ForEach(group.lines, id: \.self) { line in
+                        Text(line)
+                            .font(.subheadline)
+                            .lineSpacing(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            if let note {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .diagramCard(cornerRadius: 14)
     }
 }

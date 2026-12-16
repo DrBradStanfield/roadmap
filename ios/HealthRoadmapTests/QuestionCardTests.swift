@@ -22,7 +22,7 @@ final class QuestionCardTests: XCTestCase {
             XCTAssertTrue((3...5).contains(card.sections.count), "\(card.id): \(card.sections.count) sections")
             XCTAssertFalse(card.sources.isEmpty, card.id)
             XCTAssertTrue(card.sources.allSatisfy { $0.link != nil }, card.id)
-            let text = [card.lead] + card.sections.flatMap(\.blocks).flatMap(Self.lines)
+            let text = [card.lead] + card.numbers.flatMap(\.lines) + [card.numbersNote].compactMap { $0 } + card.sections.flatMap(\.blocks).flatMap(Self.lines)
             for line in text {
                 let lower = line.lowercased()
                 for banned in ["metformin", "the plan", "your result", "your hba1c", "you should", "eat less", "move more", "\u{2014}"] {
@@ -34,6 +34,47 @@ final class QuestionCardTests: XCTestCase {
                 XCTAssertTrue(section.blocks.contains { if case .bullets = $0 { true } else if case .steps = $0 { true } else { false } }, "\(card.id): \(section.heading) has no list")
             }
         }
+    }
+
+    /// US-77 AC20 (Brad 2026-12-11): the four buttons carry fixed labels. Each is a static of a type that takes no
+    /// record, and My health draws them from `byTopic`, so every reader sees the same words.
+    func testTheFourLabelsAreFixed_US77_AC20() {
+        let labels = ["weight-sugar": "Lower weight & blood sugar (diet, GLP-1s & more)", "protein": "How much protein do I need?",
+                      "apob": "Lower ApoB & cholesterol (diet, statins & more)", "blood-pressure": "Lower blood pressure (lifestyle, medicines & more)"]
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: QuestionCard.all.map { ($0.id, $0.label) }), labels)
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: QuestionCard.byTopic.values.joined().map { ($0.id, $0.label) }), labels)
+    }
+
+    /// Brad 2026-12-11: an open guide keeps its question as its title, apart from the button's label; protein's
+    /// label is its question.
+    func testEachGuideIsTitledByItsQuestion() {
+        let titles = ["weight-sugar": "How do I lower my weight and blood sugar?", "protein": "How much protein do I need?",
+                      "apob": "How do I lower my ApoB?", "blood-pressure": "How do I lower my blood pressure?"]
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: QuestionCard.all.map { ($0.id, $0.title) }), titles)
+        XCTAssertEqual(QuestionCard.protein.title, QuestionCard.protein.label)
+    }
+
+    /// Brad 2026-12-11: weight, ApoB and blood pressure open with "What numbers to look at"; protein has none. Each
+    /// line is a static of the card (scripts/question-card-numbers.test.ts holds each to its source), and a line that
+    /// moved up from a section is not repeated below.
+    func testThreeCardsOpenWithTheirNumbers() {
+        XCTAssertEqual(QuestionCard.numbersTitle, "What numbers to look at")
+        XCTAssertEqual(QuestionCard.all.filter { !$0.numbers.isEmpty }.map(\.id), ["weight-sugar", "apob", "blood-pressure"])
+        for card in QuestionCard.all {
+            let below = Set(card.sections.flatMap(\.blocks).flatMap(Self.lines))
+            XCTAssertTrue(below.isDisjoint(with: card.numbers.flatMap(\.lines) + [card.numbersNote].compactMap { $0 }), "\(card.id): a callout line also sits in a section")
+            XCTAssertFalse(card.numbers.contains { $0.lines.isEmpty }, "\(card.id): an empty group")
+        }
+        // The weight card's ranges sit under the My health measure names; the licence and diagnosis lines follow
+        // ungrouped. ApoB and blood pressure are one ungrouped run each.
+        XCTAssertEqual(QuestionCard.weightAndSugar.numbers.map(\.label), ["BMI", "HbA1c", nil])
+        XCTAssertEqual(QuestionCard.weightAndSugar.numbers.map(\.lines.count), [3, 3, 1])
+        XCTAssertEqual(QuestionCard.apoB.numbers.map(\.label), ["ApoB", "LDL cholesterol"])
+        XCTAssertEqual(QuestionCard.apoB.numbers.map(\.lines.count), [1, 1])
+        XCTAssertEqual(QuestionCard.bloodPressure.numbers.map(\.label), [nil])
+        // Only the weight card closes its box with a note, drawn last.
+        XCTAssertEqual(QuestionCard.all.compactMap(\.numbersNote), ["A range is not a diagnosis. Your doctor confirms one."])
+        XCTAssertNotNil(QuestionCard.weightAndSugar.numbersNote)
     }
 
     /// Each topic's grouped card on My health (MyDataView reads `byTopic`): Blood pressure lists its card (Brad
@@ -75,6 +116,7 @@ final class QuestionCardTests: XCTestCase {
         XCTAssertTrue(good.contains("The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor."))
         XCTAssertTrue(good.contains("Bempedoic acid: not recommended in pregnancy; talk to your doctor if you are pregnant or planning to be."))
         XCTAssertTrue(good.contains("Ezetimibe and PCSK9 inhibitors: not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be."))
-        XCTAssertTrue(good.contains("Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L)."))
+        // The ApoB goals line moved up into the card's numbers callout (Brad 2026-12-11), word for word.
+        XCTAssertEqual(QuestionCard.apoB.numbers.first?.lines.first, "Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L).")
     }
 }

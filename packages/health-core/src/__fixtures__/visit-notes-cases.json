@@ -1,0 +1,403 @@
+{
+  "reference": "packages/health-core/src/visit-notes.ts transition",
+  "maxOwnText": 200,
+  "maxItems": 30,
+  "questions": {
+    "weight-sugar": "Ask about weight & blood sugar options (including GLP-1s)",
+    "apob": "Ask about lowering ApoB & cholesterol (including statins)",
+    "blood-pressure": "Ask about blood pressure goals and options",
+    "protein": "Ask about daily protein needs"
+  },
+  "states": {
+    "empty": {
+      "items": []
+    },
+    "guide": {
+      "items": [
+        {
+          "id": "guide:apob",
+          "done": false,
+          "kind": "guide",
+          "guide": "apob"
+        }
+      ]
+    },
+    "mixed": {
+      "items": [
+        {
+          "id": "guide:weight-sugar",
+          "done": true,
+          "kind": "guide",
+          "guide": "weight-sugar"
+        },
+        {
+          "id": "a",
+          "done": false,
+          "kind": "own",
+          "text": "Ask about my knee"
+        }
+      ]
+    },
+    "full": {
+      "items": [
+        {
+          "id": "n1",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n2",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n3",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n4",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n5",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n6",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n7",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n8",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n9",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n10",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n11",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n12",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n13",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n14",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n15",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n16",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n17",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n18",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n19",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n20",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n21",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n22",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n23",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n24",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n25",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n26",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n27",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n28",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "n29",
+          "done": false,
+          "kind": "own",
+          "text": "q"
+        },
+        {
+          "id": "guide:protein",
+          "done": false,
+          "kind": "guide",
+          "guide": "protein"
+        }
+      ]
+    },
+    "collide": {
+      "items": [
+        {
+          "id": "guide:apob",
+          "done": false,
+          "kind": "own",
+          "text": "x"
+        }
+      ]
+    }
+  },
+  "events": {
+    "toggleApob": {
+      "type": "guideToggled",
+      "guide": "apob"
+    },
+    "toggleProtein": {
+      "type": "guideToggled",
+      "guide": "protein"
+    },
+    "addTrimmed": {
+      "type": "ownAdded",
+      "id": "b",
+      "text": "  Ask about sleep  "
+    },
+    "addBlank": {
+      "type": "ownAdded",
+      "id": "b",
+      "text": "  \n "
+    },
+    "add200": {
+      "type": "ownAdded",
+      "id": "b",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "add201": {
+      "type": "ownAdded",
+      "id": "b",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "add200Emoji": {
+      "type": "ownAdded",
+      "id": "b",
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    "add201Emoji": {
+      "type": "ownAdded",
+      "id": "b",
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    "addSameId": {
+      "type": "ownAdded",
+      "id": "a",
+      "text": "Again"
+    },
+    "checkA": {
+      "type": "checked",
+      "id": "a",
+      "done": true
+    },
+    "uncheckA": {
+      "type": "checked",
+      "id": "a",
+      "done": false
+    },
+    "checkApob": {
+      "type": "checked",
+      "id": "guide:apob",
+      "done": true
+    },
+    "uncheckWeight": {
+      "type": "checked",
+      "id": "guide:weight-sugar",
+      "done": false
+    },
+    "removeA": {
+      "type": "removed",
+      "id": "a"
+    },
+    "removeProtein": {
+      "type": "removed",
+      "id": "guide:protein"
+    },
+    "removeMissing": {
+      "type": "removed",
+      "id": "zz"
+    },
+    "erased": {
+      "type": "erased"
+    }
+  },
+  "cases": [
+    {"state":"empty","event":"toggleApob","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"empty","event":"toggleProtein","next":{"items":[{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"empty","event":"addTrimmed","next":{"items":[{"id":"b","done":false,"kind":"own","text":"Ask about sleep"}]}},
+    {"state":"empty","event":"addBlank","next":{"items":[]}},
+    {"state":"empty","event":"add200","next":{"items":[{"id":"b","done":false,"kind":"own","text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}},
+    {"state":"empty","event":"add201","next":{"items":[]}},
+    {"state":"empty","event":"add200Emoji","next":{"items":[{"id":"b","done":false,"kind":"own","text":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}]}},
+    {"state":"empty","event":"add201Emoji","next":{"items":[]}},
+    {"state":"empty","event":"addSameId","next":{"items":[{"id":"a","done":false,"kind":"own","text":"Again"}]}},
+    {"state":"empty","event":"checkA","next":{"items":[]}},
+    {"state":"empty","event":"uncheckA","next":{"items":[]}},
+    {"state":"empty","event":"checkApob","next":{"items":[]}},
+    {"state":"empty","event":"uncheckWeight","next":{"items":[]}},
+    {"state":"empty","event":"removeA","next":{"items":[]}},
+    {"state":"empty","event":"removeProtein","next":{"items":[]}},
+    {"state":"empty","event":"removeMissing","next":{"items":[]}},
+    {"state":"empty","event":"erased","next":{"items":[]}},
+    {"state":"guide","event":"toggleApob","next":{"items":[]}},
+    {"state":"guide","event":"toggleProtein","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"guide","event":"addTrimmed","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"},{"id":"b","done":false,"kind":"own","text":"Ask about sleep"}]}},
+    {"state":"guide","event":"addBlank","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"add200","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"},{"id":"b","done":false,"kind":"own","text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}},
+    {"state":"guide","event":"add201","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"add200Emoji","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"},{"id":"b","done":false,"kind":"own","text":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}]}},
+    {"state":"guide","event":"add201Emoji","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"addSameId","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"},{"id":"a","done":false,"kind":"own","text":"Again"}]}},
+    {"state":"guide","event":"checkA","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"uncheckA","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"checkApob","next":{"items":[{"id":"guide:apob","done":true,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"uncheckWeight","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"removeA","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"removeProtein","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"removeMissing","next":{"items":[{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"guide","event":"erased","next":{"items":[]}},
+    {"state":"mixed","event":"toggleApob","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"},{"id":"guide:apob","done":false,"kind":"guide","guide":"apob"}]}},
+    {"state":"mixed","event":"toggleProtein","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"mixed","event":"addTrimmed","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"},{"id":"b","done":false,"kind":"own","text":"Ask about sleep"}]}},
+    {"state":"mixed","event":"addBlank","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"add200","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"},{"id":"b","done":false,"kind":"own","text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}},
+    {"state":"mixed","event":"add201","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"add200Emoji","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"},{"id":"b","done":false,"kind":"own","text":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}]}},
+    {"state":"mixed","event":"add201Emoji","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"addSameId","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"checkA","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":true,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"uncheckA","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"checkApob","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"uncheckWeight","next":{"items":[{"id":"guide:weight-sugar","done":false,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"removeA","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"}]}},
+    {"state":"mixed","event":"removeProtein","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"removeMissing","next":{"items":[{"id":"guide:weight-sugar","done":true,"kind":"guide","guide":"weight-sugar"},{"id":"a","done":false,"kind":"own","text":"Ask about my knee"}]}},
+    {"state":"mixed","event":"erased","next":{"items":[]}},
+    {"state":"full","event":"toggleApob","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"toggleProtein","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"}]}},
+    {"state":"full","event":"addTrimmed","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"addBlank","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"add200","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"add201","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"add200Emoji","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"add201Emoji","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"addSameId","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"checkA","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"uncheckA","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"checkApob","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"uncheckWeight","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"removeA","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"removeProtein","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"}]}},
+    {"state":"full","event":"removeMissing","next":{"items":[{"id":"n1","done":false,"kind":"own","text":"q"},{"id":"n2","done":false,"kind":"own","text":"q"},{"id":"n3","done":false,"kind":"own","text":"q"},{"id":"n4","done":false,"kind":"own","text":"q"},{"id":"n5","done":false,"kind":"own","text":"q"},{"id":"n6","done":false,"kind":"own","text":"q"},{"id":"n7","done":false,"kind":"own","text":"q"},{"id":"n8","done":false,"kind":"own","text":"q"},{"id":"n9","done":false,"kind":"own","text":"q"},{"id":"n10","done":false,"kind":"own","text":"q"},{"id":"n11","done":false,"kind":"own","text":"q"},{"id":"n12","done":false,"kind":"own","text":"q"},{"id":"n13","done":false,"kind":"own","text":"q"},{"id":"n14","done":false,"kind":"own","text":"q"},{"id":"n15","done":false,"kind":"own","text":"q"},{"id":"n16","done":false,"kind":"own","text":"q"},{"id":"n17","done":false,"kind":"own","text":"q"},{"id":"n18","done":false,"kind":"own","text":"q"},{"id":"n19","done":false,"kind":"own","text":"q"},{"id":"n20","done":false,"kind":"own","text":"q"},{"id":"n21","done":false,"kind":"own","text":"q"},{"id":"n22","done":false,"kind":"own","text":"q"},{"id":"n23","done":false,"kind":"own","text":"q"},{"id":"n24","done":false,"kind":"own","text":"q"},{"id":"n25","done":false,"kind":"own","text":"q"},{"id":"n26","done":false,"kind":"own","text":"q"},{"id":"n27","done":false,"kind":"own","text":"q"},{"id":"n28","done":false,"kind":"own","text":"q"},{"id":"n29","done":false,"kind":"own","text":"q"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"full","event":"erased","next":{"items":[]}},
+    {"state":"collide","event":"toggleApob","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"toggleProtein","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"},{"id":"guide:protein","done":false,"kind":"guide","guide":"protein"}]}},
+    {"state":"collide","event":"addTrimmed","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"},{"id":"b","done":false,"kind":"own","text":"Ask about sleep"}]}},
+    {"state":"collide","event":"addBlank","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"add200","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"},{"id":"b","done":false,"kind":"own","text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}},
+    {"state":"collide","event":"add201","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"add200Emoji","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"},{"id":"b","done":false,"kind":"own","text":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}]}},
+    {"state":"collide","event":"add201Emoji","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"addSameId","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"},{"id":"a","done":false,"kind":"own","text":"Again"}]}},
+    {"state":"collide","event":"checkA","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"uncheckA","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"checkApob","next":{"items":[{"id":"guide:apob","done":true,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"uncheckWeight","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"removeA","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"removeProtein","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"removeMissing","next":{"items":[{"id":"guide:apob","done":false,"kind":"own","text":"x"}]}},
+    {"state":"collide","event":"erased","next":{"items":[]}}
+  ]
+}

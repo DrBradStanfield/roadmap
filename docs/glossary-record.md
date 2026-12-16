@@ -20,8 +20,8 @@ word to use, what it means, and the names that stay.
 - **Stored names:** record key `screeningHistory`; schema version 4 for a record that holds a row.
 
 ## G34. Question card (Proposed, pending Brad)
-- **Use:** question card. **Means:** a short static guide opened from a question row on My health ("How do I lower
-  my ApoB?"), the same for every reader.
+- **Use:** question card. **Means:** a short static guide opened from a question row on My health ("Lower ApoB &
+  cholesterol (diet, statins & more)"), the same for every reader.
 - **Code word:** `QuestionCard`, `QuestionCardButton`, `QuestionCardSheet`.
 
 ## G35. Kept safety withhold (Proposed, pending Brad)
