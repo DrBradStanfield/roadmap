@@ -29,44 +29,26 @@ export interface ABTest {
   updated_at: string;
 }
 
-export async function getABTests(): Promise<ABTest[]> {
-  if (!supabaseAdmin) return [];
-  const { data, error } = await supabaseAdmin
-    .from('ab_tests')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) {
-    console.error('Failed to fetch AB tests:', error.message);
-    return [];
-  }
-  return data || [];
+async function listABTests(activeOnly: boolean): Promise<ABTest[]> {
+  if (!supabaseAdmin) throw new Error('A/B database unavailable');
+  const query = supabaseAdmin.from('ab_tests').select('*');
+  if (activeOnly) query.eq('status', 'active');
+  const { data, error } = await query.order('created_at', { ascending: false });
+  if (error || !Array.isArray(data)) throw new Error('Failed to fetch A/B tests');
+  return data;
 }
 
-export async function getActiveABTests(): Promise<ABTest[]> {
-  if (!supabaseAdmin) return [];
-  const { data, error } = await supabaseAdmin
-    .from('ab_tests')
-    .select('*')
-    .eq('status', 'active')
-    .order('created_at', { ascending: false });
-  if (error) {
-    console.error('Failed to fetch active AB tests:', error.message);
-    return [];
-  }
-  return data || [];
-}
+export const getABTests = () => listABTests(false);
+export const getActiveABTests = () => listABTests(true);
 
 export async function getABTestById(testId: string): Promise<ABTest | null> {
-  if (!supabaseAdmin) return null;
+  if (!supabaseAdmin) throw new Error('A/B database unavailable');
   const { data, error } = await supabaseAdmin
     .from('ab_tests')
     .select('*')
     .eq('id', testId)
-    .single();
-  if (error) {
-    console.error('Failed to fetch AB test:', error.message);
-    return null;
-  }
+    .maybeSingle();
+  if (error) throw new Error('Failed to fetch A/B test');
   return data;
 }
 
@@ -86,15 +68,11 @@ export async function createABTest(name: string, target: ABTestTarget, variants:
 
 export async function updateABTestStatus(testId: string, status: ABTestStatus): Promise<boolean> {
   if (!supabaseAdmin) return false;
-  const { error } = await supabaseAdmin
+  const { error, count } = await supabaseAdmin
     .from('ab_tests')
-    .update({ status, updated_at: new Date().toISOString() })
+    .update({ status, updated_at: new Date().toISOString() }, { count: 'exact' })
     .eq('id', testId);
-  if (error) {
-    console.error('Failed to update AB test status:', error.message);
-    return false;
-  }
-  return true;
+  return !error && count === 1;
 }
 
 export interface ABTestResults {

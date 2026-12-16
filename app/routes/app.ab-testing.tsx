@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs, ActionFunctionArgs } from "react-router";
-import { data, useLoaderData, useSubmit, useNavigation } from "react-router";
-import { useState } from "react";
+import { data, useActionData, useLoaderData, useSubmit, useNavigation } from "react-router";
+import { useEffect, useState } from "react";
 import * as z from "../../packages/health-core/src/zod-classic";
 
 import type { AdminApiContext } from "../shopify.server";
@@ -42,69 +42,48 @@ async function getShopId(admin: AdminApiContext): Promise<string> {
   return (await result.json()).data.shop.id;
 }
 
-/** What a thrown Shopify GraphQL error may carry; every field is optional. */
-type ThrownGraphQLError = { body?: { errors?: { graphQLErrors?: unknown } }; message?: unknown } | null | undefined;
-
-function handleGraphQLError(e: ThrownGraphQLError, operation: string): { error: string } {
-  const details = e?.body?.errors?.graphQLErrors || e?.message || e;
-  console.error(`Failed to ${operation}:`, JSON.stringify(details, null, 2));
-  return { error: typeof details === 'string' ? details : JSON.stringify(details) };
+async function writeABMetafield(admin: AdminApiContext, shopId: string, tests: ABTest[]): Promise<boolean> {
+  const result = await admin.graphql(`
+    mutation MetafieldsSet($metafields: [MetafieldsSetInput!]!) {
+      metafieldsSet(metafields: $metafields) {
+        metafields { id }
+        userErrors { field message }
+      }
+    }
+  `, {
+    variables: {
+      metafields: [{
+        namespace: "health_roadmap",
+        key: "ab_config",
+        ownerId: shopId,
+        type: "json",
+        value: JSON.stringify(tests.map(t => ({
+          testId: t.id,
+          target: t.target,
+          variants: t.variants,
+        }))),
+      }],
+    },
+  });
+  const body = await result.json();
+  return !('errors' in body) && body.data?.metafieldsSet?.userErrors?.length === 0;
 }
 
-async function writeABMetafield(admin: AdminApiContext, shopId: string, tests: ABTest[]): Promise<{ error: string | null }> {
-  try {
-    const result = await admin.graphql(`
-      mutation MetafieldsSet($metafields: [MetafieldsSetInput!]!) {
-        metafieldsSet(metafields: $metafields) {
-          metafields { id }
-          userErrors { field message }
-        }
+async function deleteABMetafield(admin: AdminApiContext, shopId: string): Promise<boolean> {
+  const result = await admin.graphql(`
+    mutation metafieldsDelete($metafields: [MetafieldIdentifierInput!]!) {
+      metafieldsDelete(metafields: $metafields) {
+        deletedMetafields { ownerId namespace key }
+        userErrors { field message }
       }
-    `, {
-      variables: {
-        metafields: [{
-          namespace: "health_roadmap",
-          key: "ab_config",
-          ownerId: shopId,
-          type: "json",
-          value: JSON.stringify(tests.map(t => ({
-            testId: t.id,
-            target: t.target,
-            variants: t.variants,
-          }))),
-        }],
-      },
-    });
-    const resultJson = await result.json();
-    const errors = resultJson.data?.metafieldsSet?.userErrors;
-    if (errors?.length) return { error: errors[0].message };
-    return { error: null };
-  } catch (e) {
-    return handleGraphQLError(e as ThrownGraphQLError, 'write AB metafield');
-  }
-}
-
-async function deleteABMetafield(admin: AdminApiContext, shopId: string): Promise<{ error: string | null }> {
-  try {
-    const result = await admin.graphql(`
-      mutation metafieldsDelete($metafields: [MetafieldIdentifierInput!]!) {
-        metafieldsDelete(metafields: $metafields) {
-          deletedMetafields { ownerId namespace key }
-          userErrors { field message }
-        }
-      }
-    `, {
-      variables: {
-        metafields: [{ ownerId: shopId, namespace: "health_roadmap", key: "ab_config" }],
-      },
-    });
-    const resultJson = await result.json();
-    const errors = resultJson.data?.metafieldsDelete?.userErrors;
-    if (errors?.length) return { error: errors[0].message };
-    return { error: null };
-  } catch (e) {
-    return handleGraphQLError(e as ThrownGraphQLError, 'delete AB metafield');
-  }
+    }
+  `, {
+    variables: {
+      metafields: [{ ownerId: shopId, namespace: "health_roadmap", key: "ab_config" }],
+    },
+  });
+  const body = await result.json();
+  return !('errors' in body) && body.data?.metafieldsDelete?.userErrors?.length === 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -121,7 +100,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const testsWithEvents = tests.filter(t => t.status !== 'draft');
     const resultPromises = testsWithEvents.map(async (t) => {
       const r = await getABTestResults(t);
-      if (r) resultsMap[t.id] = r;
+      if (!r) throw new Error('Failed to load A/B results');
+      resultsMap[t.id] = r;
     });
     await Promise.all(resultPromises);
     return data({ tests, resultsMap, error: null });
@@ -158,53 +138,44 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const msg = e instanceof z.ZodError ? e.issues[0]?.message : 'Invalid test data';
         return data({ success: false, error: msg });
       }
-      const test = await createABTest(parsed.name, parsed.target, parsed.variants);
-      return data({ success: !!test, error: test ? null : 'Failed to create test' });
+      const test = await createABTest(parsed.name, parsed.target, parsed.variants).catch(() => null);
+      return data({ intent, success: !!test, error: test ? null : 'Failed to create test' });
     }
 
-    case 'activate': {
-      const testId = formData.get('testId') as string;
-      if (!testId) return data({ success: false, error: 'Missing testId' });
-
-      // Parallel: fetch test data, active tests, and shop ID simultaneously
-      const [test, activeTests, shopId] = await Promise.all([
-        getABTestById(testId),
-        getActiveABTests(),
-        getShopId(admin),
-      ]);
-      if (!test) return data({ success: false, error: 'Test not found' });
-
-      // Guard: only one active test per target element
-      const conflict = activeTests.find(t => t.target === test.target && t.id !== testId);
-      if (conflict) {
-        return data({ success: false, error: `"${conflict.name}" already targets ${test.target}. Pause it first.` });
-      }
-
-      await updateABTestStatus(testId, 'active');
-      // Re-query to get authoritative list, then sync metafield
-      const allActive = await getActiveABTests();
-      const metafieldResult = await writeABMetafield(admin, shopId, allActive);
-      if (metafieldResult.error) {
-        return data({ success: true, metafieldError: metafieldResult.error });
-      }
-      return data({ success: true });
-    }
-
+    case 'activate':
     case 'pause':
     case 'complete': {
       const testId = formData.get('testId') as string;
       if (!testId) return data({ success: false, error: 'Missing testId' });
-      const status: ABTestStatus = intent === 'complete' ? 'completed' : 'paused';
-      const [, shopId] = await Promise.all([
-        updateABTestStatus(testId, status),
-        getShopId(admin),
-      ]);
-      // Sync metafield with remaining active tests
-      const allActive = await getActiveABTests();
-      const metafieldResult = allActive.length
-        ? await writeABMetafield(admin, shopId, allActive)
-        : await deleteABMetafield(admin, shopId);
-      return data({ success: true, metafieldError: metafieldResult.error });
+      const status: ABTestStatus = intent === 'activate' ? 'active' : intent === 'complete' ? 'completed' : 'paused';
+      if (status === 'active') {
+        const [test, activeTests] = await Promise.all([
+          getABTestById(testId),
+          getActiveABTests(),
+        ]).catch(() => [null, null] as const);
+        if (!activeTests) return data({ success: false, error: 'Failed to load A/B tests.' });
+        if (!test) return data({ success: false, error: 'Test not found' });
+        const conflict = activeTests.find(t => t.target === test.target && t.id !== testId);
+        if (conflict) {
+          return data({ success: false, error: `"${conflict.name}" already targets ${test.target}. Pause it first.` });
+        }
+      }
+
+      const updated = await updateABTestStatus(testId, status).catch(() => false);
+      if (!updated) return data({ success: false, error: 'Failed to update test status.' });
+
+      const metafieldError = 'Status saved. Could not update the storefront.';
+      try {
+        const allActive = await getActiveABTests();
+        const shopId = await getShopId(admin);
+        const published = allActive.length
+          ? await writeABMetafield(admin, shopId, allActive)
+          : await deleteABMetafield(admin, shopId);
+        if (published) return data({ success: true, error: null });
+      } catch {
+        // The database already saved the status. Report the publication failure below.
+      }
+      return data({ success: false, error: metafieldError });
     }
 
     default:
@@ -324,7 +295,7 @@ function VariantField({ label, value, onChange, multiline }: {
         label={label}
         value={value}
         rows={2}
-        onChange={(e) => onChange(e.currentTarget.value)}
+        onInput={(e) => onChange(e.currentTarget.value)}
         autocomplete="off"
       />
     );
@@ -333,7 +304,7 @@ function VariantField({ label, value, onChange, multiline }: {
     <s-text-field
       label={label}
       value={value}
-      onChange={(e) => onChange(e.currentTarget.value)}
+      onInput={(e) => onChange(e.currentTarget.value)}
       autocomplete="off"
     />
   );
@@ -341,6 +312,8 @@ function VariantField({ label, value, onChange, multiline }: {
 
 export default function ABTesting() {
   const { tests, resultsMap, error } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const actionError = result?.error;
   const submit = useSubmit();
   const navigation = useNavigation();
   const isSubmitting = navigation.state === 'submitting';
@@ -351,15 +324,13 @@ export default function ABTesting() {
   const [variantAValue, setVariantAValue] = useState('');
   const [variantBValue, setVariantBValue] = useState('');
 
-  if (error) {
-    return (
-      <s-page heading="A/B Tests">
-        <s-section>
-          <s-text tone="critical">{error}</s-text>
-        </s-section>
-      </s-page>
-    );
-  }
+  useEffect(() => {
+    if (!result?.success || !('intent' in result) || result.intent !== 'create') return;
+    setShowCreate(false);
+    setTestName('');
+    setVariantAValue('');
+    setVariantBValue('');
+  }, [result]);
 
   const targetLabels: Record<ABTestTarget, string> = { heading: 'Heading', subheading: 'Subheading', 'email-guest-helper': 'Email Helper Text' };
   const targetLabel = targetLabels[testTarget];
@@ -375,10 +346,6 @@ export default function ABTesting() {
     formData.set('target', testTarget);
     formData.set('variants', JSON.stringify(variants));
     submit(formData, { method: 'post' });
-    setShowCreate(false);
-    setTestName('');
-    setVariantAValue('');
-    setVariantBValue('');
   };
 
   const handleAction = (testId: string, intent: string) => {
@@ -391,6 +358,8 @@ export default function ABTesting() {
   return (
     <s-page heading="A/B Tests">
       <s-stack gap="large">
+        {actionError && <s-banner tone="critical">{actionError}</s-banner>}
+        {error && <s-section><s-text tone="critical">{error}</s-text></s-section>}
         {/* Create New Test */}
         <s-section>
           <s-stack gap="base">
@@ -407,7 +376,7 @@ export default function ABTesting() {
                 <s-text-field
                   label="Test Name"
                   value={testName}
-                  onChange={(e) => setTestName(e.currentTarget.value)}
+                  onInput={(e) => setTestName(e.currentTarget.value)}
                   autocomplete="off"
                 />
                 <s-stack direction="inline" gap="small" alignItems="center">
@@ -428,7 +397,7 @@ export default function ABTesting() {
                   onChange={setVariantBValue}
                   multiline={testTarget !== 'heading'}
                 />
-                <s-button variant="primary" onClick={handleCreate} disabled={!testName || !variantAValue || !variantBValue || isSubmitting}>
+                <s-button variant="primary" onClick={handleCreate} disabled={!testName.trim() || !variantAValue.trim() || !variantBValue.trim() || isSubmitting}>
                   Create Test
                 </s-button>
               </s-stack>
@@ -447,7 +416,7 @@ export default function ABTesting() {
           />
         ))}
 
-        {tests.length === 0 && (
+        {!error && tests.length === 0 && (
           <s-section>
             <s-text color="subdued">No tests yet. Create one above.</s-text>
           </s-section>
