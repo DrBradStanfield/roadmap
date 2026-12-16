@@ -93,6 +93,17 @@ describe('uploadSave: one step for values and rows (US-52 AC8c)', () => {
     }
   });
 
+  it('US-65 AC2a: on a record holding a document row whose fileRef is not text, the same pick saves its values and originals', async () => {
+    const hidden = heldDoc({ id: 'hidden', contentHash: 'h-hidden', fileRef: 42 as unknown as string });
+    const io = cloud();
+    const out = await saveOn(MIXED, withDocs([heldDoc({}), hidden]), true, io);
+    expect(out.outcome).toEqual({ values: 2, documents: 1, archived: 1, unstored: 0 });
+    expect(io.stored.size).toBe(3);
+    // Each original's name holds the id of the row that files it (the record holds a fileRef this build cannot read).
+    for (const ref of io.stored.keys()) expect(out.file.documents.some((d) => d.fileRef === ref && ref.includes(` (${d.id})`)), ref).toBe(true);
+    expect(out.file.documents.find((d) => d.id === 'hidden')).toEqual(hidden);
+  });
+
   it('a replacement keeps the stored original its old archive row held (US-14 AC10)', async () => {
     // An archive row with the original, whose listed values are all gone: the file is read again.
     const old = heldDoc({ id: 'old', title: 'Lab results', type: 'pathology_report', contentHash: 'h-lab', fileRef: 'Lab results/lab.pdf', mimeType: 'application/pdf',
