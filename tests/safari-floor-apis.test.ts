@@ -15,12 +15,13 @@
  * zod's, `.bytes()` vs our own, `.transfer()`); iterator helpers on anything
  * but `.values()` / `.keys()` / `.entries()` (a generator's `.map().toArray()`);
  * and destructured statics (`const { withResolvers } = Promise`). Dependencies
- * are covered only as built into the committed storefront bundles (the last
+ * are covered only as built into the storefront bundles (the last
  * describe below).
  */
+import { assetsDir, missingBundles, storefrontJs } from './storefront-bundles';
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -91,14 +92,12 @@ describe('US-09 AC41a: no browser API newer than Safari 16.4 (AC41) outside its 
  * The same scan over the built storefront bundles, so a dependency counts too
  * (B12). pdf.js 4.x called Promise.withResolvers unguarded and every PDF read
  * failed below Safari 17.4 (b3d33a38a, sentry 6W); the source scan above never
- * reads node_modules. The bundles are committed, so CI needs no build step;
- * `build:shopify-prod` and `build:widget` write the same folder, so a local
- * build is scanned too.
+ * reads node_modules.
  * A bundled use passes only if it is feature-detected at its site, its fallback
  * is installed in the same chunk, or it is a pinned pdf.js site our reader
  * (getDocument, getTextContent, render) never runs.
  */
-const BUILT = 'extensions/health-tool-widget/assets';
+const skipBundles = missingBundles('all');
 /** Feature-detects as the minifier prints them, read in the text just before a use. */
 const SITE_GUARD: Record<string, RegExp> = {
   'AbortSignal.any': /typeof AbortSignal\.any\s*===?\s*["']function["']\s*\?\s*$/, // fetchOrFail, health-core adapter.ts
@@ -130,8 +129,8 @@ const UNREACHED: Array<{ file: string; api: string; near: string }> = [
 
 function builtHits(): Array<{ file: string; api: string; guarded: boolean; at: string; near: string }> {
   const out: Array<{ file: string; api: string; guarded: boolean; at: string; near: string }> = [];
-  for (const file of readdirSync(join(ROOT, BUILT)).filter((f) => f.endsWith('.js'))) {
-    const code = readFileSync(join(ROOT, BUILT, file), 'utf8');
+  for (const file of storefrontJs) {
+    const code = readFileSync(join(assetsDir, file), 'utf8');
     for (const { api, pattern } of ABOVE_FLOOR) {
       for (const m of code.matchAll(new RegExp(pattern.source, 'g'))) {
         const guarded = !!(SITE_GUARD[api]?.test(code.slice(Math.max(0, m.index - 80), m.index)) || CHUNK_GUARD[api]?.test(code));
@@ -142,23 +141,23 @@ function builtHits(): Array<{ file: string; api: string; guarded: boolean; at: s
   return out;
 }
 
-describe('US-09 AC41a: the built widget bundles, dependencies included, use no API newer than Safari 16.4 unguarded', () => {
-  const found = builtHits();
+describe.skipIf(skipBundles)('US-09 AC41a: the built widget bundles, dependencies included, use no API newer than Safari 16.4 unguarded', () => {
+  const found = skipBundles ? [] : builtHits();
 
   it('the scan reads the bundles and finds pdf.js\'s Promise.withResolvers calls behind their fallback (the control)', () => {
     expect(found.filter((h) => h.api === 'Promise.withResolvers' && h.guarded).length).toBeGreaterThan(0);
   });
 
   it('every chunk that inlines the pdf.js worker prepends the Promise.withResolvers fallback to it', () => {
-    const workers = readdirSync(join(ROOT, BUILT)).filter((f) => f.endsWith('.js') && readFileSync(join(ROOT, BUILT, f), 'utf8').includes('class WorkerMessageHandler'));
+    const workers = storefrontJs.filter((f) => readFileSync(join(assetsDir, f), 'utf8').includes('class WorkerMessageHandler'));
     expect(workers.length, 'no bundle inlines the pdf.js worker; read how it is loaded now').toBeGreaterThan(0);
-    for (const f of workers) expect(readFileSync(join(ROOT, BUILT, f), 'utf8'), f).toMatch(WORKER_PREFIX);
+    for (const f of workers) expect(readFileSync(join(assetsDir, f), 'utf8'), f).toMatch(WORKER_PREFIX);
   });
 
   it('every use is feature-detected, has its fallback in its chunk, or is a pinned pdf.js site our reader never runs', () => {
     const unguarded = found.filter((h) => !h.guarded);
     const pinsOf = (h: (typeof found)[number]) => UNREACHED.filter((p) => p.file === h.file && p.api === h.api && h.near.includes(p.near));
-    const unexplained = unguarded.filter((h) => pinsOf(h).length !== 1).map((h) => `${BUILT}/${h.file} uses ${h.api} (floor 16.4, US-09 AC41): ...${h.at}...`);
+    const unexplained = unguarded.filter((h) => pinsOf(h).length !== 1).map((h) => `${assetsDir}${h.file} uses ${h.api} (floor 16.4, US-09 AC41): ...${h.at}...`);
     const perPin = UNREACHED.map((p) => `${p.file} ${p.api} near ${p.near}: ${unguarded.filter((h) => pinsOf(h).includes(p)).length}`);
     expect({ unexplained, perPin }).toEqual({ unexplained: [], perPin: UNREACHED.map((p) => `${p.file} ${p.api} near ${p.near}: 1`) });
   });

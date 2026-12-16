@@ -190,6 +190,17 @@ describe('ci.yml jobs (US-64 AC12)', () => {
     expect(checks).not.toContain('test:all');
   });
 
+  it('checks builds both storefront groups before requiring their tests', () => {
+    const step = gateStep('checks', /^npx vitest run /);
+    expect(step.env?.REQUIRE_STOREFRONT).toBe('true');
+    for (const file of ['tests/safari-floor-apis.test.ts', 'widget-src/us-products-bundles.test.ts', 'widget-src/src/lib/sentry-bundles.test.ts']) {
+      expect(step.run!.split(/\s+/)).toContain(file);
+    }
+    for (const build of [/^npm run build:shopify-prod$/, /^npm run build:widget$/]) {
+      expect(job('checks').indexOf(gateStep('checks', build).run!)).toBeLessThan(job('checks').indexOf(step.run!));
+    }
+  });
+
   it('the checks job has one gitleaks step, and its scan exits 1 on any finding', () => {
     const step = gateStep('checks', /gitleaks/);
     expect(step.run).toMatch(/^set -euo pipefail$/m);

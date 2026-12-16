@@ -144,12 +144,16 @@ Two widget builds from the same source; behaviour differences come from vite
 `define` flags and Pages-only AI transport swaps. Both builds import the same
 local-first record API directly; TypeScript checks the actual data calls:
 
-**PRODUCTION CUTOVER DONE (2026-06-12):** `/pages/roadmap` now serves the v2
-local-first build (prod version `health-roadmap-726`). The production app's
-`extensions/health-tool-widget/blocks/app-block.liquid` was swapped to load
-`health-plan-v2.js`; build it with **`npm run build:shopify-prod`** (= build the
-shopify-prod config + copy the v2 assets into
-`extensions/health-tool-widget/assets`).
+**Storefront bundles.** The tool page loads `health-plan-v2.js` through
+`extensions/health-tool-widget/blocks/app-block.liquid`.
+Git ignores the generated JS and CSS in
+`extensions/health-tool-widget/assets`. From the repo root, run
+`npm run build:shopify-prod && npm run build:widget` before testing local changes.
+The first builds the tool and its lazy chunks. The second builds chat and the widgets.
+Without the required output, the Safari, product and Sentry tests print the command
+and skip their Shopify checks. CI builds both groups once in `checks` and fails if
+an entry is missing. Deploy rebuilds both before uploading maps and shipping the
+extension to both stores. The Fly server does not use these files.
 
 **LEGACY BUNDLE RETIRED (2026-06-15):** the old Supabase-backed `health-tool.js`
 IIFE bundle, its entry (`widget-src/src/index.tsx`), and its vite config
@@ -214,7 +218,7 @@ to both — deploy twice, see "Shopify app configs".**)
   `/pages/test` were all deleted, June 2026). `shopify app deploy` targets the
   **currently-active config**, which is whatever the last `shopify app config
   use` set (it drifts!). So:
-  - **Production: `shopify app config use shopify.app.toml` → `npm run build:shopify-prod`
+  - **Production: `shopify app config use shopify.app.toml` → `npm run build:shopify-prod` → `npm run build:widget`
     → `rm -f extensions/health-tool-widget/assets/*.map` → `shopify app deploy --allow-updates`.**
   - **Verify the success banner names the app you INTENDED** (prod
     `health-roadmap-<N>`, vs the education app) — `shopify app deploy` ships to
