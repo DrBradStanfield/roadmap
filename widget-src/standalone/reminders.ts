@@ -41,6 +41,7 @@ import {
 import type { EraseSeen } from '../src/lib/roadmap-data';
 import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter } from '../src/storage';
 import { eraseCancelTransition, toCancel } from './reminders-erase-cancel';
+import { holdsPush, marked, switchHold } from './reminders-switch-hold';
 import { cancelProofFor, post, postCancel } from './reminders-post';
 import { cancelReminders, unchangedSince } from './reminders-turn-off';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
@@ -121,19 +122,8 @@ function noReminderLane(backend: never): never {
   throw new Error(`No reminders lane for ${String(backend)}`);
 }
 
-/**
- * True from the moment this page's cloud switch cancels the old row until the
- * new enrolment lands (US-17 AC12). While true, the old token's row is a
- * tombstone the switch owns: a push would refill it, or 404 into a
- * "cancelled" nobody chose. A switch that never cancels holds nothing.
- * SWITCH_CANCELLED_KEY carries the same fact (as the old token) to the next
- * visit, because the tombstone outlives the page; the flag covers a browser
- * whose storage is blocked.
- */
-let switchHoldsOldToken = false;
 /** Tests only: a fresh page load, without re-importing the module. */
-export function resetSwitchHoldForTests(): void { switchHoldsOldToken = false; }
-const SWITCH_CANCELLED_KEY = 'hr_reminders_switch_cancelled';
+export function resetSwitchHoldForTests(): void { switchHold.send('newPage'); }
 
 /** The stored object as it was read: absent both times, or the same token's
  *  row by every field the cancel rule reads (status, provider, time, lamport;
@@ -238,7 +228,7 @@ export async function optInToReminders(
   }
   const refused = new Error('Reminder enrolment superseded by a decision made meanwhile.');
   if (!written && holdsActive(now)) throw refused;
-  if (!superseded || now?.status !== 'active') safeRemoveItem(SWITCH_CANCELLED_KEY);
+  if (!superseded || now?.status !== 'active') switchHold.send('clearMarker');
   const proof = await cancelProofFor(backend);
   // Check consent again after the proof lookup, just before sending (I3).
   if (written ? !supersededByErase() : holdsActive(getReminderOptIn())) throw refused;
@@ -324,13 +314,10 @@ export async function autoEnrolReminders(backend: Backend): Promise<void> {
       const proof = await cancelProofFor(optIn.provider);
       // I3: decided after the proof, from the opt-in standing now: a change made meanwhile stands.
       if (!storedAsRead(optIn, getReminderOptIn()) || !stillShown(erase)) return;
-      const cancelledBefore = safeGetItem(SWITCH_CANCELLED_KEY) === optIn.token;
-      switchHoldsOldToken = true;
-      safeSetItem(SWITCH_CANCELLED_KEY, optIn.token);
+      const cancelledBefore = switchHold.start(optIn.token);
       const res = await postCancel(optIn.token, proof);
       if (!res.ok) {
-        switchHoldsOldToken = cancelledBefore; // otherwise the old row is still live: pushes may carry on
-        if (!cancelledBefore) safeRemoveItem(SWITCH_CANCELLED_KEY);
+        switchHold.send(cancelledBefore ? 'refusedRetry' : 'refused');
         // The status code only: no address, no schedule (CLAUDE.md telemetry rule).
         const refused = new Error(`Old reminder row cancel failed (${res.status}).`);
         Sentry.captureException(refused, { tags: { area: 'reminders', op: 'switch-cancel' } });
@@ -345,10 +332,9 @@ export async function autoEnrolReminders(backend: Backend): Promise<void> {
     // there is no enrolment to announce, and the next visit refreshes again.
     // After a switch's cancel the file keeps the old opt-in until a new token
     // lands, so pushReminderSchedule holds off, on this visit and the next
-    // (SWITCH_CANCELLED_KEY), and no 404 can mark it cancelled.
+    // and no 404 can mark it cancelled.
     if ((await optInToReminders(backend, { silent: { from: optIn, retired } })).refreshed) return;
-    switchHoldsOldToken = false; // the new token is in the file
-    safeRemoveItem(SWITCH_CANCELLED_KEY);
+    switchHold.send('enrolled');
     try { sessionStorage.setItem(ENROL_NOTICE_KEY, '1'); } catch { /* the live event still fires */ }
     window.dispatchEvent(new Event('hr:reminders-changed'));  // re-render the control
     window.dispatchEvent(new Event('hr:reminders-enrolled')); // show the one-time notice
@@ -358,7 +344,7 @@ export async function autoEnrolReminders(backend: Backend): Promise<void> {
     // The marker only guards an ACTIVE opt-in. Once the file holds none (an
     // erase or a toggle-off landed during this run, whatever the enrolment
     // answered), no reminder token stays on the device (US-11 AC4).
-    if (getReminderOptIn()?.status !== 'active') safeRemoveItem(SWITCH_CANCELLED_KEY);
+    if (getReminderOptIn()?.status !== 'active') switchHold.send('clearMarker');
   }
 }
 
@@ -401,7 +387,7 @@ export async function cancelRemindersForErase(): Promise<(seen?: EraseSeen) => P
   // `seen.observed`: the erase's observed set; `seen.landed`: the copy that took its write (US-11 AC15).
   return async ({ observed, landed }: EraseSeen = { observed: undefined, landed: undefined }) => {
     // An erase leaves no reminder token on the device, not even a cancelled one.
-    safeRemoveItem(SWITCH_CANCELLED_KEY);
+    switchHold.send('clearMarker');
     const held = teardown;
     teardown = eraseCancelTransition(teardown, { type: 'committed' });
     // I3: decided here, from the rows standing now, and every cancel leaves in this task, keepalive,
@@ -449,8 +435,8 @@ export async function pushReminderSchedule(backend: Backend, keepalive = false):
   // switch that never cancelled holds nothing, so the old row keeps its
   // schedule current. A 404 on a token the switch cancelled is that
   // tombstone, not an email-link unsubscribe.
-  const cancelledBySwitch = safeGetItem(SWITCH_CANCELLED_KEY) === optIn.token;
-  if ((switchHoldsOldToken || cancelledBySwitch) && optIn.provider !== backend) return;
+  const hold = switchHold.read(optIn.token);
+  if (holdsPush(hold, optIn.provider !== backend)) return;
   try {
     const res = await post(
       { op: 'update', token: optIn.token, schedule: computeCurrentReminderSchedule() },
@@ -460,7 +446,7 @@ export async function pushReminderSchedule(backend: Backend, keepalive = false):
     // goes off. If that row has moved on meanwhile (a switch, an erase, a
     // toggle), or a switch cancelled this token while the request was in
     // flight, it says nothing about the current one (Codex R1, 2026-10-14).
-    if (res.status === 404 && !cancelledBySwitch && safeGetItem(SWITCH_CANCELLED_KEY) !== optIn.token
+    if (res.status === 404 && !marked(hold) && !marked(switchHold.read(optIn.token))
       && unchangedSince(optIn, getReminderOptIn())) {
       setReminderRows([{ ...optIn, status: 'cancelled' }], erase);
       window.dispatchEvent(new Event('hr:reminders-changed'));
