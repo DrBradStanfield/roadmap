@@ -9,9 +9,10 @@ import type { ChatConversation, ChatMessage } from './chat-api';
 
 const CHANNEL_NAME = 'hr_chat_sync';
 
-interface Draft { text: string; cut: boolean; erase: string }
+interface Draft { text: string; cut?: boolean; erase?: string }
 
 export type SyncMessage =
+  | { instanceId: string; type: 'draft-erased'; payload: { erase: string }; ts: number }
   | { instanceId: string; type: 'input'; payload: Draft; ts: number }
   // `sending` is the sender's own send in flight (US-15 AC17c). `isLoading` is
   // for an older bundle, which reads only it: any send the sender knows to be in
@@ -80,7 +81,7 @@ export function subscribeSync(handler: (msg: SyncMessage) => void): () => void {
 
 // rAF-throttled input broadcaster — batches keystrokes to one broadcast per animation frame
 let rafId: number | null = null;
-let pendingInput: { instanceId: string; payload: Draft } | null = null;
+let pendingInput: Extract<SyncMessage, { type: 'input' }> | null = null;
 
 /** A landed erase cancels the frame instead of broadcasting a blank over newer text (US-11 AC21). */
 export function postInputSync(instanceId: string, payload: Draft | null): void {
@@ -89,11 +90,12 @@ export function postInputSync(instanceId: string, payload: Draft | null): void {
     rafId = pendingInput = null;
     return;
   }
-  pendingInput = { instanceId, payload };
+  // A background tab can run this frame long after an erase in another tab.
+  pendingInput = { instanceId, payload, type: 'input', ts: Date.now() };
   if (rafId !== null) return;
   rafId = requestAnimationFrame(() => {
     rafId = null;
-    if (pendingInput) postSync({ ...pendingInput, type: 'input', ts: Date.now() });
+    if (pendingInput) postSync(pendingInput);
     pendingInput = null;
   });
 }

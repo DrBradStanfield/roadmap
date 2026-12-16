@@ -7,6 +7,7 @@ import { eraseOutcomeWords } from '@roadmap/health-core/erase-outcome';
 import { ERASE_CONFIRM, ERASE_FAILED, WRITE_REFUSED, eraseDone } from '../lib/erase-copy';
 import { createEraseStore, refusal, type EraseStore } from '../lib/erase-machine';
 import { unreachable, type EraseState } from '@roadmap/health-core/erase-machine';
+import { generateInstanceId, postSync } from '../lib/chat-sync';
 import { tellChats } from './chatStore';
 
 /**
@@ -102,6 +103,10 @@ export function useErase(props: EraseDoorProps): Erase {
   // and tells every chat which erase it now shows and who moved it there
   // (chat-turn R6; `shownBy`, PR 1359 R5).
   useLayoutEffect(() => {
+    // Storefront chats have no record store. Tell them only on a change, never on mount.
+    if (state.shown !== getShownErase()) {
+      postSync({ instanceId: generateInstanceId(), type: 'draft-erased', payload: { erase: state.shown }, ts: Date.now() });
+    }
     markEraseShown(state.shown);
     tellChats({ type: 'erase-shown', erase: state.shown, by: state.shownBy });
     store.dispatch({ type: 'committed', identity: state.shown });

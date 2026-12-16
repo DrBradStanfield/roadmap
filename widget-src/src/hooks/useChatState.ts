@@ -107,6 +107,15 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     setDraft({ text, cut });
   }, []);
 
+  // Several tool tabs can announce the same erase. Clear each draft only once.
+  const lastErase = useRef({ erase: '', ts: -1 });
+  const clearDraft = useCallback((erase: string, ts: number) => {
+    if (erase === lastErase.current.erase || ts < lastErase.current.ts) return;
+    lastErase.current = { erase, ts };
+    postInputSync(instanceId, null);
+    showDraft('', false);
+  }, [instanceId, showDraft]);
+
   // Other tabs' sends in flight (US-15 AC17c); this tab's own is the store's turn.
   const { othersBusy, othersReplyIn, othersBusyNow, ownEnded, onRemote } = useChatBusy();
   // The latest props and callbacks, read as each effect runs, never a render's that did not finish.
@@ -222,8 +231,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
       case 'keep-approach': return setApproachById((prev) => ({ ...prev, [effect.id]: effect.approach }));
       case 'add-card': return setCards({ ...cardsRef.current, [effect.id]: { card: effect.card as SubscriptionCard, phase: 'idle' } });
       case 'clear-extras':
-        postInputSync(instanceId, null);
-        showDraft('', false);
+        clearDraft(store.getSnapshot().erase.shown, Date.now());
         setApproachById({});
         return setCards({});
       case 'remote-selected': return p.onRemoteConversationSelected?.();
@@ -237,10 +245,14 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
   // BroadcastChannel subscription — sync state from other instances
   useEffect(() => subscribeSync((msg) => {
     if (msg.instanceId === instanceId) return;
+    if (msg.type === 'draft-erased') return clearDraft(msg.payload.erase, msg.ts);
     if (msg.type === 'input') {
       // Only mirror if this instance's input isn't focused (focus = authoritative)
       const { text, cut, erase } = msg.payload;
-      if (document.activeElement !== inputRef.current && erase === store.getSnapshot().erase.shown
+      // Storefronts have no identity, and older bundles omit it altogether.
+      const shown = store.getSnapshot().erase.shown;
+      if (document.activeElement !== inputRef.current && msg.ts > lastErase.current.ts
+        && (!erase || !shown || erase === shown)
         && typeof text === 'string' && text.length <= MAX_CHARS) showDraft(text, Boolean(cut));
       return;
     }
@@ -253,7 +265,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     }
     if (msg.type === 'thread-new') void store.dispatch({ type: 'mirror-new' });
     else if (msg.type === 'thread-deleted') void store.dispatch({ type: 'thread-gone', id: msg.payload.id, tell: false });
-  }), [instanceId, store, onRemote, showDraft]);
+  }), [instanceId, store, onRemote, showDraft, clearDraft]);
 
   const loadConversationsIfNeeded = useCallback(() => store.dispatch({ type: 'list-wanted', guest: !isLoggedIn }), [isLoggedIn, store]);
 

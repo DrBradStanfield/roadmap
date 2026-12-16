@@ -25,6 +25,8 @@ vi.mock('../lib/roadmap-data', () => ({
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 
+import { postSync } from '../lib/chat-sync';
+vi.mock('../lib/chat-sync', () => ({ postSync: vi.fn(), generateInstanceId: () => 'tool' }));
 import { useErase } from './useErase';
 import { eraseDone, ERASE_FAILED, WRITE_REFUSED } from '../lib/erase-copy';
 import { trackProductEvent } from '../lib/server-api';
@@ -397,4 +399,14 @@ describe('US-16 AC2a: this tab\'s erase', () => {
     expect(result.current.erasing).toBe(false);
     expect(alerts).toEqual([]);
   });
+});
+
+it('US-11 AC21 — only a landed erase tells other tabs, even without a mounted tool chat', () => {
+  vi.mocked(postSync).mockClear();
+  const { result } = setup();
+  expect(postSync).not.toHaveBeenCalled();
+  act(() => { result.current.store.dispatch({ type: 'read', identity: 'e2' }); });
+  expect(postSync).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    type: 'draft-erased', payload: { erase: 'e2' },
+  }));
 });
