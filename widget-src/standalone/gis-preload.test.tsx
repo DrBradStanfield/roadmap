@@ -124,7 +124,7 @@ describe('US-09 AC77', () => {
     const view = render(<StorageBar backend="local" />);
     const script = document.querySelector('script[src*="gsi/client"]')!;
     act(() => vi.advanceTimersByTime(10_000));
-    expect(view.getByRole('alert').textContent).toContain('failed to load');
+    expect(view.getByRole('alert').textContent).toContain('did not load');
     vi.stubGlobal('google', { accounts: { oauth2: {} } });
     fireEvent.load(script);
     expect(view.queryByRole('alert')).toBeNull();
