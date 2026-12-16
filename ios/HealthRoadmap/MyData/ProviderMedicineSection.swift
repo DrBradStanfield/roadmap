@@ -122,9 +122,9 @@ struct MedicationReviewSheet: View {
     let health: AppleHealthSync
 
     private var action: String {
-        switch page.review {
+        if page.review.stale { return "Reload" }
+        return switch page.review {
         case .saving: "Saving"
-        case .failed(_, .stale), .reloading: "Reload"
         case .failed(_, .save): "Try again"
         default: "Save"
         }
@@ -133,24 +133,18 @@ struct MedicationReviewSheet: View {
     // Keep errors in reach even when the person is several offers down the form.
     // Stale replaces the form itself because those choices can no longer be saved.
     private var correction: String? {
-        switch page.review {
-        case .failed(_, .stale), .reloading: nil
-        default: page.review.message
-        }
+        page.review.stale ? nil : page.review.message
     }
 
     @discardableResult
     func submit() -> Task<Void, Never>? {
-        switch page.review {
-        case .failed(_, .stale), .reloading: page.reload(health)
-        default: page.save(health)
-        }
+        page.review.stale ? page.reload(health) : page.save(health)
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                if correction == nil, let message = page.review.message {
+                if page.review.stale, let message = page.review.message {
                     Text(message).fixedSize(horizontal: false, vertical: true)
                 } else if let draft = page.review.draft {
                     ForEach(draft.snapshot.offers.indices, id: \.self) { index in

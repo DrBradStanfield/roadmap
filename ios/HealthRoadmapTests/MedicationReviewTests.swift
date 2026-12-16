@@ -43,6 +43,20 @@ final class MedicationReviewTests: XCTestCase {
         return (sync, page)
     }
 
+    func testStaleOnlyWhileReloadIsNeededOrRunning_US78_AC10() {
+        let target = AppleHealthSync.ClinicalTarget(identity: .init(generation: 0, erasures: 0),
+                                                    mark: .init(erase: nil, epoch: nil, erasures: 0), recordId: "test")
+        let snapshot = S.Snapshot(target: target, json: "{}", offers: [])
+        let draft = S.Draft(snapshot: snapshot, choices: [])
+        let cases: [(S, Bool)] = [
+            (.empty, false), (.pending(snapshot), false), (.reviewing(draft), false),
+            (.reviewing(draft, .invalid(.init(code: .empty, index: nil))), false),
+            (.saving(draft, "claim"), false), (.failed(draft, .save), false),
+            (.failed(draft, .stale), true), (.reloading(draft, "claim"), true), (.saved(snapshot), false)
+        ]
+        for (review, expected) in cases { XCTAssertEqual(review.stale, expected, "\(review)") }
+    }
+
     func testListKeepsTheEnginesSectionsGroupsAndOrder_US78_AC6() throws {
         let json = """
         {"current":[[
