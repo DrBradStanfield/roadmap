@@ -15,7 +15,7 @@ export const BASELINE_PATH = join(ROOT, 'scripts/file-size-baseline.json');
 const CODE = /\.(ts|tsx|js|mjs|cjs|swift)$/;
 const ROOTS = /^((app|widget-src\/src|widget-src\/standalone|packages\/health-core\/src|ios|tools|scripts|\.claude\/hooks)\/|[^/]+$)/;
 const NOT_PROD =
-  /^(ios\/engine-release|extensions\/health-tool-widget\/assets)\/|\.(test|spec)\.|\.golden\.|^[^/]+\.config\.[cm]?[jt]s$|\.d\.ts$|(^|\/)(tests?|__tests__|fixtures?|dist|build|generated)\/|[A-Za-z]Tests?\//;
+  /^(ios\/engine-release|extensions\/health-tool-widget\/assets)\/|\.(test|spec)\.|\.golden\.|\.(fixtures\.ts|test-helpers\.tsx?|cases\.ts)$|^[^/]+\.config\.[cm]?[jt]s$|\.d\.ts$|(^|\/)(tests?|__tests__|fixtures?|__fixtures__|dist|build|generated)\/|[A-Za-z]Tests?\//;
 
 export const lineCount = (file) => {
   const buf = readFileSync(join(ROOT, file));
@@ -39,17 +39,17 @@ const isGenerated = (f) => readFileSync(join(ROOT, f), 'utf8').startsWith('// GE
 export const generatedFiles = () => tracked().filter(isGenerated);
 
 /** Tracked production files (before the exempt list), with their line counts. */
-export function productionFiles() {
+export function productionFiles(count = lineCount) {
   return tracked()
     .filter((f) => !NOT_PROD.test(f) && !isGenerated(f))
-    .map((f) => [f, lineCount(f)]);
+    .map((f) => [f, count(f)]);
 }
 
 /** Files over the limit today, minus the exempt ones: { file: lines }. */
-export function overLimit(exempt) {
+export function overLimit(exempt, count = lineCount) {
   const skip = new Set(Object.keys(exempt));
   return Object.fromEntries(
-    productionFiles().filter(([f, n]) => n > LIMIT && !skip.has(f)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
+    productionFiles(count).filter(([f, n]) => n > LIMIT && !skip.has(f)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
   );
 }
 
