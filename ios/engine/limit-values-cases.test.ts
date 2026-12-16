@@ -28,15 +28,13 @@ const plans = [
   { record: record(5, 1.5, 'total_cholesterol'), tile: null },
   { record: record(20), tile: null }, { record: record(1), tile: null },
 ];
-const correction = (record: string, value: number, changed = false, units = '{}') =>
-  ({ record, edit: JSON.stringify({ kind: 'correct', id: 'hdl', value }), units, changed });
-const crp = newRecord(now, 'phone', 'en-NZ', 'Pacific/Auckland');
-crp.labValues = [createLabValue({ ...row, id: 'crp', metricName: 'CRP', unit: 'mg/L', value: 1, comparator: '<' })];
+const psa = newRecord(now, 'phone', 'en-NZ', 'Pacific/Auckland');
+psa.measurements = [createMeasurement({ ...row, id: 'psa', metricType: 'psa', value: 3.96 })];
 const corrections = [
-  { record: JSON.stringify(crp), edit: JSON.stringify({ kind: 'correct', id: 'crp', value: 1 }), units: '{}', changed: false },
-  correction(record(), 1.5), correction(bound, 1.5), correction(record(5, 1.54), 1.5),
-  correction(bound, 58, false, '{"hdl":"conventional"}'), correction(bound, 1.6, true),
-];
+  { record: bound, id: 'hdl', value: 1.5 },
+  { record: bound, id: 'hdl', value: 1.6 },
+  { record: JSON.stringify(psa), id: 'psa', value: 4.0 },
+].map(({ record, id, value }) => ({ record, id, value, edit: JSON.stringify({ kind: 'correct', id, value }) }));
 const field = (field: string, value: number, unit = 'mmHg') => parseProposedEdit('propose_field_edit', { field, value, unit, date });
 const bp = newRecord(now, 'phone', 'en-NZ', 'Pacific/Auckland');
 bp.measurements = [
@@ -55,11 +53,12 @@ describe('US-12 AC20 — limits on the phone', () => {
     expect(screen.plan.tiles.find((t: { key: string }) => t.key === 'nonHdl')?.value ?? null).toBe(tile);
     expect(screen.myData.planRows.cholesterol.includes('nonHdl')).toBe(tile !== null);
   });
-  it.each(corrections)('only a changed number appends an exact correction (%#)', ({ record, edit, units, changed }) => {
-    const next = JSON.parse(phoneEdit(record, edit, 0, 'si', 'nmol/L', now, 'phone', units)).record;
-    if (!changed) return expect(next).toBe(record);
-    const rows = (JSON.parse(next) as RoadmapFile).labValues.filter(r => r.metricName === 'hdl');
-    expect(rows).toMatchObject([{ status: 'entered-in-error', comparator: '>' }, { status: 'active', value: 1.6, correctsId: 'hdl' }]);
+  it.each(corrections)('saving $id as $value appends an exact correction', ({ record, edit, id, value }) => {
+    const next = JSON.parse(phoneEdit(record, edit, 0, 'si', 'nmol/L', now, 'phone', '{}')).record;
+    const file = JSON.parse(next) as RoadmapFile;
+    const rows = [...file.labValues, ...file.measurements].filter(r => r.id === id || r.correctsId === id);
+    const original = id === 'hdl' ? { comparator: '>', value: 1.5 } : { value: 3.96 };
+    expect(rows).toMatchObject([{ id, status: 'entered-in-error', ...original }, { status: 'active', value, correctsId: id }]);
     expect(rows[1]).not.toHaveProperty('comparator');
   });
   it.each(previews)('chat names the saved result as $replaces', ({ record, edits, replaces }) => {

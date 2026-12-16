@@ -5,7 +5,7 @@ import XCTest
 /// US-12 AC20. Replay the records from ios/engine/limit-values-cases.test.ts through the bundled engine.
 @MainActor
 final class LimitValuesTableTests: XCTestCase {
-    static let tableSHA256 = "dac02c62a190273ff8fcc7ee134371a91d86027fcbffdaa4cff793cdb2ece838"
+    static let tableSHA256 = "42514ed38654fb1a76c02652afad8b4f0a70ae80a0190cae698bebb670da139e"
 
     private struct Table: Decodable {
         let now: String
@@ -23,8 +23,8 @@ final class LimitValuesTableTests: XCTestCase {
     private struct Correction: Decodable {
         let record: String
         let edit: String
-        let units: String
-        let changed: Bool
+        let id: String
+        let value: Double
     }
 
     private struct Preview: Decodable {
@@ -39,7 +39,7 @@ final class LimitValuesTableTests: XCTestCase {
         XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), Self.tableSHA256)
         let table = try JSONDecoder().decode(Table.self, from: data)
         XCTAssertEqual(table.plans.count, 5)
-        XCTAssertEqual(table.corrections.count, 6)
+        XCTAssertEqual(table.corrections.count, 3)
         XCTAssertEqual(table.previews.count, 2)
         let engine = try HealthEngine()
         for item in table.plans {
@@ -54,11 +54,24 @@ final class LimitValuesTableTests: XCTestCase {
         for item in table.corrections {
             let answer = try engine.blocking {
                 try $0.doorPhoneEdit(recordJson: item.record, editJson: item.edit, shownEpoch: 0, shownUnits: "si",
-                                     shownLpaUnit: "nmol/L", nowIso: table.now, deviceId: "phone", unitsJson: item.units)
+                                     shownLpaUnit: "nmol/L", nowIso: table.now, deviceId: "phone", unitsJson: "{}")
             }
             let outcome = try HealthEngine.readPhoneEdit(XCTUnwrap(answer))
             let next = try XCTUnwrap(outcome.record)
-            XCTAssertEqual(next != item.record, item.changed)
+            let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(next.utf8)) as? [String: Any])
+            let key = item.id == "hdl" ? "labValues" : "measurements"
+            let rows = try XCTUnwrap(file[key] as? [[String: Any]])
+            let original = try XCTUnwrap(rows.first { $0["id"] as? String == item.id })
+            XCTAssertEqual(original["status"] as? String, "entered-in-error")
+            if item.id == "hdl" {
+                XCTAssertEqual(original["comparator"] as? String, ">")
+            }
+            let corrections = rows.filter { $0["correctsId"] as? String == item.id }
+            XCTAssertEqual(corrections.count, 1)
+            let saved = try XCTUnwrap(corrections.first)
+            XCTAssertEqual(saved["status"] as? String, "active")
+            XCTAssertEqual(saved["value"] as? Double, item.value)
+            XCTAssertNil(saved["comparator"])
         }
         for item in table.previews {
             let preview = try engine.blocking {

@@ -14,7 +14,7 @@ import { stampProfile, upsertSupplement } from '../../packages/health-core/src/s
 import { medicationSchema, zod3Message } from '../../packages/health-core/src/validation';
 import { customSupplementAdd, supplementTaken } from '../../packages/health-core/src/input-form';
 import { latestActivePerMetric } from '../../packages/health-core/src/measurement-history';
-import { bloodTableReport, currentValueRows, isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
+import { bloodTableReport, currentValueRows, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { importDeviceSamples } from '../../packages/health-core/src/device-import';
 import { importHealthRecords, type HealthRecordsCounts } from '../../packages/health-core/src/health-records-import';
 import { applyFormEdit, formsOf, rowText, supplementCheck, type FormsView } from './my-data-forms';
@@ -24,12 +24,12 @@ import { vo2MaxBandsFor, type Vo2MaxBandsRow } from '../../packages/health-core/
 import { calculateAge } from '../../packages/health-core/src/calc-basic';
 import { saveRecordMedication, type RecordDrugKey } from '../../packages/health-core/src/record-writes';
 import { isEscalationKey } from '../../packages/health-core/src/upsert-schemas';
-import { formatLabValue, labTestSeries } from '../../packages/health-core/src/lab-series';
+import { labTestSeries } from '../../packages/health-core/src/lab-series';
 import { addByName, addSeriesValue } from './lab-adds';
 import { dayReadings, pressureReadings, trendReadings, type DayReading } from '../../packages/health-core/src/day-readings';
 import { isAlcoholAnswer, type AlcoholAnswer } from '../../packages/health-core/src/types';
 import { ALCOHOL_OPTIONS, ALCOHOL_UNANSWERED } from '../../packages/health-core/src/alcohol-question-words';
-import { isReadableRow, readableView, unreadableNote } from '../../packages/health-core/src/readable-rows';
+import { readableView, unreadableNote } from '../../packages/health-core/src/readable-rows';
 import type { PlanInputs } from '../../packages/health-core/src/plan-inputs';
 import {
   LPA_UNITS, toCanonicalValue, UNIT_DEFS, type LpaUnit, type MetricType, type UnitSystem,
@@ -40,8 +40,7 @@ import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure
 import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
 import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
-import { sameAsSaved } from '../../packages/health-core/src/cell-input';
-import { cellText, cellToSI, cellFromSI, cellLabel, cellRange, isCellMetric, isLpaUnit, rangeMessage, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
+import { cellFromSI, cellLabel, cellRange, isCellMetric, isLpaUnit, rangeMessage, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { formatValue } from '../../packages/health-core/src/lab-limits';
 
 /** One row of Vitals or Blood tests: the current value, if any, in the user's units, plain: no grade, colour, target or
@@ -351,22 +350,12 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
     }
     case 'correct': {
       // A blood test is a core lab row (US-66 AC6); a vital is a measurement.
-      const saved = file.measurements.find((row) => row.id === edit.id) ?? file.labValues.find((row) => row.id === edit.id);
-      const metric = saved && ('metricType' in saved ? saved.metricType : isCoreRow(saved) ? saved.metricName : undefined);
-      const readable = saved && isActive(saved) && isReadableRow('metricType' in saved ? 'measurements' : 'labValues', saved);
-      let unit: string | undefined;
-      if (metric && isCellMetric(metric)) {
-        const display = cellUnitFor(file, metric, choices);
-        const shownRange = typedRangeRefusal(metric, edit.value, display);
-        if (shownRange) return shownRange;
-        if (readable && sameAsSaved(edit.value, cellText(metric, saved.value, display), cellToSI(metric, edit.value, display), saved.value)) {
-          return { ok: true, file };
-        }
-        unit = cellLabel(metric, display);
-      } else if (readable && sameAsSaved(edit.value, formatLabValue(saved.value), edit.value, saved.value)) {
-        return { ok: true, file };
-      }
-      const result = correctValue(file, { id: edit.id, newValue: edit.value, unit, now });
+      const core = file.labValues.find((row) => row.id === edit.id && isCoreRow(row));
+      const metric = core?.metricName ?? file.measurements.find((row) => row.id === edit.id)?.metricType;
+      const shown = metric && cellUnitFor(file, metric, choices);
+      const shownRange = shown && typedRangeRefusal(metric!, edit.value, shown);
+      if (shownRange) return shownRange;
+      const result = correctValue(file, { id: edit.id, newValue: edit.value, unit: shown && cellLabel(metric as MetricType, shown), now });
       if (result.ok) return { ok: true, file: result.file };
       return { ok: false, reason: result.reason, message: result.message };
     }
