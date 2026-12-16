@@ -98,7 +98,7 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
     const one = (file: string, pattern: string) => {
       const m = new RegExp(`^[ \\t]*${pattern}[ \\t]*$`, 'm').exec(swiftSource(file));
       expect(m, `${file}: ${pattern}`).not.toBeNull();
-      return m!.slice(1).map((value) => Number(value.replaceAll('_', '')));
+      return m!.slice(1).map((value) => Number(value.replace(/_/g, '')));
     };
     expect(one('DayText.swift', 'static let earliestBirthYear = (\\d+)')).toEqual([table.birthYearMin]);
     expect(one('FeetInchesSheet.swift', 'static let feetRange = (\\d+)\\.\\.\\.(\\d+)')).toEqual([table.heightFeet.min, table.heightFeet.max]);
