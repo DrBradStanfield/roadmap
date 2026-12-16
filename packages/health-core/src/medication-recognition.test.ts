@@ -117,3 +117,21 @@ it.each([['Ozempic', 'Rybelsus'], ['Rybelsus', 'Ozempic'], ['Wegovy', 'tablet'],
 it.each(['half tablet', 'twice daily', '2 tablets', 'every other day', 'weekly'])('withholds strength for embedded %s', (words) => {
   expect(offers('Lipitor 20 mg ' + words)[0].dose).toBeNull();
 });
+
+it.each(['-', '\u2010', '\u2011', '\u2212', '&'])('US-78 AC22 splits ingredients on %s', separator => {
+  expect(drugs('Lipitor' + separator + 'aspirin')).toEqual([]);
+  expect(drugs('ezetimibe' + separator + 'simvastatin')).toEqual(['ezetimibe', 'simvastatin']);
+});
+
+it('US-78 AC22 keeps a single brand with or without a form modifier', () => {
+  expect(drugs('Lipitor')).toEqual(['atorvastatin']);
+  expect(drugs('Lipitor film-coated tablet')).toEqual(['atorvastatin']);
+});
+
+it('US-78 AC11 withholds only the dose when a coding strength disagrees', () => {
+  const text = 'Lipitor 20 mg';
+  for (const [display, dose] of [['atorvastatin 40 MG Oral Tablet', null], ['atorvastatin 20.0 MG', 20], ['atorvastatin', 20]] as const) {
+    expect(offers(text, { medicationCodeableConcept: { text, coding: [{ display }] } }))
+      .toMatchObject([{ drugs: ['atorvastatin'], dose }]);
+  }
+});

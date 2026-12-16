@@ -246,7 +246,6 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
         {t.cards.length > 0 && <PlanCardList cards={t.cards} ids={ids?.others ?? []} plan={plan}/>}
         {t.ownershipLine && <p className="us-ownership no-print">{t.ownershipLine}</p>}
         {t.questions !== 'cancer-screening' && questions}
-        {id === 'cholesterol' && <ProviderMedicineCard/>}
       </section>
     );
   };
@@ -343,6 +342,7 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
         </div>
       )}
       {!form.fullForm && documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
+      <ProviderMedicineCard/>
       {!settingsOpen && storageCard && <div className="mh-foot-storage" hidden={!storageAtFoot}>{storageCard}</div>}
       {!form.fullForm && plan.pdf}
       {plan.foot}

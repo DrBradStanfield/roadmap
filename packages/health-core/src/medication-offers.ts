@@ -1,7 +1,7 @@
 import { current, histories, instant, latest, medicationList, succeeds } from './health-records-medications';
 import { isOrder, targets, type Target } from './medication-recognition';
 import { recordMedicineRows } from './record-medicine-rows';
-import { stampInstant } from './record-time';
+import { localDay, stampInstant } from './record-time';
 import type { FileMedicationRecord as Row, RoadmapFile } from './roadmap-file';
 import { ESCALATION_KEY_OF } from './upsert-schemas';
 
@@ -13,13 +13,25 @@ export interface Offer extends Target {
   records: Row[];
 }
 
+function stopDate(r: Row) {
+  if (r.providerStatus !== 'stopped' || r.resourceType === 'MedicationDispense') return null;
+  const end = r.dates.find((d) => d.path === 'dateEnded' || d.path === 'effectivePeriod.end');
+  return end ? String(end.value) : null;
+}
+
 function stopTime(r: Row): number {
   if (r.providerStatus === 'entered-in-error') return instant(r.lastUpdated);
-  if (r.providerStatus !== 'stopped' || r.resourceType === 'MedicationDispense') return NaN;
-  const end = r.dates.find((d) => d.path === 'dateEnded' || d.path === 'effectivePeriod.end');
-  if (!end) return NaN;
-  const date = String(end.value);
-  return /^\d{4}-\d\d-\d\d$/.test(date) ? stampInstant(date) : instant(date);
+  const date = stopDate(r);
+  if (!date || !/^\d{4}-\d\d-\d\d$/.test(date)) return instant(date);
+  return Number.isFinite(stampInstant(date)) ? Date.parse(date + 'T00:00:00') : NaN;
+}
+
+function stopAppliesToAnswer(r: Row, updatedAt: string) {
+  const date = stopDate(r);
+  const answer = stampInstant(updatedAt);
+  if (!Number.isFinite(answer)) return false;
+  if (date && /^\d{4}-\d\d-\d\d$/.test(date)) return localDay(new Date(answer)) <= date;
+  return stopTime(r) > answer;
 }
 
 function sameDrug(a: Target, b: Target) {
@@ -117,7 +129,7 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
       if (taking) {
         if (matches && (dose == null || held.dose == null || (dose === held.dose && answer?.doseUnit === 'mg'))) continue;
       } else if (takingClasses.has(key) || !matches || blockers.some((b) => sameDrug(b, target)) ||
-        !(stopTime(row) > stampInstant(answer?.updatedAt))) continue;
+        !answer || !stopAppliesToAnswer(row, answer.updatedAt)) continue;
       if (remembered(row, target, taking)) continue;
       if (taking) takingClasses.add(key);
       const kind = taking ? 'taking' : 'stop';

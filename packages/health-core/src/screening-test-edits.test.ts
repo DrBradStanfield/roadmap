@@ -148,3 +148,12 @@ describe('a null id names only the derived entry (US-77 AC10)', () => {
     expect(out.ok && lines(out.file)).toEqual([]);
   });
 });
+
+it.each(['date', 'method'])('US-77 AC10 FZ-2 skips a non-text %s beside a derived test', field => {
+  const bad = { ...withTest().screeningHistory[0], id: 'bad', [field]: 42 };
+  const good = recordScreeningTest(base(), fit('2025-01'), NOW).screeningHistory[0];
+  const file = { ...formOnly(), screeningHistory: [good, bad] };
+  const result = applyScreeningTestEdit(file, { kind: 'screeningTestCorrect', id: null, ...fit('2026-04') }, NOW);
+  expect(result.ok && result.file.screeningHistory).toEqual(expect.arrayContaining([good, bad, expect.objectContaining({ date: '2026-04', status: 'active' })]));
+  expect(applyScreeningTestEdit(file, { kind: 'screeningTestRetract', screening: 'colorectal', id: bad.id }, NOW)).toEqual(NO_SUCH_TEST);
+});

@@ -66,18 +66,21 @@ function cholesterolEvents() {
 
 function card() {
   const root = screen.getByText(title).closest<HTMLElement>('.section-card')!;
-  expect(root.closest('[data-topic="cholesterol"]')).toBeTruthy();
-  expect(root.previousElementSibling?.textContent).toContain('Your cholesterol medications');
+  expect(root.closest('[data-topic]')).toBeNull();
+  expect(root.closest('.mh-page')).toBeTruthy();
   return root;
 }
 
-it('shows grouped resources below the cholesterol questions without changing the record, chat or product events', async () => {
+it('US-78 AC7 shows one card after the topics only when provider medicines exist', async () => {
   const empty = await open([]);
   expect(screen.queryByText(title)).toBeNull();
   const baseline = cholesterolEvents();
   empty.view.unmount();
   const full = await open(medicines);
+  fireEvent.click(within(full.view.container.querySelector<HTMLElement>('.mh-pills')!).getByText('Blood tests'));
+  expect(screen.getAllByText(title)).toHaveLength(1);
   const root = card();
+  expect(root.previousElementSibling?.classList.contains('mh-sections')).toBe(true);
   expect(within(root).getByText('Imported by the Health Roadmap iPhone app. Review them there.')).toBeTruthy();
   expect(root.querySelector('button,input,select,textarea,a,dialog,[role="button"],[tabindex]')).toBeNull();
   expect([...root.querySelectorAll('h5')].map(h => h.textContent)).toEqual(['Current', 'Past']);
