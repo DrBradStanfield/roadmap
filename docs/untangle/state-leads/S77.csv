@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S77,iPhone state,A medicine import keeps the record chosen when permission returns,implicit state,done,"US-78 AC17. A result belongs to the record the phone read, even if the read failed. MedicationImportTests checks each outcome and a failure before permission returns.",,no

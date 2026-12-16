@@ -42,22 +42,22 @@ final class MedicationImportTests: XCTestCase {
         return (record?["medicationRecords"] as? [[String: Any]])?.count ?? 0
     }
 
-    func testTransitions_US78_AC17() {
-        let mixed = MedicationImportCounts(medicines: 1, added: 1, withdrawn: 1, alreadyInRecord: 1, notRead: 1)
-        let withdrawal = MedicationImportCounts(medicines: 0, added: 0, withdrawn: 1, alreadyInRecord: 0, notRead: 0)
-        let repeatOnly = MedicationImportCounts(medicines: 0, added: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 0)
-        let empty = MedicationImportCounts(medicines: 0, added: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0)
-        let partial = MedicationImportCounts(medicines: 0, added: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 1)
-        let events: [S.Event] = [.tapped, .answered, .ended(mixed), .ended(withdrawal), .ended(repeatOnly), .ended(empty), .ended(partial), .ended(nil), .erased]
-        for state in [S.idle, .nothingFound, .failed, .asking, .importing, .imported(1), .updated, .upToDate] {
-            let expected: [S]
-            switch state {
-            case .idle, .nothingFound, .failed: expected = [.asking] + Array(repeating: state, count: events.count - 2) + [.idle]
-            case .asking, .importing: expected = [state, .importing, .imported(1), .updated, .upToDate, .nothingFound, .failed, .failed, .idle]
-            case .imported, .updated, .upToDate: expected = Array(repeating: state, count: events.count - 1) + [.idle]
-            }
-            XCTAssertEqual(events.map { S.transition(state, $0) }, expected)
+    func testTransitions_US78_AC17() throws {
+        let target = try parts(engine: HealthEngine()).clinicalTarget
+        let batches = [(1, 1, 1, 1, 1), (0, 0, 1, 0, 0), (0, 0, 0, 1, 0), (0, 0, 0, 0, 0), (0, 0, 0, 1, 1)].map {
+            MedicationImportCounts(medicines: $0.0, added: $0.1, withdrawn: $0.2, alreadyInRecord: $0.3, notRead: $0.4)
         }
+        let events: [S.Event] = [.tapped, .answered(target)] + batches.map { S.Event.ended(target, $0) } + [.failed, .erased]
+        let results = batches.map { S.Phase.finished(target, $0) } + [.finished(target, nil)]
+        XCTAssertEqual(results.map(\.state), [.imported(1), .updated, .upToDate, .nothingFound, .failed, .failed])
+        func row(_ phase: S.Phase) -> [S.Phase] { events.map { S.transition(phase, $0) } }
+        XCTAssertEqual(row(.asking), [.asking, .importing(target)] + Array(results.dropLast()) + [.refused, .idle])
+        XCTAssertEqual(row(.importing(target)), [.importing(target), .importing(target)] + results + [.idle])
+        // Only the first three outcomes complete the import. The rest allow another tap.
+        for phase in [S.Phase.idle, .refused] + Array(results.suffix(3)) {
+            XCTAssertEqual(row(phase), [.asking] + Array(repeating: phase, count: events.count - 2) + [.idle])
+        }
+        for phase in results.prefix(3) { XCTAssertEqual(row(phase), Array(repeating: phase, count: events.count - 1) + [.idle]) }
     }
 
     func testOneTapSharesPermissionAndReadTurn_US78_AC17() async throws {

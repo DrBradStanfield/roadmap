@@ -81,7 +81,7 @@ enum HealthRecordsImport: Equatable, Sendable {
     @MainActor @Observable final class Summary {
         @ObservationIgnored private weak var health: AppleHealthSync?
         fileprivate var target: AppleHealthSync.ClinicalTarget
-        private var phase = HealthRecordsImport.idle
+        private(set) var phase = HealthRecordsImport.idle
         @ObservationIgnored private var ids = Set<String>()
 
         init(_ health: AppleHealthSync) {
@@ -278,7 +278,7 @@ extension AppleHealthSync {
         guard labImport?.summary.isCurrent != true, medicationImport?.summary.isCurrent != true else { return nil }
         var kinds = Set<ClinicalKind>()
         if HealthRecordsImport.transition(labs, .tapped).started { kinds.insert(.labs) }
-        if let medicine, MedicationImport.transition(medicine, .tapped) == .asking { kinds.insert(.medicines) }
+        if let medicine, !medicine.complete { kinds.insert(.medicines) }
         let request = permission(for: kinds)
         return (kinds.contains(.labs) ? importHealthRecords(request) : nil,
                 kinds.contains(.medicines) ? importMedicines(request) : nil)
@@ -345,6 +345,11 @@ struct HealthRecordsPage: View {
         _medicines = State(initialValue: health.availableMedicinePage)
     }
 
+    static func identityChanged(_ labs: HealthRecordsImport.Summary, _ medicines: MedicationImport.Summary?) {
+        if !labs.isCurrent { labs.send(.erased) }
+        if let medicines, !medicines.isCurrent { medicines.send(.erased) }
+    }
+
     private func finish() {
         if let done { done() } else { dismiss() }
     }
@@ -360,7 +365,7 @@ struct HealthRecordsPage: View {
             if let outcome = page.medicine?.outcome { AccessibilityNotification.Announcement(outcome).post() }
         }
         .onChange(of: health.labIdentity) {
-            if !summary.isCurrent { summary.send(.erased) }
+            Self.identityChanged(summary, medicines)
         }
         .onChange(of: page.labs) {
             if let outcome = page.labs.outcome { AccessibilityNotification.Announcement(outcome.headline).post() }

@@ -15,6 +15,7 @@ export type Review =
   | { kind: 'empty' }
   | { kind: 'pending'; snapshot: Snapshot }
   | { kind: 'reviewing'; draft: Draft; problem?: 'invalid'; detail?: Problem }
+  | { kind: 'reloading'; draft: Draft; requestId: string }
   | { kind: 'saving'; draft: Draft; requestId: string }
   | { kind: 'failed'; draft: Draft; reason: 'stale' | 'save' }
   | { kind: 'saved'; remaining: Snapshot };
@@ -22,6 +23,8 @@ export type Event =
   | { kind: 'refresh'; snapshot: Snapshot }
   | { kind: 'open' | 'back' | 'erase' | 'finish' }
   | { kind: 'edit'; index: number; choice: Choice }
+  | { kind: 'reload' | 'reloadFailed'; requestId: string }
+  | { kind: 'reloaded'; requestId: string; snapshot: Snapshot }
   | { kind: 'save'; requestId: string }
   | { kind: 'invalid'; requestId: string; detail: Problem }
   | { kind: 'success'; requestId: string; remaining: Snapshot }
@@ -35,6 +38,16 @@ const pending = (snapshot: Snapshot): Review => snapshot.offers.length ? { kind:
 
 export function transition(state: Review, event: Event): Review {
   if (event.kind === 'erase') return { kind: 'empty' };
+  if (state.kind === 'reloading') {
+    if (event.kind === 'back') return { kind: 'empty' };
+    if (event.kind === 'reloadFailed' && event.requestId === state.requestId) {
+      return { kind: 'failed', draft: state.draft, reason: 'stale' };
+    }
+    if (event.kind === 'reloaded' && event.requestId === state.requestId) {
+      return transition(pending(event.snapshot), { kind: 'open' });
+    }
+    return state;
+  }
   if (state.kind === 'saving') {
     if (event.kind === 'invalid' && state.requestId === event.requestId) {
       return { kind: 'reviewing', draft: state.draft, problem: 'invalid', detail: event.detail };
@@ -53,7 +66,10 @@ export function transition(state: Review, event: Event): Review {
   }
   if (state.kind !== 'reviewing' && state.kind !== 'failed') return state;
   const { draft } = state;
-  if (state.kind === 'failed' && state.reason === 'stale') return event.kind === 'back' ? { kind: 'empty' } : state;
+  if (state.kind === 'failed' && state.reason === 'stale') {
+    if (event.kind === 'reload') return { kind: 'reloading', draft, requestId: event.requestId };
+    return event.kind === 'back' ? { kind: 'empty' } : state;
+  }
   if (event.kind === 'back') {
     const { recordId, epoch, offers } = draft;
     return pending({ recordId, epoch, offers });

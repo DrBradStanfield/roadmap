@@ -1065,7 +1065,7 @@ labelled dates from health-core. The provider fields stay unchanged.
   A refusal for an erased or unopened record ends a tap through `.erased`, but an
   automatic pass ends as `.moved` if the target changed or skips only medicines
   if the target still matches after one reread. Recheck after waiting, in the ordered save and
-  before publishing. An erase hides the summary immediately. Two sessions can share an
+  before publishing. The medicine result belongs to the record chosen at permission time, and a change of lab identity clears both summaries immediately. Two sessions can share an
   erase, so the engine also checks the session number and the open object it captured.
   `medicationImportJson` and `medicationReviewSaveJson` queue like `uploadSaveJson`.
   Each edits the live session file in its turn. `commit` marks pending and writes the
@@ -2507,7 +2507,7 @@ app" (Brad 2026-11-23). Pinned by
   Yes keeps the plan answer and No stops it. Both reducers replay `medication-review-cases.json`. Save claims the draft synchronously on tap, then sends the snapshot and
   choices through `medicationReviewSaveJson` in the store's turn. Only health-core validates. An invalid reply returns the draft
   to editing with a problem code and optional offer index. A target change clears the sheet without requesting backup.
-  Reload opens fresh offers after a stale save. A failed write keeps the choices. With `--demo-record --demo-sample --demo-health-records`
+  After a stale save, tapping Reload disables it until the read finishes or fails. A failed write keeps the choices. With `--demo-record --demo-sample --demo-health-records`
   on a fresh simulator, Connect Apple Health reads three fictional current orders and one dated stop.
 - **Screening history and schema version 4:** recorded tests live in `screeningHistory`, append-only, one active row
   per (screening, method, date). A record that holds a row is written as version 4; one without keeps its version, so

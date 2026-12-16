@@ -167,9 +167,12 @@ final class MedicationReviewTests: XCTestCase {
         let states: [String: S] = [
             "empty": .empty, "pending": .pending(snapshot), "reviewing": .reviewing(draft),
             "saving": .saving(draft, "claim"), "failed": .failed(draft, .save), "stale": .failed(draft, .stale),
+            "reloading": .reloading(draft, "claim"),
             "saved": .saved(snapshot), "untouched": page.review, "correction": .reviewing(draft, .invalid(problem))
         ]
         let events: [String: S.Event] = [
+            "reload": .reload("claim"), "reloaded": .reloaded("claim", snapshot), "reloadFailed": .reloadFailed("claim"),
+            "lateReload": .reloaded("late", snapshot), "lateReloadFailure": .reloadFailed("late"),
             "refresh": .refresh(snapshot), "open": .open, "edit": .edit(0, edit), "back": .back,
             "save": .save("claim"), "failure": .failure("claim", .save), "stale": .failure("claim", .stale),
             "success": .success("claim", snapshot), "invalid": .invalid("claim", problem),
@@ -294,6 +297,68 @@ final class MedicationReviewTests: XCTestCase {
         XCTAssertEqual(sync.store.myData?.medicineRows("cholesterol").first?.summary, "Atorvastatin")
     }
 
+    private func failingSecondRead() throws -> HealthEngine {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let fake = """
+        HealthEngine = Object.assign({}, HealthEngine);
+        const originalList = HealthEngine.medicationListJson, originalOffers = HealthEngine.medicationReviewJson;
+        let listReads = 0;
+        HealthEngine.medicationListJson = (...args) => { listReads++; return originalList(...args); };
+        HealthEngine.medicationReviewJson = (...args) => {
+            if (listReads === 2) throw Error("unavailable");
+            return originalOffers(...args);
+        };
+        """
+        return try HealthEngine(source: String(contentsOf: url, encoding: .utf8) + "\n" + fake, sourceURL: nil)
+    }
+
+    func testReloadReadsOnceAndFailureAllowsRetry_US78_AC12() async throws {
+        let engine = try failingSecondRead()
+        let (sync, page) = try await opened(engine: engine)
+        let sheet = MedicationReviewSheet(page: page, health: sync)
+        page.send(.save("first"))
+        page.send(.failure("first", .stale))
+        for expected in [2, 3] {
+            let task = try XCTUnwrap(sheet.submit())
+            guard case .reloading = page.review else { return XCTFail() }
+            XCTAssertNil(sheet.submit())
+            await task.value
+            let reads = try await engine.settleScript("listReads")
+            XCTAssertEqual(reads, String(expected))
+            if expected == 2 {
+                guard case .failed(_, .stale) = page.review else { return XCTFail() }
+            } else {
+                XCTAssertEqual(page.review.draft?.choices, [.untouched])
+            }
+        }
+    }
+
+    func testFailedRefreshAfterBackClearsSheetAndClaim_US78_AC12() async throws {
+        let (sync, page) = try await opened(engine: failingSecondRead())
+        page.send(.save("second"))
+        page.send(.failure("second", .save))
+        XCTAssertEqual(page.messageClaim, "second")
+        page.send(.back)
+        XCTAssertNil(page.messageClaim)
+        XCTAssertTrue(page.asksOffer(on: sync.clinicalTarget))
+        let list = page.list
+        await page.refresh(sync)
+        XCTAssertEqual(page.list, list)
+        XCTAssertEqual(page.review, .empty)
+        XCTAssertFalse(page.asksOffer(on: sync.clinicalTarget))
+        XCTAssertNil(page.messageClaim)
+    }
+
+    func testEraseDropsRefusalClaim_US78_AC12() async throws {
+        let (sync, page) = try await opened()
+        page.send(.save("claim"))
+        page.send(.failure("claim", .stale))
+        XCTAssertEqual(page.messageClaim, "claim")
+        page.send(.erase)
+        XCTAssertNil(page.messageClaim)
+        XCTAssertFalse(page.asksOffer(on: sync.clinicalTarget))
+    }
+
     func testStaleOfferRequiresReload_US78_AC12() async throws {
         let (sync, page) = try await opened()
         page.send(.edit(0, .dismiss))
@@ -304,7 +369,7 @@ final class MedicationReviewTests: XCTestCase {
         await page.save(sync)?.value
         XCTAssertEqual(sync.store.recordJSON, before)
         XCTAssertEqual(page.review.message, "Your record changed. Check your choices again.")
-        await page.refresh(sync, reload: true)
+        await page.reload(sync)?.value
         XCTAssertEqual(page.review, .empty)
         XCTAssertTrue(page.asksOffer(on: sync.clinicalTarget))
     }
@@ -316,7 +381,7 @@ final class MedicationReviewTests: XCTestCase {
         await page.save(sync)?.value
         await page.refresh(sync)
         guard case .failed(_, .stale) = page.review else { return XCTFail() }
-        await page.refresh(sync, reload: true)
+        await page.reload(sync)?.value
         let fresh = try XCTUnwrap(page.review.draft)
         XCTAssertEqual(fresh.choices, [.untouched])
         XCTAssertEqual(fresh.snapshot.offers.first?.row.summary, "Atorvastatin 40 mg")

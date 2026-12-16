@@ -5,30 +5,49 @@ import Observation
 enum MedicationImport: Equatable, Sendable {
     case idle, asking, importing, imported(Int), updated, upToDate, nothingFound, failed
 
-    enum Event: Equatable {
-        case tapped, answered, ended(MedicationImportCounts?), erased
+    typealias Target = AppleHealthSync.ClinicalTarget
+
+    enum Phase: Equatable {
+        case idle, asking, refused
+        case importing(Target), finished(Target, MedicationImportCounts?)
+
+        var state: MedicationImport {
+            switch self {
+            case .idle: return .idle
+            case .asking: return .asking
+            case .refused: return .failed
+            case .importing: return .importing
+            case .finished(_, let counts):
+                guard let counts else { return .failed }
+                if counts.medicines > 0 { return .imported(counts.medicines) }
+                if counts.withdrawn > 0 { return .updated }
+                if counts.notRead > 0 { return .failed }
+                return counts.alreadyInRecord > 0 ? .upToDate : .nothingFound
+            }
+        }
     }
 
-    static func transition(_ state: Self, _ event: Event) -> Self {
-        switch (state, event) {
+    enum Event: Equatable {
+        case tapped, answered(Target), ended(Target, MedicationImportCounts), failed, erased
+    }
+
+    static func transition(_ phase: Phase, _ event: Event) -> Phase {
+        switch (phase, event) {
         case (_, .erased): return .idle
-        case (.idle, .tapped), (.nothingFound, .tapped), (.failed, .tapped): return .asking
-        case (.asking, .answered): return .importing
-        case (.asking, .ended(let counts)), (.importing, .ended(let counts)):
-            guard let counts else { return .failed }
-            if counts.medicines > 0 { return .imported(counts.medicines) }
-            if counts.withdrawn > 0 { return .updated }
-            if counts.notRead > 0 { return .failed }
-            return counts.alreadyInRecord > 0 ? .upToDate : .nothingFound
-        default: return state
+        case (_, .tapped): return phase.state.complete || phase.state == .importing ? phase : .asking
+        case (.asking, .answered(let target)): return .importing(target)
+        case (.asking, .failed): return .refused
+        case (.importing(let target), .failed): return .finished(target, nil)
+        case (.asking, .ended(let target, let counts)): return .finished(target, counts)
+        case (.importing(let target), .ended(let reply, let counts)) where target == reply: return .finished(target, counts)
+        default: return phase
         }
     }
 
     @MainActor @Observable final class Summary {
         @ObservationIgnored private weak var health: AppleHealthSync?
         private let identity: AppleHealthSync.LabIdentity
-        fileprivate var target: AppleHealthSync.ClinicalTarget?
-        private var phase = MedicationImport.idle
+        private(set) var phase = Phase.idle
 
         init(_ health: AppleHealthSync) {
             self.health = health
@@ -37,11 +56,14 @@ enum MedicationImport: Equatable, Sendable {
 
         var isCurrent: Bool {
             guard let health, health.labIdentity == identity else { return false }
-            return target == nil || target == health.clinicalTarget
+            switch phase {
+            case .importing(let target), .finished(let target, _): return target == health.clinicalTarget
+            case .idle, .asking, .refused: return true
+            }
         }
-        var state: MedicationImport { isCurrent ? phase : .idle }
+        var state: MedicationImport { isCurrent ? phase.state : .idle }
 
-        fileprivate func send(_ event: Event) {
+        func send(_ event: Event) {
             phase = MedicationImport.transition(phase, event)
         }
     }
@@ -62,6 +84,7 @@ struct MedicationMemory {
 
     var anchor: Data? { defaults.dictionary(forKey: key)?["anchor"] as? Data }
     var rules: Int? { defaults.dictionary(forKey: key)?["rules"] as? Int }
+    // Manual reads can change completeness without advancing the automatic cursor.
     var incomplete: Bool {
         get { defaults.bool(forKey: key + ".incomplete") }
         nonmutating set { defaults.set(newValue, forKey: key + ".incomplete") }
@@ -115,12 +138,11 @@ extension AppleHealthSync {
         summary.send(.tapped)
         let task = Task { @MainActor in
             do {
-                let counts = try await readMedicines(summary, request: request)
-                summary.send(summary.isCurrent ? .ended(counts) : .erased)
+                try await readMedicines(summary, request: request)
             } catch MedicationFailure.moved {
                 summary.send(.erased)
             } catch {
-                summary.send(summary.isCurrent ? .ended(nil) : .erased)
+                summary.send(summary.isCurrent ? .failed : .erased)
             }
             if medicationImport?.summary === summary { medicationImport = nil }
             return summary.state
@@ -129,13 +151,13 @@ extension AppleHealthSync {
         return (summary, task)
     }
 
-    private func readMedicines(_ summary: MedicationImport.Summary, request: RecordsPermission?) async throws -> MedicationImportCounts {
+    private func readMedicines(_ summary: MedicationImport.Summary, request: RecordsPermission?) async throws {
         guard summary.isCurrent, offersHealthRecords else { throw MedicationFailure.unavailable }
         let target = try await (request ?? permission(for: [.medicines])).value
         guard summary.isCurrent, target == clinicalTarget else { throw MedicationFailure.moved }
-        summary.target = target
-        summary.send(.answered)
-        return try await readMedicineBatch(on: target, mode: .manual)
+        summary.send(.answered(target))
+        let counts = try await readMedicineBatch(on: target, mode: .manual)
+        summary.send(summary.isCurrent ? .ended(target, counts) : .erased)
     }
 
     /// A wake never asks or publishes a manual outcome. Missing optional doors leave
