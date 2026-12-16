@@ -37,35 +37,83 @@ export function gisReady(): boolean {
   return !!gis()?.accounts?.oauth2;
 }
 
-/** Start loading GIS ahead of the click that needs it (US-09 AC30): a script
- *  that loads after the click can outlast its user activation, and the popup is
- *  then blocked. A failure here is retried by the click's own load. */
-export function preloadGis(): void {
-  loadGis().catch(() => undefined);
+export const GIS_FAILED = 'Google sign-in did not load. Check your connection, then tap again.';
+
+type GisState =
+  | { kind: 'idle' }
+  | { kind: 'loading'; pending: Promise<void>; tapped: boolean }
+  | { kind: 'ready' }
+  | { kind: 'failed' };
+type GisEvent = { type: 'start'; pending: Promise<void> } | { type: 'tap' } | { type: 'ready' } | { type: 'fail' };
+
+export function gisTransition(state: GisState, event: GisEvent): GisState {
+  switch (event.type) {
+    case 'start': return { kind: 'loading', pending: event.pending, tapped: false };
+    case 'tap': return state.kind === 'loading' ? { ...state, tapped: true } : state;
+    case 'ready': return { kind: 'ready' };
+    case 'fail': return state.kind === 'loading' ? { kind: 'failed' } : state;
+  }
 }
 
-/** Lazily inject + await the GIS script — loaded only when the fallback runs. */
+// US-09 AC77: the bar and panel share one request and its deadline.
+let state: GisState = { kind: 'idle' };
+const listeners = new Set<() => void>();
+export const currentGis = () => state;
+export function subscribeGis(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function publish(event: GisEvent) {
+  state = gisTransition(state, event);
+  listeners.forEach(listener => listener());
+}
+
+/** US-09 AC30: only the click can open the popup. */
+export function preloadGis(tapped = false): void {
+  loadGis().catch(() => undefined);
+  if (tapped) publish({ type: 'tap' });
+}
+
 export function loadGis(): Promise<void> {
-  if (gisReady()) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    if (!document.querySelector('script[src*="gsi/client"]')) {
-      const s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client';
-      s.async = true;
-      // A script that failed (the network was down) is taken out, so the next
-      // load asks again instead of waiting on it forever (US-09 AC30a).
-      s.onerror = () => s.remove();
-      document.head.appendChild(s);
-    }
+  if (state.kind === 'loading') return state.pending;
+  if (gisReady()) {
+    publish({ type: 'ready' });
+    return Promise.resolve();
+  }
+  const existing = document.querySelector<HTMLScriptElement>('script[src*="gsi/client"]');
+  const script = existing ?? document.createElement('script');
+  const pending = new Promise<void>((resolve, reject) => {
     const startedAt = Date.now();
-    const iv = setInterval(() => {
-      if (gis()?.accounts?.oauth2) {
-        clearInterval(iv);
-        resolve();
-      } else if (Date.now() - startedAt > 10_000) {
-        clearInterval(iv);
-        reject(new StorageError('Google sign-in failed to load (check the network / origin allow-list).', undefined, undefined, undefined, undefined, 'no-answer'));
-      }
+    const poll = setInterval(() => {
+      if (gisReady()) ready();
+      else if (Date.now() - startedAt >= 10_000) fail();
     }, 50);
+    function stop() {
+      clearInterval(poll);
+      script.removeEventListener('error', fail);
+    }
+    // A timed-out script can still finish after removal.
+    script.addEventListener('load', () => {
+      if (gisReady() && state.kind === 'failed') publish({ type: 'ready' });
+    }, { once: true });
+    function ready() {
+      stop();
+      publish({ type: 'ready' });
+      resolve();
+    }
+    function fail() {
+      stop();
+      script.remove(); // US-09 AC30a: the next tap fetches a fresh script.
+      publish({ type: 'fail' });
+      reject(new StorageError(GIS_FAILED, undefined, undefined, undefined, undefined, 'no-answer'));
+    }
+    script.addEventListener('error', fail);
   });
+  publish({ type: 'start', pending });
+  if (!existing) {
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    document.head.appendChild(script);
+  }
+  return pending;
 }
