@@ -36,13 +36,30 @@ export interface LiveRefreshOptions {
   isVisible(): boolean;
 }
 
+// US-34 AC15. A new notice takes precedence over a retry.
+type ReadState =
+  | { kind: 'quiet' }
+  | { kind: 'waiting'; wait: number; attempt: number }
+  | { kind: 'reading'; attempt: number };
+type ReadEvent = { wait: number } | 'due' | 'failed' | 'clear';
+const quiet: ReadState = { kind: 'quiet' };
+
+export function transition(state: ReadState, event: ReadEvent): ReadState {
+  if (typeof event === 'object') {
+    if (state.kind === 'waiting' && state.attempt === 0) return state;
+    return event.wait > 0 ? { kind: 'waiting', wait: event.wait, attempt: 0 } : { kind: 'reading', attempt: 0 };
+  }
+  if (event === 'due' && state.kind === 'waiting') return { kind: 'reading', attempt: state.attempt };
+  if (event === 'failed' && state.kind === 'reading' && state.attempt < 3) {
+    return { kind: 'waiting', wait: REMOTE_THROTTLE_MS * 2 ** state.attempt, attempt: state.attempt + 1 };
+  }
+  return quiet;
+}
+
 export class LiveRefresh {
   private stopWatch: (() => void) | null = null;
-  /** The push a throttled window swallowed. A watch fires once per remote
-   *  change and then goes quiet — the cursor has moved past it — so dropping
-   *  one on the throttle would lose that change until the user next came
-   *  back. It waits out the window instead. */
-  private trailing: unknown = null;
+  private read: ReadState = quiet;
+  private readTimer: unknown;
   /** When the page last hid. A re-read before then cannot have seen what the
    *  hidden page missed. */
   private hiddenAt = 0;
@@ -69,7 +86,7 @@ export class LiveRefresh {
     this.running = false;
     if (this.poll !== null) this.host.timers.clear(this.poll);
     this.poll = null;
-    this.clearTrailing();
+    this.updateRead('clear');
     this.stopWatch?.();
     this.stopWatch = null;
   }
@@ -97,7 +114,7 @@ export class LiveRefresh {
     // The return's catch-up waits out the throttle; it is never dropped. Once
     // it has read, a second trigger may be (two return signals fire together).
     if (this.session.lastRefreshAt <= this.hiddenAt) this.pushed();
-    else this.reread();
+    else if (this.read.kind === 'quiet' || this.waitForRead() <= 0) this.updateRead({ wait: 0 });
   }
 
   /** The page went off screen. */
@@ -108,22 +125,39 @@ export class LiveRefresh {
     }
     // No read while hidden, a queued one included: it would move the
     // throttle on, and the return's catch-up would be dropped (US-34 AC6).
-    this.clearTrailing();
+    this.updateRead('clear');
     this.hiddenAt = this.host.clock.now();
   }
 
   /** The store says the record changed. */
   pushed(): void {
-    if (!this.opts.isVisible() || this.trailing !== null) return;
-    const wait = REMOTE_THROTTLE_MS - (this.host.clock.now() - this.session.lastRefreshAt);
-    if (wait <= 0) {
-      this.reread();
-      return;
+    if (this.running && this.opts.isVisible()) this.updateRead({ wait: this.waitForRead() });
+  }
+
+  private waitForRead(): number {
+    return REMOTE_THROTTLE_MS - (this.host.clock.now() - this.session.lastRefreshAt);
+  }
+
+  private updateRead(event: ReadEvent): void {
+    const next = transition(this.read, event);
+    if (next === this.read) return;
+    if (this.read.kind === 'waiting') this.host.timers.clear(this.readTimer);
+    this.read = next;
+    if (next.kind === 'waiting') {
+      this.readTimer = this.host.timers.set(() => {
+        if (this.read === next) this.updateRead(this.opts.isVisible() ? 'due' : 'clear');
+      }, next.wait);
+    } else if (next.kind === 'reading') {
+      // Only this read can settle its notice. A later push, hide or stop supersedes it.
+      void this.opts.reread().then(
+        () => { if (this.read === next) this.updateRead('clear'); },
+        () => {
+          if (this.read !== next) return;
+          const retry = this.host.tier === 'cloud' && this.host.watch && this.opts.isVisible();
+          this.updateRead(retry ? 'failed' : 'clear');
+        },
+      );
     }
-    this.trailing = this.host.timers.set(() => {
-      this.trailing = null;
-      this.reread();
-    }, wait);
   }
 
   /** Retry a failed save, on the cloud tier, unless a retry started a pass
@@ -137,20 +171,9 @@ export class LiveRefresh {
     void run.then((landed) => this.host.saveRetried?.({ trigger, outcome: landed ? 'landed' : 'failed' })).catch(() => {});
   }
 
-  /** A failed re-read is not the user's problem and not a lost write: the
-   *  next trigger tries again, and nothing here is waiting on the answer. */
-  private reread(): void {
-    void this.opts.reread().catch(() => {});
-  }
-
   private startWatch(): void {
     if (!this.host.watch || this.stopWatch) return;
     this.stopWatch = this.host.watch(() => this.pushed());
-  }
-
-  private clearTrailing(): void {
-    if (this.trailing !== null) this.host.timers.clear(this.trailing);
-    this.trailing = null;
   }
 
   /** The minute poll, one timer at a time: a tick asks where the page is. */

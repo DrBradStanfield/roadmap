@@ -5,7 +5,7 @@
  * the same rules through the DOM.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { LiveRefresh } from './live-refresh';
+import { LiveRefresh, transition } from './live-refresh';
 import { REMOTE_POLL_MS, REMOTE_THROTTLE_MS, type RecordSession } from './record-session';
 import type { RecordHost } from './record-host';
 import { MemoryAdapter } from './memory-adapter';
@@ -47,7 +47,7 @@ function rig(opts: { tier?: 'device' | 'cloud'; watch?: boolean; revision?: () =
     now = end;
   };
   return {
-    live, reread, session, timers, advance,
+    live, reread, session, timers, advance, now: () => now,
     setVisible: (v: boolean | 'throws') => { visible = v; },
     push: () => onChange?.(),
     watching: () => watching,
@@ -140,5 +140,88 @@ describe('LiveRefresh (US-34)', () => {
     r.setVisible(true);
     r.advance(REMOTE_POLL_MS);
     expect(r.reread).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('US-34 AC15: a cloud change on an open page', () => {
+  const reading = { kind: 'reading', attempt: 0 } as const;
+  const retry = { kind: 'waiting', wait: 5_000, attempt: 1 } as const;
+  it.each([
+    [reading, 'failed', retry],
+    [retry, 'due', { kind: 'reading', attempt: 1 }],
+    [retry, { wait: 0 }, reading],
+    [retry, 'clear', { kind: 'quiet' }],
+    [{ kind: 'reading', attempt: 3 }, 'failed', { kind: 'quiet' }],
+  ] as const)('moves from %j on %j to %j', (state, event, expected) => {
+    expect(transition(state, event)).toEqual(expected);
+  });
+
+  function watched(failures: number) {
+    const r = rig({ watch: true });
+    let shown = 'old';
+    r.reread.mockImplementation(async () => {
+      if (r.now() - r.session.lastRefreshAt < REMOTE_THROTTLE_MS) return;
+      r.session.lastRefreshAt = r.now();
+      if (failures-- > 0) throw new Error('offline');
+      shown = 'updated';
+    });
+    r.live.start();
+    r.push();
+    return { ...r, shown: () => shown, tick: async (ms: number) => {
+      await Promise.resolve();
+      r.advance(ms);
+      await Promise.resolve();
+    } };
+  }
+
+  it('shows the change after one notice, even with a focus inside the pause', async () => {
+    const r = watched(1);
+    await r.tick(4_999);
+    r.live.visible();
+    expect(r.shown()).toBe('old');
+    await r.tick(1);
+    expect(r.shown()).toBe('updated');
+    expect(r.timers.size).toBe(0);
+    r.live.stop();
+  });
+
+  it('waits five, ten and twenty seconds, then leaves the watch alone', async () => {
+    const r = watched(Infinity);
+    for (const [i, delay] of [5_000, 10_000, 20_000].entries()) {
+      await r.tick(delay - 1);
+      expect(r.reread).toHaveBeenCalledTimes(i + 1);
+      await r.tick(1);
+      expect(r.reread).toHaveBeenCalledTimes(i + 2);
+    }
+    expect(r.timers.size).toBe(0);
+    r.live.stop();
+  });
+
+  it.each(['hidden', 'stop'] as const)('%s cancels a retry and ignores a late failure', async (event) => {
+    for (const pending of [true, false]) {
+      const r = watched(1);
+      if (!pending) {
+        await r.tick(0);
+        expect(r.timers.size).toBe(1);
+      }
+      if (event === 'hidden') r.setVisible(false);
+      r.live[event]();
+      await r.tick(60_000);
+      expect(r.reread).toHaveBeenCalledTimes(1);
+      expect(r.timers.size).toBe(0);
+      r.live.stop();
+    }
+  });
+
+  it('a fresh notice can succeed before the next retry', async () => {
+    const r = watched(2);
+    await r.tick(5_000);
+    await r.tick(5_000);
+    r.push();
+    await r.tick(10_000);
+    expect(r.shown()).toBe('updated');
+    expect(r.reread).toHaveBeenCalledTimes(3);
+    expect(r.timers.size).toBe(0);
+    r.live.stop();
   });
 });
