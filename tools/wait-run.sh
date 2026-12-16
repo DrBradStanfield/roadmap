@@ -4,6 +4,7 @@
 #
 #   sh tools/wait-run.sh deploy <run-id>   wait until the run completes; print its conclusion, head sha, each
 #                                          job's name=conclusion and the live healthz status
+#   sh tools/wait-run.sh run <run-id>      wait until the run completes; report its conclusion and head sha
 #   sh tools/wait-run.sh pr <number>       wait until no check is pending; print pass/fail counts, the head sha
 #                                          and mergeability; while checks are unfinished, a PR GitHub reports
 #                                          in conflict with main on two polls in a row gets no new CI run, so
@@ -27,15 +28,15 @@
 # Every exit the script controls (not SIGKILL) ends with one JSON line, the last on stdout (`tail -1`), naming its
 # outcome (US-64 AC26):
 #   {"wait_run":"<outcome>","run"|"pr":<id>,"sha":"<head, or empty>","detail":"<short>"}
-# success 0; run_failed, unhealthy, result_unreadable (deploy), checks_failed, untested, conflict, head_unreadable
+# success 0; run_failed, unhealthy, result_unreadable (deploy), checks_failed (run or pr), untested, conflict, head_unreadable
 # (pr) 1; usage 2 (no id key; also a bad id, mode or WAIT_RUN_MAX_MIN, which must be a whole number up to 1440); timeout,
 # gh_errors 3; interrupted on INT, TERM or HUP, and the exit is the signal's 128+n (130, 143, 129).
 #
 # Cheap on purpose: many sessions run this at once on one GitHub account, and on 2026-11-10 they spent the
-# 5000/hour REST limit (US-64 AC26). Each poll is ONE gh call: deploy reads the run over REST, pr reads the checks
+# 5000/hour REST limit (US-64 AC26). Each poll is ONE gh call: deploy and run read the run over REST, pr reads the checks
 # over GraphQL (a separate budget). Polls every WAIT_RUN_INTERVAL seconds (default 20, minimum 15), every 60 s
 # after 10 min and every 300 s after 30 min. Every 10th poll, and after a gh error, it reads `gh api rate_limit`
-# (free); with under 200 left in the budget its mode spends (core for deploy, graphql for pr) it sleeps until the
+# (free); with under 200 left in the budget its mode spends (core for deploy and run, graphql for pr) it sleeps until the
 # reset instead of polling. It prints the budget left in both (one free `gh api rate_limit` read each) to stderr
 # when the wait starts and when it ends, on every exit after the usage check, so the next shortage names its
 # spender; a failed read prints nothing and never changes the exit code. Plain POSIX sh plus perl (macOS ships
@@ -70,9 +71,9 @@ say_status() {
     print qq({"wait_run":"$o",), ($k eq "" ? "" : qq("$k":$id,)), qq("sha":"$sha","detail":"$d"}\n)' -- "$@"
 }
 case "$mode" in
-  deploy|pr) ;;
-  *) echo "usage: sh tools/wait-run.sh deploy <run-id> | pr <number>" >&2
-     say_status usage "" "" "" "usage: deploy <run-id> | pr <number>"; exit 2 ;;
+  deploy|run|pr) ;;
+  *) echo "usage: sh tools/wait-run.sh deploy <run-id> | run <run-id> | pr <number>" >&2
+     say_status usage "" "" "" "usage: deploy <run-id> | run <run-id> | pr <number>"; exit 2 ;;
 esac
 key=run; [ "$mode" = pr ] && key=pr
 outcome=interrupted; sha=; detail="ended before a verdict"
@@ -170,7 +171,7 @@ gh_error() {
 }
 
 # One REST request per poll.
-run_state() { gh api "repos/{owner}/{repo}/actions/runs/$id" --jq 'if .status == "completed" then "done" else .status end'; }
+run_state() { gh api "repos/{owner}/{repo}/actions/runs/$id" --jq 'if .status == "completed" then "done|\(.head_sha)|\(.conclusion)" else .status end'; }
 # One GraphQL query per poll. No checks yet = still pending; a wrong number or no network is a gh error. Mirrors
 # `gh pr checks` (cli/cli pkg/cmd/pr/checks/aggregate.go, v2.102): keep the newest check per status context or per
 # name/workflow (gh also keys on the run's event, which this JSON lacks), take its state (a status's state, else a
@@ -207,6 +208,14 @@ pr_state() {
   case "$verdict" in ''|*[!a-z_]*) verdict=unknown ;; esac
   echo "runs $tested $verdict $*|$view"
 }
+
+if [ "$mode" = run ]; then
+  poll run_state
+  sha=${view%%|*}
+  conclusion=${view#*|}
+  [ "$conclusion" = success ] || finish checks_failed 1 "conclusion=$conclusion"
+  finish success 0 "conclusion=success"
+fi
 
 if [ "$mode" = deploy ]; then
   poll run_state

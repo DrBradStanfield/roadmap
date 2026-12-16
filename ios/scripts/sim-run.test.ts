@@ -3,7 +3,7 @@
 // Every test checks what a caller sees: who runs, who waits, exit codes, what reaches xcodebuild.
 // macOS only (lockf, BSD stat and date): CI runs Linux, so these run locally:
 //   npx vitest run ios/scripts/sim-run.test.ts
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -126,7 +126,7 @@ afterEach(async () => {
 }, 30_000); // the sweep is bounded (three passes of a 1.5 s grace), but a loaded Mac slows each ps
 
 type Proc = { pid: number; ppid: number; pgid: number; cmd: string };
-const procs = (): Proc[] => spawnSync('/bin/ps', ['-axo', 'pid=,ppid=,pgid=,command='], { encoding: 'utf8' }).stdout
+const procs = (): Proc[] => execFileSync('/bin/ps', ['-axwwo', 'pid=,ppid=,pgid=,command='], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
   .split('\n').flatMap((l) => {
     const m = l.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/);
     return m ? [{ pid: +m[1], ppid: +m[2], pgid: +m[3], cmd: m[4] }] : [];
@@ -1019,7 +1019,7 @@ esac >> "$FAKE/ticks"`, { mode: 0o755 });
   // T22 (2026-11-13): a sim-run outlived its test (parent pid 1), its folder and fake xcrun went, and
   // its watchdog ran the real `simctl list devices booted` once a second until the 30-minute limit.
   // The first test is that test: its sim-run is orphaned (the shell that started it SIGKILLed) with the
-  // watchdog ticking and a command that ignores the release file, and then the test fails. The command
+  // watchdog ticking, and then the test fails. The command
   // names the test's folder, so sim-run, its shim and its watchdog all carry it on their command lines.
   // The second checks, after afterEach, that nothing of it is left and no real xcrun was reached. It is
   // the real check: vitest flips the first test's result after afterEach, so a sweep error there is swallowed.
@@ -1027,7 +1027,9 @@ esac >> "$FAKE/ticks"`, { mode: 0o755 });
     const killed = { dir: '', log: '', ready: false };
     it.fails('(fails on purpose) a test fails while its orphaned sim-run and watchdog run', async () => {
       killed.dir = dir;
-      const p = spawn('bash', ['-c', 'bash "$0" "$@"; :', SCRIPT, '--', 'sh', '-c', 'while :; do sleep 0.2; done', join(dir, 'T22')],
+      // afterEach writes release before sweeping. Bound the loop even if the test worker dies first.
+      const loop = 'i=0; while [ -d "$0" ] && [ ! -f "$0/release" ] && [ "$i" -lt 150 ]; do sleep 0.2; i=$((i+1)); done';
+      const p = spawn('bash', ['-c', 'bash "$0" "$@"; :', SCRIPT, '--', 'sh', '-c', loop, dir],
         { env: env({ HR_SIM_GUARD_SECONDS: '1' }), cwd: work, detached: true });
       live.push({ p, done: new Promise((res) => p.on('exit', res)) });
       const ticks = () => log('xcrun.log').split('\n').filter((l) => l === 'simctl list devices booted').length;
@@ -1035,7 +1037,7 @@ esac >> "$FAKE/ticks"`, { mode: 0o755 });
       p.kill('SIGKILL');
       await sleep(500);
       killed.log = log('xcrun.log');
-      killed.ready = procs().some((r) => r.ppid === 1 && r.cmd.includes(`sim-run.sh -- sh -c while :; do sleep 0.2; done ${dir}`));
+      killed.ready = procs().some((r) => r.ppid === 1 && r.cmd.includes(`sim-run.sh -- sh -c ${loop} ${dir}`));
       throw new Error('a test failing mid-run');
     }, 30_000);
 

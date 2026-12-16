@@ -48,7 +48,7 @@ case "$*" in
     head=abc123; [ -z "\${VIEW_FAIL:-}" ] || head=
     json "{\\"headRefOid\\":\\"$head\\",\\"state\\":\\"OPEN\\",\\"mergeable\\":\\"MERGEABLE\\",\\"mergeStateStatus\\":\\"CLEAN\\",\${MERGE:+$MERGE,}\\"statusCheckRollup\\":$pend}" ;;
   # After the rollup case: its filter names the runs path too.
-  *actions/runs/*) if poll_n; then json "{\\"status\\":\\"completed\\",\\"conclusion\\":\\"\${RUN_CONCLUSION:-success}\\"}"; else json "{\\"status\\":\\"\${RUN_STATUS:-in_progress}\\"}"; fi ;;
+  *actions/runs/*) if poll_n; then json "{\\"status\\":\\"completed\\",\\"head_sha\\":\\"def456\\",\\"conclusion\\":\\"\${RUN_CONCLUSION:-success}\\"}"; else json "{\\"status\\":\\"\${RUN_STATUS:-in_progress}\\"}"; fi ;;
   *"pass="*) [ -n "\${CHECKS_FAIL:-}" ] && exit 1
     c='{"name":"checks","bucket":"pass"},{"name":"test","bucket":"pass"},{"name":"unit (1, UTC)","bucket":"pass"}'
     [ "$FAILS" = 0 ] || c="$c,{\\"name\\":\\"\${FAILNAME:-test}\\",\\"bucket\\":\\"fail\\"}"
@@ -121,6 +121,16 @@ describe('wait-run.sh (US-64 AC26)', () => {
       expect(lines.filter(Boolean).at(-1)).toBe(END);
     }
   });
+  it.each(['success', 'failure', 'cancelled'])('run waits for completion and reports %s without a deploy check', (conclusion) => {
+    const r = run(['run', '42'], { RUN_CONCLUSION: conclusion, HEALTH: '503' });
+    expect(r.sleeps).toEqual([20]);
+    expect(r.calls.filter((c) => c.includes('actions/runs/42'))).toHaveLength(2);
+    expect(r.status).toBe(conclusion === 'success' ? 0 : 1);
+    expect(JSON.parse(r.stdout)).toEqual({
+      wait_run: conclusion === 'success' ? 'success' : 'checks_failed', run: 42, sha: 'def456', detail: `conclusion=${conclusion}`,
+    });
+  });
+
   it('US-64 AC26: a usage error exits 2 before any budget read', () => {
     const r = run(['watch', '1']);
     expect(r.status).toBe(2);
