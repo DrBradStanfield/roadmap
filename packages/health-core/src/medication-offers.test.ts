@@ -61,3 +61,31 @@ describe.each([
     expect(afterDismissal(first, order('other', '2026-11-01', day), order('renewal', renewal))).toEqual([]);
   });
 });
+
+describe('US-78 AC13', () => {
+  const stopped = (name: string) => sample(name, {
+    id: 'old', status: 'stopped', dateEnded: '2026-12-12',
+  }, 'MedicationOrder', '1.0.2');
+  function offers(name: string, ...siblings: unknown[]) {
+    const write = recordMedicineWrite({ key: 'statin', status: 'taking', drug: 'atorvastatin', dose: null })!;
+    const file = saveRecordMedication(read(stopped(name), ...siblings), write, '2026-12-10T00:00:00Z').file;
+    return medicationOffers(file, ctx);
+  }
+
+  it.each([' & ', '-', '\u2011', ' and ', '/', ' + '])('active amlodipine%satorvastatin blocks a stop and gives no taking offer (AC22)', separator => {
+    const active = sample(`amlodipine${separator}atorvastatin 20 mg`);
+    expect(medicationOffers(read(active), ctx)).toEqual([]);
+    expect(offers('Lipitor', active)).toEqual([]);
+  });
+
+  it('asks about stopped Lipitor only without an active sibling', () => {
+    expect(offers('Lipitor').map(o => o.kind)).toEqual(['stop']);
+    expect(offers('Lipitor', sample('atorvastatin'))).toEqual([]);
+  });
+
+  it('a stopped unapproved combination never initiates a stop question', () => {
+    const combination = 'amlodipine & atorvastatin';
+    expect(offers(combination, sample('Lipitor'))).toEqual([]);
+    expect(offers(combination)).toEqual([]);
+  });
+});

@@ -1,5 +1,5 @@
 import { current, histories, instant, latest, medicationList, succeeds } from './health-records-medications';
-import { isOrder, targets, type Target } from './medication-recognition';
+import { isOrder, stopBlockers, targets, type Target } from './medication-recognition';
 import { recordMedicineRows } from './record-medicine-rows';
 import { localDay, stampInstant } from './record-time';
 import type { FileMedicationRecord as Row, RoadmapFile } from './roadmap-file';
@@ -34,10 +34,6 @@ function stopAppliesToAnswer(r: Row, updatedAt: string, now: string) {
   if (!Number.isFinite(answer) || !Number.isFinite(stop)) return false;
   if (date && /^\d{4}-\d\d-\d\d$/.test(date)) return localDay(now) >= date && localDay(new Date(answer)) <= date;
   return stop <= stampInstant(now) && stop > answer;
-}
-
-function sameDrug(a: Target, b: Target) {
-  return a.key === b.key && a.drugs.some((d) => b.drugs.includes(d));
 }
 
 const targetKey = (t: Target) => JSON.stringify([t.key, t.drugs, t.dose]);
@@ -111,7 +107,10 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
   const list = medicationList(file, now);
   const active = list.current.flat();
   const past = list.past.flat();
-  const blockers = [...active, ...past.filter((l) => l.unclear)].flatMap((l) => targets(l.context));
+  const blockers = new Set([
+    ...active.flatMap(l => stopBlockers(l.context)),
+    ...past.filter(l => l.unclear).flatMap(l => targets(l.context).flatMap(t => t.drugs)),
+  ]);
   const answers = recordMedicineRows(file.medications);
   const remembered = memory(file, now);
   // Current rows run first so dismissing the replacement can reveal the stop on the next refresh.
@@ -130,7 +129,7 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
       const matches = held?.drug && drugs.length === 1 && drugs[0] === held.drug;
       if (taking) {
         if (matches && (dose == null || held.dose == null || (dose === held.dose && answer?.doseUnit === 'mg'))) continue;
-      } else if (takingClasses.has(key) || !matches || blockers.some((b) => sameDrug(b, target)) ||
+      } else if (takingClasses.has(key) || !matches || blockers.has(drugs[0]) ||
         !answer || !stopAppliesToAnswer(row, answer.updatedAt, now)) continue;
       if (remembered(row, target, taking)) continue;
       if (taking) takingClasses.add(key);
