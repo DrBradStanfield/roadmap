@@ -9,7 +9,7 @@ an engine release, so it cannot land on CI alone.
 
 ## Ranked
 
-33 fixes (27 done, 3 blocked, 2 part done, 1 held).
+33 fixes (29 done, 1 open, 1 blocked, 2 part done), counted 2026-12-17.
 
 Where each fix stands, last checked 2026-12-12 against `main` at 1db858b6b, each named PR's state (`gh pr view`) and
 the code. Rows R11, R15, R17 and R30 changed state then; R1, R4, R6, R8 and R16 changed what is left. Rows R4, R6, R7,
@@ -20,11 +20,11 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 
 | R | Fix | State | What is left | PRs | Blocked by |
 |---|---|---|---|---|---|
-| R1 | Reminders opt-in writer re-checks after it lands | blocked | lead H126's first route: a token first met in the erase's own conflict merge, and the writing device's re-check after its opt-in lands; not in the code. H126's second route is done (US-11 AC15, `RecordSession.eraseSeen`) | 2230 (H126's second route) | to be re-triaged: the schema it waited on is live (R9, per-token rows); the design is an owner lean, not yet a ruling |
+| R1 | Reminders opt-in writer re-checks after it lands | done | nothing: lead H126 done (PR 2860): the erase read observes the opt-in and the writing device re-checks after its opt-in lands (`record-session-erase.ts`, `reminders.ts`) | 2230 (H126's second route) | to be re-triaged: the schema it waited on is live (R9, per-token rows); the design is an owner lean, not yet a ruling |
 | R2 | report_feedback's value check uses the scrub's rule | done | nothing (lead H70) | 2090 | |
 | R3 | Erase side steps run after the record write lands | part done | steps 1b (the read rule), 2 (the web order), 3 (the iPhone) (lead S59a); `record-session-erase.ts` unchanged since 2 Dec | 2134 | step 1b: a design ruling (orchestrator) |
 | R5 | Every store write takes its erase as an argument | done | nothing (leads H18-H24, H107, H109) | 2070, 2081, 2096, 2104, 2105, 2106, 2128 | |
-| R4 | Off-file leftovers carry the erase they were written under | held | Readers merged in PR 2849 (US-11 AC17). PR 2853 (AC18, lead A23) in review stamps entries with their record and erase, carries them with a transferred record and clears by stamp. The storefront mirror still uses the browser key. PR 2155 closed unmerged. | 2140, 2182, 2849, 2853 | |
+| R4 | Off-file leftovers carry the erase they were written under | done | nothing: lead A23 done; PR 2853 merged 2026-12-13 (`stamped-storage.ts`, US-11 AC18) | 2140, 2182, 2849, 2853 | |
 | R6 | Every storage failure carries a typed reason | done | nothing (web: S62b, S57c, M8 done, H127 closed 2026-12-13; phone: S57d, H134, M8 done, M6 done in PR 2848: `cloudErase` answers typed `EraseReason` in `ios/engine/contract-reader-answers.ts:33-40` and `ios/engine/erase-result.ts:8-29`, read by `EraseText.refused` in `EraseText.swift:95-102`) | 2085, 2108, 2115, 2116, 2118, 2136, 2188, 2366, 2401, 2431, 2848 | |
 | R7 | iPhone keeps the landed record's erase epoch apart from its drawing | done | H113 and H130 (US-25 AC71): `RecordStore.landedEpoch` (set through `MyData/LandedErase.swift`) is read by `mark`, `screen`, `readable` and `draw(view)`; Apple Health's erase stores the higher of the erase answer's epoch and the store's. H200 done: reminders follow a newer record's erase epoch (US-25 AC12b, AC16j) | 2889 (H200); 2900 (H113, H130) | |
 | R8 | The unsent erase is one persisted owed state | done | nothing: H119 and H120 done (US-25 AC16i, AC34; `ios/engine/owed-erase.ts` transition, `eraseHeld` at `ios/engine/cloud.ts:390`); H121 done (US-25 AC36) | 2405, 2407 (H121), 2865 (H119, H120) | |
@@ -37,7 +37,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R16 | The phone reads its constants and rules from the engine | done | nothing: M1 (`HealthSyncMemory.labResultsRulesVersion` deleted, engine `labResultsRulesVersion` used) and M16's welcome demo units (`WelcomeStory.swift:12,47,57-63,260-266` reads `regionUnits`) merged in PR 2895. Done: M1 M2 M3 M4 M5 M7 M9 M11 M14 M16 U14; M11's five region cases where the clients differ await the owner (PR 2470) | 1913, 2365, 2371, 2373, 2384, 2388, 2389, 2406, 2415, 2433, 2470, 2508, 2895 | |
 | R11 | After a remote erase the questions cover waits on one sheets-closed state | part done | S16 and S65 done in code, a simulator run on them still owed (lead rows). S71 done: a Disconnect that copies an erased record down restarts the questions (US-25 AC16d) | 2436, 2468, 2863 (S71) | |
 | R15 | Chat history open is one state that retries | done | nothing: the iPhone half of lead A2 merged (US-15 AC108: the History list is one state, each reply one save state); the web half (US-15 AC84, AC86, AC89, AC92), C22 and C26b were done | 1643, 2078, 2372, 2375, 2383, 2395, 2875 (2151 closed unmerged) | |
-| R19 | Reminders toggle is one union; the switch hold one state | blocked | the switch hold only (lead A4: `switchHoldsOldToken` and `SWITCH_CANCELLED_KEY`, `reminders.ts:130,133`); toggle done (H116, US-17 AC18) | 2058 | R1 (owner's order: R1, then the hold union, behaviour kept) |
+| R19 | Reminders toggle is one union; the switch hold one state | open | the switch hold only (lead A4: `switchHoldsOldToken` and `SWITCH_CANCELLED_KEY`, `reminders.ts:130,133`); toggle done (H116, US-17 AC18) | 2058 | none: R1 is done (owner's order: R1, then the hold union, behaviour kept) |
 | R21 | One page-hide path | done | nothing (lead H92) | 2095, 2097 | |
 | R20 | A save failure is reported once per cause and grant | done | nothing (lead A25 closed: the iPhone sends no error reports) | 2130 | |
 | R23 | Upload ticks and save-all stops from one engine rule | done | closed, superseded by the shared upload engine (U12 keeps a test gap) | 1913, 1972 | |

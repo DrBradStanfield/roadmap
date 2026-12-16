@@ -43,9 +43,9 @@ it is scanned; it does not read comments, identifiers or tests.
   folder names); "Brad's roadmap" (the guideline pages in `docs/guideline/`; Brad's lines); "Health Plan" as the
   tool's name, if Brad says the hero heading should change.
 - **Keep:**
-  - The iPhone display name is "Health Roadmap" (`ios/HealthRoadmap.xcodeproj/project.pbxproj`). iOS Settings, Apple
-    Health and Apple's permission dialogs show it, so a line that sends people there says "Health Roadmap" until the
-    display name changes.
+  - The App Store draft lists "Health Roadmap by Dr Brad" (`ios/app-store.md`). The iPhone shows "Dr Brad"
+    under the Home Screen icon (`INFOPLIST_KEY_CFBundleDisplayName` in `ios/HealthRoadmap.xcodeproj/project.pbxproj`);
+    iOS Settings, Apple Health and Apple's permission dialogs show that name too.
   - The cloud folders "Health Plan by Dr Brad" and "Apps/Health Plan by Dr Brad"
     (`packages/health-core/src/drive-rest-files.ts`, `import-hints.ts`). People have files there, and the Drive folder
     was renamed once already (US-09 AC40).
@@ -124,7 +124,7 @@ it is scanned; it does not read comments, identifiers or tests.
   - "Other tests" (`lab-series.ts`) is a narrower group: tests the catalogue does not know. It stays.
   - "Core" is a code and docs word (`core: true`). People never see it; the user guide says "the main blood tests".
   - "Lab rows" is fine in code.
-- **Code word:** already matches (`AdditionalLabRows`, `additionalRows`, CSS `review-additional`).
+- **Code word:** already matches (`AdditionalLabRows`).
 - **Stored names:** the extraction output contract `additionalValues` and `AdditionalLabValue`
   (`packages/health-core/src/lab-extraction.ts`). Changing them changes what the model is asked to return.
 
@@ -156,7 +156,7 @@ it is scanned; it does not read comments, identifiers or tests.
   - Where a person-facing line needs the exact claim, its plain form is "Nothing was saved."
   - "Nothing changed" on a subscription change is about the shop order, not the record.
   - Shared health-core lines that the connector also returns reach agents too; check every caller first.
-- **Code word:** the message state is already `notSaved` (`NotSavedReason`, `notSavedTitle`, `NotSavedLine`). The
+- **Code word:** the message state is already `notSaved` (`NotSavedReason`, `notSavedTitle`). The
   iPhone's `couldNotSave` (`OnboardingFlow.swift`) becomes `notSavedText`. `saveFailed`, `SAVE_FAILED` and
   `classifySaveFailure` name the failed save itself, not the message, and stay.
 - **Stored names:** the iPhone analytics event "Lab review not saved opened"; refusal reasons such as `storage-full`.
@@ -244,6 +244,8 @@ it is scanned; it does not read comments, identifiers or tests.
   account"; "backup" where it means connecting a cloud ("Back up your record" in the iPhone cloud prompt).
 - **Keep:**
   - "Provider" also means a healthcare provider in health text ("discuss with your healthcare provider").
+  - In medicine rows from Health Records, "provider" (`providerStatus`, "your healthcare provider") is the healthcare
+    provider that sent the record, the FHIR sense. Elsewhere in the record it is the cloud store.
   - "Backup" stays for iCloud device backups and the command-line tool's `.bak` copies.
   - "Your cloud" as a short label where space is tight (the iPhone sync diagram), and "your cloud folder" where the
     folder itself is meant.
@@ -416,7 +418,7 @@ it is scanned; it does not read comments, identifiers or tests.
   - Model and agent text say "collection date" and "sample date" on purpose. Lab reports print those words, and the
     model must not use the print date (`lab-extraction.ts`).
   - Stories and comments may say "drawn".
-- **Code word:** follows the stored key (`recordedAt`, `resolveRecordedAt`, `buildRecordedAt`).
+- **Code word:** follows the stored key (`recordedAt`, `resolveRecordedAt`).
 - **Stored names:** record key `recordedAt`; MCP parameter `collectedOn`.
 
 ## G25. Apple's health data (Agreed)
