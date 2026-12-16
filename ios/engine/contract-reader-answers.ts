@@ -6,6 +6,7 @@ import type { ChatConversationSummary } from '../../packages/health-core/src/cha
 import type { ChatFileMessage } from '../../packages/health-core/src/chat-history';
 import type { DoorName, EVENTS } from './contract';
 import { flag, number, text } from './contract-wire';
+import { sections } from './contract-required-answers';
 import { maybe } from './contract-upload-view';
 import type { EraseReason } from '../../packages/health-core/src/record-session';
 
@@ -57,7 +58,18 @@ const message = z.object({
   id: text, role: text, content: text, createdAt: text, isFallback: fallback,
 } satisfies ChatFields<Omit<ChatFileMessage, 'notSaved'>>).check(z.meta({ id: 'ChatMessage' }));
 
+const rules = z.object({ version: z.int() }).check(z.meta({ id: 'ClinicalRulesVersion' }));
+
 export const readerAnswers = {
+  documentSave: z.object({
+    ok: flag.check(z.refine((ok) => ok)), record: text, erase: z.optional(text),
+    saved: z.int(), unstored: z.int(), stored: z.nullable(flag), stale: flag,
+  }).check(z.meta({ id: 'DocumentSaveAnswer' })),
+  fileNamesJson: z.array(text),
+  numberJson: z.nullable(number),
+  sectionsJson: sections,
+  medicationRecordsRulesJson: rules,
+  labResultsRulesJson: rules,
   erasePhoneJson: z.object({ record: text, chatHistory: maybe(text) }).check(z.meta({ id: 'PhoneEraseAnswer' })),
   chatListJson: z.array(conversation),
   chatMessagesJson: z.array(message),
