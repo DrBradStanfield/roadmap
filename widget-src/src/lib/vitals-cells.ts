@@ -3,7 +3,8 @@
 // saves together or not at all.
 
 import { type UnitSystem, toCanonicalValue } from '@roadmap/health-core/units';
-import { pressureInverted } from '@roadmap/health-core/validation';
+import { PRESSURE_NEEDS_BOTH } from '@roadmap/health-core/pressure-halves';
+import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
 import { readTypedValue, validateTypedValue } from './blood-test-cell';
 
 // ── Blood-pressure helpers (atomic sys+dia pair) ─────────────────────────
@@ -15,10 +16,17 @@ import { readTypedValue, validateTypedValue } from './blood-test-cell';
  *  right way up (US-02 AC8) — the gate that stops a commit from saving a
  *  half-entered, swapped or refused BP pair. */
 export function bpPairOf(sys: string, dia: string): { systolic_bp: number; diastolic_bp: number } | null {
-  const read = (metric: 'systolic_bp' | 'diastolic_bp', text: string) =>
-    (validateTypedValue(metric, text, 'si').error ? undefined : readTypedValue(metric, text, 'si'));
-  const s = read('systolic_bp', sys), d = read('diastolic_bp', dia);
-  return s !== undefined && d !== undefined && !pressureInverted(s, d) ? { systolic_bp: s, diastolic_bp: d } : null;
+  const pair = bpPairForSave(sys, dia);
+  return typeof pair === 'string' ? null : pair;
+}
+
+/** Add announces the first fault. The grid shows its own cell errors and handles lone halves below. */
+export function bpPairForSave(sys: string, dia: string) {
+  if (sys === '' || dia === '') return PRESSURE_NEEDS_BOTH;
+  const fault = validateTypedValue('systolic_bp', sys, 'si').error ?? validateTypedValue('diastolic_bp', dia, 'si').error;
+  if (fault) return fault;
+  const s = readTypedValue('systolic_bp', sys, 'si')!, d = readTypedValue('diastolic_bp', dia, 'si')!;
+  return pressureInverted(s, d) ? PRESSURE_ORDER : { systolic_bp: s, diastolic_bp: d };
 }
 
 /** What is typed in a vitals cell: a weight, a waist, or one half of a

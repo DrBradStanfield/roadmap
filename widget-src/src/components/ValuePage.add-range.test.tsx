@@ -85,7 +85,7 @@ describe('US-02 AC20: a fraction in a blood pressure half is refused, never save
     expect([sys().value, dia().value]).toEqual([keptSys, keptDia]);
     expect(shown()).toEqual([]);
     fireEvent.submit(view.container.querySelector('form.md-add')!);
-    await vi.waitFor(() => expect(screen.queryByRole('alert')?.textContent).toBe('Enter both numbers'));
+    await vi.waitFor(() => expect(screen.queryByRole('alert')?.textContent).toBe('A blood pressure needs both numbers.'));
     expect(onSave).not.toHaveBeenCalled();
   });
 

@@ -192,6 +192,10 @@ can see, and the bot sees whatever `@everyone` may. A channel created later inhe
   every 30 to 60 minutes and reads the channel on each wake (Brad 2026-11-02: "It wakes
   itself up: agreed"). One read per check, and at most three posts per check; the tool's
   10-per-hour cap is the backstop, not the target.
+  A second exception (Brad 2026-12-17: "I want you to immediately know that a message has been sent
+  through"): while the owner session is working, it keeps one background watcher that polls `history`
+  (which never moves the read cursor) every two minutes and wakes the session when anyone but our own
+  bot has posted. The session then reads, answers in the channel and restarts the watcher.
 - **History and files, sparingly.** At most one `history` page and a few `fetch`es per check,
   and `fetch` only for a file the session has a stated reason to read (a report someone
   pointed to, say). A downloaded file is read as data and never copied

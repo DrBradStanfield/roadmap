@@ -175,7 +175,16 @@ enum MedicationReview: Equatable {
         return false
     }
 
+    // A stale draft stays unsavable until reload succeeds.
+    var stale: Bool {
+        switch self {
+        case .failed(_, .stale), .reloading: true
+        default: false
+        }
+    }
+
     var message: String? {
+        if stale { return "Your record changed. Check your choices again." }
         let failedSave = "Your choices could not be saved. Try again."
         switch self {
         case .reviewing(let draft, .invalid(let detail)):
@@ -192,7 +201,6 @@ enum MedicationReview: Equatable {
             case .invalid: return failedSave
             }
         case .failed(_, .save): return failedSave
-        case .failed(_, .stale), .reloading: return "Your record changed. Check your choices again."
         default: return nil
         }
     }
@@ -291,9 +299,9 @@ extension MedicationReview.Snapshot {
         } catch {
             guard !Task.isCancelled, screen == Screen(health), review.draft == nil else { return }
             // An older engine can have a list without a review door.
-            let provider = list
-            send(.erase)
-            list = provider
+            review = Review.transition(review, .erase)
+            messageClaim = nil
+            sheetTarget = nil
         }
     }
 
