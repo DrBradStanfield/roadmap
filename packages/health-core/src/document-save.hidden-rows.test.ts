@@ -104,6 +104,11 @@ describe('US-65 AC2a: a Save that keeps an original, on a record holding a docum
     expect(saved.map((d) => d.id)).toEqual(['doc-1', 'doc-2']);
   });
 
+  it('two originals with one title in one Save: each takes its own row id, and neither takes " (2)"', async () => {
+    const { written } = await save(recordWith([older('old', { fileRef: 42 })]), [letter(), { ...letter(), file: bytes('other bytes, same title') }]);
+    expect(written.sort()).toEqual(['Clinic letters/2026-01-01 Synthetic letter (doc-1).pdf', 'Clinic letters/2026-01-01 Synthetic letter (doc-2).pdf']);
+  });
+
   it('a source file with no extension: the row id ends the name', async () => {
     const { written } = await save(recordWith([older('old', { fileRef: 42 })]), [letter('Synthetic letter', 'synthetic')]);
     expect(written).toEqual(['Clinic letters/2026-01-01 Synthetic letter (doc-1)']);

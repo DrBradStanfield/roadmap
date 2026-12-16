@@ -134,6 +134,7 @@ export interface DocumentSaveIO<F> {
   settled?(ref: string): void;
   /** ISO instant for `addedAt`; read once per document. */
   now?(): string;
+  /** A fresh id on every call: on a record holding a fileRef that is not text, it ends each new original's name. */
   newId?(): string;
 }
 
