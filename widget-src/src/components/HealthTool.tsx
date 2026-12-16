@@ -42,7 +42,7 @@ import { useTabs } from '../hooks/useTabs';
 import { useUnits } from '../hooks/useUnits';
 import { useLongitudinalSave } from '../hooks/useLongitudinalSave';
 import { useFirstRead, useRecordEdits, usePageHideStage, useForgetRecord } from '../hooks/usePageRecord';
-import { useChatPrefetch, useRevealCell, useChatSectionProps, type ChatPrefetch } from '../hooks/usePageChat';
+import { useChatPrefetch, useRevealCell, useChatSectionProps } from '../hooks/usePageChat';
 import { useUnreadable, useOpenEvents } from '../hooks/usePageEvents';
 import { usePlanRows } from '../hooks/usePlanRows';
 import { useSettingsPlace } from '../hooks/useSettingsPlace';
@@ -101,7 +101,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // The controls only open the window; HealthTool's own onClose hides it.
   const openUpload = useCallback((open: UploadOpen) => { if (open) pressUpload(open.opener); }, []);
   const [floatingChatOpen, setFloatingChatOpen] = useState(false);
-  const [chatPrefetch, setChatPrefetch] = useState<ChatPrefetch | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null), readyTitleRef = useRef<HTMLHeadingElement>(null); // My health's, for the landings' focus
@@ -196,8 +195,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // An erase closes the floating chat: its conversation belongs to the old record.
   useEffect(() => { setFloatingChatOpen(false); }, [epoch]);
 
-  useChatPrefetch(reached, epoch, chatPrefetch, setChatPrefetch);
-
   // The profile's save: height, sex, the birth date, the unit system (hooks/useProfileSave).
   const { flushProfile, profileTimer, markSaved, savedProfile, profileForm, birthRefused, clearBirthRefused } = useProfileSave({
     inputs, inputsRef, setInputs, loaded, onSettled: profileSettled, writeRefused, units,
@@ -261,6 +258,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   isMobileRef.current = isMobile;
   const isWideDesktop = useIsWideDesktop(1200);
   const floatingChat = !isMobile && !isWideDesktop && reached === 4;
+  const prefetchedData = useChatPrefetch(floatingChat, epoch, floatingChatOpen);
   // The phone's three tabs, each keeping its own scroll (hooks/useTabs, US-20 AC6).
   const { activeTab, selectTab, tabIds, chatCardRef, tabBarRef } = useTabs(rootRef, isMobile);
 
@@ -415,7 +413,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     revealCell,
   };
 
-  const chatSectionProps = useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, chatPrefetch, epoch, chatEditTarget });
+  const chatSectionProps = useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, prefetchedData, chatEditTarget });
 
   // US-62 AC16, AC34: on a phone, three panels, My health, Chat and Account, and a bottom tab
   // bar. My health and Chat stay mounted (the form's drafts and the chat's conversation survive

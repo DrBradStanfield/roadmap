@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useState, useEffect, useCallback, useRef, type MutableRefObject } from 'react';
 import { chatContextOf, type ChatContextPayload } from '@roadmap/health-core/chat-context';
 import type { ChatPrefetchData } from '../components/ChatSection';
 import type { useChatEdits } from '../components/ChatEdits';
@@ -8,27 +8,29 @@ import { activeCellIn } from '../components/NumericInputCell';
 
 // HealthTool's chat: the list fetched ahead, the cell a chat edit reveals on a phone, and what the chat reads as it sends.
 
-/** The chat list fetched ahead of time, and the record (`epoch`) it was listed for. */
-export type ChatPrefetch = { epoch: number; data: ChatPrefetchData };
-/** That list, only for the record shown: an erase starts it again (US-11 AC2g). */
-const prefetchFor = (prefetch: ChatPrefetch | null, epoch: number): ChatPrefetchData | null =>
-  (prefetch?.epoch === epoch ? prefetch.data : null);
+type ChatPrefetch = { epoch: number; data: ChatPrefetchData | null };
 
-export function useChatPrefetch(reached: number, epoch: number, chatPrefetch: ChatPrefetch | null, setChatPrefetch: Dispatch<SetStateAction<ChatPrefetch | null>>) {
-  // Pre-fetch chat conversations in background once the chat unmutes,
-  // so messages are ready instantly when the user clicks the chat bubble.
-  // The list is this record's: an erase starts it again, and a list asked for
-  // before the erase is never handed to the chat after it (US-11 AC2g).
+export function useChatPrefetch(floating: boolean, epoch: number, open: boolean) {
+  const [prefetch, setPrefetch] = useState<ChatPrefetch | null>(null);
   useEffect(() => {
-    if (reached < 4 || prefetchFor(chatPrefetch, epoch)) return;
+    if (!floating) return;
+    const request = { epoch, data: null };
+    setPrefetch(request);
     listConversations().then((result) => {
       if (!result) return;
-      setChatPrefetch({
-        epoch,
-        data: { conversations: result.conversations, messages: [], activeConversationId: null },
-      });
+      const data = { conversations: result.conversations, messages: [], activeConversationId: null };
+      setPrefetch(current => current === request ? { epoch, data } : current);
     });
-  }, [reached, epoch, chatPrefetch]);
+    return () => setPrefetch(null);
+  }, [floating, epoch]);
+
+  // Closing releases the first panel's list, even if it is still on the way (US-15 AC109).
+  useEffect(() => {
+    if (!open) return;
+    return () => setPrefetch(null);
+  }, [open]);
+
+  return prefetch?.epoch === epoch ? prefetch.data : null; // US-11 AC2g
 }
 
 export function useRevealCell(isMobileRef: MutableRefObject<boolean>, tabIds: string) {
@@ -49,15 +51,14 @@ export function useRevealCell(isMobileRef: MutableRefObject<boolean>, tabIds: st
 
 type ContextArgs = Parameters<typeof chatContextOf>;
 
-export function useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, chatPrefetch, epoch, chatEditTarget }: {
+export function useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, prefetchedData, chatEditTarget }: {
   planInputs: ContextArgs[0];
   unitSystem: ContextArgs[1];
   medications: ContextArgs[2];
   screenings: ContextArgs[3];
   bloodTestHistory: ContextArgs[4];
   vitalsHistory: ContextArgs[4];
-  chatPrefetch: ChatPrefetch | null;
-  epoch: number;
+  prefetchedData: ChatPrefetchData | null;
   chatEditTarget: ReturnType<typeof useChatEdits>['chatEditTarget'];
 }) {
   // The chat reads its context as each message is sent (useChatState), through
@@ -73,7 +74,7 @@ export function useChatSectionProps({ planInputs, unitSystem, medications, scree
   const chatSectionProps = {
     isLoggedIn: true,
     guestInputs: readChatContext,
-    prefetchedData: prefetchFor(chatPrefetch, epoch),
+    prefetchedData,
     onProposeEdit: chatEditTarget,
   };
   return chatSectionProps;
