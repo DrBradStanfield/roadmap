@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S81,web chat,Subscription card write-back after its request settles (useChatState.ts),tidy,closed,"Closed 2026-12-17, not reachable: only an erase clears the cards (chat-turn.ts clear-extras), and the tool page that erases receives no subscription proposals (api.chat.ts).",,no

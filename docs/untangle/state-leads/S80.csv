@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S80,plan view,The email box had no path back to its form when the print window throws,behaviour,done,"Done 2026-12-17: widget-src/src/components/PlanPdf.tsx handleSubmit catches the throw and returns to the form with the usual words (US-18 AC7). Pinned by PlanPdf.print.test.tsx.",2985,no

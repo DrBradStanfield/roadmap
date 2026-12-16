@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S79,web chat,"The chat banners (Undo, profile offer, notice) were three separate states",behaviour,done,"Done 2026-12-17: one state in widget-src/src/components/ChatEdits.tsx moved by a pure transition; a refusal replaces the whole state (US-16 AC6). Table test ChatEdits.test.ts.",2984,no

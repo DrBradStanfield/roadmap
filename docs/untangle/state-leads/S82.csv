@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+S82,iPhone chat,"ChatEdits.swift holds saved, review, problem, busy and generation side by side",tidy,closed,"Closed 2026-12-17, not reachable: incoming edits and Save run through the record store one at a time (RecordStore+Chat.swift, RecordStore.swift chain), so a banner cannot arrive while a dropped Save is still busy.",,no
