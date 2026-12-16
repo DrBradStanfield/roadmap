@@ -233,15 +233,15 @@ export function buildConversationMessages(
 // Main chat completion
 // ---------------------------------------------------------------------------
 
-/**
- * User-facing message when the main LLM call fails or returns no content.
- * Exported so api.chat.ts and tests can reference the exact string.
- */
+/** User-facing message when the main LLM call fails or returns no content. Exported so api.chat.ts and tests can reference the exact string. */
 export const FALLBACK_RESPONSE =
   "Sorry — I'm having trouble responding right now. Please try again, or email brad@microvitamin.com if it keeps happening.";
 
+/** Its earlier wordings. A history from the widget, Discord or the iPhone app has no fallback flag, so a copy is known by its words: keep the old line here when it is reworded (US-15 AC42a). */
+const EARLIER_FALLBACK_RESPONSES = ["Sorry — I'm having trouble responding right now. Please try again, or email brad@drstanfield.com if it keeps happening."];
+
 /** The server's own lines, never the model's answer (US-15 AC42). */
-const ERROR_LINES = new Set([FALLBACK_RESPONSE, REFUSAL_RESPONSES.clinical, REFUSAL_RESPONSES.request]);
+const ERROR_LINES = new Set([FALLBACK_RESPONSE, ...EARLIER_FALLBACK_RESPONSES, REFUSAL_RESPONSES.clinical, REFUSAL_RESPONSES.request]);
 
 export function classifyChatError(err: unknown): ChatErrorKind {
   if (isNetworkOrTimeoutError(err)) return 'timeout';
