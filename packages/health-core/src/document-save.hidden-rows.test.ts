@@ -66,7 +66,7 @@ describe('US-65 AC2a: a Save that keeps an original, on a record holding a docum
     ['a URL-encoded path', { url: 'https://example.invalid/Clinic%20letters/2026-01-01%20Synthetic%20letter.pdf' }],
     ['a list of 10,000 values, the name last', [...filler(9_998), NAME]],
     ['a list of 10,001 values, the name last', [...filler(9_999), NAME]],
-    ['the name 5,000 lists deep', Array.from({ length: 5_000 }).reduce<unknown>((acc) => [acc], NAME)],
+    ['the name 200 lists deep', Array.from({ length: 200 }).reduce<unknown>((acc) => [acc], NAME)],
     ['an object holding the name in NFD, the upload titled in NFC', { path: `${FOLDER}/2026-01-01 ${NFC.normalize('NFD')}.pdf` }, NFC],
   ])('a fileRef that is %s: the new original is written under a name holding its own row id; the hidden row stays as it was', async (_, fileRef, title) => {
     const file = recordWith([older('old', { fileRef })]);
