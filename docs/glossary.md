@@ -25,7 +25,7 @@ those to Brad rather than changing them in a sweep.
 
 **Left as written:** the blog (`docs/blog/`), dated docs (`docs/untangle/`, `docs/drafts/`, `docs/reviews/`, and files
 with a date in their name), other archives (`docs/knowledge-refresh/`, `docs/chat-question-archive/`,
-`docs/examples/`), the story records in `docs/user-stories.md`, and `CHANGELOG.md`. `docs/chatbot/` is generated
+`docs/examples/`), `docs/user-stories.md` and its parts (`docs/stories/US-NN.md` and `docs/stories/_constitution.md`), and `CHANGELOG.md`. `docs/chatbot/` is generated
 elsewhere; never edit it.
 
 **The check.** `node scripts/glossary-words.mjs` counts a few retired words where their entry retires them and fails
@@ -171,7 +171,7 @@ it is scanned; it does not read comments, identifiers or tests.
     reminders.
   - "Health Records" with capitals is Apple's clinical-records feature on the iPhone, and only that.
   - Name the file `health-roadmap.json` where the person has to find it.
-  - The promise sentence at the top of `docs/user-stories.md` is fixed text.
+  - Edit stories in `docs/user-stories.md` or their linked files. The promise in the product constitution (`docs/stories/_constitution.md` when split) is fixed text.
 - **Code word:** `RoadmapFile` stays (the type of `health-roadmap.json`, named by its file name, G1). The iPhone's
   `RecordFile.swift` is the same concept. People read "health record".
 - **Stored names:** `health-roadmap.json`; the schema `docs/health-roadmap-file.schema.json`; browser keys

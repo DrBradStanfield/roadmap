@@ -286,7 +286,8 @@ network tab recording and use the widget.
 - [docs/reference.md](docs/reference.md): file inventory, data model,
   endpoints, gotcha archive.
 - [docs/user-stories.md](docs/user-stories.md): every behavior change starts
-  as a story here.
+  as a story here. Edit the story in place or, if linked, in `docs/stories/US-NN.md`.
+  For a new story after the split, add its link to the index too.
 - [docs/agent-access.md](docs/agent-access.md) and
   [docs/mcp-architecture.md](docs/mcp-architecture.md): the agent contract and
   the MCP map.

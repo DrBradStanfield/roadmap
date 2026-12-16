@@ -118,7 +118,7 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   on a detached HEAD since 2026-10-01, where pull and push fail).
 - Commit to main and land it with `node tools/loop-push.mjs`, never a raw `git push` to main, by Brad's standing permission
   for every run (2026-11-22). It pushes HEAD only as a fast-forward of origin's main, and refuses any path outside
-  `docs/loops/` and `docs/user-stories.md`, Brad's files (REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md or lint-allowlist.json),
+  `docs/loops/`, `docs/user-stories.md` and `docs/stories/US-<digits>.md` (never `_constitution.md`), Brad's files (REGISTRY.md, _TEMPLATE.md, any LOOP.md, RULES.md or lint-allowlist.json),
   any gitlink or symlink, and unknown git config. Out-of-scope work (e.g. chat-health's knowledge-base summary lines,
   `tools/test-queries.json`) and Tier 3 code go in a SEPARATE commit on a `claude/` branch with a PR, never in the
   report commit. The cloud copy holds only this run's work, so the local worktree rule doesn't apply.
