@@ -8,7 +8,7 @@ import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
 import { canAddTypedSupplement, supplementDoseSave, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
@@ -20,8 +20,29 @@ export function SupplementsSection({ supplements, onSupplementChange, onSuppleme
   onSupplementDelete: (key: string) => void;
 }) {
 
-/** Each row's typed text, what it reads as, and the stored dose from before this edit began (`start`). */
-const [supplementDoseDrafts, setSupplementDoseDrafts] = useState<Record<string, { text: string; save: DoseSave; start: number | null } | undefined>>({});
+type DoseDraft = { text: string; save: DoseSave; start: number | null; stored: number | null };
+const [supplementDoseDrafts, setSupplementDoseDrafts] = useState<Record<string, DoseDraft | undefined>>({});
+
+// Refused text stays visible across syncs, but a later correction must roll back to the newest outside dose.
+// Remember the prop separately because our own partial saves must leave the edit's start intact.
+useEffect(() => {
+  setSupplementDoseDrafts(prev => {
+    let next = prev;
+    for (const { supplementKey: key, doseValue } of supplements) {
+      const draft = prev[key];
+      const stored = doseValue ?? null;
+      if (!draft || draft.stored === stored) continue;
+      if (next === prev) next = { ...prev };
+      if (draft.save.kind === 'refused') {
+        next[key] = { ...draft, stored, start: stored };
+      } else {
+        next[key] = draft.save.dose === stored ? { ...draft, stored } : undefined;
+      }
+    }
+    return next;
+  });
+}, [supplements]);
+
 /** A row's typed text: shown while refused, or while it reads as the saved dose, so "2," stays as typed under a saved 2
  *  (US-06 AC32); a dose saved from elsewhere replaces it. */
 const typedDose = (s: ApiSupplement) => {
@@ -122,15 +143,17 @@ useEffect(() => {
                   const draft = supplementDoseDrafts[s.supplementKey];
                   const stored = s.doseValue ?? null;
                   // An edit lasts until the box loses focus (onBlur) or a dose arrives from elsewhere; it keeps its start.
-                  const start = draft && typedDose(s) !== undefined ? draft.start : stored;
+                  const start = draft ? draft.start : stored;
                   // Each change saves, so a box left as it loaded sends nothing: no stored dose to compare.
                   const save = supplementDoseSave(raw, null);
-                  setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start } }));
+                  setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
                   if (save.kind === 'refused') {
                     // Text that reads as no number at all ("5,000", "2,5,1"): a partial dose this edit sent on the way
                     // ("5") meant something else, so the dose from before the edit goes back, unless a dose from elsewhere
-                    // has replaced it since (US-06 AC32). A number past the rule ("100000") keeps the last one (AC1b).
-                    if (parseLocalisedNumber(raw) === undefined && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                    // has replaced it since (US-06 AC32). So does text ending in a decimal mark and exactly three digits
+                    // ("1.000", "0,250"), which may group thousands (AC32a). A number past the rule ("100000") keeps the last one (AC1b).
+                    const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
+                    if ((parseLocalisedNumber(raw) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
                       onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
                     }
                     return;
