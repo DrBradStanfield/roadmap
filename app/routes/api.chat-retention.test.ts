@@ -17,14 +17,13 @@ vi.mock('../lib/route-helpers.server', async (original) => ({
 vi.mock('../shopify.server', () => ({ authenticate: { public: { appProxy: vi.fn() } } }));
 // api.chat.ts imports these from their defining modules (S-14).
 const supa = vi.hoisted(() => ({
-  logAudit: mocks.logAudit, getProfile: vi.fn(async () => null), updateSubscriptionPlan: vi.fn(),
+  logAudit: mocks.logAudit,
   createUserClient: vi.fn(() => ({ from: mocks.from })),
   getOrCreateGuestSession: mocks.guestSession,
   GuestRateLimitError: class extends Error {},
 }));
 vi.mock('../lib/supabase-identity.server', async (o) => ({ ...await o<object>(), logAudit: supa.logAudit }));
 vi.mock('../lib/supabase-guest.server', async (o) => ({ ...await o<object>(), getOrCreateGuestSession: supa.getOrCreateGuestSession, GuestRateLimitError: supa.GuestRateLimitError }));
-vi.mock('../lib/supabase-account.server', async (o) => ({ ...await o<object>(), getProfile: supa.getProfile, updateSubscriptionPlan: supa.updateSubscriptionPlan }));
 vi.mock('../lib/supabase-client.server', () => ({ supabaseAdmin: null, createUserClient: supa.createUserClient }));
 vi.mock('../lib/chat.server', async (original) => (await import('../lib/chat-server.test-helpers')).chatServerStub(await original<typeof import('../lib/chat.server')>()));
 vi.mock('../lib/chat-router.server', async (original) => ({

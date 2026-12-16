@@ -6,9 +6,7 @@
 import type { AdminApiContext } from '../shopify.server';
 import type { SupabaseClient } from './supabase-client.server';
 import { logAudit } from './supabase-identity.server';
-import { getProfile } from './supabase-account.server';
 import { reportChatError } from './chat-turn-io.server';
-import { refreshSubscriptionIfStale } from './chat-customer-cache.server';
 import type { DedupHistoryItem } from './chat-dedup.server';
 import { PURGED_TEXT, clearConversationMatchEvents } from './chat-purge-cron.server';
 
@@ -82,22 +80,6 @@ export async function listConversations(auth: AuthResult): Promise<Response> {
   if (convError) {
     reportChatError('Chat: Failed to list conversations');
     return Response.json({ success: false, error: 'Failed to load conversations' }, { status: 500 });
-  }
-
-  // Off the response path: load profile + refresh subscription plan from
-  // Shopify tags at most once per 24h. Guest requests have no profile to refresh.
-  if (!auth.isGuest && auth.customerId) {
-    const customerId = auth.customerId;
-    (async () => {
-      const profile = await getProfile(auth.client!);
-      if (!profile) return;
-      await refreshSubscriptionIfStale(
-        { admin: auth.admin, customerId, userId: auth.userId },
-        profile,
-      );
-    })().catch(() => {
-      reportChatError('Chat: Subscription refresh failed');
-    });
   }
 
   return Response.json({

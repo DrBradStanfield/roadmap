@@ -41,7 +41,7 @@ describe('US-15 AC7e: safeErrorFields', () => {
 // scrubText (email-error-scrub.test.ts), and admin-trigger.server.ts, whose
 // log keeps the stack by design (admin-trigger.server.test.ts, ID-2).
 const SITES = [
-  'app/lib/supabase-account.server.ts',
+  'app/lib/supabase-identity.server.ts',
   'app/lib/route-helpers.server.ts',
   'app/lib/klaviyo.server.ts',
   'app/lib/trending-cron.server.ts',
