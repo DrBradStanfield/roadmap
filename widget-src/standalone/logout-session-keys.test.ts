@@ -17,7 +17,7 @@ vi.mock('../src/lib/chat-api', async (original) => ({
   getChatGate: (await import('../src/lib/byok-chat')).getChatGate,
 }));
 
-const CLEARED = ['health_roadmap_guest_session', 'health_roadmap_lifted_revision', 'hr_anthropic_key'];
+const CLEARED = ['health_roadmap_guest_session', 'health_roadmap_lifted_revision', 'hr_anthropic_key', 'hr_reminders_cancel_owed'];
 
 beforeEach(() => {
   vi.resetModules();
@@ -29,12 +29,14 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('US-09 AC68: log-off clears the chat session, lift and assistant keys', () => {
-  it.each(['dropbox', 'local'] as const)('removes all three after a log-off from %s; the switch marker stays', async (backend) => {
+  it.each(['dropbox', 'local'] as const)('removes all four keys after a log-off from %s; the switch marker stays', async (backend) => {
     for (const key of CLEARED) localStorage.setItem(key, 'test-value');
     localStorage.setItem('health_roadmap_backend', backend);
     localStorage.setItem('hr_reminders_switch_cancelled', 'test-token-kept');
     const connect = await import('./connect');
-    await connect.logOff(backend);
+    const loggingOff = connect.logOff(backend);
+    expect(localStorage.getItem('hr_reminders_cancel_owed')).toBeNull();
+    await loggingOff;
     expect(CLEARED.filter((key) => localStorage.getItem(key) !== null)).toEqual([]);
     expect(localStorage.getItem('hr_reminders_switch_cancelled')).toBe('test-token-kept'); // US-17 AC12
   });

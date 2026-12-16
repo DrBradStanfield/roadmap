@@ -403,9 +403,10 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
       const files = results.flat();
       // What time cut off is `remaining`, and the assistant is told (AC2): it names those files in `fileNames`.
       // A ZIP's entry is not in the folder root, so the ZIP's own name stands for it (filed entries are
-      // skipped by hash on the re-read). A member that timed out names its ZIP only when its ZIP opened with the whole
-      // model timeout left and its call started after three others had, on less: the time it lost went to waiting.
+      // skipped by hash on the re-read), unless a named retry read no member, so the loop ends. A timed-out member
+      // names it only if its ZIP opened with the whole model timeout left and its call started after three others, on less.
       results.forEach((r, i) => {
+        if (Array.isArray(r) && request.fileNames?.includes(units[i].name) && !r.some((f) => f.status === 'extracted')) return;
         for (const f of [r].flat()) {
           if (f.reason !== 'time' || (f.status !== 'skipped' && !cutShort.has(f.name))) continue;
           const name = Array.isArray(r) ? units[i].name : f.name;

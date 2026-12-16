@@ -57,6 +57,7 @@ vi.mock('../src/lib/roadmap-data', () => ({
   flushRoadmapStore: () => flushRoadmapStore(),
   computeCurrentReminderSchedule: () => computeCurrentReminderSchedule(),
   isKnownMinorNow: () => isKnownMinorNow(),
+  getBackendKind: () => 'cloud', // a page on its chosen cloud (US-11 AC20)
 }));
 
 vi.mock('../src/lib/server-api', () => ({ trackProductEvent: (...a: unknown[]) => trackProductEvent(...a) }));
