@@ -23,6 +23,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const GUARD_SRC = join(ROOT, '.claude/hooks/worktree-guard.cjs');
 const NEW = join(ROOT, 'tools/worktree-new.sh');
 const DONE = join(ROOT, 'tools/worktree-done.sh');
+const storefront = readFileSync(join(ROOT, '.gitignore'), 'utf8').split('\n')
+  .filter((line) => line.startsWith('/extensions/health-tool-widget/assets/')).map((line) => line.slice(1));
 
 let S: string; // scratch root (real path)
 let MAIN: string; // the "main checkout"
@@ -98,7 +100,8 @@ beforeAll(() => {
   MAIN = join(S, 'main');
   sh(S, 'git init -q --bare -b main remote.git && git clone -q remote.git main 2>/dev/null');
   // `node_modules` with no trailing slash, as the real .gitignore: it matches the link too.
-  writeFileSync(join(MAIN, '.gitignore'), 'node_modules\ntmp/\n.claude/*\n*.log\nios/HealthRoadmap/Engine/health-engine.js\n'
+  writeFileSync(join(MAIN, '.gitignore'), storefront.join('\n') + '\n'
+    + 'node_modules\ntmp/\n.claude/*\n*.log\nios/HealthRoadmap/Engine/health-engine.js\n'
     + 'ios/HealthRoadmap/Engine/health-engine.json\nios/HealthRoadmapTests/Fixtures/\n'); // as ios/.gitignore
   writeFileSync(join(MAIN, 'tracked.txt'), 'one\n');
   mkdirSync(join(MAIN, 'widget-src'));
@@ -302,9 +305,11 @@ describe('worktree-new.sh, the guard inside a worktree, and worktree-done.sh (US
     writeFileSync(join(WT, `tmp/${name}.txt`), 'made in the worktree\n');
     writeFileSync(join(WT, '.claude/settings.local.json'), '{}\n'); // gitignored, but never copied back
     writeFileSync(join(WT, 'run.log'), 'a log\n'); // copied back, not dropped (review R8)
-    // ios/scripts/build-engine.mjs rebuilds the engine bundle, its sidecar and the parity fixtures in each
-    // checkout, so a different copy never keeps the worktree, and none is copied back (US-64 AC21).
-    const GENERATED = ['ios/HealthRoadmap/Engine/health-engine.js', 'ios/HealthRoadmap/Engine/health-engine.json',
+    // US-64 AC4: each checkout rebuilds the storefront, iOS engine and parity fixtures.
+    const widget = 'extensions/health-tool-widget/assets/health-widgets.css';
+    expect(storefront).toContain(widget);
+    const GENERATED = [...storefront.filter((f) => f !== widget),
+      'ios/HealthRoadmap/Engine/health-engine.js', 'ios/HealthRoadmap/Engine/health-engine.json',
       'ios/HealthRoadmapTests/Fixtures/minor.utc.golden.json', 'ios/HealthRoadmapTests/Fixtures/minor.record.json'];
     for (const [dir, body] of [[WT, 'worktree build'], [MAIN, 'main build']]) {
       for (const f of GENERATED) {
@@ -312,6 +317,7 @@ describe('worktree-new.sh, the guard inside a worktree, and worktree-done.sh (US
         writeFileSync(join(dir, f), body);
       }
     }
+    writeFileSync(join(WT, widget), 'worktree build');
     writeFileSync(join(WT, 'ios/HealthRoadmapTests/Fixtures/only-here.auckland.golden.json'), 'worktree build');
     const clones = cacheDir(WT);
     expect(existsSync(clones)).toBe(true);
@@ -324,6 +330,7 @@ describe('worktree-new.sh, the guard inside a worktree, and worktree-done.sh (US
     expect(r.stdout).toMatch(/not copied back[\s\S]*\.claude\/settings\.local\.json/);
     expect(readFileSync(join(MAIN, 'run.log'), 'utf8')).toBe('a log\n');
     for (const f of GENERATED) expect(readFileSync(join(MAIN, f), 'utf8')).toBe('main build');
+    expect(existsSync(join(MAIN, widget))).toBe(false);
     expect(existsSync(join(MAIN, 'ios/HealthRoadmapTests/Fixtures/only-here.auckland.golden.json'))).toBe(false);
     expect(existsSync(join(MAIN, 'node_modules/pkg'))).toBe(true); // the worktree's link went, never the folder
     expect(existsSync(clones)).toBe(false); // its clones are deleted too

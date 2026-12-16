@@ -285,13 +285,16 @@ describe('ci-shuffle.yml: the nightly shuffled run (TA-X03)', () => {
   });
 
   it('runs every test file unsharded, shuffled, with a printed seed that a manual run can repeat', () => {
-    const steps = (wf.jobs.shuffled as unknown as { steps: { run?: string; env?: Record<string, string> }[] }).steps;
+    const steps = (wf.jobs.shuffled as unknown as { steps: Step[] }).steps;
     const step = steps.find((s) => s.run?.includes('test:all'))!;
     expect(step.run).toContain('npm run test:all -- --sequence.shuffle --sequence.seed="${SEED}"');
     expect(step.run).not.toContain('--shard');
     expect(step.run).toMatch(/echo "Shuffle seed: \$\{SEED\}/);
+    for (const build of ['npm run build:shopify-prod', 'npm run build:widget']) {
+      expect(steps.slice(0, steps.indexOf(step))).toContainEqual({ run: build });
+    }
     // The input reaches the shell through env and is checked to be digits, never interpolated into the script.
-    expect(step.env).toEqual({ SEED_INPUT: '${{ inputs.seed }}' });
+    expect(step.env).toEqual({ REQUIRE_STOREFRONT: 'true', SEED_INPUT: '${{ inputs.seed }}' });
     expect(step.run).not.toContain('${{');
     const seed = (input: string) =>
       spawnSync('bash', ['-c', step.run!.split('\n').slice(0, 6).join('\n') + '\necho "SEED=${SEED}"'], {

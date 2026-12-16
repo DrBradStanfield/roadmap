@@ -40,8 +40,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run build:shopify-prod
+      - run: npm run build:widget
       - name: Every test file, files and tests in a shuffled order
         env:
+          REQUIRE_STOREFRONT: 'true'
           SEED_INPUT: ${{ inputs.seed }}
         run: |
           case "${SEED_INPUT}" in
