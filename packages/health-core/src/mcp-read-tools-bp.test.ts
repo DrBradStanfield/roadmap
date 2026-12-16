@@ -5,6 +5,9 @@ import { createEmptyFile, createLabValue, createMeasurement } from './roadmap-fi
 import { redactRecord } from './mcp-read-tools';
 import { callTool } from './mcp-tools';
 import { computePlan } from './plan';
+import { readableView } from './readable-rows';
+import { currentValueRows } from './blood-tests';
+import { pressureReadings } from './day-readings';
 
 const NOW = '2026-10-30T12:00:00.000Z';
 
@@ -27,6 +30,40 @@ describe('read_record `current` follows the plan\'s blood pressure (US-07 AC30)'
 
   it('US-07 AC30: halves from different days: no blood pressure row is current', () => {
     expect(currentIds(fileWith([['systolic_bp', 150, '2026-10-26'], ['diastolic_bp', 95, '2026-10-27'], ['weight', 80, '2026-10-27']]))).toEqual(['m2']);
+  });
+});
+
+// US-32 AC41a: a hand-edited `status: null` is readable, and the plan reads it as not active, so
+// `read_record` never marks it `current`. Each case's `current` rows equal the plan's own rows and the
+// rows the web's My data and save path read (`currentValueRows`), and the rows' order is kept.
+describe('read_record `current` reads a null status as the plan does (US-32 AC41a)', () => {
+  type Row = [string, number, string, string | null | undefined];
+  function fileOf(rows: Row[]) {
+    const file = fileWith(rows.map(([metric, value, day]) => [metric, value, day]));
+    rows.forEach(([, , , status], i) => {
+      const row = file.measurements[i] as { status?: string | null };
+      if (status === undefined) delete row.status; else row.status = status;
+    });
+    return file;
+  }
+  const S = 'systolic_bp', D = 'diastolic_bp';
+  const cases: Array<[string, Row[], string[]]> = [
+    ['the only pair, its systolic half null: no pressure row', [[S, 142, '2026-10-26', null], [D, 88, '2026-10-26', 'active']], []],
+    ['the only pair, its diastolic half null: no pressure row', [[S, 142, '2026-10-26', 'active'], [D, 88, '2026-10-26', null]], []],
+    ['a newer day with a null half, listed first: the older complete pair', [
+      [S, 142, '2026-10-28', null], [S, 150, '2026-10-26', 'active'], [D, 95, '2026-10-26', 'active'], [D, 88, '2026-10-28', 'active']], ['m1', 'm2']],
+    ['a newer null weight: the older weight', [['weight', 81, '2026-10-28', null], ['weight', 80, '2026-10-26', 'active']], ['m1']],
+    ['no status at all reads as active: the pair', [[S, 142, '2026-10-26', undefined], [D, 88, '2026-10-26', undefined]], ['m0', 'm1']],
+  ];
+  it.each(cases)('US-32 AC41a: %s', (_name, rows, expected) => {
+    const file = fileOf(rows);
+    const read = callTool('read_record', {}, { file, now: NOW });
+    const body = JSON.parse(read.text) as { measurements: Array<{ id: string; status?: string | null; current: boolean }> };
+    expect(body.measurements.map((m) => m.id)).toEqual(rows.map((_, i) => `m${i}`)); // every row read, null ones too
+    expect(body.measurements.filter((m) => m.current).map((m) => m.id).sort()).toEqual(expected);
+    expect(computePlan(readableView(file).file, new Date(NOW)).currentRows.map((r) => r.id).sort()).toEqual(expected);
+    const pair = pressureReadings(currentValueRows(file))[0];
+    expect(pair ? [pair.id, pair.dia!.id] : []).toEqual(expected.filter((id) => /bp/.test(file.measurements.find((m) => m.id === id)!.metricType)));
   });
 });
 
