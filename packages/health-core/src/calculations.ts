@@ -3,7 +3,7 @@ import type { UnitSystem, MetricType } from './units';
 import { generateSuggestions } from './suggestions';
 import { limitOf } from './lab-limits';
 import { getBMICategory } from './calc-grades';
-import { planMeasures } from './plan-measures';
+import { nonHdlCholesterol, planMeasures } from './plan-measures';
 
 // The light helpers live in their own files, so a caller can import one without the suggestion engine; their
 // importers read them here too.
@@ -49,18 +49,11 @@ export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: Un
     results.bmiCategory = getBMICategory(results.bmi, results.waistToHeightRatio);
   }
 
-  // Calculate non-HDL cholesterol if both total and HDL are provided
-  // Guard: HDL > total is a data-entry error — don't store a negative result
-  // Kept to 4 decimal places, which only strips float noise (3.80 − 2.20 is
-  // 1.5999…): the plan compares it unrounded and rounds it only to display
-  // it (US-07 AC5, US-06 AC6).
-  // Never from a limit (US-12 AC20): the difference of a bound is no value.
-  if (inputs.totalCholesterol !== undefined && inputs.hdlC !== undefined && !limitOf(inputs, 'totalCholesterol') && !limitOf(inputs, 'hdlC')) {
-    const nonHdl = inputs.totalCholesterol - inputs.hdlC;
-    if (nonHdl > 0) {
-      results.nonHdlCholesterol = Math.round(nonHdl * 1e4) / 1e4;
-    }
-  }
+  const nonHdl = nonHdlCholesterol(
+    { value: inputs.totalCholesterol, comparator: limitOf(inputs, 'totalCholesterol')?.comparator },
+    { value: inputs.hdlC, comparator: limitOf(inputs, 'hdlC')?.comparator },
+  );
+  if (nonHdl !== undefined) results.nonHdlCholesterol = nonHdl;
 
   // Pass through lipid values for snapshot tile cascade
   if (inputs.apoB !== undefined) {
