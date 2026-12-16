@@ -43,3 +43,9 @@ struct HealthRecordsButtons {
                     done: labs.complete || medicine?.complete == true ? visible : .hidden)
     }
 }
+
+extension AppleHealthSync {
+    func recordsDisplay(labs: HealthRecordsImport, medicine: MedicationImport?) -> HealthRecordsDisplay {
+        offersHealthRecords ? .available(labs, medicine) : .unavailable
+    }
+}

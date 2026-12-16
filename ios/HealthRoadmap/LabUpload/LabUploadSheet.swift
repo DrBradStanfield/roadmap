@@ -159,7 +159,7 @@ struct LabUploadSheet: View {
             Section { LabUploadExplainer() }
             // US-72 AC20, AC21: first where Health Records works; last, and saying so, where it does not.
             let records = health?.offersHealthRecords == true
-            if let health, records { recordsCard(health, offered: true) }
+            if let health, records { recordsCard(health) }
             Section {
                 Button { pick = Pick.transition(pick, .raise(.files)) } label: {
                     SourceRow(title: "Files", symbol: "folder", detail: "A PDF, photo, ZIP or folder")
@@ -182,12 +182,13 @@ struct LabUploadSheet: View {
                     .accessibilityIdentifier("labSource.scan")
                 }
             }
-            if let health, !records { recordsCard(health, offered: false) }
+            if let health, !records { recordsCard(health) }
         }
     }
 
-    private func recordsCard(_ health: AppleHealthSync, offered: Bool) -> some View {
-        Section {
+    private func recordsCard(_ health: AppleHealthSync) -> some View {
+        let offered = health.offersHealthRecords
+        return Section {
             NavigationLink {
                 HealthRecordsPage(health: health) { dismiss() }
             } label: {
