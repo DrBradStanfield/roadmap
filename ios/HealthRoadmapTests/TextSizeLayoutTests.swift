@@ -135,10 +135,10 @@ final class TextSizeLayoutTests: XCTestCase {
         let states: [HealthRecordsImport] = [.idle, .asking, .importing, .imported(8, names: names), .upToDate,
                                               .noneAdded, .nothingFound, .failed(HealthRecordsText.failed)]
         let outcomes: [MedicationImport?] = [nil, .idle, .asking, .importing, .imported(3), .updated, .upToDate, .nothingFound, .failed]
-        let pages: [(HealthRecordsImport, MedicationImport?)] = states.map { ($0, .upToDate) } + outcomes.flatMap { [(.idle, $0), (.imported(8, names: names), $0)] }
+        let pages: [HealthRecordsDisplay] = [.unavailable] + states.map { .available($0, .upToDate) } + outcomes.flatMap { [.available(.idle, $0), .available(.imported(8, names: names), $0)] }
         let cases = [screens[0].size, CGSize(width: 320, height: 568)].flatMap { size in pages.map { ($0, size) } }
         let drawn = try drawnTexts(cases.map { page, size in
-            (NavigationStack { HealthRecordsList(state: page.0, medicine: page.1, finish: {}) {} }, largest, size)
+            (NavigationStack { HealthRecordsList(page: page, finish: {}) {} }, largest, size)
         })
         for ((state, _), texts) in zip(cases, drawn) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 3, "\(state): the page drew its words")

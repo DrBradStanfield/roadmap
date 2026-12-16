@@ -43,6 +43,7 @@ enum MedicationReview: Equatable {
     case pending(Snapshot)
     case reviewing(Draft, Problem? = nil)
     case saving(Draft, String)
+    case reloading(Draft, String)
     case failed(Draft, Failure)
     case saved(Snapshot)
 
@@ -50,6 +51,7 @@ enum MedicationReview: Equatable {
     enum Failure { case stale, save }
     enum Event {
         case refresh(Snapshot), open, back, erase, finish
+        case reload(String), reloaded(String, Snapshot), reloadFailed(String)
         case edit(Int, Choice), save(String)
         case success(String, Snapshot), failure(String, Failure)
         case invalid(String, MedicationProblem)
@@ -126,6 +128,12 @@ enum MedicationReview: Equatable {
     static func transition(_ state: Self, _ event: Event) -> Self {
         switch (state, event) {
         case (_, .erase): return .empty
+        case (.failed(let draft, .stale), .reload(let id)): return .reloading(draft, id)
+        case (.reloading(_, let id), .reloaded(let reply, let next)) where reply == id:
+            return transition(pendingOrEmpty(next), .open)
+        case (.reloading(let draft, let id), .reloadFailed(let reply)) where reply == id: return .failed(draft, .stale)
+        case (.reloading, .back): return .empty
+        case (.reloading, _): return state
         case (.saving(_, let id), .success(let reply, let next)) where reply == id: return .saved(next)
         case (.saving(let draft, let id), .failure(let reply, let reason)) where reply == id: return .failed(draft, reason)
         case (.saving(let draft, let id), .invalid(let reply, let detail)) where reply == id:
@@ -157,7 +165,7 @@ enum MedicationReview: Equatable {
 
     var draft: Draft? {
         switch self {
-        case .reviewing(let draft, _), .saving(let draft, _), .failed(let draft, _): draft
+        case .reviewing(let draft, _), .saving(let draft, _), .reloading(let draft, _), .failed(let draft, _): draft
         default: nil
         }
     }
@@ -184,7 +192,7 @@ enum MedicationReview: Equatable {
             case .invalid: return failedSave
             }
         case .failed(_, .save): return failedSave
-        case .failed(_, .stale): return "Your record changed. Check your choices again."
+        case .failed(_, .stale), .reloading: return "Your record changed. Check your choices again."
         default: return nil
         }
     }
@@ -244,7 +252,8 @@ extension MedicationReview.Snapshot {
     func send(_ event: Review.Event) {
         let previous = review
         review = Review.transition(review, event)
-        if case .saving(_, let id) = previous, review.message != nil { messageClaim = id }
+        if review.message == nil { messageClaim = nil }
+        else if case .saving(_, let id) = previous { messageClaim = id }
         if case .open = event, let draft = review.draft { sheetTarget = draft.snapshot.target }
         if case .erase = event {
             sheetTarget = nil
@@ -271,24 +280,36 @@ extension MedicationReview.Snapshot {
                                         rows: health.store.myData?.medicines?.value ?? [])
     }
 
-    func refresh(_ health: AppleHealthSync, reload: Bool = false) async {
+    func refresh(_ health: AppleHealthSync) async {
+        if case .reloading = review { return }
         let screen = Screen(health)
         do {
             let snapshot = try await read(health, on: screen)
-            // An automatic refresh must not close a stale sheet or reopen one left with Back.
-            if case .failed(_, .stale) = review {
-                guard reload else { return }
-                send(.refresh(snapshot))
-                send(.open)
-            } else if !reload {
-                send(.refresh(snapshot))
-            }
+            // Only an explicit reload can replace a stale draft.
+            if case .failed(_, .stale) = review { return }
+            send(.refresh(snapshot))
         } catch {
             guard !Task.isCancelled, screen == Screen(health), review.draft == nil else { return }
             // An older engine can have a list without a review door.
-            review = Review.transition(review, .erase)
-            // The list stays; only the sheet's claim on the backup offer goes.
-            sheetTarget = nil
+            let provider = list
+            send(.erase)
+            list = provider
+        }
+    }
+
+    @discardableResult
+    func reload(_ health: AppleHealthSync) -> Task<Void, Never>? {
+        guard case .failed(_, .stale) = review else { return nil }
+        let id = UUID().uuidString
+        send(.reload(id))
+        return Task {
+            guard case .reloading(_, let claim) = review, claim == id else { return }
+            do {
+                let snapshot = try await read(health, on: Screen(health))
+                send(.reloaded(id, snapshot))
+            } catch {
+                send(.reloadFailed(id))
+            }
         }
     }
 

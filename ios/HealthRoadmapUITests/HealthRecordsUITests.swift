@@ -13,23 +13,43 @@ final class HealthRecordsUITests: HealthRecordsTestCase {
     }
 
     @MainActor
-    func testWithoutHealthRecordsNeitherEntryPointAppears_US72_AC20() {
+    func testUnavailableFromBothEntryPoints_US72_AC21() {
         let app = launch()
         openUpload(app)
-        XCTAssertTrue(app.buttons["labSource.files"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["labSource.appleHealth"].exists)
-        app.navigationBars["Add medical records"].buttons["Close"].tap()
+        let source = app.buttons["labSource.appleHealth"]
+        let photos = app.buttons["labSource.photos"]
+        for _ in 0..<5 where !(source.exists && source.isHittable) { app.swipeUp() }
+        XCTAssertTrue(source.isHittable)
+        XCTAssertTrue(photos.exists)
+        XCTAssertGreaterThan(source.frame.minY, photos.frame.minY)
+        XCTAssertTrue(source.label.contains("Not available on this iPhone") || source.value as? String == "Not available on this iPhone")
+        source.tap()
+        checkUnavailableAndFinish(app)
         let settings = app.buttons["Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        let export = app.buttons["Export my record"].firstMatch
-        for _ in 0..<10 where !(export.exists && export.isHittable) {
-            XCTAssertFalse(app.buttons["settings.healthRecords"].exists)
-            app.swipeUp()
-        }
-        XCTAssertTrue(export.isHittable)
-        XCTAssertFalse(app.buttons["settings.healthRecords"].exists)
+        let row = app.buttons["settings.healthRecords"]
+        for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp() }
+        XCTAssertTrue(row.label.contains("Health Records"))
+        XCTAssertTrue(row.label.contains("Not available on this iPhone") || row.value as? String == "Not available on this iPhone")
+        row.tap()
+        checkUnavailableAndFinish(app)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func checkUnavailableAndFinish(_ app: XCUIApplication) {
+        let message = app.staticTexts["healthRecords.unavailable"]
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertEqual(message.label, "Health Records is not available on this iPhone. Apple offers it in the US, Canada and the UK.")
+        XCTAssertFalse(app.buttons["healthRecords.button"].exists)
+        XCTAssertFalse(app.staticTexts["healthRecords.outcome"].exists)
+        XCTAssertFalse(app.staticTexts["healthRecords.medicineOutcome"].exists)
+        let done = app.buttons["healthRecords.done"]
+        XCTAssertEqual(done.label, "Done")
+        if !done.isHittable { app.swipeUp() }
+        done.tap()
     }
 
     @MainActor

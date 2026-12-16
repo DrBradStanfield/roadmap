@@ -124,7 +124,7 @@ struct MedicationReviewSheet: View {
     private var action: String {
         switch page.review {
         case .saving: "Saving"
-        case .failed(_, .stale): "Reload"
+        case .failed(_, .stale), .reloading: "Reload"
         case .failed(_, .save): "Try again"
         default: "Save"
         }
@@ -133,22 +133,24 @@ struct MedicationReviewSheet: View {
     // Keep errors in reach even when the person is several offers down the form.
     // Stale replaces the form itself because those choices can no longer be saved.
     private var correction: String? {
-        if case .failed(_, .stale) = page.review { return nil }
-        return page.review.message
+        switch page.review {
+        case .failed(_, .stale), .reloading: nil
+        default: page.review.message
+        }
     }
 
-    func submit() {
-        if case .failed(_, .stale) = page.review {
-            Task { await page.refresh(health, reload: true) }
-        } else {
-            page.save(health)
+    @discardableResult
+    func submit() -> Task<Void, Never>? {
+        switch page.review {
+        case .failed(_, .stale), .reloading: page.reload(health)
+        default: page.save(health)
         }
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                if case .failed(_, .stale) = page.review, let message = page.review.message {
+                if correction == nil, let message = page.review.message {
                     Text(message).fixedSize(horizontal: false, vertical: true)
                 } else if let draft = page.review.draft {
                     ForEach(draft.snapshot.offers.indices, id: \.self) { index in
@@ -177,11 +179,11 @@ struct MedicationReviewSheet: View {
                     Button("Back") { page.send(.back) }.disabled(page.review.busy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if page.review.busy {
-                        ProgressView().accessibilityLabel(action)
-                    } else {
-                        Button(action, action: submit)
-                            .accessibilityIdentifier("medicineReview.save")
+                    let button = Button(action) { submit() }.accessibilityIdentifier("medicineReview.save")
+                    switch page.review {
+                    case .saving: ProgressView().accessibilityLabel(action)
+                    case .reloading: button.disabled(true)
+                    default: button
                     }
                 }
             }

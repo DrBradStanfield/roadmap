@@ -2,7 +2,7 @@ import XCTest
 @testable import HealthRoadmap
 
 /// US-72 AC20: Health Records named in the app. The Apple Health page's one state and its words,
-/// the entry points only where Health Records works, the import through the one existing path,
+/// the import through the one existing path,
 /// onboarding's words, and the demo's Health Records. HealthKit is faked (`FakeHealthStore`).
 @MainActor
 final class HealthRecordsImportTests: XCTestCase {
@@ -23,10 +23,16 @@ final class HealthRecordsImportTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
     }
 
+    private func recordsStore() -> FakeHealthStore {
+        let health = FakeHealthStore()
+        health.supportsHealthRecords = true
+        return health
+    }
+
     private func parts(_ health: HealthStoreClient) throws -> (RecordStore, AppleHealthSync) {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
-        return (store, AppleHealthSync(store: store, engine: engine, client: health, memory: HealthSyncMemory(defaults: defaults)))
+        return (store, AppleHealthSync(store: store, engine: engine, client: health, memory: memory, medicationMemory: MedicationMemory(defaults: defaults)))
     }
 
     /// Every state against every event: the whole table.
@@ -137,22 +143,15 @@ final class HealthRecordsImportTests: XCTestCase {
     private var memory: HealthSyncMemory { HealthSyncMemory(defaults: defaults) }
     private static var result: HealthRecord { DemoHealthRecords.labResults[1] }
 
-    private var firstRead: S {
-        .imported(1, names: ["HbA1c · " + DayText.short("2026-12-01")])
-    }
+    private var firstRead: S { .imported(1, names: ["HbA1c · " + DayText.short("2026-12-01")]) }
 
-    func testOverlappingImportsWithoutAConnection_US72_AC20() async throws {
-        try await overlappingImports(connected: false)
-    }
+    func testOverlappingImportsWithoutAConnection_US72_AC20() async throws { try await overlappingImports(connected: false) }
 
-    func testOverlappingImportsWithAConnection_US72_AC20() async throws {
-        try await overlappingImports(connected: true)
-    }
+    func testOverlappingImportsWithAConnection_US72_AC20() async throws { try await overlappingImports(connected: true) }
 
     private func overlappingImports(connected: Bool) async throws {
         memory.connected = connected
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         health.recordsStayDue = true
         health.pendingRecords = [Self.result]
         let (_, sync) = try parts(health)
@@ -181,8 +180,7 @@ final class HealthRecordsImportTests: XCTestCase {
     }
 
     func testConnectAndRefreshQueueBehindManualRead_US72_AC20() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         let hold = ClinicalHold()
         health.labHold = { await hold.pause() }
         let (_, sync) = try parts(health)
@@ -203,8 +201,7 @@ final class HealthRecordsImportTests: XCTestCase {
     }
 
     func testEraseDuringPermissionStopsBeforeReading_US72_AC20() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         health.pendingRecords = [Self.result]
         let hold = ClinicalHold()
         health.requestHold = { await hold.pause() }
@@ -224,8 +221,7 @@ final class HealthRecordsImportTests: XCTestCase {
     }
 
     func testFreshTapAfterEraseOwnsItsCompletion_US72_AC20() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         let first = ClinicalHold(), second = ClinicalHold()
         health.labHold = { await first.pause() }
         health.pendingRecords = [Self.result]
@@ -258,9 +254,22 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertTrue(fresh.summary.state.lines.isEmpty)
     }
 
+    func testIdentityChangeClearsBothSummaries_US78_AC5() async throws {
+        let (_, sync) = try parts(recordsStore())
+        let runs = try XCTUnwrap(sync.tapRecords(labs: .idle, medicine: .idle))
+        let labs = try XCTUnwrap(runs.labs), meds = try XCTUnwrap(runs.medicines)
+        _ = await (labs.task.value, meds.task.value)
+        let rows: [(S, MedicationImport)] = [(.nothingFound, .nothingFound), (.idle, .idle)]
+        for (lab, medicine) in rows {
+            if lab == .idle { _ = await sync.erased(wasConnected: false) }
+            HealthRecordsPage.identityChanged(labs.summary, meds.summary)
+            XCTAssertEqual(labs.summary.phase, lab)
+            XCTAssertEqual(meds.summary.phase.state, medicine)
+        }
+    }
+
     func testDisconnectDropsAnUnfinishedTap_US72_AC20() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         let hold = ClinicalHold()
         health.labHold = { await hold.pause() }
         let (_, sync) = try parts(health)
@@ -291,8 +300,7 @@ final class HealthRecordsImportTests: XCTestCase {
 
     func testTapWaitsForTheForegroundRequest_US72_AC20() async throws {
         memory.connected = true
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         let hold = ClinicalHold()
         health.requestHold = { await hold.pause() }
         let (_, sync) = try parts(health)
@@ -314,8 +322,7 @@ final class HealthRecordsImportTests: XCTestCase {
 
     func testOnlyTheTapReportsASharedRequestError_US72_AC20() async throws {
         memory.connected = true
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         health.labRequestError = CocoaError(.featureUnsupported)
         let hold = ClinicalHold()
         health.requestHold = { await hold.pause() }
@@ -335,8 +342,7 @@ final class HealthRecordsImportTests: XCTestCase {
 
     func testConnectedRequestFailureStopsBeforeReading_US72_AC20() async throws {
         memory.connected = true
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         health.labRequestError = HealthStoreError.locked
         let (_, sync) = try parts(health)
         let result = await sync.importHealthRecords().task.value
@@ -346,8 +352,7 @@ final class HealthRecordsImportTests: XCTestCase {
 
     func testConnectedTapLeavesPendingWritesAndVitalsAlone_US72_AC20() async throws {
         memory.connected = true
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         health.pendingRecords = [Self.result]
         let (store, sync) = try parts(health)
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 82, day: "2026-10-20")))
@@ -367,8 +372,7 @@ final class HealthRecordsImportTests: XCTestCase {
     /// Never asked (or the onboarding page skipped): Health's lab results sheet alone, then lab results
     /// alone. No full request, no vitals read, no observer, no anchor, and Apple Health stays not connected.
     func testNeverAskedAsksForLabResultsAloneAndStaysNotConnected_US72_AC20() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         health.pendingRecords = [Self.result]
         let (_, sync) = try parts(health)
         let anchor = memory.labResultsAnchor
@@ -396,8 +400,7 @@ final class HealthRecordsImportTests: XCTestCase {
     }
 
     func testConnectedTapPreservesTheNextBackgroundAnchor_US72_AC20() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         let (_, sync) = try parts(health)
         await sync.connect()
         memory.labResultsAnchor = Data("stored".utf8)
@@ -437,8 +440,7 @@ final class HealthRecordsImportTests: XCTestCase {
     /// "Don't Allow" in the full request: Connect connected anyway; HealthKit hides the
     /// refusal, so nothing comes, which the page says as none found.
     func testDeclinedFindsNone_US72_AC20() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         health.writable = []
         let (_, sync) = try parts(health)
         await sync.connect()
@@ -451,8 +453,7 @@ final class HealthRecordsImportTests: XCTestCase {
     }
 
     func testAFailedLabResultsRequestSaysTheGenericWords_US72_AC20() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         health.labRequestError = CocoaError(.featureUnsupported)
         let (_, sync) = try parts(health)
         let run = sync.importHealthRecords()
@@ -462,8 +463,7 @@ final class HealthRecordsImportTests: XCTestCase {
     }
 
     func testALockedPhoneSaysSo_US72_AC20() async throws {
-        let health = FakeHealthStore()
-        health.supportsHealthRecords = true
+        let health = recordsStore()
         health.locked = true
         let (_, notConnected) = try parts(health)
         let alone = await notConnected.importHealthRecords().task.value
