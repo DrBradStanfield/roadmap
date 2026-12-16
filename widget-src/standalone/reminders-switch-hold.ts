@@ -1,7 +1,10 @@
 import { safeGetItem, safeRemoveItem, safeSetItem } from '../src/lib/storage';
 
-// US-17 AC12. The server tombstone can outlive this page. Only the stored
-// marker identifies its token. The page hold also works with storage blocked.
+// US-17 AC12. The hold runs from this page's cancel until the new enrolment lands.
+// Until then the old row is a tombstone: a push would refill it, and a 404 would mark
+// it cancelled when nobody chose that. A switch that never cancels holds nothing.
+// The tombstone can outlive this page, and only the stored marker names its token;
+// the page hold also works with storage blocked.
 export type SwitchHold =
   | { kind: 'idle' }
   | { kind: 'holding'; onPage: true; matched: boolean }

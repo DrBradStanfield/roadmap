@@ -332,7 +332,7 @@ export async function autoEnrolReminders(backend: Backend): Promise<void> {
     // there is no enrolment to announce, and the next visit refreshes again.
     // After a switch's cancel the file keeps the old opt-in until a new token
     // lands, so pushReminderSchedule holds off, on this visit and the next
-    // and no 404 can mark it cancelled.
+    // (the stored switch marker), so no 404 can mark it cancelled.
     if ((await optInToReminders(backend, { silent: { from: optIn, retired } })).refreshed) return;
     switchHold.send('enrolled');
     try { sessionStorage.setItem(ENROL_NOTICE_KEY, '1'); } catch { /* the live event still fires */ }

@@ -9,7 +9,7 @@ an engine release, so it cannot land on CI alone.
 
 ## Ranked
 
-33 fixes (28 done, 2 blocked, 2 part done, 1 held).
+33 fixes (27 done, 3 blocked, 2 part done, 1 held).
 
 Where each fix stands, last checked 2026-12-12 against `main` at 1db858b6b, each named PR's state (`gh pr view`) and
 the code. Rows R11, R15, R17 and R30 changed state then; R1, R4, R6, R8 and R16 changed what is left. Rows R4, R6, R7,
@@ -37,7 +37,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R16 | The phone reads its constants and rules from the engine | done | nothing: M1 (`HealthSyncMemory.labResultsRulesVersion` deleted, engine `labResultsRulesVersion` used) and M16's welcome demo units (`WelcomeStory.swift:12,47,57-63,260-266` reads `regionUnits`) merged in PR 2895. Done: M1 M2 M3 M4 M5 M7 M9 M11 M14 M16 U14; M11's five region cases where the clients differ await the owner (PR 2470) | 1913, 2365, 2371, 2373, 2384, 2388, 2389, 2406, 2415, 2433, 2470, 2508, 2895 | |
 | R11 | After a remote erase the questions cover waits on one sheets-closed state | part done | S16 and S65 done in code, a simulator run on them still owed (lead rows). S71 done: a Disconnect that copies an erased record down restarts the questions (US-25 AC16d) | 2436, 2468, 2863 (S71) | |
 | R15 | Chat history open is one state that retries | done | nothing: the iPhone half of lead A2 merged (US-15 AC108: the History list is one state, each reply one save state); the web half (US-15 AC84, AC86, AC89, AC92), C22 and C26b were done | 1643, 2078, 2372, 2375, 2383, 2395, 2875 (2151 closed unmerged) | |
-| R19 | Reminders toggle is one union and the switch hold is one state | done | nothing (H116, US-17 AC18 and A4, US-17 AC12) | 2058 (toggle) | |
+| R19 | Reminders toggle is one union; the switch hold one state | blocked | the switch hold only (lead A4: `switchHoldsOldToken` and `SWITCH_CANCELLED_KEY`, `reminders.ts:130,133`); toggle done (H116, US-17 AC18) | 2058 | R1 (owner's order: R1, then the hold union, behaviour kept) |
 | R21 | One page-hide path | done | nothing (lead H92) | 2095, 2097 | |
 | R20 | A save failure is reported once per cause and grant | done | nothing (lead A25 closed: the iPhone sends no error reports) | 2130 | |
 | R23 | Upload ticks and save-all stops from one engine rule | done | closed, superseded by the shared upload engine (U12 keeps a test gap) | 1913, 1972 | |
@@ -65,7 +65,7 @@ Done 13 Dec: R6 (M6, PR 2848), R7 (H113, H130, H200), R8 (H119, H120), R10 (H122
 Closed since the last check: R30 (its web half, PR 2433, merged 2026-12-03) and R17 (M12, PR 2732, by the
 orchestrator's ruling of 2026-12-12).
 
-Not independent today: R1, R3, R33 (blocked above).
+Not independent today: R1, R3, R19, R33 (blocked above).
 
 ### The 25 Nov triage
 
