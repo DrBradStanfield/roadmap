@@ -119,6 +119,50 @@ describe('US-15 AC42: an error line is never replayed to the model as its own an
     const result = buildConversationMessages([asked, { role: 'assistant', content: 'Fine.', is_fallback: false }], 'next');
     for (const m of result) expect(Object.keys(m).sort()).toEqual(['content', 'role']);
   });
+
+  // US-15 AC42a: every wording the fallback line has been sent with, oldest first. A history from the
+  // widget, Discord or the iPhone app carries no fallback flag, so a copy of an older wording is known by its words.
+  const FALLBACK_WORDINGS = [
+    "Sorry — I'm having trouble responding right now. Please try again, or email brad@drstanfield.com if it keeps happening.",
+    "Sorry — I'm having trouble responding right now. Please try again, or email brad@microvitamin.com if it keeps happening.",
+  ];
+
+  it('lists the fallback line in use last, so a reworded line keeps its old wording (AC42a)', () => {
+    expect(FALLBACK_WORDINGS.at(-1), 'FALLBACK_RESPONSE changed: add the new wording last here and keep the old one in EARLIER_FALLBACK_RESPONSES').toBe(FALLBACK_RESPONSE);
+  });
+
+  it.each(FALLBACK_WORDINGS)('drops a history copy of the fallback line %s and keeps its question (AC42a)', (line) => {
+    expect(buildConversationMessages([asked, { role: 'assistant', content: line }], 'try again')).toEqual([asked, { role: 'user', content: 'try again' }]);
+    expect(buildConversationMessages([asked, { role: 'assistant', content: `<@123456789012345678> ${line}` }], 'try again')).toEqual([asked, { role: 'user', content: 'try again' }]);
+  });
+
+  it('drops an older fallback line first, between turns and last, and keeps every other turn (AC42a)', () => {
+    const [older] = FALLBACK_WORDINGS;
+    const result = buildConversationMessages(
+      [
+        { role: 'assistant', content: older },
+        asked,
+        { role: 'assistant', content: older },
+        { role: 'user', content: 'again?' },
+        { role: 'assistant', content: 'Creatine is generally safe in healthy kidneys.' },
+        { role: 'user', content: 'and now?' },
+        { role: 'assistant', content: older },
+      ],
+      'last try',
+    );
+    expect(result.map((m) => m.content)).toEqual([asked.content, 'again?', 'Creatine is generally safe in healthy kidneys.', 'and now?', 'last try']);
+  });
+
+  it('keeps a turn that only starts like the fallback line, or names another address (AC42a)', () => {
+    const kept = [
+      "Sorry — I'm having trouble responding right now.",
+      "Sorry — I'm having trouble responding right now. Please try again, or email help@example.com if it keeps happening.",
+      `${FALLBACK_WORDINGS[0]} Here is your answer anyway.`,
+    ];
+    for (const line of kept) {
+      expect(buildConversationMessages([asked, { role: 'assistant', content: line }], 'ok')).toEqual([asked, { role: 'assistant', content: line }, { role: 'user', content: 'ok' }]);
+    }
+  });
 });
 
 describe('buildSystemBlocks', () => {
