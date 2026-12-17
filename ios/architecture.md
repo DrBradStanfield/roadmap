@@ -346,7 +346,7 @@ A signature means "the key holder approved this bundle", nothing more.
   (health-core `topicSections`) and two new `historyJson` series, `egfr` and `whtr`. The add by
   name is a new edit kind, `labAddName` `{name, value, unit, day?}`, inside `editJson`, so no
   contract field moves; an older engine knows no such kind, and the edit fails as an error.
-  **Move a blood test (2026-12-18, US-04 AC10).** The optional `moveTestJson` lists eligible rows, previews the whole test and moves it with the web's rules and words. The iPhone screen follows separately. A source day needing the older Lp(a) check is unavailable on iPhone.
+  **Move a blood test (2026-12-18, US-04 AC10).** The optional `moveTestJson` lists eligible rows, previews the whole test and moves it with the web's rules and words. The iPhone screen follows separately. A source day needing the older Lp(a) check is unavailable on iPhone. The shared edit guard uses value-entry wording when it refuses a move ("Close this and enter the value again."), so the iPhone move screen must show the web’s existing message for a changed test instead ("This test changed on another device, so nothing moved.").
   **Optional doors (rule extension, 2026-11-05, orchestrator decision):** a third kind in
   `bridge-optional.json`, `optionalDoors`: a whole door `entry.ts` exports that the hashed contract
   leaves out, so adding it keeps the bridge id. An old app never calls a door it does not know.

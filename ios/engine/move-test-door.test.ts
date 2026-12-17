@@ -9,6 +9,14 @@ const question = "Move the blood test from 12 Mar '24 to 21 Feb '24? ";
 const row = { id: 'a', text: 'LDL cholesterol 3.2 mmol/L' };
 const one = { kind: 'preview', from, to, question: question + '1 value moves.', rows: [row], clashes: [], success: "Moved to 21 Feb '24." };
 
+it('refuses a cloud move without an open session and writes nothing', async () => {
+  const { engine, state } = await phone(new FakeDropbox());
+  const before = state.phoneText;
+  const request = { ...move, target: 'cloud', record: JSON.stringify(draw()) };
+  expect(JSON.parse(engine.moveTestJson(JSON.stringify(request)))).toMatchObject({ ok: false, reason: 'not-open' });
+  expect(state.phoneText).toBe(before);
+});
+
 describe.each(['phone', 'cloud'])('US-04 AC10 on %s', target => {
   async function open(file: RoadmapFile) {
     const box = new FakeDropbox();
@@ -39,7 +47,7 @@ describe.each(['phone', 'cloud'])('US-04 AC10 on %s', target => {
       kind: 'eligible', rowIds: ['b'], title: "Change this test's date",
     });
     expect(ask({ ...preview, ...units })).toEqual(changed);
-    expect(save({ ...units, expectedIds: ['a', 'l'], keep: { b: 'moving' }, keptIds: ['l'] })).toEqual(changed);
+    expect(save({ ...units, expectedIds: ['a', 'l'], keep: { b: 'moving' } })).toEqual(changed);
     expect(state.phoneText).toBe(before);
   });
 
@@ -105,13 +113,37 @@ describe.each(['phone', 'cloud'])('US-04 AC10 on %s', target => {
     expect(state.phoneText).toBe(after);
   });
 
-  it('rejects a replaced source, changed units and an erase since opening', async () => {
+  it.each([{ units: 'conventional' }, { lpaUnit: 'mg/dL' }])('writes nothing when the shown units differ (%j)', async shown => {
+    const { save, state } = await open(draw());
+    const before = state.phoneText;
+    expect(save(shown)).toMatchObject({ ok: false, reason: 'units-changed' });
+    expect(state.phoneText).toBe(before);
+  });
+
+  it('writes nothing when the source day has only a vital', async () => {
+    const file = draw();
+    file.labValues = [];
+    const { save, state } = await open(file);
+    const before = state.phoneText;
+    expect(save({ expectedIds: [] })).toMatchObject({ kind: 'invalid', reason: 'empty-day' });
+    expect(state.phoneText).toBe(before);
+  });
+
+  it('writes nothing when two active values share a source slot', async () => {
+    const file = draw();
+    file.labValues.push({ ...file.labValues[0], id: 'second', value: 2.9 });
+    const { save, state } = await open(file);
+    const before = state.phoneText;
+    expect(save({ expectedIds: ['a', 'second'] })).toMatchObject({ kind: 'invalid', reason: 'duplicate-slot' });
+    expect(state.phoneText).toBe(before);
+  });
+
+  it('rejects a replaced source and an erase since opening', async () => {
     const file = draw();
     file.labValues[0].id = 'replaced';
     const { save, state } = await open(file);
     const before = state.phoneText;
     expect(save()).toEqual(changed);
-    expect(save({ expectedIds: ['replaced'], units: 'conventional' })).toMatchObject({ ok: false, reason: 'units-changed' });
     expect(save({ expectedIds: ['replaced'], epoch: 1, erase: 'old' })).toMatchObject({ ok: false, reason: 'erased' });
     expect(state.phoneText).toBe(before);
   });

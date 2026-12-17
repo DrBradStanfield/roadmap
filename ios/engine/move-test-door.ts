@@ -19,7 +19,7 @@ import { cellUnitFor, readUnitChoices, unitsOf } from './unit-choices';
 const text = z.string();
 const context = {
   record: text, deviceId: text, now: z.iso.datetime({ offset: true }), choicesJson: text,
-  units: z.enum(['si', 'conventional']), lpaUnit: z.enum(LPA_UNITS), keptIds: z.array(text),
+  units: z.enum(['si', 'conventional']), lpaUnit: z.enum(LPA_UNITS),
 };
 const days = { from: text, to: text };
 const requestSchema = z.discriminatedUnion('kind', [
@@ -33,7 +33,6 @@ const requestSchema = z.discriminatedUnion('kind', [
 ]);
 
 // The phone has neither the browser's old unit toggle nor its local answers.
-// Never let a supplied kept ID waive the check for a whole source day.
 function excludedDays(file: RoadmapFile) {
   const days = new Set<string>();
   if (unitsOf(file) === 'conventional') {

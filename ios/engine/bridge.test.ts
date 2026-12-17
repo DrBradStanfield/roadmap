@@ -105,7 +105,7 @@ describe('bridge contract (US-25 AC18)', () => {
     moveTestJson: {
       args: ['request'], envelope: true,
       call: [JSON.stringify({ kind: 'eligible', record: SAMPLE, now: NOW, deviceId: 'phone', units: 'si',
-        lpaUnit: 'nmol/L', choicesJson: '{}', keptIds: [] })],
+        lpaUnit: 'nmol/L', choicesJson: '{}' })],
       shape: { kind: 'string', rowIds: ['string'], title: 'string' },
     },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },

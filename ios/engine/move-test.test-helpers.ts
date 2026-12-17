@@ -4,7 +4,7 @@ import { createEmptyFile, createMeasurement } from '../../packages/health-core/s
 export const from = '2024-03-12';
 export const to = '2024-02-21';
 export const context = {
-  now: '2026-10-21T08:00:00.000Z', deviceId: 'phone', units: 'si', lpaUnit: 'nmol/L', choicesJson: '{}', keptIds: [],
+  now: '2026-10-21T08:00:00.000Z', deviceId: 'phone', units: 'si', lpaUnit: 'nmol/L', choicesJson: '{}',
 };
 export const preview = { ...context, kind: 'preview', from, to };
 export const move = { ...preview, kind: 'move', expectedIds: ['a'], keep: {}, epoch: 0, erase: '', target: 'phone' };
