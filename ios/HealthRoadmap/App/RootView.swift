@@ -53,7 +53,7 @@ struct RootView: View {
             NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planCard: { event in
                 reviewMoment = ReviewMoment.transition(reviewMoment, event)
                 // US-77's usage signal, once a session: the first plan card on screen.
-                if event == .cardAppeared, !planShowing { planShowing = true; analytics.event(.recordPlanShown) }
+                if case .cardAppeared = event, !planShowing { planShowing = true; analytics.event(.recordPlanShown) }
             }).firmTopEdge() }
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
@@ -156,15 +156,15 @@ struct RootView: View {
             if scenePhase == .active { store.redraw() }
         }
         .onChange(of: reminderTaps.planRequests, initial: true) { if reminderTaps.planRequests > 0 { tab = .health } }
-        .task(id: reviewMoment.asks(on: tab)) {
-            // Only while a plan card is on screen on My health (US-25 AC10, AC77), and a pause first, so the plan is
-            // read before iOS's rating sheet; leaving the tab or the last card going during it cancels the ask
-            // without using it up.
-            guard reviewMoment.asks(on: tab) else { return }
+        .task(id: reviewMoment.asks(on: tab, scene: scenePhase)) {
+            // Only while a plan card is on screen on My health with the app active (US-25 AC10, AC77), and a pause
+            // first, so the plan is read before iOS's rating sheet; leaving the tab or the app, or the last card
+            // going, during it cancels the ask without using it up, and coming back starts the pause again.
+            guard reviewMoment.asks(on: tab, scene: scenePhase) else { return }
             try? await Task.sleep(for: .seconds(2))
             // Never over the cloud prompt, a tour tip or any sheet (review R7): a later
             // visit asks instead, since planOpened is not used up here.
-            guard !Task.isCancelled, reviewMoment.asks(on: tab), !offer.up, quiet, !tour.state.isRunning else { return }
+            guard !Task.isCancelled, reviewMoment.asks(on: tab, scene: scenePhase), !offer.up, quiet, !tour.state.isRunning else { return }
             if reviewPrompt.planOpened() { requestReview() }
         }
     }
