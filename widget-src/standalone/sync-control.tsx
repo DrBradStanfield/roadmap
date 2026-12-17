@@ -16,6 +16,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGis, SAVE_STATUS_EVENT, savePopupGrant, SYNC_PENDING_EVENT } from '../src/storage';
 import { currentEraseHeld, currentRetryCanHelp, currentSaveStatus } from '../src/lib/roadmap-data';
 import { trackProductEvent } from '../src/lib/server-api';
+import { currentGis, GIS_FAILED, subscribeGis } from '../src/storage/drive-gis';
 import { checkDriveRecord, deviceCopyReadable, driveSignInNow } from '../src/storage/drive-reconnect-check';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
 import { eraseHeldLead, eraseHeldWords, type HeldCause } from '@roadmap/health-core/erase-held';
@@ -172,9 +173,12 @@ const CANNOT_OPEN_RECORD = 'Google Drive did not connect: this sign-in cannot op
  *  move as a failure, so the picker says it too. */
 function useReconnect(lost?: LostSignIn) {
   const flow = useSwitchFlow();
-  const [error, setError] = useState<string | null>(null);
+  const [moveError, setError] = useState<string | null>(null);
   // GIS loads on mount, so the click can open the popup synchronously.
   const driveSignIn = lost?.kind === 'signedOut' && lost.provider === 'google-drive';
+  const loader = useSyncExternalStore(subscribeGis, currentGis, currentGis); // the third reads it for a first frame drawn as a string
+  const error = driveSignIn && loader.kind === 'failed' && loader.tapped ? GIS_FAILED
+    : driveSignIn && loader.kind === 'loading' && loader.tapped ? GIS_LOADING : moveError;
   useEffect(() => { if (driveSignIn) preloadGis(); }, [driveSignIn]);
   // runMove claims before its first await, so the move's start stays inside the click.
   const move = (event: SwitchEvent, body: (m: Move) => Promise<void>): void => {
@@ -197,7 +201,7 @@ function useReconnect(lost?: LostSignIn) {
       return;
     }
     // Still loading: a popup started now would outlast the click and be blocked.
-    if (!gisReady()) { preloadGis(); setError(GIS_LOADING); return; }
+    if (!gisReady()) { setError(null); preloadGis(true); return; }
     move({ type: 'reconnect' }, async ({ run, gen, navigating }) => {
       // US-09 AC65: the stored sign-in this reconnect began under. If it changes during the popup or the
       // record file lookup, the answer is set aside: nothing is kept and the page reloads onto what is stored.
