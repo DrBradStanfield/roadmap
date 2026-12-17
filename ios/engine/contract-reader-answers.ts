@@ -1,5 +1,6 @@
 // US-25 AC64. Only the generators need these declarations. The engine sends the same text.
 import * as z from '../../packages/health-core/src/zod';
+import { MOVE_TEST_ANSWER } from './contract-move-test';
 import { BP_ADVANCE_WORDS } from '../../packages/health-core/src/bp-advance';
 import { cloudWords, FAILURE_KINDS } from './cloud-words';
 import type { ChatConversationSummary } from '../../packages/health-core/src/chat-session';
@@ -63,6 +64,7 @@ const message = z.object({
 const rules = z.object({ version: z.int() }).check(z.meta({ id: 'ClinicalRulesVersion' }));
 
 export const readerAnswers = {
+  moveTestJson: MOVE_TEST_ANSWER,
   documentSave: z.object({
     ok: flag.check(z.refine((ok) => ok)), record: text, erase: z.optional(text),
     saved: z.int(), unstored: z.int(), stored: z.nullable(flag), stale: flag,

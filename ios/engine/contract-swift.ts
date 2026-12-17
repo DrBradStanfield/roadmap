@@ -17,6 +17,7 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineScreen.swift': answerFile('screen'),
     'HealthRoadmap/Engine/Generated/EngineAnswers.swift': answerFile('answers'),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
+    'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
   };
 }
@@ -95,14 +96,19 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'answers' | 'optional';
+export type Group = 'contract' | 'screen' | 'answers' | 'optional' | 'moveTest';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
   const core = reached(['EngineEdit', 'EngineFailure', 'EditOutcome', 'UnitConversion'], schema.types);
   const screen = reached(['ScreenAnswer'], schema.types);
   const optional = optionalOnly(schema);
-  return (name: string): Group => core.has(name) ? 'contract' : optional.has(name) ? 'optional' : screen.has(name) ? 'screen' : 'answers';
+  const move = reached(['MoveTestAnswer'], schema.types);
+  return (name: string): Group => {
+    if (core.has(name)) return 'contract';
+    if (optional.has(name)) return move.has(name) ? 'moveTest' : 'optional';
+    return screen.has(name) ? 'screen' : 'answers';
+  };
 }
 
 function answerFile(group: Group, schema = contractSchema()): string {

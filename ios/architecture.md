@@ -346,6 +346,7 @@ A signature means "the key holder approved this bundle", nothing more.
   (health-core `topicSections`) and two new `historyJson` series, `egfr` and `whtr`. The add by
   name is a new edit kind, `labAddName` `{name, value, unit, day?}`, inside `editJson`, so no
   contract field moves; an older engine knows no such kind, and the edit fails as an error.
+  **Move a blood test (2026-12-18, US-04 AC10).** The optional `moveTestJson` lists eligible rows, previews the whole test and moves it with the web's rules and words. The iPhone screen follows separately. A source day needing the older Lp(a) check is unavailable on iPhone.
   **Optional doors (rule extension, 2026-11-05, orchestrator decision):** a third kind in
   `bridge-optional.json`, `optionalDoors`: a whole door `entry.ts` exports that the hashed contract
   leaves out, so adding it keeps the bridge id. An old app never calls a door it does not know.
@@ -2568,7 +2569,7 @@ app" (Brad 2026-11-23). Pinned by
 
 - **What:** `ios/engine/contract-kotlin.ts` reads the neutral `contract.schema.json`, as `contract-swift.ts` does,
   and writes `android/bridge/generated/EngineContract.kt` (bridge id, contract hash, required doors, natives,
-  required types), `EngineScreen.kt` and `EngineAnswers.kt` (the required doors' typed answers), `EngineOptionalAnswers.kt`
+  required types), `EngineScreen.kt` and `EngineAnswers.kt` (the required doors' typed answers), `EngineOptionalAnswers.kt` and `EngineMoveTest.kt`
   (types only optional answers reach) and `EngineDoors.kt` (each door's name, kind, optional flag, arguments, typed answer).
   The Swift generator splits its files the same way. `gen-contract.ts` writes them with the Swift. `contract-kotlin.test.ts` checks them against the contract.
 - **Why:** an Android client gets the bridge from the one source the iPhone uses, before any Android app exists

@@ -109,7 +109,7 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
       'aboutPageFor', 'bpSysAdvance', 'chatDeleteJson', 'chatEditsJson', 'chatListJson', 'chatMessagesJson', 'chatRecordExchangeJson',
       'cloudClose', 'cloudErase', 'cloudEraseHeld', 'cloudFlush', 'cloudOpen', 'cloudRefresh', 'documentSave', 'erasePhoneJson', 'fileNamesJson',
       'healthWritesJson', 'historyJson', 'labResultsRulesJson', 'libraryIndexJson', 'libraryPageJson', 'medicationRecordsRulesJson',
-      'numberJson', 'remindersJson', 'screenJson', 'sectionsJson',
+      'moveTestJson', 'numberJson', 'remindersJson', 'screenJson', 'sectionsJson',
     ]);
   });
 

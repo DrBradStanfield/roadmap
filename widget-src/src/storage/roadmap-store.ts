@@ -22,6 +22,7 @@
  *    build hides them.
  *  - Medication-history chart annotations use explicit change types saved at write time.
  */
+import { moveRefusal } from '@roadmap/health-core/move-test-view';
 import { type AddLabValueRequest, type AddLabValueResult, addLabValue as addRecordLabValue, bulkAppendValues, placeMeasurement, type MoveKeep, type MoveRejection, type MovePlan, correctValue as correctRecordValue, moveBloodTest as moveRecordBloodTest, planBloodTestMove } from '@roadmap/health-core/record-edits';
 import { LiveRefresh } from '@roadmap/health-core/live-refresh';
 import { RecordSession, saveRecordInto, type EraseResult, type EraseSteps } from '@roadmap/health-core/record-session';
@@ -258,7 +259,7 @@ export class RoadmapStore {
   moveBloodTest(from: string, to: string, expectedIds: string[], keep: MoveKeep, erase: string): MoveOutcome {
     if (this.refuses(erase)) return { status: 'error' };
     const result = moveRecordBloodTest(this.file, { from, to, expectedIds, keep, now: new Date().toISOString() });
-    if (!result.ok) return result.reason === 'value-changed' ? { status: 'changed' } : { status: 'invalid', refusal: result };
+    if (!result.ok) return moveRefusal(result);
     this.session.edit(() => result.file, erase);
     return { status: 'ok' };
   }

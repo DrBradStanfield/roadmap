@@ -13,7 +13,7 @@ const root = join(__dirname, '..', '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const CONTRACT = 'android/bridge/generated/EngineContract.kt';
 const DOORS = 'android/bridge/generated/EngineDoors.kt';
-const TYPES = [CONTRACT, ...['Answers', 'Screen', 'OptionalAnswers'].map((name) => `android/bridge/generated/Engine${name}.kt`)];
+const TYPES = [CONTRACT, ...['Answers', 'Screen', 'OptionalAnswers', 'MoveTest'].map((name) => `android/bridge/generated/Engine${name}.kt`)];
 const allTypes = TYPES.map(read).join('\n');
 const json = (path: string) => JSON.parse(read(path)) as Record<string, Record<string, unknown>>;
 const schema = contractSchema();
