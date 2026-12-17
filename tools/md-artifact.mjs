@@ -45,6 +45,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { escapeHtml as esc } from './escape-html.mjs';
+import { INDEX, readStories } from './stories.mjs';
 import { linkHook } from './md-artifact-links.mjs';
 
 const MARKED = 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js';
@@ -57,7 +58,7 @@ if (!src || !src.endsWith('.md')) die('usage: node md-artifact.mjs <file.md>');
 const abs = path.resolve(src);
 if (!fs.existsSync(abs)) die(`not found: ${abs}`);
 
-const raw = fs.readFileSync(abs, 'utf8');
+const raw = abs.endsWith(path.sep + path.normalize(INDEX)) ? readStories(abs) : fs.readFileSync(abs, 'utf8');
 
 // Front matter: a leading --- block of `key: value` lines. Only `artifact` and
 // `title` are read; anything else is ignored and stays out of the rendered page.

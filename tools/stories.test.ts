@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { fromPart, isStoriesPath, loadStories, readStories, toPart } from './stories.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const REAL = readFileSync(join(ROOT, 'docs/user-stories.md'), 'utf8');
+const REAL = loadStories();
 
 // The monolith a split must give back, byte for byte. Its quirks are on purpose: a story with no blank
 // line before the next heading, a blank line inside a story, a `---` between stories, and links of
@@ -61,10 +61,15 @@ function writeSplit(root: string) {
   for (const [name, text] of Object.entries(SOURCES)) writeFileSync(join(root, 'docs/stories', name), `${toPart(text)}\n`);
 }
 
-describe('the monolith (today\'s shape)', () => {
-  it('loads the real docs/user-stories.md byte for byte, on disk and at HEAD', () => {
-    expect(loadStories()).toBe(REAL);
-    expect(loadStories(ROOT, { ref: 'HEAD' })).toBe(git(ROOT, 'show', 'HEAD:docs/user-stories.md'));
+describe('the real split tree and legacy monoliths', () => {
+  it('expands the index to the constitution and every listed story in order', () => {
+    const index = readFileSync(join(ROOT, 'docs/user-stories.md'), 'utf8');
+    const ids = [...index.matchAll(/^- \[(US-\d+) · /gm)].map(m => m[1]);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(index).toContain('](stories/_constitution.md)');
+    expect(index).not.toMatch(/^### US-/m);
+    expect(REAL).toContain('## The product constitution');
+    expect([...REAL.matchAll(/^### (US-\d+) · /gm)].map(m => m[1])).toEqual(ids);
   });
 
   it('toPart then fromPart gives the real file back: the link transform is its own exact inverse', () => {
