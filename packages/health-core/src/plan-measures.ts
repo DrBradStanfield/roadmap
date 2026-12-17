@@ -1,6 +1,7 @@
 // The plan's simple measures: ideal body weight, the protein target with its kidney step, BMI, waist-to-height,
 // age, the adults-only gate and the eGFR. Lifted from calculateHealthResults (calculations.ts), which builds its
 // results on them, so the record plan (record-plan.ts) reads the same numbers without the suggestion engine.
+import type { Comparator } from './lab-limits';
 import { calculateAge, calculateBMI, calculateIBW, knownMinorOf } from './calc-basic';
 import { egfrResult, getProteinRate } from './kidney';
 import type { HealthResults, SuggestionInputs } from './types';
@@ -24,4 +25,14 @@ export function planMeasures(inputs: SuggestionInputs, now: Date): PlanMeasures 
     ...(knownMinorOf(inputs, now) ? { knownMinor: true as const } : {}),
     ...egfr,
   };
+}
+
+type CholesterolReading = { value: number | undefined; comparator?: Comparator };
+
+/** US-12 AC20. Only two exact readings give a difference. Four places strip float noise
+ *  (3.80 − 2.20 is 1.5999…); the plan rounds for display only (US-07 AC5, US-06 AC6). */
+export function nonHdlCholesterol(total?: CholesterolReading, hdl?: CholesterolReading): number | undefined {
+  if (total?.value === undefined || hdl?.value === undefined || total.comparator || hdl.comparator) return;
+  const difference = total.value - hdl.value;
+  return difference > 0 ? Math.round(difference * 1e4) / 1e4 : undefined;
 }

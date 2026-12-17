@@ -25,10 +25,10 @@ import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isCoreRow } from '../packages/health-core/src/core-rows';
 import { BACKUPS_KEPT, FileAdapter } from '../packages/health-core/src/file-adapter';
-import { comparatorOf, formatGradedOrLimit } from '../packages/health-core/src/lab-limits';
+import { formatValue, formatGradedOrLimit, withComparator } from '../packages/health-core/src/lab-limits';
 import { readableSlotRow } from '../packages/health-core/src/mcp-tool-contract';
 import { latestDayOnEarth } from '../packages/health-core/src/merge';
-import { asText } from '../packages/health-core/src/readable-rows';
+import { asText, effectiveComparator } from '../packages/health-core/src/readable-rows';
 import { oneLine, PlanError } from '../packages/health-core/src/plan';
 import {
   appendLabValue,
@@ -42,7 +42,6 @@ import type { FileLabValue, FileMeasurement, RoadmapFile } from '../packages/hea
 import { recordSync } from '../packages/health-core/src/roadmap-doc';
 import { describeStorageFailure, isStorageFailure } from '../packages/health-core/src/sync-manager';
 import { UNIT_DEFS, type MetricType } from '../packages/health-core/src/units';
-import { formatDisplayValue } from '../packages/health-core/src/units-display';
 
 export const HELP = `edit_record — add and correct values in your own record file.
 
@@ -168,21 +167,22 @@ const UNREADABLE = 'a value this app cannot read';
  * as a value, so it is rounded the way the app displays it. A value no reader
  * can read is never echoed (US-65 AC3a), as the MCP tools do: it may be anything.
  */
-function shownValue(row: Row): string {
+function shownValue(row: Row, file: RoadmapFile, raw = false): string {
   if (!readableSlotRow(row)) return UNREADABLE;
+  const comparator = 'metricType' in row ? effectiveComparator(file.measurements, row) : effectiveComparator(file.labValues, row);
   const metric = coreMetricOf(row);
+  if (raw || !metric || !UNIT_DEFS[metric]) return withComparator(String(row.value), comparator);
   // A PSA prints on its side of 4.0, as the app shows it (US-06 AC18).
-  if (metric === 'psa') return formatGradedOrLimit('psa', row.value, 'si', comparatorOf(row).comparator);
-  return metric && UNIT_DEFS[metric] ? formatDisplayValue(metric, row.value, 'si') : String(row.value);
+  return (metric === 'psa' ? formatGradedOrLimit : formatValue)(metric, row.value, 'si', comparator);
 }
 
 /** Turn a rejection into the user's next move; a slot clash names the row. */
-function refuse(result: Extract<EditResult<Row>, { ok: false }>, path: string): never {
+function refuse(result: Extract<EditResult<Row>, { ok: false }>, path: string, file: RoadmapFile): never {
   const held = result.existing;
   if (result.reason === 'slot-occupied' && held) {
     throw new PlanError(
       result.message,
-      `That day holds ${readableSlotRow(held) ? held.value : UNREADABLE} (row ${oneLine(held.id)}, ${oneLine(String(held.recordedAt).slice(0, 10))}). ` +
+      `That day holds ${shownValue(held, file, true)} (row ${oneLine(held.id)}, ${oneLine(String(held.recordedAt).slice(0, 10))}). ` +
         `Correct it instead: npx tsx tools/edit-record.ts correct ${path} --id ${oneLine(held.id)} --value <new value>`,
     );
   }
@@ -220,13 +220,13 @@ function runAdd(args: Args, record: RoadmapFile, now: string): Change {
     const result = diastolic === undefined
       ? appendMeasurement(record, { metricType: metric, value, unit, recordedAt: date, ...ctx })
       : appendPressurePair(record, { systolic: value, diastolic, unit, recordedAt: date, ...ctx });
-    if (!result.ok) refuse(result, args.path);
+    if (!result.ok) refuse(result, args.path, record);
     const [row, paired] = 'rows' in result ? result.rows : [result.row];
     return { file: result.file, row, paired, unit: UNIT_DEFS[metric as MetricType]?.canonical ?? '' };
   }
   if (!unit) throw new PlanError('--test needs --unit', 'Give the unit the lab reported, e.g. `--unit "µg/L"`.');
   const result = appendLabValue(record, { metricName: test as string, value, unit, recordedAt: date, ...ctx });
-  if (!result.ok) refuse(result, args.path);
+  if (!result.ok) refuse(result, args.path, record);
   // The unit the row was STORED in, which a catalogued test converts into —
   // echoing the flag back would name a unit the record does not hold.
   return { file: result.file, row: result.row, unit: result.row.unit };
@@ -245,7 +245,7 @@ function runCorrect(args: Args, record: RoadmapFile, now: string): Change {
     expectedValue: args.flags['--expect'] === undefined ? undefined : numberFlag(args, '--expect'),
     now,
   });
-  if (!result.ok) refuse(result, args.path);
+  if (!result.ok) refuse(result, args.path, record);
   const unit = 'metricType' in result.row ? UNIT_DEFS[result.row.metricType as MetricType]?.canonical ?? '' : result.row.unit;
   // The superseded row, read back off the result — its status is now the flip.
   const previous = [...result.file.measurements, ...result.file.labValues].find((r) => r.id === id);
@@ -277,8 +277,8 @@ export async function run(argv: string[]): Promise<number> {
 
     const { row, paired, unit, previous } = change;
     const verb = args.command === 'add' ? 'Added' : 'Corrected';
-    const was = previous ? `${shownValue(previous)} → ` : '';
-    const line = (written: Row, before: string) => `${verb} ${oneLine(asText(rowName(written)))} ${before}${shownValue(written)}${unit ? ` ${oneLine(asText(unit))}` : ''}` +
+    const was = previous ? `${shownValue(previous, file)} → ` : '';
+    const line = (written: Row, before: string) => `${verb} ${oneLine(asText(rowName(written)))} ${before}${shownValue(written, change.file)}${unit ? ` ${oneLine(asText(unit))}` : ''}` +
       ` on ${oneLine(String(written.recordedAt).slice(0, 10))} — new row ${oneLine(written.id)}\n`;
     process.stdout.write(
       line(row, was) + (paired ? line(paired, '') : '') +

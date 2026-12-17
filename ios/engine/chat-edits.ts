@@ -24,7 +24,7 @@ import { PRESSURE_ORDER } from '../../packages/health-core/src/validation';
 import { medicationSchema } from '../../packages/health-core/src/upsert-schemas';
 import { toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
 import { getDisplayLabel } from '../../packages/health-core/src/units-display';
-import { cellLabel, cellText } from '../../packages/health-core/src/cell-unit';
+import { cellLabel, cellText, limitCellText } from '../../packages/health-core/src/cell-unit';
 import { sameAsTyped } from '../../packages/health-core/src/typed-number';
 import { applyPressure } from './blood-pressure';
 import { cellUnitFor, unitsOf, type UnitChoices } from './unit-choices';
@@ -215,8 +215,8 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
 
   const view = readableView(file).file;
   // A blood test is a core lab row (US-66 AC1), so a held value may be in either array.
-  const readable = new Set([...view.measurements, ...view.labValues].map((row) => row.id));
-  const shownRow = (row: { id: string; value: number } | undefined) => (row && readable.has(row.id) ? row : undefined);
+  const readable = new Map([...view.measurements, ...view.labValues].map((row) => [row.id, row]));
+  const shownRow = (row: { id: string } | undefined) => row && readable.get(row.id);
   let next = file;
   for (const key of order) {
     const pair = pressures.get(key);
@@ -250,7 +250,8 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
         if (!fixed.ok) return refuse(`Blood pressure on ${dayText(day, today)} could not be saved.`);
         next = fixed.file;
       }
-      const was = hidden ? UNREADABLE_HELD : held.some(Boolean) ? `${sys ? Math.round(sys.value) : '–'}/${dia ? Math.round(dia.value) : '–'} mmHg` : null;
+      const half = (metric: MetricType, row: typeof sys) => row ? limitCellText(metric, row.value, 'si', row.comparator) : '–';
+      const was = hidden ? UNREADABLE_HELD : held.some(Boolean) ? `${half('systolic_bp', sys)}/${half('diastolic_bp', dia)} mmHg` : null;
       lines.push({ text: `Blood pressure ${Math.round(pair.systolic)}/${Math.round(pair.diastolic)} mmHg ${dayText(day, today)}`, replaces: was });
       seen.push([key, held.map((row) => row?.id ?? null)]);
       continue;
@@ -269,7 +270,7 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
     const unit = cellLabel(metric, shown);
     lines.push({
       text: `${label} ${cellText(metric, valueSI, shown)} ${unit} ${dayText(day, today)}`,
-      replaces: was ? `${cellText(metric, was.value, shown)} ${unit}` : held ? UNREADABLE_HELD : null,
+      replaces: was ? `${limitCellText(metric, was.value, shown, was.comparator)} ${unit}` : held ? UNREADABLE_HELD : null,
     });
     seen.push([key, held?.id ?? null]);
   }
