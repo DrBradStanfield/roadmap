@@ -22,7 +22,7 @@ vi.mock('./connect', async (original) => ({
 }));
 
 import { GIS_LOADING, StorageBar, SyncControl } from './sync-control';
-import { gisTransition } from '../src/storage/drive-gis';
+import { GIS_FAILED, gisTransition } from '../src/storage/drive-gis';
 import { bootSignIn, resetSignIn } from '../src/storage/sign-in-state';
 import { resetSwitchFlow } from './switch-flow';
 
@@ -106,25 +106,44 @@ describe('US-09 AC30 — the Drive popup opens inside the click', () => {
   });
 });
 
-describe('US-09 AC77', () => {
+describe('US-09 AC79', () => {
   const pending = Promise.resolve();
   const loading = { kind: 'loading', pending, tapped: false } as const;
   it.each([
     [{ kind: 'idle' }, { type: 'start', pending }, loading],
     [loading, { type: 'tap' }, { ...loading, tapped: true }],
-    [loading, { type: 'fail' }, { kind: 'failed' }],
-    [{ kind: 'failed' }, { type: 'start', pending }, loading],
+    [loading, { type: 'fail' }, { kind: 'failed', tapped: false }],
+    [{ ...loading, tapped: true }, { type: 'fail' }, { kind: 'failed', tapped: true }],
+    [{ kind: 'failed', tapped: true }, { type: 'start', pending }, loading],
     [loading, { type: 'ready' }, { kind: 'ready' }],
-    [{ kind: 'failed' }, { type: 'ready' }, { kind: 'ready' }],
+    [{ kind: 'failed', tapped: false }, { type: 'ready' }, { kind: 'ready' }],
   ] as const)('%j with %j', (state, event, expected) => {
     expect(gisTransition(state, event)).toEqual(expected);
   });
 
-  it('clears the failure if Google finishes loading after the deadline', () => {
+  it('shows no alert when the preload times out before a tap', () => {
+    const view = render(<><StorageBar backend="local" /><SyncControl backend="local" hasData /></>);
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(view.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the alert if a tap retries a silent failure and the retry fails too', () => {
     const view = render(<StorageBar backend="local" />);
+    const script = () => document.querySelector('script[src*="gsi/client"]')!;
+    fireEvent.error(script());
+    expect(view.queryByRole('alert')).toBeNull();
+    fireEvent.click(bar());
+    expect(view.getByRole('alert').textContent).toBe(GIS_LOADING);
+    fireEvent.error(script());
+    expect(view.getByRole('alert').textContent).toBe(GIS_FAILED);
+  });
+
+  it('shows the timeout after a tap and clears it when Google finishes loading', () => {
+    const view = render(<StorageBar backend="local" />);
+    fireEvent.click(bar());
     const script = document.querySelector('script[src*="gsi/client"]')!;
     act(() => vi.advanceTimersByTime(10_000));
-    expect(view.getByRole('alert').textContent).toContain('did not load');
+    expect(view.getByRole('alert').textContent).toBe(GIS_FAILED);
     vi.stubGlobal('google', { accounts: { oauth2: {} } });
     fireEvent.load(script);
     expect(view.queryByRole('alert')).toBeNull();

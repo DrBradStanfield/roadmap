@@ -43,7 +43,7 @@ type GisState =
   | { kind: 'idle' }
   | { kind: 'loading'; pending: Promise<void>; tapped: boolean }
   | { kind: 'ready' }
-  | { kind: 'failed' };
+  | { kind: 'failed'; tapped: boolean };
 type GisEvent = { type: 'start'; pending: Promise<void> } | { type: 'tap' } | { type: 'ready' } | { type: 'fail' };
 
 export function gisTransition(state: GisState, event: GisEvent): GisState {
@@ -51,11 +51,11 @@ export function gisTransition(state: GisState, event: GisEvent): GisState {
     case 'start': return { kind: 'loading', pending: event.pending, tapped: false };
     case 'tap': return state.kind === 'loading' ? { ...state, tapped: true } : state;
     case 'ready': return { kind: 'ready' };
-    case 'fail': return state.kind === 'loading' ? { kind: 'failed' } : state;
+    case 'fail': return state.kind === 'loading' ? { kind: 'failed', tapped: state.tapped } : state;
   }
 }
 
-// US-09 AC77: the bar and panel share one request and its deadline.
+// US-09 AC79: the bar and panel share one request and its deadline.
 let state: GisState = { kind: 'idle' };
 const listeners = new Set<() => void>();
 export const currentGis = () => state;

@@ -177,7 +177,7 @@ function useReconnect(lost?: LostSignIn) {
   // GIS loads on mount, so the click can open the popup synchronously.
   const driveSignIn = lost?.kind === 'signedOut' && lost.provider === 'google-drive';
   const loader = useSyncExternalStore(subscribeGis, currentGis);
-  const error = driveSignIn && loader.kind === 'failed' ? GIS_FAILED
+  const error = driveSignIn && loader.kind === 'failed' && loader.tapped ? GIS_FAILED
     : driveSignIn && loader.kind === 'loading' && loader.tapped ? GIS_LOADING : moveError;
   useEffect(() => { if (driveSignIn) preloadGis(); }, [driveSignIn]);
   // runMove claims before its first await, so the move's start stays inside the click.
