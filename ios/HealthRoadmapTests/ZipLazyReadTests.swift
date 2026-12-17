@@ -235,7 +235,8 @@ final class ZipLazyReadTests: XCTestCase {
         let started = Date()
         held.forget(Array(ids.dropLast()))
         let seconds = Date().timeIntervalSince(started)
-        XCTAssertLessThan(seconds, 1.0, "forgetting took \(seconds) s")
+        // Linear work takes a fraction of a second; the per-id copy took over seven. The room between is for a busy Mac.
+        XCTAssertLessThan(seconds, 4.0, "forgetting took \(seconds) s")
         XCTAssertEqual(held.heldBytes, zip.count, "a member still held keeps the ZIP")
         held.forget([ids[ids.count - 1]])
         XCTAssertEqual(held.heldBytes, 0)
