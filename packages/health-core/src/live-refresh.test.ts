@@ -170,8 +170,11 @@ describe('US-34 AC15: a cloud change on an open page', () => {
     expect(transition(state, event)).toEqual(expected);
   });
 
+  // A change notice, or a return after hiding mid-read, owes one more read. A focus beside the read that its
+  // own return began owes none (roadmap-store-two-tabs: a return reads once).
   it.each(['notice', 'focus', 'return', 'early focus'] as const)(
-    'coalesces repeated %s events during a slow read into one follow-up', async (trigger) => {
+    'coalesces repeated %s events during a slow read: one follow-up for a notice or a return, none for a focus', async (trigger) => {
+      const reads = trigger === 'notice' || trigger === 'return' ? 2 : 1;
       const r = rig({ watch: true });
       let finish!: () => void;
       r.reread.mockImplementationOnce(() => {
@@ -190,10 +193,10 @@ describe('US-34 AC15: a cloud change on an open page', () => {
       expect(r.reread).toHaveBeenCalledTimes(1);
       finish();
       await Promise.resolve();
-      expect(r.reread).toHaveBeenCalledTimes(2);
+      expect(r.reread).toHaveBeenCalledTimes(reads);
       await Promise.resolve();
       r.advance(60_000);
-      expect(r.reread).toHaveBeenCalledTimes(2);
+      expect(r.reread).toHaveBeenCalledTimes(reads);
       r.live.stop();
     },
   );

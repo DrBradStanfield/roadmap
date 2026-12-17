@@ -131,9 +131,11 @@ export class LiveRefresh {
     this.startWatch();
     const sync = this.host.sync;
     if (sync && sync.revision(ROADMAP_FILE_NAME) === this.session.seenRevision) return;
-    // A return waits out the throttle. A focus can leave a pending timer
-    // alone, but during a read it always requests one follow-up.
-    if (this.session.lastRefreshAt <= this.hiddenAt) this.pushed();
+    // A read in flight began after the last return (hiding drains it), so it is this return's read: a second
+    // signal for the same return (focus beside visibilitychange) owes nothing. Only a change signal does.
+    if (this.read.kind === 'reading' || this.read.kind === 'owed') return;
+    // A return waits out the throttle. A focus can leave a pending timer alone.
+    if (this.session.lastRefreshAt <= this.hiddenAt) this.updateRead({ wait: this.waitForRead() });
     else if (this.read.kind !== 'waiting' || this.waitForRead() <= 0) this.updateRead({ wait: 0 });
   }
 
