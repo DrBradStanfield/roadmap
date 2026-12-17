@@ -126,7 +126,7 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    killed after 60 s; a merge cut off that way has an unknown outcome, so check the PR. Each kind of refusal has
    its own exit code, listed in the script's header, except that 9 covers both a red check and a generated file
    out of step with main. Waiting first:
-   `sh tools/wait-run.sh pr <n>`.
+   `sh tools/wait-run.sh pr <n>` for PR checks, `sh tools/wait-run.sh run <id>` for main's push CI after a merge, and `sh tools/wait-run.sh deploy <run-id>` for Deploy.
    **The merge gate is CI green on the PR's head** (US-64 AC9, Brad 2026-11-04). CI tested the PR merged with
    main as main stood at the PR's last push, which is what a local `test:all` tested too, so a full local run
    is never a gate: while working, run only the test files you touched (`npx vitest run <test files>`, seconds),
@@ -134,7 +134,7 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    `vitest related` took the load to 19.7). A hook refuses the broad forms on the Mac (US-71 AC10): `npm test`,
    `npm run test:all` and the other whole-suite scripts, `vitest related`, and vitest with no file argument.
    `ALLOW_BROAD_TESTS=<reason>` before the command lets one through, for a flake hunt or a run Brad asks for. The hook is off in CI and outside macOS. Wait for CI with `sh tools/wait-run.sh pr <n>` in the background (it prints pass/fail
-   counts, the head sha and mergeability, exits non-zero on a failure or when no `test` check succeeded, as on a draft PR whose checks all skip, and gives up after 90 min; when GitHub reports the PR conflicting with main on two reads with no other successful read between them before its checks finish, it prints one line and exits 1, because no CI will run on a conflicting head: merge main in and push). Every exit the script controls (not SIGKILL) ends with one JSON status line, the last on stdout, so branch on `tail -1`, not on prose: `{"wait_run":"<outcome>","pr":<n>,"sha":"<head, or empty>","detail":"<short>"}` (`"run":<id>` in deploy mode). Outcomes and exit codes: `success` 0; `checks_failed`, `untested` (no `test` check passed, as on a draft PR), `conflict`, `head_unreadable` 1; `timeout`, `gh_errors` 3; `usage` 2 (no id key; a bad id, mode or WAIT_RUN_MAX_MIN, which must be a whole number); `interrupted` (INT, TERM or HUP; the exit is the signal's 128+n: 130, 143, 129). `detail` may hold check names: one line, at most 200 characters, control characters stripped. Never a
+   counts, the head sha and mergeability, exits non-zero on a failure or when no `test` check succeeded, as on a draft PR whose checks all skip, and gives up after 90 min; when GitHub reports the PR conflicting with main on two reads with no other successful read between them before its checks finish, it prints one line and exits 1, because no CI will run on a conflicting head: merge main in and push). Every exit the script controls (not SIGKILL) ends with one JSON status line, the last on stdout, so branch on `tail -1`, not on prose: `{"wait_run":"<outcome>","pr":<n>,"sha":"<head, or empty>","detail":"<short>"}` (`"run":<id>` in run and deploy modes). Outcomes and exit codes: `success` 0; `checks_failed`, `untested` (no `test` check passed, as on a draft PR), `conflict`, `head_unreadable` 1; `timeout`, `gh_errors` 3; `usage` 2 (no id key; a bad id, mode or WAIT_RUN_MAX_MIN, which must be a whole number); `interrupted` (INT, TERM or HUP; the exit is the signal's 128+n: 130, 143, 129). `detail` may hold check names: one line, at most 200 characters, control characters stripped. Never a
    hand-typed `until gh ...` loop, which hung for hours or was refused by the sandbox (US-64 AC26). GitHub does not re-run CI when main moves, so before merging, `git fetch origin main` and
    compare what main changed since the PR's green run with what the PR changes (`git diff --name-only
    origin/main...HEAD` and `git diff --name-only HEAD...origin/main`). **Merge main in first only if** main
@@ -155,8 +155,8 @@ Separate worktrees fix the overwrite problem. PRs plus the checks below stop wor
    drstanfield.com/pages/roadmap through the Admin API, backup first, then run `node tools/roadmap-page-drift.mjs`
    until it prints IN SYNC; report it with the deploy. The page is published by hand, so it drifts silently: US-64
    AC16): the CI Deploy always builds main's tip. Run it at the checkpoint (§ Checkpoints below), not
-   once per PR (auto-ship still deploys each merge it makes). Start it with `gh workflow run deploy.yml` (main's CI must be green
-   first: it is the only UTC run of a merged tree), find
+   once per PR (auto-ship still deploys each merge it makes). Wait for main's push CI with `sh tools/wait-run.sh run <id>` (the only UTC run of a merged tree).
+   Check that the head sha matches the merge and the outcome is `success`. Then start Deploy with `gh workflow run deploy.yml`, find
    the run id with `gh run list --workflow deploy.yml --limit 1`, then wait with `sh tools/wait-run.sh deploy
    <run-id>` in the background: it prints the conclusion, head sha, each job's result and the live healthz code, then the JSON status line (outcomes `success` 0; `run_failed`, `unhealthy` (healthz not 200), `result_unreadable` 1; `timeout`, `gh_errors` 3; `interrupted` the signal's 128+n). Healthz answers only `{"status":"ok"}`, no sha, so a 200 does not prove the new build is the one answering (lead T36). A manual release follows
    docs/deploy-runbook.md step 0: `bash tools/release-checkout.sh` from the main checkout makes a detached
@@ -202,6 +202,8 @@ reply, a regulator answer) is checked claim by claim against the shipped app by 
 to sign it. Why: statement v1 was signed, then found untrue in places, and could not be filed.
 
 ## Checkpoints
+
+Run `sh tools/mac-leftovers.sh` at each checkpoint and before starting a suite when the load average exceeds 20. It only lists them and prints no command: check each line is not in use before stopping it.
 
 Brad 2026-11-13. Main runs ahead of production between checkpoints. A checkpoint comes about every 25 merges or
 every 2 to 3 days, and whenever Apple answers on a build. It is:

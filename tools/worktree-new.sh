@@ -19,6 +19,10 @@ if git -C "$MAIN" show-ref -q --verify "refs/heads/claude/$NAME"; then
   exit 1
 fi
 git -C "$MAIN" fetch -q origin main
+# Ask Spotlight to skip the shared folder before Git fills the new worktree.
+mkdir -p "${WT%/*}"
+marker="${WT%/*}/.metadata_never_index"
+[ -e "$marker" ] || touch "$marker" 2>/dev/null || true   # best effort: never stops a worktree
 # Locked, so `worktree-done.sh --all` (bulk cleanup) never removes a live session's worktree; finishing it by
 # name unlocks it.
 git -C "$MAIN" worktree add -q --no-track --lock --reason "session worktree, created $(date -u +%Y-%m-%dT%H:%MZ)" \
