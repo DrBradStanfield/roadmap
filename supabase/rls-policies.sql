@@ -847,7 +847,7 @@ ALTER TABLE chat_question_archive ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON chat_question_archive FROM anon, authenticated;
 NOTIFY pgrst, 'reload schema';
 
--- ===== single_use_claims: one-time claims, content-free (US-36 AC9, 2026-11-12) =====
+-- ===== single_use_claims =====
 -- The connector stores a SHA-256 hex key and claim kind. Successful claims
 -- sweep older rows of the same kind. Keep mcp-code and mcp-confirm for one
 -- hour each and mcp-import for 62 minutes. Service role only, RLS on, no
@@ -855,6 +855,36 @@ NOTIFY pgrst, 'reload schema';
 CREATE TABLE IF NOT EXISTS single_use_claims (key text primary key, kind text not null, created_at timestamptz not null default now());
 ALTER TABLE single_use_claims ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON single_use_claims FROM anon, authenticated;
+
+-- The refresh decision and the cleanup index (US-32 AC72). The mcp-refresh and
+-- mcp-refresh-ended kinds are kept for 91 days. Check after a run:
+--   select proname from pg_proc where proname = 'mcp_rotate_refresh';   -- one row
+CREATE INDEX IF NOT EXISTS idx_single_use_claims_kind_time ON public.single_use_claims (kind, created_at);
+
+-- An earlier four-argument draft, if a scratch database still has it.
+DROP FUNCTION IF EXISTS public.mcp_rotate_refresh(text, text, text, bigint);
+CREATE OR REPLACE FUNCTION public.mcp_rotate_refresh(p_ended text, p_current text, p_next text, p_exp bigint, p_end boolean)
+RETURNS text LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE checked_at timestamptz; first_use timestamptz;
+BEGIN
+  IF p_ended IS NULL OR p_current IS NULL OR p_next IS NULL OR p_end IS NULL THEN RETURN 'invalid'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_ended, 0));
+  checked_at := clock_timestamp();
+  IF p_exp IS NULL OR checked_at >= to_timestamp(p_exp) THEN RETURN 'expired'; END IF;
+  IF EXISTS (SELECT 1 FROM public.single_use_claims WHERE key = p_ended) THEN RETURN 'ended'; END IF;
+
+  INSERT INTO public.single_use_claims (key, kind, created_at)
+    VALUES (p_current, 'mcp-refresh', checked_at) ON CONFLICT DO NOTHING;
+  SELECT created_at INTO first_use FROM public.single_use_claims WHERE key = p_next;
+  IF first_use IS NULL OR checked_at <= first_use + interval '30 seconds' THEN RETURN 'allow'; END IF;
+
+  IF NOT p_end THEN RETURN 'late'; END IF;
+  INSERT INTO public.single_use_claims (key, kind, created_at)
+    VALUES (p_ended, 'mcp-refresh-ended', checked_at) ON CONFLICT DO NOTHING;
+  RETURN 'replay';
+END; $$;
+REVOKE EXECUTE ON FUNCTION public.mcp_rotate_refresh(text, text, text, bigint, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mcp_rotate_refresh(text, text, text, bigint, boolean) TO service_role;
 NOTIFY pgrst, 'reload schema';
 
 -- ===== Lock down SECURITY DEFINER functions (2026-10-21) =====

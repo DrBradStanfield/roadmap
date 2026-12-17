@@ -1,5 +1,5 @@
 /**
- * The seal: the hosted MCP server keeps no state anywhere (US-32, design §4).
+ * The seal: the hosted MCP server stores no token blobs (US-32, design §4).
  *
  * Every piece of state an OAuth server normally keeps in a table — the
  * `state`, the authorization code, the access token, the refresh token — is
@@ -14,6 +14,7 @@
  *
  * NOTHING HERE MAY LOG A URL.
  */
+import * as z from '../../packages/health-core/src/zod-classic';
 import crypto from 'node:crypto';
 import { resourceUrl, sealKeys } from './mcp-config.server';
 import { isProvider, type McpProvider } from './mcp-providers.server';
@@ -126,8 +127,7 @@ export function seal(typ: BlobType, payload: unknown, audience: SealAudience): s
  * client, an unknown key, a rotated-away key — is one `null`, because telling
  * an attacker which check failed is telling them how to pass it.
  *
- * `exp` is checked here and nowhere else, which is the honest position: it is
- * OUR expiry, advisory, enforced only by this function. Anyone holding the
+ * Rotation also checks expiry under the database lock. Anyone holding the
  * seal key can read an "expired" blob.
  */
 export function unseal<T>(typ: BlobType, token: string, audience: SealAudience, nowMs = Date.now()): T | null {
@@ -182,6 +182,16 @@ export function packSealed(typ: BlobType, clientId: string, payload: unknown): s
   return `${b64url(Buffer.from(clientId, 'utf8'))}~${sealed}`;
 }
 
+// Code IDs are UUIDs. Upgraded grants use a hex HMAC. Only legacy tokens omit both fields.
+const chainId = z.union([z.string().uuid(), z.string().regex(/^[0-9a-f]{64}$/)]);
+const legacy = z.object({ chain: z.undefined().optional(), generation: z.undefined().optional() });
+const accessFields = legacy.extend({ chain: chainId.optional() });
+const refreshFields = z.union([legacy, z.object({
+  chain: chainId,
+  generation: z.number().int().positive().lt(Number.MAX_SAFE_INTEGER),
+  exp: z.number().int().positive(),
+})]);
+
 export function unpackSealed<T extends { clientId: string }>(
   typ: BlobType,
   token: string,
@@ -199,6 +209,8 @@ export function unpackSealed<T extends { clientId: string }>(
   // The AAD already proves this; the explicit check keeps the invariant
   // readable at every call site that depends on it.
   if (!payload || payload.clientId !== clientId) return null;
+  if (typ === 'refresh' && !refreshFields.safeParse(payload).success) return null;
+  if (typ === 'access' && !accessFields.safeParse(payload).success) return null;
   // The Gemini switch off ends every Gemini state, code and token (US-32 AC63).
   if (clientId === GEMINI_CLIENT_ID && !geminiEnabled()) return null;
   // Phase-1 blobs carry no `provider` — the hosted server had one backend and

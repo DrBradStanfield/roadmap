@@ -37,6 +37,7 @@ import { type McpConfirmReason, recordServerEvent } from './product-events.serve
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { githubFiler } from './github-issues.server';
 import { isMcpEnabled, issuer } from './mcp-config.server';
+import { checkWriteChain } from './mcp-rotation.server';
 import { type AccessPayload, allowKnowledgeCall, allowToolCall, chargeWrites, connectionKey, grantLive, grantRefreshToken, WRITE_COST } from './mcp-grants.server';
 import { type McpProvider, providerAccessToken, providerLabel } from './mcp-providers.server';
 import { checkCorrection, checkProfileUpdate, MAX_CORRECTION_AGE_DAYS } from './mcp-corrections.server';
@@ -330,6 +331,15 @@ function stepOf(name: string, args: unknown): 'propose' | 'confirm' | undefined 
 // JSON-RPC
 // ---------------------------------------------------------------------------
 
+function writesRecord(name: string, args: unknown): boolean {
+  if (!isToolName(name) || RECORD_FREE_TOOLS.has(name) || !WRITE_COSTS.has(name)) return false;
+  if (isTwoPhase(name)) return stepOf(name, args) === 'confirm';
+  if (MCP_TOOLS.find(tool => tool.name === name)?.imports) {
+    return typeof args === 'object' && args !== null && 'commit' in args;
+  }
+  return true;
+}
+
 /**
  * The hosted surface's half of the shared dispatch (`mcp-rpc.ts`): a
  * negotiated protocol version, this server's identity, and a tool call with
@@ -340,7 +350,9 @@ function stepOf(name: string, args: unknown): 'propose' | 'confirm' | undefined 
 function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
   // Off, the surface is exactly what it was before the knowledge tools (US-41 AC6).
   const knowledge = knowledgeToolsEnabled();
+  let ended = false;
   return {
+    get ended() { return ended; },
     protocolVersion: (asked: string) => (SUPPORTED_PROTOCOLS.has(asked) ? asked : PROTOCOL_VERSION),
     serverInfo: SERVER_INFO,
     instructions: knowledge ? INSTRUCTIONS + KNOWLEDGE_NOTE : INSTRUCTIONS,
@@ -355,6 +367,18 @@ function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
       if (!allowToolCall(connectionKey(token)) || (library && !allowKnowledgeCall(connectionKey(token)))) {
         const text = 'Too many tool calls from this connection in the last minute. Wait a moment, then try again.';
         return { answer: { text: library ? `${NOTICE}\n\n${text}` : text, isError: true } };
+      }
+      if (token.chain && writesRecord(name, args)) {
+        const decision = await checkWriteChain(token.chain);
+        if (decision === 'ended') {
+          ended = true;
+          return { errorMessage: 'Please reconnect' };
+        }
+        if (decision === 'unavailable') {
+          const answer = refuse('The connection could not be checked. Nothing was written. Try again shortly.');
+          countToolCall(token.clientId, name, 'refused', answer, stepOf(name, args));
+          return { answer };
+        }
       }
       // A bug in us must reach the client as an error carrying THIS request's
       // id, never as a 500 the vendor cannot match to anything — the stdio
@@ -442,7 +466,9 @@ export async function mcpEndpoint(request: Request, now = new Date().toISOString
     return Response.json(rpcFailure(null, INVALID_REQUEST, 'Not valid JSON'), { status: 400 });
   }
 
-  const answer = await dispatchRpc(body, hostedSurface(token, now, { ...wiring, clock }));
+  const surface = hostedSurface(token, now, { ...wiring, clock });
+  const answer = await dispatchRpc(body, surface);
+  if (surface.ended) return unauthorized();
   if (!answer) return new Response(null, { status: 202 });
   return Response.json(answer);
 }

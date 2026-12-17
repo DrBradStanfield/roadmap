@@ -360,6 +360,15 @@ Moved out of CLAUDE.md 2026-09-24 (entropy pass). `.env` has all of them.
 
 ## Hosted MCP (health-tool-edu)
 
+**Refresh rotation.** Only `MCP_REFRESH_ROTATION=on` starts chains and ends a chain when an older token arrives more than 30 seconds after its replacement’s first use. Off or unset, existing chains still advance and record first uses. Late retries are allowed and counted. Ended chains stay ended.
+
+1. Run `supabase/rls-policies.sql` in the SQL Editor (the whole file, as always; it holds the `mcp_rotate_refresh` function and its index).
+2. Deploy to all MCP machines.
+3. In a scratch database only, run `supabase/rls-policies.sql` twice, then `supabase/migrations-manual/2026-12-17-refresh-rotation-checks.sql`, including the two-session checks.
+4. After the checks pass, run `fly secrets set MCP_REFRESH_ROTATION=on -a health-tool-edu`.
+
+Once chains exist, never deploy an image from before this change and keep `MCP_CLIENT_HMAC_KEY` stable.
+
 Setup, rotation, verify sequence, ChatGPT/Claude publishing: [deploy-runbook-mcp.md](deploy-runbook-mcp.md)
 (split out 2026-09-04 at the 500-line cap).
 
