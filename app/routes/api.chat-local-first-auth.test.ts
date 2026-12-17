@@ -24,7 +24,6 @@ vi.mock('../lib/supabase-guest.server', () => ({
   getOrCreateGuestSession: vi.fn(async () => ({ sessionId: '87654321-4321-4321-8321-cba987654321', sessionToken: 'tok' })),
   GuestRateLimitError: class extends Error {},
 }));
-vi.mock('../lib/supabase-account.server', () => ({ getProfile: vi.fn(async () => null), updateSubscriptionPlan: vi.fn() }));
 vi.mock('../lib/chat.server', async (original) => (await import('../lib/chat-server.test-helpers')).chatServerStub(await original<typeof import('../lib/chat.server')>()));
 vi.mock('../lib/chat-router.server', async (original) => ({
   ...await original<typeof import('../lib/chat-router.server')>(),

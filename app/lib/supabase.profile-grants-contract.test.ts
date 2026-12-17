@@ -5,7 +5,7 @@ const sql = readFileSync('supabase/rls-policies.sql', 'utf8').replace(/--[^\n]*/
 // US-09 AC27. Static deployment contract only: actual permission enforcement
 // must also be exercised with the extracted grants and RLS in PostgreSQL.
 describe('profile grant deployment contract (static)', () => {
-  it('revokes every default privilege, then grants authenticated SELECT only (getProfile)', () => {
+  it('revokes every default privilege, then grants authenticated SELECT only', () => {
     const revoke = sql.indexOf('REVOKE ALL ON profiles FROM anon, authenticated;');
     const select = sql.indexOf('GRANT SELECT ON profiles TO authenticated;');
     expect(revoke).toBeGreaterThanOrEqual(0);

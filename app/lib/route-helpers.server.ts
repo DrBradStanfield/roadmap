@@ -159,31 +159,3 @@ export async function getCustomerOrders(
     return '';
   }
 }
-
-const APPSTLE_SUBSCRIBER_TAG = 'appstle_subscription_active_customer';
-
-/**
- * Check if a Shopify customer has an active Appstle subscription.
- * Returns 'subscriber' if the customer has the tag, 'free' otherwise.
- */
-export async function checkSubscriptionFromTags(
-  admin: AdminApiContext,
-  customerId: string,
-): Promise<'subscriber' | 'free'> {
-  try {
-    const response = await admin.graphql(`
-      query getCustomerTags($id: ID!) {
-        customer(id: $id) {
-          tags
-        }
-      }
-    `, { variables: { id: `gid://shopify/Customer/${customerId}` } });
-    const result = await response.json();
-    const tags: string[] = result?.data?.customer?.tags ?? [];
-    return tags.includes(APPSTLE_SUBSCRIBER_TAG) ? 'subscriber' : 'free';
-  } catch (error) {
-    console.error('Error checking subscription tags:', safeErrorFields(error));
-    return 'free'; // Fail safe — default to free tier
-  }
-}
-
