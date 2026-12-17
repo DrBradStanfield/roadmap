@@ -12,7 +12,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// SHA-256 of the table file's bytes these copies were checked against. After a regenerated
     /// table, check the copies against each changed value, then update this pin.
-    static let tableSHA256 = "2a35a59bab05ab867dc5d1b6a96f32d9b0545bf64065551b1dbfd2e0dbe660fe"
+    static let tableSHA256 = "6c1064134840c86a7777a4bad68d15cdaf22e640f7d0d521257cb7a99d46ad32"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -120,6 +120,25 @@ final class SharedConstantsTableTests: XCTestCase {
     /// US-03 AC14: the blood pressure sheet's line for a pair the wrong way up is PRESSURE_ORDER.
     func testThePressureOrderWordsAreHealthCores_US03_AC14() throws {
         XCTAssertEqual(BloodPressureSheet.pressureOrder, try XCTUnwrap(try table()["pressureOrder"] as? String), "PRESSURE_ORDER")
+    }
+
+    /// US-52 AC28: the question cap, the history count and the cut notice are health-core's, and
+    /// ChatLimits.cut gives cutText's answer for each case, an emoji astride the cut among them.
+    func testTheChatLimitsAreHealthCores_US52_AC28() throws {
+        let chat = try XCTUnwrap(try table()["chat"] as? Row)
+        XCTAssertEqual(ChatLimits.maxChars, chat["questionChars"] as? Int, "MAX_CHARS")
+        XCTAssertEqual(ChatLimits.maxHistoryMessages, chat["historyMessages"] as? Int, "MAX_HISTORY_MESSAGES")
+        XCTAssertEqual(ChatLimits.cutNotice, chat["cutNotice"] as? String, "CUT_NOTICE")
+        let cuts = try XCTUnwrap(chat["cuts"] as? [Row])
+        XCTAssertFalse(cuts.isEmpty)
+        for row in cuts {
+            let text = try XCTUnwrap(row["text"] as? String), max = try XCTUnwrap(row["max"] as? Int)
+            XCTAssertEqual(ChatLimits.cut(text, to: max), row["kept"] as? String, "\(text.unicodeScalars.map { $0.value }) at \(max)")
+        }
+        let long = String(repeating: "a", count: ChatLimits.maxChars + 1)
+        XCTAssertEqual(ChatLimits.edit(long).text.utf16.count, ChatLimits.maxChars)
+        XCTAssertTrue(ChatLimits.edit(long).cut)
+        XCTAssertEqual(ChatLimits.edit(String(long.dropLast())).cut, false, "a question at the cap is whole")
     }
 
     /// Only the light values: the web defines no dark ones, and the phone keeps its own.

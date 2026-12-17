@@ -14,6 +14,8 @@
  * (the "Sign in again" rows, OAuthClient.Failure.signInAgain, SyncProblem's unreachable words); `recordChangedSinceAsked` is RECORD_CHANGED_SINCE_ASKED (ChatEdits.moved);
  * `chatDeleted` is the chat step's line beside a record not erased (EraseText.failed, notWritten).
  * US-03 AC14: `pressureOrder` is PRESSURE_ORDER (BloodPressureSheet.pressureOrder, the line under its boxes).
+ * US-52 AC28: `chat` is the question cap MAX_CHARS, MAX_HISTORY_MESSAGES and CUT_NOTICE (ChatLimits), and `cuts` are
+ * cutText's answers, replayed by ChatLimits.cut.
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
@@ -24,6 +26,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ADVANCE_PAUSE_MS } from './bp-advance';
+import { cutText, MAX_HISTORY_MESSAGES } from './chat-history';
+import { CUT_NOTICE, MAX_CHARS } from './chat-turn';
 import { RECORD_CHANGED_SINCE_ASKED } from './erase';
 import { eraseOutcomeWords } from './erase-outcome';
 import { LAB_TINT, METRIC_TINT } from './metric-tint';
@@ -44,6 +48,9 @@ const MOMENTS = [
   { now: '2027-01-15T00:00:00Z', years: [2027, 2026, BIRTH_YEAR_MIN] },
 ];
 
+/** Texts and caps either side of a cut, an emoji astride it, and one whole under it. */
+const CUTS: [string, number][] = [['abcd', 3], ['abc', 3], ['ab', 3], ['ab\u{1F600}c', 3], ['ab\u{1F600}c', 4], ['\u{1F600}', 1], ['e\u0301x', 1], ['', 0]];
+
 const latestMonth = (year: number, now: string) => Math.max(...[...Array(12).keys()].map((m) => m + 1).filter((m) => !birthInFuture(year, m, now)));
 
 /** The smallest and largest feet and inches any height in range prints as, sampled each hundredth of an inch. */
@@ -58,7 +65,7 @@ function feetAndInches() {
 
 function generate() {
   return {
-    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts',
+    reference: 'packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts',
     birthYearMin: BIRTH_YEAR_MIN,
     latestBirthMonth: MOMENTS.flatMap(({ now, years }) => years.map((year) => ({ now, year, month: latestMonth(year, now) }))),
     ...feetAndInches(),
@@ -74,6 +81,10 @@ function generate() {
     recordChangedSinceAsked: RECORD_CHANGED_SINCE_ASKED,
     chatDeleted: eraseOutcomeWords({ record: 'failed', reason: '', chat: 'erased' }).trim(),
     pressureOrder: PRESSURE_ORDER,
+    chat: {
+      questionChars: MAX_CHARS, historyMessages: MAX_HISTORY_MESSAGES, cutNotice: CUT_NOTICE,
+      cuts: CUTS.map(([text, max]) => ({ text, max, kept: cutText(text, max) })),
+    },
   };
 }
 
@@ -189,6 +200,14 @@ describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core
       expect(match('Chat/ChatEdits.swift', /^\s*static let moved = "(.*)"$/m)[1]).toBe(table.recordChangedSinceAsked);
       expect(match('MyData/EraseText.swift', /if chatErased \{ text \+= " (.*)" \}/)[1]).toBe(table.chatDeleted);
       expect(match('MyData/EraseText.swift', /\(chatErased \? " (.*)" : ""\)/)[1]).toBe(table.chatDeleted);
+    });
+
+    it('US-52 AC28: ChatLimits holds the question cap, the history count and the cut notice', () => {
+      expect(table.chat.cutNotice).toBe('Your message was cut at 8,000 characters.');
+      expect(match('Chat/ChatLimits.swift', /^\s*static let maxChars = (\d+)$/m)[1]).toBe(String(table.chat.questionChars));
+      expect(match('Chat/ChatLimits.swift', /^\s*static let maxHistoryMessages = (\d+)$/m)[1]).toBe(String(table.chat.historyMessages));
+      expect(match('Chat/ChatLimits.swift', /^\s*static let cutNotice = "(.*)"$/m)[1]).toBe(table.chat.cutNotice);
+      expect(table.chat.cuts.map((c) => c.kept)).toEqual(['abc', 'abc', 'ab', 'ab', 'ab\u{1F600}', '', 'e', '']);
     });
 
     it('US-03 AC14: BloodPressureSheet.pressureOrder is PRESSURE_ORDER', () => {

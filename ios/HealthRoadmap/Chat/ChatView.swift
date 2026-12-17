@@ -14,6 +14,8 @@ struct ChatView: View {
     @State private var conversationId = UUID().uuidString.lowercased()
     @State private var transcript = ChatTranscript()
     @State private var draft = ""
+    /// The box holds a question cut at ChatLimits.maxChars: the web's notice shows until the next edit or send (US-52 AC28).
+    @State private var draftCut = false
     /// The turn: idle, sending, streaming, answered or orphaned (US-52 AC6d, AC23).
     @State private var chat = ChatTurn.idle(turn: 0)
     /// The request the turn runs, kept only so Stop can cancel it; never read as the mode.
@@ -55,6 +57,7 @@ struct ChatView: View {
         .onChange(of: store.erasures) {
             history.leave()
             draft = ""
+            draftCut = false
             transcript = ChatTranscript()
             conversationId = UUID().uuidString.lowercased()
             chat = ChatTurn.transition(chat, .erase)
@@ -148,7 +151,7 @@ struct ChatView: View {
             Divider()
             VStack(spacing: 6) {
             HStack(alignment: .bottom) {
-                QuestionField(draft: $draft, asking: $asking)
+                QuestionField(draft: Binding(get: { draft }, set: { (draft, draftCut) = ChatLimits.edit($0) }), asking: $asking)
                 if chat.canStop {
                     // Stop cancels the turn at once; the question comes back to the box (US-52 AC6d).
                     Button(action: stop) {
@@ -159,6 +162,7 @@ struct ChatView: View {
                     Button {
                         let question = draft
                         draft = ""
+                        draftCut = false
                         ask(question)
                     } label: {
                         Image(systemName: "arrow.up.circle.fill").font(.title)
@@ -166,6 +170,10 @@ struct ChatView: View {
                     .disabled(!canAsk || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Send")
                 }
+            }
+            if draftCut {
+                Text(ChatLimits.cutNotice).font(.caption).foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             // Always under the box, as on the web (ChatPanel.tsx, chat-doctor-note): the answers
             // carry no footer since 2026-12-11 (US-15 AC103), so the screen says it (US-52 AC22).
@@ -236,7 +244,8 @@ struct ChatView: View {
     private var canAsk: Bool { !chat.busy && history.thread.canAsk }
 
     private func ask(_ question: String) {
-        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Never longer than the server takes (US-52 AC28): the box cuts as it is typed in, so this is a backstop.
+        let question = ChatLimits.cut(question, to: ChatLimits.maxChars).trimmingCharacters(in: .whitespacesAndNewlines)
         // One turn at a time: a double tap sends once, and Stop always cancels the turn on screen.
         guard canAsk, !question.isEmpty, AIConsent.chat.given else { return }
         // A failed turn is never history (US-52 AC6d), so a retried first question is still new.
