@@ -112,9 +112,15 @@ session. It is the only password login on the connector and the only storage cre
 our server holds, and it exists only while the secrets are set. Your own credential is
 never held this way.
 
+Our server keeps one-way hashes in its database to mark a sign-in code, a write
+receipt or an import receipt as used. It clears those older than about an hour
+whenever it records a new one, so on a quiet day one can stay longer. Once we switch
+on refresh rotation, it also keeps a one-way hash for each connection and refresh
+step and a marker for an ended connection, cleared the same way once they are older
+than 91 days. None of these holds a token, an address or any health information.
+
 Some things sit in the memory of a running server and vanish when it restarts:
 
-- the one-time authorization codes and confirm receipts already used, so neither works twice;
 - counts of requests per network address;
 - counts of tool calls, writes and imported files per connection;
 - the public bug reports each connection filed recently, so a retry does not file twice;

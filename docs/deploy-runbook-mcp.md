@@ -6,6 +6,15 @@ setup record, rotation procedure, verify sequence and the two directory listings
 
 ## Hosted MCP (health-tool-edu): US-32 Phases 1–2
 
+**Refresh rotation.** Only `MCP_REFRESH_ROTATION=on` starts chains and ends a chain when an older token arrives more than 30 seconds after its replacement’s first use. Off or unset, existing chains still advance and record first uses. Late retries are allowed and counted. Ended chains stay ended.
+
+1. Run `supabase/migrations-manual/2026-12-17-refresh-rotation.sql`.
+2. Deploy to all MCP machines.
+3. In a scratch database only, apply the migration twice and run `supabase/migrations-manual/2026-12-17-refresh-rotation-checks.sql`, including the two-session checks.
+4. After the checks pass, run `fly secrets set MCP_REFRESH_ROTATION=on -a health-tool-edu`.
+
+Once chains exist, never deploy an image from before this change and keep `MCP_CLIENT_HMAC_KEY` stable.
+
 **LIVE since 2026-09-02** at `https://mcp.drstanfield.com/mcp`, verified end to end from
 both Claude (custom connector, CIMD) and ChatGPT (developer mode, OAuth). Steps 1 to 8
 below are the setup record, kept because they are also the rebuild and the rotation

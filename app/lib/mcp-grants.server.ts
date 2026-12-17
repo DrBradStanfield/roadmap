@@ -90,17 +90,16 @@ export type CodePayload = Grant & {
   exp: number;
 };
 
+export type Rotation = { chain: string; generation: number };
+
 export type AccessPayload = Grant & {
+  chain?: string;
   clientId: string;
   provider: McpProvider;
   exp: number;
 };
 
-export type RefreshPayload = Grant & {
-  clientId: string;
-  provider: McpProvider;
-  exp: number;
-};
+export type RefreshPayload = AccessPayload & (Rotation | { chain?: undefined; generation?: undefined });
 
 export function nowSeconds(nowMs: number): number {
   return Math.floor(nowMs / 1000);
@@ -110,22 +109,23 @@ export function nowSeconds(nowMs: number): number {
  * Mint the access/refresh pair a `/token` response carries.
  *
  * `refreshExp` carries the ORIGINAL refresh expiry through a refresh grant, so
- * the 90 days run from consent and not from the last refresh. Without it the
+ * the 90 days run from code redemption and not from the last refresh. Without it the
  * lifetime slides: a client that refreshes hourly never reaches an expiry, and
  * "90 days" bounds nothing. Omitted on the code grant, where the clock starts.
  *
  * Only the grant's own two fields are re-sealed, so a reviewer grant (US-32
  * AC38) stays the generation and never becomes a token.
  */
-export function issueTokens(clientId: string, provider: McpProvider, from: Grant, nowMs: number, refreshExp?: number) {
+export function issueTokens(clientId: string, provider: McpProvider, from: Grant, nowMs: number, refreshExp?: number, rotation?: Rotation) {
   const grant: Grant = from.rv === undefined ? { rt: from.rt } : { rt: '', rv: from.rv };
-  const access: AccessPayload = { clientId, provider, ...grant, exp: nowSeconds(nowMs) + ACCESS_LIFETIME_SECONDS };
-  const refresh: RefreshPayload = {
+  const access: AccessPayload = { clientId, provider, ...grant, chain: rotation?.chain, exp: nowSeconds(nowMs) + ACCESS_LIFETIME_SECONDS };
+  const base = {
     clientId,
     provider,
     ...grant,
     exp: refreshExp ?? nowSeconds(nowMs) + REFRESH_LIFETIME_SECONDS,
   };
+  const refresh: RefreshPayload = rotation ? { ...base, ...rotation } : base;
   return {
     access_token: packSealed('access', clientId, access),
     refresh_token: packSealed('refresh', clientId, refresh),
@@ -154,7 +154,7 @@ const untilOf = (until: number) => until;
 const roomForProposal = boundedMap(spentProposals, untilOf, { name: 'mcp spent confirm receipts', oneUse: true });
 sweepExpired(spentProposals, untilOf, 60_000);
 
-function warnUnavailable(feature: 'mcp_import' | 'mcp_code' | 'mcp_confirm') {
+export function warnUnavailable(feature: 'mcp_refresh' | 'mcp_import' | 'mcp_code' | 'mcp_confirm') {
   Sentry.captureMessage(feature + ': claim store unavailable', { level: 'warning', tags: { feature } });
 }
 

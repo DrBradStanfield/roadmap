@@ -847,7 +847,7 @@ ALTER TABLE chat_question_archive ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON chat_question_archive FROM anon, authenticated;
 NOTIFY pgrst, 'reload schema';
 
--- ===== single_use_claims: one-time claims, content-free (US-36 AC9, 2026-11-12) =====
+-- ===== single_use_claims: refresh function and index in migrations-manual/2026-12-17-refresh-rotation.sql =====
 -- The connector stores a SHA-256 hex key and claim kind. Successful claims
 -- sweep older rows of the same kind. Keep mcp-code and mcp-confirm for one
 -- hour each and mcp-import for 62 minutes. Service role only, RLS on, no
