@@ -179,7 +179,7 @@ struct MonthPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { picked == current ? dismiss() : submit(picked) }.disabled(picked.isEmpty || state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { if let month = Self.write(picked: picked, stored: current) { submit(month) } else { dismiss() } }.disabled(picked.isEmpty || state.busy) }
             }
             .onAppear { picked = choices.selected }
         }
@@ -197,6 +197,11 @@ struct MonthPickerSheet: View {
         let window = months.filter { $0 >= (min ?? "") }
         let offered = (stored.isEmpty || window.contains(stored) ? [] : [stored]) + (future ? window : window.reversed())
         return (offered, stored.isEmpty ? offered.first ?? "" : stored)
+    }
+
+    /// What Save writes: nothing when the pick is the stored value, so a stored date is kept as it is, else the pick.
+    static func write(picked: String, stored: String) -> String? {
+        picked == stored ? nil : picked
     }
 
     private func submit(_ month: String) {

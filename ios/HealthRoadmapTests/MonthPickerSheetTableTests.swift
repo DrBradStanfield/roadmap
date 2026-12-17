@@ -41,6 +41,12 @@ final class MonthPickerSheetTableTests: XCTestCase {
             XCTAssertEqual(choices.offered, (extra.map { [$0] } ?? []) + (future ? window : window.reversed()), name)
             // The wheel starts on the stored value, so an untouched Save matches it and writes nothing.
             XCTAssertEqual(choices.selected, stored.isEmpty ? choices.offered.first : stored, name)
+            // Save: untouched, it writes nothing for a stored value and the first offered month when none is stored;
+            // after a new pick, the pick.
+            XCTAssertEqual(MonthPickerSheet.write(picked: choices.selected, stored: stored), stored.isEmpty ? choices.offered.first : nil, name)
+            if let other = choices.offered.first(where: { $0 != stored }) {
+                XCTAssertEqual(MonthPickerSheet.write(picked: other, stored: stored), other, name)
+            }
             if let extra {
                 XCTAssertEqual(DayText.month(extra, locale: Locale(identifier: "en_GB")), entry["label"] as? String, name)
             }
