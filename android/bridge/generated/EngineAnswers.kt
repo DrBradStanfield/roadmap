@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 5d8fb30809b406f8
+// contractHash: f658a58bf3c8a262
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -98,7 +98,8 @@ data class CloudEraseAnswer(
     val warning: String? = null,
     val view: CloudRecordView? = null,
     val reason: EraseReason? = null,
-    val words: String? = null
+    val words: String? = null,
+    val cancel: List<String>? = null
 )
 
 @Serializable

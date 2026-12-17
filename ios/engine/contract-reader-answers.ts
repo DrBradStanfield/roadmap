@@ -38,6 +38,8 @@ const erase = z.object({
   success: flag, error: maybe(text), erased: flag, chatErased: maybe(flag), cloudChatErased: maybe(flag),
   cloudChatProblem: maybe(text), warning: maybe(text), view: maybe(view),
   reason: maybe(eraseReason), words: maybe(text),
+  // US-25 AC16c: the reminders tokens the app asks the server to stop. An older engine sends none.
+  cancel: maybe(z.array(text)),
 }).check(z.meta({ id: 'CloudEraseAnswer' }));
 
 const write = z.object({

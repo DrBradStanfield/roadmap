@@ -20,7 +20,7 @@ const APP_CHAT_BODY_CAP = 2 * 1024 * 1024;
 const APP_LAB_BODY_CAP = 25 * 1024 * 1024;
 
 const json = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-const unavailable = () => json(503, { success: false, error: 'This is not available right now. Please try again later.', reason: 'unavailable' });
+export const unavailable = () => json(503, { success: false, error: 'This is not available right now. Please try again later.', reason: 'unavailable' });
 export const postOnly = () => json(405, { success: false, error: 'POST only' });
 
 /** POST attest/challenge: HMAC'd, 5 minutes, so issuing one stores nothing; using one spends it (AC1a). */
