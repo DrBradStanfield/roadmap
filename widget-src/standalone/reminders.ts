@@ -41,12 +41,12 @@ import {
 } from '../src/lib/roadmap-data';
 import type { EraseSeen } from '../src/lib/roadmap-data';
 import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter } from '../src/storage';
-import { eraseCancelTransition, toCancel } from './reminders-erase-cancel';
+import { eraseCancelTransition } from './reminders-erase-cancel';
 import { holdsPush, marked, switchHold } from './reminders-switch-hold';
 import { cancelProofFor, forgetOwedCancels, oweCancel, post, postCancel, retryOwedCancels } from './reminders-post';
 import { cancelReminders, unchangedSince } from './reminders-turn-off';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
-import { addressKey, rowsOf, shownOptIn } from '@roadmap/health-core/reminder-rows';
+import { addressKey, rowsOf, shownOptIn, toCancel } from '@roadmap/health-core/reminder-rows';
 import { SHOPIFY_SURFACE } from '../src/lib/build-flags';
 import { safeGetItem, safeRemoveItem, safeSetItem } from '../src/lib/storage';
 import { Sentry } from '../src/lib/sentry';

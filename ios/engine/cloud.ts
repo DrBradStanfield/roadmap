@@ -15,7 +15,8 @@ import type { RecordHost } from '../../packages/health-core/src/record-host';
 import type { RefreshReason } from '../../packages/health-core/src/refresh-pause';
 import { ERASE_UNREACHABLE, RecordSession, saveRecordInto } from '../../packages/health-core/src/record-session';
 import { copyCloudDown, liftDeviceCopy } from '../../packages/health-core/src/record-transfer';
-import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import type { FileReminderOptIn, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { toCancel } from '../../packages/health-core/src/reminder-rows';
 import { cloudFailure, eraseFailure, failed, PhoneCloudAdapter, PhoneFileAdapter, type CloudNatives, type Provider } from './cloud-adapters';
 import { eraseChatText } from './app-doors';
 import { movedBloodTests, parseEdit, refused } from './my-data';
@@ -256,8 +257,10 @@ function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
  * saved in the cloud (`cloudChatErased`), then the phone's own file, written by
  * Swift's `keepChat` (`chatErased`; it answers '' or why not). Then the erased record, by a
  * higher eraseEpoch: the file stays in the cloud with the erase in it, so other
- * devices take it in (US-11 AC6). The app's reminders have no server to tear
- * down: they follow the epoch (ReminderScheduler).
+ * devices take it in (US-11 AC6). The app's own reminders follow the epoch
+ * (ReminderScheduler). The email reminders the record had opted into are named
+ * in `cancel`, their tokens, only when the erase stands (landed, or held for a
+ * retry, as the web's): the app asks the server once to stop them (US-25 AC16c).
  *
  * `erased`: the working copy is now the erased record, written or not. When
  * the write failed, the session mirrored it onto the phone, marked pending,
@@ -278,7 +281,10 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
   let cloudChat: CloudChatStep = null;
   // Only the phone's own write of its erased chat file (keepChat asked, and true) names its chat in the words.
   let phoneChatWritten = false;
+  // The erase's observed opt-in rows and the copy that took its write (US-11 AC15); the last call wins.
+  let seen: [FileReminderOptIn | undefined, FileReminderOptIn | undefined] = [undefined, undefined];
   const result = await at.session.deleteAllData({
+    reminders: (observed, landed) => { seen = [observed, landed]; },
     chat: async () => ({
       eraseAll: async () => {
         // The cloud's chat-history.json, as the web erases it: through ChatSession
@@ -309,7 +315,9 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
     at.host.erase({ type: 'unsent', provider: at.provider, epoch: at.session.file.meta.eraseEpoch ?? 0,
       since: at.host.clock.now(), writes: at.host.store.writesOut });
   }
-  return eraseResult(result, cloudChat, chatHistory, erased ? view(at) : null, phoneChatWritten);
+  // A refused erase cancels nothing (US-11 AC4c); one that stands cancels what it saw, never live consent.
+  const cancel = erased ? toCancel(seen[0], [seen[1], at.session.file.reminderOptIn]).map((row) => row.token) : [];
+  return eraseResult(result, cloudChat, chatHistory, erased ? view(at) : null, phoneChatWritten, cancel);
 }
 
 /** The erased record onto the phone, in place of the mirror the session removed

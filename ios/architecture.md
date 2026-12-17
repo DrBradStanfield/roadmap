@@ -871,7 +871,17 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
     `deleteUserData` does, so an erase refused before its chat step still drops the reply.
   - **Units are kept** (a setting; the web keeps its unit preference through an erase), the
     welcome flag and the AI consent are kept, the sync connection is kept.
-  - **Reminders** need no step of their own: the opt-in ends when the epoch moves (D7).
+  - **Reminders** on the phone need no step of their own: the opt-in ends when the epoch moves (D7).
+    The web's **email reminders** the record had opted into get one step on a cloud erase
+    (2026-12-18, US-25 AC16c): `cloudErase`'s answer names their tokens (`cancel`, from health-core's
+    `toCancel`, only when the erase stands, a held one included, as the web's), and
+    `DataEraser.cancelEmailReminders` sends them once to `POST /api/app/v1/reminders-cancel`
+    (`ReminderCancelClient`) inside a background task. No retry, no new state, and no words change:
+    a failure is not shown. A phone-only erase sends nothing: its rows came from a cloud record
+    copied down on disconnect, which may still stand with the person's consent on the web. The
+    server empties each schedule; the row stays until the cron's `purgeTombstones` deletes rows
+    emptied over 90 days ago (deleting it at once needs the Google proof the app lacks). The call
+    spends a chat unit, so a phone at its daily chat limit is refused and the emails go on.
   - **Apple Health** (merged in the same evening; disconnect 2026-11-11, D6): after the record
     erase, `AppleHealthSync.erased` disconnects Health and resets every import anchor, then
     deletes every sample this app wrote (HealthKit's source predicate, kinds it may write) and
@@ -1554,6 +1564,9 @@ nested under it would sit behind admin auth.
 - `POST attest/challenge` → `{ challenge }`.
 - `POST attest/register` `{ keyId, attestation, challenge }` → `{ ok }`.
 - `POST chat` (NDJSON stream, the widget's events) and `POST lab-import` (JSON).
+- `POST reminders-cancel` `{ tokens }` → `{ count }` (2026-12-18, US-25 AC16c): the erase's
+  email-reminder tokens, at most 8 a request. It runs the chat gate and spends one chat unit
+  (`app_attest_use` knows only chat and lab), then `cancelByToken(token, null)` each.
 - The same source deploys to the commerce app too. The app routes answer 503 there:
   they refuse to run when `CHAT_SURFACE` is `brand` (adversary R13).
 
