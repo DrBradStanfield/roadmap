@@ -20,6 +20,7 @@
 import { dropboxDownload, dropboxListFolder, dropboxRead, dropboxUploadDocument, dropboxWrite, DROPBOX_TOKEN_URL } from '@roadmap/health-core/dropbox-rest';
 import { answerOutcome, fetchOrFail, ROADMAP_FILE_NAME, sleepUntilAborted, catchUpAfterFailure, StorageError, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
+import { readTokenReply, type TokenReply } from '@roadmap/health-core/token-reply';
 import { getSignIn, logOffId, setSignIn, setSignIns, safeRemoveItem, type LogOffId } from '../lib/storage';
 import { claimRedirectCancel, claimRedirectCode, deriveCodeChallenge, generateCodeVerifier, generateState, pkceEntry, unsavedSignIn } from './pkce';
 import { heldGrant, refreshOnce } from './token-flight';
@@ -74,14 +75,11 @@ function saveTokens(tokens: DropboxTokens, gen: LogOffId): boolean {
 
 /** A token reply holds a non-empty access token and a finite expiry, and at
  *  connect a refresh token; otherwise it is refused and nothing is kept
- *  (US-09 AC1a). Unchecked, it stored `undefined` or a NaN expiry. */
-function tokenReply(json: unknown, needsRefresh: boolean): { access_token: string; refresh_token: string; expires_in: number } {
-  const t = (json ?? {}) as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
-  const ok = (v: unknown) => typeof v === 'string' && v !== '';
-  if (!ok(t.access_token) || !Number.isFinite(t.expires_in) || (needsRefresh && !ok(t.refresh_token))) {
-    throw new StorageError('Dropbox sent an incomplete sign-in reply. Please reconnect.', undefined, undefined, undefined, undefined, 'no-answer');
-  }
-  return t as { access_token: string; refresh_token: string; expires_in: number };
+ *  (US-09 AC1a; health-core's readTokenReply, which the iPhone replays). */
+function tokenReply<Connect extends boolean>(json: unknown, needsRefresh: Connect): TokenReply<Connect> {
+  const reply = readTokenReply(json, needsRefresh);
+  if (!reply) throw new StorageError('Dropbox sent an incomplete sign-in reply. Please reconnect.', undefined, undefined, undefined, undefined, 'no-answer');
+  return reply;
 }
 
 export class DropboxAdapter implements SignInAdapter {
