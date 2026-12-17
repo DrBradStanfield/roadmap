@@ -139,8 +139,8 @@ round-trip test. Miss a step = the value silently fails to round-trip.
 ## Development Pathway (story-driven)
 
 **Every behavior change flows through a user story** —
-[docs/user-stories.md](docs/user-stories.md) (source of truth; never commit its
-`.html`: Pages builds it, US-64 AC11).
+[docs/user-stories.md](docs/user-stories.md) (the index; each story is `docs/stories/US-NN.md`,
+the source of truth; never commit the `.html`: Pages builds it, US-64 AC11).
 
 - **Lane A (bug fix):** find the violated US-xx AC (add it if missing) →
   failing test citing the US-id → fix → pass → /simplify → CI green →

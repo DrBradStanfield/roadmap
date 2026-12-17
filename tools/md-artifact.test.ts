@@ -106,6 +106,19 @@ describe('md-artifact link map (build time)', () => {
     expect(readFileSync(join(repo, 'main.md'), 'utf8')).toBe(SOURCE);
   });
 
+  it('embeds the assembled stories with links relative to the index', () => {
+    const docs = join(repo, 'docs');
+    mkdirSync(join(docs, 'stories'), { recursive: true });
+    const index = join(docs, 'user-stories.md');
+    writeFileSync(index, '# Stories\n- [US-01 · One](stories/US-01.md)\n');
+    writeFileSync(join(docs, 'stories/US-01.md'), '### US-01 · One\n- AC1 [notes](../../notes.txt)\n');
+    execFileSync('node', [TOOL, index]);
+    const page = readFileSync(join(repo, '.artifacts/user-stories.html'), 'utf8');
+    expect(JSON.parse(page.match(/window\.__MD__ = (".*?");\n/s)![1])).toBe(
+      '# Stories\n### US-01 · One\n- AC1 [notes](../notes.txt)\n',
+    );
+  });
+
   it('maps .md links with artifact: front matter to the Artifact, other tracked files to GitHub', () => {
     expect(Object.fromEntries(Object.entries(links).filter(([k]) => k !== '__proto__'))).toEqual({
       'sub/plan.md': ART,
