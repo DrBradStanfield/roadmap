@@ -59,8 +59,8 @@ final class LimitValuesTableTests: XCTestCase {
             let outcome = try HealthEngine.readPhoneEdit(XCTUnwrap(answer))
             let next = try XCTUnwrap(outcome.record)
             let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(next.utf8)) as? [String: Any])
-            let key = item.id == "hdl" ? "labValues" : "measurements"
-            let rows = try XCTUnwrap(file[key] as? [[String: Any]])
+            // The engine may hold a core blood test in either list: look in both, as the engine's own test does.
+            let rows = ((file["labValues"] as? [[String: Any]]) ?? []) + ((file["measurements"] as? [[String: Any]]) ?? [])
             let original = try XCTUnwrap(rows.first { $0["id"] as? String == item.id })
             XCTAssertEqual(original["status"] as? String, "entered-in-error")
             if item.id == "hdl" {
