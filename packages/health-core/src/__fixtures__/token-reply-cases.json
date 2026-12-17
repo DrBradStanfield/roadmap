@@ -1,0 +1,221 @@
+{
+  "reference": "packages/health-core/src/token-reply.ts readTokenReply",
+  "cases": [
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"refresh_token\":\"test-refresh-good\",\"expires_in\":14400}",
+      "connect": true,
+      "reply": {
+        "access_token": "test-token-good",
+        "expires_in": 14400,
+        "refresh_token": "test-refresh-good"
+      }
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"refresh_token\":\"test-refresh-good\",\"expires_in\":14400}",
+      "connect": false,
+      "reply": {
+        "access_token": "test-token-good",
+        "expires_in": 14400,
+        "refresh_token": "test-refresh-good"
+      }
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":14400}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":14400}",
+      "connect": false,
+      "reply": {
+        "access_token": "test-token-good",
+        "expires_in": 14400
+      }
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"refresh_token\":\"\",\"expires_in\":14400}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"refresh_token\":\"\",\"expires_in\":14400}",
+      "connect": false,
+      "reply": {
+        "access_token": "test-token-good",
+        "expires_in": 14400
+      }
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"refresh_token\":5,\"expires_in\":14400}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"refresh_token\":5,\"expires_in\":14400}",
+      "connect": false,
+      "reply": {
+        "access_token": "test-token-good",
+        "expires_in": 14400
+      }
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"refresh_token\":\"test-refresh-good\"}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"refresh_token\":\"test-refresh-good\"}",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"\",\"refresh_token\":\"test-refresh-good\",\"expires_in\":14400}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"\",\"refresh_token\":\"test-refresh-good\",\"expires_in\":14400}",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "{\"refresh_token\":\"test-refresh-good\",\"expires_in\":14400}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"refresh_token\":\"test-refresh-good\",\"expires_in\":14400}",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":7,\"expires_in\":14400}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":7,\"expires_in\":14400}",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":\"3600\"}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":\"3600\"}",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":null}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":null}",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":true}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":true}",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":1e400}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":1e400}",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":3599.5}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":3599.5}",
+      "connect": false,
+      "reply": {
+        "access_token": "test-token-good",
+        "expires_in": 3599.5
+      }
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":0}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":0}",
+      "connect": false,
+      "reply": {
+        "access_token": "test-token-good",
+        "expires_in": 0
+      }
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":14400,\"scope\":\"files\",\"account_id\":\"dbid:test\"}",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "{\"access_token\":\"test-token-good\",\"expires_in\":14400,\"scope\":\"files\",\"account_id\":\"dbid:test\"}",
+      "connect": false,
+      "reply": {
+        "access_token": "test-token-good",
+        "expires_in": 14400
+      }
+    },
+    {
+      "body": "null",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "null",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "[]",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "[]",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "\"test-token-good\"",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "\"test-token-good\"",
+      "connect": false,
+      "reply": null
+    },
+    {
+      "body": "not json",
+      "connect": true,
+      "reply": null
+    },
+    {
+      "body": "not json",
+      "connect": false,
+      "reply": null
+    }
+  ]
+}

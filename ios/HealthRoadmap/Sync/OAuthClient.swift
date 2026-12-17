@@ -183,7 +183,7 @@ final class OAuthClient {
     }
 
     private func expiry(_ answer: TokenAnswerBody) -> Date {
-        now().addingTimeInterval(TimeInterval(answer.expiresIn ?? 3600))
+        now().addingTimeInterval(answer.expiresIn)
     }
 
     /// The code in the redirect, if the redirect is ours and carries one.
@@ -196,14 +196,25 @@ final class OAuthClient {
         return code
     }
 
-    private struct TokenAnswerBody: Decodable {
+    /// A token endpoint's 200 body, kept only when whole: health-core's readTokenReply (token-reply.ts),
+    /// as the web reads it (US-09 AC1a, US-25 AC78). A non-empty access token and a finite expiry; a refresh
+    /// token that is not a non-empty string counts as none. TokenReplyTableTests replays its case table.
+    struct TokenAnswerBody: Equatable {
         let accessToken: String
         let refreshToken: String?
-        let expiresIn: Int?
+        let expiresIn: Double
         let scope: String?
         let accountId: String?
-        enum CodingKeys: String, CodingKey {
-            case accessToken = "access_token", refreshToken = "refresh_token", expiresIn = "expires_in", scope, accountId = "account_id"
+
+        static func read(_ data: Data) -> Self? {
+            guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+            func text(_ key: String) -> String? { (body[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+            // JSON true and false arrive as NSNumber too: an expiry is a number, never a Boolean.
+            guard let access = text("access_token"), let expiry = body["expires_in"] as? NSNumber,
+                  CFGetTypeID(expiry) != CFBooleanGetTypeID(), expiry.doubleValue.isFinite
+            else { return nil }
+            return Self(accessToken: access, refreshToken: text("refresh_token"), expiresIn: expiry.doubleValue,
+                        scope: body["scope"] as? String, accountId: body["account_id"] as? String)
         }
     }
 
@@ -224,7 +235,7 @@ final class OAuthClient {
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 400 || status == 401 { throw Failure.signInAgain }
-        guard status == 200, let body = try? JSONDecoder().decode(TokenAnswerBody.self, from: data) else {
+        guard status == 200, let body = TokenAnswerBody.read(data) else {
             throw Failure.unreachable("\(provider.label) sign-in failed (\(status)). Try again.")
         }
         return body
