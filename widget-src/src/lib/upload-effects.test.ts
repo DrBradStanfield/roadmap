@@ -221,4 +221,19 @@ describe('US-12 AC17: ZIPs open a few at a time, and a pick stops at 200 files',
     // A ZIP not yet listed counts as one until it is: z6 leaves room for z7 to z9.
     expect(over[0]).toEqual({ name: 'z6.zip/z6.zip-17.pdf', reason: 'limitError', text: OVER_LIMIT_TEXT });
   });
+
+  it('US-12 AC39: one ZIP of 5000 members: 200 read, 50 named, the rest counted on one line, and every member counted', async () => {
+    vi.mocked(upload.getZipEntries).mockImplementation((async (zip: File) =>
+      Array.from({ length: 5000 }, (_, i) => ({ name: `${zip.name}-${i}.pdf`, entry: { async: async () => new Blob(['x']) }, bytes: 1 }))) as never);
+    const run = drive(upload, [new File(['zip'], 'big.zip', { type: 'application/zip' })]);
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+    const s = run.state();
+    const files = s.phase === 'open' ? s.files : [];
+    expect(files.filter((f) => f.status.s !== 'refused')).toHaveLength(200);
+    expect(files).toHaveLength(251);
+    run.send({ type: 'stop' });
+    const limited = run.outcome().notices.filter((n) => n.reason === 'limitError');
+    expect(limited.filter((n) => n.text === OVER_LIMIT_TEXT)).toHaveLength(50);
+    expect(limited.at(-1)).toEqual({ name: '4750 more files', reason: 'limitError', count: 4750, text: 'Not read. One upload takes at most 200 files. Upload them separately.' });
+  });
 });

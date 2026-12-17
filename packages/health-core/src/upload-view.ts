@@ -151,7 +151,7 @@ export function fileReason(f: UploadFile, s: UploadState): string | null {
 function statusWords(status: FileStatus, s: UploadState): string {
   switch (status.s) {
     case 'known': return UPLOAD_TEXT.statusKnown;
-    case 'refused': return UPLOAD_TEXT.statusRefused(status.verdict);
+    case 'refused': return UPLOAD_TEXT.statusRefused(status.verdict, status.more);
     case 'read': return UPLOAD_TEXT.statusRead;
     case 'failed': return failLine(status, s.platform, s.reader);
     case 'stopped': return UPLOAD_TEXT.stoppedLine;

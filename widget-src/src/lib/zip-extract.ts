@@ -4,7 +4,7 @@
  */
 import type JSZip from 'jszip';
 import { fileNameLine } from '@roadmap/health-core/lab-extraction';
-import { UPLOAD_LIMITS, zipMemberVerdict } from '@roadmap/health-core/upload-rules';
+import { zipMemberVerdict } from '@roadmap/health-core/upload-rules';
 import { zipReader } from './zip-reader';
 
 /** One member to read: its cleaned path, its entry (inflated only when read, US-12 AC1), and its
@@ -29,5 +29,6 @@ export async function getZipEntries(file: File): Promise<ZipEntry[]> {
     entries.push({ name, entry, ...(typeof size === 'number' ? { bytes: size } : null) });
   });
 
-  return entries.slice(0, UPLOAD_LIMITS.web.zipMembers);
+  // Every member kept: the shared upload state reads the first 200 and says what it leaves out (US-12 AC39).
+  return entries;
 }

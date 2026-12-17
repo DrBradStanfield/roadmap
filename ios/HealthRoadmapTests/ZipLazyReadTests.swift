@@ -24,7 +24,8 @@ final class ZipLazyReadTests: XCTestCase {
             ("stored sizes differ", Self.zip([.init("a.png", png, size: png.count - 1)]), .swift, "notAZip"),
             ("member over the cap", Self.zip([.init("a.png", png)]), Self.caps(member: png.count - 1, members: 200, total: 1_000_000), "tooLarge"),
             ("total over the cap", Self.zip([.init("a.png", png), .init("b.png", png)]), Self.caps(member: 100_000, members: 200, total: png.count * 2 - 1), "tooLarge"),
-            ("more members than the cap", Self.zip([.init("a.png", png), .init("b.png", png)]), Self.caps(member: 100_000, members: 1, total: 1_000_000), "tooLarge"),
+            // US-12 AC39: the ZIP lists; the member past the cap is never read (the shared upload state names it).
+            ("more members than the cap", Self.zip([.init("a.png", png), .init("b.png", png)]), Self.caps(member: 100_000, members: 1, total: 1_000_000), #"unreadable("labs.zip#1")"#),
             ("bad local header", Self.zip([.init("a.png", png, badLocal: true)]), small, "notAZip"),
             ("bytes past the end", Self.zip([.init("a.png", png, deflate: true, compressed: 900_000)]), small, "notAZip"),
             ("unknown method", Self.zip([.init("a.png", png, method: 12)]), small, "unsupported"),
@@ -122,9 +123,10 @@ final class ZipLazyReadTests: XCTestCase {
         held.hold(Self.zip((0..<300).map { .init(String(format: "r%03d.pdf", $0), zeros, deflate: true) }), as: "m", name: "many.zip")
         XCTAssertThrowsError(try held.list("m", rules: .swift)) { XCTAssertEqual(String(describing: $0), "tooLarge") }
         XCTAssertThrowsError(try held.hash("m#0")) { XCTAssertEqual(String(describing: $0), #"unreadable("m#0")"#) }
-        // That one passes the total (200 MB) first; 201 small members pass the count alone.
+        // That one passes the total (200 MB) first. 201 small members list (US-12 AC39); the one past the count is never read.
         held.hold(Self.zip((0..<201).map { .init(String(format: "c%03d.pdf", $0), Data("x".utf8)) }), as: "c", name: "count.zip")
-        XCTAssertThrowsError(try held.list("c", rules: .swift)) { XCTAssertEqual(String(describing: $0), "tooLarge") }
+        XCTAssertEqual(try held.list("c", rules: .swift).count, 201)
+        XCTAssertThrowsError(try held.hash("c#200")) { XCTAssertEqual(String(describing: $0), #"unreadable("c#200")"#) }
         XCTAssertNoThrow(try held.list("c", rules: Self.caps(member: 10, members: 201, total: 1_000)))
         let caps = Self.caps(member: 10_000_000, members: 200, total: 30_000_000)
         held.hold(Self.zip((0..<4).map { .init("r\($0).pdf", zeros, deflate: true) }), as: "t", name: "total.zip")
@@ -136,6 +138,27 @@ final class ZipLazyReadTests: XCTestCase {
         }
         XCTAssertEqual(found, ["read", "read", "read", "read", "tooLarge", "tooLarge", "tooLarge"])
         XCTAssertNoThrow(try held.hash(members[1].id), "a member read again is not counted again")
+    }
+
+    /// US-12 AC39: a ZIP with more members than the cap lists every one; only the first 200 kept are checked and read.
+    /// Each member past them is garbled and, at 201, declares a size over the per-file cap: neither refuses the ZIP,
+    /// and a read of one is refused before any inflate (unreadable, never notAZip). The engine's side: upload-flow.zip-members.test.ts.
+    func testAZipPastTheMemberCapReadsOnlyTheFirst200_US12_AC39() throws {
+        for count in [199, 200, 201, 250, 251, 5000] {
+            let members: [Member] = (0..<count).map { i in
+                let name = String(format: "r%04d.pdf", i)
+                if i < 200 { return .init(name, Data("x".utf8)) }
+                return .init(name, Data("x".utf8), deflate: true, size: i == 200 ? LabFileReader.maxFileBytes + 1 : nil, garble: true)
+            }
+            let held = LabFileReader.Held()
+            held.hold(Self.zip(members), as: "z", name: "labs.zip")
+            let listed = try held.list("z", rules: .swift)
+            XCTAssertEqual(listed.count, count, "\(count) members")
+            XCTAssertEqual(try held.hash("z#\(min(count, 200) - 1)"), LabFileReader.contentHash(Data("x".utf8)), "\(count) members")
+            for past in [200, count - 1] where past < count && past >= 200 {
+                XCTAssertThrowsError(try held.hash("z#\(past)"), "\(count) members") { XCTAssertEqual(String(describing: $0), #"unreadable("z#\#(past)")"#) }
+            }
+        }
     }
 
     static let keepNothing = LabFileReader.Rules(file: LabFileReader.swiftVerdict, member: { _ in .unsupported },
