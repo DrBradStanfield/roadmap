@@ -231,15 +231,15 @@ export function cloudEdit(editJson: string, erase: string, shownUnits: string, n
   checkArgs('cloudEdit', arguments);
   const read = parseEdit(editJson);
   if (!read.ok) refused(read);
-  const at = open;
-  if (!at) refused(refuse('not-open', NOT_OPEN));
-  const outcome = guardedEdit(cloudTarget(at, erase, nowIso), read.edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso);
+  const outcome = guardedEdit(cloudTarget(erase, nowIso), read.edit, { units: shownUnits, lpaUnit: shownLpaUnit, choicesJson: unitsJson }, nowIso);
   if (!outcome.ok) refused(outcome);
   return JSON.stringify(outcome);
 }
 
 /** The open session as an edit's target (guarded-edit.ts), at the erase the screen showed. */
-function cloudTarget(at: Open, erase: string, nowIso: string): EditTarget {
+export function cloudTarget(erase: string, nowIso: string): EditTarget {
+  const at = open;
+  if (!at) refused(refuse('not-open', NOT_OPEN));
   return {
     get file() { return at.session.file; },
     stale: () => (at.session.refuses(erase) ? refuse('erased', `${ERASED} Close this and enter the value again.`) : null),

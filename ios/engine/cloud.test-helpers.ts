@@ -95,6 +95,7 @@ export class FakeDropbox {
 }
 
 export interface Engine {
+  moveTestJson(request: string): string;
   newRecordJson(now: string, device: string, locale: string, zone: string): string;
   applyEditJson(record: string, edit: string, now: string, device: string): string;
   historyJson(record: string, metric: string, now: string, device: string, unitsJson?: string): string;

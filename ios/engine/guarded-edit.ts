@@ -1,7 +1,7 @@
 // One edit, guarded, on any target (I-1; I-2 step 4): the checks every write the app asks for
 // passes, in one place, whichever record it lands on: the cloud session (cloud.ts) or the phone's
 // file (phone-edit.ts), held to one refusal table (phone-edit.test.ts). Only the target knows how
-// to recognise an erase and accept a write. The write rule itself stays applyEdit (my-data.ts):
+// to recognise an erase and accept a write. The caller applies the edit or moves the test:
 // a target adds guards, never row logic.
 import { isCoreRow } from '../../packages/health-core/src/blood-tests';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -57,28 +57,39 @@ function dependsOnLpaUnit(edit: Edit, file: RoadmapFile): boolean {
 /** `edit` on `target`, read in the units the screen showed, or the first guard that refuses it. */
 export function guardedEdit(target: EditTarget, edit: Edit, shown: Shown, nowIso: string) {
   const file = target.file;
-  const where = target.unitsChanged ?? 'on another device';
-  // A number is read in the units the screen showed. If another device has
-  // changed the units since, the same number would be stored in the wrong ones.
-  if (dependsOnUnits(edit, file) && shown.units !== unitsOf(file)) {
-    return refuse('units-changed', `Your units changed ${where}, so this was not saved. Close this and enter the value again.`);
-  }
-  // Lp(a)'s unit is the record's too (US-05 AC2): a number typed in the old one is never
-  // saved in the new one.
-  if (shown.lpaUnit !== undefined && dependsOnLpaUnit(edit, file) && shown.lpaUnit !== lpaUnitOf(file)) {
-    return refuse('units-changed', `Your Lp(a) unit changed ${where}, so this was not saved. Close this and enter the value again.`);
-  }
-  const stale = target.stale();
+  const stale = editGuard(target, shown, edit);
   if (stale) return stale;
   // Read in the per-test units the sheet showed (AC17e), as the phone's own file is.
   const outcome = applyEdit(file, edit, nowIso, readUnitChoices(shown.choicesJson));
   if (!outcome.ok) return outcome;
-  // An edit that changed nothing (an Apple Health batch already taken in) saves nothing.
-  // Any other goes to the target: only then is it taken.
-  if (outcome.file !== file) {
-    const refusal = target.commit(outcome.file);
+  const saved = commitEdit(target, outcome.file);
+  if (!saved.ok) return saved;
+  const { file: _edited, ok: _ok, ...extra } = outcome;
+  return { ...saved, ...extra };
+}
+
+/** An unchanged batch needs neither a write nor a pending marker. */
+export function commitEdit(target: EditTarget, next: RoadmapFile) {
+  if (next !== target.file) {
+    const refusal = target.commit(next);
     if (refusal) return refusal;
   }
-  const { file: _edited, ok, ...extra } = outcome;
-  return { ok, ...target.answer(), ...extra };
+  return { ok: true as const, ...target.answer() };
+}
+
+/** The move shows the entire draw, so both displayed units must still agree. */
+export function editGuard(target: EditTarget, shown: Shown, edit: Edit | 'move') {
+  const file = target.file;
+  const where = target.unitsChanged ?? 'on another device';
+  // A number is read in the units the screen showed. If another device has
+  // changed the units since, the same number would be stored in the wrong ones.
+  if ((edit === 'move' || dependsOnUnits(edit, file)) && shown.units !== unitsOf(file)) {
+    return refuse('units-changed', `Your units changed ${where}, so this was not saved. Close this and enter the value again.`);
+  }
+  // Lp(a)'s unit is the record's too (US-05 AC2): a number typed in the old one is never
+  // saved in the new one.
+  if (shown.lpaUnit !== undefined && (edit === 'move' || dependsOnLpaUnit(edit, file)) && shown.lpaUnit !== lpaUnitOf(file)) {
+    return refuse('units-changed', `Your Lp(a) unit changed ${where}, so this was not saved. Close this and enter the value again.`);
+  }
+  return target.stale();
 }

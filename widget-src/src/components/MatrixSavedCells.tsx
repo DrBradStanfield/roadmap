@@ -7,7 +7,7 @@ import { type Comparator, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limi
 import type { MetricType } from '@roadmap/health-core/units';
 import { formatLabValue, savedLabText } from '@roadmap/health-core/lab-series';
 import { type GradeStatus, limitUngraded } from '@roadmap/health-core/row-grade';
-import { MONTHS_SHORT } from '../lib/constants';
+import { headerDay, MOVE_TITLE } from '@roadmap/health-core/move-test-view';
 import type { CorrectFn } from '../lib/matrix-save';
 import { getShownErase } from '../lib/roadmap-data';
 import { onPageHide } from '../lib/page-hide';
@@ -28,9 +28,9 @@ import {
 } from '../lib/blood-test-cell';
 import { NumericInputCell } from './NumericInputCell';
 import { DraftDateCell } from './DraftDateCell';
-import { MOVE_TITLE, type MoveHeaders } from './MoveTestPanel';
+import type { MoveHeaders } from './MoveTestPanel';
 
-const MONTH_LABELS = MONTHS_SHORT.map(m => m.label);
+export { headerDay };
 
 // Exported so StartingInfoVitals can reuse the exact same saved-date header
 // cell — keeps the two matrices pixel-identical without copy-paste drift.
@@ -50,12 +50,6 @@ export function BatchDateCell({ date, pinned, move }: { date: string; pinned: bo
       <div className="bt-date-year">{year}</div>
     </div>
   );
-}
-
-/** A saved column's header date: ["12 Mar", "'24"]. */
-export function headerDay(date: string): [string, string] {
-  const d = new Date(date + 'T00:00');
-  return [`${d.getDate()} ${MONTH_LABELS[d.getMonth()]}`, `'${String(d.getFullYear()).slice(-2)}`];
 }
 
 interface ValueCellProps {

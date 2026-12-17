@@ -14,6 +14,7 @@ export function kotlinFiles(): Record<string, string> {
     [`${FOLDER}/EngineContract.kt`]: engineContractKotlin('contract'),
     [`${FOLDER}/EngineScreen.kt`]: engineContractKotlin('screen'),
     [`${FOLDER}/EngineAnswers.kt`]: engineContractKotlin('answers'),
+    [`${FOLDER}/EngineMoveTest.kt`]: engineContractKotlin('moveTest'),
     [`${FOLDER}/EngineOptionalAnswers.kt`]: engineContractKotlin('optional'),
     [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin(),
   };

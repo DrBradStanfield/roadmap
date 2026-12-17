@@ -5,20 +5,18 @@
 // move for both matrices (InputPanel); only the Move button writes.
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react';
-import { METRIC_LABELS, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
-import { isCoreRow } from '@roadmap/health-core/blood-tests';
-import { DAY_NOT_HAPPENED, labValueLabel, savedLabText } from '@roadmap/health-core/lab-series';
-import type { FileLabValue, FileMeasurement } from '@roadmap/health-core/roadmap-file';
+import { METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
+import { canMove, coreOf, moveAnswers, moveTestView, MOVE_CHANGED, refusalText, shortDay } from '@roadmap/health-core/move-test-view';
 import type { MetricType, UnitSystem } from '@roadmap/health-core/units';
 import type { MoveKeep, MovePlan, MoveRejection } from '@roadmap/health-core/record-edits';
 import { MOVE_UNASKED, transition, type MoveTestEvent, type MoveTestState } from '@roadmap/health-core/move-test-flow';
-import { cellLabel, savedCellText, type CellUnit } from '../lib/blood-test-cell';
+import type { CellUnit } from '../lib/blood-test-cell';
 import { lpaRowsToCheck, useLpaKept, useLpaUnit } from '../lib/lpa-unit';
 import type { MoveOutcome } from '../storage/roadmap-store';
 import { getShownErase } from '../lib/roadmap-data';
-import { SAVE_ERRORS, headerDay, useLiveRegion } from './MatrixSavedCells';
+import { SAVE_ERRORS, useLiveRegion } from './MatrixSavedCells';
 
-type Row = FileMeasurement | FileLabValue;
+export { MOVE_CHANGED };
 
 /** The record's side of a move: HealthTool's, which re-reads the record after one. */
 export interface MoveTestApi {
@@ -36,13 +34,8 @@ export interface MoveHeaders {
   onHeld: (day: string, held: boolean) => void;
 }
 
-export const MOVE_TITLE = "Change this test's date";
 export const MOVE_TYPED = 'Save or clear the values you typed in this column first.';
-export const MOVE_CHANGED = 'This test changed on another device, so nothing moved.';
 export const MOVE_LPA = "First answer the question about this test's Lp(a) result, just above.";
-
-/** "21 Feb '24", as the column headers read. */
-const shortDay = (day: string) => headerDay(day).join(' ');
 
 /** Typed text or an open editor on the day the test moves to (US-04 AC5b). */
 const moveTypedOn = (day: string) => `Save or clear the values you typed on ${shortDay(day)} first.`;
@@ -53,28 +46,6 @@ const moveTypedOn = (day: string) => `Save or clear the values you typed on ${sh
 function typedHold(from: string, to: string, isHeld: (day: string) => boolean): string | null {
   if (isHeld(from)) return MOVE_TYPED;
   return isHeld(to) ? moveTypedOn(to) : null;
-}
-
-/** The core test a row is, or null for an extra lab row: a core blood test is a flagged lab row (US-66 AC1). */
-const coreOf = (row: Row): MetricType | null => ('metricName' in row && isCoreRow(row) ? row.metricName as MetricType : null);
-
-const nameOf = (row: Row) => {
-  const metric = coreOf(row);
-  return metric ? METRIC_LABELS[metric] ?? metric : labValueLabel((row as FileLabValue).metricName);
-};
-
-function refusalText(refusal: MoveRejection): string {
-  switch (refusal.reason) {
-    case 'same-day': return 'The test is already on that day.';
-    case 'future-date': return DAY_NOT_HAPPENED;
-    case 'invalid-date': return 'That is not a date.';
-    case 'empty-day': return 'No blood test is saved on that day.';
-    case 'duplicate-slot': {
-      const row = refusal.existing!;
-      return `This test has two values for ${nameOf(row)} on ${shortDay(row.recordedAt.slice(0, 10))}. Correct one first.`;
-    }
-    default: return refusal.message;
-  }
 }
 
 /**
@@ -141,62 +112,50 @@ function MoveTestPanel({ move, send, api, unitSystem, unitOverrides, bloodTestHi
   const refused = !('rows' in plan);
 
   const unitOf = (metric: MetricType): CellUnit => (metric === 'lpa' ? lpaUnit : unitOverrides?.[METRIC_TO_FIELD[metric]] ?? unitSystem);
-  const valueOf = (row: Row) => {
-    const metric = coreOf(row);
-    if (!metric) return `${savedLabText(row.value, row.comparator)} ${(row as FileLabValue).unit}`;
-    const unit = unitOf(metric);
-    return `${savedCellText(metric, row.value, unit, row.comparator)} ${cellLabel(metric, unit)}`;
-  };
-
-  const body = (p: MovePlan) => {
-    const matched = new Set(p.matches.map(c => c.moving.id));
-    const count = p.rows.length === 1 ? '1 value moves.' : `${p.rows.length} values move.`;
-    return <>
-      <p>{`Move the blood test from ${shortDay(from)} to ${shortDay(p.to)}? ${count}`}</p>
-      <ul className="bt-move-rows">
-        {p.rows.map(row => (
-          <li key={row.id}>{`${nameOf(row)} ${valueOf(row)}`}{matched.has(row.id) && ' (already there, same value)'}</li>
-        ))}
-      </ul>
-      {p.documentDated && <p className="lpa-check-note">The uploaded report keeps its own date.</p>}
-      {p.clashes.map(({ moving, held }) => (
-        <fieldset key={held.id} className="bt-move-clash">
-          <legend>{`${nameOf(moving)} on ${shortDay(p.to)}:`}</legend>
-          <label><input type="radio" name={`move-${held.id}`} checked={answers[held.id] === 'held'}
-            onChange={() => send({ type: 'answer', heldId: held.id, keep: 'held' })}/>{` keep ${valueOf(held)} (already there)`}</label>
-          <label><input type="radio" name={`move-${held.id}`} checked={answers[held.id] === 'moving'}
-            onChange={() => send({ type: 'answer', heldId: held.id, keep: 'moving' })}/>{` use ${valueOf(moving)} (moving)`}</label>
-        </fieldset>
-      ))}
-    </>;
-  };
+  const view = refused ? null : moveTestView(plan, { from, unitOf });
+  const body = view && <>
+    <p>{view.question}</p>
+    <ul className="bt-move-rows">
+      {view.rows.map(row => <li key={row.id}>{row.text}</li>)}
+    </ul>
+    {view.report && <p className="lpa-check-note">{view.report}</p>}
+    {view.clashes.map(({ heldId, heading, held, moving }) => (
+      <fieldset key={heldId} className="bt-move-clash">
+        <legend>{heading}</legend>
+        <label><input type="radio" name={`move-${heldId}`} checked={answers[heldId] === 'held'}
+          onChange={() => send({ type: 'answer', heldId, keep: 'held' })}/>{` ${held}`}</label>
+        <label><input type="radio" name={`move-${heldId}`} checked={answers[heldId] === 'moving'}
+          onChange={() => send({ type: 'answer', heldId, keep: 'moving' })}/>{` ${moving}`}</label>
+      </fieldset>
+    ))}
+  </>;
 
   // The Lp(a) check reads a row's createdAt, which the moved row would lose (adversary R1).
   // A moved Lp(a) row is a core lab row; the check reads it as the measurement it was (US-66 AC9).
   const lpaWaits = !refused && lpaRowsToCheck(plan.rows.filter(r => coreOf(r) === 'lpa').map(r => ({ ...r, metricType: 'lpa' })), unitSystem).length > 0;
-  const answered = !refused && plan.clashes.every(c => answers[c.held.id]);
+  const answered = !refused && canMove(plan, answers, lpaWaits);
 
   const press = async () => {
-    if (refused) return;
+    if (refused || !view) return;
     // Typed since the picker opened, or on the new day: nothing is written (Codex R2).
     const typed = typedHold(from, plan.to, isHeld);
     if (typed) { onClose(); say(typed); return; }
     send({ type: 'press' });
-    const keep = Object.fromEntries(plan.clashes.map(c => [c.held.id, answers[c.held.id]]));
+    const keep = moveAnswers(plan, answers);
     // A throw is a failed save, never a panel stuck saving (US-04 AC5c). The erase is the one shown at the press.
     const outcome = await api.move(from, plan.to, plan.rows.map(r => r.id), keep, getShownErase()).catch(() => ({ status: 'error' as const }));
-    if (outcome.status === 'ok') say(`Moved to ${shortDay(plan.to)}.`);
+    if (outcome.status === 'ok') say(view.success);
     else if (outcome.status === 'changed') say(MOVE_CHANGED);
     send({ type: 'landed', opened: move.opened, outcome });
   };
 
   return (
     <div ref={panelRef} className="screening-notice bt-move-panel">
-      {refused ? <p>{refusalText(plan)}</p> : body(plan)}
+      {refused ? <p>{refusalText(plan)}</p> : body}
       {lpaWaits && <p className="lpa-check-note">{MOVE_LPA}</p>}
       {error && <p className="alr-add-notice">{error}</p>}
       <div className="alr-add-actions">
-        {!refused && <button type="button" className="alr-add-save" disabled={saving || !answered || lpaWaits} onClick={() => void press()}>Move</button>}
+        {!refused && <button type="button" className="alr-add-save" disabled={saving || !answered} onClick={() => void press()}>Move</button>}
         <button type="button" className="alr-add-cancel" disabled={saving} onClick={onClose}>Cancel</button>
       </div>
     </div>

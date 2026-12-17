@@ -102,6 +102,12 @@ describe('bridge contract (US-25 AC18)', () => {
       args: ['recordJson', 'editJson', 'shownEpoch', 'shownUnits', 'shownLpaUnit', 'nowIso', 'deviceId', 'unitsJson'],
       call: [SAMPLE, '{"kind":"units","unitSystem":"si"}', 0, 'si', 'nmol/L', NOW, 'phone', '{}'], shape: { ok: 'boolean', record: 'string' }, envelope: true,
     },
+    moveTestJson: {
+      args: ['request'], envelope: true,
+      call: [JSON.stringify({ kind: 'eligible', record: SAMPLE, now: NOW, deviceId: 'phone', units: 'si',
+        lpaUnit: 'nmol/L', choicesJson: '{}' })],
+      shape: { kind: 'string', rowIds: ['string'], title: 'string' },
+    },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8

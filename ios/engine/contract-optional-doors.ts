@@ -13,6 +13,13 @@ import { UPLOAD_USAGE } from './contract-upload-usage';
 import { UPLOAD_SAVE } from './contract-upload-save';
 
 export const OPTIONAL_DOORS = {
+  moveTestJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['request', text]],
+    returns: "US-04 AC10: eligible blood test rows, a preview, or the result of moving the whole test. Without this door the app offers no move.",
+  },
   labSearchJson: {
     kind: 'sync',
     envelope: true,
