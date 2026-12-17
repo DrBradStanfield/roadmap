@@ -64,7 +64,7 @@ function CrashScreen({ backend }: { backend: Backend }) {
   // An erase that stands loads the page again, now on the erased record; one that did not leaves this screen.
   const erase = async (): Promise<void> => {
     dispatch({ type: 'erase-began' });
-    if (await eraseAll()) location.reload();
+    if ((await eraseAll()) !== 'unchanged') location.reload();
     else dispatch({ type: 'erase-ended' });
   };
   const logOffHere = async (cloudBackend: Exclude<Backend, 'local'>): Promise<void> => {
