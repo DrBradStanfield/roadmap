@@ -420,10 +420,8 @@ async function tokenEndpoint(request: Request): Promise<Response> {
     if (code.clientId !== clientId) return dead('token-client');
     if (!redirectMatches(code.redirectUri, form.get('redirect_uri') ?? '')) return dead('token-redirect');
     if (!verifyPkce(form.get('code_verifier') ?? '', code.codeChallenge)) return dead('token-pkce');
-    // Best-effort, per machine: OAuth 2.1 wants single-use codes and stateless
-    // cannot promise it across Fly machines. Redemption still needs the
-    // verifier, which never leaves the client (design §4).
-    if (!claimCode(code.jti)) return dead('token-replayed');
+    const claim = await claimCode(code.jti);
+    if (claim !== 'claimed') return dead(claim === 'spent' ? 'token-replayed' : 'token-claim-unavailable');
     // A reviewer code never resolves to the token here: it is re-sealed with
     // its generation, and only if that generation is still the live one.
     if (!grantLive(code)) return dead('reviewer-generation');

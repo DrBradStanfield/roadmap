@@ -14,6 +14,7 @@
  * Deep imports into health-core, never `@roadmap/health-core`: the Fly Docker
  * build has no workspace symlink, and the package name only breaks at deploy.
  */
+import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
@@ -160,16 +161,16 @@ async function callHostedTool(
   let opened: RoadmapFile | undefined;
   const twoPhase = isTwoPhase(name) ? splitConfirm(args) : null;
   /** A verified confirm receipt: this is the second call, and the write runs uncharged. */
-  let confirmed = false;
+  let matchesErase: ((file: RoadmapFile) => boolean) | undefined;
   if (twoPhase) {
     args = twoPhase.args;
     if (twoPhase.confirm !== undefined) {
-      const refusal = await checkConfirm(token, name, twoPhase.args, twoPhase.confirm, twoPhase.approval, now);
-      if (refusal) return { ...refuse(refusal.text, 'confirm'), confirmReason: refusal.confirmReason };
-      confirmed = true;
+      const checked = await checkConfirm(token, name, twoPhase.args, twoPhase.confirm, twoPhase.approval, now);
+      if ('text' in checked) return { ...refuse(checked.text, 'confirm'), confirmReason: checked.confirmReason };
+      matchesErase = checked.matchesErase;
     }
   }
-  const charge = !confirmed;
+  const charge = matchesErase === undefined;
 
   const provider = providerLabel(token.provider);
 
@@ -193,6 +194,7 @@ async function callHostedTool(
   }
 
   const adapter = (wiring.makeAdapter ?? REAL_ADAPTER)(token.provider, accessToken);
+  const importer = hostedImporter({ token, adapter, client: mcpClientLabel(token.clientId), maxCorrectionAgeDays: MAX_CORRECTION_AGE_DAYS, extract: wiring.extract, clock: wiring.clock });
   // The folder listing for the nudge (US-37) starts now and overlaps the record
   // read: it depends on nothing the tool produces. Only on Dropbox — Drive's
   // `drive.file` scope cannot see files the user dropped in (US-35 AC3).
@@ -202,9 +204,11 @@ async function callHostedTool(
   try {
     const answer = await runToolOverSync(recordSync(adapter, 'mcp', now), name, args, now, {
       onLoad: (file) => { opened = file; },
-      beforeCall: (file) => beforeHostedCall(token, name, file, args, now, charge),
+      beforeCall: (file) => matchesErase && !matchesErase(file)
+        ? { reason: 'value-changed', text: RECORD_CHANGED_SINCE_ASKED }
+        : beforeHostedCall(token, name, file, args, now, charge),
       // The first call of a two-phase write runs every guard, is charged, and saves nothing.
-      dryRun: twoPhase !== null && !confirmed,
+      dryRun: twoPhase !== null && charge,
       // This server runs in UTC and cannot know the user's timezone, so the
       // future check is the widest day anyone has reached (US-31 AC6/AC11).
       latestDay: latestDayOnEarth(now),
@@ -215,9 +219,10 @@ async function callHostedTool(
       // The import reads files through the user's own folder and parks its
       // candidates there (US-35). Built per call and holding nothing, so it
       // is built for every call; which tool uses it is the tool's declaration.
-      importer: hostedImporter({ token, adapter, client: mcpClientLabel(token.clientId), maxCorrectionAgeDays: MAX_CORRECTION_AGE_DAYS, extract: wiring.extract, clock: wiring.clock }),
+      importer,
     });
-    if (twoPhase && !confirmed) return withProposal(token, name, twoPhase.args, answer, wiring.clock());
+    if (importer.claimFailure) return { ...answer, reason: 'confirm', confirmReason: importer.claimFailure };
+    if (twoPhase && charge) return withProposal(token, name, twoPhase.args, answer, wiring.clock(), opened);
     const listed = listing && !answer.isError ? await listing : null;
     return listed && opened ? withFolderNudge(answer, listed, opened) : answer;
   } catch (error) {
@@ -229,15 +234,19 @@ async function callHostedTool(
     // failure is counted there, as `outcome: 'error'`; nothing is logged,
     // because health data never enters a log.
     if (!isStorageFailure(error)) throw error;
-    // A rejected access token is not an unreachable folder: the refresh worked,
-    // so the grant is alive, but this token buys nothing. Read off the typed
-    // reason, never the words: a rate limit passes, so it is not refused access.
-    // A full Drive (a 403) keeps this text until it has words of its own.
-    if (error instanceof StorageError && (accessRefused(error.reason) || (error.reason === 'storage-full' && error.status === 403))) {
-      return refuse(accessRefusedText(error, provider, opened !== undefined), 'no-record');
+    const reason = error instanceof StorageError ? error.reason : undefined;
+    const needsUser = accessRefused(reason) || reason === 'storage-full' || reason === 'reconnect' || reason === 'writes-stopped';
+    const retry = !importer.released ? '' : needsUser
+      ? ' Once that is fixed, the same receipt still works within its original hour.'
+      : ' Try the commit again with the same receipt in a minute.';
+    if (error instanceof StorageError && (accessRefused(reason) || (!importer.released && reason === 'storage-full' && error.status === 403))) {
+      return refuse(accessRefusedText(error, provider, opened !== undefined) + retry, 'no-record');
+    }
+    if (importer.released && error instanceof StorageError && reason === 'storage-full' && !error.hint) {
+      return refuse(`${provider} is full. Nothing was written. Ask the user to free up space.${retry}`, 'no-record');
     }
     const failed = describeStorageFailure(error, `The record in ${provider}`);
-    return refuse(`${failed.message}. ${failed.hint}`, 'no-record');
+    return refuse(`${failed.message}. ${failed.hint}${retry}`, 'no-record');
   }
 }
 

@@ -3,13 +3,14 @@
  * proposal receipt the first call answers with, and the gate the second call
  * passes. Split from `mcp.server.ts`, which runs the call.
  */
+import { eraseIdentityOf } from '../../packages/health-core/src/erase-identity';
 import { MAX_APPROVAL_LENGTH } from '../../packages/health-core/src/mcp-tool-contract';
 import { MCP_TOOLS } from '../../packages/health-core/src/mcp-tool-catalogue';
 import type { ToolAnswer } from '../../packages/health-core/src/mcp-tools';
-import { stableStringify } from '../../packages/health-core/src/roadmap-file';
+import { stableStringify, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { type AccessPayload, claimProposal, connectionKey } from './mcp-grants.server';
 import { audienceFor, hash } from './mcp-seal.server';
-import { earlyRefusal, issueProposal, openProposal, STEP_WINDOWS, UUID } from './mcp-step.server';
+import { earlyRefusal, issueProposal, openProposal, STEP_WINDOWS, PROPOSAL } from './mcp-step.server';
 import type { McpConfirmReason } from './product-events.server';
 
 /** The tools that take two calls here (US-36 AC9), and how each names its arguments for the receipt — off their own declarations. */
@@ -58,9 +59,9 @@ function callIdentity(name: string, args: Record<string, unknown>): string {
  * proposal in the transcript before the write, the client's approval prompt
  * twice, and a second call an injected model has to emit.
  */
-export function withProposal(token: AccessPayload, name: string, args: Record<string, unknown>, answer: ToolAnswer, issuedMs: number): ToolAnswer {
+export function withProposal(token: AccessPayload, name: string, args: Record<string, unknown>, answer: ToolAnswer, issuedMs: number, file: RoadmapFile | undefined): ToolAnswer {
   if (answer.isError || !answer.pendingWrite) return answer;
-  const { receipt: confirm, notBefore: confirmFrom } = issueProposal(callIdentity(name, args), hash(connectionKey(token)), audienceFor(token.clientId), issuedMs);
+  const { receipt: confirm, notBefore: confirmFrom } = issueProposal(callIdentity(name, args), hash(connectionKey(token)), audienceFor(token.clientId), issuedMs, file ? eraseIdentityOf(file) : '');
   const text =
     `PROPOSAL — nothing written yet. ${answer.text}\n\n` +
     `Show this to the user and WAIT for their own yes, in their own words; ask them to answer with a short sentence, not a bare “yes”, for example: Reply “Yes, apply this change” to go ahead (a client’s safety check may block a write approved by a bare “yes”); a client setting that skips its approval prompt is not their yes. ` +
@@ -75,7 +76,7 @@ export function withProposal(token: AccessPayload, name: string, args: Record<st
  * then the receipt unused. Every failure is worded; an early call is told when
  * to come back and not to spin.
  */
-export async function checkConfirm(token: AccessPayload, name: string, args: Record<string, unknown>, confirm: string, approval: string | undefined, now: string): Promise<{ text: string; confirmReason: McpConfirmReason } | null> {
+export async function checkConfirm(token: AccessPayload, name: string, args: Record<string, unknown>, confirm: string, approval: string | undefined, now: string): Promise<{ text: string; confirmReason: McpConfirmReason } | { matchesErase: (file: RoadmapFile) => boolean }> {
   const nowMs = Date.parse(now);
   const conn = hash(connectionKey(token));
   const { ttlSeconds } = STEP_WINDOWS.proposal;
@@ -84,7 +85,7 @@ export async function checkConfirm(token: AccessPayload, name: string, args: Rec
   const invalid = { confirmReason: 'confirm-invalid', text: `That confirm receipt does not match these arguments on this connection, or is not ours. Nothing was written. Call ${name} again without confirm, with exactly what the user approved, to propose afresh.` } as const;
   // The receipt's shape first: arguments are only canonicalised for a receipt that could be ours,
   // and arguments too deep to canonicalise are refused in words, never thrown.
-  if (!UUID.test(confirm)) return invalid;
+  if (!PROPOSAL.test(confirm)) return invalid;
   let subject: string;
   try {
     subject = callIdentity(name, args);
@@ -95,6 +96,8 @@ export async function checkConfirm(token: AccessPayload, name: string, args: Rec
   if (opened.status === 'invalid') return invalid;
   if (opened.status === 'expired') return { confirmReason: 'confirm-expired', text: `That confirm receipt has expired (${ttlSeconds / 60} minutes). Nothing was written. Call ${name} again without confirm to propose afresh.` };
   if (opened.status === 'early') return { confirmReason: 'confirm-early', text: earlyRefusal(opened.notBefore, nowMs) };
+  const { matchesErase } = opened;
+  if (!matchesErase) return invalid;
   // ChatGPT's safety layer judges the call, not the chat (2026-10-07), so the call carries the user's words.
   // After the window checks, so a chained call is told to wait rather than to quote; before the claim, so a
   // missing quote spends no receipt and, like every refusal here, costs nothing.
@@ -106,5 +109,5 @@ export async function checkConfirm(token: AccessPayload, name: string, args: Rec
   }
   const claim = await claimProposal(confirm, conn, ttlSeconds * 1000, nowMs);
   if (claim === 'spent') return { confirmReason: 'confirm-spent', text: `That confirm receipt has already been used. Nothing was written. If the user wants another change, call ${name} again without confirm.` };
-  return claim === 'unavailable' ? { confirmReason: 'confirm-unavailable', text: 'The confirm could not be checked just now, so nothing was written. Try the same call once more in a minute. If it is then refused as already used, propose the change again.' } : null;
+  return claim === 'unavailable' ? { confirmReason: 'confirm-unavailable', text: 'The confirm could not be checked just now, so nothing was written. Try the same call once more in a minute. If it is then refused as already used, propose the change again.' } : { matchesErase: (file) => matchesErase(eraseIdentityOf(file)) };
 }

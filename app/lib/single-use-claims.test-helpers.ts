@@ -120,8 +120,9 @@ export function claimsAdmin(state: ClaimsState) {
             if (state.cleanup === 'reject') throw new Error('fetch failed');
             if (!(await wait(signal))) return ABORTED;
             if (!reach()) return MISSING;
+            const before = state.rows.size;
             for (const [key, row] of state.rows) if (matches(key, row)) state.rows.delete(key);
-            return OK;
+            return { ...OK, count: before - state.rows.size };
           };
           const builder = {
             eq: (column: 'kind' | 'key' | 'created_at', value: string) => { filters.push(['eq', column, value]); return builder; },
