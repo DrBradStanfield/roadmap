@@ -265,6 +265,13 @@ async function sentFields(): Promise<Set<string>> {
   expect(check('cloudErase', await engine.cloudErase(null, now))).toMatchObject({ success: false });
   check('cloudOpen', await engine.cloudOpen('google-drive', deviceId, false, false));
   expect(check('cloudErase', await engine.cloudErase(null, now))).toMatchObject({ erased: true, warning: expect.any(String) });
+  // US-25 AC16c: a cloud erase of a record opted in to email reminders names its token.
+  const optedIn = { ...records.empty, reminderOptIn: { status: 'active' as const, token: 'test-token-good', email: 'user@example.com', provider: 'dropbox' as const, updatedAt: now, lamport: 1 } };
+  const optedBox = new FakeDropbox();
+  optedBox.put(optedIn);
+  const opted = await phone(optedBox);
+  check('cloudOpen', await opted.engine.cloudOpen('dropbox', deviceId, false, false));
+  expect(check('cloudErase', await opted.engine.cloudErase(null, now))).toMatchObject({ erased: true, cancel: ['test-token-good'] });
   return sent;
 }
 

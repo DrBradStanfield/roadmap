@@ -55,6 +55,16 @@ export function mergeOptIn(local: FileReminderOptIn | undefined, remote: FileRem
   return tokens.length > 0 ? { ...stored, tokens } : stored;
 }
 
+/** What an erase that stands cancels on the server: every active row it
+ *  observed, unless a row where the erase now stands (the copy that took its
+ *  write, the copy in hand) holds that token active: it survived the erase
+ *  (another device erased to the same epoch, then turned reminders on), so it
+ *  is live consent (US-11 AC15, I3). The web's erase and the iPhone's use it. */
+export function toCancel(observed: FileReminderOptIn | undefined, standing: (FileReminderOptIn | undefined)[]): ReminderTokenRow[] {
+  const live = new Set(standing.flatMap(rowsOf).filter((row) => row.status === 'active').map((row) => row.token));
+  return rowsOf(observed).filter((row) => row.status === 'active' && !live.has(row.token));
+}
+
 /** True when a re-read lost an opt-in row this save wrote: merging ours into
  *  theirs, by the merge's own order, would change theirs. */
 export function optInBehind(ours: FileReminderOptIn | undefined, theirs: FileReminderOptIn | undefined): boolean {

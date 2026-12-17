@@ -1100,7 +1100,7 @@ describe('US-11 AC4c, AC15 — the EraseCancel transition and what the commit se
   ];
   it.each(sends)('toCancel: %s', async (_name, observed, standing, out) => {
     await loadReminders();
-    const { toCancel } = await import('./reminders-erase-cancel');
+    const { toCancel } = await import('@roadmap/health-core/reminder-rows');
     expect(toCancel(observed, standing).map((r) => r.token)).toEqual(out);
   });
 });

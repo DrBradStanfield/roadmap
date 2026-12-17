@@ -342,7 +342,7 @@ describe('US-44 AC6 — Save as PDF shows on a phone', () => {
 
   // The chat column's header still hides on a phone; the plan header's actions rule went with the plan column.
   it('styles.css: at 768px the column header hides', () => {
-    const header = render(<ColumnHeader title="Ask about your plan"/>).container.querySelector('.hr-col-header')!;
+    const header = render(<ColumnHeader title="Ask about your health"/>).container.querySelector('.hr-col-header')!;
     for (const phone of [390, 768]) expect(cascaded(header, 'display', phone)).toBe('none');
     expect(cascaded(header, 'display', 769)).toBe('flex');
   });

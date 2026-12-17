@@ -166,13 +166,13 @@ private func follow(_ phase: ScenePhase, _ parts: AppParts) {
 /// iOS's few seconds to finish a save after the app leaves the screen. If they run
 /// out first, iOS calls the expiration handler, which must end the task or iOS
 /// kills the app. Nothing is lost then: the edit is on the phone, marked pending,
-/// and the next open sends it (review A7).
+/// and the next open sends it (review A7). The erase's reminders cancel uses it too (US-25 AC16c).
 @MainActor
-private final class BackgroundTask {
+final class BackgroundTask {
     private var id = UIBackgroundTaskIdentifier.invalid
 
-    init() {
-        id = UIApplication.shared.beginBackgroundTask(withName: "Save the record") { [weak self] in
+    init(name: String = "Save the record") {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
             // UIKit calls the expiration handler on the main thread.
             MainActor.assumeIsolated { self?.end() }
         }

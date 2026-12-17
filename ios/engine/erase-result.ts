@@ -11,6 +11,7 @@ export function eraseResult(
   chatHistory: string | null,
   view: string | null,
   phoneChatWritten: boolean,
+  cancel: string[] = [],
 ): string {
   const erased = view !== null;
   // An erase that did not land says the shared words (US-11 AC19, lead S58a). Their chat step is the
@@ -25,5 +26,7 @@ export function eraseResult(
     ...result, cloudChatErased: cloudChat === 'erased',
     cloudChatProblem: cloudChat === 'unread' ? 'unreadable' : cloudChat === 'unreached' ? 'unreachable' : null,
     chatHistory, erased, view: view === null ? null : JSON.parse(view), words,
+    // US-25 AC16c: the email reminders' tokens to stop, only when the erase stands; absent when none.
+    ...(cancel.length > 0 ? { cancel } : {}),
   });
 }

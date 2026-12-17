@@ -13,6 +13,8 @@ import os
 /// The web's order holds: the record is read first, and a refusal there changes
 /// nothing; then the chat tombstones; then the record. Reminders follow the
 /// record's erase epoch (ReminderScheduler), so a refresh after the erase ends them.
+/// The email reminders the record had opted into are stopped on Brad's server, once,
+/// when the erase stands (US-25 AC16c, `cancelEmailReminders`).
 @MainActor
 @Observable
 final class DataEraser {
@@ -99,14 +101,16 @@ final class DataEraser {
     private let health: AppleHealthSync?
     /// US-56's kept readings (AC2).
     private let live: LiveHealth?
+    private let emailReminders: ReminderCancelClient
 
-    init(store: RecordStore, sync: CloudSync, chat: ChatHistoryStore, reminders: ReminderScheduler?, health: AppleHealthSync?, live: LiveHealth?) {
+    init(store: RecordStore, sync: CloudSync, chat: ChatHistoryStore, reminders: ReminderScheduler?, health: AppleHealthSync?, live: LiveHealth?, emailReminders: ReminderCancelClient = ReminderCancelClient()) {
         self.store = store
         self.sync = sync
         self.chat = chat
         self.reminders = reminders
         self.health = health
         self.live = live
+        self.emailReminders = emailReminders
         sync.waitsFor(self)
     }
 
@@ -155,18 +159,22 @@ final class DataEraser {
     }
 
     private func erase(removing removal: LocalRemoval?) async -> Event {
+        // Before any step: a reply asked before now is never saved, even when this erase is refused (US-11 AC2h).
+        ChatHistoryStore.eraseBegan()
         #if DEBUG
         await DemoRecord.slowErase()
         #endif
         let units = store.myData?.unitSystem
         let healthWasConnected = appleHealthConnected
         // `epoch`: the eraseEpoch the cloud erase's answer names, for Apple Health (H130); nil on the phone.
-        let (step, epoch): (Event, Int?) = if removal == nil, let provider = sync.provider { await eraseInCloud(provider) } else { (await eraseOnPhone(removal), nil) }
+        // `cancel`: the email reminders' tokens, named only by an erase that stands.
+        let (step, epoch, cancel): (Event, Int?, [String]) = if removal == nil, let provider = sync.provider { await eraseInCloud(provider) } else { await eraseOnPhone(removal) }
         guard case .finished(let outcome) = step else { return step }
         // Either way, the chat list is read again: its file may have been erased, even by a
         // refused erase that got as far as the chat step.
         await chat.refresh()
         if case .refused = outcome { return step }
+        cancelEmailReminders(cancel)
         // The erase has landed and been counted: the reminders end before the slow Health step (S68).
         await reminders?.refresh()
         // After the record: an erase refused there must change nothing (Health stays connected,
@@ -183,18 +191,33 @@ final class DataEraser {
         }
     }
 
-    private func eraseOnPhone(_ removal: LocalRemoval?) async -> Event {
-        // One step in the store's line: an edit asked for meanwhile lands after the erase.
-        // The chat file is written on the engine's queue, in line with the chat's own writes.
-        switch await store.erasePhone(historyJSON: chat.textForErase(), removing: removal, keepChat: chat.writeErased) {
-        case .unreadable: return .finished(.refused(EraseText.unreadable))
-        case .uninterpretable(let found): return .asks(found)
-        case .notWritten(let why, let chatErased): return .finished(.refused(EraseText.notWritten(why, chatErased: chatErased)))
-        case .erased(let chatErased): return .finished(.erased(EraseText.done(provider: nil, chatErased: chatErased, cloudChat: nil)))
+    /// US-25 AC16c: a cloud erase stands (written, or held for the next save, as the web's),
+    /// so Brad's server is asked once to stop the email reminders the record had opted into. In
+    /// a background task, so it survives the app leaving. No retry; a failure changes nothing the
+    /// person sees, as on the web, and each email's unsubscribe link still works.
+    private func cancelEmailReminders(_ tokens: [String]) {
+        guard !tokens.isEmpty else { return }
+        let (client, task) = (emailReminders, BackgroundTask(name: "Stop email reminders"))
+        Task {
+            await client.send(tokens)
+            task.end()
         }
     }
 
-    private func eraseInCloud(_ provider: CloudProvider) async -> (Event, Int?) {
+    private func eraseOnPhone(_ removal: LocalRemoval?) async -> (Event, Int?, [String]) {
+        // One step in the store's line: an edit asked for meanwhile lands after the erase.
+        // The chat file is written on the engine's queue, in line with the chat's own writes.
+        switch await store.erasePhone(historyJSON: chat.textForErase(), removing: removal, keepChat: chat.writeErased) {
+        case .unreadable: return (.finished(.refused(EraseText.unreadable)), nil, [])
+        case .uninterpretable(let found): return (.asks(found), nil, [])
+        case .notWritten(let why, let chatErased): return (.finished(.refused(EraseText.notWritten(why, chatErased: chatErased))), nil, [])
+        // No email reminders cancel: the phone's rows came from a cloud record that may still stand,
+        // with the person's consent, on the web (US-25 AC16c).
+        case .erased(let chatErased): return (.finished(.erased(EraseText.done(provider: nil, chatErased: chatErased, cloudChat: nil))), nil, [])
+        }
+    }
+
+    private func eraseInCloud(_ provider: CloudProvider) async -> (Event, Int?, [String]) {
         let history = chat.textForErase()
         // Written on the engine's queue, inside the erase; read here once it is over. Nil: never asked.
         let written = OSAllocatedUnfairLock<Bool?>(initialState: nil)
@@ -210,12 +233,12 @@ final class DataEraser {
         } catch {
             // The engine answered nothing, so whether the cloud chat went is unknown; a
             // rejection after its chat step does not happen (RecordSession refuses instead).
-            return (.finished(.refused(EraseText.failed(error.localizedDescription, chatErased: chatWritten, cloudChatErased: false, provider: provider))), nil)
+            return (.finished(.refused(EraseText.failed(error.localizedDescription, chatErased: chatWritten, cloudChatErased: false, provider: provider))), nil, [])
         }
         guard let result = answer, result.erased else {
             // No open session: nothing was read, so nothing went. Otherwise the engine's typed
             // reason and words, which name a chat file erased before a later failure (re-check N2, L1).
-            return (.finished(.refused(answer.map { EraseText.refused($0, chatErased: chatWritten, provider: provider) } ?? EraseText.unreachable(provider))), nil)
+            return (.finished(.refused(answer.map { EraseText.refused($0, chatErased: chatWritten, provider: provider) } ?? EraseText.unreachable(provider))), nil, [])
         }
         // Asked nothing: no chat text, or text the engine could not read. The file goes (US-52 AC27),
         // on the engine's queue, in line with a reply's save.
@@ -224,7 +247,8 @@ final class DataEraser {
         let outcome: Outcome = result.success
             ? .erased(EraseText.done(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat, warning: result.warning))
             : .notSent(EraseText.notSent(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat))
-        return (.finished(outcome), result.view?.eraseEpoch)
+        // A held erase names its tokens too: its erased copy stands, as the web's does (US-25 AC16c).
+        return (.finished(outcome), result.view?.eraseEpoch, result.cancel ?? [])
     }
 
     /// The units are a setting, not a health value: the web keeps its unit

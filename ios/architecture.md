@@ -850,12 +850,38 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
     says whether it is gone or still there (R2): a provider that did not answer gets "Try
     again"; a file the app cannot read gets the way out, delete it on the website or in the
     cloud (M1). A refusal after the chat step names what was deleted (L1). Its writes send
-    no sync status (R3). **Gap:** an erase made on the web reaches this
-    phone's record and reminders but not its chat history. Closing it needs the phone to
-    remember the erase epoch its chat last saw, as the reminders opt-in does; not built.
+    no sync status (R3).
+  - **Another device's erase reaches the phone's chat history (2026-12-18, US-25 AC79).** The
+    chat file keeps the record it was last counted at, source and eraseEpoch, in
+    `chat-erase-count.json` beside it; the source is the store's account-scoped `recordSource`
+    (the key Apple Health's erase gate uses). RootView hands `ChatHistoryStore.followErase` the
+    record shown (`ShownRecord`) and the provider a Disconnect copied down from at launch and at
+    each record change, never while `holdsRemoteErases`; the pure `ChatErase.due` decides: the
+    same source at a higher epoch erases; the phone's copy of the counted cloud (`copiedFrom`, as
+    the questions read it, S71) is compared as that record, so an erase the Disconnect brought
+    down erases; a source not yet counted (first launch, connect, switch, another account) only
+    takes the count; nothing open does nothing. A switch copies down too and starts the new sign-in at once,
+    so its erase is followed only if the copy is drawn before the new cloud opens. The erase is the engine's phone-erase door run for its chat step alone
+    (handed a new record, whose erased copy is dropped; no bridge change), then `writeErased`;
+    the count moves only once the write held. All of it is one engine step, in line with a
+    reply's save. After this phone's own erase the first look erases the tombstoned file again,
+    which changes nothing a person can see. An erase the engine cannot draw is followed once drawn.
+  - **A reply asked before any erase began is never saved (2026-12-18, US-11 AC2h).**
+    `DataEraser.erase` calls `ChatHistoryStore.eraseBegan()` before its first step, as the web's
+    `deleteUserData` does, so an erase refused before its chat step still drops the reply.
   - **Units are kept** (a setting; the web keeps its unit preference through an erase), the
     welcome flag and the AI consent are kept, the sync connection is kept.
-  - **Reminders** need no step of their own: the opt-in ends when the epoch moves (D7).
+  - **Reminders** on the phone need no step of their own: the opt-in ends when the epoch moves (D7).
+    The web's **email reminders** the record had opted into get one step on a cloud erase
+    (2026-12-18, US-25 AC16c): `cloudErase`'s answer names their tokens (`cancel`, from health-core's
+    `toCancel`, only when the erase stands, a held one included, as the web's), and
+    `DataEraser.cancelEmailReminders` sends them once to `POST /api/app/v1/reminders-cancel`
+    (`ReminderCancelClient`) inside a background task. No retry, no new state, and no words change:
+    a failure is not shown. A phone-only erase sends nothing: its rows came from a cloud record
+    copied down on disconnect, which may still stand with the person's consent on the web. The
+    server empties each schedule; the row stays until the cron's `purgeTombstones` deletes rows
+    emptied over 90 days ago (deleting it at once needs the Google proof the app lacks). The call
+    spends a chat unit, so a phone at its daily chat limit is refused and the emails go on.
   - **Apple Health** (merged in the same evening; disconnect 2026-11-11, D6): after the record
     erase, `AppleHealthSync.erased` disconnects Health and resets every import anchor, then
     deletes every sample this app wrote (HealthKit's source predicate, kinds it may write) and
@@ -1538,6 +1564,9 @@ nested under it would sit behind admin auth.
 - `POST attest/challenge` → `{ challenge }`.
 - `POST attest/register` `{ keyId, attestation, challenge }` → `{ ok }`.
 - `POST chat` (NDJSON stream, the widget's events) and `POST lab-import` (JSON).
+- `POST reminders-cancel` `{ tokens }` → `{ count }` (2026-12-18, US-25 AC16c): the erase's
+  email-reminder tokens, at most 8 a request. It runs the chat gate and spends one chat unit
+  (`app_attest_use` knows only chat and lab), then `cancelByToken(token, null)` each.
 - The same source deploys to the commerce app too. The app routes answer 503 there:
   they refuse to run when `CHAT_SURFACE` is `brand` (adversary R13).
 

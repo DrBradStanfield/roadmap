@@ -191,6 +191,8 @@ describe('buildSystemBlocks', () => {
     expect(blocks[0].text).toContain('Scope boundaries');
     expect(blocks[0].text).toContain('Never grade a user\'s value as normal, abnormal, optimal, high, low, good, or bad');
     expect(blocks[0].text).toContain('where Dr. Brad differs from guidelines');
+    // US-15 AC110: a pre-fill never stands in for the answer to a question asked in the same message.
+    expect(blocks[0].text).toContain('never reply with the tool call alone');
   });
 
   // US-07 AC6: the shared base tells every surface what to do for a known minor.
