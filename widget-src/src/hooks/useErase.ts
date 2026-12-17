@@ -69,10 +69,11 @@ export interface Erase {
   eraseUnshown: () => boolean;
   /** Another writer's erase is heard and its latest read failed, the first read shown (H39). Never after a failed first read (L2). */
   unreachable: boolean;
+  heard: boolean;
   /** A save the store refused, asked under `erase`: said once per erase, and the record re-read once. */
   writeRefused: (erase?: string) => void;
-  /** Ask, erase, and say how it went; true on success. */
-  eraseAll: () => Promise<boolean>;
+  /** A local erase can stand while its upload is still due. */
+  eraseAll: () => Promise<'saved' | 'retained' | 'unchanged'>;
 }
 
 export function useErase(props: EraseDoorProps): Erase {
@@ -120,9 +121,9 @@ export function useErase(props: EraseDoorProps): Erase {
     if (news) doors.current.reread(spends ? 'refused' : 'left');
   }, [store]);
 
-  const eraseAll = useCallback(async () => {
+  const eraseAll = useCallback<Erase['eraseAll']>(async () => {
     // One erase at a time: the machine answers synchronously, so a second asked in the same turn is refused unasked (US-16 AC2f).
-    if (store.getSnapshot().phase === 'erasing' || !window.confirm(ERASE_CONFIRM)) return false;
+    if (store.getSnapshot().phase === 'erasing' || !window.confirm(ERASE_CONFIRM)) return 'unchanged';
     const before = getEraseIdentity();
     store.dispatch({ type: 'own-start' });
     // A throw is reported, then taken as a failed write: the erase still ends, or the lock sticks (US-16 AC2f).
@@ -144,9 +145,11 @@ export function useErase(props: EraseDoorProps): Erase {
       : eraseOutcomeWords(!result.error && result.chat
         ? { record: 'not-saved', chat: result.chat }
         : { record: 'failed', reason: result.error || ERASE_FAILED, chat: result.chat });
-    store.dispatch(now !== before ? { type: 'own-end', identity: now, message } : { type: 'own-failed', message });
-    return result.success;
+    const moved = now !== before;
+    store.dispatch(moved ? { type: 'own-end', identity: now, message } : { type: 'own-failed', message });
+    return result.success ? 'saved' : moved ? 'retained' : 'unchanged';
   }, [store]);
 
-  return { store, shownErase: state.shown, loaded: state.read === 'shown', firstReadFailed: state.read === 'failed', erasing: state.phase === 'erasing', eraseUnshown, unreachable: unreachable(state), writeRefused, eraseAll };
+  return { store, shownErase: state.shown, loaded: state.read === 'shown', firstReadFailed: state.read === 'failed', erasing: state.phase === 'erasing', eraseUnshown,
+    heard: state.heard !== null, unreachable: unreachable(state), writeRefused, eraseAll };
 }

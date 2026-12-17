@@ -36,7 +36,7 @@ vi.mock('../storage/roadmap-store', () => ({ REMOTE_CHANGED_EVENT: 'hr:remote-ch
 
 import { trackProductEvent } from '../lib/server-api';
 import { eraseDone, WRITE_REFUSED } from '../lib/erase-copy';
-import { useErase } from './useErase';
+import { useErase, type Erase } from './useErase';
 import { useRecordApply } from './useRecordApply';
 
 const RESULT = {
@@ -105,7 +105,7 @@ async function announced(erase: string | null, moves = true) {
 function ownErase(page: ReturnType<typeof setup>, result: Record<string, unknown>) {
   let finish!: (moves?: string) => void;
   rec.next = () => new Promise(r => { finish = (moves) => { if (moves) rec.identity = moves; r(result); }; });
-  let done!: Promise<boolean>;
+  let done!: ReturnType<Erase['eraseAll']>;
   act(() => { done = page.now().erase.eraseAll(); });
   return { finish: async (moves?: string) => { await act(async () => { finish(moves); await done; }); await settle(); } };
 }
