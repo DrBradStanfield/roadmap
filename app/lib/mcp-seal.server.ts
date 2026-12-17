@@ -14,7 +14,7 @@
  *
  * NOTHING HERE MAY LOG A URL.
  */
-import { z } from 'zod';
+import * as z from '../../packages/health-core/src/zod-classic';
 import crypto from 'node:crypto';
 import { resourceUrl, sealKeys } from './mcp-config.server';
 import { isProvider, type McpProvider } from './mcp-providers.server';
