@@ -72,10 +72,13 @@ enum DayText {
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 
-    /// "March 2025" from YYYY-MM (a screening date), in the phone's language; the text as given if it is not a month.
-    static func month(_ month: String) -> String {
-        guard let date = date("\(month)-01") else { return month }
-        return date.formatted(Date.FormatStyle(timeZone: .gmt).month(.wide).year())
+    /// "March 2025" from YYYY-MM (a screening date) and "15 March 2025" from YYYY-MM-DD (a stored full day, US-06 AC34),
+    /// in the phone's language (`locale`, for the table test); the text as given if it is neither.
+    static func month(_ month: String, locale: Locale = .autoupdatingCurrent) -> String {
+        let day = month.count == 7 ? "\(month)-01" : month
+        guard [7, 10].contains(month.count), let date = date(day), iso(date, calendar: utc) == day else { return month }
+        let style = Date.FormatStyle(locale: locale, timeZone: .gmt)
+        return date.formatted(month.count == 10 ? style.day().month(.wide).year() : style.month(.wide).year())
     }
 
     /// "January" for 1, in the phone's language.
