@@ -203,7 +203,7 @@ to sign it. Why: statement v1 was signed, then found untrue in places, and could
 
 ## Checkpoints
 
-Run `sh tools/mac-leftovers.sh` at each checkpoint and before starting a suite when the load average exceeds 20. Leave the printed kill command to the owner.
+Run `sh tools/mac-leftovers.sh` at each checkpoint and before starting a suite when the load average exceeds 20. It only lists them and prints no command: check each line is not in use before stopping it.
 
 Brad 2026-11-13. Main runs ahead of production between checkpoints. A checkpoint comes about every 25 merges or
 every 2 to 3 days, and whenever Apple answers on a build. It is:

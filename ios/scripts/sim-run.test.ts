@@ -1027,8 +1027,9 @@ esac >> "$FAKE/ticks"`, { mode: 0o755 });
     const killed = { dir: '', log: '', ready: false };
     it.fails('(fails on purpose) a test fails while its orphaned sim-run and watchdog run', async () => {
       killed.dir = dir;
-      // afterEach writes release before sweeping. Bound the loop even if the test worker dies first.
-      const loop = 'i=0; while [ -d "$0" ] && [ ! -f "$0/release" ] && [ "$i" -lt 150 ]; do sleep 0.2; i=$((i+1)); done';
+      // The loop ignores the release file, so only afterEach's sweep can end it early: that is what this
+      // test proves. It is bounded (its folder going, or 150 turns) so a dead test worker cannot leave it spinning.
+      const loop = 'i=0; while [ -d "$0" ] && [ "$i" -lt 150 ]; do sleep 0.2; i=$((i+1)); done';
       const p = spawn('bash', ['-c', 'bash "$0" "$@"; :', SCRIPT, '--', 'sh', '-c', loop, dir],
         { env: env({ HR_SIM_GUARD_SECONDS: '1' }), cwd: work, detached: true });
       live.push({ p, done: new Promise((res) => p.on('exit', res)) });
