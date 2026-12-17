@@ -1,5 +1,5 @@
 /**
- * US-52 AC16: the one-use sets are bounded. The code set (and any set marked `oneUse`) keeps every
+ * US-52 AC16: the one-use sets are bounded. A set marked `oneUse` keeps every
  * live id: room comes only from expired ids, and while every id held is live it refuses a new one,
  * saying so by name once an hour. The confirm-receipt set at its bound holds no new key, and the
  * shared claim store alone decides the claim.
@@ -19,7 +19,7 @@ vi.mock('./single-use-claims.server', () => ({
 }));
 
 import * as Sentry from '@sentry/react-router';
-import { claimCode, claimProposal, CODE_LIFETIME_SECONDS, resetMcpMemory } from './mcp-grants.server';
+import { claimProposal, resetMcpMemory } from './mcp-grants.server';
 import { createQuotaCounter, createRateLimiter, MAX_TRACKED_KEYS } from './rate-limiter';
 
 const T0 = 1_000_000;
@@ -32,7 +32,6 @@ const small = (make: (maxKeys: number) => (id: string) => boolean, name: string)
 };
 
 const SETS: OneUseSet[] = [
-  { name: 'mcp spent codes', lifeMs: CODE_LIFETIME_SECONDS * 1000, maxKeys: MAX_TRACKED_KEYS, take: claimCode, reset: resetMcpMemory },
   small((maxKeys) => {
     const quota = createQuotaCounter(1, 1000, 100_000, { name: 'test one-use quota', maxKeys, oneUse: true });
     return (id) => quota.take(id, 1);

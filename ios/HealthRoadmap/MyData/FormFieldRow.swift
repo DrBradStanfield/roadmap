@@ -63,7 +63,7 @@ struct FormFieldRow: View {
             switch (asking, field) {
             case (.month, .month(_, let label, let value, let when, let min)):
                 let future = when == "future"
-                MonthPickerSheet(title: label, months: (future ? months.future : months.past).filter { $0 >= (min ?? "") },
+                MonthPickerSheet(title: label, months: future ? months.future : months.past, min: min,
                                  future: future, current: value, save: answer)
                     .partSheetDetents([.medium])
             case (.number, .number(_, let label, _, let value)):
@@ -138,10 +138,14 @@ struct FormFieldRow: View {
 
 /// Picks a month for a screening date from the months the engine allows, newest
 /// first for a past date and soonest first for a booked one. Clearing is an answer too.
+/// A stored date the wheel does not offer (a full day, or a month outside it) shows first and chosen,
+/// as the web's select shows it, and Save without a new pick writes nothing (US-06 AC34).
 struct MonthPickerSheet: View {
     let title: String
     /// YYYY-MM, oldest first.
     let months: [String]
+    /// None before this month (YYYY-MM), when set.
+    let min: String?
     /// A booked follow-up, not a past screening.
     let future: Bool
     let current: String
@@ -160,7 +164,7 @@ struct MonthPickerSheet: View {
         NavigationStack {
             Form {
                 Picker(title, selection: $picked) {
-                    ForEach(ordered, id: \.self) { Text(DayText.month($0)).tag($0) }
+                    ForEach(choices.offered, id: \.self) { Text(DayText.month($0)).tag($0) }
                 }
                 .pickerStyle(.wheel)
                 .labelsHidden()
@@ -175,15 +179,30 @@ struct MonthPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { submit(picked) }.disabled(picked.isEmpty || state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { if let month = Self.write(picked: picked, stored: current) { submit(month) } else { dismiss() } }.disabled(picked.isEmpty || state.busy) }
             }
-            .onAppear { picked = months.contains(current) ? current : ordered.first ?? "" }
+            .onAppear { picked = choices.selected }
         }
         .interactiveDismissDisabled(state.busy)
     }
 
-    /// A past date lists the latest month first; a future one the soonest.
-    private var ordered: [String] { future ? months : months.reversed() }
+    private var choices: (offered: [String], selected: String) {
+        Self.choices(months: months, min: min, future: future, stored: current)
+    }
+
+    /// The wheel's months from `min` on, the latest first for a past date and the soonest for a future one, after the
+    /// stored value when it is none of them, exactly as stored (health-core screeningMonthChoices, replayed by
+    /// MonthPickerSheetTableTests); and the one it starts on: the stored value, else the first.
+    static func choices(months: [String], min: String?, future: Bool, stored: String) -> (offered: [String], selected: String) {
+        let window = months.filter { $0 >= (min ?? "") }
+        let offered = (stored.isEmpty || window.contains(stored) ? [] : [stored]) + (future ? window : window.reversed())
+        return (offered, stored.isEmpty ? offered.first ?? "" : stored)
+    }
+
+    /// What Save writes: nothing when the pick is the stored value, so a stored date is kept as it is, else the pick.
+    static func write(picked: String, stored: String) -> String? {
+        picked == stored ? nil : picked
+    }
 
     private func submit(_ month: String) {
         SheetSave.submit($state, dismiss: { dismiss() }) { await save(month) }

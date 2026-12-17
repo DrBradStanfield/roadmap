@@ -3,8 +3,8 @@
  * AC7, US-36 AC9). Nothing in a step is secret; only its integrity matters,
  * so it is an HMAC, not a sealed blob. A 400-character blob read to ChatGPT as
  * an "opaque or disguised payload" and blocked the confirm (2026-10-07). So
- * the receipt is UUID-shaped: an import's is its pending file's own id, with
- * the MAC kept in that file; a proposal's carries its issue time and its MAC.
+ * an import uses its pending file's UUID, with the MAC in that file.
+ * A proposal carries its issue time and MAC in a UUID. A keyed digest follows the UUID.
  */
 import crypto from 'node:crypto';
 import { sealKeys } from './mcp-config.server';
@@ -56,12 +56,14 @@ const STEP_SKEW_SECONDS = 60;
 
 /**
  * A lowercase UUID and nothing else: an import receipt (a `crypto.randomUUID()`,
- * the only id that may name a pending file) and a proposal receipt both have
+ * the only id that may name a pending file) and the first 36 characters of a proposal receipt both have
  * this shape. The groups are a proposal's parts. (`route-helpers`'
  * `isValidUuid` sits behind the Shopify session store, which this layer must
  * not load.)
  */
-export const UUID = /^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$/;
+const uuidParts = '([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})';
+export const UUID = new RegExp(`^${uuidParts}$`);
+export const PROPOSAL = new RegExp(`^${uuidParts}[.]([A-Za-z0-9_-]{24})$`);
 
 /**
  * HKDF-SHA256 per step kind. The info `mcp/<kind>-step/v1` is distinct from
@@ -87,12 +89,16 @@ const notBeforeOf = (kind: StepKind, issued: number): string => new Date((issued
  */
 const issuedAt = (nowMs: number): number => Math.ceil(nowMs / 1000);
 
-/** Sign at `nowMs` with the newest key. The issue time is in every MAC, so a window only ever reads a time we signed; `notBefore` is when `openStep` first passes it. */
-export function signStep(kind: StepKind, fields: readonly string[], conn: string, audience: SealAudience, nowMs: number): { mac: string; issued: number; notBefore: string } {
-  const keys = sealKeys();
-  if (keys.length === 0) throw new Error('MCP_SEAL_KEYS is not configured');
+function signingKey(): Buffer {
+  const [key] = sealKeys();
+  if (!key) throw new Error('MCP_SEAL_KEYS is not configured');
+  return key;
+}
+
+/** Sign at `nowMs` with the newest key. */
+export function signStep(kind: StepKind, fields: readonly string[], conn: string, audience: SealAudience, nowMs: number, key = signingKey()): { mac: string; issued: number; notBefore: string } {
   const issued = issuedAt(nowMs);
-  return { mac: stepMac(keys[0], kind, issued, fields, conn, audience), issued, notBefore: notBeforeOf(kind, issued) };
+  return { mac: stepMac(key, kind, issued, fields, conn, audience), issued, notBefore: notBeforeOf(kind, issued) };
 }
 
 /** A step checked: `invalid` (not ours, or not for these inputs), or ours with its window's verdict and the moment it may first be used. */
@@ -106,12 +112,12 @@ export type OpenedStep = { status: 'invalid' } | { status: 'ok' | 'early' | 'exp
  * is not a time we issued; inside that minute it is clock skew, which the
  * pause covers: such a step is early.
  */
-export function openStep(kind: StepKind, fields: readonly string[], conn: string, mac: string, issued: number, audience: SealAudience, nowMs: number): OpenedStep {
+export function openStep(kind: StepKind, fields: readonly string[], conn: string, mac: string, issued: number, audience: SealAudience, nowMs: number, tag?: string): OpenedStep & { matchesErase?: (identity: string) => boolean } {
   if (!MAC_SHAPE[kind].test(mac)) return { status: 'invalid' };
   const received = Buffer.from(mac, 'latin1');
-  let matched = false;
+  let matched: Buffer | undefined;
   for (const key of sealKeys()) {
-    if (crypto.timingSafeEqual(Buffer.from(stepMac(key, kind, issued, fields, conn, audience), 'latin1'), received)) matched = true;
+    if (crypto.timingSafeEqual(Buffer.from(stepMac(key, kind, issued, fields, conn, audience), 'latin1'), received)) matched = key;
   }
   if (!matched) return { status: 'invalid' };
   const { nbfSeconds, ttlSeconds } = STEP_WINDOWS[kind];
@@ -119,30 +125,39 @@ export function openStep(kind: StepKind, fields: readonly string[], conn: string
   const notBefore = notBeforeOf(kind, issued);
   if (nowMs > (issued + ttlSeconds) * 1000) return { status: 'expired', notBefore };
   if (nowMs < (issued + nbfSeconds) * 1000) return { status: 'early', notBefore };
-  return { status: 'ok', notBefore };
+  if (!tag) return { status: 'ok', notBefore };
+  const key = matched;
+  return { status: 'ok', notBefore, matchesErase: (identity) => eraseTag(key, conn, identity) === tag };
+}
+
+/** Keyed digest of the connection and erase identity. */
+function eraseTag(key: Buffer, conn: string, identity: string): string {
+  return crypto.createHmac('sha256', stepKey(key, 'proposal')).update(JSON.stringify([conn, identity])).digest('base64url').slice(0, 24);
 }
 
 /**
  * Mint a confirm receipt for `subject` (the call's identity) on connection
- * `conn`: `iiiiiiii-jjjj-mmmm-mmmm-mmmmmmmmmmmm`, lowercase hex. `i` is the
+ * `conn`: `iiiiiiii-jjjj-mmmm-mmmm-mmmmmmmmmmmm.tag`. `i` is the
  * issue time in epoch seconds (32 bits, good until 2106), `j` 16 random bits,
- * `m` 80 bits of MAC over `i` and `j` as written, the call and the connection.
+ * `m` 80 bits of MAC over `i` and `j` as written, the call, erase and connection.
  */
-export function issueProposal(subject: string, conn: string, audience: SealAudience, nowMs: number): { receipt: string; notBefore: string } {
+export function issueProposal(subject: string, conn: string, audience: SealAudience, nowMs: number, identity = ''): { receipt: string; notBefore: string } {
   const i = issuedAt(nowMs).toString(16).padStart(8, '0');
   const j = crypto.randomBytes(2).toString('hex');
-  const { mac, notBefore } = signStep('proposal', [i + j, subject], conn, audience, nowMs);
-  return { receipt: `${i}-${j}-${mac.slice(0, 4)}-${mac.slice(4, 8)}-${mac.slice(8)}`, notBefore };
+  const key = signingKey();
+  const tag = eraseTag(key, conn, identity);
+  const { mac, notBefore } = signStep('proposal', [i + j, subject, tag], conn, audience, nowMs, key);
+  return { receipt: `${i}-${j}-${mac.slice(0, 4)}-${mac.slice(4, 8)}-${mac.slice(8)}.${tag}`, notBefore };
 }
 
 /**
  * Check a confirm receipt against the call it claims to confirm. Anything
- * not exactly `UUID`'s shape is refused before any work. The MAC covers the
+ * outside the proposal shape is refused before any work. The MAC covers the
  * exact characters received (`i` and `j` verbatim, never a re-encoding).
  */
-export function openProposal(receipt: string, subject: string, conn: string, audience: SealAudience, nowMs: number): OpenedStep {
-  const parts = UUID.exec(receipt);
+export function openProposal(receipt: string, subject: string, conn: string, audience: SealAudience, nowMs: number): ReturnType<typeof openStep> {
+  const parts = PROPOSAL.exec(receipt);
   if (!parts) return { status: 'invalid' };
-  const [, i, j, m1, m2, m3] = parts;
-  return openStep('proposal', [i + j, subject], conn, m1 + m2 + m3, parseInt(i, 16), audience, nowMs);
+  const [, i, j, m1, m2, m3, tag] = parts;
+  return openStep('proposal', [i + j, subject, tag], conn, m1 + m2 + m3, parseInt(i, 16), audience, nowMs, tag);
 }

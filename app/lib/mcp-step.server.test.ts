@@ -3,7 +3,7 @@
  *
  * A step is MACed, not sealed: nothing in it is secret, and a 400-character
  * blob read to ChatGPT as a disguised payload (2026-10-07). What is pinned
- * here: a proposal receipt is UUID-shaped lowercase hex, its MAC covers every
+ * here: a proposal receipt has a lowercase UUID and a keyed tag, its MAC covers every
  * input, its window is one table, rotation works both ways, and a step key is
  * never a blob key. The flow over the wire is `mcp.hosted-guards.test.ts`.
  */
@@ -45,14 +45,14 @@ const open = (receipt: string, overrides: { subject?: string; conn?: string; aud
 /** One hex character of `receipt` at `at`, changed to another. */
 const flip = (receipt: string, at: number) => receipt.slice(0, at) + (receipt[at] === '0' ? '1' : '0') + receipt.slice(at + 1);
 
-describe('US-36 AC9 — a proposal receipt is UUID-shaped, and its MAC covers every input', () => {
-  it('round-trips: 36 characters of lowercase hex, the issue time in front', () => {
+describe('US-36 AC9 — a proposal receipt has a UUID with a keyed tag, and its MAC covers every input', () => {
+  it('round-trips: 61 characters, the issue time in front', () => {
     const { receipt, notBefore } = issueProposal(SUBJECT, CONN, AUDIENCE, NOW);
     const issued = Math.floor(NOW / 1000);
-    expect(receipt).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(receipt).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[A-Za-z0-9_-]{24}$/);
     expect(parseInt(receipt.slice(0, 8), 16)).toBe(issued);
     expect(notBefore).toBe(new Date((issued + nbfSeconds) * 1000).toISOString());
-    expect(openProposal(receipt, SUBJECT, CONN, AUDIENCE, LATER)).toEqual({ status: 'ok', notBefore });
+    expect(openProposal(receipt, SUBJECT, CONN, AUDIENCE, LATER)).toMatchObject({ status: 'ok', notBefore });
     // Sixteen random bits: two receipts for one call in one second differ.
     expect(issueProposal(SUBJECT, CONN, AUDIENCE, NOW).receipt).not.toBe(receipt);
   });
@@ -61,7 +61,7 @@ describe('US-36 AC9 — a proposal receipt is UUID-shaped, and its MAC covers ev
     const { receipt } = issueProposal(SUBJECT, CONN, AUDIENCE, NOW);
     expect(open(flip(receipt, 7))).toBe('invalid'); // i: the issue time
     expect(open(flip(receipt, 10))).toBe('invalid'); // j: the random bits
-    for (const at of [14, 20, 24, 35]) expect(open(flip(receipt, at)), `m at ${at}`).toBe('invalid');
+    for (const at of [14, 20, 24, 35, 37, 60]) expect(open(flip(receipt, at)), `receipt at ${at}`).toBe('invalid');
     expect(open(receipt, { subject: 'other-arguments' })).toBe('invalid');
     expect(open(receipt, { conn: 'other-connection' })).toBe('invalid');
     expect(open(receipt, { audience: { ...AUDIENCE, clientId: 'https://chatgpt.com/client' } })).toBe('invalid');

@@ -11,7 +11,8 @@
  *
  * Nothing here reads the clock, the filesystem or the network.
  */
-import { deadlineSignal } from './adapter';
+import { mayHaveLanded } from './write-refusal';
+import { ConflictError, StorageError, deadlineSignal } from './adapter';
 import { latestDayOnEarth } from './merge';
 import { appendLabValue, appendMeasurement, type EditContext, correctValue } from './record-edits';
 import { appendPressurePair } from './record-edits-pressure';
@@ -205,17 +206,29 @@ async function runImport(
 
   if (request.commit) {
     const opened = await surface.open(request.commit, file, now, deadline);
-    if ('refusal' in opened) return { text: opened.refusal, isError: true, reason: 'import' };
+    if ('refusal' in opened) return { text: opened.refusal, isError: true, reason: opened.reason ?? 'import' };
     const outcome = importDocumentsCommit(file, opened, request.commit, now, surface.client);
     // US-32 AC29a: the commit's own word (too-old for the 90-day rule), else import, as the import tools' other refusals are.
     if (outcome.status !== 'ok') return { text: outcome.text, isError: true, reason: ('reason' in outcome && outcome.reason) || 'import' };
-    const saved = outcome.file ? await sync.save(outcome.file, signal) : null;
-    await surface.discard(opened, deadline);
-    return {
-      text: saved && options.savedNote ? `${outcome.text}\n${options.savedNote(saved.warning)}` : outcome.text,
-      isError: false,
-      structured: outcome.data,
-    };
+    const release = await surface.claim?.(opened, request.commit.replace.length);
+    if (typeof release === 'string') return { text: release, isError: true, reason: 'import' };
+    let saving = !!outcome.file;
+    try {
+      const saved = outcome.file ? await sync.save(outcome.file, signal) : null;
+      saving = false;
+      await surface.discard(opened, deadline);
+      return {
+        text: saved && options.savedNote ? `${outcome.text}\n${options.savedNote(saved.warning)}` : outcome.text,
+        isError: false,
+        structured: outcome.data,
+      };
+    } catch (error) {
+      if (!release) throw error;
+      const refused = saving && (error instanceof StorageError || error instanceof ConflictError) && !mayHaveLanded(error);
+      if (refused && await release().catch(() => false)) throw error;
+      const text = 'This receipt has been used. Check the record, then extract again and show the user the fresh candidates.';
+      return { text, isError: true, reason: 'no-record' };
+    }
   }
 
   const refusal = options.beforeCall?.(file);
@@ -233,7 +246,7 @@ async function runImport(
     next: extractNext(prepared, remaining, bundle.route),
   };
   if (prepared.payload.candidates.length || prepared.payload.documents.length) {
-    const stashed = await surface.stash(prepared.payload, deadline);
+    const stashed = await surface.stash(prepared.payload, deadline, file);
     if ('refusal' in stashed) return { text: stashed.refusal, isError: true, reason: 'import' };
     data.receipt = stashed.receipt;
     Object.assign(data, stashed.receiptFrom ? { receiptFrom: stashed.receiptFrom } : null, { receiptExpiresAt: stashed.expiresAt });

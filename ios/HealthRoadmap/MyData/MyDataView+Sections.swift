@@ -73,7 +73,8 @@ extension MyDataView {
             Section {
                 ForEach(cards, id: \.anchor) { card in
                     let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion))
-                        .onAppear(perform: planShown)
+                        .onAppear { planCard(.cardAppeared(card.anchor)) }
+                        .onDisappear { planCard(.cardDisappeared(card.anchor)) }
                     // The row's insets and clear ground outermost, over the tip's popover, which hid them: the
                     // first Weight card sat 20 pt in, on a white row, lower than the rest (seen 2026-12-09).
                     Group { if card.anchor == page.firstWeightCard { view.tourTip(FoundationTip()) } else { view } }

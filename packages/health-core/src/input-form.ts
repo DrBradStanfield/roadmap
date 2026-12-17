@@ -267,6 +267,16 @@ export function screeningMonths(when: 'past' | 'future', today: string): string[
   return months;
 }
 
+/**
+ * A screening date's choices (US-06 AC16, AC34; US-07 AC1j): the months it offers, none before `min` (YYYY-MM), and
+ * the stored value when it is none of them (a full day, or a month outside the window), exactly as stored, so both
+ * clients show it chosen and never rewrite it. The web's select and the iPhone's wheel draw these.
+ */
+export function screeningMonthChoices(when: 'past' | 'future', today: string, stored = '', min = ''): { months: string[]; extra?: string } {
+  const months = screeningMonths(when, today).filter((m) => !min || m >= min);
+  return stored && !months.includes(stored) ? { months, extra: stored } : { months };
+}
+
 /** A sex answer as both clients print it: About you's row and buttons, and a chat edit's line (US-25 AC45). */
 export const sexLabel = (sex: 'male' | 'female'): string => (sex === 'male' ? 'Male' : 'Female');
 

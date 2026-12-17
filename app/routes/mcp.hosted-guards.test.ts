@@ -365,8 +365,8 @@ describe('US-36 AC9 — a permanent write takes two calls, identical arguments, 
     const data = OUTPUTS.correct_value.parse(proposed.structured);
     expect(data).toMatchObject({ proposal: true, correctsId: LDL_ID, value: 2.8, confirmFrom: at(PROPOSAL_NBF_SECONDS) });
     const receipt = data.confirm!;
-    // UUID-shaped: ChatGPT read the old 400-character sealed blob as a disguised payload and blocked the confirm (2026-10-07).
-    expect(receipt).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    // UUID with a keyed tag: ChatGPT read the old 400-character sealed blob as a disguised payload and blocked the confirm (2026-10-07).
+    expect(receipt).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[A-Za-z0-9_-]{24}$/);
     expect(proposed.text).toContain(`confirm: ${receipt}`);
     expect(proposed.text).toContain('approval set to the user’s own words approving it, quoted exactly');
     expect(storedRecord().labValues).toHaveLength(1);
@@ -706,7 +706,7 @@ describe('US-36 AC9 — a confirm works once across restarts', () => {
     const retry = await callToolAt(access, 'correct_value', { ...FIX, confirm: receipt, approval: APPROVED }, at(12));
     expect(retry.isError).toBe(true);
     expect(retry.text).toContain('already been used');
-    expect(claims.state!.inserts).toBe(2);
+    expect(claims.state!.inserts).toBe(3); // One code and two confirms.
     expect(storedRecord().labValues).toHaveLength(1);
     expect(cloud.files.get(ROADMAP_FILE_NAME)!.version).toBe(1);
   });
@@ -720,11 +720,11 @@ describe('US-36 AC9 — a confirm works once across restarts', () => {
     claims.state!.down = false;
     expect((await callToolAt(access, 'correct_value', { ...FIX, confirm: receipt, approval: APPROVED }, at(12))).isError).toBe(false);
     expect(storedRecord().labValues).toHaveLength(2);
-    expect(claims.state!.inserts).toBe(2);
+    expect(claims.state!.inserts).toBe(3); // One code and two confirms.
     // A claim the store accepted stays in this machine's map: the resend never reaches the store.
     const resend = await callToolAt(access, 'correct_value', { ...FIX, confirm: receipt, approval: APPROVED }, at(13));
     expect(resend.text).toContain('already been used');
-    expect(claims.state!.inserts).toBe(2);
+    expect(claims.state!.inserts).toBe(3); // One code and two confirms.
     expect(storedRecord().labValues).toHaveLength(2);
   });
 

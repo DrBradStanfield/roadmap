@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// When to ask for an App Store rating (US-25 AC8). Apple's advice: ask at a moment
 /// of success, never on first use, and not often. Ours: once values were saved on
@@ -32,6 +32,32 @@ final class ReviewPrompt {
         defaults.set(version, forKey: Self.askedKey)
         return true
     }
+}
+
+/// Which plan cards are on screen now, by anchor, as they come and go (US-25 AC10, AC77), so a card that reports
+/// appearing twice is still one card. The rating request asks only while one is, on My health, with the app
+/// active; the once-a-session analytics event is kept apart from it.
+enum ReviewMoment: Hashable {
+    case noPlan
+    case planOnScreen(cards: Set<String>)
+
+    enum Event: Equatable { case cardAppeared(String), cardDisappeared(String) }
+
+    static func transition(_ state: Self, _ event: Event) -> Self {
+        var cards: Set<String>
+        switch state {
+        case .noPlan: cards = []
+        case .planOnScreen(let shown): cards = shown
+        }
+        switch event {
+        case .cardAppeared(let anchor): cards.insert(anchor)
+        case .cardDisappeared(let anchor): cards.remove(anchor)
+        }
+        return cards.isEmpty ? .noPlan : .planOnScreen(cards: cards)
+    }
+
+    /// The ask may come: a plan card is on screen, My health is the shown tab and the app is active.
+    func asks(on tab: RootView.Tab, scene: ScenePhase) -> Bool { tab == .health && scene == .active && self != .noPlan }
 }
 
 extension Bundle {
