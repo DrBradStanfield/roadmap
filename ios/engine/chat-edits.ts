@@ -10,7 +10,8 @@ import {
   MEDICATION_ANSWERS,
   type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit,
 } from '../../packages/health-core/src/chat-edits';
-import { chatMedicationChange, chatProfileRows, readProposedEdits, statedProfile, unsavedProfile, type ChatMedicationRow } from '../../packages/health-core/src/chat-edits-apply';
+import { chatMedicationChange, chatProfileRows, chatUndoDecision, chatUndoWritten, readProposedEdits, statedProfile, unsavedProfile, type ChatMedicationRow } from '../../packages/health-core/src/chat-edits-apply';
+import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 import { FIELD_TO_METRIC, METRIC_LABELS } from '../../packages/health-core/src/mappings';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
@@ -76,14 +77,14 @@ export function chatEditsPreview(file: RoadmapFile, rawEdits: unknown, now: stri
   return {
     medications: !meds.ok
       ? { lines: [], undo: null, refusal: meds.message }
-      : meds.lines.length > 0 ? { lines: meds.lines, undo: meds.undo && { kind: 'chatUndo', medications: meds.undo }, refusal: null } : null,
+      : meds.lines.length > 0 ? { lines: meds.lines, undo: meds.undo && { kind: 'chatUndo', medications: meds.undo, written: chatUndoWritten(meds.edits, meds.undo) }, refusal: null } : null,
     review: review.lines.length > 0 || review.refusal ? { lines: review.lines, refusal: review.refusal, seen: review.seen } : null,
   };
 }
 
 /** A ChatEdit, applied: a refusal leaves the record as it was. */
 export function applyChatEdit(file: RoadmapFile, edit: ChatEdit, now: string, choices: UnitChoices = {}): Outcome {
-  if (edit.kind === 'chatUndo') return undoMedications(file, edit.medications, now);
+  if (edit.kind === 'chatUndo') return undoMedications(file, edit.medications, edit.written, now);
   const read = readProposedEdits(edit.edits);
   if (edit.part === 'medications') {
     const meds = guarded(() => medicationPart(file, read.edits, partRefusal(read.invalid, 'medications'), now), { ok: false as const, message: NOT_PREPARED });
@@ -111,7 +112,7 @@ export function applyChatEdit(file: RoadmapFile, edit: ChatEdit, now: string, ch
  * and one Undo covers the whole reply. The changes still save.
  */
 function medicationPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | null, now: string):
-  { ok: true; file: RoadmapFile; lines: ChatLine[]; undo: ChatMedicationRow[] | null } | { ok: false; message: string } {
+  { ok: true; file: RoadmapFile; lines: ChatLine[]; undo: ChatMedicationRow[] | null; edits: ProposedMedicationEdit[] } | { ok: false; message: string } {
   if (refusal) return { ok: false, message: refusal };
   const meds = edits.filter((e): e is ProposedMedicationEdit => e.kind === 'medication');
   const stated = new Set(meds.map((e) => e.medicationKey));
@@ -135,10 +136,12 @@ function medicationPart(file: RoadmapFile, edits: ProposedEdit[], refusal: strin
     undo.unshift(...change.undo);
     lines.push({ text: medicationLine(edit) });
   }
-  return { ok: true, file: next, lines, undo: undoable ? undo : null };
+  return { ok: true, file: next, lines, undo: undoable ? undo : null, edits: meds };
 }
 
-function undoMedications(file: RoadmapFile, rows: ChatMedicationRow[], now: string): Outcome {
+/** Undo, refused when a row the change wrote has changed since (US-67 AC8): it never writes over a newer answer. */
+function undoMedications(file: RoadmapFile, rows: ChatMedicationRow[], written: ChatMedicationRow[] | undefined, now: string): Outcome {
+  if (chatUndoDecision(written, file.medications) === 'refuse') return { ok: false, reason: 'record-changed', message: RECORD_CHANGED_SINCE_ASKED };
   let next = file;
   for (const row of rows) {
     const checked = medicationSchema.safeParse(row);

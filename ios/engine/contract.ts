@@ -96,8 +96,10 @@ export const CHAT_EDIT = z.discriminatedUnion('kind', [
    *  them. `today`: the phone's day, YYYY-MM-DD. `seen`: the review preview's `seen`, passed back as it
    *  came; when the record no longer holds what the banner named, the review part is refused (US-67 AC3). */
   z.object({ kind: z.literal('chatEdits'), part: z.string(), edits: z.unknown(), today: z.string(), seen: z.optional(z.unknown()) }),
-  /** The medications part's Undo: each row as it was, written in order (chatEditsPreview's `undo`). */
-  z.object({ kind: z.literal('chatUndo'), medications: z.array(chatMedicationRow) }),
+  /** The medications part's Undo: each row as it was, written in order (chatEditsPreview's `undo`).
+   *  `written`: the rows the change wrote; when any no longer holds them, the Undo is refused (US-67 AC8).
+   *  Optional: an Undo without it restores as before. */
+  z.object({ kind: z.literal('chatUndo'), medications: z.array(chatMedicationRow), written: z.optional(z.array(chatMedicationRow)) }),
 ]);
 
 /** One reading from Apple Health (health-core DeviceSample): in SI, at an instant with its zone's offset.

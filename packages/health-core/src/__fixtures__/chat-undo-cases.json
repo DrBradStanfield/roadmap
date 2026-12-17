@@ -1,0 +1,393 @@
+{
+  "reference": "packages/health-core/src/medication-change.ts chatUndoDecision",
+  "cases": [
+    {
+      "name": "untouched since",
+      "before": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "outcome": "restore"
+    },
+    {
+      "name": "dose changed by hand since",
+      "before": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 40,
+          "doseUnit": "mg"
+        }
+      ],
+      "outcome": "refuse"
+    },
+    {
+      "name": "drug changed by hand since",
+      "before": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "rosuvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "outcome": "refuse"
+    },
+    {
+      "name": "unit changed since",
+      "before": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mcg"
+        }
+      ],
+      "outcome": "refuse"
+    },
+    {
+      "name": "reset escalation answer still not yet",
+      "before": [
+        {
+          "medicationKey": "statin_escalation",
+          "drugName": "not_tolerated",
+          "doseValue": null,
+          "doseUnit": null
+        },
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin_escalation",
+          "drugName": "not_yet",
+          "doseValue": null,
+          "doseUnit": null
+        },
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        },
+        {
+          "medicationKey": "statin_escalation",
+          "drugName": "not_yet",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "outcome": "restore"
+    },
+    {
+      "name": "reset escalation answer answered again since",
+      "before": [
+        {
+          "medicationKey": "statin_escalation",
+          "drugName": "not_tolerated",
+          "doseValue": null,
+          "doseUnit": null
+        },
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin_escalation",
+          "drugName": "not_yet",
+          "doseValue": null,
+          "doseUnit": null
+        },
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        },
+        {
+          "medicationKey": "statin_escalation",
+          "drugName": "tolerated",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "outcome": "refuse"
+    },
+    {
+      "name": "another medicine changed since",
+      "before": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        },
+        {
+          "medicationKey": "ezetimibe",
+          "drugName": "yes",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "outcome": "restore"
+    },
+    {
+      "name": "a key with no row before, untouched",
+      "before": [
+        {
+          "medicationKey": "ezetimibe",
+          "drugName": "not_yet",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "ezetimibe",
+          "drugName": "yes",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "ezetimibe",
+          "drugName": "yes",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "outcome": "restore"
+    },
+    {
+      "name": "row gone since",
+      "before": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [],
+      "outcome": "refuse"
+    },
+    {
+      "name": "two edits to one key: the last one counts",
+      "before": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        },
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 40,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 40,
+          "doseUnit": "mg"
+        }
+      ],
+      "outcome": "restore"
+    },
+    {
+      "name": "one of two medicines changed since",
+      "before": [
+        {
+          "medicationKey": "ezetimibe",
+          "drugName": "not_yet",
+          "doseValue": null,
+          "doseUnit": null
+        },
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "ezetimibe",
+          "drugName": "yes",
+          "doseValue": null,
+          "doseUnit": null
+        },
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 20,
+          "doseUnit": "mg"
+        },
+        {
+          "medicationKey": "ezetimibe",
+          "drugName": "no",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "outcome": "refuse"
+    },
+    {
+      "name": "an Undo with no written rows restores as before",
+      "before": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 10,
+          "doseUnit": "mg"
+        }
+      ],
+      "written": null,
+      "current": [
+        {
+          "medicationKey": "statin",
+          "drugName": "atorvastatin",
+          "doseValue": 40,
+          "doseUnit": "mg"
+        }
+      ],
+      "outcome": "restore"
+    }
+  ]
+}

@@ -48,7 +48,8 @@ final class ChatEditsTests: XCTestCase {
                 if (sent.kind === 'chatEdits' || sent.kind === 'chatUndo') {
                   __sent.push(sent);
                   edit = JSON.stringify(sent.kind === 'chatUndo' ? { kind: 'add', metric: 'waist', value: 91, day: '2026-01-02' }
-                    : sent.part === 'medications' ? { kind: 'add', metric: 'waist', value: 90, day: '2026-01-01' }
+                    : sent.part === 'medications' ? (sent.edits.some(function (x) { return x.failSave; })
+                      ? { kind: 'add', metric: 'weight', value: -1, day: '2026-01-01' } : { kind: 'add', metric: 'waist', value: 90, day: '2026-01-01' })
                     : { kind: 'add', metric: 'weight', value: 80, day: sent.today });
                 }
                 return e.phoneEdit(record, edit, epoch, system, lpa, now, device, units);
@@ -481,6 +482,19 @@ final class ChatEditsTests: XCTestCase {
         XCTAssertNil(edits.saved)
         XCTAssertEqual(edits.problem, "That medicine is not on the list, so nothing was saved.")
         XCTAssertNotNil(edits.review, "the values still wait for Save")
+    }
+
+    /// US-67 AC8: a medication change the preview accepted but the record refused to save keeps
+    /// its words beside the values' banner, in the same reply.
+    func testARefusedMedicationSaveStaysBesideTheValuesBanner_US67_AC8() async throws {
+        let (store, edits, _) = try setUpEdits()
+        let before = store.recordJSON
+        let mixed = #"[{"kind":"medication","failSave":true},{"kind":"field","field":"weightKg","displayValue":80,"unitSystem":"si","date":null}]"#
+        await edits.take(try json(mixed), asked: store.mark, today: today)
+        XCTAssertEqual(store.recordJSON, before, "the medication change was not saved")
+        XCTAssertNil(edits.saved)
+        XCTAssertNotNil(edits.review, "the values still wait for Save")
+        XCTAssertFalse(edits.problem?.isEmpty ?? true, "the refusal still shows")
     }
 
     /// Codex R2, US-67 AC3, on the engine's own door: a medication edit it cannot read is

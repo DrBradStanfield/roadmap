@@ -317,6 +317,30 @@ describe('US-06 AC12: a chat edit resets the drug\'s escalation answer', () => {
     expect(document.querySelector('.chat-med-undo')).toBeNull();
   });
 
+  // US-67 AC8: Undo puts the rows back only while each still holds what the chat wrote.
+  it('US-67 AC8: a dose changed by hand after the chat\'s change: Undo writes nothing and says the record changed', async () => {
+    const view = await pageWith(LDL_3, [['statin', 'atorvastatin', 10]], '#statin-dose');
+    await chatProposes('statin', 'atorvastatin', 20);
+    await choose(view.container, '#statin-dose', '40');
+    expect(await recorded()).toMatchObject({ statin: 'atorvastatin@40' });
+
+    fireEvent.click(document.querySelector('.chat-med-undo-btn')!);
+    await settle();
+    expect(await recorded()).toMatchObject({ statin: 'atorvastatin@40' });
+    expect(document.querySelector('.chat-med-undo-btn')).toBeNull();
+    expect(document.querySelector('.chat-banners')?.textContent).toContain('Not saved: your record changed since you asked.');
+  });
+
+  it('US-67 AC8: a change to another medicine after the chat\'s change keeps the Undo', async () => {
+    const view = await pageWith(LDL_3, [['statin', 'atorvastatin', 10], ['ezetimibe', 'not_yet']], '#statin-dose');
+    await chatProposes('statin', 'atorvastatin', 20);
+    await choose(view.container, '#ezetimibe', 'yes');
+    fireEvent.click(document.querySelector('.chat-med-undo-btn')!);
+    await settle();
+    expect(await recorded()).toMatchObject({ statin: 'atorvastatin@10', ezetimibe: 'ezetimibe@10' });
+    expect(document.querySelector('.chat-banners')).toBeNull();
+  });
+
   it.each([
     ['a dose change 20 to 40', 20, 40],
     ['a dose added where none was recorded', undefined, 20],

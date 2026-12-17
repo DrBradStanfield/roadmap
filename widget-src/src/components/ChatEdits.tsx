@@ -9,7 +9,7 @@ import type { ApiMedication } from '@roadmap/health-core/mappings';
 import { FIELD_TO_METRIC } from '@roadmap/health-core/mappings';
 import { toCanonicalValue, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
 import { VITALS_INPUT_FIELDS, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from '@roadmap/health-core/chat-edits';
-import { chatMedicationChange, chatProfileRows, statedProfile, unsavedProfile, type ChatMedicationRow } from '@roadmap/health-core/chat-edits-apply';
+import { chatMedicationChange, chatProfileRows, chatUndoDecision, chatUndoWritten, statedProfile, unsavedProfile, type ChatMedicationRow } from '@roadmap/health-core/chat-edits-apply';
 import { ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED } from '@roadmap/health-core/erase';
 import { askedUnder, getEraseIdentity, loadLatestMeasurementsSync, holdsUnreadableMedication, stillShown } from '../lib/roadmap-data';
 import type { ChatEditTarget } from '../hooks/useChatState';
@@ -72,8 +72,10 @@ interface ChatEditsDeps {
 // What the chat's banners show, as one state (US-16 AC2e, AC6, US-67 AC2).
 // Undo: a one-shot undo for a medication change the chat just applied (medications
 // auto-save, so the chat states the change; only this banner offers Undo). It holds every
-// row the change wrote, as it was before. 'unavailable': the change replaced a row this
-// build cannot read, so the banner offers no Undo (US-67 N3).
+// row the change wrote, as it was before (`before`), and as the change wrote it (`written`): Undo
+// restores only while every one still holds what the chat wrote, else it writes nothing and the
+// medications line says the record changed (US-67 AC8). 'unavailable': the change replaced a row
+// this build cannot read, so the banner offers no Undo (US-67 N3).
 // profileProposal: a sex or height the chat proposed, waiting for the user's Save (US-16
 // AC2). The form writes these on change, so nothing reaches the form until then.
 // medications, review: a part of the reply that could not be read, one sentence per part,
@@ -83,7 +85,7 @@ interface ChatEditsDeps {
 // erase it was refused at, so the line outlasts that erase and no later one), or because the
 // reply landed while this tab's erase read ('erasing'; it goes when that erase stops short,
 // A6 R2). A refusal replaces the whole state: no earlier Undo or Save stays beside it.
-type Undo = ChatMedicationRow[] | 'unavailable';
+type Undo = { before: ChatMedicationRow[]; written: ChatMedicationRow[] } | 'unavailable';
 type Lines = ReturnType<typeof chatRefusalLines>;
 type Edits = Lines & { kind: 'edits'; medUndo: Undo | null; profileProposal: ProposedProfileEdit | null };
 type Refusal = { kind: 'recordChanged' | 'erasing'; at: string };
@@ -93,6 +95,7 @@ type BannerEvent =
   | { type: 'refused'; notice: Refusal }
   | { type: 'eraseShown'; at: string }
   | { type: 'clearNotice' }
+  | { type: 'undoRefused' }
   | { type: 'dismiss'; part: keyof Lines | 'medUndo' | 'profileProposal' };
 
 const empty: Edits = { kind: 'edits', medUndo: null, profileProposal: null, medications: null, review: null };
@@ -103,6 +106,7 @@ export function transition(state: Banners, event: BannerEvent): Banners {
     case 'eraseShown': return state.kind !== 'edits' && state.at === event.at ? state : empty;
     case 'clearNotice': return state.kind === 'edits' ? { ...state, medications: null, review: null } : empty;
     case 'dismiss': return state.kind === 'edits' ? { ...state, [event.part]: null } : state;
+    case 'undoRefused': return state.kind === 'edits' ? { ...state, medUndo: null, medications: RECORD_CHANGED_SINCE_ASKED } : state;
     case 'reply': {
       const prior = state.kind === 'edits' ? state : empty;
       return {
@@ -226,11 +230,13 @@ export function useChatEdits({
     // first; one Undo covers the whole reply, so a row it cannot restore
     // means none (US-67 N3). Field edits are drafts the person saves or discards.
     const undo: ChatMedicationRow[] = [];
+    const medicationEdits: ProposedMedicationEdit[] = [];
     let undoable = true;
     for (const edit of edits) {
       switch (edit.kind) {
         case 'field': if (applyFieldEdit(edit)) inGrid = true; editedField ??= edit.field; break;
         case 'medication': {
+          medicationEdits.push(edit);
           const rows = applyMedicationEdit(edit, stated);
           if (rows) undo.unshift(...rows); else undoable = false;
           break;
@@ -246,7 +252,7 @@ export function useChatEdits({
     const profile = statedProfile(edits);
     const pending = profile ? unsavedProfile(profile, inputsRef.current, unitSystem) : undefined;
     dispatch({ type: 'reply', lines: chatRefusalLines(refusals), profile: pending,
-      undo: !undoable ? 'unavailable' : undo.length ? undo : null });
+      undo: !undoable ? 'unavailable' : undo.length ? { before: undo, written: chatUndoWritten(medicationEdits, undo) } : null });
     if (pending) for (const field of profileFields(pending)) trackProductEvent('chat_profile_edit', { field, choice: 'shown' });
     // Hand-off: the grid holding the pre-filled cell shows (US-62 AC11), and
     // on a phone the form's tab opens, so they SEE it and its Save button
@@ -264,9 +270,12 @@ export function useChatEdits({
   }), [handleProposeEdit]);
 
   const undoMedEdit = useCallback(() => {
-    if (!Array.isArray(medUndo)) return;
+    if (!medUndo || medUndo === 'unavailable') return;
     // The store holds an erase the screen does not show: write nothing (US-16 AC2a).
-    if (!eraseUnshown()) for (const m of medUndo) handleMedicationChange(m.medicationKey, m.drugName, m.doseValue, m.doseUnit);
+    if (eraseUnshown()) return dispatch({ type: 'dismiss', part: 'medUndo' });
+    // A row the chat wrote changed since, on this form or another device: write nothing (US-67 AC8).
+    if (chatUndoDecision(medUndo.written, medicationsRef.current) === 'refuse') return dispatch({ type: 'undoRefused' });
+    for (const m of medUndo.before) handleMedicationChange(m.medicationKey, m.drugName, m.doseValue, m.doseUnit);
     dispatch({ type: 'dismiss', part: 'medUndo' });
   }, [medUndo, handleMedicationChange, eraseUnshown]);
 
