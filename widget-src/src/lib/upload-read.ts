@@ -11,7 +11,7 @@ import { badZip, inFlight, type FailReason, type UploadFile, type UploadState } 
 import { zipMemberName } from '@roadmap/health-core/lab-extraction';
 import { UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
 import type { KnownIndex } from '@roadmap/health-core/upload-known';
-import { BUSY_NOTICE_TEXT, EMPTY_ZIP_TEXT, FAIL_TEXT, OVER_LIMIT_TEXT, REFUSED_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
+import { BUSY_NOTICE_TEXT, EMPTY_ZIP_TEXT, FAIL_TEXT, LEFT_OUT_TEXT, OVER_LIMIT_TEXT, REFUSED_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import type { LabImportResult, PageContent } from './api-types';
 import { readResult, shortName, type FileNotice, type FileNoticeReason, type FileResult } from './upload-pipeline';
 
@@ -99,10 +99,7 @@ export function progressOf(s: UploadState): Progress {
 export const pickedFiles = (s: UploadState) => filesOf(s).filter((f) => f.status.s !== 'refused').map((f) => ({ name: fileNameOf(f), size: f.bytes }));
 
 /** The files a pick held past MAX_FILES, one notice that counts them (US-12 AC9). */
-const leftOutNotice = (n: number): FileNotice => ({
-  name: `${n} more file${n === 1 ? '' : 's'}`, reason: 'limitError', count: n,
-  text: `Not read. One upload takes at most ${MAX_FILES} files. Upload ${n === 1 ? 'it' : 'them'} separately.`,
-});
+const leftOutNotice = (n: number): FileNotice => ({ name: LEFT_OUT_TEXT.name(n), reason: 'limitError', count: n, text: LEFT_OUT_TEXT.line(n) });
 
 /** The pick's left-out notice: none once the flow is back to choosing, which holds no pick, so a closed or
  *  discarded pick's count never outlives it (US-12 AC9, AC32). */
@@ -136,6 +133,7 @@ function outcomeOf(f: UploadFile, h: HeldFile | undefined): { result?: FileResul
   const st = f.status;
   switch (st.s) {
     case 'refused':
+      if (st.verdict === 'tooMany' && st.more) return { notices: [leftOutNotice(st.more)] }; // a ZIP's unnamed members (US-12 AC39)
       return { notices: st.verdict === 'tooLarge' ? [{ name, reason: 'tooLarge' }] : st.verdict === 'tooMany' ? [{ name, reason: 'limitError', text: OVER_LIMIT_TEXT }] : [] };
     case 'read': {
       const { result, notice } = readResult(name, st.extraction as unknown as LabImportResult);

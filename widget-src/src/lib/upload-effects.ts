@@ -157,7 +157,9 @@ export function runEffect(port: UploadPort, effect: UploadEffect): void {
       if (held.run !== effect.run) return;
       for (const id of effect.ids) {
         const h = held.files.get(id);
-        if (h) { delete h.file; delete h.entry; delete h.pages; }
+        if (!h) continue;
+        delete h.file; delete h.entry; delete h.pages;
+        if (!h.note) held.files.delete(id); // nothing left to say: no empty entry stays (US-12 AC39)
       }
       return;
     }

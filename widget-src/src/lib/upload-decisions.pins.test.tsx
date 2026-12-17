@@ -83,11 +83,11 @@ describe('upload decisions: a ZIP member read or skipped (D9)', () => {
 });
 
 describe('upload decisions: ZIP member counts (D8)', () => {
-  it.each(table.zipCounts.rows)('$members members → $web.read read, the rest dropped without a notice', async ({ members, web }) => {
+  it.each(table.zipCounts.rows)('$members members → $web.listed listed for the shared state, which reads $web.read (US-12 AC39)', async ({ members, web }) => {
     const zip = new JSZip();
     for (let i = 0; i < members; i++) zip.file(`r${String(i).padStart(3, '0')}.pdf`, 'x');
     const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'labs.zip', { type: 'application/zip' });
-    expect((await getZipEntries(file)).length).toBe(web.read);
+    expect((await getZipEntries(file)).length).toBe(web.listed);
   });
 });
 

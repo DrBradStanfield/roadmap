@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { checkLabImportQuota } from '../lib/upload-api';
-import { initialUpload, inFlight, transition, type RunRefusal, type UploadEvent, type UploadState } from '@roadmap/health-core/upload-flow';
+import { filesCounted, initialUpload, inFlight, transition, type RunRefusal, type UploadEvent, type UploadState } from '@roadmap/health-core/upload-flow';
 import type { ReviewedValue } from '@roadmap/health-core/upload-review';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
 import { uploadUsageCounts } from '@roadmap/health-core/upload-usage';
@@ -72,7 +72,7 @@ function countRun(s: UploadState, held: Held, results: FileResult[], notices: Fi
     unitsRefused: read.reduce((n, r) => n + (r.refusedValues?.length ?? 0), 0),
   };
   const { limitUngradedTests, ...limits } = uploadLimitSignal(read);
-  const picked = (s.phase === 'choosing' ? 0 : s.files.length) + held.leftOut;
+  const picked = (s.phase === 'choosing' ? 0 : filesCounted(s.files)) + held.leftOut;
   trackUploadOutcome(picked, read.filter(hasValues).length, held.docx, notices, { ...values, ...limits, ...uploadUsageCounts(s) }, limitUngradedTests);
 }
 
@@ -260,7 +260,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
   const cancel = useCallback(() => {
     const s = live.current;
     if (s.phase === 'open' && inFlight(s) > 0 && claimOutcome(s.run)) {
-      trackUploadOutcome(s.files.length + held.current.leftOut, 0, held.current.docx, pickNotices(s, held.current), { cancelled: 1, ...uploadUsageCounts(s) });
+      trackUploadOutcome(filesCounted(s.files) + held.current.leftOut, 0, held.current.docx, pickNotices(s, held.current), { cancelled: 1, ...uploadUsageCounts(s) });
     }
     send({ type: 'discard' });
   }, [send]);

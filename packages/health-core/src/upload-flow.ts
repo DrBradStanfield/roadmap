@@ -16,6 +16,7 @@ import { choose, NO_CHOICES, untick, type ChoiceChange, type FileChoices } from 
 import type { Known } from './upload-known';
 import type { ReviewedValue } from './upload-review';
 import { fileVerdict, requestFlags, UPLOAD_LIMITS, zipMemberVerdict, type RequestFlags, type UploadPlatform, type UploadReader } from './upload-rules';
+import { LEFT_OUT_TEXT } from './upload-text';
 
 /** unreadable: no pages came out of it. bytesUnreadable: the device could not read its bytes to hash them.
  *  zipUnreadable: a ZIP that would not open; zipEmpty: one with no file we can read inside (both named
@@ -51,7 +52,7 @@ export type FileStatus =
   | { s: 'hashing' }                                       // the platform hashes its bytes
   | { s: 'hashed' }                                        // hashed and new: waiting for a convert slot
   | { s: 'known'; as: Known['as'] | 'legacy'; archiveOnly: boolean } // never converted or sent; legacy: `legacyMatch` after the read
-  | { s: 'refused'; verdict: 'tooLarge' | 'unsupported' | 'tooMany' } // tooMany: past the pick's file cap once its ZIPs open
+  | { s: 'refused'; verdict: 'tooLarge' | 'unsupported' | 'tooMany'; more?: number } // tooMany: past the pick's file cap once its ZIPs open; more: one entry for that many unnamed members (US-12 AC39)
   | { s: 'converting' }                                    // the platform turns bytes into pages
   | { s: 'ready'; attempt: number }                        // pages held, waiting for a send slot
   | { s: 'sending'; attempt: number }
@@ -175,6 +176,12 @@ const pickOf = ({ platform, reader, run, files, started, firstRead }: Pick): Pic
 const failed = (f: UploadFile, reason: FailReason, attempt = 0, detail?: FailDetail): UploadFile =>
   ({ ...f, status: { s: 'failed', reason, attempt, ...(detail ? { detail } : {}) } });
 const dailyLimited = (f: UploadFile) => f.status.s === 'failed' && f.status.reason === 'dailyLimit';
+
+/** How many of a ZIP's members past its `zipMembers` cap are named, each with the over-the-limit line (US-12 AC39). */
+const NAMED_PAST_LIMIT = 50;
+/** The files a pick stands for: an entry that counts unnamed ZIP members counts each (US-12 AC10, AC39). */
+export const filesCounted = (files: readonly UploadFile[]): number =>
+  files.reduce((n, f) => n + (f.status.s === 'refused' && f.status.more ? f.status.more : 1), 0);
 
 /** Entries for a pick, or a ZIP's members, in order, by upload-rules' verdicts; a hidden member is dropped. */
 function admit(platform: UploadPlatform, picked: PickedFile[], zip?: string) {
@@ -305,11 +312,21 @@ function listed(s: UploadState, e: Extract<UploadEvent, { type: 'listed' }>): Up
     return settled(pump({ ...s, files: s.files.map((f) => (f === zip ? empty : f)) }, dropped));
   }
   // One pick reads at most filesPerPick files, its ZIPs' members included: the rest are refused, named (US-12 AC17).
-  // A ZIP not yet listed counts as one until it is.
-  let room = UPLOAD_LIMITS[s.platform].filesPerPick - s.files.filter((f) => f !== zip && f.status.s !== 'refused' && !badZip(f)).length;
-  const members = added.files.map((f): UploadFile => (f.status.s === 'refused' ? f : room-- > 0 ? f : { ...f, status: { s: 'refused', verdict: 'tooMany' } }));
+  // A ZIP not yet listed counts as one until it is. A ZIP names its first zipMembers + NAMED_PAST_LIMIT members to
+  // read, and as many refused for their kind or size, each counted apart so neither displaces the other; one entry
+  // counts the rest, and each is let go at once (US-12 AC39).
+  const limits = UPLOAD_LIMITS[s.platform];
+  let room = limits.filesPerPick - s.files.filter((f) => f !== zip && f.status.s !== 'refused' && !badZip(f)).length;
+  const seen = { readable: 0, refused: 0 };
+  const named: UploadFile[] = [];
+  const more: UploadFile[] = [];
+  for (const f of added.files) (seen[f.status.s === 'refused' ? 'refused' : 'readable']++ < limits.zipMembers + NAMED_PAST_LIMIT ? named : more).push(f);
+  const members = named.map((f): UploadFile => (f.status.s === 'refused' ? f : room-- > 0 ? f : { ...f, status: { s: 'refused', verdict: 'tooMany' } }));
+  if (more.length) {
+    members.push({ id: `${zip.id}:more`, name: LEFT_OUT_TEXT.name(more.length), bytes: 0, hash: null, pages: null, status: { s: 'refused', verdict: 'tooMany', more: more.length } });
+  }
   // The ZIP's bytes stay: its members are read from them.
-  return pump({ ...s, files: s.files.flatMap((f) => (f === zip ? members : [f])) }, opening(e.run, members, added.hidden));
+  return pump({ ...s, files: s.files.flatMap((f) => (f === zip ? members : [f])) }, opening(e.run, members, [...added.hidden, ...more.map((f) => f.id)]));
 }
 
 /** Stop or Cancel (AC28): every send in flight aborted, nothing more started, files already read kept. */
