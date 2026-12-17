@@ -70,9 +70,13 @@ of truth for acceptance criteria and the schemas live in
    (`importFiles` beside the write allowance in `mcp-grants.server.ts`); the
    machine cap is `machineFiles` in `rate-limiter.ts`; all per machine × 2
    apps.
-7. Reuse: `slotKey`, `slotIndex`, `findActiveInSlot`, `slotState` and
-   `bulkAppendValues` live in `record-edits.ts`; the website's bulk saves and
-   `ReviewTable.collide()` call them, as does the commit. The folder is read
+7. The original design shared the slot and save helpers in `record-edits.ts`
+   between the website and connector (`slotKey`, `slotIndex`, `findActiveInSlot`
+   and `bulkAppendValues`). The connector compared displayed strings for
+   core values. Since 2026-12-17, both use `sameReading` in `review-slots.ts`
+   to compare core values by stored number and comparator. Both use
+   `sameLabQuantity` to compare labs by value, unit and comparator.
+   The folder is read
    through the `StorageAdapter` (`list`/`readDocument`, by the listing's own
    ref), so tests drive it with `MemoryAdapter`. The tool is dispatched by
    its declaration (`run: 'surface'` on `McpToolDefinition`), not by name. jszip was

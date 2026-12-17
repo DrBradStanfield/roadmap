@@ -344,20 +344,6 @@ export function findActiveInSlot(file: RoadmapFile, kind: SlotKind, metric: stri
   return [...file.measurements, ...file.labValues].filter((row) => isActive(row) && slotOfRow(row) === key).reduce<FileMeasurement | FileLabValue | undefined>(slotKeeps, undefined);
 }
 
-/**
- * What a new value finds in its slot, by the DISPLAYED string — what a person
- * would see — so float noise from a unit conversion never manufactures a
- * conflict. The connector judges a core metric here; a lab, on both surfaces,
- * by `sameLabQuantity` below, and the website's core cells by stored value
- * (US-13 AC3) — US-35 AC6.
- */
-export type SlotState = 'free' | 'held_equal' | 'held_different';
-
-export function slotState(existingDisplay: string | undefined, candidateDisplay: string): SlotState {
-  if (existingDisplay === undefined) return 'free';
-  return existingDisplay === candidateDisplay ? 'held_equal' : 'held_different';
-}
-
 /** One lab reading: the name it was filed or printed under, the number, and its unit. */
 export type LabQuantity = { name: string; value: number; unit: string; comparator?: Comparator };
 

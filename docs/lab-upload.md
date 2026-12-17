@@ -303,10 +303,10 @@ Thin wrapper around the Anthropic API using direct `fetch` (no SDK). `extractOrC
 
 4-state machine. `loadPromiseRef` prevents duplicate `<script>` injection; `onStart` persists unsaved longitudinal values; `handleSave` uses `try/finally`; ZIP progress is two-phase; `allFilesToProcess` is a union type so pre-extracted ZIP entries and individual files process uniformly. Original bytes are attached to each result at processing time (`attachOriginals`, with a sha256 `contentHash`) only when the backend can archive them.
 
-### Review Table (`ReviewTable.tsx`, model in `lib/review-matrix.ts`, dates in `lib/review-dates.ts`)
+### Upload review (`upload-review.ts` and `import-review.ts` in health-core)
 
 - **`FullDate`**: `{ day: string | null, month: string, year: string }` — preserves the day the LLM extracted
-- **`buildMatrixModel()`**: resolves each upload value against the slot it lands on (free / equal / conflict) using health-core's `slotState` — the one place that decision lives
+- **`classifyImportValues()`** calls `placeReadings` to group readings by test and day. In `review-slots.ts`, `sameReading` compares core values by stored number and comparator. For labs it calls `sameLabQuantity` to compare value, unit and comparator.
 - **`archiveCount`**: originals the connector imported metadata-only (`connectorOriginals`) — Save is offered even when nothing else is selected
 
 ### Transport + store

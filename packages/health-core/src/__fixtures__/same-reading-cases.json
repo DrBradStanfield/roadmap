@@ -1,0 +1,110 @@
+{
+  "cases": [
+    {
+      "name": "empty day",
+      "metric": "lpa",
+      "held": null,
+      "offered": {
+        "value": 125,
+        "unit": "nmol/L"
+      },
+      "valueSI": 125,
+      "expected": "free"
+    },
+    {
+      "name": "same number",
+      "metric": "lpa",
+      "held": {
+        "value": 125
+      },
+      "offered": {
+        "value": 125,
+        "unit": "nmol/L"
+      },
+      "valueSI": 125,
+      "expected": "saved"
+    },
+    {
+      "name": "different numbers",
+      "metric": "lpa",
+      "held": {
+        "value": 124
+      },
+      "offered": {
+        "value": 125,
+        "unit": "nmol/L"
+      },
+      "valueSI": 125,
+      "expected": "conflict"
+    },
+    {
+      "name": "same display",
+      "metric": "lpa",
+      "held": {
+        "value": 124.5
+      },
+      "offered": {
+        "value": 125,
+        "unit": "nmol/L"
+      },
+      "valueSI": 125,
+      "expected": "conflict"
+    },
+    {
+      "name": "equivalent units",
+      "metric": "lpa",
+      "held": {
+        "value": 125
+      },
+      "offered": {
+        "value": 50,
+        "unit": "mg/dL"
+      },
+      "valueSI": 125,
+      "expected": "saved"
+    },
+    {
+      "name": "float noise at a rounding boundary",
+      "metric": "lpa",
+      "held": {
+        "value": 124.49999999999999
+      },
+      "offered": {
+        "value": 124.5,
+        "unit": "nmol/L"
+      },
+      "valueSI": 124.5,
+      "expected": "saved"
+    },
+    {
+      "name": "different limits",
+      "metric": "lpa",
+      "held": {
+        "value": 125,
+        "comparator": "<"
+      },
+      "offered": {
+        "value": 125,
+        "unit": "nmol/L",
+        "comparator": ">"
+      },
+      "valueSI": 125,
+      "expected": "conflict"
+    },
+    {
+      "name": "same limit",
+      "metric": "lpa",
+      "held": {
+        "value": 125,
+        "comparator": "<"
+      },
+      "offered": {
+        "value": 125,
+        "unit": "nmol/L",
+        "comparator": "<"
+      },
+      "valueSI": 125,
+      "expected": "saved"
+    }
+  ]
+}

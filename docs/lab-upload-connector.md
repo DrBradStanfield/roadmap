@@ -68,11 +68,12 @@ connector holds cannot see files dropped into the folder.
 
 ## Extract, then commit
 
-1. **Extract** reads the files, slots each value against the record with the
-   same functions the website uses (`slotKey`, `findActiveInSlot`, and
-   `sameLabQuantity` for labs, `slotState` for core metrics, in
-   `record-edits.ts`): `free`, `held_equal` (nothing to do),
-   `held_different` (`replaceable` by the 90-day rule). Candidates are shown
+1. **Extract** reads the files and looks up each test and day in `slotIndex`.
+   Like the website, it compares core values by stored number and comparator
+   with `sameReading` in `review-slots.ts`. For labs it calls `sameLabQuantity`
+   in `record-edits.ts` to compare value, unit and comparator. The result is
+   `free`, `held_equal` (nothing to do) or `held_different` (`replaceable`
+   under the 90-day rule). Candidates are shown
    in the record's own unit system. The payload (values + document metadata,
    never document text) is parked in the user's folder as
    `imports/pending-<id>.json`; the assistant's receipt is that id, a plain

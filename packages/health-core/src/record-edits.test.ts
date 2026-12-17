@@ -464,7 +464,7 @@ describe('US-31 AC5 \u2014 unit labels resolve through the shared resolver (unit
 // ---------------------------------------------------------------------------
 // US-35 — provenance, the shared slot rule, and the shared bulk save
 // ---------------------------------------------------------------------------
-import { bulkAppendValues, findActiveInSlot, sameLabQuantity, slotIndex, slotKey, slotState } from './record-edits';
+import { bulkAppendValues, findActiveInSlot, sameLabQuantity, slotIndex, slotKey } from './record-edits';
 import { isLabKeyWord, isLabUnitWord, PRODUCT_EVENT_NAMES } from './product-events';
 
 describe('US-35 AC8 — a writer states its source; the defaults stay what they were', () => {
@@ -491,12 +491,6 @@ describe('US-35 AC6 — one slot rule for the website and the connector', () => 
     const flipped = base();
     flipped.labValues[0].status = 'entered-in-error';
     expect(findActiveInSlot(flipped, 'measurement', 'ldl', '2026-07-14')).toBeUndefined();
-  });
-
-  it('compares on the displayed string: free, equal, or different', () => {
-    expect(slotState(undefined, '3.4')).toBe('free');
-    expect(slotState('3.4', '3.4')).toBe('held_equal');
-    expect(slotState('3.4', '3.5')).toBe('held_different');
   });
 
   it('compares a lab by quantity: held in SI, offered in the unit the report printed (Brad 2026-10-16, PR #145)', () => {

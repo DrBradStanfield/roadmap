@@ -21,14 +21,13 @@ import {
   sameLabQuantity,
   slotIndex,
   slotKey,
-  type SlotState,
-  slotState,
   type EditRejection,
   validDay,
 } from './record-edits';
+import { sameReading } from './review-slots';
 import { isPairRefusal, PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
-import { CANONICAL_UNITS, unitSystemOf, type MetricType, type UnitSystem } from './units';
+import { CANONICAL_UNITS, unitSystemOf, type MetricType } from './units';
 import { getDisplayLabel } from './units-display';
 import { reportedToCanonical } from './units-reported';
 import { comparatorOf, formatValue, withComparator, type Comparator } from './lab-limits';
@@ -67,28 +66,28 @@ function fromDocument(text: string | undefined | null): string | undefined {
   return clean || undefined;
 }
 
-/** What a candidate finds in its slot (AC6): a core metric by its displayed string, a lab by quantity (`sameLabQuantity`, the website's rule too). */
 function slotFor(
   existing: FileMeasurement | FileLabValue | undefined,
   candidate: Omit<ImportCandidate, 'id' | 'sameDayAs' | 'slot'>,
   now: string,
   maxAgeDays: number | undefined,
-  system: UnitSystem,
 ): ImportCandidate['slot'] {
   if (!existing) return { state: 'free' };
   // A row no reader can read holds the day, with nothing to show or compare (US-65 AC3).
   if (!readableSlotRow(existing)) return { state: 'held_different', existingRowId: existing.id, replaceable: false };
-  // A core value, in either array, compares by its displayed string, a limit with its symbol (US-66 AC6, US-12 AC20).
-  const state: SlotState = 'metricType' in existing || isCoreRow(existing)
-    ? slotState(formatValue(('metricType' in existing ? existing.metricType : existing.metricName) as MetricType, existing.value, system, existing.comparator), candidate.displayValue)
+  const equal = 'metricType' in existing || isCoreRow(existing)
+    ? sameReading(
+      { valueSI: existing.value, comparator: existing.comparator },
+      { valueSI: candidate.value, comparator: candidate.comparator },
+    )
     : sameLabQuantity(
       { name: existing.metricName, value: existing.value, unit: existing.unit, comparator: existing.comparator },
       { name: candidate.printedName ?? candidate.metric, value: candidate.value, unit: candidate.unit, comparator: candidate.comparator },
-    ) ? 'held_equal' : 'held_different';
-  if (state === 'held_equal') return { state, existingRowId: existing.id, existingValue: existing.value };
+    );
+  if (equal) return { state: 'held_equal', existingRowId: existing.id, existingValue: existing.value };
   const age = daysBetween(dayOf(existing.recordedAt ?? ''), dayOf(now));
   return {
-    state, existingRowId: existing.id, existingValue: existing.value,
+    state: 'held_different', existingRowId: existing.id, existingValue: existing.value,
     replaceable: maxAgeDays === undefined || age <= maxAgeDays,
   };
 }
@@ -123,7 +122,7 @@ export function extractNext(prepared: PreparedImport, remaining: string[], route
   const { payload, files } = prepared;
   const tool = route === 'assistant' ? 'file_results' : 'import_documents';
   const lines: string[] = [];
-  const count = (state: SlotState) => payload.candidates.filter((c) => c.slot.state === state).length;
+  const count = (state: ImportCandidate['slot']['state']) => payload.candidates.filter((c) => c.slot.state === state).length;
   const questions = payload.candidates.filter((c) => c.question).map((c) => c.id);
   const shared = payload.candidates.filter((c) => c.sameDayAs).length;
   const docs = payload.documents.length;
@@ -282,7 +281,7 @@ export function prepareImport(
         const first = seenSlots.get(slot);
         const id = `c${candidates.length + 1}`;
         if (!first) seenSlots.set(slot, id);
-        candidates.push({ id, ...candidate, ...(first ? { sameDayAs: first } : null), slot: slotFor(held.get(slot), candidate, ctx.now, ctx.maxCorrectionAgeDays, system) });
+        candidates.push({ id, ...candidate, ...(first ? { sameDayAs: first } : null), slot: slotFor(held.get(slot), candidate, ctx.now, ctx.maxCorrectionAgeDays) });
       };
       // The name as printed rides along on the assistant route (US-36 AC3), bounded like every string from a document.
       const printed = (value: { printedName?: string }) => (value.printedName ? { printedName: oneLine(value.printedName).slice(0, MAX_NAME_LENGTH) } : null);
