@@ -628,18 +628,19 @@ describe('US-52 AC5: the chat turn', () => {
 describe('US-67 AC1: the app asks for the form tools with edits: 1', () => {
   const proposal = { kind: 'field', field: 'ldlC', displayValue: 3.4, unitSystem: 'si', date: null };
 
-  it('US-67 AC1: edits 1 gets the form tools, the profile tool, the app words and its own inputs, storing nothing', async () => {
+  it('US-67 AC1: edits 1 gets the form tools, the profile tool and the app words, storing nothing', async () => {
     await registered();
     mocks.getChatCompletion.mockImplementation(async () => ({
       content: '', usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 }, isFallback: false,
-      stopReason: 'end_turn', proposedEdits: [proposal], roadmapRun: { applied: 1, rejected: 0 },
+      stopReason: 'end_turn', proposedEdits: [proposal], toolRound: true,
     }));
     const out = await lines(await appChat(signed('/api/app/v1/chat', { ...chatBody, edits: 1 }), store));
     expect(out.at(-1)).toMatchObject({ type: 'done', success: true, proposedEdits: [proposal] });
     const [, , canApplyEdits, , opts] = mocks.getChatCompletion.mock.calls[0];
     expect(canApplyEdits).toBe(true);
-    expect(opts).toEqual({ purpose: 'CHAT', subscriptionTool: false, guestInputs: chatBody.guestInputs, profileEdits: true, app: true });
-    // D9: no guest session, no row, no audit, and no run_roadmap usage row (product_events).
+    // US-15 AC110: the inputs reach the prompt as the record (resolveChatContext), never a plan run.
+    expect(opts).toEqual({ purpose: 'CHAT', subscriptionTool: false, profileEdits: true, app: true });
+    // D9: no guest session, no row, no audit, and no usage row (product_events).
     expect(mocks.guest).not.toHaveBeenCalled();
     expect(mocks.from).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();

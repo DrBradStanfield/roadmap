@@ -15,7 +15,6 @@ import { ROOT } from './file-size-baseline.mjs';
 // app/routes/api.chat-privacy.test.ts is not listed: its one pin was changed to numberPaths with this test.
 const KNOWN: Record<string, number> = {
   'app/lib/chat-telemetry.server.test.ts': 1,
-  'app/lib/chat.server.run-roadmap.test.ts': 1,
   'app/lib/product-events.server.test.ts': 3,
   'app/routes/mcp.hosted.test.ts': 1,
   'packages/health-core/src/chat-context.test.ts': 2,

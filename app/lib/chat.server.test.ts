@@ -13,7 +13,7 @@ import {
   surfacePosture,
 } from './chat.server';
 import { REFUSAL_RESPONSES } from '../../packages/health-core/src/models';
-import { chatContextOf, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE } from '../../packages/health-core/src/chat-context';
+import { chatContextOf, LIMIT_AS_PRINTED_RULE, LIMIT_CHAT_RULE, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE } from '../../packages/health-core/src/chat-context';
 import { MAX_HISTORY_TURN_CHARS } from '../../packages/health-core/src/chat-history';
 import { CHAT_EDIT_TOOLS, EDITABLE_FIELDS } from '../../packages/health-core/src/chat-edits';
 import { loadBlogIndex } from './blog-index.server';
@@ -187,8 +187,10 @@ describe('buildSystemBlocks', () => {
   it('includes algorithm doc in first block', () => {
     const blocks = buildSystemBlocks('{}');
     // First block should contain the system prompt + algorithm
-    expect(blocks[0].text).toContain('evidence-based health assistant');
+    expect(blocks[0].text).toContain('evidence-based health education assistant');
     expect(blocks[0].text).toContain('Scope boundaries');
+    expect(blocks[0].text).toContain('Never grade a user\'s value as normal, abnormal, optimal, high, low, good, or bad');
+    expect(blocks[0].text).toContain('where Dr. Brad differs from guidelines');
   });
 
   // US-07 AC6: the shared base tells every surface what to do for a known minor.
@@ -200,17 +202,26 @@ describe('buildSystemBlocks', () => {
       expect(text).toContain(MINOR_CHAT_RULE);
       expect(text).toContain("Don't grade their values");
       expect(text).toContain("don't suggest or discuss starting a medicine for them");
-      expect(text).toContain('the plan is built for adults');
+      // US-15 AC110: the chat has no plan, so the rule names the product.
+      expect(text).toContain('Health by Dr Brad is built for adults');
       expect(text).toContain("the child's doctor");
     }
   });
 
   // US-15 AC36 (2026-10-18, Brad): saved values with no sex or height reach the model with no
-  // plan; it asks for them and says why, and grades nothing itself (AC31).
-  it('US-15 AC36: the base prompt carries the no-plan rule on every surface, byte-identical to health-core\'s', () => {
+  // plan; it asks for them and says why, and grades nothing itself (AC31). Since US-15 AC110 the
+  // live chat has no plan at all, so only the Pages chat (byok-chat.ts) carries the rule.
+  it('US-15 AC110: the base prompt carries neither plan-gap rule; the Pages chat\'s no-plan rule keeps its words', () => {
     for (const surfaceContext of [undefined, 'DOCTOR', 'BRAND']) {
       const text = buildSystemBlocks('{}', { surfaceContext, savedChat })[0].text;
-      expect(text).toContain(NO_PLAN_CHAT_RULE);
+      expect(text).not.toContain(NO_PLAN_CHAT_RULE);
+      expect(text).not.toContain(NO_SEX_CHAT_RULE);
+      // The prompt's own text, before the algorithm document it loads (which describes get_plan's fields).
+      const prompt = text.slice(0, text.indexOf('## Health Roadmap Algorithm'));
+      for (const key of ['currentSuggestions', 'missingInputs', 'run_roadmap', 'the plan wins']) expect(prompt).not.toContain(key);
+      // US-12 AC20: a limit is said as printed, with no word about cards.
+      expect(text).toContain(LIMIT_AS_PRINTED_RULE);
+      expect(text).not.toContain(LIMIT_CHAT_RULE);
     }
     expect(NO_PLAN_CHAT_RULE).toMatch(/without grading them/);
     expect(NO_PLAN_CHAT_RULE).toMatch(/ask them for the missing height \(and sex, if `missingInputs` names it\)/);
@@ -222,11 +233,8 @@ describe('buildSystemBlocks', () => {
     expect(NO_PLAN_CHAT_RULE).not.toMatch(/\u2014/);
   });
 
-  // US-07 AC8: no sex is a plan with cards but none of the sex parts; its own rule, on every surface.
-  it('US-07 AC8: the base prompt carries the no-sex rule on every surface, byte-identical to health-core\'s', () => {
-    for (const surfaceContext of [undefined, 'DOCTOR', 'BRAND']) {
-      expect(buildSystemBlocks('{}', { surfaceContext, savedChat })[0].text).toContain(NO_SEX_CHAT_RULE);
-    }
+  // US-07 AC8: no sex is a plan with cards but none of the sex parts; the Pages chat's own rule.
+  it('US-07 AC8: the Pages chat\'s no-sex rule keeps its words', () => {
     expect(NO_SEX_CHAT_RULE).toMatch(/`missingInputs` naming `sex`, the plan has no ideal body weight, protein target/);
     // Review R4: eGFR needs more than sex.
     expect(NO_SEX_CHAT_RULE).toMatch(/calculated eGFR \(it needs sex, age and creatinine\)/);
@@ -342,7 +350,7 @@ describe('resolveChatContext', () => {
     expect(ctx).not.toEqual(EMPTY_CHAT_CONTEXT);
     const parsed = JSON.parse(ctx.userContextJson);
     expect(parsed.latestValues).toEqual({ weightKg: '80', ldlC: '3.9' });
-    expect(parsed.missingInputs).toEqual(expect.arrayContaining(['sex', 'heightCm']));
+    expect(parsed).not.toHaveProperty('missingInputs');
     expect(parsed).not.toHaveProperty('currentSuggestions');
     expect(parsed).not.toHaveProperty('derivedValues');
   });
@@ -417,13 +425,14 @@ describe('resolveChatContext — client inputs', () => {
 
   // US-15 AC36 (2026-10-18): this used to return no context, so the chat said the user had no data.
   // US-07 AC8: an unusable sex is dropped like any field, and the plan runs without it.
-  it('US-15 AC36: an unusable height gives the no-plan context, an unusable sex a plan without it: the field named, never its value', () => {
-    for (const [payload, field, plan] of [[{ heightCm: 9999, sex: 'male', ldlC: 2.1 }, 'heightCm', false], [{ heightCm: 180, sex: 'martian', ldlC: 2.1 }, 'sex', true]] as const) {
+  it('US-15 AC36: an unusable height or sex drops the bad field without leaking its value, and never emits suggestions or grades', () => {
+    for (const [payload, field] of [[{ heightCm: 9999, sex: 'male', ldlC: 2.1 }, 'heightCm'], [{ heightCm: 180, sex: 'martian', ldlC: 2.1 }, 'sex']] as const) {
       const { json, parsed } = contextOf(payload)!;
       expect(parsed.latestValues).toEqual({ ldlC: '2.1' });
       expect(parsed.excludedFields).toEqual([field]);
-      expect(parsed.missingInputs).toContain(field);
-      expect('currentSuggestions' in parsed).toBe(plan);
+      expect(parsed).not.toHaveProperty('currentSuggestions');
+      expect(parsed).not.toHaveProperty('missingInputs');
+      expect(parsed.derivedValues?.bmiCategory).toBeUndefined();
       expect(json).not.toMatch(/9999|martian/);
     }
   });
@@ -440,9 +449,8 @@ describe('US-15 AC11: the server plan counts the medications and screenings on r
     { id: 's1', screeningKey: 'colorectal_method', value: 'colonoscopy_10yr', updatedAt: '2026-09-01T00:00:00.000Z' },
     { id: 's2', screeningKey: 'colorectal_last_date', value: lastYear, updatedAt: '2026-09-01T00:00:00.000Z' },
   ];
-  const ids = (parsed: { currentSuggestions: Array<{ id: string }> }) => parsed.currentSuggestions.map(s => s.id);
 
-  it('US-15 AC11: the widget payload (chatContextOf): a statin and a screening on record are in the plan', () => {
+  it('US-15 AC11: the widget payload (chatContextOf): medications and screenings reach the record-only context without suggestions or grades', () => {
     const { parsed } = contextOf(chatContextOf(
       { sex: 'male', heightCm: 180, birthYear: 1970, weightKg: 82, apoB: 1.0 },
       'si', [STATIN_ROW], SCREENING_ROWS,
@@ -450,11 +458,12 @@ describe('US-15 AC11: the server plan counts the medications and screenings on r
     ))!;
     expect(parsed.medications).toEqual({ statin: { drug: 'rosuvastatin', dose: 40 } });
     expect(parsed.screenings).toEqual({ colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: lastYear });
-    expect(ids(parsed)).not.toContain('med-statin');
-    expect(ids(parsed)).not.toContain('screening-colorectal');
+    expect(parsed).not.toHaveProperty('currentSuggestions');
+    expect(parsed.derivedValues?.bmiCategory).toBeUndefined();
+    expect(parsed.derivedValues?.bmi).toBeTypeOf('number');
   });
 
-  it('US-15 AC11: the blog bubble and chatbot embed payload, as JSON on the wire, gives the same plan', () => {
+  it('US-15 AC11: the blog bubble and chatbot embed payload, as JSON on the wire, gives the same record-only context', () => {
     const wire = JSON.parse(JSON.stringify({
       sex: 'male', heightCm: 180, birthYear: 1970, unitSystem: 'si', weightKg: 82, apoB: 1.0,
       medications: [STATIN_ROW], screenings: SCREENING_ROWS,
@@ -462,8 +471,9 @@ describe('US-15 AC11: the server plan counts the medications and screenings on r
     }));
     const { parsed } = contextOf(wire)!;
     expect(parsed.medications).toEqual({ statin: { drug: 'rosuvastatin', dose: 40 } });
-    expect(ids(parsed)).not.toContain('med-statin');
-    expect(ids(parsed)).not.toContain('screening-colorectal');
+    expect(parsed.screenings).toEqual({ colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: lastYear });
+    expect(parsed).not.toHaveProperty('currentSuggestions');
+    expect(parsed.derivedValues?.bmiCategory).toBeUndefined();
   });
 
   it('US-15 AC11: a drug name off the list never reaches the prompt', () => {

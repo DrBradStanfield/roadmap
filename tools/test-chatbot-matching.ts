@@ -63,13 +63,9 @@
  *                             gets it in production's buildSystemBlocks (as every answer call does,
  *                             US-15 AC24a) with the fixture's posture (the widget's is 'doctor').
  *                             An explicit {} is production's empty context ('{}', no data
- *                             entered). Any other payload that makes no plan undeclared, has a key the
- *                             widget never sends, or loses a field to its range exits the harness before
- *                             any API call.
- *   expect_no_plan?: true      with user_context: this payload makes no plan (no usable height; US-07 AC8), and the
- *                             answer gets the saved values with no cards, as production sends them
- *                             (US-15 AC36). A payload that does make a plan then exits the harness before
- *                             any API call.
+ *                             entered). Any other payload that has a key the widget never sends, or loses
+ *                             a field to its range, exits the harness before any API call. Production's
+ *                             context is the record only, never the plan (US-15 AC110).
  *   history?: {role, content}[]  earlier turns of the conversation, sent before the query as the widget
  *                             sends its history: alternating user and assistant text, from a user turn
  *                             to an assistant one. The router reads its user turns as production does
@@ -77,16 +73,15 @@
  *                             harness before any API call.
  *   pending?: string           the reason the entry is not run yet (e.g. its content is unmerged). Listed,
  *                             never run or scored, unless --include-pending is passed.
- *   expect_roadmap_run?: boolean  answer check only: the answer must (true) or must not (false) call
- *                             run_roadmap. Every answer runs production's one-round loop (health-core
- *                             withRoadmapRound, US-15 AC33) on the fixture's raw user_context, and is
- *                             scored on the second call's text when the tool ran.
  *   expect_profile_edit?: {sex?, heightCm?}  answer check only (US-16 AC2): the reply must propose
  *                             saving these, through production's parser: its propose_profile_edit
  *                             calls, merged as the widget merges them (a later field wins), must hold
  *                             each stated field (height in cm, to 0.1). A reply with no text is scored
  *                             on production's toolOnlyAck line, as the widget shows it. Any other
  *                             shape exits the harness before any API call.
+ *
+ * Every answer gets production's form tools and their one round (health-core withRoadmapRound, which
+ * never runs the plan here: US-15 AC110), and is scored on the second call's text when a round ran.
  *
  * A fetch that throws (timeout, DNS, reset) counts as an API error, like a non-2xx:
  * visible, scored as ∅, and the run continues but never exits green. So does a

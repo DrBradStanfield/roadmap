@@ -9,7 +9,7 @@
  *
  * This harness calls the SAME main-LLM path the production chat uses — the
  * chat system prompt (which carries the tool-use instructions) + `tools:
- * chatToolsFor(...)` — and asserts the model emits the CORRECT structured intent
+ * chatEditToolsFor(...)` — and asserts the model emits the CORRECT structured intent
  * by running the production parser `parseProposedEdits()` over the returned
  * content blocks. It checks the PARSED intent (field/value/unit/date), not
  * fuzzy text, so it can never drift from what the widget actually applies.
@@ -41,7 +41,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { postMessages } from './anthropic-messages';
 import { parseProposedEdits, type ProposedEdit } from '../packages/health-core/src/chat-edits';
-import { chatToolsFor } from '../packages/health-core/src/chat-tools';
+import { chatEditToolsFor } from '../packages/health-core/src/chat-tools';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, getArg as getArgOf, modelParams } from '../packages/health-core/src/models';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -143,7 +143,7 @@ async function runChat(query: string, retryOnRateLimit = true): Promise<ChatRunR
   const body = {
     ...modelParams(MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT),
     system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: PROMPT_CACHE }],
-    tools: chatToolsFor(), // production's set: the form tools and run_roadmap (US-15 AC33)
+    tools: chatEditToolsFor(), // production's set: the form tools, never run_roadmap (US-15 AC110)
     messages,
   };
 

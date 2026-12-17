@@ -11,7 +11,7 @@ import { validConversationId } from './chat-turn-io.server';
 
 /** The parsed body, or the refusal to send; runs before auth. */
 export async function readChatBody(request: Request, app: boolean): Promise<Response | { body: ReturnType<typeof JSON.parse> }> {
-  // 2 MB: 20 prior turns at their longest plus the plan context come to
+  // 2 MB: 20 prior turns at their longest plus the record context come to
   // well under half of it (US-09 AC25).
   const text = await cappedBody(request, 2 * 1024 * 1024);
   if (text === null) return Response.json({ success: false, error: 'Request too large' }, { status: 413 });

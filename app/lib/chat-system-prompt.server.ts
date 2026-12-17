@@ -174,7 +174,7 @@ ${blogCount} video-based articles and ${refCount} supplement reference articles 
 ### Clinical Guidelines
 ${guidelineLines}
 
-If matched content appears below, use it to inform your answer. If no content is loaded for a topic, answer from the algorithm, evidence, and product knowledge above.`;
+If matched content appears below, use it to inform your answer. If no content is loaded for a topic, answer from the algorithm, evidence, and product knowledge above, as general reference, never to grade this user's values.`;
 }
 
 /** evidence.ts as the model reads it. */

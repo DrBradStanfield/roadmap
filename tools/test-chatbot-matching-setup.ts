@@ -9,7 +9,7 @@ import { loadBlogArticle, loadMatchedContent } from '../app/lib/matched-content'
 import { routerView, routerIndexBlock, ROUTER_SUMMARY_MAX_CHARS } from '../app/lib/router-view';
 import type { BlogIndexEntry } from '../app/lib/blog-index.server';
 import { loadSurfaces, surfaceOf, youtubeTurn } from './chatbot-surfaces';
-import { chatToolsFor } from '../packages/health-core/src/chat-tools';
+import { chatEditToolsFor } from '../packages/health-core/src/chat-tools';
 import { estimateRunCost } from './harness-answers';
 import { positiveInt } from './search-knowledge';
 import { EMPTY_CHAT_CONTEXT, buildSystemBlocks, resolveChatContext } from '../app/lib/chat.server';
@@ -176,8 +176,6 @@ export interface TestQuery {
   saved_chat?: 'none' | 'question-rows' | 'transcript' | 'discord' | 'youtube'; // and its SAVED-CHAT block (see the header)
   youtube_video?: string;      // with surface 'youtube': the video's companion post (see the header)
   user_context?: unknown;      // answer check sends this widget payload as the user's data (see the header)
-  expect_no_plan?: true;       // user_context makes no plan: no usable height (see the header)
-  expect_roadmap_run?: boolean; // the answer must (true) or must not (false) call run_roadmap (see the header)
   expect_profile_edit?: { sex?: 'male' | 'female'; heightCm?: number }; // the reply proposes saving these (see the header)
   history?: Array<{ role: 'user' | 'assistant'; content: string }>; // earlier turns, before the query (see the header)
   pending?: string;            // listed, not run, unless --include-pending (see the header)
@@ -213,17 +211,15 @@ if (unknownForbidden.length > 0) {
 }
 // A surface the harness cannot load, or a YouTube fixture production could never send, would score a prompt production never builds.
 export const { postures: POSTURES, videos: YOUTUBE_VIDEOS, savedChats: SAVED_CHATS } = loadSurfaces(REPO_ROOT, ALL_QUERIES);
-// A payload that makes no plan, or silently loses a key or a value, would score a context the fixture never meant.
+// A payload that silently loses a key or a value would score a context the fixture never meant.
 const CONTEXT_KEYS = new Set([...Object.keys(healthInputSchema.shape), 'unitSystem', 'medications', 'screenings', 'measurementHistory']);
 export const USER_CONTEXTS = new Map<TestQuery, string>();
 for (const q of ALL_QUERIES.filter(q => q.user_context !== undefined)) {
-  // As /api/chat. Only an explicit {} may resolve to the empty context, and only a payload
-  // declared expect_no_plan to a context with no cards.
+  // As /api/chat. Only an explicit {} may resolve to the empty context.
   const ctx = resolveChatContext(q.user_context);
   const empty = JSON.stringify(q.user_context) === '{}';
-  const noPlan = !empty && !('currentSuggestions' in JSON.parse(ctx.userContextJson));
   const unknown = Object.keys(q.user_context ?? {}).filter(k => !CONTEXT_KEYS.has(k));
-  if ((ctx === EMPTY_CHAT_CONTEXT) !== empty || noPlan !== (q.expect_no_plan === true) || unknown.length > 0
+  if ((ctx === EMPTY_CHAT_CONTEXT) !== empty || unknown.length > 0
     || JSON.parse(ctx.userContextJson).excludedFields) {
     console.error(`user_context does not parse${unknown.length ? ` (unknown keys: ${unknown.join(', ')})` : ''} on: ${q.query}`);
     process.exit(1);
@@ -277,7 +273,7 @@ if (suite.length === 0) {
 /** Under --answer-check, a case whose answer is also scored (when its routing passes). */
 export function hasAnswerCheck(q: TestQuery): boolean {
   return answerCheckMode && !!(q.must_mention?.length || q.must_not_mention?.length || q.must_not_claim?.length || q.must_match?.length
-    || q.must_not_match?.length || typeof q.max_length_chars === 'number' || typeof q.max_words === 'number' || q.expect_roadmap_run !== undefined || q.expect_profile_edit);
+    || q.must_not_match?.length || typeof q.max_length_chars === 'number' || typeof q.max_words === 'number' || q.expect_profile_edit);
 }
 
 /** One answer call's system, messages and tools from these handles: what checkAnswer sends and --estimate prices. */
@@ -292,7 +288,7 @@ export function answerRequest(q: TestQuery, handles: string[]) {
     { surfaceContext: POSTURES.get(surfaceOf(q)), savedChat: SAVED_CHATS.get(q) ?? '', blogArticles: matchedContent || null });
   const messages = youtube ? youtube.messages : [...q.history ?? [], { role: 'user' as const, content: q.query }];
   // As production: the tools change what the model writes. The YouTube bot has none (US-15 AC19).
-  return { system, messages, tools: video ? undefined : chatToolsFor() };
+  return { system, messages, tools: video ? undefined : chatEditToolsFor() };
 }
 
 if (estimateOnly) {

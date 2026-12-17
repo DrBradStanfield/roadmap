@@ -51,9 +51,9 @@ export interface HealthInputs {
 /**
  * US-07 AC7: the day (YYYY-MM-DD) of the creatinine the inputs hold. The
  * calculated eGFR uses the age on that day. Set by `withLabEgfr` on the
- * client's plan, by `buildChatContextJson` on the chat's server (from the
- * newest saved creatinine point) and by `runRoadmap` for a value stated in the
- * chat. Kept out of HealthInputs on purpose: it never travels in a chat
+ * client's plan, by the chat context builders (from the newest saved
+ * creatinine point; the website chat's record context uses it only for its
+ * plain eGFR) and by `runRoadmap` for a value stated in the Pages chat. Kept out of HealthInputs on purpose: it never travels in a chat
  * context (chatContextOf drops it).
  */
 export type CreatinineDay = { creatinineDay?: string };

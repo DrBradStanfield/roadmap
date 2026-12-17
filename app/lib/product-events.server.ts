@@ -121,8 +121,6 @@ const serverMetadataSchema = metadataSchema.extend({
   /** US-36 AC9: which half of a two-phase write a tool call was, on `mcp_tool_call`; the browser's onboarding steps too, so its rows survive this list (checkEventKeys). */
   step: z.enum([...ONBOARDING_STEPS, ...MCP_TOOL_STEPS]).optional(),
   confirmReason: z.enum(MCP_CONFIRM_REASONS).optional(),
-  /** US-15 AC33: how many stated values run_roadmap refused. A count only. Server-only, owned by `chat_run_roadmap`. */
-  rejected: z.number().int().min(0).max(1000).optional(),
   /** US-15 AC44: one purge run's question archive. Counts only. Server-only, owned by `chat_question_archived`. */
   eligible: z.number().int().min(0).max(100_000).optional(),
   kept: z.number().int().min(0).max(100_000).optional(),

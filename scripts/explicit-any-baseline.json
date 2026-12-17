@@ -15,7 +15,6 @@
     "packages/health-core/src/sentry-scrub.test.ts": 6,
     "app/lib/daily-crons.server.test.ts": 5,
     "app/routes/api.chat-masters.test.ts": 4,
-    "app/routes/api.chat-run-roadmap.test.ts": 4,
     "app/routes/api.chat.prompt-missing-auth.test.ts": 4,
     "widget-src/src/components/ValuePage.hint.test.tsx": 4,
     "app/lib/trending-cron.server.test.ts": 3,

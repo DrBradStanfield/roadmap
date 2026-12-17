@@ -1,6 +1,5 @@
 /** What a chat completion returns to its callers (web, Discord, YouTube, the iPhone app). Types only. */
 import type { ProposedEdit } from '../../packages/health-core/src/chat-edits';
-import type { RoadmapRoundCounts } from '../../packages/health-core/src/run-roadmap';
 import type { AnthropicStreamEvent, AnthropicUsage } from './anthropic.server';
 import type { RefusalCategory } from '../../packages/health-core/src/models';
 import type { SubscriptionProposal } from './subscription-gateway.server';
@@ -28,9 +27,7 @@ export interface ChatCompletionResult {
   errorKind?: ChatErrorKind;
   /** Form edits the model proposed via tool_use (additive — empty on normal turns). */
   proposedEdits?: ProposedEdit[];
-  /** Set when the turn ran run_roadmap (US-15 AC33): how many stated values it used and rejected. Counts only, never a value. */
-  roadmapRun?: RoadmapRoundCounts;
-  /** Set when the turn made a second call (a run_roadmap round, or a value asked about for its unit, US-67 AC2). */
+  /** Set when the turn made a second call (a value asked about for its unit, US-67 AC2, or a medication answer, US-16 AC3). */
   toolRound?: true;
   /** A subscription change the model proposed (US-59); the route turns it into a confirm card or drops it. */
   subscriptionProposal?: SubscriptionProposal;

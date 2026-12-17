@@ -223,27 +223,6 @@ describe('US-15 AC20 — status and sources while the answer is prepared', () =>
     expect(await plain.json()).toEqual({ success: false, error: 'Failed to create conversation' });
   });
 
-  // US-52 AC6f and US-15 AC38: both clients clear the streamed text on a status line, so a
-  // run_roadmap round's restart status must reach the wire after the first call's text and
-  // before the second call's. chat.server.run-roadmap.test.ts pins getChatCompletion's side.
-  it('a run_roadmap round: the restart status reaches the stream between the preamble and the answer', async () => {
-    const restart = { type: 'status', text: 'Running your numbers through the roadmap' };
-    mocks.getChatCompletion.mockImplementation(async (_s: unknown, _m: unknown, _c: boolean, onEvent?: (e: unknown) => void) => {
-      onEvent?.({ type: 'text', text: 'Let me run those numbers.' });
-      onEvent?.(restart);
-      onEvent?.({ type: 'text', text: 'Synthetic answer' });
-      return mocks.completion;
-    });
-    const out = await lines(await post({ message: 'is my LDL ok', localFirst: true, stream: true }));
-    const writing = out.findIndex((l) => l.type === 'status' && l.text === 'Writing the answer');
-    expect(writing).toBeGreaterThanOrEqual(0);
-    expect(out.slice(writing + 1)).toEqual([
-      { type: 'text', text: 'Let me run those numbers.' },
-      restart,
-      { type: 'text', text: 'Synthetic answer' },
-      expect.objectContaining({ type: 'done', content: 'Synthetic answer' }),
-    ]);
-  });
 });
 
 // US-15 AC20 with the real loader: every entry that loads is named by its index title.
@@ -333,21 +312,21 @@ describe('US-15 AC19 — tools only for a client that applies edits', () => {
     expect(await anthropicBody({ message: 'hello', localFirst: true, canApplyEdits: 'yes' })).not.toHaveProperty('tools');
   });
 
-  it('canApplyEdits: true sends the form tools and run_roadmap, digit or not (US-15 AC33)', async () => {
+  it('canApplyEdits: true sends the form tools, digit or not, never run_roadmap (US-15 AC110)', async () => {
     const flags = { localFirst: true, canApplyEdits: true, canApplyProfileEdits: true };
     const sent = await anthropicBody({ message: 'hello', ...flags });
-    expect(sent.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
+    expect(sent.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
     const withValue = await anthropicBody({ message: 'my LDL is 4.1 mmol/L', ...flags });
-    expect(withValue.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
+    expect(withValue.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
   });
 
   // US-16 AC2 (adversary R1): a widget built before the profile tool sends canApplyEdits alone,
   // and would write a profile edit as a blank medication row. It gets the old tool set.
   it('US-16 AC2: canApplyEdits without canApplyProfileEdits gets no profile tool', async () => {
     const old = await anthropicBody({ message: 'my LDL is 4.1 mmol/L', localFirst: true, canApplyEdits: true });
-    expect(old.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
+    expect(old.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit']);
     const notTrue = await anthropicBody({ message: 'hello', localFirst: true, canApplyEdits: true, canApplyProfileEdits: 'yes' });
-    expect(notTrue.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
+    expect(notTrue.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit']);
     expect(await anthropicBody({ message: 'hello', localFirst: true, canApplyProfileEdits: true })).not.toHaveProperty('tools');
   });
 

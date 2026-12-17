@@ -35,7 +35,6 @@ const rules: Partial<Record<ProductEventName, Rule>> = {
   lpa_unit_selected: { optional: ['unit', 'from'] },
   lpa_check_answered: { optional: ['answer'] },
   measurement_refused: { optional: ['metric', 'refusal'] },
-  chat_run_roadmap: { optional: ['count', 'rejected'] },
   chat_question_archived: { optional: ['eligible', 'kept', 'skipped'] },
   chat_profile_edit: { optional: ['field', 'choice'] },
   cloud_connect_cancelled: { optional: ['provider'] },

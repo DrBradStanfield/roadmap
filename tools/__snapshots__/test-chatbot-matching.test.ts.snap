@@ -38,7 +38,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -64,7 +63,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -90,7 +88,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -116,7 +113,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -142,7 +138,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -168,7 +163,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -196,7 +190,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -224,7 +217,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -252,7 +244,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
   ],
@@ -353,7 +344,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -600,7 +590,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -652,7 +641,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -704,7 +692,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -756,7 +743,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -782,7 +768,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -808,7 +793,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -834,7 +818,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
     {
@@ -862,7 +845,6 @@ exports[`test-chatbot-matching report and request shapes (synthetic fixtures) > 
         "propose_field_edit",
         "propose_medication_edit",
         "propose_profile_edit",
-        "run_roadmap",
       ],
     },
   ],

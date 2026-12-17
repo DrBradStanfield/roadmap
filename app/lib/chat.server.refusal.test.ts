@@ -74,14 +74,14 @@ describe('US-15 AC13: the answer body comes from the model pin', () => {
 
 // US-15 AC19: the form tools go only to a client that applies them.
 describe('US-15 AC19: tools only where a client can apply them', () => {
-  it('canApplyEdits: true sends the form tools and run_roadmap, digit or not (US-15 AC33)', async () => {
+  it('canApplyEdits: true sends the form tools only (never run_roadmap)', async () => {
     const fetchMock = respond('end_turn', [{ type: 'text', text: 'An answer.' }]);
-    // profileEdits: the widget that applies a profile edit (US-16 AC2); without it, no profile tool (run-roadmap test).
+    // profileEdits: the widget that applies a profile edit (US-16 AC2); without it, no profile tool.
     await getChatCompletion([], [{ role: 'user', content: 'hi' }], true, undefined, { purpose: 'CHAT', profileEdits: true });
     await getChatCompletion([], [{ role: 'user', content: 'LDL 4.1 mmol/L, how is that?' }], true, undefined, { purpose: 'CHAT', profileEdits: true });
     const names = (i: number) => JSON.parse(fetchMock.mock.calls[i][1].body).tools.map((t: { name: string }) => t.name);
-    expect(names(0)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
-    expect(names(1)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
+    expect(names(0)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
+    expect(names(1)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
   });
 
   it('canApplyEdits: false sends no tools', async () => {
@@ -100,7 +100,7 @@ describe('US-67 AC3: the app\'s tools and tool-only line', () => {
     const fetchMock = respond('end_turn', [ldl]);
     const result = await getChatCompletion([], [{ role: 'user', content: 'my LDL is 3.4 mmol/L' }], true, undefined, { purpose: 'CHAT', profileEdits: true, app: true });
     const tools = JSON.parse(fetchMock.mock.calls[0][1].body).tools;
-    expect(tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
     expect(tools[0].description).toMatch(/banner/);
     expect(result.content).toBe("I've put that ready to save — check it and press Save.");
     expect(result.proposedEdits).toEqual([{ kind: 'field', field: 'ldlC', displayValue: 3.4, unitSystem: 'si', date: null }]);
@@ -119,7 +119,7 @@ describe('US-67 AC2: the server asks about a value that looks like the wrong uni
   const reply = (content: unknown[]) => ({ ok: true, status: 200, json: async () => ({ content, stop_reason: 'end_turn', stop_details: null, usage: { input_tokens: 10, output_tokens: 5 } }) });
   const suspect = { type: 'tool_use', id: 'v', name: 'propose_field_edit', input: { field: 'ldlC', value: 3.4, unit: 'mg/dL' } };
 
-  it.each([{}, { app: true }])('US-67 AC2: LDL 3.4 mg/dL: the answer is the second call\'s, with no edit and no run_roadmap counts (%o)', async (flags) => {
+  it.each([{}, { app: true }])('US-67 AC2: LDL 3.4 mg/dL: the answer is the second call\'s, with no edit (%o)', async (flags) => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(reply([suspect]))
       .mockResolvedValueOnce(reply([{ type: 'text', text: 'Did you mean 3.4 mmol/L?' }]));
@@ -131,7 +131,6 @@ describe('US-67 AC2: the server asks about a value that looks like the wrong uni
     expect(second.messages.at(-1).content).toEqual([{ type: 'tool_result', tool_use_id: 'v', content: UNIT_SUSPECT }]);
     expect(result.content).toBe('Did you mean 3.4 mmol/L?');
     expect(result).not.toHaveProperty('proposedEdits');
-    expect(result).not.toHaveProperty('roadmapRun');
     expect(result.toolRound).toBe(true);
   });
 
