@@ -1,4 +1,4 @@
-# MCP architecture: local stdio server and hosted stateless server (US-32)
+# MCP architecture: local stdio server and hosted server (US-32)
 
 Hosted-server design: **rev 4, DECIDED: FINAL**. 2026-09-01. Brad has ruled on every open question; this document is the build reference, not a proposal. Sections 1 onward are that design; section 0 maps every agent surface, hosted or not.
 
@@ -12,7 +12,7 @@ Hosted-server design: **rev 4, DECIDED: FINAL**. 2026-09-01. Brad has ruled on e
 | `search-knowledge` CLI (US-41) | Lexical search of the knowledge base, and one entry by handle; no model, query never logged | `tools/search-knowledge.ts` | built 2026-09-29; hosted as `search_knowledge` (next row) |
 | `search_knowledge` + `get_article` hosted (US-41 AC6–AC12) | The same ranker on the hosted connector, over Brad's public video articles and topic masters only (no pathways, guidelines or other references): 5 results with masters first, one article capped at 30,000 characters with its safety sections kept, 30 calls a minute, a notice on every answer; no model, no network, the user's own AI reads the text | `app/lib/mcp-knowledge.server.ts` | built 2026-10-21; listed only while `MCP_KNOWLEDGE_TOOLS=on` (on since 2026-10-29); off, `tools/list` is byte-identical (pinned) |
 | Local stdio MCP (US-32 phase 0) | The same tools over a local file path | `tools/mcp-server.ts` + [guides/connect-claude-desktop.md](guides/connect-claude-desktop.md) | shipped; verified with MCP Inspector and Claude Code 2026-09-02 |
-| Hosted MCP (US-32 phase 1) | The same tools behind a connector, sealed-token stateless | this doc + `app/lib/mcp*.server.ts` + [deploy-runbook-mcp.md](deploy-runbook-mcp.md) | LIVE 2026-09-02 at `https://mcp.drstanfield.com/mcp`; verified from Claude and ChatGPT on the web |
+| Hosted MCP (US-32 phase 1) | The same tools behind a connector, sealed tokens and shared claims | this doc + `app/lib/mcp*.server.ts` + [deploy-runbook-mcp.md](deploy-runbook-mcp.md) | LIVE 2026-09-02 at `https://mcp.drstanfield.com/mcp`; verified from Claude and ChatGPT on the web |
 | Hosted MCP over Drive (US-32 phase 2) | The same server, against Google Drive | this doc §7 + `packages/health-core/src/drive-rest.ts` | VERIFIED LIVE 2026-09-02: the `GOOGLE_DRIVE_*` secrets are on `health-tool-edu`, the consent screen offers Drive with brand verification approved (no unverified-app interstitial), and runbook step 8 passed over Drive |
 | `report_feedback` tool | Hosted: files the GitHub issue itself. Tokenless surfaces: prepares a link the user submits | `packages/health-core/src/mcp-feedback.ts` + `app/lib/github-issues.server.ts` | shipped |
 | `import_documents` (US-35) | Hosted only: extract lab files from the Dropbox folder, then commit what the user accepted | `packages/health-core/src/mcp-import.ts` + `app/lib/mcp-import.server.ts` + [mcp-build-notes.md](mcp-build-notes.md) | shipped 2026-09-04; verified live 2026-09-05 on the scratch Dropbox |
@@ -21,7 +21,7 @@ Hosted-server design: **rev 4, DECIDED: FINAL**. 2026-09-01. Brad has ruled on e
 
 **One write path.** Every surface in this table that writes reads and saves the record through `SyncManager` over a `StorageAdapter`, read, migrate, merge, conditional write on `expectedVersion`, verify. The CLI and the stdio server hand it `FileAdapter` (one local file); the hosted server hands it `DropboxAdapter` or `DriveAdapter`, chosen by the provider sealed into the bearer token. The database of record is a constructor argument, not a second code path.
 
-**Intent:** a web ChatGPT/Claude user clicks connect, authorizes, and their AI reads and saves their health record in THEIR cloud. **Architecture:** fully stateless, no token table, nothing per-user in Supabase. The provider refresh token is sealed into the bearer token we issue. One exception, for one invented account: the OpenAI reviewer sign-in (§1, Brad's exception).
+**Intent:** a web ChatGPT/Claude user clicks connect, authorizes, and their AI reads and saves their health record in THEIR cloud. **Architecture:** sealed credentials and shared hashed claims. The provider refresh token is sealed into the bearer token we issue. One exception, for one invented account: the OpenAI reviewer sign-in (§1, Brad's exception).
 
 Closes the gap `docs/guides/getting-started.md` admits: "A web AI cannot write to your Dropbox or Drive… That is the clunky step."
 
@@ -33,7 +33,7 @@ Closes the gap `docs/guides/getting-started.md` admits: "A web AI cannot write t
 
 **Split custody.** The AI vendor holds a sealed blob, AES-256-GCM ciphertext, useless to them. We hold the key and hold no blob. Compromise needs our Fly secrets *and* a vendor's token store: ciphertext and key never sit in one organisation. The one exception is the invented app reviewer account (below): its Dropbox token is a Fly secret, so for that account alone our server holds the credential outright.
 
-**What we keep per user: no record of them.** Not "nothing." In memory and outside our control there exist per-IP rate maps, the CIMD metadata cache, Fly's proxy/router metadata, and Sentry event metadata. None is health data and none is a per-user row we can query, but the honest claim is *no durable per-user state*, not amnesia.
+**What we keep.** Supabase holds value-free counters and hashed claims for codes, confirmations, imports and refresh rotation. Claims contain a hash, kind and timestamp. Rate maps and the client metadata cache live in memory. Fly and Sentry also hold request metadata.
 
 **What transits.** The record's bytes, in memory, for one tool call. Chat and lab extraction already transit health values (constitution, US-12/15/16).
 
@@ -43,12 +43,12 @@ Closes the gap `docs/guides/getting-started.md` admits: "A web AI cannot write t
 
 **Why the front door counts its refusals.** `mcp_connect` counts successes only, so a funnel reading zero could not tell "nobody tried" from "everybody was refused" — and for two weeks it was the latter (§ the 2026-09-16 archive entry). Four more rows close it: `mcp_authorize_shown` {client}, `mcp_authorize_refused` {client, reason}, `mcp_consent_posted` {client, provider} and `mcp_connect_failed` {client?, provider?, reason}. The `reason` is a closed word from `MCP_OAUTH_REASONS` naming the CHECK that failed — `unknown-client`, `redirect-uri`, `rate-limited`, `exchange-failed` and the rest — never the value that failed it. `checkAuthorize` returns that word, so the route never reads an English description back to guess. `/token` counts too (added 2026-09-17): it answers one `invalid_grant` on every dead grant on purpose, so only the counter can say which check failed — `token-bad-request`, `token-grant-type`, `token-dead-code`, `token-client`, `token-redirect`, `token-pkce`, `token-replayed`, `token-claim-unavailable`, `token-dead-refresh`. Without them a connection that got a code and never became a token left no row at all.
 
-**What is genuinely new and worse.** Today Brad's server *cannot* read a record. After this, a live bearer token is a standing capability over one folder in a user's cloud, and **our server reads health values in memory on every call.** Statelessness removes our breach surface; it does not remove the capability.
+**Record access.** The server opens the provider credential in memory to work with the user’s cloud folder. It stores neither the bearer nor the record.
 
 **Revocation.**
 - *Can:* expire, access blob 1 h, refresh blob 90 d (§4 explains why that number is ours).
-- *Can:* kill everything at once by rotating `MCP_SEAL_KEYS` with no overlap. All-or-nothing; our only server-side revocation for real users. (The reviewer account's sessions also end when its secrets are unset or rotated: below.)
-- *Cannot:* revoke one user. A denylist needs state.
+- *Can:* kill everything at once by rotating `MCP_SEAL_KEYS` with no overlap. (The reviewer account's sessions also end when its secrets are unset or rotated: below.)
+- *Can:* end one chain on late reuse (§4). There is no user directory.
 - *Real kill switch is provider-side,* which is right for local-first: `dropbox.com/account/connected_apps` or `myaccount.google.com/connections`.
 - *Shared app identity is unavoidable.* Separate identities per surface were evaluated and are impossible: Dropbox app-folder scoping and Google `drive.file` visibility are both tied to the app, so a second identity sees an empty folder. Unlinking therefore **also disconnects this website from the folder**. Disclosed, not hidden.
 - *Also lost with the table:* we cannot list which AIs are connected.
@@ -74,7 +74,7 @@ It ships in `docs/user-stories.md` **in the same commit as Phase-1 code: never b
 
 | New | Why not smaller |
 | --- | --- |
-| `app/routes/mcp.$.tsx` | MCP endpoint plus `/authorize`, `/token`, `/register`, `/callback`. One splat, one file. No `/disconnect`: with no state to delete there is nothing for it to do, and the real revocation is the provider's own settings page (§1). |
+| `app/routes/mcp.$.tsx` | MCP endpoint plus `/authorize`, `/token`, `/register`, `/callback`. One splat, one file. No `/disconnect`: users disconnect through the provider's own settings page (§1). |
 | `app/routes/[.]well-known.$.tsx` | RFC 9728 and RFC 8414 documents must sit at host root, so they cannot live under `/mcp`. One splat serves both. |
 | `app/lib/mcp.server.ts` | Dispatch, corrections guards, write budget, -32603 gate. Tool definitions live in `packages/health-core/src/mcp-tool-catalogue.ts` and Zod schemas in `mcp-tool-contract.ts`; import each from its own module. |
 | `app/lib/mcp-config.server.ts` | The two secrets, the on switch, the public URLs. |
@@ -93,7 +93,7 @@ It ships in `docs/user-stories.md` **in the same commit as Phase-1 code: never b
 | Secret | Use | Rotation |
 | --- | --- | --- |
 | `MCP_SEAL_KEYS` | Ordered list of 32-byte keys; `kid` = a short SHA-256 fingerprint of the key (`mcp-seal.server.ts`), not an index. Seal with the **first**, accept **any**. Rotation is one atomic `fly secrets set`: prepend the new key. No window where a machine holds a partial view. | Overlap keeps a leaked key live up to the refresh lifetime (90 d); no-overlap forces every user to reconnect. **Default incident response is no-overlap**, because a leaked seal key is retroactive (§4). |
-| `MCP_CLIENT_HMAC_KEY` | HMAC over self-contained DCR `client_id`s. | **User-visible, not silent.** Anthropic freezes a connector's auth settings after it is added, so rotation forces every affected user to **remove and re-add the connector**. Rotate only with a comms plan. |
+| `MCP_CLIENT_HMAC_KEY` | HMAC over self-contained DCR `client_id`s and a separate digest for legacy refresh chains. Keep stable until the last legacy grant expires. | **User-visible, not silent.** Anthropic freezes a connector's auth settings after it is added, so rotation forces every affected user to **remove and re-add the connector**. Rotate only with a comms plan. |
 | `MCP_ISSUER` | The `iss` this server claims (RFC 9207) and the value discovery advertises. Defaults to `https://mcp.drstanfield.com` (`app/lib/mcp-config.server.ts`) if unset. | Changing it invalidates every blob sealed under the old value's AAD binding via `resource`; treat it as fixed. |
 | `DROPBOX_APP_KEY` | The Dropbox app id used for the provider OAuth leg. Same app as the widget's (`widget-src/src/storage/dropbox.ts`), now used as a confidential client with its secret. | Rotating it needs a matching Dropbox console change; every connected user reconnects. |
 | `DROPBOX_APP_SECRET` | The confidential-client secret paired with `DROPBOX_APP_KEY`. | Same as above. |
@@ -146,7 +146,7 @@ The hosted surface exposes **every tool in `MCP_TOOLS`**, the shared list the lo
 
    **Stated honestly: this bound is per machine, and it is per hour, not per connection lifetime.** N Fly machines multiply it by N, and an attacker willing to wait gets a fresh allowance every hour. It bounds the *rate* of silent falsification, not the total.
 
-   **A lifetime pool was specified here (`max_writes` sealed into the blob and spent by refreshing) and has been REMOVED (2026-09-02, security review).** It failed in both directions. It charged an honest client 60 writes for every refresh whether or not it wrote anything, so roughly fifty refreshes, a fortnight of ordinary hourly renewal, left a user permanently unable to write, told "try again shortly", which was false. And it bounded no attacker: replaying one refresh blob yields a fresh access blob every time, because the ciphertext a vendor holds can never be updated by us. A quota that cannot be decremented is not a quota.
+   Refreshing leaves the connection key unchanged. The hourly allowance also applies across generations.
 
 **Vendor confirmation prompts are NOT a security boundary:** the MCP spec states annotations are untrusted hints, and "always allow" is one click. Do not count them.
 
@@ -170,7 +170,7 @@ Every write: read → `migrateFile` → apply → `mergeFiles` → conditional w
 
 **Seal specification.** Payload → 12-byte CSPRNG nonce (prepended) → AES-256-GCM under a **per-type key** `HKDF(MCP_SEAL_KEYS[kid], info = "mcp/" + typ + "/v1")`, with **AAD = kid ‖ typ ‖ client_id ‖ resource**. AAD gives domain separation (a state blob can never be presented as an access blob) and binds each blob to its client and audience. **Padding: fixed-bucket to 256/512/1024/2048/4096 bytes** (`BUCKETS` in `mcp-seal.server.ts`), without it, blob length leaks the provider and roughly which credential is inside.
 
-**Stateless flow.** `/mcp/authorize` validates client, PKCE `S256` only, and `resource`, then shows **our** consent screen, required anyway by the confused-deputy rule, since we forward to a static upstream client id. Sealed `state` carries {client_id, redirect_uri, code_challenge, clientState, nonce, exp +10 min}.
+**Authorization flow.** `/mcp/authorize` validates client, PKCE `S256` only, and `resource`, then shows **our** consent screen, required anyway by the confused-deputy rule, since we forward to a static upstream client id. Sealed `state` carries {client_id, redirect_uri, code_challenge, clientState, nonce, exp +30 min}.
 
 **The consent POST's CSRF defence is the `Origin` check, not the cookie.** The cookie is SET by that POST, so `SameSite=Lax` protects nothing there; what does is §6's rule that a present-and-foreign `Origin` gets 403. Browsers attach an `Origin` to every cross-site POST, as the literal string `null` when the referrer is suppressed, which is why the consent page is served `Referrer-Policy: same-origin` and not `no-referrer`: under `no-referrer` a real browser posted the form with `Origin: null`, our own check refused it, and the consent step could not complete at all.
 
@@ -185,7 +185,7 @@ provider, success or not, no values and nothing that names a person. Two of thos
 were true in the code and absent from the screen, which is a disclosure gap and not a
 cosmetic one. A tool added later without a line here is the same bug again.
 
-**The consent screen is enforced by a cookie, not by convention** (added 2026-09-02, security review). Pressing Connect is what mints a 32-byte CSPRNG nonce; the sealed state naming it goes into a first-party `__Host-mcp-state` cookie (Secure, HttpOnly, SameSite=Lax, Path=/, 10 min) and **Dropbox is handed the nonce alone** as its `state`. `/mcp/callback` requires the cookie, unseals it, compares Dropbox's echoed `state` to the sealed nonce timing-safely, and clears the cookie. Without the cookie it is a 400 page and no redirect. This closes two things at once: a state blob obtained from an unauthenticated `GET /mcp/authorize` could otherwise be replayed straight into a forged callback, skipping consent entirely; and the sealed state was ~1 KB against Dropbox's documented 500-byte `state` limit. Still no server-side state: the cookie is the browser's copy, sealed. **Ceiling:** the sealed state carries the client id, and browsers cap a cookie near 4 KB, so a CIMD client id of a few thousand characters would make the consent step fail. Real ids are far short of it (`resolveClient` caps at 4096 chars, and a vendor's is ~50), but the limit is the cookie's, not ours. **That ceiling is also what caps the client's `state` (2026-09-02).** `state` was being truncated at 512 characters, which broke every ChatGPT connection: OpenAI sends 521, so it is now bounded and REFUSED at `MAX_STATE_LENGTH = 1024` rather than shortened. 1024 was measured, not chosen: it keeps the sealed state inside the 2048 padding bucket and the Set-Cookie line near 3.1 KB, where 2048 would reach the 4096 bucket and a ~5.8 KB cookie the browser silently drops. Provider callback exchanges for the provider refresh token and mints an auth-code blob (exp **+60 s**). `/mcp/token` unseals, verifies PKCE/client/redirect/expiry, issues access (1 h) and refresh (90 d) blobs. `/token` is `application/x-www-form-urlencoded`; `/register` is `application/json`, two parsers in one route file, a real trap. A dead grant returns `invalid_grant`, never a custom code, or Claude never recovers.
+**The consent screen is enforced by a cookie, not by convention** (added 2026-09-02, security review). Pressing Connect is what mints a 32-byte CSPRNG nonce; the sealed state naming it goes into a first-party `__Host-mcp-state` cookie (Secure, HttpOnly, SameSite=Lax, Path=/, 30 min) and **Dropbox is handed the nonce alone** as its `state`. `/mcp/callback` requires the cookie, unseals it, compares Dropbox's echoed `state` to the sealed nonce timing-safely, and clears the cookie. Without the cookie it is a 400 page and no redirect. This closes two things at once: a state blob obtained from an unauthenticated `GET /mcp/authorize` could otherwise be replayed straight into a forged callback, skipping consent entirely; and the sealed state was ~1 KB against Dropbox's documented 500-byte `state` limit. The browser holds the sealed cookie. **Ceiling:** the sealed state carries the client id, and browsers cap a cookie near 4 KB, so a CIMD client id of a few thousand characters would make the consent step fail. Real ids are far short of it (`resolveClient` caps at 4096 chars, and a vendor's is ~50), but the limit is the cookie's, not ours. **That ceiling is also what caps the client's `state` (2026-09-02).** `state` was being truncated at 512 characters, which broke every ChatGPT connection: OpenAI sends 521, so it is now bounded and REFUSED at `MAX_STATE_LENGTH = 1024` rather than shortened. 1024 was measured, not chosen: it keeps the sealed state inside the 2048 padding bucket and the Set-Cookie line near 3.1 KB, where 2048 would reach the 4096 bucket and a ~5.8 KB cookie the browser silently drops. Provider callback exchanges for the provider refresh token and mints an auth-code blob (exp **+60 s**). `/mcp/token` unseals, verifies PKCE/client/redirect/expiry, claims the code once and issues access (1 h) and refresh (90 d) blobs. `/token` is `application/x-www-form-urlencoded`; `/register` is `application/json`, two parsers in one route file, a real trap. A dead grant returns `invalid_grant`, never a custom code, or Claude never recovers.
 
 **Provider leg.** Reuse the existing OAuth clients, mandatory, per §1's shared-identity finding. Same `GOOGLE_DRIVE_CLIENT_ID`/`GOOGLE_DRIVE_SECRET` from `app/routes/api.google-token.ts`. The server reads its own `DROPBOX_APP_KEY` Fly secret, but it is the same Dropbox app as the widget's (`widget-src/src/storage/dropbox.ts`), now with its secret as a confidential client. Scopes: Dropbox `files.content.read`, `files.content.write`, `files.metadata.read`; Google `drive.file` only.
 
@@ -193,19 +193,21 @@ cosmetic one. A tool added later without a line here is the same bug again.
 
 | Threat | Position |
 | --- | --- |
-| **Retroactive key compromise** | An access blob wraps a **non-expiring** provider credential. Our `exp` is *advisory*, enforced only by our own unseal path. A leaked `MCP_SEAL_KEYS` opens **every blob ever issued**, including expired ones captured months earlier. The worst property of the design, and why no-overlap rotation is the default incident response. |
+| **Retroactive key compromise** | An access blob wraps a **non-expiring** provider credential. The seal checks expiry and PostgreSQL checks it again during rotation. A leaked `MCP_SEAL_KEYS` opens **every blob ever issued**, including expired ones captured months earlier. Rotate without overlap in response. |
 | **Provider adopts refresh-token rotation** | Verified 2026-09-01: **neither Dropbox nor Google rotates refresh tokens on refresh.** The design depends on it. If either adopts rotation, every connection breaks **simultaneously** with no server-side remedy, we hold no row to update (only the reviewer account's token, a Fly secret, could be re-minted). This closes the door on generic/self-declared providers. |
 | **Google's 100-refresh-token cap** | Per account **per client id**, shared with the widget. A widget reconnect can therefore **evict the MCP grant** (Google silently drops the oldest). Never mint a spare token. |
-| Vendor token store leaks | **The provider credential is safe; our endpoint is not.** The Dropbox refresh token inside is ciphertext and inert without our key, but the blob itself is a live bearer against `/mcp` until its absolute expiry, and using it needs no key at all. What split custody protects is the PROVIDER credential, not access to this server. |
+| Vendor token storage | The provider credential stays sealed. Access tokens authorize reads until expiry. Chained record writes also require an active chain. |
 | Token passthrough | Forbidden by spec and construction: we mint our own token, validate audience, never forward a provider token. |
 | Authorization code redemption | Within 60 seconds, redemption requires the PKCE `code_verifier` and a successful shared claim on the hashed code ID. A repeat or unavailable store returns `invalid_grant`. The funnel records store unavailability as `token-claim-unavailable`. |
 | Prompt injection | §3, the silent-falsification residual, knowingly accepted, bounded by the four mandatory mitigations (`expectedValue`, 90-day age limit, per-call caps, the 5×-weighted hourly write allowance). |
 | Abuse | Per-IP, per-machine limiter, fine against floods, useless when distributed. No Anthropic spend here, so the app-proxy HMAC's cost rationale does not transfer. |
 | Tenant isolation | One rule: the connection derives from the bearer token and nothing else. No tool argument ever names a user, file, or path. |
 
-**An access token minted just before the refresh expiry outlives it, by up to an hour.** The refresh blob's `exp` is absolute from consent; an access blob issued at 89 days 23 h carries its own hour. The connection is therefore dead for renewal but alive for calls for up to 60 more minutes. Accepted: bounding it would mean clamping the access `exp`, and `expires_in` must stay honest for the client's proactive refresh (§7).
+**An access token minted just before the refresh expiry outlives it, by up to an hour.** The refresh blob's `exp` is absolute from code redemption; an access blob issued at 89 days 23 h carries its own hour. The connection is therefore dead for renewal but alive for calls for up to 60 more minutes. Accepted: bounding it would mean clamping the access `exp`, and `expires_in` must stay honest for the client's proactive refresh (§7).
 
-**The 90-day refresh lifetime is ours, not a provider requirement.** Dropbox refresh tokens have no idle expiry; we cap deliberately to bound how long a leaked blob stays useful. Cost: quarterly re-consent for every active user, real friction on an annual-cadence product.
+**Refresh rotation (US-32 AC72).** Apply the manual SQL and deploy support everywhere before setting `MCP_REFRESH_ROTATION=on`. Only that exact setting starts chains. Code redemption uses the code ID. Equivalent legacy grants share generation zero via a keyed digest of client, provider, original expiry and grant identity. Both paths issue generation one. With rotation off, existing chains still advance and record first uses. Late retries are allowed and counted under `token-replayed` with detail `late-allowed`. Ended chains stay ended.
+
+The database serializes each chain. A retry returns the same logical successor until 30 seconds after that successor’s first use. With rotation on, an older token used later ends the chain and requires reconnecting. A holder who keeps the current token goes undetected. Rotation never extends the original 90 days. An ended chain gets a 401 on record writes. Calls already admitted may finish. Reads may continue for the remaining access hour.
 
 ---
 
@@ -270,11 +272,12 @@ Residual, disclosed: our write is **durable-by-retry**, not serialised. Since 20
 | --- | --- |
 | Provider outage | One MCP error naming the provider. No retry storm. |
 | Access blob expired | Client refreshes; Claude reactively on 401, proactively ≤5 min before expiry, so `expires_in` must be honest. **A blob already in vendor hands can never be updated by us**, contents are frozen at issue, which is why no quota can live inside one (§3 mitigation 4). |
-| Refresh blob or grant dead | `invalid_grant` → 401 → client re-runs OAuth. Causes: user revoked, six months idle (Google), Google testing-status 7-day expiry, widget reconnect evicting the grant (§4). |
+| Expired or ended refresh | `invalid_grant`. Reconnect. |
+| Claim store unavailable | Refresh rotation returns 503 `temporarily_unavailable`. A failed chain check refuses the write under `other`. Retry later. Code redemption retains `invalid_grant`. |
 | Key rotated, no overlap | Every user reconnects. Only by intent. |
 | `schemaVersion` > 1 | `SchemaTooNewError` → the call refuses, **reads included**: `SyncManager.load()` migrates before any tool runs, so a record this server only half understands is out of reach in both directions. The refusal says so. |
 
-**Latency.** Claude allows **10 s** for the token endpoint, and ours does a provider code exchange inside it. Measure it.
+**Latency.** The provider exchange runs at callback. Within Claude’s 10-second token budget, rotation uses one database RPC with a five-second deadline. A chained record write adds one indexed lookup before receipt or provider work. Reads skip it.
 
 **Shipping gates.** Google project published, not "Testing," or Drive refresh tokens die after 7 days. Dropbox freezes new links two weeks after the 50th user without production approval (500 ceiling).
 
@@ -293,7 +296,7 @@ Brad's ruling: build the full thing. The recruitment gate is removed. The phase 
 
 **Phase 1: hosted, Dropbox only (~5–8 days).** Everything in §2 and §4.
 - [x] Move `adapter.ts` + `sync-manager.ts` to health-core; update `widget-src` imports; existing sync-manager tests stay green.
-- [x] `app/lib/mcp-{config,seal,clients,grants,authorize,providers}.server.ts`: seal/unseal (§4 spec), stateless AS, CIMD fetch policy, DCR fallback, Dropbox confidential client. (Split out of one 999-line auth-server module on 2026-09-02; a pure move.)
+- [x] `app/lib/mcp-{config,seal,clients,grants,authorize,providers}.server.ts`: seal/unseal (§4 spec), authorization server, CIMD fetch policy, DCR fallback, Dropbox confidential client. (Split out of one 999-line auth-server module on 2026-09-02; a pure move.)
 - [x] `record-edits.ts`: add `expectedValue` to `CorrectValueRequest` (required hosted, optional flag in `tools/edit-record.ts`); tests; shipped CLI path unbroken.
 - [x] `app/lib/mcp.server.ts`: JSON-RPC dispatch, the shared `MCP_TOOLS` list, Zod schemas, per-call caps, 90-day correction age limit, and the per-connection hourly write allowance with corrections weighted 5×.
 - [x] Slot-occupied add returns a rejection naming the held row and pointing at `correct_value` (mirror `refuse()` in `tools/edit-record.ts`).
@@ -322,7 +325,7 @@ Brad's ruling: build the full thing. The recruitment gate is removed. The phase 
 
 ## 9. What this does not do
 
-No health data in Supabase. The connector's only Supabase writes are the value-free `product_events` counters listed below. No accounts, no passwords (except the one invented reviewer login, §1), no stored email. No analytics on health content. No delete tool, no `eraseEpoch`, no reminder-token access. No WebDAV, GitHub or self-host in v1, and §4's rotation finding closes generic providers entirely. No per-user revocation, no connection list, no per-user audit trail, value-free counters (`product_events`: `mcp_connect` {client, provider, via?}, `mcp_authorize_shown` / `mcp_authorize_refused` / `mcp_consent_posted` / `mcp_connect_failed` {client, provider, reason}, `mcp_tool_call` {tool, client, outcome, reason?, step?, confirmReason?}, `mcp_import` {route, phase, file-count bucket}) and nothing that identifies a user. **No Gemini promise:** consumer custom MCP exists only inside Spark tasks, personal accounts, US-only, English-only, 18+.
+No health data in Supabase. The connector writes hashed claims and value-free `product_events` counters. No accounts, no passwords (except the one invented reviewer login, §1), no stored email. No analytics on health content. No delete tool, no `eraseEpoch`, no reminder-token access. No WebDAV, GitHub or self-host in v1, and §4's rotation finding closes generic providers entirely. No per-user revocation, no connection list, no per-user audit trail, value-free counters (`product_events`: `mcp_connect` {client, provider, via?}, `mcp_authorize_shown` / `mcp_authorize_refused` / `mcp_consent_posted` / `mcp_connect_failed` {client, provider, reason}, `mcp_tool_call` {tool, client, outcome, reason?, step?, confirmReason?}, `mcp_import` {route, phase, file-count bucket}) and nothing that identifies a user. **No Gemini promise:** consumer custom MCP exists only inside Spark tasks, personal accounts, US-only, English-only, 18+.
 
 ---
 

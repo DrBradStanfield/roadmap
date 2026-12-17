@@ -60,10 +60,11 @@ export const MCP_OAUTH_REASONS = [
   'token-redirect',
   /** The `code_verifier` does not answer the PKCE challenge. */
   'token-pkce',
+  /** The shared store could not decide a code or refresh claim. */
   'token-claim-unavailable',
-  /** The shared store already holds this code's claim. */
+  /** A code was used twice or an older refresh arrived after grace. */
   'token-replayed',
-  /** The refresh token was dead, expired or tampered with. */
+  /** The refresh token was expired, malformed or on an ended chain. */
   'token-dead-refresh',
   // US-32 AC38, AC49, the app reviewer sign-in on our own consent page.
   /** A wrong reviewer username or password. */
@@ -98,7 +99,8 @@ export const MCP_OAUTH_DETAILS = {
   /** Nothing was sent, or what was sent would not unseal (expired or tampered). */
   'no-cookie': ['missing', 'unseal-failed'],
   'token-dead-code': ['missing', 'unseal-failed'],
-  'token-dead-refresh': ['missing', 'unseal-failed'],
+  'token-dead-refresh': ['missing', 'unseal-failed', 'ended', 'expired'],
+  'token-replayed': ['late-allowed'],
   /** A list holding a Google relay redirect that was not Gemini's exact shape, or anything else. */
   'register-redirect': ['gemini-like', 'other'],
 } as const satisfies Partial<Record<McpOAuthReason, readonly string[]>>;

@@ -92,7 +92,7 @@ vi.mock('./supabase-client.server', async () => {
   const { createClient } = await import('@supabase/supabase-js');
   const json = (v: unknown, status = 200, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', ...headers } });
-  const NOT_FILTERS = new Set(['select', 'order', 'limit', 'columns']);
+  const NOT_FILTERS = new Set(['on_conflict', 'select', 'order', 'limit', 'columns']);
 
   function predicate(path: string, raw: string): (r: Record<string, unknown>) => boolean {
     const dot = raw.indexOf('.');
@@ -161,6 +161,8 @@ vi.mock('./supabase-client.server', async () => {
       case 'POST': {
         const row = JSON.parse(req.body) as Partial<Row>;
         if (db.table.some((r) => r.youtube_comment_id === row.youtube_comment_id)) {
+          // ON CONFLICT DO NOTHING answers no row; a plain insert is refused, as Postgres does.
+          if (/resolution=ignore-duplicates/.test(req.prefer) && url.searchParams.get('on_conflict') === 'youtube_comment_id') return json([], 201);
           return json({ code: '23505', message: 'duplicate key value violates unique constraint' }, 409);
         }
         const full: Row = {
@@ -1524,8 +1526,11 @@ describe('condition 6: the deploy window', () => {
     seedPosted('c1', { posted_youtube_id: null, user_channel: null, user_comment: null, reply_text: null, posted_at: '2026-11-12T09:00:00.000123Z' });
     const bot = await bootMachine();
     const store = await import('./youtube-bot-store.server');
-    // Today's claim returns the row id or null; the code before C15 returned false at the same 23505 line.
+    // A comment already claimed answers null without a refused insert, so the database logs no error for it.
     expect(await store.claimComment('c1')).toBeNull();
+    const claim = db.requests.filter((r) => r.method === 'POST').at(-1);
+    expect(claim?.prefer).toContain('resolution=ignore-duplicates');
+    expect(claim?.params.get('on_conflict')).toBe('youtube_comment_id');
     expect(await bot.readPostingCaps()).toMatchObject({ dailyCount: 1, videoPostCounts: new Map([['v1', 1]]) });
   });
 });

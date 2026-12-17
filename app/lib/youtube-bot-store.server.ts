@@ -30,15 +30,11 @@ export async function claimComment(commentId: string): Promise<number | null> {
   if (!supabaseAdmin) return null;
   const { data, error } = await supabaseAdmin
     .from('youtube_bot_log')
-    .insert({ youtube_comment_id: commentId, posted: false })
+    // ON CONFLICT DO NOTHING: a comment already claimed answers no row, and Postgres logs no error for it.
+    .upsert({ youtube_comment_id: commentId, posted: false }, { onConflict: 'youtube_comment_id', ignoreDuplicates: true })
     .select('id')
     .maybeSingle();
-  if (error) {
-    // 23505 = unique_violation — another machine claimed it. Expected, not an error.
-    if (error.code === '23505') return null;
-    // Any other DB error: surface it.
-    throw error;
-  }
+  if (error) throw error;
   return data?.id ?? null;
 }
 

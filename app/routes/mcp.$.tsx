@@ -44,6 +44,7 @@ import {
   providerLabel,
   providerTag,
 } from '../lib/mcp-providers.server';
+import { rotateRefresh, rotationEnabled } from '../lib/mcp-rotation.server';
 import { packSealed, unpackSealed } from '../lib/mcp-seal.server';
 import { reviewerClient, reviewerFailures, reviewerGeneration, reviewerLoginMatches, reviewerOffered } from '../lib/mcp-reviewer.server';
 import type { McpOAuthDetail, McpOAuthReason } from '../../packages/health-core/src/product-events';
@@ -385,8 +386,7 @@ function reviewerSignIn(request: Request, form: URLSearchParams, state: StatePay
  * replayed, tampered, wrong client — because a custom code is one Claude never
  * recovers from, and a specific one tells an attacker which check they failed.
  *
- * Claude allows 10 seconds here and the code grant does a Dropbox exchange
- * inside that budget. Measure it (design §7).
+ * The provider exchange already happened at callback.
  */
 async function tokenEndpoint(request: Request): Promise<Response> {
   // A flood brake only: a whole vendor's users share one egress range, so this
@@ -425,7 +425,8 @@ async function tokenEndpoint(request: Request): Promise<Response> {
     // A reviewer code never resolves to the token here: it is re-sealed with
     // its generation, and only if that generation is still the live one.
     if (!grantLive(code)) return dead('reviewer-generation');
-    return Response.json(issueTokens(clientId, code.provider, code, Date.now()), { headers: NO_STORE });
+    const first = rotationEnabled() ? { chain: code.jti, generation: 1 } : undefined;
+    return Response.json(issueTokens(clientId, code.provider, code, Date.now(), undefined, first), { headers: NO_STORE });
   }
 
   if (grant === 'refresh_token') {
@@ -437,8 +438,15 @@ async function tokenEndpoint(request: Request): Promise<Response> {
     if (!refresh) return dead('token-dead-refresh', sealMiss(form.get('refresh_token')));
     if (refresh.clientId !== clientId) return dead('token-client');
     if (!grantLive(refresh)) return dead('reviewer-generation');
-    // The original expiry travels through, so 90 days runs from consent.
-    return Response.json(issueTokens(clientId, refresh.provider, refresh, Date.now(), refresh.exp), {
+    const next = refresh.chain !== undefined || rotationEnabled() ? await rotateRefresh(refresh) : undefined;
+    if (next === 'unavailable') {
+      connectFailed('token-claim-unavailable', refresh);
+      return oauthError('temporarily_unavailable', 'Please retry shortly', 503);
+    }
+    if (next === 'replay') return dead('token-replayed');
+    if (typeof next === 'string') return dead('token-dead-refresh', next);
+    if (next?.late) connectFailed('token-replayed', refresh, 'late-allowed');
+    return Response.json(issueTokens(clientId, refresh.provider, refresh, Date.now(), refresh.exp, next?.rotation), {
       headers: NO_STORE,
     });
   }
