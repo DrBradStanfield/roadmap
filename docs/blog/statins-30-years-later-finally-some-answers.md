@@ -1,5 +1,5 @@
 ---
-title: "Statins, 30 Years Later: Finally Some Answers!"
+title: "The Statin Debate Just Changed (New 30-Year Study)"
 url: "https://drstanfield.com/blogs/articles/statins-30-years-later-finally-some-answers"
 commerceUrl: "https://microvitamin.com/blogs/articles/30-year-statin-study-results"
 youtube: "https://www.youtube.com/watch?v=4kjRpnMYgwQ"
