@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts",
+  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts",
   "birthYearMin": 1900,
   "latestBirthMonth": [
     {
@@ -133,5 +133,52 @@
   },
   "recordChangedSinceAsked": "Not saved: your record changed since you asked.",
   "chatDeleted": "Your chat history was deleted.",
-  "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic)."
+  "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic).",
+  "chat": {
+    "questionChars": 8000,
+    "historyMessages": 20,
+    "cutNotice": "Your message was cut at 8,000 characters.",
+    "cuts": [
+      {
+        "text": "abcd",
+        "max": 3,
+        "kept": "abc"
+      },
+      {
+        "text": "abc",
+        "max": 3,
+        "kept": "abc"
+      },
+      {
+        "text": "ab",
+        "max": 3,
+        "kept": "ab"
+      },
+      {
+        "text": "ab😀c",
+        "max": 3,
+        "kept": "ab"
+      },
+      {
+        "text": "ab😀c",
+        "max": 4,
+        "kept": "ab😀"
+      },
+      {
+        "text": "😀",
+        "max": 1,
+        "kept": ""
+      },
+      {
+        "text": "éx",
+        "max": 1,
+        "kept": "e"
+      },
+      {
+        "text": "",
+        "max": 0,
+        "kept": ""
+      }
+    ]
+  }
 }

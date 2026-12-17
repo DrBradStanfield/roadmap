@@ -37,4 +37,15 @@ final class ChatContextGuardTests: XCTestCase {
         let padding = String(repeating: "x", count: ChatClient.maxContextBytes)
         XCTAssertThrowsError(try body(#"{"unitSystem":"si","pad":"\#(padding)"}"#))
     }
+
+    /// US-52 AC28: a question carries the latest 20 earlier turns, as the web sends (chat-api.ts).
+    func testAQuestionCarriesTheLatestTwentyTurns() throws {
+        let turns = (0..<22).map { ChatClient.Turn(role: $0 % 2 == 0 ? "user" : "assistant", content: "turn \($0)") }
+        let body = try ChatClient.body(message: "Hi", conversationId: "c1", history: turns, contextJSON: #"{"unitSystem":"si"}"#)
+        let sent = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let history = try XCTUnwrap(sent["history"] as? [[String: String]])
+        XCTAssertEqual(history.count, ChatLimits.maxHistoryMessages)
+        XCTAssertEqual(history.first?["content"], "turn 2")
+        XCTAssertEqual(history.last?["content"], "turn 21")
+    }
 }

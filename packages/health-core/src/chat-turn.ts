@@ -12,6 +12,8 @@ import type { SaveChange } from './chat-save';
 import { cutText } from './chat-history';
 
 export const MAX_CHARS = 8000;
+/** A longer question keeps its first MAX_CHARS and the chat says so, on the web and the iPhone (US-15 AC26). */
+export const CUT_NOTICE = `Your message was cut at ${MAX_CHARS.toLocaleString('en')} characters.`;
 export const OFFLINE_ERROR = "You're offline. Check your connection and try again.";
 /** Under a reply the chat-history file did not take, held or lost (US-15 AC89). */
 export const REPLY_NOT_SAVED = 'This reply was not saved to your chat history.';
