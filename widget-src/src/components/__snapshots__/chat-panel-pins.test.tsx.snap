@@ -12,7 +12,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a connected key (Pages) 
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -127,7 +127,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a connected key (Pages) 
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -222,7 +222,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a conversation that fail
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -337,7 +337,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a conversation that fail
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -428,7 +428,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a subscription change ca
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -543,7 +543,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a subscription change ca
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -669,7 +669,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a thread with an answer 
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -784,7 +784,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a thread with an answer 
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -891,7 +891,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > an error 1`] = `
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -1006,7 +1006,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > an error 1`] = `
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -1081,7 +1081,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > another tab is replying 
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -1196,7 +1196,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > another tab is replying 
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -1277,7 +1277,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > empty 1`] = `
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -1392,7 +1392,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > empty 1`] = `
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -1403,7 +1403,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > empty 1`] = `
             class="chat-empty"
           >
             <p>
-              Ask about your personalized suggestions based on your health data, clinical research, and the preventative care algorithm.
+              Ask about your saved record, what a test measures, or what the guidelines and the research say. For your own results, talk to your doctor.
             </p>
           </div>
         </div>
@@ -1459,7 +1459,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > history open 1`] = `
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -1577,7 +1577,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > history open 1`] = `
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -1666,7 +1666,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > loading a conversation 1
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -1781,7 +1781,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > loading a conversation 1
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -1848,7 +1848,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > muted (before the onboar
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -2030,7 +2030,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > offline 1`] = `
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -2145,7 +2145,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > offline 1`] = `
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -2156,7 +2156,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > offline 1`] = `
             class="chat-empty"
           >
             <p>
-              Ask about your personalized suggestions based on your health data, clinical research, and the preventative care algorithm.
+              Ask about your saved record, what a test measures, or what the guidelines and the research say. For your own results, talk to your doctor.
             </p>
           </div>
         </div>
@@ -2217,7 +2217,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > streaming the answer 1`]
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -2332,7 +2332,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > streaming the answer 1`]
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -2424,7 +2424,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > the key gate (Pages) 1`]
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -2539,7 +2539,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > the key gate (Pages) 1`]
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -2621,7 +2621,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > the rate limit 1`] = `
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -2736,7 +2736,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > the rate limit 1`] = `
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -2811,7 +2811,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > thinking (this tab asked
       <div
         class="hr-col-title"
       >
-        Ask about your plan
+        Ask about your health
       </div>
     </div>
     <div
@@ -2926,7 +2926,7 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > thinking (this tab asked
             <p
               class="chat-header-sub"
             >
-              Answers cite your plan & the guidelines above
+              Answers use your record & the guidelines above
             </p>
           </div>
         </div>
@@ -3040,7 +3040,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > a connected key (Pages
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -3158,7 +3158,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > a conversation that fa
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -3272,7 +3272,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > a subscription change 
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -3421,7 +3421,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > a thread with an answe
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -3551,7 +3551,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > an error 1`] = `
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -3649,7 +3649,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > another tab is replyin
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -3753,7 +3753,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > empty 1`] = `
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -3773,7 +3773,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > empty 1`] = `
           class="chat-empty"
         >
           <p>
-            Ask about your personalized suggestions based on your health data, clinical research, and the preventative care algorithm.
+            Ask about your saved record, what a test measures, or what the guidelines and the research say. For your own results, talk to your doctor.
           </p>
         </div>
       </div>
@@ -3843,7 +3843,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > history open 1`] = `
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -3941,7 +3941,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > loading a conversation
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -4121,7 +4121,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > offline 1`] = `
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -4141,7 +4141,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > offline 1`] = `
           class="chat-empty"
         >
           <p>
-            Ask about your personalized suggestions based on your health data, clinical research, and the preventative care algorithm.
+            Ask about your saved record, what a test measures, or what the guidelines and the research say. For your own results, talk to your doctor.
           </p>
         </div>
       </div>
@@ -4216,7 +4216,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > streaming the answer 1
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -4331,7 +4331,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > the key gate (Pages) 1
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -4436,7 +4436,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > the rate limit 1`] = `
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button
@@ -4534,7 +4534,7 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > thinking (this tab ask
         <p
           class="chat-header-sub"
         >
-          Answers cite your plan & the guidelines above
+          Answers use your record & the guidelines above
         </p>
       </div>
       <button

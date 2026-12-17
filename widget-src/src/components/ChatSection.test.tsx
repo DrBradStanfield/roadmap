@@ -116,8 +116,8 @@ describe('US-15 AC12 — chat copy follows the store surface', () => {
     const expanded = container.textContent;
     expect(container.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Health by Dr Brad Chat');
     expect(expanded).toContain('Discuss your health');
-    expect(expanded).toContain('Answers cite your plan & the guidelines above');
-    expect(expanded).toContain('Ask about your personalized suggestions based on your health data, clinical research, and the preventative care algorithm.');
+    expect(expanded).toContain('Answers use your record & the guidelines above');
+    expect(expanded).toContain('Ask about your saved record, what a test measures, or what the guidelines and the research say. For your own results, talk to your doctor.');
   });
 
   it('brand surface names products, not a plan', () => {

@@ -506,7 +506,7 @@ describe('US-12 AC9: the Pages build names its own transport', () => {
           : withValues));
     render_(); pick(pdf('good.pdf'), pdf('refused.pdf'), pdf('broke.pdf'));
     await findReviewValue('3.9');
-    expect(reasonFor('refused.pdf')).toBe('Not read. Anthropic refused your API key. Check the key in the "Ask about your plan" panel.');
+    expect(reasonFor('refused.pdf')).toBe('Not read. Anthropic refused your API key. Check the key in the "Ask about your health" panel.');
     expect(reasonFor('broke.pdf')).toBe('Not read. Your Anthropic account has no credit. Check its billing, then try again.');
     await waitFor(() => expect(outcomes()).toHaveLength(1));
     expect(outcomes()[0]).toEqual(expect.objectContaining({ serverError: 2, limitError: 0 }));

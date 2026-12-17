@@ -8,9 +8,9 @@ const SURFACE_COPY = {
   doctor: {
     label: 'Health by Dr Brad Chat',
     title: 'Discuss your health',
-    heading: 'Ask about your plan',
-    subtitle: 'Answers cite your plan & the guidelines above',
-    empty: 'Ask about your personalized suggestions based on your health data, clinical research, and the preventative care algorithm.',
+    heading: 'Ask about your health',
+    subtitle: 'Answers use your record & the guidelines above',
+    empty: 'Ask about your saved record, what a test measures, or what the guidelines and the research say. For your own results, talk to your doctor.',
   },
   brand: {
     get label() { return `${getAssistantName()} chat`; },

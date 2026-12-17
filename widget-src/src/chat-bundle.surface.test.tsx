@@ -72,7 +72,7 @@ afterEach(() => {
 
 describe('US-15 AC97: the bubble and the panel keep their own surface in one bundle', () => {
   it('the panel shows the doctor words; the bubble the brand words', () => {
-    expect(panelRoot().querySelector('.hr-col-title')?.textContent).toBe('Ask about your plan');
+    expect(panelRoot().querySelector('.hr-col-title')?.textContent).toBe('Ask about your health');
     expect(panelRoot().textContent).toContain('Discuss your health');
     expect(bubbleRoot().querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Synthetic Shop chat');
     expect(bubbleRoot().textContent).toContain('Ask Synthetic Shop');
