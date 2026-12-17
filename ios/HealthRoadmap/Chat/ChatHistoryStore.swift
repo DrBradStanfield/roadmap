@@ -35,16 +35,23 @@ final class ChatHistoryStore {
 
     private(set) var list = HistoryList.loaded([])
     var conversations: [ChatConversation] { list.conversations }
-    /// Moves the moment an erase writes the chat file (`writeErased`), in either mode.
-    /// An answer asked for before it is never saved after it (re-check N1): a new
-    /// conversation has no tombstone of its own to refuse it, and the record erase
-    /// that moves RecordStore.erasures may still be uploading. Read and moved on any
-    /// thread: a cloud erase writes the file on the engine's queue (`writeErased`).
+    /// Moves the moment an erase begins (`eraseBegan`) and again when it writes the chat file
+    /// (`writeErased`), in either mode. An answer asked for before it is never saved after it
+    /// (re-check N1), even when the erase is then refused (US-11 AC2h): a new conversation has no
+    /// tombstone of its own to refuse it, and the record erase that moves RecordStore.erasures may
+    /// still be uploading. Read and moved on any thread: a cloud erase writes the file on the
+    /// engine's queue (`writeErased`).
     nonisolated static var erasures: Int { erased.withLock { $0 } }
     private nonisolated static let erased = OSAllocatedUnfairLock(initialState: 0)
 
+    /// An erase begins, here or taken in from another device: no reply asked before now is saved.
+    /// The web's `eraseBegan` (widget-src/src/lib/chat-erase.ts).
+    nonisolated static func eraseBegan() { erased.withLock { $0 += 1 } }
+
     private let engine: HealthEngine
     private let file: URL
+    /// The record the file was last counted at (`ChatErase.Count`, US-25 AC79).
+    private let countFile: URL
     private let deviceId: String
 
     /// Empty until the first `refresh`.
@@ -52,6 +59,7 @@ final class ChatHistoryStore {
         self.engine = engine
         self.deviceId = deviceId
         file = folder.appending(path: "chat-history.json")
+        countFile = folder.appending(path: "chat-erase-count.json")
     }
 
     /// Reads the list again, on the engine's queue. A newer refresh wins over an older one.
@@ -154,7 +162,7 @@ final class ChatHistoryStore {
     nonisolated var writeErased: @Sendable (String?) -> Bool {
         let file = file
         return { json in
-            ChatHistoryStore.erased.withLock { $0 += 1 }
+            ChatHistoryStore.eraseBegan()
             guard let json else {
                 return (try? FileManager.default.removeItem(at: file)) != nil || !FileManager.default.fileExists(atPath: file.path(percentEncoded: false))
             }
@@ -169,6 +177,35 @@ final class ChatHistoryStore {
     func removeForErase() async -> Bool {
         let remove = writeErased
         return await engine.perform { _ in remove(nil) }
+    }
+
+    /// The record shown, from RootView at launch and at each record change (US-25 AC79): an erase
+    /// from another device erases the saved conversations as "Delete all my data" does, by the
+    /// engine's phone-erase door (its chat step alone: the record it is handed is a new one, and its
+    /// erased copy is dropped), written by `writeErased`. The count moves only once that write held,
+    /// so a failed one is tried again at the next change. One engine step, in line with a reply's
+    /// save and with another call of this, so two record changes never erase twice.
+    @discardableResult
+    func followErase(source: String, copiedFrom: String?, epoch: Int?, open: Bool) async -> ChatErase {
+        let (file, countFile, deviceId, keep) = (file, countFile, deviceId, writeErased)
+        let due = await engine.perform { engine -> ChatErase in
+            let counted = (try? Data(contentsOf: countFile)).flatMap { try? JSONDecoder().decode(ChatErase.Count.self, from: $0) }
+            let due = ChatErase.due(source: source, copiedFrom: copiedFrom, epoch: epoch, counted: counted, open: open)
+            guard due != .none, let epoch else { return due }
+            if due == .erase {
+                Self.eraseBegan()
+                let history = (try? Self.stored(file)) ?? nil
+                guard let erased = try? engine.eraseOnPhone(recordJSON: engine.newRecord(now: .now, deviceId: deviceId), historyJSON: history, now: .now, deviceId: deviceId),
+                      keep(erased.chatHistory) else { return due }
+            }
+            try? JSONEncoder().encode(ChatErase.Count(source: source, epoch: epoch)).write(to: countFile, options: .atomic)
+            return due
+        }
+        if due == .erase {
+            leave()
+            await refresh()
+        }
+        return due
     }
 
     @discardableResult

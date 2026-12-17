@@ -556,6 +556,41 @@ final class DataEraserTests: XCTestCase {
         XCTAssertEqual(screen.conversations.count, 1)
     }
 
+    // MARK: An erase that began, then was refused (US-11 AC2h)
+
+    /// A reply asked before a refused erase began is not saved, and the file is not touched;
+    /// a reply asked after it saves as usual. The web's `eraseBegan` order (roadmap-data.ts deleteUserData).
+    private func aReplyAskedBeforeARefusedEraseIsDropped(_ app: App) async throws {
+        await seedChat(app.chat)
+        let before = try Data(contentsOf: chatFile)
+        let askedAt = ChatHistoryStore.erasures
+
+        guard case .refused = await app.eraser.eraseAll() else { return XCTFail("the erase must be refused") }
+        app.eraser.seen()
+        let late = await app.chat.record(ChatExchange(conversationId: "c-late", isNew: true, userText: "Asked before", assistantText: "Answer.", isFallback: false), askedAt: askedAt)
+
+        XCTAssertEqual(late, .failed, "the reply asked before the erase began is not saved")
+        XCTAssertEqual(try Data(contentsOf: chatFile), before, "the chat file is as it was")
+        let after = await app.chat.record(ChatExchange(conversationId: "c-after", isNew: true, userText: "Asked after", assistantText: "Answer.", isFallback: false), askedAt: ChatHistoryStore.erasures)
+        XCTAssertEqual(after, .written, "a reply asked after the refused erase saves")
+        XCTAssertEqual(Set(app.chat.conversations.map(\.id)), ["c1", "c-after"])
+    }
+
+    func testAReplyAskedBeforeARefusedCloudEraseIsNotSaved_US11_AC2h() async throws {
+        dropbox.put(try record(days: ["2026-10-01"]))
+        let app = try app(connected: true)
+        await app.sync.start()
+        dropbox.online = false
+        try await aReplyAskedBeforeARefusedEraseIsDropped(app)
+    }
+
+    func testAReplyAskedBeforeARefusedPhoneEraseIsNotSaved_US11_AC2h() async throws {
+        try Data(newerRecord.utf8).write(to: phoneFile)
+        let app = try app(connected: false)
+        XCTAssertNotNil(app.store.problem, "the phone's record cannot be read, so the erase is refused (.unreadable)")
+        try await aReplyAskedBeforeARefusedEraseIsDropped(app)
+    }
+
     // MARK: A reply that does not all read (US-25 AC16h, lead S49)
 
     /// The bundled engine on the stub. The cloud erase runs as it is; `__eraseReply`, when set,

@@ -235,6 +235,7 @@ struct RootView: View {
     /// (SheetClosed.swift); dialogs, the document preview, alerts and the tour popover rely on a
     /// tab change or a return to the app. The questions rise once the sheet has gone.
     private func recordChanged() {
+        followChatErase()
         let uncounted = source != onboardedSource && countable
         switch Cover.onRecordChange(cover: cover, offer: offer, holding: eraser.holdsRemoteErases,
                                     sheetUp: TourGuide.presenting(over: window), erasedElsewhere: erasedElsewhere, uncounted: uncounted) {
@@ -244,6 +245,17 @@ struct RootView: View {
         case .takeCount?: takeCount()
         case .waitForSheets?, nil: break
         }
+    }
+
+    /// An erase from another device erases the saved conversations too, also one taken in while
+    /// the app was closed (at launch); a connect or a switch only counts (US-25 AC79). Never while
+    /// this phone's own erase runs or its words wait: the hold's lift looks again (`holdLifts`).
+    /// Keyed by the store's account-scoped `recordSource`; nil (a switch's link not yet on the record) is not open.
+    private func followChatErase() {
+        guard !eraser.holdsRemoteErases else { return }
+        let (shown, source) = (shownRecord, store.source.recordSource)
+        let copiedFrom = if case .phone(_, let from) = sync.connection { from?.rawValue } else { String?.none }
+        Task { await chat.followErase(source: source ?? "", copiedFrom: copiedFrom, epoch: shown.epoch, open: shown.open && source != nil) }
     }
 
     /// The record shown is its source's own, drawn: only it sets the erase count (S43, S72, S73).
@@ -261,6 +273,7 @@ struct RootView: View {
         var now = Transaction()
         now.disablesAnimations = true
         withTransaction(now) { send(.launched(keys.launch(needsFlow: needsFlow, erasedElsewhere: erasedElsewhere))) }
+        followChatErase()
     }
 
     /// Moves the cover by `event`, writes its keys, and runs the effect it names. "Delete all my

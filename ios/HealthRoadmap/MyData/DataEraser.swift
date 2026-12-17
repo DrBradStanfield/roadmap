@@ -155,6 +155,8 @@ final class DataEraser {
     }
 
     private func erase(removing removal: LocalRemoval?) async -> Event {
+        // Before any step: a reply asked before now is never saved, even when this erase is refused (US-11 AC2h).
+        ChatHistoryStore.eraseBegan()
         #if DEBUG
         await DemoRecord.slowErase()
         #endif
