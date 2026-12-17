@@ -34,6 +34,27 @@ final class ReviewPrompt {
     }
 }
 
+/// Whether a plan card is on screen now, counted as cards come and go (US-25 AC10, AC77). The rating request
+/// asks only while one is, on My health; the once-a-session analytics event is kept apart from it.
+enum ReviewMoment: Hashable {
+    case noPlan
+    case planOnScreen(cards: Int)
+
+    enum Event { case cardAppeared, cardDisappeared }
+
+    static func transition(_ state: Self, _ event: Event) -> Self {
+        switch (state, event) {
+        case (.noPlan, .cardAppeared): .planOnScreen(cards: 1)
+        case (.noPlan, .cardDisappeared): .noPlan
+        case (.planOnScreen(let cards), .cardAppeared): .planOnScreen(cards: cards + 1)
+        case (.planOnScreen(let cards), .cardDisappeared): cards > 1 ? .planOnScreen(cards: cards - 1) : .noPlan
+        }
+    }
+
+    /// The ask may come: a plan card is on screen and My health is the shown tab.
+    func asks(on tab: RootView.Tab) -> Bool { tab == .health && self != .noPlan }
+}
+
 extension Bundle {
     /// "1.0", from the app's Info.plist.
     var appVersion: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }

@@ -33,8 +33,8 @@ struct MyDataView: View {
     let store: RecordStore
     let sync: CloudSync
     var layout: Layout = .health
-    /// A plan card came on screen: the review prompt waits for it (US-25 AC10).
-    var planShown: () -> Void = {}
+    /// A plan card came on screen or left it: the review prompt asks only while one is on screen (US-25 AC10, AC77).
+    var planCard: (ReviewMoment.Event) -> Void = { _ in }
     /// RootView's action for a closed sheet (SheetClosed.swift): an erase from elsewhere that waited
     /// for it raises the questions (S65), and a backup offer its saves made due can show (US-57 AC8),
     /// never right after Sync, where a Disconnect may just have run.

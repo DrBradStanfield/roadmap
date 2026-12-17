@@ -16,8 +16,10 @@ struct RootView: View {
     let chat: ChatHistoryStore
     @State private var tab = Tab.health
     @State private var reviewPrompt = ReviewPrompt()
-    /// A plan card has come on screen on My health: the review prompt waits for it (US-25 AC10).
+    /// A plan card has come on screen on My health this session: US-77's usage signal, sent once.
     @State private var planShowing = false
+    /// Whether a plan card is on screen now: the review prompt asks only then (US-25 AC10, AC77).
+    @State private var reviewMoment = ReviewMoment.noPlan
     @State private var analytics = Analytics()
     /// Library pages on screen, from any tab: Clarity then names the screen "Library" (US-77).
     @State private var libraryPresence = LibraryPresence()
@@ -48,9 +50,10 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planShown: {
+            NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planCard: { event in
+                reviewMoment = ReviewMoment.transition(reviewMoment, event)
                 // US-77's usage signal, once a session: the first plan card on screen.
-                if !planShowing { planShowing = true; analytics.event(.recordPlanShown) }
+                if event == .cardAppeared, !planShowing { planShowing = true; analytics.event(.recordPlanShown) }
             }).firmTopEdge() }
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
                 .tag(Tab.health)
@@ -153,14 +156,15 @@ struct RootView: View {
             if scenePhase == .active { store.redraw() }
         }
         .onChange(of: reminderTaps.planRequests, initial: true) { if reminderTaps.planRequests > 0 { tab = .health } }
-        .task(id: ReviewMoment(tab: tab, planShowing: planShowing)) {
-            // Only once a plan card is on screen (US-25 AC10), and a pause first, so the plan is
-            // read before iOS's rating sheet; leaving the tab during it cancels the ask without using it up.
-            guard tab == .health, planShowing else { return }
+        .task(id: reviewMoment.asks(on: tab)) {
+            // Only while a plan card is on screen on My health (US-25 AC10, AC77), and a pause first, so the plan is
+            // read before iOS's rating sheet; leaving the tab or the last card going during it cancels the ask
+            // without using it up.
+            guard reviewMoment.asks(on: tab) else { return }
             try? await Task.sleep(for: .seconds(2))
             // Never over the cloud prompt, a tour tip or any sheet (review R7): a later
             // visit asks instead, since planOpened is not used up here.
-            guard !Task.isCancelled, !offer.up, quiet, !tour.state.isRunning else { return }
+            guard !Task.isCancelled, reviewMoment.asks(on: tab), !offer.up, quiet, !tour.state.isRunning else { return }
             if reviewPrompt.planOpened() { requestReview() }
         }
     }
@@ -279,8 +283,6 @@ struct RootView: View {
         if tour.start() { analytics.event(.tourStarted) }
     }
 
-    /// What the review prompt's wait restarts on: the tab, and a plan coming on screen.
-    private struct ReviewMoment: Hashable { let tab: Tab; let planShowing: Bool }
 
     // MARK: Cloud prompt (US-57 AC8)
 
