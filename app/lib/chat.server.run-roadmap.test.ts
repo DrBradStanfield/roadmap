@@ -219,14 +219,14 @@ describe('US-59 + US-15 AC33: a run_roadmap round with the subscription tool', (
   const digits = [{ role: 'user' as const, content: 'LDL 4.1 mmol/L, and pause my subscription' }];
   const opts = { purpose: 'CHAT' as const, subscriptionTool: true, guestInputs: PROFILE, profileEdits: true };
 
-  it('offers run_roadmap, the form tools and the subscription tool; the proposal from the first call becomes the result', async () => {
+  it('offers the form tools and the subscription tool (never run_roadmap); the proposal from the first call becomes the result', async () => {
     const { bodies } = replies(
       json('tool_use', [RUN, SUB]),
       json('end_turn', [{ type: 'text', text: 'Press Confirm below to pause it.' }]),
     );
     const result = await getChatCompletion([], digits, true, undefined, opts);
     const [first, second] = bodies();
-    expect(first.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap', 'propose_subscription_change']);
+    expect(first.tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'propose_subscription_change']);
     const [runResult, subResult] = second.messages[2].content;
     expect(runResult.tool_use_id).toBe('toolu_run');
     expect(subResult.tool_use_id).toBe('toolu_sub');
@@ -268,7 +268,7 @@ describe('US-16 AC2: the profile tool and its edits only for a client that appli
   it('without profileEdits: the old tool set, and a profile edit the model sends anyway is dropped', async () => {
     const { bodies } = replies(json('tool_use', [{ type: 'text', text: 'Noted.' }, PROFILE_CALL, FIELD]));
     const result = await getChatCompletion([], said, true, undefined, { purpose: 'CHAT', guestInputs: PROFILE });
-    expect(names(bodies()[0])).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
+    expect(names(bodies()[0])).toEqual(['propose_field_edit', 'propose_medication_edit']);
     expect(result.proposedEdits).toEqual([{ kind: 'field', field: 'ldlC', displayValue: 4.1, unitSystem: 'si', date: null }]);
   });
 
@@ -282,7 +282,7 @@ describe('US-16 AC2: the profile tool and its edits only for a client that appli
   it('with profileEdits: the tool is offered and the edit comes back', async () => {
     const { bodies } = replies(json('tool_use', [{ type: 'text', text: 'Please confirm.' }, PROFILE_CALL]));
     const result = await getChatCompletion([], said, true, undefined, { purpose: 'CHAT', guestInputs: PROFILE, profileEdits: true });
-    expect(names(bodies()[0])).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
+    expect(names(bodies()[0])).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
     expect(result.proposedEdits).toEqual([{ kind: 'profile', sex: 'male', heightCm: 178 }]);
   });
 });

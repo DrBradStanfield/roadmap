@@ -304,6 +304,28 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   }, null, 2);
 }
 
+/**
+ * Record-only chat context for the live chat (iOS and web): keeps the same
+ * anti-injection sanitization as `buildChatContextJson`, but omits all
+ * generated plan suggestions (`currentSuggestions`), clinical grade labels
+ * (`derivedValues.bmiCategory`), and plan-gating prompts (`missingInputs`).
+ * Plain recorded values, units, dates, medications, screenings, and plain
+ * arithmetic numbers (`bmi`, `waistToHeightRatio`, `nonHdlCholesterol`, `eGFR`)
+ * remain available for neutral lookup.
+ */
+export function buildRecordChatContextJson(payload: unknown): string | null {
+  const full = buildChatContextJson(payload);
+  if (full === null) return null;
+  const parsed = JSON.parse(full) as Record<string, unknown>;
+  delete parsed.currentSuggestions;
+  delete parsed.missingInputs;
+  if (parsed.derivedValues && typeof parsed.derivedValues === 'object') {
+    const { bmiCategory: _grade, ...plain } = parsed.derivedValues as Record<string, unknown>;
+    parsed.derivedValues = plain;
+  }
+  return JSON.stringify(parsed, null, 2);
+}
+
 /** The age the plan would compute, for a context with no plan (US-15 AC36). */
 const ageOf = (inputs: Partial<HealthInputs>) =>
   inputs.birthYear === undefined ? undefined : calculateAge(inputs.birthYear, inputs.birthMonth ?? 1);

@@ -15,10 +15,10 @@ describe('US-07 AC17: the chat prompt frames medicines and ranges', () => {
     expect(rule).toContain('Never tell the user to start, stop, take, raise or switch one');
   });
 
-  it('a number is described against the guideline\'s range, and a doctor confirms a diagnosis', () => {
-    const rule = lines.find((l) => l.startsWith('- Describe where a number sits against the guideline\'s range')) ?? '';
-    expect(rule).toContain('in the obesity range');
-    expect(rule).toContain('Never tell the user they have or do not have a condition');
+  it('never grades a user number and states a doctor confirms a diagnosis', () => {
+    const rule = lines.find((l) => l.startsWith("- Never grade a user's number as normal, abnormal")) ?? '';
+    expect(rule).toContain('Never grade a user\'s number');
+    expect(rule).toContain('never tell the user they have or do not have a condition');
     expect(rule).toContain('a doctor confirms a diagnosis');
   });
 });

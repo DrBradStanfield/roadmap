@@ -187,8 +187,10 @@ describe('buildSystemBlocks', () => {
   it('includes algorithm doc in first block', () => {
     const blocks = buildSystemBlocks('{}');
     // First block should contain the system prompt + algorithm
-    expect(blocks[0].text).toContain('evidence-based health assistant');
+    expect(blocks[0].text).toContain('evidence-based health education assistant');
     expect(blocks[0].text).toContain('Scope boundaries');
+    expect(blocks[0].text).toContain('Never grade a user\'s value as normal, abnormal, optimal, high, low, good, or bad');
+    expect(blocks[0].text).toContain('where Dr. Brad differs from guidelines');
   });
 
   // US-07 AC6: the shared base tells every surface what to do for a known minor.
@@ -342,7 +344,7 @@ describe('resolveChatContext', () => {
     expect(ctx).not.toEqual(EMPTY_CHAT_CONTEXT);
     const parsed = JSON.parse(ctx.userContextJson);
     expect(parsed.latestValues).toEqual({ weightKg: '80', ldlC: '3.9' });
-    expect(parsed.missingInputs).toEqual(expect.arrayContaining(['sex', 'heightCm']));
+    expect(parsed).not.toHaveProperty('missingInputs');
     expect(parsed).not.toHaveProperty('currentSuggestions');
     expect(parsed).not.toHaveProperty('derivedValues');
   });
@@ -417,13 +419,14 @@ describe('resolveChatContext — client inputs', () => {
 
   // US-15 AC36 (2026-10-18): this used to return no context, so the chat said the user had no data.
   // US-07 AC8: an unusable sex is dropped like any field, and the plan runs without it.
-  it('US-15 AC36: an unusable height gives the no-plan context, an unusable sex a plan without it: the field named, never its value', () => {
-    for (const [payload, field, plan] of [[{ heightCm: 9999, sex: 'male', ldlC: 2.1 }, 'heightCm', false], [{ heightCm: 180, sex: 'martian', ldlC: 2.1 }, 'sex', true]] as const) {
+  it('US-15 AC36: an unusable height or sex drops the bad field without leaking its value, and never emits suggestions or grades', () => {
+    for (const [payload, field] of [[{ heightCm: 9999, sex: 'male', ldlC: 2.1 }, 'heightCm'], [{ heightCm: 180, sex: 'martian', ldlC: 2.1 }, 'sex']] as const) {
       const { json, parsed } = contextOf(payload)!;
       expect(parsed.latestValues).toEqual({ ldlC: '2.1' });
       expect(parsed.excludedFields).toEqual([field]);
-      expect(parsed.missingInputs).toContain(field);
-      expect('currentSuggestions' in parsed).toBe(plan);
+      expect(parsed).not.toHaveProperty('currentSuggestions');
+      expect(parsed).not.toHaveProperty('missingInputs');
+      expect(parsed.derivedValues?.bmiCategory).toBeUndefined();
       expect(json).not.toMatch(/9999|martian/);
     }
   });
@@ -440,9 +443,8 @@ describe('US-15 AC11: the server plan counts the medications and screenings on r
     { id: 's1', screeningKey: 'colorectal_method', value: 'colonoscopy_10yr', updatedAt: '2026-09-01T00:00:00.000Z' },
     { id: 's2', screeningKey: 'colorectal_last_date', value: lastYear, updatedAt: '2026-09-01T00:00:00.000Z' },
   ];
-  const ids = (parsed: { currentSuggestions: Array<{ id: string }> }) => parsed.currentSuggestions.map(s => s.id);
 
-  it('US-15 AC11: the widget payload (chatContextOf): a statin and a screening on record are in the plan', () => {
+  it('US-15 AC11: the widget payload (chatContextOf): medications and screenings reach the record-only context without suggestions or grades', () => {
     const { parsed } = contextOf(chatContextOf(
       { sex: 'male', heightCm: 180, birthYear: 1970, weightKg: 82, apoB: 1.0 },
       'si', [STATIN_ROW], SCREENING_ROWS,
@@ -450,11 +452,12 @@ describe('US-15 AC11: the server plan counts the medications and screenings on r
     ))!;
     expect(parsed.medications).toEqual({ statin: { drug: 'rosuvastatin', dose: 40 } });
     expect(parsed.screenings).toEqual({ colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: lastYear });
-    expect(ids(parsed)).not.toContain('med-statin');
-    expect(ids(parsed)).not.toContain('screening-colorectal');
+    expect(parsed).not.toHaveProperty('currentSuggestions');
+    expect(parsed.derivedValues?.bmiCategory).toBeUndefined();
+    expect(parsed.derivedValues?.bmi).toBeTypeOf('number');
   });
 
-  it('US-15 AC11: the blog bubble and chatbot embed payload, as JSON on the wire, gives the same plan', () => {
+  it('US-15 AC11: the blog bubble and chatbot embed payload, as JSON on the wire, gives the same record-only context', () => {
     const wire = JSON.parse(JSON.stringify({
       sex: 'male', heightCm: 180, birthYear: 1970, unitSystem: 'si', weightKg: 82, apoB: 1.0,
       medications: [STATIN_ROW], screenings: SCREENING_ROWS,
@@ -462,8 +465,9 @@ describe('US-15 AC11: the server plan counts the medications and screenings on r
     }));
     const { parsed } = contextOf(wire)!;
     expect(parsed.medications).toEqual({ statin: { drug: 'rosuvastatin', dose: 40 } });
-    expect(ids(parsed)).not.toContain('med-statin');
-    expect(ids(parsed)).not.toContain('screening-colorectal');
+    expect(parsed.screenings).toEqual({ colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: lastYear });
+    expect(parsed).not.toHaveProperty('currentSuggestions');
+    expect(parsed.derivedValues?.bmiCategory).toBeUndefined();
   });
 
   it('US-15 AC11: a drug name off the list never reaches the prompt', () => {

@@ -8,9 +8,10 @@
  */
 import * as Sentry from '@sentry/react-router';
 import { loadBlogArticle, loadMatchedContent } from './matched-content';
-import { buildChatContextJson } from '../../packages/health-core/src/chat-context';
+import { buildRecordChatContextJson } from '../../packages/health-core/src/chat-context';
 import { toolOnlyAck } from '../../packages/health-core/src/chat-edits';
 import { chatToolsFor } from '../../packages/health-core/src/chat-tools';
+import { RUN_ROADMAP_TOOL } from '../../packages/health-core/src/run-roadmap-tool';
 import { withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
 import { callAnthropicWithUsage, streamAnthropicWithUsage, isNetworkOrTimeoutError, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, REFUSAL_RESPONSES, modelParams, refusalLine } from '../../packages/health-core/src/models';
@@ -86,7 +87,7 @@ export const EMPTY_CHAT_CONTEXT: ChatContext = Object.freeze({
  * anti-injection boundary: see health-core chat-context.ts (US-15 AC11).
  */
 export function resolveChatContext(guestInputs: unknown): ChatContext {
-  const userContextJson = guestInputs ? buildChatContextJson(guestInputs) : null;
+  const userContextJson = guestInputs ? buildRecordChatContextJson(guestInputs) : null;
   return userContextJson === null ? EMPTY_CHAT_CONTEXT : { userContextJson };
 }
 
@@ -269,11 +270,6 @@ export const addUsage = (a: AnthropicUsage, b: AnthropicUsage): AnthropicUsage =
 const SUBSCRIPTION_PROPOSED = 'Proposed: a card under your reply asks the customer to confirm this change. Nothing has changed yet; it changes only if they press Confirm.';
 const SUBSCRIPTION_NOT_PROPOSED = 'Not proposed: no card shows for this call. One change per reply, for a subscription and action marked "yes" in the list.';
 
-/**
- * The tool_result for propose_subscription_change called beside run_roadmap
- * (US-59 with US-15 AC33): the call that becomes the card (the reply's first
- * valid one, as parseSubscriptionProposal picks it) is proposed; any other is not.
- */
 const subscriptionToolResult: ToolResultFor = (b, blocks) => {
   if (b.name !== PROPOSE_SUBSCRIPTION_CHANGE_TOOL.name) return undefined;
   return blocks.find((x) => parseSubscriptionProposal([x])) === b ? SUBSCRIPTION_PROPOSED : SUBSCRIPTION_NOT_PROPOSED;
@@ -320,14 +316,15 @@ export async function getChatCompletion(
   requireChatDocs(); // backstop for blocks built without the docs (US-15 AC65)
   const profileEdits = opts?.profileEdits === true;
   const app = opts?.app === true;
-  const tools = [...(canApplyEdits ? chatToolsFor(profileEdits, app) : []), ...(opts?.subscriptionTool ? [PROPOSE_SUBSCRIPTION_CHANGE_TOOL] : [])];
+  // Live chat never offers `run_roadmap`: it answers from the user's plain record and general education only.
+  const editTools = canApplyEdits ? chatToolsFor(profileEdits, app).filter(t => t.name !== RUN_ROADMAP_TOOL.name) : [];
+  const tools = [...editTools, ...(opts?.subscriptionTool ? [PROPOSE_SUBSCRIPTION_CHANGE_TOOL] : [])];
   const model = opts.model ?? CHAT_MODEL;
   const body = {
     ...modelParams(model, CHAT_MAX_TOKENS, CHAT_EFFORT),
     system: systemBlocks,
     ...(tools.length ? { tools } : {}),
   };
-  // Every call's usage, and the round's counts, survive a failed second call (S4).
   let usage: AnthropicUsage = { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 };
   let roadmapRun: { roadmapRun?: RoadmapRoundCounts; toolRound?: true } = {};
   let calls = 0;
@@ -339,6 +336,7 @@ export async function getChatCompletion(
   };
 
   try {
+    // Kept for US-67 AC2 suspect-unit verification on propose_field_edit; run_roadmap is never offered in `tools`.
     const turn = canApplyEdits
       ? await withRoadmapRound(messages, send, opts?.guestInputs, (counts) => {
         roadmapRun = { roadmapRun: counts };
@@ -363,7 +361,6 @@ export async function getChatCompletion(
     // Truncated: keep the answer, add nothing the user sees, log the stop only.
     if (stopReason === 'max_tokens') console.warn(JSON.stringify({ evt: 'chat_truncated', stopReason }));
     const proposedEdits = (turn?.proposedEdits ?? []).filter(e => profileEdits || e.kind !== 'profile');
-    // A round's proposal may be in its first call (beside run_roadmap), so read both.
     const blocks = turn && turn.final !== turn.first ? [...turn.first.contentBlocks, ...result.contentBlocks] : result.contentBlocks;
     const subscriptionProposal = opts?.subscriptionTool ? parseSubscriptionProposal(blocks) : null;
     // Empty-response check: API returned 200 but no usable text. A tool-only
