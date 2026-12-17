@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: e1da18e8c8d0be74
+// contractHash: 5d8fb30809b406f8
 
 import Foundation
 
@@ -9,7 +9,7 @@ extension EngineRelease {
     /// ios/engine/bridge-contract.json (generated from contract.ts).
     static let bridge = "7f19eeb6cad4bb11"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "e1da18e8c8d0be74"
+    static let contractHash = "5d8fb30809b406f8"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
@@ -95,10 +95,10 @@ enum EngineEdit: Encodable, Equatable, Sendable {
     case labAdd(series: String, value: Double, day: String? = nil, unit: String? = nil)
     case labAddName(name: String, value: Double, unit: String, day: String? = nil)
     case chatEdits(part: String, edits: OpaqueJSON, today: String, seen: OpaqueJSON? = nil)
-    case chatUndo(medications: [ChatMedicationRow])
+    case chatUndo(medications: [ChatMedicationRow], written: [ChatMedicationRow]? = nil)
 
     private enum Key: String, CodingKey {
-        case kind, sex, birthYear, birthMonth, height, heightFeet, heightInches, systolic, diastolic, day, replace, seenIds, unitSystem, alcohol, unit, metric, value, id, medicationKey, drugName, doseValue, doseUnit, supplementKey, supplementName, status, startedAt, samples, records, field, key, drug, dose, name, screening, method, date, result, series, part, edits, today, seen, medications
+        case kind, sex, birthYear, birthMonth, height, heightFeet, heightInches, systolic, diastolic, day, replace, seenIds, unitSystem, alcohol, unit, metric, value, id, medicationKey, drugName, doseValue, doseUnit, supplementKey, supplementName, status, startedAt, samples, records, field, key, drug, dose, name, screening, method, date, result, series, part, edits, today, seen, medications, written
     }
 
     func encode(to encoder: Encoder) throws {
@@ -209,9 +209,10 @@ enum EngineEdit: Encodable, Equatable, Sendable {
             try json.encode(edits, forKey: .edits)
             try json.encode(today, forKey: .today)
             try json.encodeIfPresent(seen, forKey: .seen)
-        case .chatUndo(let medications):
+        case .chatUndo(let medications, let written):
             try json.encode("chatUndo", forKey: .kind)
             try json.encode(medications, forKey: .medications)
+            try json.encodeIfPresent(written, forKey: .written)
         }
     }
 }

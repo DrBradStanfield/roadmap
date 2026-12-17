@@ -49,3 +49,25 @@ export function chatMedicationChange(
   if (answer) undo.unshift({ medicationKey: answer.medicationKey, drugName: answer.drugName, doseValue: answer.doseValue, doseUnit: answer.doseUnit });
   return { undo, reset: escalationKey };
 }
+
+/** Only the reply's explicit edits guard Undo. A reset answer belongs to the old dose (US-67 AC8). */
+export function chatUndoWritten(edits: readonly ProposedMedicationEdit[]): ChatMedicationRow[] {
+  const last = new Map<string, ChatMedicationRow>();
+  for (const { medicationKey, drugName, doseValue, doseUnit } of edits) {
+    last.set(medicationKey, { medicationKey, drugName, doseValue, doseUnit });
+  }
+  return [...last.values()];
+}
+
+/** One changed edit refuses the whole Undo. Older engines omitted `written` and always restored. */
+export function chatUndoDecision(
+  written: readonly ChatMedicationRow[] | undefined,
+  current: ReadonlyArray<{ medicationKey: string; drugName: string; doseValue?: number | null; doseUnit?: string | null }>,
+): 'restore' | 'refuse' {
+  if (!written) return 'restore';
+  const holds = (row: ChatMedicationRow) => {
+    const now = current.find(m => m.medicationKey === row.medicationKey);
+    return !!now && now.drugName === row.drugName && (now.doseValue ?? null) === row.doseValue && (now.doseUnit ?? null) === row.doseUnit;
+  };
+  return written.every(holds) ? 'restore' : 'refuse';
+}

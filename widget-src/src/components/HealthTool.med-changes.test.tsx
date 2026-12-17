@@ -14,7 +14,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, waitFor, fireEvent, act } from '@testing-library/react';
 import type { ProposedEdit, ProposedMedicationEdit } from '@roadmap/health-core/chat-edits';
-import { addMeasurement, deleteUserData, flushRoadmapStore, initRoadmapStore, loadLatestMeasurements, loadMedicationHistory, getShownErase } from '../lib/roadmap-data';
+import { addMeasurement, saveMedication, deleteUserData, flushRoadmapStore, initRoadmapStore, loadLatestMeasurements, loadMedicationHistory, getShownErase } from '../lib/roadmap-data';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { seedGuest, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
@@ -315,6 +315,58 @@ describe('US-06 AC12: a chat edit resets the drug\'s escalation answer', () => {
     await settle();
     expect(await recorded()).toMatchObject({ statin: 'rosuvastatin@20', statin_escalation: 'not_tolerated@null' });
     expect(document.querySelector('.chat-med-undo')).toBeNull();
+  });
+
+  it('US-67 AC8: Undo refuses a newer stored dose while the form still shows the chat dose', async () => {
+    const view = await pageWith(LDL_3, [['statin', 'atorvastatin', 10]], '#statin-dose');
+    await chatProposes('statin', 'atorvastatin', 20);
+    await saveMedication('statin', 'atorvastatin', 40, 'mg', getShownErase());
+    const before = await rowCounts();
+    expect(view.container.querySelector<HTMLSelectElement>('#statin-dose')!.value).toBe('20');
+    expect(await recorded()).toMatchObject({ statin: 'atorvastatin@40' });
+
+    fireEvent.click(document.querySelector('.chat-med-undo-btn')!);
+    await settle();
+    expect(document.querySelector('.chat-banners')?.textContent).toContain('Not saved: your record changed since you asked.');
+    expect(await recorded()).toMatchObject({ statin: 'atorvastatin@40' });
+    expect(await rowCounts()).toEqual(before);
+  });
+
+  it('US-67 AC8: Undo restores while the chat dose still waits to save', async () => {
+    const view = await pageWith(LDL_3, [['statin', 'atorvastatin', 10]], '#statin-dose');
+    const dose = view.container.querySelector<HTMLSelectElement>('#statin-dose')!;
+    act(() => propose([{ kind: 'medication', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20, doseUnit: 'mg' }]));
+    expect(dose.value).toBe('20');
+    expect(await recorded()).toMatchObject({ statin: 'atorvastatin@10' });
+    fireEvent.click(document.querySelector('.chat-med-undo-btn')!);
+    expect(dose.value).toBe('10');
+    await settle();
+    expect(await recorded()).toMatchObject({ statin: 'atorvastatin@10' });
+    expect(document.querySelector('.chat-banners')).toBeNull();
+  });
+
+  it.each(['waiting', 'saved'])('US-67 AC8: Undo refuses a dose changed by hand (%s)', async state => {
+    const view = await pageWith(LDL_3, [['statin', 'atorvastatin', 10]], '#statin-dose');
+    await chatProposes('statin', 'atorvastatin', 20);
+    fireEvent.change(view.container.querySelector('#statin-dose')!, { target: { value: '40' } });
+    if (state === 'saved') await settle();
+    expect(await recorded()).toMatchObject({ statin: state === 'saved' ? 'atorvastatin@40' : 'atorvastatin@20' });
+
+    fireEvent.click(document.querySelector('.chat-med-undo-btn')!);
+    await settle();
+    expect(await recorded()).toMatchObject({ statin: 'atorvastatin@40' });
+    expect(document.querySelector('.chat-med-undo-btn')).toBeNull();
+    expect(document.querySelector('.chat-banners')?.textContent).toContain('Not saved: your record changed since you asked.');
+  });
+
+  it('US-67 AC8: a change to another medicine after the chat\'s change keeps the Undo', async () => {
+    const view = await pageWith(LDL_3, [['statin', 'atorvastatin', 10], ['ezetimibe', 'not_yet']], '#statin-dose');
+    await chatProposes('statin', 'atorvastatin', 20);
+    await choose(view.container, '#ezetimibe', 'yes');
+    fireEvent.click(document.querySelector('.chat-med-undo-btn')!);
+    await settle();
+    expect(await recorded()).toMatchObject({ statin: 'atorvastatin@10', ezetimibe: 'ezetimibe@10' });
+    expect(document.querySelector('.chat-banners')).toBeNull();
   });
 
   it.each([

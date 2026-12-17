@@ -17,7 +17,7 @@ import { EDITABLE_FIELDS, type EditableField, type ProposedEdit, type ProposedPr
 // Applying a reply's edits: the rules the web widget and the iPhone engine share
 // ---------------------------------------------------------------------------
 
-export { chatMedicationChange, type ChatMedicationRow } from './medication-change';
+export { chatMedicationChange, chatUndoDecision, chatUndoWritten, type ChatMedicationRow } from './medication-change';
 
 /** A later answer replaces only the fields it states. */
 export function statedProfile(edits: readonly ProposedEdit[]): ProposedProfileEdit | null {

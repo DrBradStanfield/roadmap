@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
+import { RECORD_CHANGED_SINCE_ASKED } from '@roadmap/health-core/erase';
 import { transition } from './ChatEdits';
 
 type State = Parameters<typeof transition>[0];
@@ -8,7 +9,10 @@ type Event = Parameters<typeof transition>[1];
 const lines = { medications: null, review: null };
 const empty = { kind: 'edits', ...lines, medUndo: null, profileProposal: null } as const;
 const profile = { kind: 'profile', sex: 'female', heightCm: null } as const;
-const undo = [{ medicationKey: 'statin', drugName: 'simvastatin', doseValue: 10, doseUnit: 'mg' }];
+const undo = {
+  before: [{ medicationKey: 'statin', drugName: 'simvastatin', doseValue: 10, doseUnit: 'mg' }],
+  written: [{ medicationKey: 'statin', drugName: 'simvastatin', doseValue: 20, doseUnit: 'mg' }],
+};
 const both = { ...empty, medUndo: undo, profileProposal: profile };
 const erasing = { kind: 'erasing', at: 'old' } as const;
 const changed = { kind: 'recordChanged', at: 'new' } as const;
@@ -31,6 +35,9 @@ const cases: [string, State, Event, State][] = [
   ['refuse parts', both, { ...reply, lines: refusedParts }, { ...both, ...refusedParts, medUndo: null }],
   ['dismiss one part', { ...empty, ...refusedParts }, { type: 'dismiss', part: 'review' }, { ...empty, medications: refusedParts.medications }],
   ['next question', { ...both, review: 'Review refused' }, { type: 'clearNotice' }, both],
+  // US-67 AC8: an Undo refused because a row changed since goes, and its line says why; the proposal stays.
+  ['undo refused', both, { type: 'undoRefused' }, { ...both, medUndo: null, medications: RECORD_CHANGED_SINCE_ASKED }],
+  ['undo refused after a refusal', changed, { type: 'undoRefused' }, changed],
 ];
 
 it.each(cases)('US-16 AC2e and US-67 AC2: %s', (_, state, event, expected) => {

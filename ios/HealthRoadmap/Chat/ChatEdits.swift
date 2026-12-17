@@ -61,6 +61,8 @@ final class ChatEdits {
         // Erased while the turn returned: whatever it wrote went with the erase.
         guard taken.mark.holds(at: store.mark) else { return show(Self.moved, for: generation) }
         var shown = false
+        // The medication part was refused, in the preview or on save: its line stays beside the review (US-67 AC8).
+        var medicationRefused = taken.preview.medications?.refusal != nil
         // A medication change that was written always gets its banner and Undo, even if the
         // conversation moved on meanwhile: the two are never split.
         if let medications = taken.preview.medications, let result = taken.medications {
@@ -71,6 +73,7 @@ final class ChatEdits {
                 if taken.changed { send(.chatEditSaved) }
             case .refused(let message, _):
                 show(message, for: generation)
+                medicationRefused = true
             }
             shown = true
         } else if let refusal = taken.preview.medications?.refusal {
@@ -79,7 +82,7 @@ final class ChatEdits {
         }
         if let preview = taken.preview.review, generation == self.generation {
             review = Review(lines: preview.lines, refusal: preview.refusal, edits: edits, today: today, seen: preview.seen, mark: taken.mark)
-            if taken.preview.medications?.refusal == nil { problem = nil } // a new banner replaces an old problem line
+            if !medicationRefused { problem = nil } // a new banner replaces an old problem line
             shown = true
         }
         if shown { send(.chatEditProposed) }
