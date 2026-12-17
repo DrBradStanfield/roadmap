@@ -54,11 +54,11 @@ describe('US-15 AC77: the panel picks its words by the store, as the pop-up does
   it('a doctor store: the doctor words, as before', () => {
     render(<ChatEmbed isLoggedIn />);
     expect(panelWords()).toEqual({
-      heading: 'Ask about your plan',
+      heading: 'Ask about your health',
       label: 'Health by Dr Brad Chat',
       title: 'Discuss your health',
-      subtitle: 'Answers cite your plan & the guidelines above',
-      empty: 'Ask about your personalized suggestions based on your health data, clinical research, and the preventative care algorithm.',
+      subtitle: 'Answers use your record & the guidelines above',
+      empty: 'Ask about your saved record, what a test measures, or what the guidelines and the research say. For your own results, talk to your doctor.',
     });
   });
 

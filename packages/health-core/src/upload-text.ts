@@ -172,10 +172,10 @@ export const LEFT_OUT_TEXT = {
 /** The Pages build's own key or its account, not the file, so "try again" never helps: each says what
  *  to check (US-12 AC9); moved from widget-src upload-pipeline.ts, UploadNotices.tsx and byok-upload.ts. */
 export const KEY_TEXT = {
-  refused: 'Anthropic refused your API key. Check the key in the "Ask about your plan" panel.',
+  refused: 'Anthropic refused your API key. Check the key in the "Ask about your health" panel.',
   noCredit: 'Your Anthropic account has no credit. Check its billing, then try again.',
   rateLimit: 'Not read. Your Anthropic key hit its rate limit. Wait a minute and try again.',
-  missing: 'Connect your Anthropic API key (in the "Ask about your plan" panel) to process documents on this page.',
+  missing: 'Connect your Anthropic API key (in the "Ask about your health" panel) to process documents on this page.',
   /** A file the key's read failed: no server of ours was asked (US-12 AC9); moved from UploadNotices.tsx. */
   unread: 'Not read. Anthropic could not be reached or could not read it. Please try again.',
 } as const;
