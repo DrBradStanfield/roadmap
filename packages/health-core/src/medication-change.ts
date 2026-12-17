@@ -50,27 +50,16 @@ export function chatMedicationChange(
   return { undo, reset: escalationKey };
 }
 
-/**
- * The rows a reply's change leaves for each key its Undo holds (US-67 AC8): the reply's last
- * edit for the key, else the escalation answer it reset to 'not_yet'. Both clients write the
- * reset whenever Undo holds that answer, so these are the rows the record holds after the write.
- */
-export function chatUndoWritten(edits: readonly ProposedMedicationEdit[], undo: readonly ChatMedicationRow[]): ChatMedicationRow[] {
-  const keys = [...new Set(undo.map(m => m.medicationKey))];
-  return keys.map(medicationKey => {
-    const edit = [...edits].reverse().find(e => e.medicationKey === medicationKey);
-    return edit
-      ? { medicationKey, drugName: edit.drugName, doseValue: edit.doseValue, doseUnit: edit.doseUnit }
-      : { medicationKey, drugName: 'not_yet', doseValue: null, doseUnit: null };
-  });
+/** Only the reply's explicit edits guard Undo. A reset answer belongs to the old dose (US-67 AC8). */
+export function chatUndoWritten(edits: readonly ProposedMedicationEdit[]): ChatMedicationRow[] {
+  const last = new Map<string, ChatMedicationRow>();
+  for (const { medicationKey, drugName, doseValue, doseUnit } of edits) {
+    last.set(medicationKey, { medicationKey, drugName, doseValue, doseUnit });
+  }
+  return [...last.values()];
 }
 
-/**
- * Whether the chat's Undo may put its rows back (US-67 AC8): only while every row the reply
- * wrote still holds what it wrote. A later change to any of them, by hand or from another
- * device, refuses the whole Undo, so it never writes over a newer answer. An Undo made
- * without `written` (an engine before it) restores as it always did.
- */
+/** One changed edit refuses the whole Undo. Older engines omitted `written` and always restored. */
 export function chatUndoDecision(
   written: readonly ChatMedicationRow[] | undefined,
   current: ReadonlyArray<{ medicationKey: string; drugName: string; doseValue?: number | null; doseUnit?: string | null }>,

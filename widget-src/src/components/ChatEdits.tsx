@@ -72,8 +72,8 @@ interface ChatEditsDeps {
 // What the chat's banners show, as one state (US-16 AC2e, AC6, US-67 AC2).
 // Undo: a one-shot undo for a medication change the chat just applied (medications
 // auto-save, so the chat states the change; only this banner offers Undo). It holds every
-// row the change wrote, as it was before (`before`), and as the change wrote it (`written`): Undo
-// restores only while every one still holds what the chat wrote, else it writes nothing and the
+// earlier row (`before`), including any answer it reset. Only the reply's explicit edits
+// (`written`) guard Undo. If any changed, Undo writes nothing and the
 // medications line says the record changed (US-67 AC8). 'unavailable': the change replaced a row
 // this build cannot read, so the banner offers no Undo (US-67 N3).
 // profileProposal: a sex or height the chat proposed, waiting for the user's Save (US-16
@@ -252,7 +252,7 @@ export function useChatEdits({
     const profile = statedProfile(edits);
     const pending = profile ? unsavedProfile(profile, inputsRef.current, unitSystem) : undefined;
     dispatch({ type: 'reply', lines: chatRefusalLines(refusals), profile: pending,
-      undo: !undoable ? 'unavailable' : undo.length ? { before: undo, written: chatUndoWritten(medicationEdits, undo) } : null });
+      undo: !undoable ? 'unavailable' : undo.length ? { before: undo, written: chatUndoWritten(medicationEdits) } : null });
     if (pending) for (const field of profileFields(pending)) trackProductEvent('chat_profile_edit', { field, choice: 'shown' });
     // Hand-off: the grid holding the pre-filled cell shows (US-62 AC11), and
     // on a phone the form's tab opens, so they SEE it and its Save button
@@ -273,11 +273,15 @@ export function useChatEdits({
     if (!medUndo || medUndo === 'unavailable') return;
     // The store holds an erase the screen does not show: write nothing (US-16 AC2a).
     if (eraseUnshown()) return dispatch({ type: 'dismiss', part: 'medUndo' });
-    // A row the chat wrote changed since, on this form or another device: write nothing (US-67 AC8).
-    if (chatUndoDecision(medUndo.written, medicationsRef.current) === 'refuse') return dispatch({ type: 'undoRefused' });
+    // The form can hold an unsaved edit, the store a remote change the form hasn't shown (US-67 AC8).
+    const saved = medUndo.written.filter(m => !medicationWaiting(m.medicationKey));
+    if (chatUndoDecision(medUndo.written, medicationsRef.current) === 'refuse' ||
+        chatUndoDecision(saved, loadLatestMeasurementsSync()?.medications ?? []) === 'refuse') {
+      return dispatch({ type: 'undoRefused' });
+    }
     for (const m of medUndo.before) handleMedicationChange(m.medicationKey, m.drugName, m.doseValue, m.doseUnit);
     dispatch({ type: 'dismiss', part: 'medUndo' });
-  }, [medUndo, handleMedicationChange, eraseUnshown]);
+  }, [medUndo, handleMedicationChange, medicationWaiting, eraseUnshown]);
 
   /** The screen moved to another erase: what the chat asked of the old record goes. */
   const clearChatEdits = useCallback(() => {

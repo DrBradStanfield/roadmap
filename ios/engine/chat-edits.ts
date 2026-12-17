@@ -77,7 +77,7 @@ export function chatEditsPreview(file: RoadmapFile, rawEdits: unknown, now: stri
   return {
     medications: !meds.ok
       ? { lines: [], undo: null, refusal: meds.message }
-      : meds.lines.length > 0 ? { lines: meds.lines, undo: meds.undo && { kind: 'chatUndo', medications: meds.undo, written: chatUndoWritten(meds.edits, meds.undo) }, refusal: null } : null,
+      : meds.lines.length > 0 ? { lines: meds.lines, undo: meds.undo && { kind: 'chatUndo', medications: meds.undo, written: chatUndoWritten(meds.edits) }, refusal: null } : null,
     review: review.lines.length > 0 || review.refusal ? { lines: review.lines, refusal: review.refusal, seen: review.seen } : null,
   };
 }
@@ -139,7 +139,7 @@ function medicationPart(file: RoadmapFile, edits: ProposedEdit[], refusal: strin
   return { ok: true, file: next, lines, undo: undoable ? undo : null, edits: meds };
 }
 
-/** Undo, refused when a row the change wrote has changed since (US-67 AC8): it never writes over a newer answer. */
+/** Undo refuses a change to any row the reply named (US-67 AC8). */
 function undoMedications(file: RoadmapFile, rows: ChatMedicationRow[], written: ChatMedicationRow[] | undefined, now: string): Outcome {
   if (chatUndoDecision(written, file.medications) === 'refuse') return { ok: false, reason: 'record-changed', message: RECORD_CHANGED_SINCE_ASKED };
   let next = file;

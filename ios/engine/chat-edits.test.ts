@@ -228,17 +228,18 @@ describe('US-67 AC3: medications save at once, with Undo', () => {
     expect(med$(back, 'statin_escalation')!.drugName).toBe('not_tolerated');
   });
 
-  // US-67 AC8: Undo puts the rows back only while each still holds what the chat wrote.
+  // US-67 AC8: Undo puts the rows back only while each explicit edit still holds what the chat wrote.
   it('US-67 AC8: Undo writes nothing over a dose changed by hand since, and says the record changed', () => {
     const edits = [med('statin', 'atorvastatin', 20)];
     const undo = preview(onStatin(), edits).medications!.undo as Parameters<typeof applyEdit>[1];
     const after = saved(onStatin(), 'medications', edits);
     const byHand = applyEdit(after, { kind: 'medication', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 40, doseUnit: 'mg' }, NOW) as { ok: true; file: RoadmapFile };
     expect(applyEdit(byHand.file, undo, NOW)).toEqual({ ok: false, reason: 'record-changed', message: RECORD_CHANGED_SINCE_ASKED });
-    // The escalation answer the change reset, answered again by hand, refuses the whole Undo too.
+    // Undo restores the old dose and its answer even after the person answers again.
     const answered = upsertMedication(after, { medicationKey: 'statin_escalation', drugName: 'tolerated', doseValue: null, doseUnit: null }, NOW).file;
-    expect(applyEdit(answered, undo, NOW).ok).toBe(false);
-    expect(med$(answered, 'statin')).toMatchObject({ doseValue: 20 });
+    const restored = applyEdit(answered, undo, NOW) as { ok: true; file: RoadmapFile };
+    expect(med$(restored.file, 'statin')!.doseValue).toBe(10);
+    expect(med$(restored.file, 'statin_escalation')!.drugName).toBe('not_tolerated');
     // A change to a medicine the reply left alone keeps the Undo.
     const other = saved(after, 'medications', [med('ezetimibe', 'yes')]);
     const back = applyEdit(other, undo, NOW) as { ok: true; file: RoadmapFile };
@@ -482,7 +483,6 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
       { medicationKey: 'statin_escalation', drugName: 'not_tolerated', doseValue: null, doseUnit: null },
       { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' },
     ], written: [
-      { medicationKey: 'statin_escalation', drugName: 'not_yet', doseValue: null, doseUnit: null },
       { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20, doseUnit: 'mg' },
     ] });
     const after = saved(file, 'medications', [med('statin', 'atorvastatin', 20)]);

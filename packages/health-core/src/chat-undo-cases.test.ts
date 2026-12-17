@@ -43,8 +43,10 @@ const INPUTS: Input[] = [
   { name: 'unit changed since', held: [statin10], edits: [edit('statin', 'atorvastatin', 20)], current: [row('statin', 'atorvastatin', 20, 'mcg')], outcome: 'refuse' },
   { name: 'reset escalation answer still not yet', held: [statin10, notTolerated], edits: [edit('statin', 'atorvastatin', 20)],
     current: [statin20, row('statin_escalation', 'not_yet')], outcome: 'restore' },
-  { name: 'reset escalation answer answered again since', held: [statin10, notTolerated], edits: [edit('statin', 'atorvastatin', 20)],
-    current: [statin20, row('statin_escalation', 'tolerated')], outcome: 'refuse' },
+  { name: 'escalation answered since: restore, both rows written back', held: [statin10, notTolerated], edits: [edit('statin', 'atorvastatin', 20)],
+    current: [statin20, row('statin_escalation', 'tolerated')], outcome: 'restore' },
+  { name: 'an escalation answer the reply explicitly gave changed since', held: [notTolerated],
+    edits: [edit('statin_escalation', 'not_yet')], current: [notTolerated], outcome: 'refuse' },
   { name: 'another medicine changed since', held: [statin10], edits: [edit('statin', 'atorvastatin', 20)],
     current: [statin20, row('ezetimibe', 'yes')], outcome: 'restore' },
   { name: 'a key with no row before, untouched', held: [], edits: [edit('ezetimibe', 'yes')], current: [row('ezetimibe', 'yes')], outcome: 'restore' },
@@ -70,7 +72,7 @@ function generate() {
     reference: 'packages/health-core/src/medication-change.ts chatUndoDecision',
     cases: INPUTS.map(({ name, held, edits, current, noWritten, outcome }) => {
       const before = undoOf(held, edits);
-      const written = noWritten ? null : chatUndoWritten(edits, before);
+      const written = noWritten ? null : chatUndoWritten(edits);
       return { name, before, written, current, outcome };
     }),
   };
@@ -87,10 +89,10 @@ describe('US-67 AC8: the chat medication Undo table', () => {
     expect(chatUndoDecision(written ?? undefined, current)).toBe(outcome);
   });
 
-  it('a reset escalation answer is in both the Undo and the written rows', () => {
+  it('a reset escalation answer is restored but does not guard Undo', () => {
     const [, , , , reset] = generate().cases;
     expect(reset.before.map(m => m.medicationKey)).toEqual(['statin_escalation', 'statin']);
-    expect(reset.written).toEqual([row('statin_escalation', 'not_yet'), statin20]);
+    expect(reset.written).toEqual([statin20]);
   });
 
   it('matches the hash the Swift replay was checked against', () => {

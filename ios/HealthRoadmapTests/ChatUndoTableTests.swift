@@ -8,7 +8,7 @@ import XCTest
 /// `before` rows back or is refused with the app's "record changed" sentence, writing nothing.
 @MainActor
 final class ChatUndoTableTests: XCTestCase {
-    static let tableSHA256 = "320b8fff1b6184961f7f18301b823fb2b8540c5dc7a11caab5f70c5018e7b624"
+    static let tableSHA256 = "62e63597c07265580db55f6ca3e9a11385cedbe1416cba62e9d1b93f7fa8c25b"
 
     private struct Table: Decodable {
         struct Row: Decodable {
@@ -26,7 +26,7 @@ final class ChatUndoTableTests: XCTestCase {
         let data = try Data(contentsOf: url)
         XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), Self.tableSHA256)
         let cases = try JSONDecoder().decode(Table.self, from: data).cases
-        XCTAssertEqual(cases.count, 12)
+        XCTAssertEqual(cases.count, 13)
         let engine = try HealthEngine()
         let now = Date(timeIntervalSince1970: 1_793_606_400)
         let stamp = now.formatted(.iso8601)

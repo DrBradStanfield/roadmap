@@ -131,12 +131,6 @@
       ],
       "written": [
         {
-          "medicationKey": "statin_escalation",
-          "drugName": "not_yet",
-          "doseValue": null,
-          "doseUnit": null
-        },
-        {
           "medicationKey": "statin",
           "drugName": "atorvastatin",
           "doseValue": 20,
@@ -160,7 +154,7 @@
       "outcome": "restore"
     },
     {
-      "name": "reset escalation answer answered again since",
+      "name": "escalation answered since: restore, both rows written back",
       "before": [
         {
           "medicationKey": "statin_escalation",
@@ -176,12 +170,6 @@
         }
       ],
       "written": [
-        {
-          "medicationKey": "statin_escalation",
-          "drugName": "not_yet",
-          "doseValue": null,
-          "doseUnit": null
-        },
         {
           "medicationKey": "statin",
           "drugName": "atorvastatin",
@@ -199,6 +187,34 @@
         {
           "medicationKey": "statin_escalation",
           "drugName": "tolerated",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "outcome": "restore"
+    },
+    {
+      "name": "an escalation answer the reply explicitly gave changed since",
+      "before": [
+        {
+          "medicationKey": "statin_escalation",
+          "drugName": "not_tolerated",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "written": [
+        {
+          "medicationKey": "statin_escalation",
+          "drugName": "not_yet",
+          "doseValue": null,
+          "doseUnit": null
+        }
+      ],
+      "current": [
+        {
+          "medicationKey": "statin_escalation",
+          "drugName": "not_tolerated",
           "doseValue": null,
           "doseUnit": null
         }
@@ -340,16 +356,16 @@
       ],
       "written": [
         {
-          "medicationKey": "ezetimibe",
-          "drugName": "yes",
-          "doseValue": null,
-          "doseUnit": null
-        },
-        {
           "medicationKey": "statin",
           "drugName": "atorvastatin",
           "doseValue": 20,
           "doseUnit": "mg"
+        },
+        {
+          "medicationKey": "ezetimibe",
+          "drugName": "yes",
+          "doseValue": null,
+          "doseUnit": null
         }
       ],
       "current": [
