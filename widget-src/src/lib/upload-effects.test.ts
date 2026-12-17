@@ -231,6 +231,8 @@ describe('US-12 AC17: ZIPs open a few at a time, and a pick stops at 200 files',
     const files = s.phase === 'open' ? s.files : [];
     expect(files.filter((f) => f.status.s !== 'refused')).toHaveLength(200);
     expect(files).toHaveLength(251);
+    // The members let go hold nothing, not even an empty entry: at most the 200 to read and the 50 named stay.
+    expect(run.held.files.size).toBeLessThanOrEqual(250);
     run.send({ type: 'stop' });
     const limited = run.outcome().notices.filter((n) => n.reason === 'limitError');
     expect(limited.filter((n) => n.text === OVER_LIMIT_TEXT)).toHaveLength(50);

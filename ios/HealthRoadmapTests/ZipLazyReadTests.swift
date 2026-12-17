@@ -224,6 +224,23 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertEqual(held.heldBytes, 0)
     }
 
+    /// US-12 AC39: a ZIP of 65,535 members (the most a ZIP without ZIP64 lists) forgotten one id at a time, as `listed`
+    /// forgets those past the limit, is linear: each forget marks one member in place. Copying the forgotten set per id
+    /// took seconds here; the bound leaves room for a loaded machine. The ZIP's bytes go with its last member.
+    func testForgettingAHugeListingIsLinear_US12_AC39() throws {
+        let held = LabFileReader.Held()
+        let zip = Self.zip((0..<65_535).map { .init(String(format: "r%05d.pdf", $0), Data("x".utf8)) })
+        held.hold(zip, as: "z", name: "labs.zip")
+        let ids = try held.list("z", rules: .swift).map(\.id)
+        let started = Date()
+        held.forget(Array(ids.dropLast()))
+        let seconds = Date().timeIntervalSince(started)
+        XCTAssertLessThan(seconds, 1.0, "forgetting took \(seconds) s")
+        XCTAssertEqual(held.heldBytes, zip.count, "a member still held keeps the ZIP")
+        held.forget([ids[ids.count - 1]])
+        XCTAssertEqual(held.heldBytes, 0)
+    }
+
     /// The forgets upload-flow.ts emits for a ZIP of three reports, one read, one known, one failed,
     /// plus a hidden `__MACOSX` entry, in order: `listed` forgets the hidden one (`opening`), `hashed`
     /// with a known answer forgets the known one, and `saved` forgets every file in the pick.

@@ -76,10 +76,11 @@ extension LabFileReader {
                         for page in records.pages.keys where Self.member(page)?.zip == id { records.pages[page] = nil }
                         continue
                     }
-                    guard case let (zip, index)? = Self.member(id), let listing = records.items[zip]?.listing,
-                          listing.entries.indices.contains(index) else { continue }
+                    // Marked in place, never through a copy of the listing: a copy would copy the set per id (US-12 AC39).
+                    guard case let (zip, index)? = Self.member(id),
+                          records.items[zip]?.listing?.entries.indices.contains(index) == true else { continue }
                     records.items[zip]?.listing?.forgotten.insert(index)
-                    if listing.forgotten.union([index]).count == listing.entries.count { records.items[zip] = nil }
+                    if records.items[zip]?.listing.map({ $0.forgotten.count == $0.entries.count }) == true { records.items[zip] = nil }
                 }
             }
         }

@@ -16,7 +16,7 @@ import { type MetricType } from './units';
 import { getDisplayLabel } from './units-display';
 import type { CellUnit } from './cell-unit';
 import { shownValue, type ShownValue } from './cell-input';
-import { inFlight, RETRYABLE, saveEnabled, uploadFileName, type FileStatus, type SaveOutcome, type UploadFile, type UploadState } from './upload-flow';
+import { filesCounted, inFlight, RETRYABLE, saveEnabled, uploadFileName, type FileStatus, type SaveOutcome, type UploadFile, type UploadState } from './upload-flow';
 import { labReadFound, planIsEmpty, uploadSavePlan, type UploadSavePlan } from './upload-plan';
 import { readFiles, reviewedWrites, type ReviewedValue, type UploadReview } from './upload-review';
 import { failLine, FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, longDate, REFUSED_TEXT, REVIEW_CELL_TEXT, UNREADABLE_VALUE_TEXT, UPLOAD_TEXT } from './upload-text';
@@ -171,15 +171,17 @@ function summary(files: readonly UploadFile[], plan: UploadSavePlan, labReports:
     const kind = documentKind(fields.documentType);
     kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
   }
-  return UPLOAD_TEXT.summaryFiles(files.length, [
+  return UPLOAD_TEXT.summaryFiles(filesCounted(files), [
     ...(known ? [UPLOAD_TEXT.partKnown(known)] : []),
     ...DOCUMENT_TYPES.filter((k) => kinds.has(k)).map((k) => UPLOAD_TEXT.partDocuments(k, kinds.get(k)!)),
     ...(labReports ? [UPLOAD_TEXT.partLabReports(labReports)] : []),
   ]);
 }
 
-function progress(s: UploadState, files: readonly UploadFile[]): UploadView['progress'] {
+/** Files done of the files to read: a file refused before any read is never counted (US-12 AC39). */
+function progress(s: UploadState, picked: readonly UploadFile[]): UploadView['progress'] {
   if (inFlight(s) === 0) return null;
+  const files = picked.filter((f) => f.status.s !== 'refused');
   const done = files.filter((f) => AT_REST.includes(f.status.s)).length;
   const zip = files.find((f) => f.zip !== undefined && !AT_REST.includes(f.status.s))?.zip;
   const members = zip === undefined ? [] : files.filter((f) => f.zip === zip);
@@ -414,7 +416,7 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
       kinds: DOCUMENT_TYPES.map((key) => ({ key, word: KIND_WORDS[key][0] })),
       setDate: UPLOAD_TEXT.setDate, removeDate: UPLOAD_TEXT.removeDate,
     } : null,
-    files: { row: UPLOAD_TEXT.filesRow(files.length), rows: files.map((f) => {
+    files: { row: UPLOAD_TEXT.filesRow(filesCounted(files)), rows: files.map((f) => {
       const reason = fileReason(f, s);
       // A hard reason owns the row; a soft one too, unless the screen draws it beside the row.
       const status = reason !== null && !(beside && f.status.s === 'read') ? reason : statusWords(f.status, s);

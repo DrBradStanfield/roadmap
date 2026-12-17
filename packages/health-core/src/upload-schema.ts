@@ -91,7 +91,7 @@ const status = z.discriminatedUnion('s', [
   strict({ s: z.literal('hashing') }),
   strict({ s: z.literal('hashed') }),
   strict({ s: z.literal('known'), as: z.enum(['document', 'labReport', 'legacy']), archiveOnly: z.boolean() }),
-  strict({ s: z.literal('refused'), verdict: z.enum(['tooLarge', 'unsupported', 'tooMany']), more: z.optional(count) }),
+  strict({ s: z.literal('refused'), verdict: z.enum(['tooLarge', 'unsupported', 'tooMany']), more: z.optional(z.number().check(z.int(), z.positive())) }),
   strict({ s: z.literal('converting') }),
   strict({ s: z.literal('ready'), attempt: count }),
   strict({ s: z.literal('sending'), attempt: count }),
