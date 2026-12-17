@@ -60,7 +60,8 @@ export const MCP_OAUTH_REASONS = [
   'token-redirect',
   /** The `code_verifier` does not answer the PKCE challenge. */
   'token-pkce',
-  /** A code redeemed twice — on this machine, which is all stateless can see. */
+  'token-claim-unavailable',
+  /** The shared store already holds this code's claim. */
   'token-replayed',
   /** The refresh token was dead, expired or tampered with. */
   'token-dead-refresh',

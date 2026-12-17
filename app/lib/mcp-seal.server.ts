@@ -48,6 +48,10 @@ export function b64url(buf: Buffer): string {
   return buf.toString('base64url');
 }
 
+export function sha256Hex(bytes: Uint8Array | string): string {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
 export function hash(value: string): string {
   return crypto.createHash('sha256').update(value, 'utf8').digest('base64url');
 }

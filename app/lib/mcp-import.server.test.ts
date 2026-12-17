@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import JSZip from 'jszip';
+vi.mock('./single-use-claims.server', () => ({ claimSingleUse: async () => 'claimed' }));
 vi.mock('./product-events.server', async (importOriginal) => {
   const original = await importOriginal<typeof import('./product-events.server')>();
   return { ...original, recordServerEvent: vi.fn(async () => {}) };
@@ -17,10 +18,8 @@ vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessa
 import * as Sentry from '@sentry/react-router';
 import { recordServerEvent } from './product-events.server';
 import {
-  type Extractor,
-  hostedImporter,
-  MAX_IMPORT_FILE_BYTES,
-  MAX_IMPORT_ZIP_BYTES,
+  type Extractor, hostedImporter,
+  MAX_IMPORT_FILE_BYTES, MAX_IMPORT_ZIP_BYTES,
   MAX_ZIP_ENTRIES,
   MCP_IMPORT_BUDGET_MS,
   sniff,
@@ -181,7 +180,7 @@ describe('US-35 AC7 — the receipt is the pending file’s own UUID, and the MA
   }
   const deadline = () => Date.now() + MCP_IMPORT_BUDGET_MS;
   async function stashed(surface: ReturnType<typeof surfaceFor>) {
-    const answer = await surface.stash(PAYLOAD, deadline());
+    const answer = await surface.stash(PAYLOAD, deadline(), file);
     if ('refusal' in answer) throw new Error(answer.refusal);
     return answer;
   }
@@ -206,7 +205,7 @@ describe('US-35 AC7 — the receipt is the pending file’s own UUID, and the MA
     expect(receipt).toBe(PAYLOAD.id);
     expect(receipt.length).toBeLessThanOrEqual(MAX_RECEIPT_LENGTH);
     expect(expiresAt).toBe('2026-09-02T11:00:00.000Z');
-    expect(pendingOf(cloud)).toEqual({ v: 2, payload: PAYLOAD, issued: Date.parse(NOW) / 1000, mac: expect.stringMatching(/^[0-9a-f]{32}$/) });
+    expect(pendingOf(cloud)).toEqual({ v: 2, payload: { ...PAYLOAD, erase: '[0,null]' }, issued: Date.parse(NOW) / 1000, mac: expect.stringMatching(/^[0-9a-f]{32}$/) });
     expect(await surface.open({ receipt, accept: [], replace: [], approval: APPROVED }, file, AFTER_PAUSE, deadline())).toEqual(PAYLOAD);
     // Still good at the last second of its hour.
     expect(await surface.open({ receipt, accept: [], replace: [], approval: APPROVED }, file, '2026-09-02T11:00:00.000Z', deadline())).toEqual(PAYLOAD);
@@ -353,7 +352,7 @@ describe('US-35 AC7 / US-36 AC9 — a commit quotes the user’s approval, check
     const cloud = new MemoryCloud();
     const adapter = new MemoryAdapter(cloud);
     const surface = hostedImporter({ token: { clientId: 'c.test', provider: 'dropbox', rt: 'connection-a', exp: 0 }, adapter, client: 'claude', maxCorrectionAgeDays: 90, clock: CLOCK });
-    const stashed = await surface.stash(PAYLOAD, deadline());
+    const stashed = await surface.stash(PAYLOAD, deadline(), file);
     if ('refusal' in stashed) throw new Error(stashed.refusal);
     const read = vi.spyOn(adapter, 'read');
     for (const approval of [undefined, '', '   ', '\n\t']) {
@@ -372,7 +371,7 @@ describe('US-35 AC7 / US-36 AC9 — a commit quotes the user’s approval, check
     const adapter = new MemoryAdapter(cloud);
     await adapter.write(ROADMAP_FILE_NAME, createEmptyFile({ deviceId: 'test', now: NOW }), null);
     const importer = hostedImporter({ token: { clientId: 'c.test', provider: 'dropbox', rt: 'connection-a', exp: 0 }, adapter, client: 'claude', maxCorrectionAgeDays: 90, clock: CLOCK });
-    const stashed = await importer.stash(PAYLOAD, deadline());
+    const stashed = await importer.stash(PAYLOAD, deadline(), file);
     if ('refusal' in stashed) throw new Error(stashed.refusal);
     const call = (commit: Record<string, unknown>) => runToolOverSync(recordSync(adapter, 'mcp', NOW), 'file_results', { commit }, AFTER_PAUSE, { importer });
     const before = cloud.files.get(ROADMAP_FILE_NAME);
@@ -580,6 +579,7 @@ describe('US-35 AC7 — a consumed pending file is deleted at once, and a delete
   const NOW = '2026-09-02T10:00:00.000Z';
   const PAYLOAD: ImportPayload = { id: '11111111-2222-4333-8444-555555555555', route: 'dropbox', createdAt: NOW, candidates: [], documents: [] };
   const deadline = () => Date.now() + MCP_IMPORT_BUDGET_MS;
+  const file = createEmptyFile({ deviceId: 'test', now: NOW });
   const pendingIn = (cloud: MemoryCloud) => [...cloud.files.keys()].filter((n) => n.startsWith('imports/pending-'));
 
   beforeEach(() => { resetMcpMemory(); vi.mocked(Sentry.captureMessage).mockClear(); });
@@ -592,7 +592,7 @@ describe('US-35 AC7 — a consumed pending file is deleted at once, and a delete
     adapter.remove = async (name, signal) => { removed.push(name); return remove(name, signal); };
     const surface = hostedImporter({ token: { clientId: 'c.test', provider: 'dropbox', rt: 'rt', exp: 0 }, adapter, client: 'claude', maxCorrectionAgeDays: 90, clock: CLOCK });
 
-    const stashed = await surface.stash(PAYLOAD, deadline());
+    const stashed = await surface.stash(PAYLOAD, deadline(), file);
     if ('refusal' in stashed) throw new Error(stashed.refusal);
     expect(pendingIn(cloud)).toHaveLength(1);
 
@@ -614,7 +614,7 @@ describe('US-35 AC7 — a consumed pending file is deleted at once, and a delete
       cloud.files.set('imports/notes.json', old); // the user's own file, however old, is never ours to take
       const surface = hostedImporter({ token: { clientId: 'c.test', provider: 'dropbox', rt: 'rt', exp: 0 }, adapter: new MemoryAdapter(cloud), client: 'claude', maxCorrectionAgeDays: 90, clock: CLOCK });
 
-      const stashed = await surface.stash({ ...PAYLOAD, route }, deadline());
+      const stashed = await surface.stash({ ...PAYLOAD, route }, deadline(), file);
       if ('refusal' in stashed) throw new Error(stashed.refusal);
       expect(cloud.files.has('imports/pending-abandoned.json'), route).toBe(false);
       expect(cloud.files.has('imports/pending-recent.json'), route).toBe(true);
@@ -646,7 +646,7 @@ describe('US-35 AC7 — a consumed pending file is deleted at once, and a delete
     };
     const surface = hostedImporter({ token: { clientId: 'c.test', provider: 'dropbox', rt: 'rt', exp: 0 }, adapter, client: 'claude', maxCorrectionAgeDays: 90, clock: CLOCK });
 
-    const stashed = await surface.stash(PAYLOAD, deadline());
+    const stashed = await surface.stash(PAYLOAD, deadline(), file);
     expect(stashed).toHaveProperty('receipt', PAYLOAD.id);
     expect(order).toEqual(['write', 'list', 'remove']);
     expect(cloud.files.has('imports/pending-abandoned.json')).toBe(false);
@@ -655,7 +655,7 @@ describe('US-35 AC7 — a consumed pending file is deleted at once, and a delete
     vi.mocked(Sentry.captureMessage).mockClear();
     adapter.write = async (...args) => { throw new StorageError(`Dropbox write failed (429): ${args[0]}`, undefined, undefined, 429, undefined, 'may-have-landed'); };
     order.length = 0;
-    expect(await surface.stash(PAYLOAD, deadline())).toEqual({ refusal: expect.stringMatching(/could not be parked/) });
+    expect(await surface.stash(PAYLOAD, deadline(), file)).toEqual({ refusal: expect.stringMatching(/could not be parked/) });
     expect(order).toEqual([]); // no sweep after a refused park
     expect(Sentry.captureMessage).toHaveBeenCalledWith('mcp_import: candidates not parked', {
       level: 'warning', tags: { feature: 'mcp_import', errorClass: 'StorageError', httpStatus: 429 },
@@ -746,7 +746,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const seen: AbortSignal[] = [];
     const adapter = new MemoryAdapter(new MemoryCloud());
     adapter.write = hang(seen);
-    const answer = await atDeadline(surfaceOver(adapter).stash(PAYLOAD, deadline()));
+    const answer = await atDeadline(surfaceOver(adapter).stash(PAYLOAD, deadline(), file));
     expect(answer).toEqual({ refusal: expect.stringMatching(/could not be parked/) });
     abortedOnce(seen);
   });
@@ -755,7 +755,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const cloud = new MemoryCloud();
     const adapter = new MemoryAdapter(cloud);
     const surface = surfaceOver(adapter);
-    const stashed = await surface.stash(PAYLOAD, deadline());
+    const stashed = await surface.stash(PAYLOAD, deadline(), file);
     if ('refusal' in stashed) throw new Error(stashed.refusal);
     const seen: AbortSignal[] = [];
     adapter.read = hang(seen);

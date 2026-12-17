@@ -6,7 +6,7 @@
  */
 import { supabaseAdmin } from './supabase-client.server';
 
-/** Rows older than this are deleted as each claim is made: every kind's claim lives less. */
+/** Default retention for a spent key. */
 const KEEP_MS = 60 * 60_000;
 /** A claim not answered in this long is abandoned and reads as 'unavailable'. */
 export const CLAIM_TIMEOUT_MS = 5_000;
@@ -37,15 +37,18 @@ export async function insertClaim(key: string, kind: string, signal: AbortSignal
   return { outcome: 'claimed', createdAt: typeof createdAt === 'string' ? createdAt : null };
 }
 
-/** One claim on its own 5 s limit, then this kind's rows older than an hour go, never waited for. */
-export async function claimSingleUse(key: string, kind: string): Promise<ClaimOutcome> {
+/** One claim on its own 5 s limit, then this kind's old rows go, never waited for. */
+export async function claimSingleUse(key: string, kind: string, keepMs = KEEP_MS, onClaim?: (createdAt: string) => void): Promise<ClaimOutcome> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), CLAIM_TIMEOUT_MS);
   try {
-    const { outcome } = await insertClaim(key, kind, abort.signal);
+    const result = await insertClaim(key, kind, abort.signal);
     // Housekeeping, never waited for: the claim stands whatever it does, and old rows go with a later claim.
-    if (outcome === 'claimed') void sweepSingleUse(kind, KEEP_MS);
-    return outcome;
+    if (result.outcome === 'claimed') {
+      if (result.createdAt) onClaim?.(result.createdAt);
+      void sweepSingleUse(kind, keepMs);
+    }
+    return result.outcome;
   } finally {
     clearTimeout(timer);
   }
@@ -64,8 +67,14 @@ export function sweepSingleUse(kind: string, keepMs: number, signal?: AbortSigna
  * the exact string `insertClaim` returned, so a later claim of the same key
  * (after a sweep) is never touched. Bounded and silent, like the sweep.
  */
-export function releaseSingleUse(key: string, kind: string, createdAt: string): Promise<void> {
-  return bounded(() => supabaseAdmin?.from('single_use_claims').delete().eq('kind', kind).eq('key', key).eq('created_at', createdAt));
+export async function releaseSingleUse(key: string, kind: string, createdAt: string): Promise<boolean> {
+  try {
+    const reply = await supabaseAdmin?.from('single_use_claims').delete({ count: 'exact' })
+      .eq('kind', kind).eq('key', key).eq('created_at', createdAt).abortSignal(AbortSignal.timeout(CLAIM_TIMEOUT_MS));
+    return reply?.count === 1 && !reply.error;
+  } catch {
+    return false;
+  }
 }
 
 /** A delete with a time limit, so a stalled one lets go of its socket. Both outcomes are swallowed. */

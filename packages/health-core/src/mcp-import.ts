@@ -121,12 +121,10 @@ export type ImportRefusal = { refusal: string };
  * folder to write to — the hosted server has all three, the stdio server has
  * none (AC11). So the surface hands them in, the way `fileFeedback` hands in
  * a GitHub token, and the tool layer stays pure: it slots candidates and
- * applies a selection. Every method answers a refusal in words rather than
- * throwing, because "Dropbox would not list the folder" is the user's to act
- * on, not a fault in us. The surface charges its own allowance per file and
- * per replace; the call's base charge is the loop's `beforeCall`, as for
- * every write — and `open` verifies the receipt BEFORE it charges anything,
- * so a forged receipt costs nothing.
+ * applies a selection. The proposal pays its base charge through `beforeCall`
+ * and the surface charges per file extracted. For a commit, `open` verifies
+ * the receipt and `claim` charges the base cost and replacements only after
+ * the shared store accepts the claim.
  */
 export interface ImportSurface {
   /** The oldest value a `replace` may correct, in days — the hosted 90-day rule. Absent: no limit. */
@@ -141,8 +139,10 @@ export interface ImportSurface {
    * runs past it.
    */
   budgetMs: number;
-  stash(payload: ImportPayload, deadline: number): Promise<{ receipt: string; receiptFrom?: string; expiresAt: string } | ImportRefusal>;
-  open(commit: ImportCommit, file: RoadmapFile, now: string, deadline: number): Promise<ImportPayload | ImportRefusal>;
+  stash(payload: ImportPayload, deadline: number, file: RoadmapFile): Promise<{ receipt: string; receiptFrom?: string; expiresAt: string } | ImportRefusal>;
+  open(commit: ImportCommit, file: RoadmapFile, now: string, deadline: number): Promise<ImportPayload | (ImportRefusal & { reason?: 'value-changed' })>;
+  /** Claim a validated import and return its release function or a refusal. */
+  claim?(payload: ImportPayload, replacements: number): Promise<string | (() => Promise<boolean>)>;
   discard(payload: ImportPayload, deadline: number): Promise<void>;
   /**
    * READ files: the folder route needs a listing, a download and the

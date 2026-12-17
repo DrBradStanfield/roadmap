@@ -4,16 +4,15 @@
  *
  * NOTHING HERE MAY LOG A URL.
  */
-import crypto from 'node:crypto';
 import * as Sentry from '@sentry/react-router';
 import { createQuotaCounter, createRateLimiter, DAY_MS } from './rate-limiter';
 import type { IpKey, PlainKey } from './ip-key.server';
 import { getClientIp } from './local-first-route.server';
-import { claimSingleUse, type ClaimOutcome } from './single-use-claims.server';
+import { claimSingleUse, releaseSingleUse, type ClaimOutcome } from './single-use-claims.server';
 import { MCP_SCOPES, resetMcpWarnings } from './mcp-config.server';
 import { resetCimdCache } from './mcp-clients.server';
 import { resetGithubIssues } from './github-issues.server';
-import { hash, packSealed } from './mcp-seal.server';
+import { hash, packSealed, sha256Hex } from './mcp-seal.server';
 import { boundedMap, isLive, sweepExpired } from './rate-limiter';
 import { reviewerFailures, reviewerGeneration, reviewerRefreshToken } from './mcp-reviewer.server';
 import type { McpProvider } from './mcp-providers.server';
@@ -142,20 +141,6 @@ export function issueTokens(clientId: string, provider: McpProvider, from: Grant
 // ---------------------------------------------------------------------------
 
 /**
- * Authorization codes are single-use in OAuth 2.1 and statelessness cannot
- * enforce that. This set is per-machine and NOT authoritative: across Fly
- * machines a code could be redeemed twice inside its 60-second window.
- * Redemption still needs the PKCE `code_verifier`, which never leaves the
- * client, so a passive interceptor gains nothing. Documented in §4, not
- * papered over.
- *
- * Each code id is held for a code's lifetime from its redemption, which outlasts the code: its `exp`
- * is at most that lifetime after it was issued. The set is bounded (US-52 AC16): room comes only from
- * expired ids, so a set full of live ones refuses the redemption.
- */
-const spentCodes = createQuotaCounter<PlainKey>(1, CODE_LIFETIME_SECONDS * 1000, 60_000, { name: 'mcp spent codes', oneUse: true });
-
-/**
  * Proposal receipts already confirmed on this machine (US-36 AC9): the fast
  * first check before the shared claim store in `claimProposal`. Keyed on the
  * whole receipt AND the connection hash, so a receipt seen elsewhere cannot
@@ -169,7 +154,27 @@ const untilOf = (until: number) => until;
 const roomForProposal = boundedMap(spentProposals, untilOf, { name: 'mcp spent confirm receipts', oneUse: true });
 sweepExpired(spentProposals, untilOf, 60_000);
 
-export const claimCode = (jti: string): boolean => spentCodes.take(jti, 1);
+function warnUnavailable(feature: 'mcp_import' | 'mcp_code' | 'mcp_confirm') {
+  Sentry.captureMessage(feature + ': claim store unavailable', { level: 'warning', tags: { feature } });
+}
+
+// An import can start just before expiry. Keep its claim through the call
+// and the difference between the machines' clocks.
+export async function claimImport(receipt: string, conn: string, lifetimeMs: number) {
+  const key = sha256Hex('import ' + conn + ' ' + receipt);
+  let release = async () => false;
+  const outcome = await claimSingleUse(key, 'mcp-import', lifetimeMs + 2 * 60_000, (createdAt) => {
+    release = () => releaseSingleUse(key, 'mcp-import', createdAt);
+  });
+  if (outcome === 'unavailable') warnUnavailable('mcp_import');
+  return outcome === 'claimed' ? release : outcome;
+}
+
+export async function claimCode(jti: string): Promise<ClaimOutcome> {
+  const outcome = await claimSingleUse(sha256Hex('code ' + jti), 'mcp-code');
+  if (outcome === 'unavailable') warnUnavailable('mcp_code');
+  return outcome;
+}
 
 /**
  * A confirm receipt works once, across machines and restarts (US-36 AC9): this
@@ -184,10 +189,10 @@ export async function claimProposal(receipt: string, conn: string, lifetimeMs: n
   if (until !== undefined && isLive(until, nowMs)) return 'spent';
   const held = roomForProposal(key, nowMs);
   if (held) spentProposals.set(key, nowMs + lifetimeMs);
-  const outcome = await claimSingleUse(crypto.createHash('sha256').update(key, 'utf8').digest('hex'), 'mcp-confirm');
+  const outcome = await claimSingleUse(sha256Hex(key), 'mcp-confirm');
   if (outcome === 'unavailable') {
     if (held) spentProposals.delete(key);
-    Sentry.captureMessage('mcp_confirm: claim store unavailable', { level: 'warning', tags: { feature: 'mcp_confirm' } });
+    warnUnavailable('mcp_confirm');
   }
   return outcome;
 }
@@ -196,8 +201,7 @@ export async function claimProposal(receipt: string, conn: string, lifetimeMs: n
  * Writes already spent by one CONNECTION this hour, per machine. Keyed on the
  * hash of the provider refresh token, which is what a connection is: minting a
  * second access token over the same connection lands on the same counter, so
- * extra tokens buy no extra writes. Best-effort across Fly machines, like the
- * code set — N machines multiply the allowance by N, and §4 says so.
+ * extra tokens buy no extra writes. Best-effort across Fly machines, so N machines multiply the allowance by N, and §4 says so.
  * Not size-bounded: its keys are authenticated connections, and evicting one would reset its allowance.
  */
 const spentWrites = new Map<string, { used: number; at: number }>();
@@ -255,7 +259,6 @@ export const importFiles = createQuotaCounter<PlainKey>(IMPORT_FILES_PER_DAY, DA
 
 /** Test seam — the maps are process-global and would leak between cases. */
 export function resetMcpMemory(): void {
-  spentCodes.reset();
   spentProposals.clear();
   spentWrites.clear();
   importFiles.reset();

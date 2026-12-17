@@ -111,9 +111,9 @@ describe('US-36 AC9 — a single-use claim', () => {
     const createdAt = mine.outcome === 'claimed' ? mine.createdAt! : '';
     // The same instant after a JS Date round trip loses the microseconds: it names no row.
     await releaseSingleUse('5'.repeat(64), 'chat-turn', new Date(createdAt).toISOString());
-    await releaseSingleUse('5'.repeat(64), 'mcp-confirm', createdAt);
+    expect(await releaseSingleUse('5'.repeat(64), 'mcp-confirm', createdAt)).toBe(false);
     expect(claims.state!.rows.has('5'.repeat(64))).toBe(true);
-    await releaseSingleUse('5'.repeat(64), 'chat-turn', createdAt);
+    expect(await releaseSingleUse('5'.repeat(64), 'chat-turn', createdAt)).toBe(true);
     expect(claims.state!.rows.has('5'.repeat(64))).toBe(false);
     expect(claims.state!.deleteFilters.at(-1)).toEqual([['eq', 'kind', 'chat-turn'], ['eq', 'key', '5'.repeat(64)], ['eq', 'created_at', createdAt]]);
     expect(claims.state!.deleteSignals.every((s) => s instanceof AbortSignal)).toBe(true);
@@ -132,7 +132,7 @@ describe('US-36 AC9 — a single-use claim', () => {
   it('a release swallows a failed or unbuildable delete', async () => {
     for (const cleanup of ['reject', 'build-throws'] as const) {
       claims.state!.cleanup = cleanup;
-      await expect(releaseSingleUse('6'.repeat(64), 'chat-turn', '2026-11-12T08:15:33.123456+00:00')).resolves.toBeUndefined();
+      await expect(releaseSingleUse('6'.repeat(64), 'chat-turn', '2026-11-12T08:15:33.123456+00:00')).resolves.toBe(false);
     }
   });
 });

@@ -2,8 +2,8 @@
  * S-19 (b): the limiter maps and the subscription summary cache hold a bounded number of entries
  * (US-52 AC4f, US-59 AC12). When a new key meets a full map, expired entries go first, then the
  * oldest live entry, and the new key is admitted. A full map says so once an hour, by its name
- * alone. The in-memory maps left unbounded on purpose are a named list below. The spent-code and
- * confirm-receipt sets are bounded but never drop a live id (US-52 AC16, one-use-bound.test.ts).
+ * alone. The in-memory maps left unbounded on purpose are a named list below. The confirm-receipt
+ * set is bounded but never drops a live id (US-52 AC16, one-use-bound.test.ts).
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -150,7 +150,7 @@ describe('US-52 AC4f: one policy, and a named list of unbounded maps', () => {
     expect(appFiles(app).filter((file) => banned.test(readFileSync(file, 'utf8')))).toEqual([]);
   });
 
-  it('names every limit map; none is unbounded, and only the spent codes are one-use', () => {
+  it('names every limit map; none is unbounded, and none is one-use', () => {
     const sites: string[] = [];
     for (const file of prod) {
       const text = readFileSync(file, 'utf8');
@@ -161,11 +161,11 @@ describe('US-52 AC4f: one policy, and a named list of unbounded maps', () => {
         sites.push(`${name}${/maxKeys: Infinity/.test(site) ? ': unbounded' : ''}${/oneUse: true/.test(site) ? ': one-use' : ''}`);
       }
     }
-    expect(sites).toHaveLength(36); // 38 until the A/B route and its two limiters were retired (US-09 AC62)
+    expect(sites).toHaveLength(35);
     expect(sites).toContain('guest sessions per IP'); // US-15 AC67: bounded, at the default
     expect(sites.filter((s) => s.startsWith('UNNAMED'))).toEqual([]);
     expect(sites.filter((s) => s.includes(': unbounded'))).toEqual([]);
-    expect(sites.filter((s) => s.endsWith(': one-use'))).toEqual(['mcp spent codes: one-use']);
+    expect(sites.filter((s) => s.endsWith(': one-use'))).toEqual([]);
   });
 
   it('every other module-level Map is bounded or on a named list', () => {

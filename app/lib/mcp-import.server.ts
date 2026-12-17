@@ -21,12 +21,11 @@
  *
  * NOTHING HERE MAY LOG A FILE NAME, A URL, A VALUE OR EXTRACTED TEXT (AC9).
  */
-import crypto from 'node:crypto';
 import * as Sentry from '@sentry/react-router';
 import { extractOrClassify, ExtractionStopError, isNetworkOrTimeoutError, reportExtractionStop } from './anthropic.server';
 import { type McpClientLabel } from './mcp-clients.server';
-import { type AccessPayload, chargeWrites, connectionKey, importFiles, WRITE_COST } from './mcp-grants.server';
-import { audienceFor, hash } from './mcp-seal.server';
+import { type AccessPayload, chargeWrites, claimImport, connectionKey, importFiles, WRITE_COST } from './mcp-grants.server';
+import { audienceFor, hash, sha256Hex } from './mcp-seal.server';
 import { earlyRefusal, openStep, signStep, UUID } from './mcp-step.server';
 import { recordServerEvent } from './product-events.server';
 import { machineFiles } from './rate-limiter';
@@ -38,7 +37,7 @@ import {
   type UnifiedExtractionResult,
   zipMemberName,
 } from '../../packages/health-core/src/lab-extraction';
-import { type ImportCommit, type ImportRequest, MAX_FILE_NAME_LENGTH, MAX_IMPORT_FILES_PER_CALL, RECEIPT_LIFETIME_SECONDS } from '../../packages/health-core/src/mcp-tool-contract';
+import { type ImportRequest, MAX_FILE_NAME_LENGTH, MAX_IMPORT_FILES_PER_CALL, RECEIPT_LIFETIME_SECONDS } from '../../packages/health-core/src/mcp-tool-contract';
 import {
   type ExtractedFile,
   type ImportBundle,
@@ -49,6 +48,8 @@ import {
   importableFileName,
   isAlreadyImported,
 } from '../../packages/health-core/src/mcp-import';
+import { eraseIdentityOf } from '../../packages/health-core/src/erase-identity';
+import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 import { documentKey } from '../../packages/health-core/src/document-rows';
 import { oneLine } from '../../packages/health-core/src/plan';
 import { importFilesBucket, type McpImportRoute } from '../../packages/health-core/src/product-events';
@@ -93,10 +94,6 @@ function cleanName(name: string): string {
   return oneLine(name).slice(0, MAX_FILE_NAME_LENGTH);
 }
 
-function sha256Hex(bytes: Uint8Array | string): string {
-  return crypto.createHash('sha256').update(bytes).digest('hex');
-}
-
 // ---------------------------------------------------------------------------
 // The surface
 // ---------------------------------------------------------------------------
@@ -118,16 +115,14 @@ function countParkFailure(error: unknown): false {
   return false;
 }
 
-function pendingName(id: string): string {
-  return `${PENDING_FOLDER}/pending-${id}.json`;
-}
+const pendingName = (id: string) => `${PENDING_FOLDER}/pending-${id}.json`;
 /** The sweep's own files, by name: never another file the user keeps in the folder. */
 const PENDING_NAME = /(^|\/)pending-[^/]+\.json$/;
 
 /** A pending file as `stash` writes it (US-35 AC7): the payload, its issue time in epoch seconds, and the MAC over both. */
 interface PendingFile {
   v: 2;
-  payload: ImportPayload;
+  payload: ImportPayload & { erase: string };
   issued: number;
   mac: string;
 }
@@ -156,11 +151,7 @@ function fail(name: string, status: ImportFileStatus, reason: string): Extracted
 }
 
 /** One file to read: its bytes come on demand, so a download overlaps another file's model call. */
-interface Unit {
-  name: string;
-  size?: number;
-  fetch(): Promise<Uint8Array>;
-}
+interface Unit { name: string; size?: number; fetch(): Promise<Uint8Array> }
 
 export interface HostedImporterOptions {
   token: AccessPayload;
@@ -176,7 +167,7 @@ export interface HostedImporterOptions {
 export type HostedWiring = Pick<HostedImporterOptions, 'extract'>;
 
 /** The `ImportSurface` for one hosted call. Built per call, like the adapter; holds nothing after. */
-export function hostedImporter(options: HostedImporterOptions): ImportSurface {
+export function hostedImporter(options: HostedImporterOptions): ImportSurface & { released?: boolean; claimFailure?: 'confirm-spent' | 'confirm-unavailable' } {
   const { token, adapter, client, clock, extract = extractOrClassify } = options;
   const connection = connectionKey(token);
   const audience = audienceFor(token.clientId);
@@ -206,6 +197,18 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
     maxCorrectionAgeDays: options.maxCorrectionAgeDays,
     client,
     budgetMs: MCP_IMPORT_BUDGET_MS,
+    async claim(payload, replacements) {
+      const claim = await claimImport(payload.id, conn, RECEIPT_LIFETIME_SECONDS * 1000);
+      if (typeof claim === 'function') {
+        const refusal = chargeWrites(connection, WRITE_COST.add + WRITE_COST.correct * replacements);
+        if (refusal) { await claim(); return refusal; }
+        count(payload.route, 'commit', new Set([...payload.candidates, ...payload.documents].map((c) => c.sourceFileName)).size);
+        return async () => (this.released = await claim());
+      }
+      this.claimFailure = claim === 'spent' ? 'confirm-spent' : 'confirm-unavailable';
+      if (claim === 'spent') return 'That receipt has already been used. Nothing was written. Extract again if the user still wants it.';
+      return 'The confirm could not be checked just now, so nothing was written. Extract again and show the user the fresh candidates.';
+    },
 
     async extract(request: ImportRequest, file: RoadmapFile, deadline: number): Promise<ImportBundle | ImportRefusal> {
       // Every listing, download and model call ends by here; the reserve is for slotting and the stash.
@@ -246,8 +249,6 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         units.push({ name: entry.name, size: entry.size, fetch: async () => new Uint8Array(await (await adapter.readDocument(entry.ref, signal)).arrayBuffer()) });
       }
       remaining.push(...chosen.slice(IMPORT_FILES_PER_CALL).map((entry) => entry.name));
-
-      // Off the critical path: it overlaps the reads below and is awaited at the end.
 
       /** Files whose model call timed out on less than the whole EXTRACT_TIMEOUT_MS, started after three others had, in a ZIP opened with all of it left. */
       const cutShort = new Set<string>();
@@ -417,7 +418,8 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
       return { route: 'dropbox', files, remaining };
     },
 
-    async stash(payload: ImportPayload, deadline: number) {
+    async stash(prepared, deadline, file) {
+      const payload = { ...prepared, erase: eraseIdentityOf(file) };
       // The assistant route has no extract of its own to count (US-36 usage signal): every propose that read something parks here.
       if (payload.route === 'assistant') count('assistant', 'extract', 1);
       const signal = deadlineSignal(deadline);
@@ -438,7 +440,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
       return { receipt: payload.id, receiptFrom: notBefore, expiresAt: new Date((issued + RECEIPT_LIFETIME_SECONDS) * 1000).toISOString() };
     },
 
-    async open(commit: ImportCommit, _file: RoadmapFile, now: string, deadline: number): Promise<ImportPayload | ImportRefusal> {
+    async open(commit, file, now, deadline) {
       // Verified BEFORE anything is charged, in this order: a forged receipt costs nothing and deletes nothing.
       // The user's quoted approval first (ChatGPT's safety layer judges the call, 2026-10-07): read for
       // presence only, never stored or logged, and its absence reads nothing and keeps the pending file.
@@ -473,16 +475,14 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
         return { refusal: PENDING_UNREADABLE };
       }
       const opened = openStep('import', fields, conn, pending.mac, pending.issued as number, audience, Date.parse(now));
-      if (opened.status === 'expired') return { refusal: `That receipt has expired: a pending import waits ${RECEIPT_LIFETIME_SECONDS / 60} minutes. Nothing was written. Extract again and show the user the fresh candidates.` };
+      if (opened.status === 'expired' || (opened.status === 'ok' && pending.payload.erase === undefined)) return { refusal: `That receipt has expired: a pending import waits ${RECEIPT_LIFETIME_SECONDS / 60} minutes. Nothing was written. Extract again and show the user the fresh candidates.` };
       if (opened.status !== 'ok') return { refusal: opened.status === 'early' ? earlyRefusal(opened.notBefore, Date.parse(now)) : RECEIPT_INVALID };
-      const payload = pending.payload as ImportPayload;
+      const { erase, ...payload } = pending.payload;
+      if (erase !== eraseIdentityOf(file)) return { reason: 'value-changed', refusal: RECORD_CHANGED_SINCE_ASKED + ' Extract again and show the user the fresh candidates.' };
       // Ids checked before the charge: a replace list of invented ids must not spend the hour.
       const ids = new Set(payload.candidates.map((c) => c.id));
       const unknown = [...commit.accept, ...commit.replace].find((id) => !ids.has(id));
       if (unknown !== undefined) return { refusal: `${oneLine(unknown)} is not a candidate in this receipt. Nothing was written.` };
-      const refusal = chargeWrites(connection, WRITE_COST.add + WRITE_COST.correct * commit.replace.length);
-      if (refusal) return { refusal };
-      count(payload.route, 'commit', new Set([...payload.candidates, ...payload.documents].map((c) => c.sourceFileName)).size);
       return payload;
     },
 

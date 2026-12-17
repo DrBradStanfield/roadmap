@@ -887,19 +887,6 @@ describe('the authorization server refuses what it must (US-32, design §4)', ()
     expect((await otherClient.json()).error).toBe('invalid_grant');
   });
 
-  it('spends an authorization code once per machine', async () => {
-    seedRecord();
-    const clientId = await registerClientOverHttp();
-    const { nonce, cookie } = await pressConnect(await consentScreen(clientId));
-    const back = await get(`/mcp/callback?code=dropbox-code&state=${encodeURIComponent(nonce)}`, { cookie });
-    const code = new URL(back.headers.get('location')!).searchParams.get('code')!;
-    const form = { grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: VERIFIER, client_id: clientId };
-
-    await redeem(form);
-    const replay = await post('/mcp/token', { headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form) });
-    expect((await replay.json()).error).toBe('invalid_grant');
-  });
-
   it('refuses a code redeemed against a different registered redirect_uri', async () => {
     const OTHER = 'https://chatgpt.com/connector_platform_oauth_redirect';
     const res = await post('/mcp/register', {
@@ -2109,16 +2096,15 @@ describe('US-36 — file_results: propose parks a receipt and charges one, commi
     const filed = OUTPUTS.file_results.parse((await callTool(access, 'file_results', rows())).structured); // charges an add
     const profile = { heightCm: 178, expected: { heightCm: null } };
     const proposed = OUTPUTS.update_profile.parse((await callTool(access, 'update_profile', profile)).structured); // charges a correction
-    // Both are UUID-shaped, so each passes the other's shape check and must fail on what it names.
     expect(filed.receipt).toMatch(/^[0-9a-f-]{36}$/);
-    expect(proposed.confirm).toMatch(/^[0-9a-f-]{36}$/);
+    expect(proposed.confirm).toMatch(/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{24}$/);
     // The wire form of a receipt minted before 2026-10-07: `header.body`, base64url, about 400 characters.
     const oldBlob = seal('state', { clientId: 'c', pad: 'x'.repeat(200) }, { clientId: 'c', resource: 'https://mcp.example.test/mcp' });
     expect(oldBlob.length).toBeGreaterThan(MAX_RECEIPT_LENGTH);
 
     const refusals = [
-      [await callTool(access, 'file_results', { commit: { receipt: proposed.confirm, accept: ['c1'], replace: [], approval: APPROVED } }, LATER), 'names no pending import'],
-      [await callTool(access, 'import_documents', { commit: { receipt: proposed.confirm, accept: ['c1'], replace: [], approval: APPROVED } }, LATER), 'names no pending import'],
+      [await callTool(access, 'file_results', { commit: { receipt: proposed.confirm, accept: ['c1'], replace: [], approval: APPROVED } }, LATER), 'not valid for this connection'],
+      [await callTool(access, 'import_documents', { commit: { receipt: proposed.confirm, accept: ['c1'], replace: [], approval: APPROVED } }, LATER), 'not valid for this connection'],
       [await callTool(access, 'update_profile', { ...profile, confirm: filed.receipt, approval: APPROVED }, LATER), 'does not match these arguments on this connection, or is not ours'],
       [await callTool(access, 'update_profile', { ...profile, confirm: oldBlob, approval: APPROVED }, LATER), 'does not match these arguments on this connection, or is not ours'],
       [await callTool(access, 'file_results', { commit: { receipt: oldBlob, accept: ['c1'], replace: [], approval: APPROVED } }, LATER), 'Pass the receipt exactly as the extract returned it'],
@@ -2267,7 +2253,8 @@ describe('US-36 — file_results: propose parks a receipt and charges one, commi
           const commit = await callTool(access, tool, { commit: { receipt, accept: ['c1'], replace: [], approval: APPROVED } }, LATER);
           expect(storedRecord().labValues.filter((l) => l.core)).toEqual([]);
           expect(commit.isError).toBe(true);
-          expect(commit.text).toBe(`Dropbox refused this connection’s access to the record. ${said} Ask the user to reconnect the connector, which grants it again.`);
+          expect(commit.text).toBe(`Dropbox refused this connection’s access to the record. ${said} Ask the user to reconnect the connector, which grants it again.` +
+            (which === 'save' ? ' Once that is fixed, the same receipt still works within its original hour.' : ''));
         });
       }
     }
@@ -2600,6 +2587,17 @@ describe('the OAuth funnel counts refusals, not only successes (US-32 AC34)', ()
 
     const codeGrant = (code: string, over: Record<string, string> = {}) => ({
       grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: VERIFIER, client_id: CLAUDE_CIMD, ...over,
+    });
+
+    it('US-32 AC71 a code works once across machines and needs the claim store', async () => {
+      const grant = codeGrant(await mintCode());
+      claims.state!.down = 'throw';
+      expect(await (await form(grant)).json()).toMatchObject({ error: 'invalid_grant' });
+      expect(funnel().at(-1)?.[1]).toMatchObject({ reason: 'token-claim-unavailable' });
+      claims.state!.down = false;
+      await redeem(grant);
+      resetMcpMemory();
+      expect(await (await form(grant)).json()).toMatchObject({ error: 'invalid_grant' });
     });
 
     it('counts a body that is not form-encoded', async () => {
