@@ -45,9 +45,10 @@ const NOW = '2026-10-21T10:00:00.000Z';
  * folder.unimported labelled as data, not instructions, in their output schemas; 2026-11-03), and for US-35 AC20 (the import
  * answer's receiptFrom; 2026-12-03), and for US-02 AC16 (add_measurement's blood pressure sentence, `diastolic` in and
  * `diastolicId` out; 2026-12-04), and for US-77 AC13 (read_record's output schema names the screeningHistory rows;
- * 2026-12-10).
+ * 2026-12-10), and for US-35 AC13 (import_documents and file_results name refused and too_long among a file's
+ * reasons; 2026-12-17).
  */
-const TOOLS_LIST_SHA256_BEFORE = '231b313d760ecde160e1676fc29c6ecc7435a5a627376518c2e5008c304d9f7c';
+const TOOLS_LIST_SHA256_BEFORE = 'b82505f64f8884a5282e7f6314f9af9b5f71644481c291bf66a1991cfe47b51f';
 
 const NINE_TOOLS = [
   'read_record', 'get_plan', 'add_measurement', 'add_lab_values',
