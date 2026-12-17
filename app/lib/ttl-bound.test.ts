@@ -184,9 +184,7 @@ describe('US-15 AC67: the order summary cache holds at most 10,000 customers', (
   it('drops the oldest summary for a new customer, and fetches it again when asked', async () => {
     vi.resetModules();
     const getCustomerOrders = vi.fn(async () => 'one order');
-    vi.doMock('./route-helpers.server', () => ({ getCustomerOrders, checkSubscriptionFromTags: vi.fn() }));
-    vi.doMock('./supabase-account.server', () => ({ updateSubscriptionPlan: vi.fn() }));
-    vi.doMock('./chat-turn-io.server', () => ({ reportChatError: vi.fn() }));
+    vi.doMock('./route-helpers.server', () => ({ getCustomerOrders }));
     const { getCachedOrders } = await import('./chat-customer-cache.server');
     const admin = {} as Parameters<typeof getCachedOrders>[0];
     for (let i = 0; i < 10_000; i++) await getCachedOrders(admin, `c-${i}`);
@@ -197,8 +195,6 @@ describe('US-15 AC67: the order summary cache holds at most 10,000 customers', (
     await getCachedOrders(admin, 'c-0'); // fetched again
     expect(getCustomerOrders).toHaveBeenCalledTimes(10_002);
     vi.doUnmock('./route-helpers.server');
-    vi.doUnmock('./supabase-account.server');
-    vi.doUnmock('./chat-turn-io.server');
   });
 });
 

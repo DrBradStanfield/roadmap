@@ -75,7 +75,7 @@ describe('US-11 AC13 on the device: an erase the browser could not store is put 
     vi.stubGlobal('alert', (m: string) => { alerts.push(m); });
     const noop = (): void => {};
     const { result } = renderHook(() => useErase({ clearDrafts: noop, forget: noop, reread: noop, shows: noop, spend: noop }));
-    await act(async () => { expect(await result.current.eraseAll()).toBe(false); });
+    await act(async () => { expect(await result.current.eraseAll()).toBe('unchanged'); });
     return alerts;
   }
 

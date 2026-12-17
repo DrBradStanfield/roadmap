@@ -193,7 +193,7 @@ describe('erase machine: unreachable (H39, US-16 AC2g)', () => {
     ['idle, heard, its latest read in flight', idle(W, { heard: X, reads: 1 }), false],
     ['idle, the first read shown, heard, its latest read failed', idle(W, { heard: X, reach: 'failed', reads: 1 }), true],
     ['first read failed (L2), heard and failed: its own unreadable note, not this', idle(W, { heard: X, reach: 'failed', reads: 1, read: 'failed' }), false],
-    ['erasing, heard and failed', erasing(W, X, { reach: 'failed', reads: 1 }), false],
+    ['erasing from the hidden screen, heard and failed: it stays hidden (US-16 AC7)', erasing(W, X, { reach: 'failed', reads: 1 }), true],
     ['loading, heard and failed', loading(W, X, { reach: 'failed', reads: 1 }), false],
   ])('%s: %s', (_row, state, expected) => {
     expect(unreachable(state)).toBe(expected);

@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.ADMIN_SHOP_DOMAIN = OWNER;
   mocks.list.mockResolvedValue([{ id: 'dummy-shared-test', name: 'dummy experiment', status: 'draft' }]);
-  mocks.update.mockResolvedValue(null);
+  mocks.update.mockResolvedValue(true);
   // The default caller: an authenticated admin of ANOTHER installing shop.
   mocks.auth.mockResolvedValue({ session: { shop: OTHER }, admin: adminOf() });
 });

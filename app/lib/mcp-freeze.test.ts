@@ -45,6 +45,9 @@
  * numbers): add_measurement's description gains one sentence, its input an
  * optional `diastolic`, its output an optional `diastolicId`. MCP_TOOLS and
  * tools/list re-pinned; INSTRUCTIONS, prompts and server info are unchanged.
+ *
+ * US-35 AC13 (2026-12-17): import_documents and file_results list refused and
+ * too_long in the file reason description. Re-pinned MCP_TOOLS and tools/list.
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -57,10 +60,10 @@ const sha256 = (value: unknown) => createHash('sha256').update(JSON.stringify(va
 describe('US-35 AC13 — the published connector text is pinned, and changes only on purpose', () => {
   it.each([
     ['INSTRUCTIONS', INSTRUCTIONS, '0c3ae0d98005027a72dfdb0e2b8816ff02387b042133d5308d1503883a48583c'],
-    ['MCP_TOOLS', MCP_TOOLS, 'b36aa9b5a6304b5d9e1cdfe8f2c0e1d4f6147e6281cfa26c7479626f5ad2de9f'],
+    ['MCP_TOOLS', MCP_TOOLS, 'ced6362495afacb1bddef109cbc5ce320fc97ee331cf5b81cb22c82fbdff2b01'],
     ['MCP_PROMPTS', MCP_PROMPTS, 'a159ee16a3ce5fefc23ed8f90178a852551350795731fabd30ca7a5f6267c140'],
     ['SERVER_INFO', SERVER_INFO, 'ce1110c13b5b005a4f14f0068138039eecd7fddc888032f08479060ad2da400f'],
-  ] as const)('%s hashes to its pinned value (re-taken 2026-12-04, US-02 AC16)', (_name, value, pinned) => {
+  ] as const)('%s hashes to its pinned value (re-taken 2026-12-17, US-35 AC13)', (_name, value, pinned) => {
     expect(sha256(value)).toBe(pinned);
   });
 });
@@ -73,6 +76,6 @@ describe('US-32 AC50 — the tools/list answer itself is pinned', () => {
       instructions: INSTRUCTIONS,
       callTool: async () => ({ errorMessage: 'not called' }),
     })) as { result: { tools: unknown } };
-    expect(sha256(answer.result.tools)).toBe('c98ca1eb06f535e6d9bc18c1767927535d805e4ee5cb41e02cc9bfb11f26edbe');
+    expect(sha256(answer.result.tools)).toBe('a914ea8965a96ff5028f75b7eea2e92f15a38d297808e760b5026cff4ad2a11f');
   });
 });

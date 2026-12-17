@@ -10,6 +10,7 @@
  * word for word.
  */
 import { followupDateMin, reopenClears, shownColorectalResult } from './colonoscopy-schedule';
+import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
   SCREENING_REFS, SCREENING_RULES, chainKeys, inAges, opensFollowup, ruleNotes, ruleOf, ruleTakes,
@@ -175,7 +176,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
       case 'lung': {
         const fields = [choice('lung_smoking_history', L.smokingHistory, O.lung_smoking_history)];
         if (SCREENING_REFS.lungSmoker(scr)) {
-          fields.push({ kind: 'number', key: 'lung_pack_years', label: X.packYearsLabel, hint: X.packYearsHint, value: str('lung_pack_years'), min: 0, max: 200 });
+          fields.push({ kind: 'number', key: 'lung_pack_years', label: X.packYearsLabel, hint: X.packYearsHint, value: str('lung_pack_years'), ...SCREENING_RANGES.lung_pack_years });
           if (lungScreeningAsked(scr)) {
             fields.push(choice(r.choice.key, L.lungScreening, selectOf(r.choice.options)));
             if (str(r.choice.key) === onlyMethod(r)) fields.push(month(r.dateKey!, L.lastLdct), ...resultChain(r, onlyMethod(r)));

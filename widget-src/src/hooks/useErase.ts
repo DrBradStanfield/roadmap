@@ -7,6 +7,7 @@ import { eraseOutcomeWords } from '@roadmap/health-core/erase-outcome';
 import { ERASE_CONFIRM, ERASE_FAILED, WRITE_REFUSED, eraseDone } from '../lib/erase-copy';
 import { createEraseStore, refusal, type EraseStore } from '../lib/erase-machine';
 import { unreachable, type EraseState } from '@roadmap/health-core/erase-machine';
+import { generateInstanceId, postSync } from '../lib/chat-sync';
 import { tellChats } from './chatStore';
 
 /**
@@ -67,12 +68,13 @@ export interface Erase {
   firstReadFailed: boolean;
   erasing: boolean;
   eraseUnshown: () => boolean;
-  /** Another writer's erase is heard and its latest read failed, the first read shown (H39). Never after a failed first read (L2). */
-  unreachable: boolean;
+  /** Another writer's erase is heard and its latest read failed, the first read shown (H39), through this page's own
+   *  Delete too. Never after a failed first read (L2). The page hides the record (US-16 AC7). */
+  recordHidden: boolean;
   /** A save the store refused, asked under `erase`: said once per erase, and the record re-read once. */
   writeRefused: (erase?: string) => void;
-  /** Ask, erase, and say how it went; true on success. */
-  eraseAll: () => Promise<boolean>;
+  /** A local erase can stand while its upload is still due. */
+  eraseAll: () => Promise<'saved' | 'retained' | 'unchanged'>;
 }
 
 export function useErase(props: EraseDoorProps): Erase {
@@ -102,6 +104,10 @@ export function useErase(props: EraseDoorProps): Erase {
   // and tells every chat which erase it now shows and who moved it there
   // (chat-turn R6; `shownBy`, PR 1359 R5).
   useLayoutEffect(() => {
+    // Storefront chats have no record store. Tell them only on a change, never on mount.
+    if (state.shown !== getShownErase()) {
+      postSync({ instanceId: generateInstanceId(), type: 'draft-erased', payload: { erase: state.shown }, ts: Date.now() });
+    }
     markEraseShown(state.shown);
     tellChats({ type: 'erase-shown', erase: state.shown, by: state.shownBy });
     store.dispatch({ type: 'committed', identity: state.shown });
@@ -120,9 +126,9 @@ export function useErase(props: EraseDoorProps): Erase {
     if (news) doors.current.reread(spends ? 'refused' : 'left');
   }, [store]);
 
-  const eraseAll = useCallback(async () => {
+  const eraseAll = useCallback<Erase['eraseAll']>(async () => {
     // One erase at a time: the machine answers synchronously, so a second asked in the same turn is refused unasked (US-16 AC2f).
-    if (store.getSnapshot().phase === 'erasing' || !window.confirm(ERASE_CONFIRM)) return false;
+    if (store.getSnapshot().phase === 'erasing' || !window.confirm(ERASE_CONFIRM)) return 'unchanged';
     const before = getEraseIdentity();
     store.dispatch({ type: 'own-start' });
     // A throw is reported, then taken as a failed write: the erase still ends, or the lock sticks (US-16 AC2f).
@@ -144,9 +150,11 @@ export function useErase(props: EraseDoorProps): Erase {
       : eraseOutcomeWords(!result.error && result.chat
         ? { record: 'not-saved', chat: result.chat }
         : { record: 'failed', reason: result.error || ERASE_FAILED, chat: result.chat });
-    store.dispatch(now !== before ? { type: 'own-end', identity: now, message } : { type: 'own-failed', message });
-    return result.success;
+    const moved = now !== before;
+    store.dispatch(moved ? { type: 'own-end', identity: now, message } : { type: 'own-failed', message });
+    return result.success ? 'saved' : moved ? 'retained' : 'unchanged';
   }, [store]);
 
-  return { store, shownErase: state.shown, loaded: state.read === 'shown', firstReadFailed: state.read === 'failed', erasing: state.phase === 'erasing', eraseUnshown, unreachable: unreachable(state), writeRefused, eraseAll };
+  return { store, shownErase: state.shown, loaded: state.read === 'shown', firstReadFailed: state.read === 'failed', erasing: state.phase === 'erasing', eraseUnshown,
+    recordHidden: unreachable(state), writeRefused, eraseAll };
 }

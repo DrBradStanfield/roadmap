@@ -97,7 +97,7 @@ describe('US-15 AC97: the bubble and the panel keep their own surface in one bun
 afterAll(async () => {
   const { postSync } = await import('./lib/chat-sync');
   const read = vi.spyOn(document, 'activeElement', 'get');
-  postSync({ instanceId: 'another-chat', type: 'input', payload: { text: 'x' }, ts: 1 });
+  postSync({ instanceId: 'another-chat', type: 'input', payload: { text: 'x', cut: false, erase: '' }, ts: 1 });
   await new Promise((r) => setTimeout(r, 0)); // after postSync's own 0 ms copy
   expect(read).not.toHaveBeenCalled();
 });

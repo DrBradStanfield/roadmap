@@ -17,7 +17,7 @@ import {
 export type AppUseKind = 'chat' | 'lab';
 
 /** What one key may do per UTC day (D8 Limits). */
-export const PER_KEY_DAILY: Record<AppUseKind, number> = { chat: 60, lab: 30 };
+const PER_KEY_DAILY: Record<AppUseKind, number> = { chat: 60, lab: 30 };
 
 export type UseOutcome = 'ok' | 'stale' | 'limit' | 'unknown';
 

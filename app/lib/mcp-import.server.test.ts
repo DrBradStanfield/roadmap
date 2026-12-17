@@ -714,7 +714,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const adapter = new MemoryAdapter(new MemoryCloud());
     adapter.list = hang(seen);
     const seam = vi.fn();
-    const bundle = await atDeadline(surfaceOver(adapter, seam).extract({}, file, NOW, deadline()));
+    const bundle = await atDeadline(surfaceOver(adapter, seam).extract({}, file, deadline()));
     expect(bundle).toEqual({ refusal: expect.stringMatching(/did not list in time/) });
     abortedOnce(seen);
     expect(seam).not.toHaveBeenCalled();
@@ -727,7 +727,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const adapter = new MemoryAdapter(cloud);
     adapter.readDocument = hang(seen);
     const seam = vi.fn();
-    const bundle = await atDeadline(surfaceOver(adapter, seam).extract({}, file, NOW, deadline()));
+    const bundle = await atDeadline(surfaceOver(adapter, seam).extract({}, file, deadline()));
     expect('files' in bundle && bundle.files).toEqual([{ name: 'labs.pdf', status: 'skipped', reason: 'time' }]);
     // What time cut off is `remaining`, so the assistant is told to ask again for it (AC2).
     expect('remaining' in bundle && bundle.remaining).toEqual(['labs.pdf']);
@@ -737,7 +737,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
 
   it('a deadline already passed starts nothing and refuses', async () => {
     const seam = vi.fn();
-    const bundle = await surfaceOver(new MemoryAdapter(new MemoryCloud()), seam).extract({}, file, NOW, Date.now());
+    const bundle = await surfaceOver(new MemoryAdapter(new MemoryCloud()), seam).extract({}, file, Date.now());
     expect(bundle).toEqual({ refusal: expect.stringMatching(/did not list in time/) });
     expect(seam).not.toHaveBeenCalled();
   });
@@ -781,7 +781,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
       seen.push(opts);
       return { classification: 'other', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null };
     });
-    await surface.extract({}, file, NOW, deadline());
+    await surface.extract({}, file, deadline());
     expect(seen).toHaveLength(1);
     // Metadata only for a letter: the connector files no text, so it asks for none (AC5).
     expect(seen[0]).toEqual(expect.objectContaining({ httpAttempts: 1, documentMode: 'metadata' }));
@@ -795,12 +795,12 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const adapter = new MemoryAdapter(cloud);
     const key = connectionKey({ rt: 'rt' });
     machineFiles.reset();
-    const bundle = await surfaceOver(adapter, async () => { throw new DOMException('signal timed out', 'TimeoutError'); }).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(adapter, async () => { throw new DOMException('signal timed out', 'TimeoutError'); }).extract({}, file, deadline());
     expect('files' in bundle && bundle.files[0]).toMatchObject({ status: 'failed', reason: 'time' });
     expect(importFiles.remaining(key)).toBe(IMPORT_FILES_PER_DAY);
     expect(machineFiles.remaining('machine')).toBe(machineFiles.remaining('never-spent'));
     // A read that failed for any other reason stays charged: the model did the work.
-    await surfaceOver(adapter, async () => { throw new Error('boom'); }).extract({}, file, NOW, deadline());
+    await surfaceOver(adapter, async () => { throw new Error('boom'); }).extract({}, file, deadline());
     expect(importFiles.remaining(key)).toBe(IMPORT_FILES_PER_DAY - 1);
   });
 
@@ -814,14 +814,14 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const machineBefore = machineFiles.remaining('machine');
     // The hourly write allowance is spent: the file's day charge must not stand on either counter.
     expect(chargeWrites(key, WRITES_PER_HOUR)).toBeNull();
-    let bundle = await surface.extract({}, file, NOW, deadline());
+    let bundle = await surface.extract({}, file, deadline());
     expect('files' in bundle && bundle.files[0]).toMatchObject({ status: 'failed', reason: 'allowance' });
     expect(importFiles.remaining(key)).toBe(IMPORT_FILES_PER_DAY);
     expect(machineFiles.remaining('machine')).toBe(machineBefore);
     // The connection's day quota is spent: the machine's cap is not charged for a file it never read.
     resetMcpMemory();
     expect(importFiles.take(key, IMPORT_FILES_PER_DAY)).toBe(true);
-    bundle = await surface.extract({}, file, NOW, deadline());
+    bundle = await surface.extract({}, file, deadline());
     expect('files' in bundle && bundle.files[0]).toMatchObject({ status: 'failed', reason: 'quota' });
     expect(machineFiles.remaining('machine')).toBe(machineBefore);
     expect(seam).not.toHaveBeenCalled();
@@ -849,14 +849,14 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
       if (calls++ === 0) return new Promise((resolve) => setTimeout(() => resolve(letter), 20));
       await vi.advanceTimersByTimeAsync(MCP_IMPORT_BUDGET_MS);
       throw new DOMException('signal timed out', 'TimeoutError');
-    }).extract({}, file, NOW, deadline());
+    }).extract({}, file, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
     expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual([
       ['bundle.zip/labs/a.pdf', 'extracted', undefined], ['bundle.zip/labs/b.pdf', 'failed', 'time'], ['bundle.zip/labs/c.pdf', 'failed', 'time'], ['bundle.zip/labs/d.pdf', 'skipped', 'time'],
     ]);
     // An entry's inner path is not a file in the folder root: naming it would make the next call refuse whole.
     expect(cut.remaining).toEqual(['bundle.zip']);
-    const again = await surfaceOver(adapter, async () => letter).extract({ fileNames: cut.remaining }, file, NOW, deadline());
+    const again = await surfaceOver(adapter, async () => letter).extract({ fileNames: cut.remaining }, file, deadline());
     if (!('files' in again)) throw new Error(again.refusal);
     expect(again.files.map((f) => [f.name, f.status])).toEqual([['bundle.zip/labs/a.pdf', 'extracted'], ['bundle.zip/labs/b.pdf', 'extracted'], ['bundle.zip/labs/c.pdf', 'extracted'], ['bundle.zip/labs/d.pdf', 'extracted']]);
   });
@@ -888,7 +888,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
     const timeouts: number[] = [];
-    const cut = await surfaceOver(await zipOf(3), hangsForItsTimeout(timeouts)).extract!({}, file, NOW, deadline());
+    const cut = await surfaceOver(await zipOf(3), hangsForItsTimeout(timeouts)).extract!({}, file, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
     expect(timeouts).toEqual([20_000, 20_000, 20_000]);
     expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual([0, 1, 2].map((i) => [`bundle.zip/labs/m${i}.pdf`, 'failed', 'time']));
@@ -923,7 +923,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date(NOW));
       const timeouts: number[] = [];
-      const cut = await surfaceOver(await zipOf(members), hangsForItsTimeout(timeouts)).extract!({}, file, NOW, deadline());
+      const cut = await surfaceOver(await zipOf(members), hangsForItsTimeout(timeouts)).extract!({}, file, deadline());
       if (!('files' in cut)) throw new Error(cut.refusal);
       expect(timeouts).toEqual(expected);
       expect(cut.files.map((f) => [f.status, f.reason])).toEqual([...Array(expected.length).fill(['failed', 'time']), ...Array(members - expected.length).fill(['skipped', 'time'])]);
@@ -951,7 +951,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
       vi.setSystemTime(Date.now() + 17_000);
       return letter;
     };
-    const cut = await surfaceOver(adapter, answersFirst).extract!({}, file, NOW, deadline());
+    const cut = await surfaceOver(adapter, answersFirst).extract!({}, file, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
     expect(timeouts).toEqual([20_000, 20_000, 20_000, 19_000, 16_000]);
     expect(cut.files.map((f) => [f.status, f.reason ?? null])).toEqual([['extracted', null], ...Array(4).fill(['failed', 'time'])]);
@@ -961,7 +961,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const filed = { ...file, documents: [row] } as unknown as typeof file;
     vi.setSystemTime(new Date(NOW));
     timeouts = [];
-    const again = await surfaceOver(adapter, hangsForItsTimeout(timeouts)).extract!({ fileNames: cut.remaining }, filed, NOW, deadline());
+    const again = await surfaceOver(adapter, hangsForItsTimeout(timeouts)).extract!({ fileNames: cut.remaining }, filed, deadline());
     if (!('files' in again)) throw new Error(again.refusal);
     expect(timeouts).toEqual([20_000, 20_000, 20_000, 16_000]);
     expect(again.files.map((f) => [f.status, f.reason ?? null])).toEqual([['already_imported', null], ...Array(4).fill(['failed', 'time'])]);
@@ -978,7 +978,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const hang = hangsForItsTimeout(timeouts);
     let calls = 0;
     const extract: Extractor = async (pages, opts) => (calls++ < answering ? (timeouts.push(opts.timeoutMs), letter) : hang(pages, opts));
-    const cut = await surfaceOver(await zipOf(members), extract).extract!({}, file, NOW, deadline() - spent);
+    const cut = await surfaceOver(await zipOf(members), extract).extract!({}, file, deadline() - spent);
     if (!('files' in cut)) throw new Error(cut.refusal);
     return { timeouts, statuses: cut.files.map((f) => [f.status, f.reason ?? null]), remaining: cut.remaining };
   }
@@ -1010,7 +1010,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const cloud = new MemoryCloud();
     for (let i = 0; i < 4; i++) cloud.docs.set(`p${i}.pdf`, new Blob([new Uint8Array([...PDF, i])]));
     const timeouts: number[] = [];
-    const cut = await surfaceOver(new MemoryAdapter(cloud), hangsForItsTimeout(timeouts)).extract!({}, file, NOW, deadline());
+    const cut = await surfaceOver(new MemoryAdapter(cloud), hangsForItsTimeout(timeouts)).extract!({}, file, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
     expect(timeouts).toEqual([20_000, 20_000, 20_000, 16_000]);
     expect(cut.files.map((f) => [f.status, f.reason])).toEqual(Array(4).fill(['failed', 'time']));
@@ -1034,7 +1034,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
       if (answer) return { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null };
       throw new Error('model answer did not parse');
     };
-    const cut = await surfaceOver(await zipOf(4), extract).extract!({}, file, NOW, deadline() - spent);
+    const cut = await surfaceOver(await zipOf(4), extract).extract!({}, file, deadline() - spent);
     if (!('files' in cut)) throw new Error(cut.refusal);
     return { timeouts, statuses: cut.files.map((f) => [f.status, f.reason]), remaining: cut.remaining };
   }
@@ -1089,12 +1089,12 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     vi.setSystemTime(new Date(NOW));
     const adapter = await zipBeside(['b.pdf', 'c.pdf', 'd.pdf'], 'a.zip');
     let timeouts: number[] = [];
-    const hung = await surfaceOver(adapter, hangsOnceStarted(3, timeouts)).extract!({}, file, NOW, deadline());
+    const hung = await surfaceOver(adapter, hangsOnceStarted(3, timeouts)).extract!({}, file, deadline());
     if (!('files' in hung)) throw new Error(hung.refusal);
     expect([timeouts, hung.remaining]).toEqual([[20_000, 20_000, 20_000, 16_000], ['a.zip']]);
     vi.setSystemTime(new Date(NOW));
     timeouts = [];
-    const cut = await surfaceOver(adapter, hangsOnceStarted(3, timeouts, 17_000)).extract!({}, file, NOW, deadline());
+    const cut = await surfaceOver(adapter, hangsOnceStarted(3, timeouts, 17_000)).extract!({}, file, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
     expect([...timeouts].sort()).toEqual([19_000, 20_000, 20_000, 20_000]);
     expect(cut.files.map((f) => f.status).sort()).toEqual(['extracted', 'failed', 'failed', 'failed']);
@@ -1103,13 +1103,13 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     // A loose PDF answering on a named retry cannot keep the ZIP in the loop.
     vi.setSystemTime(new Date(NOW));
     const mixed = await surfaceOver(adapter, hangsOnceStarted(3, [], 17_000)).extract!(
-      { fileNames: ['a.zip', 'b.pdf', 'c.pdf', 'd.pdf'] }, file, NOW, deadline());
+      { fileNames: ['a.zip', 'b.pdf', 'c.pdf', 'd.pdf'] }, file, deadline());
     if (!('files' in mixed)) throw new Error(mixed.refusal);
     expect(mixed.files.map((f) => f.status).sort()).toEqual(['extracted', 'failed', 'failed', 'failed']);
     expect(mixed.remaining).toEqual([]);
     vi.setSystemTime(new Date(NOW));
     timeouts = [];
-    const again = await surfaceOver(adapter, hangsForItsTimeout(timeouts)).extract!({ fileNames: cut.remaining }, file, NOW, deadline());
+    const again = await surfaceOver(adapter, hangsForItsTimeout(timeouts)).extract!({ fileNames: cut.remaining }, file, deadline());
     if (!('files' in again)) throw new Error(again.refusal);
     expect([timeouts, again.remaining]).toEqual([[20_000], []]);
   });
@@ -1138,7 +1138,7 @@ describe('US-35 AC5 — every I/O in the call is aborted at the deadline, not ab
     const timeouts: number[] = [];
     const hang = hangsOnceStarted(3, timeouts, 0);
     let calls = 0;
-    const cut = await surfaceOver(adapter, async (pages, opts) => { if (++calls === 2) twoStarted(); return hang(pages, opts); }).extract!({}, file, NOW, deadline());
+    const cut = await surfaceOver(adapter, async (pages, opts) => { if (++calls === 2) twoStarted(); return hang(pages, opts); }).extract!({}, file, deadline());
     if (!('files' in cut)) throw new Error(cut.refusal);
     expect(timeouts).toEqual([20_000, 20_000, 19_000]);
     expect(cut.files.map((f) => [f.name, f.status, f.reason])).toEqual([
@@ -1164,7 +1164,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     cloud.docs.set('notes.txt', new Blob([new Uint8Array(3)]));
     const seam = vi.fn();
     const extract: Extractor = seam;
-    expect(await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline())).toEqual({ refusal: IMPORT_REFUSALS.emptyFolder });
+    expect(await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline())).toEqual({ refusal: IMPORT_REFUSALS.emptyFolder });
     expect(seam).not.toHaveBeenCalled();
   });
 
@@ -1173,10 +1173,10 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     cloud.docs.set('labs.pdf', new Blob([PDF]));
     const adapter = new MemoryAdapter(cloud);
     adapter.readDocument = async () => { throw new StorageError('Dropbox download failed (401)', undefined, undefined, 401, undefined, 'refused'); };
-    await expect(surfaceOver(adapter).extract({}, file, NOW, deadline())).rejects.toMatchObject({ name: 'StorageError', status: 401 });
+    await expect(surfaceOver(adapter).extract({}, file, deadline())).rejects.toMatchObject({ name: 'StorageError', status: 401 });
     // Any other download failure is that file's own problem, not the connection's.
     adapter.readDocument = async () => { throw new Error('socket hang up'); };
-    const bundle = await surfaceOver(adapter).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(adapter).extract({}, file, deadline());
     expect('files' in bundle && bundle.files).toEqual([{ name: 'labs.pdf', status: 'failed', reason: 'unreadable' }]);
   });
 
@@ -1185,7 +1185,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     cloud.docs.set('labs.pdf', new Blob([PDF]));
     const zodLike = Object.assign(new Error("Invalid enum value. Received 'ldl 3.4 mmol/L SECRET-PATIENT'"), { name: 'ZodError' });
     const extract: Extractor = async () => { throw zodLike; };
-    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
     expect('files' in bundle && bundle.files[0]).toMatchObject({ status: 'failed', reason: 'unreadable' });
     const calls = (Sentry.captureException as unknown as { mock: { calls: unknown[][] } }).mock.calls;
     expect(calls).toHaveLength(1);
@@ -1204,7 +1204,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     const cloud = new MemoryCloud();
     cloud.docs.set('labs.pdf', new Blob([PDF]));
     const extract: Extractor = async () => { throw new ExtractionStopError('refused', 'bio'); };
-    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
     expect('files' in bundle && bundle.files[0]).toMatchObject({ status: 'failed', reason: 'refused' });
     expect(Sentry.captureException).not.toHaveBeenCalled();
     expect(Sentry.captureMessage).toHaveBeenCalledWith('Lab import: extraction refused', expect.objectContaining({
@@ -1219,7 +1219,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     // By the bytes, not the call order: two runners read the files side by side.
     const long = Buffer.from(PDF).toString('base64');
     const extract: Extractor = async (pages) => { throw new ExtractionStopError(pages[0].content === long ? 'too_long' : 'refused'); };
-    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
     expect('files' in bundle && bundle.files.map((f) => [f.name, f.status, f.reason])).toEqual([
       ['a-long.pdf', 'failed', 'too_long'],
       ['b-declined.pdf', 'failed', 'refused'],
@@ -1247,7 +1247,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     const kinds: string[] = [];
     const extract: Extractor = async (pages) => { kinds.push(pages[0].type); return letter; };
     const key = connectionKey({ rt: 'rt' });
-    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
     if (!('files' in bundle)) throw new Error(bundle.refusal);
     // The listing's order: a.pdf, then the ZIP's entries flattened in the archive's order, then what it skipped.
     // Each entry is named `zip/member`, as the website's upload names it (US-12 AC9).
@@ -1284,7 +1284,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
       inFlight--;
       return letter;
     };
-    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract!({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract!({}, file, deadline());
     if (!('files' in bundle)) throw new Error(bundle.refusal);
     expect(most).toBe(3);
     expect(bundle.files.map((f) => [f.name, f.status])).toEqual([0, 1, 2, 3, 4, 5].map((i) => [`labs.zip/m${i}.pdf`, 'extracted']));
@@ -1320,7 +1320,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
       pdfRead();
       return letter;
     };
-    const bundle = await surfaceOver(adapter, extract).extract!({}, file, NOW, deadline());
+    const bundle = await surfaceOver(adapter, extract).extract!({}, file, deadline());
     if (!('files' in bundle)) throw new Error(bundle.refusal);
     expect(most).toBe(3);
     expect(bundle.files.map((f) => [f.name, f.status])).toEqual([['a.pdf', 'extracted'], ...names.map((name) => [`labs.zip/${name}`, 'extracted'])]);
@@ -1354,7 +1354,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
       inFlight--;
       return letter;
     };
-    await expect(surfaceOver(adapter, extract).extract!({}, file, NOW, deadline())).rejects.toMatchObject({ status: 401 });
+    await expect(surfaceOver(adapter, extract).extract!({}, file, deadline())).rejects.toMatchObject({ status: 401 });
     expect([started, inFlight]).toEqual([2, 0]);
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect([started, inFlight]).toEqual([2, 0]);
@@ -1372,7 +1372,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
       await new Promise((resolve) => setTimeout(resolve, status === 401 ? 0 : 20));
       throw new StorageError(`Dropbox download failed (${status})`, undefined, undefined, status, undefined, 'refused');
     };
-    await expect(surfaceOver(adapter, async () => letter).extract!({}, file, NOW, deadline())).rejects.toMatchObject({ status: 401 });
+    await expect(surfaceOver(adapter, async () => letter).extract!({}, file, deadline())).rejects.toMatchObject({ status: 401 });
   });
 
   it('a call inflates at most twenty ZIP members in all, however many ZIPs it opens; a ZIP cut short goes to remaining (AC5b, GHSA-c7rw-h6xq-w2r6)', async () => {
@@ -1385,7 +1385,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     for (const name of ['a.zip', 'b.zip', 'c.zip']) cloud.docs.set(name, new Blob([bytes]));
     const seam = vi.fn();
     const extract: Extractor = seam;
-    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
     if (!('files' in bundle)) throw new Error(bundle.refusal);
     expect(bundle.files.filter((f) => f.reason === 'too_large')).toHaveLength(MAX_IMPORT_FILES_PER_CALL);
     // Two ZIPs take ten each; the third reaches its turn with nothing left and is one row, unparsed.
@@ -1404,14 +1404,14 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
       cloud.docs.set(zipName, new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
     }
     const extract: Extractor = async () => letter;
-    const first = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline());
+    const first = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
     if (!('files' in first)) throw new Error(first.refusal);
     // One ZIP whole, the other cut at eight: never ten and ten, which would defer both.
     const perZip = (bundle: typeof first, zipName: string) => bundle.files.filter((f) => f.status === 'extracted' && f.name.startsWith(`${zipName}/`)).length;
     expect([perZip(first, 'a.zip'), perZip(first, 'b.zip')].sort((x, y) => y - x)).toEqual([12, 8]);
     expect(first.remaining).toHaveLength(1);
     resetMcpMemory();
-    const again = await surfaceOver(new MemoryAdapter(cloud), extract).extract({ fileNames: first.remaining }, file, NOW, deadline());
+    const again = await surfaceOver(new MemoryAdapter(cloud), extract).extract({ fileNames: first.remaining }, file, deadline());
     if (!('files' in again)) throw new Error(again.refusal);
     expect(perZip(again, first.remaining[0])).toBe(12);
     expect(again.remaining).toEqual([]);
@@ -1425,7 +1425,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
       cloud.docs.set(zipName, new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
     }
     const extract: Extractor = async () => letter;
-    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
     if (!('files' in bundle)) throw new Error(bundle.refusal);
     expect(bundle.files.filter((f) => f.status === 'extracted')).toHaveLength(MAX_IMPORT_FILES_PER_CALL);
     const waited = bundle.files.filter((f) => f.status === 'skipped');
@@ -1444,7 +1444,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     const cloud = new MemoryCloud();
     cloud.docs.set('huge.zip', new Blob([await zipWith(MAX_ZIP_ENTRIES + 1)]));
     const load = vi.spyOn(JSZip, 'loadAsync');
-    const bundle = await surfaceOver(new MemoryAdapter(cloud)).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud)).extract({}, file, deadline());
     expect('files' in bundle && bundle.files).toEqual([{ name: 'huge.zip', status: 'failed', reason: 'too_many' }]);
     expect(load).not.toHaveBeenCalled();
     load.mockRestore();
@@ -1467,7 +1467,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     const cloud = new MemoryCloud();
     cloud.docs.set('z64.zip', new Blob([bytes]));
     const load = vi.spyOn(JSZip, 'loadAsync');
-    const bundle = await surfaceOver(new MemoryAdapter(cloud)).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud)).extract({}, file, deadline());
     expect('files' in bundle && bundle.files).toEqual([{ name: 'z64.zip', status: 'failed', reason: 'unreadable' }]);
     expect(load).not.toHaveBeenCalled();
     load.mockRestore();
@@ -1479,7 +1479,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     const cloud = new MemoryCloud();
     cloud.docs.set('many.zip', new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
     const extract: Extractor = async () => letter;
-    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
     if (!('files' in bundle)) throw new Error(bundle.refusal);
     const skipped = bundle.files.filter((f) => f.status === 'skipped');
     expect(skipped).toHaveLength(21);
@@ -1502,7 +1502,7 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
       cloud.docs.set(zipName, new Blob([new Uint8Array(await zip.generateAsync({ type: 'uint8array' }))]));
     }
     const extract: Extractor = async () => letter;
-    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, NOW, deadline());
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
     if (!('files' in bundle)) throw new Error(bundle.refusal);
     const names = bundle.files.map((f) => f.name);
     expect(names).toEqual([zipMemberName('a.zip', longPath), zipMemberName('b.zip', longPath)]);

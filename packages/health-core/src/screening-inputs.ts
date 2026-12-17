@@ -63,6 +63,12 @@ export const SCREENING_RANGES = {
   colorectal_followup_interval_years: { min: 1, max: 10 },
 };
 
+/** A new whole-number answer on the screening form (US-25 AC8). Blank clears it. */
+export function screeningNumberError(range: { min: number; max: number }, value: string): string | null {
+  return value === '' || (/^\d+$/.test(value) && !rangeFault(range, Number(value)))
+    ? null : 'That is not an answer this question offers.';
+}
+
 /** A screening key's input range, or undefined for a text answer. */
 export function screeningRange(key: string): { min: number; max: number } | undefined {
   return Object.prototype.hasOwnProperty.call(SCREENING_RANGES, key) ? SCREENING_RANGES[key as keyof typeof SCREENING_RANGES] : undefined;

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useNavigation, useSubmit } from "react-router";
+import { useFormAction, useNavigation, useSubmit } from "react-router";
 
 /**
  * The chrome every manual-trigger admin page shares: a sentence saying what
@@ -13,7 +13,9 @@ export function AdminTrigger({ heading, blurb, idleLabel, busyLabel, children }:
   busyLabel: string;
   children?: ReactNode;
 }) {
-  const running = useNavigation().state !== "idle";
+  const action = useFormAction();
+  const { formMethod, formAction } = useNavigation();
+  const running = formMethod === "POST" && formAction === action;
   const submit = useSubmit();
 
   return (
@@ -24,11 +26,11 @@ export function AdminTrigger({ heading, blurb, idleLabel, busyLabel, children }:
           <s-button
             variant="primary"
             disabled={running}
-            onClick={() => submit(new FormData(), { method: "post" })}
+            onClick={() => submit(new FormData(), { method: "post", action })}
           >
             {running ? busyLabel : idleLabel}
           </s-button>
-          {children}
+          {!running && children}
         </s-stack>
       </s-section>
     </s-page>

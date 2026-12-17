@@ -285,11 +285,7 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
     <Fragment key="reminders">{reminders}</Fragment>,
     !storageFirst && storage,
     (recordHeld || offersDelete(chatHeld)) && (
-      <div key="delete" className="delete-data-section">
-        <button className="delete-data-link" onClick={onDelete} disabled={isDeleting}>
-          {isDeleting ? 'Deleting...' : 'Delete all my data'}
-        </button>
-      </div>
+      <DeleteData key="delete" onDelete={onDelete} isDeleting={isDeleting}/>
     ),
   ];
   const title = <h2 ref={titleRef} className="mh-title" tabIndex={-1}>My health</h2>;
@@ -447,5 +443,26 @@ function HealthRecordsSection({ documents, onDeleted }: { documents: DocumentVie
         />
       )}
     </>
+  );
+}
+
+function DeleteData({ onDelete, isDeleting }: Pick<MyHealthProps, 'onDelete' | 'isDeleting'>) {
+  return (
+    <div className="delete-data-section">
+      <button className="delete-data-link" onClick={onDelete} disabled={isDeleting}>
+        {isDeleting ? 'Deleting...' : 'Delete all my data'}
+      </button>
+    </div>
+  );
+}
+
+/** US-16 AC7: another device erased the record and it could not be read. No value shows; storage and Delete stay. */
+export function RecordHidden({ rootRef, storage, onDelete, isDeleting }: Pick<MyHealthProps, 'onDelete' | 'isDeleting'> & { rootRef: RefObject<HTMLDivElement>; storage: ReactNode }) {
+  return (
+    <div className="health-tool" data-clarity-mask="true" ref={rootRef}>
+      <p role="alert">Your record did not load</p>
+      {storage}
+      <DeleteData onDelete={onDelete} isDeleting={isDeleting}/>
+    </div>
   );
 }

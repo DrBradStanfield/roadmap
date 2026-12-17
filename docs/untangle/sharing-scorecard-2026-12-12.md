@@ -236,3 +236,7 @@ engine-stepped flows (a bridge change) or matching the two designs (an owner dec
 - **M22 done.** `plan-card-words.test.ts` checks the iPhone's question and priority labels against the web's words.
 - **33 of 52 answers are typed** (21 of 32 required, 12 of 20 optional). I counted each entry in
   `android/bridge/generated/EngineDoors.kt` with a non-null final argument (`result`) and grouped by `optional`.
+- **Move 3 done (erase half), 17 Dec.** The iPhone keeps its own erase machine; `EraseMachineTableTests.swift`
+  replays the shared table's 75 `own-start`, `own-end` and `own-failed` rows of 315 against `DataEraser.transition`,
+  by phase and said outcome only. The other 240 rows are work the iPhone does outside that machine (the test lists
+  where); the web's other state fields and its read effects are not compared. Section G row 4 is now pinned for that lifecycle only.

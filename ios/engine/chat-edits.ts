@@ -10,7 +10,8 @@ import {
   MEDICATION_ANSWERS,
   type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit,
 } from '../../packages/health-core/src/chat-edits';
-import { chatMedicationChange, chatProfileRows, readProposedEdits, statedProfile, unsavedProfile, type ChatMedicationRow } from '../../packages/health-core/src/chat-edits-apply';
+import { chatMedicationChange, chatProfileRows, chatUndoDecision, chatUndoWritten, readProposedEdits, statedProfile, unsavedProfile, type ChatMedicationRow } from '../../packages/health-core/src/chat-edits-apply';
+import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 import { ISO_DATE } from '../../packages/health-core/src/measurement-history';
 import { FIELD_TO_METRIC, METRIC_LABELS } from '../../packages/health-core/src/mappings';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
@@ -24,7 +25,7 @@ import { PRESSURE_ORDER } from '../../packages/health-core/src/validation';
 import { medicationSchema } from '../../packages/health-core/src/upsert-schemas';
 import { toCanonicalValue, type MetricType } from '../../packages/health-core/src/units';
 import { getDisplayLabel } from '../../packages/health-core/src/units-display';
-import { cellLabel, cellText } from '../../packages/health-core/src/cell-unit';
+import { cellLabel, cellText, limitCellText } from '../../packages/health-core/src/cell-unit';
 import { sameAsTyped } from '../../packages/health-core/src/typed-number';
 import { applyPressure } from './blood-pressure';
 import { cellUnitFor, unitsOf, type UnitChoices } from './unit-choices';
@@ -76,14 +77,14 @@ export function chatEditsPreview(file: RoadmapFile, rawEdits: unknown, now: stri
   return {
     medications: !meds.ok
       ? { lines: [], undo: null, refusal: meds.message }
-      : meds.lines.length > 0 ? { lines: meds.lines, undo: meds.undo && { kind: 'chatUndo', medications: meds.undo }, refusal: null } : null,
+      : meds.lines.length > 0 ? { lines: meds.lines, undo: meds.undo && { kind: 'chatUndo', medications: meds.undo, written: chatUndoWritten(meds.edits) }, refusal: null } : null,
     review: review.lines.length > 0 || review.refusal ? { lines: review.lines, refusal: review.refusal, seen: review.seen } : null,
   };
 }
 
 /** A ChatEdit, applied: a refusal leaves the record as it was. */
 export function applyChatEdit(file: RoadmapFile, edit: ChatEdit, now: string, choices: UnitChoices = {}): Outcome {
-  if (edit.kind === 'chatUndo') return undoMedications(file, edit.medications, now);
+  if (edit.kind === 'chatUndo') return undoMedications(file, edit.medications, edit.written, now);
   const read = readProposedEdits(edit.edits);
   if (edit.part === 'medications') {
     const meds = guarded(() => medicationPart(file, read.edits, partRefusal(read.invalid, 'medications'), now), { ok: false as const, message: NOT_PREPARED });
@@ -111,7 +112,7 @@ export function applyChatEdit(file: RoadmapFile, edit: ChatEdit, now: string, ch
  * and one Undo covers the whole reply. The changes still save.
  */
 function medicationPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | null, now: string):
-  { ok: true; file: RoadmapFile; lines: ChatLine[]; undo: ChatMedicationRow[] | null } | { ok: false; message: string } {
+  { ok: true; file: RoadmapFile; lines: ChatLine[]; undo: ChatMedicationRow[] | null; edits: ProposedMedicationEdit[] } | { ok: false; message: string } {
   if (refusal) return { ok: false, message: refusal };
   const meds = edits.filter((e): e is ProposedMedicationEdit => e.kind === 'medication');
   const stated = new Set(meds.map((e) => e.medicationKey));
@@ -135,10 +136,12 @@ function medicationPart(file: RoadmapFile, edits: ProposedEdit[], refusal: strin
     undo.unshift(...change.undo);
     lines.push({ text: medicationLine(edit) });
   }
-  return { ok: true, file: next, lines, undo: undoable ? undo : null };
+  return { ok: true, file: next, lines, undo: undoable ? undo : null, edits: meds };
 }
 
-function undoMedications(file: RoadmapFile, rows: ChatMedicationRow[], now: string): Outcome {
+/** Undo refuses a change to any row the reply named (US-67 AC8). */
+function undoMedications(file: RoadmapFile, rows: ChatMedicationRow[], written: ChatMedicationRow[] | undefined, now: string): Outcome {
+  if (chatUndoDecision(written, file.medications) === 'refuse') return { ok: false, reason: 'record-changed', message: RECORD_CHANGED_SINCE_ASKED };
   let next = file;
   for (const row of rows) {
     const checked = medicationSchema.safeParse(row);
@@ -215,8 +218,8 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
 
   const view = readableView(file).file;
   // A blood test is a core lab row (US-66 AC1), so a held value may be in either array.
-  const readable = new Set([...view.measurements, ...view.labValues].map((row) => row.id));
-  const shownRow = (row: { id: string; value: number } | undefined) => (row && readable.has(row.id) ? row : undefined);
+  const readable = new Map([...view.measurements, ...view.labValues].map((row) => [row.id, row]));
+  const shownRow = (row: { id: string } | undefined) => row && readable.get(row.id);
   let next = file;
   for (const key of order) {
     const pair = pressures.get(key);
@@ -250,7 +253,8 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
         if (!fixed.ok) return refuse(`Blood pressure on ${dayText(day, today)} could not be saved.`);
         next = fixed.file;
       }
-      const was = hidden ? UNREADABLE_HELD : held.some(Boolean) ? `${sys ? Math.round(sys.value) : '–'}/${dia ? Math.round(dia.value) : '–'} mmHg` : null;
+      const half = (metric: MetricType, row: typeof sys) => row ? limitCellText(metric, row.value, 'si', row.comparator) : '–';
+      const was = hidden ? UNREADABLE_HELD : held.some(Boolean) ? `${half('systolic_bp', sys)}/${half('diastolic_bp', dia)} mmHg` : null;
       lines.push({ text: `Blood pressure ${Math.round(pair.systolic)}/${Math.round(pair.diastolic)} mmHg ${dayText(day, today)}`, replaces: was });
       seen.push([key, held.map((row) => row?.id ?? null)]);
       continue;
@@ -269,7 +273,7 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
     const unit = cellLabel(metric, shown);
     lines.push({
       text: `${label} ${cellText(metric, valueSI, shown)} ${unit} ${dayText(day, today)}`,
-      replaces: was ? `${cellText(metric, was.value, shown)} ${unit}` : held ? UNREADABLE_HELD : null,
+      replaces: was ? `${limitCellText(metric, was.value, shown, was.comparator)} ${unit}` : held ? UNREADABLE_HELD : null,
     });
     seen.push([key, held?.id ?? null]);
   }

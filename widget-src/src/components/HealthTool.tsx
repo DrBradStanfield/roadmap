@@ -13,7 +13,7 @@ import type { LatestMeasurementsResult } from '../lib/api-types';
 import { InputPanel } from './InputPanel';
 import { usePlanView } from './ResultsPanel';
 import { OpenEvidenceContext } from './PlanCards';
-import { MyHealth, type FormSlots } from './MyHealth';
+import { MyHealth, RecordHidden, type FormSlots } from './MyHealth';
 import { revealAndFocus } from '../lib/reveal';
 import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { ChatEmbed } from './ChatEmbed';
@@ -42,7 +42,7 @@ import { useTabs } from '../hooks/useTabs';
 import { useUnits } from '../hooks/useUnits';
 import { useLongitudinalSave } from '../hooks/useLongitudinalSave';
 import { useFirstRead, useRecordEdits, usePageHideStage, useForgetRecord } from '../hooks/usePageRecord';
-import { useChatPrefetch, useRevealCell, useChatSectionProps, type ChatPrefetch } from '../hooks/usePageChat';
+import { useChatPrefetch, useRevealCell, useChatSectionProps } from '../hooks/usePageChat';
 import { useUnreadable, useOpenEvents } from '../hooks/usePageEvents';
 import { usePlanRows } from '../hooks/usePlanRows';
 import { useSettingsPlace } from '../hooks/useSettingsPlace';
@@ -101,7 +101,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // The controls only open the window; HealthTool's own onClose hides it.
   const openUpload = useCallback((open: UploadOpen) => { if (open) pressUpload(open.opener); }, []);
   const [floatingChatOpen, setFloatingChatOpen] = useState(false);
-  const [chatPrefetch, setChatPrefetch] = useState<ChatPrefetch | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null), readyTitleRef = useRef<HTMLHeadingElement>(null); // My health's, for the landings' focus
@@ -113,15 +112,13 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // The lab rows (AdditionalLabRows shows them under the matrix, US-21): the mount's read
   // already holds them, so read again only when the upload modal opens or closes (its review
   // matrix dedups against them).
-  useEffect(() => {
-    if (!mountRead.current) void refreshLabValues();
-  }, [showUploadModal, refreshLabValues]);
+  useEffect(() => { if (!mountRead.current) void refreshLabValues(); }, [showUploadModal, refreshLabValues]);
 
   // The erase the screen shows, and this tab's own erase (hooks/useErase.ts).
   // The chat's banners (a profile proposal, a medication Undo) go when the
   // screen moves to another erase, this tab's or another device's, even with
   // post-erase rows. A re-read that brings no erase keeps them. A refused save re-reads the record the store holds (US-34 AC4).
-  const { store: eraseStore, shownErase, loaded, firstReadFailed: readFailed, erasing: isDeleting, eraseUnshown, writeRefused, eraseAll } = useErase({
+  const { store: eraseStore, shownErase, loaded, recordHidden, firstReadFailed: readFailed, erasing: isDeleting, eraseUnshown, writeRefused, eraseAll } = useErase({
     clearDrafts: () => clearChatEdits(), forget: () => forgetRecord(), reread: reason => { void rereadRecord(reason); }, // declared below
     shows: id => showErase(id), spend: () => clearAnswered(true),
   });
@@ -196,8 +193,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // An erase closes the floating chat: its conversation belongs to the old record.
   useEffect(() => { setFloatingChatOpen(false); }, [epoch]);
 
-  useChatPrefetch(reached, epoch, chatPrefetch, setChatPrefetch);
-
   // The profile's save: height, sex, the birth date, the unit system (hooks/useProfileSave).
   const { flushProfile, profileTimer, markSaved, savedProfile, profileForm, birthRefused, clearBirthRefused } = useProfileSave({
     inputs, inputsRef, setInputs, loaded, onSettled: profileSettled, writeRefused, units,
@@ -261,6 +256,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   isMobileRef.current = isMobile;
   const isWideDesktop = useIsWideDesktop(1200);
   const floatingChat = !isMobile && !isWideDesktop && reached === 4;
+  const prefetchedData = useChatPrefetch(floatingChat, epoch, floatingChatOpen);
   // The phone's three tabs, each keeping its own scroll (hooks/useTabs, US-20 AC6).
   const { activeTab, selectTab, tabIds, chatCardRef, tabBarRef } = useTabs(rootRef, isMobile);
 
@@ -361,7 +357,8 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     reminders: plan.planned && !results?.knownMinor ? remindersSection : null,
     storageCard,
     // A record exists, drawn as a plan or not, or the first read failed: Delete shows (MyHealth adds a stored chat; US-11 AC10, H114).
-    recordHeld: readFailed || unreadable > 0 || Object.keys(inputs).length > 0 || [previousMeasurements, medications, screenings, supplements, documentHistory, labValueHistory].some(list => list.length > 0), onDelete: async () => { if (await eraseAll()) closeSettings(); }, isDeleting,
+    recordHeld: readFailed || unreadable > 0 || Object.keys(inputs).length > 0 || [previousMeasurements, medications, screenings, supplements, documentHistory, labValueHistory].some(list => list.length > 0), isDeleting,
+    onDelete: async () => { const outcome = await eraseAll(); if (outcome === 'saved' || (outcome === 'retained' && isMobileRef.current)) closeSettings(); },
     storageAtFoot: getBackendKind() === 'local',
     onPlanReadyDismiss: planReady ? dismissPlanReady : undefined,
     healthDocuments: documentHistory, onDocumentDeleted: dropDocument,
@@ -415,7 +412,10 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     revealCell,
   };
 
-  const chatSectionProps = useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, chatPrefetch, epoch, chatEditTarget });
+  const chatSectionProps = useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, prefetchedData, chatEditTarget });
+
+  // US-16 AC7. The machine keeps this true while Delete runs from this screen.
+  if (recordHidden) return <RecordHidden rootRef={rootRef} storage={<>{storageBar}{storageCard}</>} onDelete={myHealthProps.onDelete} isDeleting={isDeleting}/>;
 
   // US-62 AC16, AC34: on a phone, three panels, My health, Chat and Account, and a bottom tab
   // bar. My health and Chat stay mounted (the form's drafts and the chat's conversation survive

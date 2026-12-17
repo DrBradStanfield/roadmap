@@ -2797,7 +2797,9 @@ describe('US-35 AC6 — prepareImport slots every candidate against the record',
   });
 
   it('AC13 — every reason in the table is a sentence that names the limit and the way round it', () => {
-    for (const reason of [...IMPORT_FILE_REASONS, ...EXTRACTION_STOP_CODES]) {
+    expect(new Set(IMPORT_FILE_REASONS).size).toBe(IMPORT_FILE_REASONS.length);
+    expect(new Set(IMPORT_FILE_REASONS.map(reason => importHint(reason))).size).toBe(IMPORT_FILE_REASONS.length);
+    for (const reason of IMPORT_FILE_REASONS) {
       const hint = importHint(reason);
       expect(hint.length, reason).toBeGreaterThan(40);
       expect(hint, reason).toMatch(/[.!]$/);

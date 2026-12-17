@@ -865,6 +865,17 @@ JSX: rendering the web from the descriptions too is a possible follow-up, not ne
   - **Export** is the record as shown (`store.recordJSON`) through the share sheet, written by
     the share sheet itself (`RecordExport`, a `DataRepresentation`), so the app keeps no
     stray copy. The website has no "load a file" flow; that would be a web feature.
+  - **The erase machine is the phone's own, held to the web's table where they share a step
+    (2026-12-17, untangle move 3, US-16 AC2f, US-25 AC16d).** `DataEraser.transition` owns the
+    erase and the life of its words (the Delete page, RootView, the local-removal question);
+    health-core's `erase-machine.ts` owns the erase and which erase the web's screen shows. Only the
+    lifecycle is common: `EraseMachineTableTests` replays the table's 75 `own-start`, `own-end` and
+    `own-failed` rows (of 315) against the production transition, by phase and said outcome only,
+    plus `.notSent` and sheet-closed variants, and fails on a changed table (hash, also checked in
+    CI by erase-machine-cases.test.ts) or a changed row count. The other 240 rows (first read,
+    arrivals, reads, commits, refused saves, failed reads) are work RecordStore, CloudSync and
+    RootView do, not this machine; the test's comment says where. No engine door: the phone's
+    phases (confirmation, held words) have no web twin, so one machine would still need them.
 
 **On a real iPhone, 2026-10-22** (Brad's iPhone 15 Pro Max, iOS 27.0.1, driven through iPhone
 Mirroring): Dropbox connected, synced and merged the website's lab values into the phone's record

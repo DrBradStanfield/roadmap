@@ -180,6 +180,7 @@ describe('worktree-new.sh, the guard inside a worktree, and worktree-done.sh (US
   const pushChange = () => { commitChange(); sh(WT, `git push -q -u origin claude/${name}`); };
 
   it('makes a locked worktree on claude/<name> from origin/main, tracking nothing', () => {
+    expect(existsSync(join(dirname(WT), '.metadata_never_index'))).toBe(true);
     expect(WT).toBe(join(MAIN, `.claude/worktrees/${name}`));
     expect(sh(WT, 'git rev-parse --abbrev-ref HEAD')).toBe(`claude/${name}`);
     expect(sh(WT, 'git rev-parse HEAD')).toBe(sh(MAIN, 'git rev-parse origin/main'));

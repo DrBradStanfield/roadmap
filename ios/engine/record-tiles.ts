@@ -1,6 +1,7 @@
 // The record profile's summary numbers (US-77): the record plan's plain measures as tiles, in
 // the tiles' shape the app already draws. A number with its unit and its "what it is" line;
 // no status word, tone or explainer that grades it. Ideal body weight carries the height it is for.
+import { nonHdlCholesterol } from '../../packages/health-core/src/plan-measures';
 import type { RecordPlan } from '../../packages/health-core/src/record-plan';
 import { STAT_TILE_ABOUT, type StatTile } from '../../packages/health-core/src/stat-tile-about';
 import type { MetricType, UnitSystem } from '../../packages/health-core/src/units';
@@ -37,14 +38,11 @@ export function recordTiles(plan: RecordPlan, unitOverrides: Partial<Record<Metr
     });
     tiles.push({ key: 'protein', label: 'Daily protein', value: String(measures.proteinTarget), unit: 'g/day', about: RECORD_TILE_ABOUT.protein });
   }
-  // Non-HDL cholesterol as on main (Brad 2026-12-09): total cholesterol less HDL from the record's current values,
-  // the full plan's own arithmetic (calculations.ts), plain: no status. None when either is missing or set aside.
-  const current = (metric: string) => plan.currentRows.find((r) => r.metricType === metric)?.value;
-  const total = current('total_cholesterol');
-  const hdl = current('hdl');
-  if (total !== undefined && hdl !== undefined && !plan.excluded.includes('totalCholesterol') && !plan.excluded.includes('hdlC') && total - hdl > 0) {
+  const current = (metric: string) => plan.currentRows.find((r) => r.metricType === metric);
+  const nonHdl = plan.excluded.includes('totalCholesterol') || plan.excluded.includes('hdlC')
+    ? undefined : nonHdlCholesterol(current('total_cholesterol'), current('hdl'));
+  if (nonHdl !== undefined) {
     const lipidUnits = unitOverrides.ldl ?? unitSystem;
-    const nonHdl = Math.round((total - hdl) * 1e4) / 1e4;
     tiles.push({ key: 'nonHdl', label: 'Non-HDL cholesterol', value: formatDisplayValue('ldl', nonHdl, lipidUnits), unit: getDisplayLabel('ldl', lipidUnits),
       about: RECORD_TILE_ABOUT.nonHdl });
   }

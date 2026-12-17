@@ -23,7 +23,6 @@ describe('S-14: no post-split re-export blocks', () => {
     expect(got['./supabase-client.server']).toBeUndefined();
     expect(got['./supabase-identity.server']).toBeUndefined();
     expect(got['./supabase-guest.server']).toBeUndefined();
-    expect(got['./supabase-account.server']).toBeUndefined();
     expect(got['./supabase-cron-lock.server']).toBeUndefined();
     expect(Object.keys(got).sort()).toEqual(['./supabase-ab.server', './supabase-dashboard.server']);
   });

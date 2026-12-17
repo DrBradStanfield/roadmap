@@ -1,12 +1,6 @@
-/**
- * A signed-in customer's Shopify lookups for the web chat route (api.chat.ts):
- * the 10-minute order summary cache and the 24-hour subscription plan
- * refresh. Moved unchanged from api.chat.ts.
- */
+/** The web chat caches a signed-in customer's Shopify order summary for 10 minutes. */
 import type { AdminApiContext } from '../shopify.server';
-import { checkSubscriptionFromTags, getCustomerOrders } from './route-helpers.server';
-import { updateSubscriptionPlan, type DbProfile } from './supabase-account.server';
-import { reportChatError } from './chat-turn-io.server';
+import { getCustomerOrders } from './route-helpers.server';
 import { boundedMap, isLive, sweepExpired } from './rate-limiter';
 
 // Order cache — orders change infrequently, no need to re-fetch every message
@@ -30,29 +24,4 @@ export async function getCachedOrders(admin: AdminApiContext, customerId: string
   orderRoom(customerId, Date.now());
   orderCache.set(customerId, { summary, expiresAt: Date.now() + ttl });
   return summary;
-}
-
-// Lazy subscription check — at most once per 24 hours
-export async function refreshSubscriptionIfStale(
-  auth: { admin: AdminApiContext | null | undefined; customerId: string; userId: string },
-  profile: Pick<DbProfile, 'subscription_plan' | 'subscription_checked_at'>,
-): Promise<string> {
-  const checkedAt = profile.subscription_checked_at
-    ? new Date(profile.subscription_checked_at).getTime()
-    : 0;
-  const staleThreshold = Date.now() - 24 * 60 * 60_000;
-
-  if (checkedAt > staleThreshold) {
-    return profile.subscription_plan ?? 'free';
-  }
-
-  // Refresh from Shopify tags
-  if (!auth.admin) return profile.subscription_plan ?? 'free';
-
-  const plan = await checkSubscriptionFromTags(auth.admin, auth.customerId);
-  // Fire-and-forget update
-  updateSubscriptionPlan(auth.userId, plan).catch(() => {
-    reportChatError('Chat: Failed to update subscription plan');
-  });
-  return plan;
 }

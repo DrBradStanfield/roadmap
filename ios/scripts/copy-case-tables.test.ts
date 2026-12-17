@@ -35,10 +35,12 @@ describe('copyCaseTables (US-71 AC14)', () => {
     for (const table of [
       'chat-thread-read-cases.json',
       'chat-turn-cases.json',
+      'chat-undo-cases.json',
       'document-blocks-cases.json',
       'document-key-cases.json',
       'document-original-cases.json',
       'engine-failure-cases.json',
+      'erase-machine-cases.json',
       'medication-review-cases.json',
       'medicine-sheet-cases.json',
       'onboarding-steps-cases.json',

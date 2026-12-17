@@ -201,8 +201,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       .select('platform, created_at')
       .order('created_at', { ascending: false })
       .limit(8),
-    // A/B headline: the currently-active test, if any (only one is ever active).
-    getActiveABTests(),
+    // A/B headline: the currently-active test, if any (only one is ever active). The read throws on a
+    // database failure (the A/B admin page needs that); here the card only goes empty, as Klaviyo's does.
+    getActiveABTests().catch(() => []),
     // Klaviyo guest-list capture stats — live from the Klaviyo API, fetched in
     // parallel and isolated via allSettled so a Klaviyo outage/timeout never
     // rejects the whole dashboard (the card just renders "unavailable").

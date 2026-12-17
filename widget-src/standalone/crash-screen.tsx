@@ -51,7 +51,7 @@ export function transition(s: CrashState, e: CrashEvent): CrashState {
 const NOOP = (): void => {};
 const IDLE: CrashState = { kind: 'idle', focusTrigger: false };
 
-export function CrashScreen({ backend }: { backend: Backend }) {
+function CrashScreen({ backend }: { backend: Backend }) {
   // The picker's rule, followed live: a sign-in that ends while the confirm is open takes the log-off away.
   const signIn = useSignIn();
   const cloud = backend !== 'local' && storageState(backend, signIn) === 'cloud' ? backend : null;
@@ -64,7 +64,7 @@ export function CrashScreen({ backend }: { backend: Backend }) {
   // An erase that stands loads the page again, now on the erased record; one that did not leaves this screen.
   const erase = async (): Promise<void> => {
     dispatch({ type: 'erase-began' });
-    if (await eraseAll()) location.reload();
+    if ((await eraseAll()) !== 'unchanged') location.reload();
     else dispatch({ type: 'erase-ended' });
   };
   const logOffHere = async (cloudBackend: Exclude<Backend, 'local'>): Promise<void> => {

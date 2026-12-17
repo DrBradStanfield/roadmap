@@ -12,6 +12,9 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { historyLazy } from '../src/components/history-chunk';
+import type { RemoteChange } from '@roadmap/health-core/record-host';
+import { getShownErase } from '../src/lib/roadmap-data';
+import { REMOTE_CHANGED_EVENT } from '../src/storage/roadmap-store';
 import { useModalDialog } from '../src/lib/use-dialog';
 
 const historyPanel = historyLazy('HistoryPanel');
@@ -25,8 +28,16 @@ export function HistoryLightboxHost() {
       const detail = (e as CustomEvent<{ metric?: string | null; opener?: HTMLElement | null }>).detail;
       setOpen({ metric: detail?.metric ?? null, opener: detail?.opener ?? null });
     };
+    const onRemoteChange = (event: Event) => {
+      const erase = (event as CustomEvent<RemoteChange>).detail?.erase;
+      if (erase && erase !== getShownErase()) setOpen(null);
+    };
     window.addEventListener('hr:open-history', onOpen);
-    return () => window.removeEventListener('hr:open-history', onOpen);
+    window.addEventListener(REMOTE_CHANGED_EVENT, onRemoteChange);
+    return () => {
+      window.removeEventListener('hr:open-history', onOpen);
+      window.removeEventListener(REMOTE_CHANGED_EVENT, onRemoteChange);
+    };
   }, []);
 
   if (!open) return null;

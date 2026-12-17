@@ -1,6 +1,6 @@
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { labImportRequestSchema } from '../../packages/health-core/src/validation';
-import { extractOneFile, forWidget, reportLabImportError } from '../lib/lab-extract-one.server';
+import { extractOneFile, reportLabImportError } from '../lib/lab-extract-one.server';
 import { IMPORT_LIMITS } from '../../packages/health-core/src/import-hints';
 import { createQuotaCounter, DAY_MS, machineFiles } from '../lib/rate-limiter';
 import { BODY_TOO_LARGE, parseSimpleRequestJson, verifyAppProxySignature } from '../lib/local-first-route.server';

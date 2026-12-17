@@ -45,7 +45,7 @@ export const MOVE_LPA = "First answer the question about this test's Lp(a) resul
 const shortDay = (day: string) => headerDay(day).join(' ');
 
 /** Typed text or an open editor on the day the test moves to (US-04 AC5b). */
-export const moveTypedOn = (day: string) => `Save or clear the values you typed on ${shortDay(day)} first.`;
+const moveTypedOn = (day: string) => `Save or clear the values you typed on ${shortDay(day)} first.`;
 
 /** Why the press writes nothing, or null: a column the move reads holds typed
  *  text or an open editor, the test's own day (AC5) or the new day (AC5b), where

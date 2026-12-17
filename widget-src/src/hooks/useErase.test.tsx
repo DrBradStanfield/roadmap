@@ -25,7 +25,9 @@ vi.mock('../lib/roadmap-data', () => ({
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 
-import { useErase } from './useErase';
+import { postSync } from '../lib/chat-sync';
+vi.mock('../lib/chat-sync', () => ({ postSync: vi.fn(), generateInstanceId: () => 'tool' }));
+import { useErase, type Erase } from './useErase';
 import { eraseDone, ERASE_FAILED, WRITE_REFUSED } from '../lib/erase-copy';
 import { trackProductEvent } from '../lib/server-api';
 import { Sentry } from '../lib/sentry';
@@ -142,9 +144,9 @@ describe('US-16 AC2a: the erase the screen shows', () => {
     // US-16 AC2g (H39): each read carries its id; only the latest one's failure makes the heard erase unreachable.
     expect(doors.shows.mock.calls).toEqual([[1], [2]]);
     act(() => { result.current.store.dispatch({ type: 'read-failed', id: 1 }); });
-    expect(result.current.unreachable).toBe(false);
+    expect(result.current.recordHidden).toBe(false);
     act(() => { result.current.store.dispatch({ type: 'read-failed', id: 2 }); });
-    expect(result.current.unreachable).toBe(true);
+    expect(result.current.recordHidden).toBe(true);
   });
 
   it('Fable Q3 (2b-3): a refusal says WRITE_REFUSED before its re-read starts, heard erase or not', () => {
@@ -261,12 +263,12 @@ describe('US-16 AC2a: this tab\'s erase', () => {
     const { doors, result } = setup();
     let finish!: () => void;
     store.next = () => new Promise(r => { finish = () => { store.identity = 'e2'; r({ success: true, chat: 'erased' }); }; });
-    let done!: Promise<boolean>;
+    let done!: ReturnType<Erase['eraseAll']>;
     act(() => { done = result.current.eraseAll(); });
     expect(result.current.erasing).toBe(true);
     act(() => result.current.writeRefused('e1'));
     expect(alerts).toEqual([]);
-    await act(async () => { finish(); expect(await done).toBe(true); });
+    await act(async () => { finish(); expect(await done).toBe('saved'); });
     expect(result.current.erasing).toBe(false);
     expect(doors.forget).toHaveBeenCalledTimes(1);
     expect(result.current.shownErase).toBe('e2');
@@ -295,12 +297,12 @@ describe('US-16 AC2a: this tab\'s erase', () => {
   it('F2: a failed write that still moved the erase forgets the record and shows it; one that moved nothing keeps it', async () => {
     const { doors, result } = setup();
     store.next = async () => ({ success: false });
-    await act(async () => { expect(await result.current.eraseAll()).toBe(false); });
+    await act(async () => { expect(await result.current.eraseAll()).toBe('unchanged'); });
     expect(doors.forget).not.toHaveBeenCalled();
     expect(result.current.shownErase).toBe('e1');
     expect(alerts).toEqual([ERASE_FAILED]);
     store.next = async () => { store.identity = 'e2'; return { success: false, error: 'Not saved' }; };
-    await act(async () => { await result.current.eraseAll(); });
+    await act(async () => { expect(await result.current.eraseAll()).toBe('retained'); });
     expect(doors.forget).toHaveBeenCalledTimes(1);
     expect(result.current.shownErase).toBe('e2');
     expect(alerts).toEqual([ERASE_FAILED, 'Not saved']);
@@ -313,7 +315,7 @@ describe('US-16 AC2a: this tab\'s erase', () => {
   ])('US-11 AC13 (leads S57a, S58): an erase put back after its chat step (%s) says the record was not deleted and what the chat step did', async (chat, words) => {
     const { doors, result } = setup();
     store.next = async () => ({ success: false, chat });
-    await act(async () => { expect(await result.current.eraseAll()).toBe(false); });
+    await act(async () => { expect(await result.current.eraseAll()).toBe('unchanged'); });
     expect(doors.forget).not.toHaveBeenCalled();
     expect(alerts).toEqual([words]);
   });
@@ -345,7 +347,7 @@ describe('US-16 AC2a: this tab\'s erase', () => {
     const thrown = new Error('network');
     store.next = () => Promise.reject(thrown);
     vi.mocked(Sentry.captureException).mockClear();
-    await act(async () => { expect(await result.current.eraseAll()).toBe(false); });
+    await act(async () => { expect(await result.current.eraseAll()).toBe('unchanged'); });
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
     expect(Sentry.captureException).toHaveBeenCalledWith(new Error('Erase failed'), { tags: { area: 'erase', op: 'delete-all' } });
     expect(vi.mocked(Sentry.captureException).mock.calls[0][0]).not.toBe(thrown); // a fresh error: no provider text
@@ -361,7 +363,7 @@ describe('US-16 AC2a: this tab\'s erase', () => {
     const { doors, result } = setup();
     store.next = () => Promise.reject(error());
     vi.mocked(Sentry.captureException).mockClear();
-    await act(async () => { expect(await result.current.eraseAll()).toBe(false); });
+    await act(async () => { expect(await result.current.eraseAll()).toBe('unchanged'); });
     expect(Sentry.captureException).toHaveBeenCalledTimes(reports);
     expect(result.current.erasing).toBe(false);
     expect(doors.forget).not.toHaveBeenCalled();
@@ -375,15 +377,15 @@ describe('US-16 AC2a: this tab\'s erase', () => {
     let finish!: () => void;
     const next = vi.fn(() => new Promise<Record<string, unknown>>(r => { finish = () => { store.identity = 'e2'; r({ success: true, chat: 'erased' }); }; }));
     store.next = next;
-    let first!: Promise<boolean>;
-    let second!: Promise<boolean>;
+    let first!: ReturnType<Erase['eraseAll']>;
+    let second!: ReturnType<Erase['eraseAll']>;
     act(() => { first = result.current.eraseAll(); second = result.current.eraseAll(); });
     expect(next).toHaveBeenCalledTimes(1);
-    expect(await second).toBe(false);
+    expect(await second).toBe('unchanged');
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(result.current.erasing).toBe(true); // the form stays refused (fieldset disabled={isDeleting})
     expect(alerts).toEqual([]);
-    await act(async () => { finish(); expect(await first).toBe(true); });
+    await act(async () => { finish(); expect(await first).toBe('saved'); });
     expect(result.current.erasing).toBe(false);
     expect(alerts).toEqual([eraseDone('erased')]);
   });
@@ -392,9 +394,19 @@ describe('US-16 AC2a: this tab\'s erase', () => {
     vi.stubGlobal('confirm', () => false);
     store.next = vi.fn();
     const { result } = setup();
-    await act(async () => { expect(await result.current.eraseAll()).toBe(false); });
+    await act(async () => { expect(await result.current.eraseAll()).toBe('unchanged'); });
     expect(store.next).not.toHaveBeenCalled();
     expect(result.current.erasing).toBe(false);
     expect(alerts).toEqual([]);
   });
+});
+
+it('US-11 AC21 — only a landed erase tells other tabs, even without a mounted tool chat', () => {
+  vi.mocked(postSync).mockClear();
+  const { result } = setup();
+  expect(postSync).not.toHaveBeenCalled();
+  act(() => { result.current.store.dispatch({ type: 'read', identity: 'e2' }); });
+  expect(postSync).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    type: 'draft-erased', payload: { erase: 'e2' },
+  }));
 });

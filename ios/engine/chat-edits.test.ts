@@ -13,6 +13,7 @@ import { chatContextJson } from './app-doors';
 import { runRoadmap } from '../../packages/health-core/src/run-roadmap';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
 import { upsertMedication } from '../../packages/health-core/src/state-edits';
+import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 
 const NOW = '2026-11-02T08:00:00.000Z';
 const TODAY = localDay(NOW);
@@ -227,6 +228,32 @@ describe('US-67 AC3: medications save at once, with Undo', () => {
     expect(med$(back, 'statin_escalation')!.drugName).toBe('not_tolerated');
   });
 
+  // US-67 AC8: Undo puts the rows back only while each explicit edit still holds what the chat wrote.
+  it('US-67 AC8: Undo writes nothing over a dose changed by hand since, and says the record changed', () => {
+    const edits = [med('statin', 'atorvastatin', 20)];
+    const undo = preview(onStatin(), edits).medications!.undo as Parameters<typeof applyEdit>[1];
+    const after = saved(onStatin(), 'medications', edits);
+    const byHand = applyEdit(after, { kind: 'medication', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 40, doseUnit: 'mg' }, NOW) as { ok: true; file: RoadmapFile };
+    expect(applyEdit(byHand.file, undo, NOW)).toEqual({ ok: false, reason: 'record-changed', message: RECORD_CHANGED_SINCE_ASKED });
+    // Undo restores the old dose and its answer even after the person answers again.
+    const answered = upsertMedication(after, { medicationKey: 'statin_escalation', drugName: 'tolerated', doseValue: null, doseUnit: null }, NOW).file;
+    const restored = applyEdit(answered, undo, NOW) as { ok: true; file: RoadmapFile };
+    expect(med$(restored.file, 'statin')!.doseValue).toBe(10);
+    expect(med$(restored.file, 'statin_escalation')!.drugName).toBe('not_tolerated');
+    // A change to a medicine the reply left alone keeps the Undo.
+    const other = saved(after, 'medications', [med('ezetimibe', 'yes')]);
+    const back = applyEdit(other, undo, NOW) as { ok: true; file: RoadmapFile };
+    expect(med$(back.file, 'statin')).toMatchObject({ doseValue: 10 });
+    expect(med$(back.file, 'statin_escalation')!.drugName).toBe('not_tolerated');
+  });
+
+  it('US-67 AC8: an Undo with no written rows (an engine before them) restores as before', () => {
+    const after = saved(onStatin(), 'medications', [med('statin', 'atorvastatin', 20)]);
+    const byHand = applyEdit(after, { kind: 'medication', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 40, doseUnit: 'mg' }, NOW) as { ok: true; file: RoadmapFile };
+    const old = { kind: 'chatUndo' as const, medications: [{ medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' }] };
+    expect(med$((applyEdit(byHand.file, old, NOW) as { ok: true; file: RoadmapFile }).file, 'statin')).toMatchObject({ doseValue: 10 });
+  });
+
   it('US-67 AC4: an escalation answer the same reply states is kept', () => {
     const after = saved(onStatin(), 'medications', [med('statin', 'rosuvastatin', 10), med('statin_escalation', 'not_tolerated')]);
     expect(med$(after, 'statin_escalation')!.drugName).toBe('not_tolerated');
@@ -236,7 +263,8 @@ describe('US-67 AC3: medications save at once, with Undo', () => {
     const shown = preview(metric(), [med('ezetimibe', 'yes')]);
     expect(shown.medications).toEqual({
       lines: [{ text: 'Ezetimibe: Yes' }],
-      undo: { kind: 'chatUndo', medications: [{ medicationKey: 'ezetimibe', drugName: 'not_yet', doseValue: null, doseUnit: null }] },
+      undo: { kind: 'chatUndo', medications: [{ medicationKey: 'ezetimibe', drugName: 'not_yet', doseValue: null, doseUnit: null }],
+        written: [{ medicationKey: 'ezetimibe', drugName: 'yes', doseValue: null, doseUnit: null }] },
       refusal: null,
     });
     const after = saved(metric(), 'medications', [med('ezetimibe', 'yes')]);
@@ -410,6 +438,7 @@ describe('US-67 AC3: rows this app cannot read (US-65)', () => {
     const file = { ...metric(), medications: [{ id: 'g1', medicationKey: 'glp1', drugName: 42 as unknown as string, doseValue: null, doseUnit: null, updatedAt: NOW, lamport: 0 }] } as RoadmapFile;
     expect(preview(file, [med('ezetimibe', 'yes')]).medications!.undo).toEqual({
       kind: 'chatUndo', medications: [{ medicationKey: 'ezetimibe', drugName: 'not_yet', doseValue: null, doseUnit: null }],
+      written: [{ medicationKey: 'ezetimibe', drugName: 'yes', doseValue: null, doseUnit: null }],
     });
   });
 });
@@ -453,6 +482,8 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
     expect(shown.medications!.undo).toEqual({ kind: 'chatUndo', medications: [
       { medicationKey: 'statin_escalation', drugName: 'not_tolerated', doseValue: null, doseUnit: null },
       { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' },
+    ], written: [
+      { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20, doseUnit: 'mg' },
     ] });
     const after = saved(file, 'medications', [med('statin', 'atorvastatin', 20)]);
     expect(med$(after, 'statin_escalation')!.drugName).toBe('not_yet');

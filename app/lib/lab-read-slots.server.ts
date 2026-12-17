@@ -8,9 +8,9 @@
  */
 
 /** Reads in flight on this machine. */
-export const MAX_READS_IN_FLIGHT = 10;
+const MAX_READS_IN_FLIGHT = 10;
 /** Reads in flight for one verified key: the app sends at most 5 at once. */
-export const MAX_READS_PER_KEY = 5;
+const MAX_READS_PER_KEY = 5;
 
 export function createReadSlots(total = MAX_READS_IN_FLIGHT, perKey = MAX_READS_PER_KEY) {
   let inFlight = 0;

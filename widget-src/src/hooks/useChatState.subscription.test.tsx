@@ -58,6 +58,15 @@ describe('US-59 AC9 — subscription cards in useChatState', () => {
     expect(hook.result.current.state.cardsById.m1.phase).toBe('closed');
   });
 
+  it('US-59 AC13 — Not now replaces the busy result with the dismissal', async () => {
+    const hook = await withCard();
+    mocks.confirm.mockResolvedValueOnce({ status: 'refused', code: 'busy' });
+    await act(async () => { await hook.result.current.actions.confirmSubscription('m1'); });
+    expect(hook.result.current.state.cardsById.m1.result?.code).toBe('busy');
+    act(() => hook.result.current.actions.dismissSubscription('m1'));
+    expect(hook.result.current.state.cardsById.m1).toEqual({ card, phase: 'closed', dismissed: true });
+  });
+
   it('Not now closes it and sends nothing', async () => {
     const hook = await withCard();
     act(() => hook.result.current.actions.dismissSubscription('m1'));

@@ -37,7 +37,7 @@ export const emptyHeld = (run = 0): Held => ({ run, leftOut: 0, docx: 0, known: 
 export type UploadPhase = 'picking' | 'reading' | 'readFailed' | 'reviewing' | 'saving' | 'saveFailed' | 'done';
 export type Progress = { current: number; total: number; fileName: string };
 
-export const NO_READABLE_TEXT = 'No readable files found.';
+const NO_READABLE_TEXT = 'No readable files found.';
 export const NO_FILES_TEXT = 'No readable files found. Please check your files and try again.';
 
 /** A file's whole path: a ZIP member's is its ZIP's name, then its path (`labs.zip/results.pdf`). */
@@ -99,7 +99,7 @@ export function progressOf(s: UploadState): Progress {
 export const pickedFiles = (s: UploadState) => filesOf(s).filter((f) => f.status.s !== 'refused').map((f) => ({ name: fileNameOf(f), size: f.bytes }));
 
 /** The files a pick held past MAX_FILES, one notice that counts them (US-12 AC9). */
-export const leftOutNotice = (n: number): FileNotice => ({
+const leftOutNotice = (n: number): FileNotice => ({
   name: `${n} more file${n === 1 ? '' : 's'}`, reason: 'limitError', count: n,
   text: `Not read. One upload takes at most ${MAX_FILES} files. Upload ${n === 1 ? 'it' : 'them'} separately.`,
 });

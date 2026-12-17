@@ -23,7 +23,6 @@ vi.mock('../shopify.server', () => ({ authenticate: { public: { appProxy: vi.fn(
 vi.mock('../lib/supabase-identity.server', async (o) => ({ ...await o<object>(), logAudit: vi.fn() }));
 vi.mock('../lib/supabase-guest.server', async (o) => ({ ...await o<object>(),
   getOrCreateGuestSession: vi.fn(async () => ({ sessionId: '87654321-4321-4321-8321-cba987654321', sessionToken: 'tok' })) }));
-vi.mock('../lib/supabase-account.server', async (o) => ({ ...await o<object>(), getProfile: vi.fn(async () => null) }));
 vi.mock('../lib/supabase-client.server', async (o) => ({ ...await o<object>(), createUserClient: vi.fn(() => ({ from: mocks.from })) }));
 vi.mock('@sentry/react-router', async (original) => ({ ...await original<object>(), captureMessage: vi.fn(), captureException: vi.fn() }));
 
