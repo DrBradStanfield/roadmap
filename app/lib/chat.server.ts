@@ -15,6 +15,7 @@ import { withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type T
 import { callAnthropicWithUsage, streamAnthropicWithUsage, isNetworkOrTimeoutError, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, REFUSAL_RESPONSES, modelParams, refusalLine } from '../../packages/health-core/src/models';
 import { cutText } from '../../packages/health-core/src/chat-history';
+import { MAX_CHARS as MAX_MESSAGE_LENGTH } from '../../packages/health-core/src/chat-turn'; // the web box's cap too (US-15 AC26)
 import { PROPOSE_SUBSCRIPTION_CHANGE_TOOL, parseSubscriptionProposal } from './subscription-gateway.server';
 import type { ChatCompletionResult, ChatErrorKind, ChatStreamEvent } from './chat-completion-result.server';
 import { requireChatDocs } from './chat-system-prompt.server'; // Every chat doc is one load state, read once at server start (US-15 AC65, AC72, AC80).
@@ -42,7 +43,6 @@ import { requireChatDocs } from './chat-system-prompt.server'; // Every chat doc
 //   • A refusal returns 200 with `stop_reason: 'refusal'`: its own outcome.
 // Persistence paths tag rows with the result's `model`, else CHAT_MODEL re-exported
 // from here; never re-declare the string locally (Discord once did, and mislabelled its rows).
-const MAX_MESSAGE_LENGTH = 8000;
 const HISTORY_TOKEN_BUDGET = 8000;
 
 // ---------------------------------------------------------------------------

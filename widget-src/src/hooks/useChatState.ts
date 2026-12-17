@@ -26,7 +26,7 @@ import { useOffline } from './useOffline';
 import { createChatStore, joinChats } from './chatStore';
 import { readThread } from './chatReads';
 import { cutText } from '@roadmap/health-core/chat-history';
-import { busy, initialChatState, isLocalSender, MAX_CHARS, repliesLeft, showsPending, withSaves, type ChatEvent, type Effect } from '@roadmap/health-core/chat-turn';
+import { busy, CUT_NOTICE, initialChatState, isLocalSender, MAX_CHARS, repliesLeft, showsPending, withSaves, type ChatEvent, type Effect } from '@roadmap/health-core/chat-turn';
 import type { ChatContextPayload } from '@roadmap/health-core/chat-context';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
 import type { ChatEditRefusal } from '@roadmap/health-core/chat-edit-refusals';
@@ -75,7 +75,6 @@ export interface ChatEditTarget {
   leave: () => void;
 }
 
-const CUT_NOTICE = `Your message was cut at ${MAX_CHARS.toLocaleString('en')} characters.`;
 const NO_PENDING: ChatPending = { thinking: '', text: '', status: '', sources: [] };
 const SEND_FAILED = 'Something went wrong. Please try again.';
 

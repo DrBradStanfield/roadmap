@@ -39,7 +39,8 @@ struct ChatClient: Sendable {
               whole["unitSystem"] is String
         else { throw ContextRefused() }
         let context = whole.filter { contextKeys.contains($0.key) }
-        let turns = history.map { ["role": $0.role, "content": $0.content] }
+        // The latest turns only, as the web sends (US-52 AC28).
+        let turns = history.suffix(ChatLimits.maxHistoryMessages).map { ["role": $0.role, "content": $0.content] }
         return try JSONSerialization.data(withJSONObject: [
             "message": message,
             "conversationId": conversationId,

@@ -43,7 +43,9 @@ export const UPLOAD_TEXT = {
   statusWaiting: 'Waiting',
   statusReading: 'Reading',
   statusRead: 'Read',
-  statusRefused: (verdict: 'tooLarge' | 'unsupported' | 'tooMany') => (verdict === 'tooLarge' ? 'Too large to read' : verdict === 'tooMany' ? OVER_LIMIT_TEXT : 'Not a PDF, photo or ZIP'),
+  /** `more`: a ZIP's members past those named, on one line (US-12 AC39). */
+  statusRefused: (verdict: 'tooLarge' | 'unsupported' | 'tooMany', more?: number) =>
+    (verdict === 'tooLarge' ? 'Too large to read' : verdict === 'tooMany' ? (more ? LEFT_OUT_TEXT.line(more) : OVER_LIMIT_TEXT) : 'Not a PDF, photo or ZIP'),
   /** 23. Each part dropped at zero; values alone are the review's own Save. */
   saveBoth: (n: number, m: number) => (m === 0 ? IMPORT_REVIEW_TEXT.save(n) : n === 0 ? `Save ${plural(m, 'document')}` : `Save ${plural(n, 'value')} and ${plural(m, 'document')}`),
   saveWait: (k: number) => `Wait for ${plural(k, 'file')} to finish`,
@@ -161,6 +163,12 @@ export const FIX_ERRORS_TEXT = 'Correct or clear the values with errors before s
 export const BUSY_NOTICE_TEXT = 'Not read. Our server was busy. Please try again later.';
 /** A file past the pick's cap once its ZIPs are opened (US-12 AC17); moved from useUploadFlow.ts. */
 export const OVER_LIMIT_TEXT = `Not read. It is over the ${IMPORT_LIMITS.websiteFiles}-file limit for one upload. Upload it separately.`;
+/** Files past the cap counted on one line, not named: a pick's past MAX_FILES (US-12 AC9), and a ZIP's past those
+ *  the listing names (US-12 AC39); moved from widget-src upload-read.ts. */
+export const LEFT_OUT_TEXT = {
+  name: (n: number) => `${n} more file${n === 1 ? '' : 's'}`,
+  line: (n: number) => `Not read. One upload takes at most ${IMPORT_LIMITS.websiteFiles} files. Upload ${n === 1 ? 'it' : 'them'} separately.`,
+} as const;
 /** The Pages build's own key or its account, not the file, so "try again" never helps: each says what
  *  to check (US-12 AC9); moved from widget-src upload-pipeline.ts, UploadNotices.tsx and byok-upload.ts. */
 export const KEY_TEXT = {

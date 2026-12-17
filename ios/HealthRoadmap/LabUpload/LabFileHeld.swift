@@ -13,6 +13,8 @@ extension LabFileReader {
         private struct Listing {
             let entries: [ZipReader.Entry]
             let rules: Rules
+            /// Kept members past the rules' member count: never checked, so never read (US-12 AC39).
+            let pastCap: Set<Int>
             var counted: Set<Int> = []
             var inflated = 0
             /// Members forgotten by their own ids; once all are, the ZIP's record goes.
@@ -74,10 +76,11 @@ extension LabFileReader {
                         for page in records.pages.keys where Self.member(page)?.zip == id { records.pages[page] = nil }
                         continue
                     }
-                    guard case let (zip, index)? = Self.member(id), let listing = records.items[zip]?.listing,
-                          listing.entries.indices.contains(index) else { continue }
+                    // Marked in place, never through a copy of the listing: a copy would copy the set per id (US-12 AC39).
+                    guard case let (zip, index)? = Self.member(id),
+                          records.items[zip]?.listing?.entries.indices.contains(index) == true else { continue }
                     records.items[zip]?.listing?.forgotten.insert(index)
-                    if listing.forgotten.union([index]).count == listing.entries.count { records.items[zip] = nil }
+                    if records.items[zip]?.listing.map({ $0.forgotten.count == $0.entries.count }) == true { records.items[zip] = nil }
                 }
             }
         }
@@ -100,17 +103,20 @@ extension LabFileReader {
         func pages(_ id: String) -> [Page]? { records.withLock { $0.pages[id] } }
 
         /// Every file member of a held ZIP, from its central directory alone, no member's bytes read:
-        /// health-core's `listed` judges each. The ZIP's size, and the members `rules` keep, are checked
-        /// first as a whole-ZIP read checks them (`ZipReader.check`); a refusal refuses the ZIP. Member
-        /// `n` is `<zip id>#<n>`, readable until the ZIP is held again or forgotten.
+        /// health-core's `listed` judges each, and names those past its count (US-12 AC39). The ZIP's
+        /// size, and the first `maxMembers` members `rules` keep, are checked first as a whole-ZIP read
+        /// checks them (`ZipReader.check`); a refusal refuses the ZIP. A kept member past them is never
+        /// read. Member `n` is `<zip id>#<n>`, readable until the ZIP is held again or forgotten.
         func list(_ zip: String, rules: Rules) throws -> [(id: String, entry: ZipReader.Entry)] {
             let entries = try records.withLock { records in
                 guard let held = records.items[zip] else { throw Failure.unreadable(zip) }
                 guard rules.file(held.name, held.data.count) != .tooLarge else { throw Failure.tooLarge(held.name) }
                 let entries = try ZipReader.entries(of: held.data)
-                try ZipReader.check(entries.filter { rules.member($0.name) == .keep },
+                let kept = entries.indices.filter { rules.member(entries[$0].name) == .keep }
+                let checked = kept.prefix(rules.maxMembers)
+                try ZipReader.check(checked.map { entries[$0] },
                                     maxMemberBytes: rules.maxMemberBytes, maxMembers: rules.maxMembers, maxTotalBytes: rules.maxTotalBytes)
-                records.items[zip]?.listing = Listing(entries: entries, rules: rules)
+                records.items[zip]?.listing = Listing(entries: entries, rules: rules, pastCap: Set(kept.dropFirst(checked.count)))
                 return entries
             }
             return entries.enumerated().map { ("\(zip)#\($0)", $1) }
@@ -171,7 +177,7 @@ extension LabFileReader {
             let found: Found = try records.withLock { records in
                 if let item = records.items[id] { return .file(item.name, item.data, Source(key: id, generation: item.generation, member: nil)) }
                 guard case let (zipId, index)? = Self.member(id), let zip = records.items[zipId], let listing = zip.listing,
-                      listing.entries.indices.contains(index), !listing.forgotten.contains(index)
+                      listing.entries.indices.contains(index), !listing.forgotten.contains(index), !listing.pastCap.contains(index)
                 else { throw Failure.unreadable(id) }
                 let entry = listing.entries[index], rules = listing.rules
                 // Refused here as well as in `data(of:)`, so a member over its cap never counts against the total.

@@ -73,10 +73,10 @@
   },
 
   "zipCounts": {
-    "_note": "A ZIP of this many readable members. web: how many are read (the rest dropped without a notice). phone: how many are read, or tooLarge for the whole ZIP, with its words. D8 and D14 (the words say a file is too large).",
+    "_note": "A ZIP of this many readable members. listed: how many the client hands the shared upload state; read: how many it reads. Since US-12 AC39 both clients list every member, and the shared state reads 200 and names the rest (upload-flow.zip-members.test.ts). D8 and D14.",
     "rows": [
-      { "members": 200, "web": { "read": 200 }, "phone": { "read": 200 } },
-      { "members": 201, "web": { "read": 200 }, "phone": { "failure": "A file inside this ZIP is too large." }, "decision": "D8", "changedBy": "PR 3 keeps it; D14 words in PR 4" }
+      { "members": 200, "web": { "listed": 200, "read": 200 }, "phone": { "listed": 200, "read": 200 } },
+      { "members": 201, "web": { "listed": 201, "read": 200 }, "phone": { "listed": 201, "read": 200 }, "decision": "D8", "changedBy": "PR 3 keeps it; D14 words in PR 4; US-12 AC39: both list every member, the one past 200 named" }
     ]
   },
 

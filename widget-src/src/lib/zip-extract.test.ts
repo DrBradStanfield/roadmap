@@ -98,14 +98,15 @@ describe('US-12: getZipEntries — synthetic zips', () => {
     expect(entries.map(e => e.name)).toEqual(['report.pdf']);
   });
 
-  it('caps entries at MAX_FILES (200)', async () => {
+  it('US-12 AC39: lists every member it keeps, past 200 too: the shared upload state says what it leaves out', async () => {
     const zip = new JSZip();
     for (let i = 0; i < 205; i++) {
       zip.file(`file-${i}.pdf`, 'x');
     }
     const buf = await zip.generateAsync({ type: 'arraybuffer' });
     const entries = await getZipEntries(new File([buf], 'many.zip', { type: 'application/zip' }));
-    expect(entries).toHaveLength(200);
+    expect(entries).toHaveLength(205);
+    expect(entries.at(-1)?.name).toBe('file-204.pdf');
   });
 });
 
