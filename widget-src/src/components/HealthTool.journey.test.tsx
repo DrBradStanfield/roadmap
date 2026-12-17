@@ -1905,7 +1905,8 @@ describe('US-11: an erase made on another device', () => {
     typeInto(draftInput(bloodMatrix(view.container), 'HDL cholesterol'), '1.4'); // a keystroke
     await wait(50);
     expect(ldl().value).toBe('');
-    expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)).not.toContain('3.2');
+    // The erase timestamp can also contain "3.2".
+    expect(JSON.parse(localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!).value.draft.values).toEqual({ hdl: '1.4' });
     tapOutside(view.container);
     await waitFor(async () => expect(await inCloud('hdl')).toEqual([1.4]));
     expect(await inCloud('ldl')).toEqual([]);
