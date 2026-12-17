@@ -130,12 +130,20 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
     expect(vi.mocked(window.alert).mock.calls[0][0]).toMatch(/^Your health record and chat history are deleted\./);
   });
 
+  it('reloads when the browser keeps the erase for a later upload', async () => {
+    data.result = { success: false, chat: 'erased' };
+    crashed('dropbox');
+    fireEvent.click(button('Delete all my data'));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+  });
+
   it('a cancelled confirm erases nothing; a failed erase stays on the screen, unlocked', async () => {
     vi.stubGlobal('confirm', vi.fn(() => false));
     crashed('dropbox');
     fireEvent.click(button('Delete all my data'));
     expect(deleteUserData).not.toHaveBeenCalled();
     await waitFor(() => expect(button('Log off this device').disabled).toBe(false));
+    expect(reload).not.toHaveBeenCalled();
     vi.stubGlobal('confirm', vi.fn(() => true));
     vi.mocked(deleteUserData).mockImplementationOnce(async () => ({ success: false, error: 'Already deleting your data.', chat: null }) as never);
     fireEvent.click(button('Delete all my data'));

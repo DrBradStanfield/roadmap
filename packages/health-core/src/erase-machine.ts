@@ -224,8 +224,8 @@ const say = (message: string): EraseEffect => ({ type: 'say-outcome', message })
 const ended = ({ refused: _refused, ...common }: Erasing): EraseState => ({ ...common, phase: 'idle' });
 /** Idle, the first read out of pending: an arrival reads at once. */
 const settled = (state: EraseState): boolean => state.phase === 'idle' && state.read !== 'pending';
-/** Idle, the first read shown, and the heard erase's latest read failed (H39). Not after a failed first read (L2). */
-export const unreachable = (state: EraseState): boolean => state.phase === 'idle' && state.read === 'shown' && state.heard?.reach.kind === 'failed';
+/** The first read shown and the heard erase's latest read failed (H39), in any phase: a hidden record stays hidden through its own Delete (US-16 AC7). Not after a failed first read (L2). */
+export const unreachable = (state: EraseState): boolean => state.read === 'shown' && state.heard?.reach.kind === 'failed';
 /** A read asked for: the next id minted, and the heard erase, if any, waits on that read alone (H39). */
 function asked(state: EraseState): { state: EraseState; read: EraseEffect } {
   const id = state.reads + 1;

@@ -13,7 +13,7 @@ import type { LatestMeasurementsResult } from '../lib/api-types';
 import { InputPanel } from './InputPanel';
 import { usePlanView } from './ResultsPanel';
 import { OpenEvidenceContext } from './PlanCards';
-import { DeleteData, MyHealth, type FormSlots } from './MyHealth';
+import { MyHealth, RecordHidden, type FormSlots } from './MyHealth';
 import { revealAndFocus } from '../lib/reveal';
 import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { ChatEmbed } from './ChatEmbed';
@@ -113,15 +113,13 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // The lab rows (AdditionalLabRows shows them under the matrix, US-21): the mount's read
   // already holds them, so read again only when the upload modal opens or closes (its review
   // matrix dedups against them).
-  useEffect(() => {
-    if (!mountRead.current) void refreshLabValues();
-  }, [showUploadModal, refreshLabValues]);
+  useEffect(() => { if (!mountRead.current) void refreshLabValues(); }, [showUploadModal, refreshLabValues]);
 
   // The erase the screen shows, and this tab's own erase (hooks/useErase.ts).
   // The chat's banners (a profile proposal, a medication Undo) go when the
   // screen moves to another erase, this tab's or another device's, even with
   // post-erase rows. A re-read that brings no erase keeps them. A refused save re-reads the record the store holds (US-34 AC4).
-  const { store: eraseStore, shownErase, loaded, heard, unreachable, firstReadFailed: readFailed, erasing: isDeleting, eraseUnshown, writeRefused, eraseAll } = useErase({
+  const { store: eraseStore, shownErase, loaded, recordHidden, firstReadFailed: readFailed, erasing: isDeleting, eraseUnshown, writeRefused, eraseAll } = useErase({
     clearDrafts: () => clearChatEdits(), forget: () => forgetRecord(), reread: reason => { void rereadRecord(reason); }, // declared below
     shows: id => showErase(id), spend: () => clearAnswered(true),
   });
@@ -362,10 +360,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     storageCard,
     // A record exists, drawn as a plan or not, or the first read failed: Delete shows (MyHealth adds a stored chat; US-11 AC10, H114).
     recordHeld: readFailed || unreadable > 0 || Object.keys(inputs).length > 0 || [previousMeasurements, medications, screenings, supplements, documentHistory, labValueHistory].some(list => list.length > 0), isDeleting,
-    onDelete: async () => {
-      const outcome = await eraseAll();
-      if (outcome === 'saved' || (outcome === 'retained' && isMobileRef.current)) closeSettings();
-    },
+    onDelete: async () => { const outcome = await eraseAll(); if (outcome === 'saved' || (outcome === 'retained' && isMobileRef.current)) closeSettings(); },
     storageAtFoot: getBackendKind() === 'local',
     onPlanReadyDismiss: planReady ? dismissPlanReady : undefined,
     healthDocuments: documentHistory, onDocumentDeleted: dropDocument,
@@ -421,17 +416,8 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
   const chatSectionProps = useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, chatPrefetch, epoch, chatEditTarget });
 
-  // Keep the record hidden while Delete runs from this screen (US-16 AC7).
-  if (unreachable || (isDeleting && loaded && heard)) {
-    return (
-      <div className="health-tool" data-clarity-mask="true" ref={rootRef}>
-        <p role="alert">Your record did not load</p>
-        {storageBar}
-        {storageCard}
-        <DeleteData onDelete={myHealthProps.onDelete} isDeleting={isDeleting}/>
-      </div>
-    );
-  }
+  // US-16 AC7. The machine keeps this true while Delete runs from this screen.
+  if (recordHidden) return <RecordHidden rootRef={rootRef} storage={<>{storageBar}{storageCard}</>} onDelete={myHealthProps.onDelete} isDeleting={isDeleting}/>;
 
   // US-62 AC16, AC34: on a phone, three panels, My health, Chat and Account, and a bottom tab
   // bar. My health and Chat stay mounted (the form's drafts and the chat's conversation survive

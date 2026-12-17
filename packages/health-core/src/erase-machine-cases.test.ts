@@ -19,7 +19,7 @@
  * Z one at epoch 2, M a malformed identity (epoch -1).
  */
 import { describe, expect, it } from 'vitest';
-import { initialEraseState, transition, type EraseEvent, type EraseIdentity, type EraseState, type Reach } from './erase-machine';
+import { initialEraseState, transition, unreachable, type EraseEvent, type EraseIdentity, type EraseState, type Reach } from './erase-machine';
 
 const id = (epoch: number, at: string | null) => JSON.stringify([epoch, at]);
 const W = id(0, null);
@@ -180,4 +180,18 @@ describe('US-16 AC2a: the table keeps the machine\'s documented rules', () => {
     expect(at('shownHeardReading', 'readFailed2').next).toEqual(STATES.shownHeardReading);
     expect(at('shown', 'readFailed1').next).toEqual(STATES.shown);
   });
+});
+
+// US-16 AC7: the web hides the record on this query, through its own Delete too.
+describe('unreachable', () => {
+  const base = { read: 'shown', reads: 3 } as const;
+  const state = (phase: 'idle' | 'erasing', reach: 'failed' | 'reading' | null, read: 'shown' | 'failed' = base.read) =>
+    ({ phase, read, heard: reach && { identity: 'e2', reach: reach === 'failed' ? { kind: 'failed' } : { kind: 'reading', read: 3 } } }) as unknown as EraseState;
+  it.each([
+    ['idle, the heard erase could not be read', state('idle', 'failed'), true],
+    ['Delete pressed on that screen: still hidden', state('erasing', 'failed'), true],
+    ['Delete on a loaded record, overtaken by another erase still being read', state('erasing', 'reading'), false],
+    ['no erase heard', state('idle', null), false],
+    ['the first read failed (L2)', state('idle', 'failed', 'failed'), false],
+  ])('%s', (_name, s, hidden) => expect(unreachable(s)).toBe(hidden));
 });

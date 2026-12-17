@@ -67,9 +67,9 @@ export interface Erase {
   firstReadFailed: boolean;
   erasing: boolean;
   eraseUnshown: () => boolean;
-  /** Another writer's erase is heard and its latest read failed, the first read shown (H39). Never after a failed first read (L2). */
-  unreachable: boolean;
-  heard: boolean;
+  /** Another writer's erase is heard and its latest read failed, the first read shown (H39), through this page's own
+   *  Delete too. Never after a failed first read (L2). The page hides the record (US-16 AC7). */
+  recordHidden: boolean;
   /** A save the store refused, asked under `erase`: said once per erase, and the record re-read once. */
   writeRefused: (erase?: string) => void;
   /** A local erase can stand while its upload is still due. */
@@ -151,5 +151,5 @@ export function useErase(props: EraseDoorProps): Erase {
   }, [store]);
 
   return { store, shownErase: state.shown, loaded: state.read === 'shown', firstReadFailed: state.read === 'failed', erasing: state.phase === 'erasing', eraseUnshown,
-    heard: state.heard !== null, unreachable: unreachable(state), writeRefused, eraseAll };
+    recordHidden: unreachable(state), writeRefused, eraseAll };
 }
