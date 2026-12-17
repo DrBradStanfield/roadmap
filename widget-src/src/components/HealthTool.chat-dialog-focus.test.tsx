@@ -8,7 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toOldShape } from '@roadmap/health-core/blood-tests';
 import { recordOnDisk, seedGuest, settle, showTables, useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { typeInto } from '../testing/matrix-gestures';
-import type { ChatGate } from '../lib/chat-api';
+import { listConversations, loadConversation, type ChatGate } from '../lib/chat-api';
 
 const { getChatGate } = vi.hoisted(() => ({ getChatGate: vi.fn<() => ChatGate | null>() }));
 vi.mock('../lib/build-flags', () => ({ LOCAL_FIRST: true, SHOPIFY_SURFACE: true }));
@@ -45,6 +45,32 @@ async function openFloatingChat() {
   await act(async () => { fireEvent.click(fab()!); });
   expect(dialog()).not.toBeNull();
 }
+
+it.each(['before opening', 'after closing'])('US-15 AC109: reopened History shows only current titles when the prefetch lands %s', async (when) => {
+  const row = (title: string) => ({ id: title, title, createdAt: '2026-12-17', updatedAt: '2026-12-17' });
+  const earlier = { isGuest: false, conversations: [row('Earlier chat')] };
+  let finish = () => {};
+  if (when === 'after closing') {
+    vi.mocked(listConversations).mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(earlier); }));
+  }
+  vi.mocked(listConversations).mockResolvedValueOnce(earlier);
+  await seedGuest({ heightCm: 170, sex: 'female', birthYear: 1980, birthMonth: 3 }, [['weight', 70]]);
+  render(<HealthTool />);
+  await waitFor(() => expect(fab()).not.toBeNull());
+  await settle();
+  await openFloatingChat();
+  fireEvent.click(screen.getByRole('button', { name: 'History' }));
+  expect(screen.getByText('Earlier chat')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close chat' }));
+  await act(async () => finish());
+  vi.mocked(listConversations).mockResolvedValueOnce({ isGuest: false, conversations: [row('New chat')] });
+  await openFloatingChat();
+  fireEvent.click(screen.getByRole('button', { name: 'History' }));
+  expect(screen.queryByText('Earlier chat')).toBeNull();
+  expect(screen.getByText('New chat')).toBeTruthy();
+  expect(loadConversation).not.toHaveBeenCalled();
+});
 
 describe('US-15 AC12a: the tool page floating chat', () => {
   it('takes the focus on opening, closes on Escape, and Escape and Close give the focus to the Open chat button', async () => {
