@@ -60,7 +60,7 @@ export interface AnthropicResult {
  *
  * 429 is treated as structural (account tier too low, runaway caller, or a real
  * outage requiring intervention) — not retried, surfaced via Sentry. Except
- * for a caller that opts in with `rateLimitUntil` (the lab reads, US-12 AC1a):
+ * for a caller that opts in with `rateLimit.until` (the lab reads, US-12 AC1a):
  * there a 429 takes the one retry after its `retry-after` (else 2 s) plus up
  * to 1.5 s of jitter, only if more than 6 s of that deadline would remain
  * after that jittered wait. A 429 the retry rescues still reaches Sentry, once,
@@ -230,12 +230,12 @@ export interface ReadControl { began(): void; idle: AbortController }
  * `maxAttempts` below the default turns the inner retry off for a caller whose own deadline cannot absorb it (US-35 AC5).
  * `deadline` (epoch ms) bounds the retries too: each attempt gets what is left, and a retry starts only
  * with a useful window, 5 s after its 1 s wait (US-52 AC7c). `onRetry` is told each retry (US-52 AC7d).
- * `rateLimitUntil` (epoch ms) opts a caller into the one 429 retry, inside that deadline (US-12 AC1a).
+ * `rateLimit` shares one 429 retry and its deadline across the file’s requests (US-12 AC1a).
  */
 export async function fetchAnthropicRaw(
   apiKey: string, body: Record<string, unknown>, timeoutMs = ANTHROPIC_TIMEOUT_MS, maxAttempts = RETRY_MAX_ATTEMPTS,
   read: (response: Response, control: ReadControl) => Promise<AnthropicResult> = readJson, deadline?: number,
-  onRetry?: () => void, rateLimitUntil?: number,
+  onRetry?: () => void, rateLimit?: { until: number; spent: boolean },
 ): Promise<AnthropicResult> {
   let until = deadline;
   let rateLimitWait: number | undefined;
@@ -261,12 +261,13 @@ export async function fetchAnthropicRaw(
       if (!response.ok) {
         let wait: number | undefined;
         if (RETRYABLE_STATUSES.has(response.status) && retry()) wait = RETRY_DELAY_MS;
-        else if (response.status === 429 && rateLimitUntil !== undefined && attempt < maxAttempts) {
+        else if (response.status === 429 && rateLimit && !rateLimit.spent && attempt < maxAttempts) {
           const asked = rateLimitWaitMs(response.headers.get('retry-after'));
-          if (rateLimitUntil - Date.now() - asked > RATE_LIMIT_MIN_LEFT_MS) {
+          if (rateLimit.until - Date.now() - asked > RATE_LIMIT_MIN_LEFT_MS) {
+            rateLimit.spent = true;
             wait = rateLimitWait = asked;
             // The retried attempt (and retry() after it) sees only what is left of that deadline.
-            until = Math.min(until ?? Infinity, rateLimitUntil);
+            until = Math.min(until ?? Infinity, rateLimit.until);
           }
         }
         if (wait !== undefined) {

@@ -92,6 +92,16 @@ describe('US-12 AC1a: a lab read retries an Anthropic 429 once inside its deadli
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it.each([{ timeoutMs: 60_000 }, { timeoutMs: 90_000, oneDeadline: true as const }])(
+    'US-12 AC1a: the malformed answer resend shares the file’s 429 retry ($timeoutMs ms)', async opts => {
+      const malformed = () => Response.json({ content: [{ type: 'text', text: '{' }], usage: { input_tokens: 1, output_tokens: 1 } });
+      const { fetchMock, result } = run([rateLimited, malformed, rateLimited, ok], { ...opts, retryRateLimit: true });
+      await expect(result).rejects.toThrow(/status 429/);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(sleep).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('a second 429 fails the read as today', async () => {
     const { fetchMock, result } = run([() => rateLimited('1'), () => rateLimited('1')], { timeoutMs: 60_000, retryRateLimit: true });
     await expect(result).rejects.toThrow('Anthropic API error (status 429) (rate_limit_error)');

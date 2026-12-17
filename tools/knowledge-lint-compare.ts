@@ -386,19 +386,21 @@ export async function main(argv: string[], root: string, log: (s: string) => voi
     const r = await runJobs(jobs, { apiKey, fetchImpl: fetch, maxCalls, maxUsd, date });
     const { kept, suppressed } = suppressModel(r.findings, allow);
     const queued = appendFixQueue(join(root, PATHS.queue), kept, date, modelCovered(jobs, r.outcomes));
-    log(`Cost: ${usd(r.usd)} over ${r.calls} calls (${r.tokensIn.toLocaleString()} input, ${r.tokensOut.toLocaleString()} output tokens); ${r.errors} without a usable answer, marked retry.`);
+    const next = all ? undefined : settleState({ entries, topics, algo }, state, cycle, r.outcomes, now);
+    const parked = r.outcomes.filter(o => next?.pairs?.[o.id]?.status === 'parked').length;
+    log(`Cost: ${usd(r.usd)} over ${r.calls} calls (${r.tokensIn.toLocaleString()} input, ${r.tokensOut.toLocaleString()} output tokens); ${r.errors} without a usable answer${next ? `, ${parked} parked` : ''}.`);
     log(`Allow-list: ${allow.length} entries, ${suppressed} model findings suppressed.`);
-    log(`Findings: ${kept.length} kept, ${r.rejected} rejected, ${r.withdrawn} withdrawn (rejected: a quote not in its excerpt, an instruction-shaped quote, or a malformed field, and their comparisons are retried; withdrawn: the model's fix opened "No change needed", dropped, comparison answered).`);
+    log(`Findings: ${kept.length} kept, ${r.rejected} rejected, ${r.withdrawn} withdrawn (rejected: a quote not in its excerpt, an instruction-shaped quote, or a malformed field; withdrawn: the model's fix opened "No change needed", dropped, comparison answered).`);
     log(queueLine(queued));
     for (const f of kept.filter(x => x.side !== 'knowledge')) for (const line of evidenceLines(f)) log(line);
     for (const w of r.warnings) log(w);
     if (r.instructionText.length) log(`Instruction-shaped text seen in: ${r.instructionText.join('; ')}. Read those excerpts before the batch.`);
-    if (!all) {
-      const next = settleState({ entries, topics, algo }, state, cycle, r.outcomes, now);
+    if (next) {
+      const retries = r.outcomes.filter(o => next.pairs?.[o.id]?.status === 'retry').length;
       writeFileSync(join(root, PATHS.state), `${JSON.stringify(next, null, 1)}\n`);
       for (const j of cycle.filter(x => next.pairs?.[x.id]?.status === 'parked')) log(`PARKED ${j.kind} ${j.a.handle} / ${j.b.handle}: ${PARK_AFTER} unusable answers.`);
       log(next.cursor === state.cursor
-        ? `State held: ${pendingJobs(cycle, next).length} comparisons still owed (${r.deferred} deferred by the caps, ${r.errors} to retry); they go first next week.`
+        ? `State held: ${pendingJobs(cycle, next).length} comparisons still owed (${r.deferred} deferred by the caps, ${retries} to retry); they go first next week.`
         : `State advanced: next slice ${next.cursor + 1}.`);
     }
     const out = getArg(argv, '--out', '');
