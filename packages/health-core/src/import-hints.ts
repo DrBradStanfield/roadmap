@@ -5,7 +5,6 @@
  * limit and the way round it, so the assistant never has to explain a token
  * it was not given. The limits are stated here and enforced from here.
  */
-import type { ExtractionStopCode } from './models';
 
 /** The bounds the sentences name; the server's byte caps and counters derive from these. */
 export const IMPORT_LIMITS = {
@@ -35,17 +34,12 @@ export const IMPORT_ACCEPTED_TYPES = 'PDF, JPEG, PNG or ZIP';
 /** The `fileDates` argument, shown verbatim: a list of pairs, because ChatGPT drops a map-shaped param (live 2026-09-07). */
 const FILE_DATES_SHAPE = 'fileDates: [{ "file": "<name as listed>", "date": "YYYY-MM-DD" }]';
 
-/**
- * The reasons tools/list names. The extraction stops (`too_long`, `refused`,
- * US-15 AC34) have sentences below but are not named there: the tool text was
- * frozen for OpenAI's MCP 1.0.2 review (2026-10-19), which ended 2026-10-29.
- * TODO (unblocked since that verdict): add `too_long` and `refused` to this list,
- * drop `| ExtractionStopCode` below, and point the AC13 test in
- * mcp-tools.test.ts back at this list alone (then re-take the pins in
- * app/lib/mcp-freeze.test.ts, since the published `reason` text moves).
- */
-export const IMPORT_FILE_REASONS = ['unsupported', 'nested_zip', 'too_large', 'no_date', 'bad_date', 'quota', 'allowance', 'time', 'unreadable', 'too_many'] as const;
-export type ImportFileReason = (typeof IMPORT_FILE_REASONS)[number] | ExtractionStopCode;
+/** A model answer that stopped short (US-15 AC34). Held here, not in models.ts, so this file imports nothing. */
+export const EXTRACTION_STOP_CODES = ['refused', 'too_long'] as const;
+export type ExtractionStopCode = typeof EXTRACTION_STOP_CODES[number];
+/** Both import tools publish these reasons in tools/list (US-35 AC13). */
+export const IMPORT_FILE_REASONS = ['unsupported', 'nested_zip', 'too_large', 'no_date', 'bad_date', 'quota', 'allowance', 'time', 'unreadable', 'too_many', ...EXTRACTION_STOP_CODES] as const;
+export type ImportFileReason = (typeof IMPORT_FILE_REASONS)[number];
 
 const FILE_HINTS: Record<ImportFileReason, string> = {
   unsupported:
