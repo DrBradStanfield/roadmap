@@ -207,7 +207,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface {
     client,
     budgetMs: MCP_IMPORT_BUDGET_MS,
 
-    async extract(request: ImportRequest, file: RoadmapFile, now: string, deadline: number): Promise<ImportBundle | ImportRefusal> {
+    async extract(request: ImportRequest, file: RoadmapFile, deadline: number): Promise<ImportBundle | ImportRefusal> {
       // Every listing, download and model call ends by here; the reserve is for slotting and the stash.
       const ioDeadline = deadline - BUDGET_RESERVE_MS;
       const signal = deadlineSignal(ioDeadline);

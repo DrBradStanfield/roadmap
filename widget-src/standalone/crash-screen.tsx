@@ -51,7 +51,7 @@ export function transition(s: CrashState, e: CrashEvent): CrashState {
 const NOOP = (): void => {};
 const IDLE: CrashState = { kind: 'idle', focusTrigger: false };
 
-export function CrashScreen({ backend }: { backend: Backend }) {
+function CrashScreen({ backend }: { backend: Backend }) {
   // The picker's rule, followed live: a sign-in that ends while the confirm is open takes the log-off away.
   const signIn = useSignIn();
   const cloud = backend !== 'local' && storageState(backend, signIn) === 'cloud' ? backend : null;

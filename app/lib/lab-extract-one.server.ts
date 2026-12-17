@@ -80,7 +80,7 @@ export type DayFlags = { ownDates?: true; undatedPrev?: true };
  * its `droppedValueCount` here and only here. This widget sends
  * `refusedRows: true` and lists them once, under "Not saved" (AC15).
  */
-export function forWidget<T>(result: T, { ownDates, undatedPrev, refusedRows }: DayFlags & { refusedRows?: true }): T {
+function forWidget<T>(result: T, { ownDates, undatedPrev, refusedRows }: DayFlags & { refusedRows?: true }): T {
   const reads = (v: { recordedAt?: string }) => !v.recordedAt || (!!ownDates && v.recordedAt !== UNDATED_PREVIOUS);
   const r = result as { values?: Array<{ recordedAt?: string }>; additionalValues?: Array<{ recordedAt?: string }>; refusedValues?: Array<{ recordedAt?: string }>; unreadValues?: Array<{ recordedAt?: string }>; droppedValueCount?: number };
   const unread = r.unreadValues?.filter(reads);

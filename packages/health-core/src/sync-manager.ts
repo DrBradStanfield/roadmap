@@ -338,6 +338,16 @@ function unworded(error: StorageError, provider: string): StorageFailure {
     : { message: `${answer}. Nothing was written`, hint: UNREACHABLE_HINT };
 }
 
+/**
+ * A record this build refuses (US-65 AC5): a newer schema, not a record, or
+ * not JSON. The device copy's parse failure is the one `StorageError` whose
+ * cause is a `SyntaxError` (local-storage-adapter.ts `readSync`).
+ */
+export function isRecordRefusal(error: unknown): boolean {
+  return error instanceof SchemaTooNewError || error instanceof RecordShapeError
+    || (error instanceof StorageError && error.cause instanceof SyntaxError);
+}
+
 /** The failures storage is allowed to have. Anything else is a bug in us, and
  *  must not be dressed up as something the user can fix. */
 export function isStorageFailure(error: unknown): boolean {

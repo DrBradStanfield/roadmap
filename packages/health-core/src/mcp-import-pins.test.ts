@@ -10,7 +10,7 @@
  * `crypto.randomUUID` ids (payload, document and row ids) are masked in order of
  * first appearance, so the pins hold whatever the ids are. Synthetic values.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import { recordSync } from './roadmap-doc';
 import { ROADMAP_FILE_NAME } from './adapter';
@@ -88,11 +88,12 @@ function harness(opts: { file?: RoadmapFile; bundle?: ImportBundle; client?: str
     if (!ids.has(u)) ids.set(u, `<uuid-${ids.size + 1}>`);
     return ids.get(u)!;
   });
+  let extractDeadline: number | undefined;
   const surface: ImportSurface = {
     maxCorrectionAgeDays: 90,
     budgetMs: 40_000,
     ...(opts.client ? { client: opts.client } : null),
-    async extract() { return opts.bundle!; },
+    async extract(_request, _file, deadline) { extractDeadline = deadline; return opts.bundle!; },
     async stash(payload) {
       const receipt = `receipt-${payload.id}`;
       parked.set(receipt, JSON.stringify(payload));
@@ -134,12 +135,24 @@ function harness(opts: { file?: RoadmapFile; bundle?: ImportBundle; client?: str
     const answer = await runToolOverSync(sync, tool, { commit: { receipt, accept, replace } }, now, { importer: surface, latestDay: TODAY });
     return [mask(JSON.stringify({ text: answer.text, isError: answer.isError, reason: answer.reason ?? null, structured: answer.structured ?? null })), appended()];
   }
-  return { extract, commit, cloud, record, mask, parked, before };
+  return { extract, deadline: () => extractDeadline, commit, cloud, record, mask, parked, before };
 }
 
 const folder = (files: ExtractedFile[], remaining: string[] = []): ImportBundle => ({ route: 'dropbox', remaining, files });
 
 describe('US-35 / US-36 pins — import_documents and file_results answer byte for byte as today', () => {
+  it('gives extraction the full budget from the start of the call', async () => {
+    const start = Date.parse(NOW) + 1234;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    try {
+      const h = harness({ bundle: folder([]) });
+      await h.extract('import_documents', {});
+      expect(h.deadline()).toBe(start + 40_000);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('a lab report: core and additional values, its archive row, all accepted', async () => {
     const h = harness({ bundle: folder([extracted('labs.pdf', labReport())]) });
     const run = await h.extract('import_documents', {});
