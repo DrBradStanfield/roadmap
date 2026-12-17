@@ -5,7 +5,6 @@
  * limit and the way round it, so the assistant never has to explain a token
  * it was not given. The limits are stated here and enforced from here.
  */
-import { EXTRACTION_STOP_CODES } from './models';
 
 /** The bounds the sentences name; the server's byte caps and counters derive from these. */
 export const IMPORT_LIMITS = {
@@ -35,6 +34,9 @@ export const IMPORT_ACCEPTED_TYPES = 'PDF, JPEG, PNG or ZIP';
 /** The `fileDates` argument, shown verbatim: a list of pairs, because ChatGPT drops a map-shaped param (live 2026-09-07). */
 const FILE_DATES_SHAPE = 'fileDates: [{ "file": "<name as listed>", "date": "YYYY-MM-DD" }]';
 
+/** A model answer that stopped short (US-15 AC34). Held here, not in models.ts, so this file imports nothing. */
+export const EXTRACTION_STOP_CODES = ['refused', 'too_long'] as const;
+export type ExtractionStopCode = typeof EXTRACTION_STOP_CODES[number];
 /** Both import tools publish these reasons in tools/list (US-35 AC13). */
 export const IMPORT_FILE_REASONS = ['unsupported', 'nested_zip', 'too_large', 'no_date', 'bad_date', 'quota', 'allowance', 'time', 'unreadable', 'too_many', ...EXTRACTION_STOP_CODES] as const;
 export type ImportFileReason = (typeof IMPORT_FILE_REASONS)[number];

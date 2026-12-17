@@ -94,8 +94,8 @@ export const toRefusalCategory = (category: unknown): RefusalCategory =>
  * How an extraction stopped short, as the upload's error code: declined, or
  * cut off at max_tokens. The same request stops the same way again (US-15 AC34).
  */
-export const EXTRACTION_STOP_CODES = ['refused', 'too_long'] as const;
-export type ExtractionStopCode = typeof EXTRACTION_STOP_CODES[number];
+import type { ExtractionStopCode } from './import-hints';
+export { EXTRACTION_STOP_CODES, type ExtractionStopCode } from './import-hints';
 export const extractionStopCode = (stopReason: string | undefined): ExtractionStopCode | undefined =>
   stopReason === 'refusal' ? 'refused' : stopReason === 'max_tokens' ? 'too_long' : undefined;
 
