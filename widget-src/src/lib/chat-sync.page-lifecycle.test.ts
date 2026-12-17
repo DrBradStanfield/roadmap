@@ -138,11 +138,11 @@ describe('US-15 AC57: the text in this tab\'s chat box reaches other tabs', () =
     onTestFinished(() => { vi.unstubAllGlobals(); });
     const { postInputSync } = await freshSync();
     const other = otherTab();
-    postInputSync('this-tab', 'h');
-    postInputSync('this-tab', 'he');
+    postInputSync('this-tab', { text: 'h', cut: false, erase: '' });
+    postInputSync('this-tab', { text: 'he', cut: false, erase: '' });
     await settle();
     expect(other.heard.at(-1)).toMatchObject({ instanceId: 'this-tab', type: 'input', payload: { text: 'he' } });
-    postInputSync('this-tab', 'hel');
+    postInputSync('this-tab', { text: 'hel', cut: false, erase: '' });
     await settle();
     expect(other.heard.at(-1)).toMatchObject({ instanceId: 'this-tab', type: 'input', payload: { text: 'hel' } });
   });

@@ -54,6 +54,7 @@ struct ChatView: View {
         // again by the eraser (DataEraser), and History reads it again as it opens.
         .onChange(of: store.erasures) {
             history.leave()
+            draft = ""
             transcript = ChatTranscript()
             conversationId = UUID().uuidString.lowercased()
             chat = ChatTurn.transition(chat, .erase)
