@@ -2,7 +2,8 @@
 // screeningForm, which the iPhone engine draws too): its intro, each group's title and notes, and its questions in
 // the order, words and options the descriptor holds, which also decides which show (US-30 AC17). This file adds only
 // how each is drawn, and the PSA row, which it draws by hand.
-import { Fragment } from 'react';
+import { screeningNumberError } from '@roadmap/health-core/screening-inputs';
+import { Fragment, useState } from 'react';
 import { CommitTickButton } from './CommitTickButton';
 import { errorAria, interceptHistory, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
 import type { Placement } from './MyHealth';
@@ -35,6 +36,42 @@ export const inPsaRow = (el: Element) => el.closest(`.${PSA_ROW}`) !== null;
 /** Selects whose id is not their key with hyphens. */
 const IDS: Record<string, string> = { colorectal_followup_interval_years: 'colorectal-followup-interval', endometrial_abnormal_bleeding: 'endometrial-bleeding' };
 
+function ScreeningNumber({ field, form, onScreeningChange }: Pick<ScreeningQuestionsProps, 'form' | 'onScreeningChange'> & {
+  field: Extract<FormField, { kind: 'number' }>;
+}) {
+  const id = selectId(field.key);
+  const [draft, setDraft] = useState<{ value: string; message: string } | null>(null);
+  const value = draft?.value ?? field.value;
+  const error = form.unreadable[field.key] ? 'Enter a number' : draft?.message;
+  return (
+    <div className="health-field">
+      <label htmlFor={id}>{field.label}</label>
+      <input
+        type="number"
+        id={id}
+        {...errorAria(`${id}-error`, [error])}
+        onKeyDown={blockNonIntegerKeys}
+        onWheel={form.blurOnWheel}
+        value={value}
+        onChange={(e) => {
+          if (refuseTypedNumber(e, value)) return;
+          const next = e.target.value;
+          const bad = !form.readable(field.key, e);
+          const message = bad ? null : screeningNumberError(field, next);
+          setDraft(message ? { value: next, message } : null);
+          if (!bad && !message) onScreeningChange(field.key, next);
+        }}
+        placeholder=""
+        min={field.min}
+        max={field.max}
+        step="1"
+      />
+      {error && <span className="field-error" id={`${id}-error`}>{error}</span>}
+      <span className="field-hint">{field.hint}</span>
+    </div>
+  );
+}
+
 // Drawn by My health only when the forms hold the section, so it draws no empty Screening topic (US-62 AC17).
 export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   const { place, form, screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit, bloodTestHistory, section } = props;
@@ -47,31 +84,6 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   const note = (group: FormGroup, text: string) => !group.fields.length ? <p key={text} className="screening-age-message">{text}</p>
     : text === SCREENING_TEXT.colorectalEarly ? <div key={text} className="screening-notice">{text}</div>
     : place.noteShown(group.id, text) && <p key={text} className="screening-age-message">{text}</p>;
-
-  /** A whole number (pack-years), written as typed once the box can be read. */
-  const numberField = (field: Extract<FormField, { kind: 'number' }>) => {
-    const id = selectId(field.key);
-    return (
-      <div className="health-field">
-        <label htmlFor={id}>{field.label}</label>
-        <input
-          type="number"
-          id={id}
-          {...errorAria(`${id}-error`, [unreadable[field.key]])}
-          onKeyDown={blockNonIntegerKeys}
-          onWheel={blurOnWheel}
-          value={field.value}
-          onChange={(e) => { if (!refuseTypedNumber(e, field.value) && readable(field.key, e)) onScreeningChange(field.key, e.target.value); }}
-          placeholder=""
-          min={field.min}
-          max={field.max}
-          step="1"
-        />
-        {unreadable[field.key] && <span className="field-error" id={`${id}-error`}>Enter a number</span>}
-        <span className="field-hint">{field.hint}</span>
-      </div>
-    );
-  };
 
   /** The PSA row: its value with an inline date picker, drawn by hand. */
   const psaField = () => {
@@ -157,7 +169,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   };
 
   const question = (field: FormField) => field.kind === 'measurement' ? psaField()
-    : field.kind === 'number' ? numberField(field)
+    : field.kind === 'number' ? <ScreeningNumber field={field} form={form} onScreeningChange={onScreeningChange} />
     : screeningField(field, scr, props, { id: IDS[field.key] });
 
   return (

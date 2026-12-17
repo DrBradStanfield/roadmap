@@ -107,3 +107,25 @@ it('on a phone too, an unreadable height keeps the saved value', () => {
   expect(callsFor(p.onChange, 'heightCm')).toEqual([]);
   expect(p.getByText('Enter a number')).toBeTruthy();
 });
+
+it.each(['201', '250', '-1', '12.5', '1e2'])('US-25 AC8: pack-years keeps %s for editing and sends only the correction', value => {
+  const p = renderPanel();
+  const box = p.box('lung-pack-years');
+  fireEvent.change(box, { target: { value } });
+  fireEvent.blur(box);
+  expect(p.onScreeningChange).not.toHaveBeenCalled();
+  expect(box.value).toBe(value);
+  expect(box.getAttribute('aria-invalid')).toBe('true');
+  expect(box.getAttribute('aria-describedby')).toBe(p.getByText('That is not an answer this question offers.').id);
+  fireEvent.change(box, { target: { value: '200' } });
+  expect(box.hasAttribute('aria-invalid')).toBe(false);
+  expect(p.onScreeningChange.mock.calls).toEqual([['lung_pack_years', '200']]);
+});
+
+it('US-25 AC8: zero and a clear are distinct pack-years answers', () => {
+  const p = renderPanel();
+  const box = p.box('lung-pack-years');
+  for (const value of ['0', '250', '']) fireEvent.change(box, { target: { value } });
+  expect(p.onScreeningChange.mock.calls).toEqual([['lung_pack_years', '0'], ['lung_pack_years', '']]);
+  expect(box.hasAttribute('aria-describedby')).toBe(false);
+});
