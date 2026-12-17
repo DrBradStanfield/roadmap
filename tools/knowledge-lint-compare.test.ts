@@ -1,7 +1,8 @@
 // US-43: the weekly knowledge lint, model half. Designed and tested here; no
 // test calls the API (every fetch is a stub).
-import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { describe, it, expect, vi } from 'vitest';
+import * as lint from './knowledge-lint';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appendFixQueue, contentHash, entryFrom, nextState, validateAllowList, type LintState, type Topic } from './knowledge-lint';
@@ -275,6 +276,28 @@ describe('adversary round (R2, R3, R6, R7)', () => {
   const bad = { content: [{ type: 'text', text: 'no json' }], usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: 'end_turn' };
   const jobs = buildJobs([lipids, ryr], [{ handle: 'hyperlipidaemia', reasons: ['slice'] }], topics, algo, []);
   const inputs = { entries: [lipids, ryr], topics, algo };
+
+  it('US-43 AC3: a capped run lists the third unusable answer as parked and owes only the deferred pair', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'lint-'));
+    try {
+      mkdirSync(join(root, 'docs/loops/chat-health'), { recursive: true });
+      const state = nextState([], null, topics, algo, 'init', false);
+      state.pairs = Object.fromEntries(jobs.map(j => [j.id, { status: 'retry', attempts: 2, last_attempted: '2026-10-11' }]));
+      vi.spyOn(lint, 'loadInputs').mockReturnValue({ ...inputs, state, allow: [], nouns: {}, masters: { places: [], productIngredients: [] } });
+      vi.stubEnv('ANTHROPIC_TEST_API_KEY', 'test-token-good');
+      vi.stubGlobal('fetch', async () => reply(bad));
+      const out: string[] = [];
+      expect(await main(['--run', '--max-calls', '1'], root, s => out.push(s))).toBe(0);
+      expect(out.join('\n')).toContain('PARKED ');
+      expect(out.join('\n')).toContain('1 deferred by the caps, 0 to retry');
+      expect(out.join('\n')).toContain('1 parked');
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      rmSync(root, { recursive: true });
+    }
+  });
 
   it('R2: a pair unusable three times is parked, stops blocking the cycle, and the state advances', async () => {
     let s: LintState = nextState([lipids, ryr], null, topics, algo, 'init', false);

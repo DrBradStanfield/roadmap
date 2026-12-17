@@ -141,6 +141,7 @@ export async function extractOrClassify(
     messages: [{ role: 'user', content: pagesToContentBlocks(pages) }],
   };
   const until = opts.timeoutMs === undefined ? undefined : Date.now() + opts.timeoutMs;
+  const rateLimit = opts.retryRateLimit && until !== undefined ? { until, spent: false } : undefined;
   const left = () => {
     if (until === undefined) return undefined;
     const ms = until - Date.now();
@@ -149,7 +150,7 @@ export async function extractOrClassify(
   };
 
   for (let call = 1; ; call++) {
-    const parsed = readExtraction(await fetchAnthropicRaw(apiKey, body, left(), opts.httpAttempts, readJson, opts.oneDeadline && until, opts.onRetry, opts.retryRateLimit && until), documentMode);
+    const parsed = readExtraction(await fetchAnthropicRaw(apiKey, body, left(), opts.httpAttempts, readJson, opts.oneDeadline && until, opts.onRetry, rateLimit), documentMode);
     if (parsed) return parsed;
     // A fixed message and no `cause`: Sentry serialises it (api.lab-import-v2).
     if (call >= 2) throw new Error('extraction returned malformed JSON');
