@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { monthOptions } from './month-options';
+import table from '../../../packages/health-core/src/__fixtures__/screening-month-choices-cases.json';
 
 const TODAY = '2026-11-12';
 const values = (r: ReturnType<typeof monthOptions>) => r.groups.flatMap(g => g.options.map(o => o.value));
@@ -84,5 +85,15 @@ describe('US-07 AC1j: monthOptions with min', () => {
 
   it("'' or no min leaves the list whole", () => {
     expect(values(monthOptions({ when: 'past', today: TODAY, min: '' }))).toEqual(values(monthOptions({ when: 'past', today: TODAY })));
+  });
+});
+
+// US-06 AC34: the shared table (packages/health-core/src/__fixtures__/screening-month-choices-cases.json, which the
+// iPhone's month wheel replays too): the same months, and the stored value it does not offer, with the same label.
+describe('US-06 AC34: monthOptions replays the shared screening month table', () => {
+  it.each(table.cases.map(c => [c.name, c] as const))('%s', (_, c) => {
+    const r = monthOptions({ when: c.when as 'past' | 'future', today: table.today, stored: c.stored, min: c.min });
+    expect([...values(r)].sort()).toEqual(c.months);
+    expect(r.extra ?? null).toEqual(c.extra === null ? null : { value: c.extra, label: c.label });
   });
 });

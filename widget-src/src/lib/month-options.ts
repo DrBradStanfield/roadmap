@@ -1,4 +1,4 @@
-import { screeningMonths } from '@roadmap/health-core/input-form';
+import { screeningMonthChoices } from '@roadmap/health-core/input-form';
 import { MONTHS_FULL } from './constants';
 
 export interface MonthOption { value: string; label: string }
@@ -21,13 +21,13 @@ function monthLabel(value: string): string {
 export function monthOptions({ when, today, stored, min }: {
   when: 'past' | 'future'; today: string; stored?: string; min?: string;
 }): { extra?: MonthOption; groups: MonthGroup[] } {
-  const months = screeningMonths(when, today).filter(m => !min || m >= min);
+  const { months, extra: kept } = screeningMonthChoices(when, today, stored, min);
   const groups: MonthGroup[] = [];
   for (const value of when === 'past' ? [...months].reverse() : months) {
     const year = value.slice(0, 4);
     if (groups[groups.length - 1]?.year !== year) groups.push({ year, options: [] });
     groups[groups.length - 1].options.push({ value, label: monthLabel(value) });
   }
-  const extra = stored && !months.includes(stored) ? { value: stored, label: monthLabel(stored) } : undefined;
+  const extra = kept ? { value: kept, label: monthLabel(kept) } : undefined;
   return { extra, groups };
 }
