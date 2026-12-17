@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Sentry from '@sentry/react-router';
 
-// US-15 AC33: a run_roadmap turn through the real route and the real
-// getChatCompletion, with only the network, database and classifier stubbed.
-// The tool's input and output never reach chat_timing, Sentry, the
-// chat_match_events row or any log; the usage counter carries two counts.
+// US-15 AC110: the chat reads the plain record, never the plan, through the real
+// route and the real getChatCompletion, with only the network, database and
+// classifier stubbed. run_roadmap is never offered; a call the model sends anyway
+// runs nothing, and no usage event is written. The stated values never reach
+// chat_timing, Sentry, the chat_match_events row or any log.
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
@@ -42,7 +43,6 @@ process.env.ANTHROPIC_API_KEY ??= 'sk-test-dummy';
 
 import { action } from './api.chat';
 import { reportedToCanonical } from '../../packages/health-core/src/units-reported';
-import { SERVER_VISITOR_ID } from '../lib/product-events.server';
 
 const question = 'analyse my data: LDL 169 mg/dL, weight 83.7 kg, HDL 1.23 mmol';
 const PROFILE = { unitSystem: 'si', medications: [], screenings: [], sex: 'male', heightCm: 181, birthYear: 1969, birthMonth: 8, ldlC: 2.6 };
@@ -51,17 +51,19 @@ const STATED = { values: [
   { field: 'weightKg', value: 83.7, unit: 'kg' },
   { field: 'hdlC', value: 1.23, unit: 'mmol' }, // not a unit the table knows: rejected
 ] };
-const ANSWER = 'From your roadmap: your LDL card says to discuss it with your doctor. These values are not saved.';
-// What only the tool computed: the SI LDL, and the payload's own keys.
-const TOOL_OUTPUT = [String(reportedToCanonical('ldl', 169, 'mg/dL')!.valueSI), 'latestValues', 'currentSuggestions', 'derivedValues'];
+const ANSWER = 'This chat does not grade results. These values are not saved.';
+const RUN = { type: 'tool_use', id: 'toolu_run', name: 'run_roadmap', input: STATED };
+const SUSPECT = { type: 'tool_use', id: 'toolu_v', name: 'propose_field_edit', input: { field: 'ldlC', value: 3.4, unit: 'mg/dL' } };
+// What only the plan would compute: the SI LDL, and the plan's keys.
+const PLAN_OUTPUT = [String(reportedToCanonical('ldl', 169, 'mg/dL')!.valueSI), 'currentSuggestions', 'missingInputs', 'bmiCategory'];
 const TOOL_INPUT = ['169', '83.7', '1.23', 'mg/dL'];
 /** Random ids (UUIDs, Sentry event and trace ids) can contain '169' by chance: strip them before looking for a value. */
 const withoutIds = (text: string) => text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-f]{16,}\b/gi, '<id>');
-
 let inserts: Array<{ table: string; row: Record<string, unknown> }>;
 let envelopes: unknown[];
 let consoleCalls: () => string;
-let anthropicBodies: Array<Record<string, any>>;
+type Body = { system: Array<{ text: string }>; tools: Array<{ name: string }>; messages: Array<{ content: Array<{ type: string; tool_use_id: string; content: string }> }> };
+let anthropicBodies: Body[];
 
 beforeEach(() => {
   inserts = [];
@@ -70,10 +72,10 @@ beforeEach(() => {
   anthropicBodies = [];
   mocks.auth.mockResolvedValue({ client: { from: mocks.from }, userId: '12345678-1234-4234-8234-123456789abc', customerId: null, admin: null });
   mocks.from.mockReset().mockImplementation((table: string) => {
-    const query: any = {};
+    const query: Record<string, unknown> = {};
     for (const method of ['select', 'eq', 'order', 'limit', 'single', 'update', 'delete']) query[method] = () => query;
     query.insert = (row: Record<string, unknown>) => { inserts.push({ table, row }); return query; };
-    query.then = (resolve: any, reject: any) => Promise.resolve({ data: [], error: null }).then(resolve, reject);
+    query.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve, reject);
     return query;
   });
   const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
@@ -84,7 +86,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => {
     anthropicBodies.push(JSON.parse(init.body));
     return anthropicBodies.length === 1
-      ? reply('tool_use', [{ type: 'tool_use', id: 'toolu_run', name: 'run_roadmap', input: STATED }])
+      ? reply('tool_use', [RUN, SUSPECT])
       : reply('end_turn', [{ type: 'text', text: ANSWER }]);
   }));
   Sentry.init({
@@ -105,20 +107,29 @@ async function post(body: Record<string, unknown>) {
   return res;
 }
 
-describe('US-15 AC33: a run_roadmap turn keeps the tool\'s data out of every log', () => {
-  it('answers from the second call; the plan ran on the request\'s guestInputs', async () => {
+describe('US-15 AC110: the chat never runs the plan, and a tool round keeps the values out of every log', () => {
+  it('the system prompt carries the record with no plan, and run_roadmap is never offered', async () => {
+    await post({ message: question, localFirst: true, canApplyEdits: true, canApplyProfileEdits: true, guestInputs: PROFILE });
+    const data = (anthropicBodies[0].system as Array<{ text: string }>).find((b) => b.text.startsWith('## Current User Health Data'))!.text;
+    expect(data).toContain('latestValues');
+    for (const key of ['currentSuggestions', 'missingInputs', 'bmiCategory']) expect(data).not.toContain(key);
+    expect(anthropicBodies[0].tools.map((t: { name: string }) => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
+  });
+
+  it('a run_roadmap call sent anyway runs no plan: its tool_result is the form stub, beside the unit ask', async () => {
     const res = await post({ message: question, localFirst: true, canApplyEdits: true, guestInputs: PROFILE });
     const reply = await res.json();
     expect(reply.content).toBe(ANSWER);
     expect(reply.isFallback).toBe(false);
+    expect(reply).not.toHaveProperty('proposedEdits');
     expect(anthropicBodies).toHaveLength(2);
-    const result = JSON.parse(anthropicBodies[1].messages.at(-1).content[0].content);
-    expect(result.applied).toEqual(['ldlC', 'weightKg']);
-    expect(result.rejected).toEqual([{ field: 'hdlC', reason: 'unit not recognised for this field: ask the user which unit' }]);
-    expect(result.roadmap.profile).toMatchObject({ sex: 'male', heightCm: 181 });
+    const [run, suspect] = anthropicBodies[1].messages.at(-1)!.content;
+    expect(run).toEqual({ type: 'tool_result', tool_use_id: 'toolu_run', content: "Not applied: the edit did not pass the form's checks, so nothing was pre-filled or saved." });
+    expect(suspect.tool_use_id).toBe('toolu_v');
+    for (const leak of PLAN_OUTPUT) expect(withoutIds(JSON.stringify(anthropicBodies[1].messages))).not.toContain(leak);
   });
 
-  it('chat_timing, the console, Sentry and the chat_match_events row carry no tool input or output', async () => {
+  it('chat_timing, the console, Sentry and the chat_match_events row carry no stated value or plan output', async () => {
     await post({ message: question, localFirst: true, canApplyEdits: true, guestInputs: PROFILE });
     await Sentry.flush();
     const timing = JSON.parse(consoleCalls().match(/\{\\"evt\\":\\"chat_timing\\".*?\}(?=")/)![0].replace(/\\"/g, '"'));
@@ -127,44 +138,28 @@ describe('US-15 AC33: a run_roadmap turn keeps the tool\'s data out of every log
     // captured event could hide a value or fake a leak: if one is ever expected here, blank its clock
     // and id fields by path first, as widget-src/src/lib/chat-edits-sentry-envelope.test.ts does.
     expect(envelopes).toHaveLength(0);
-    for (const leak of [...TOOL_INPUT, ...TOOL_OUTPUT]) {
+    for (const leak of [...TOOL_INPUT, ...PLAN_OUTPUT]) {
       expect(withoutIds(consoleCalls())).not.toContain(leak);
       expect(withoutIds(JSON.stringify(envelopes))).not.toContain(leak);
     }
-    // The widget row keeps the question with its numbers masked (AC33, S2), and nothing the tool read or computed.
+    // The widget row keeps the question with its numbers masked (AC33, S2).
     const row = inserts.find((i) => i.table === 'chat_match_events')!.row;
     expect(row.message).toBe('analyse my data: LDL # mg/dL, weight # kg, HDL # mmol');
-    for (const leak of [...TOOL_INPUT.filter((s) => /\d/.test(s)), ...TOOL_OUTPUT]) expect(withoutIds(JSON.stringify(row))).not.toContain(leak);
+    for (const leak of [...TOOL_INPUT.filter((s) => /\d/.test(s)), ...PLAN_OUTPUT]) expect(withoutIds(JSON.stringify(row))).not.toContain(leak);
     expect(Object.keys(row).some((k) => /roadmap|tool/i.test(k))).toBe(false);
   });
 
-  it('the usage signal is one server event with two counts and nothing else', async () => {
+  it('no turn writes the run_roadmap usage event', async () => {
     await post({ message: question, localFirst: true, canApplyEdits: true, guestInputs: PROFILE });
-    expect(mocks.productEvents).toEqual([{ event_name: 'chat_run_roadmap', visitor_id: SERVER_VISITOR_ID, metadata: { count: 2, rejected: 1 } }]);
+    expect(mocks.productEvents).toEqual([]);
   });
 
-  it('a turn without the tool round records no event and logs roadmapRun: false', async () => {
+  it('a turn without a tool round records no event and logs roadmapRun: false', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
       content: [{ type: 'text', text: 'An answer.' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 },
     }), { status: 200, headers: { 'content-type': 'application/json' } })));
     await post({ message: 'hello', localFirst: true, canApplyEdits: true, guestInputs: PROFILE });
     expect(mocks.productEvents).toEqual([]);
     expect(consoleCalls()).toContain('\\"roadmapRun\\":false');
-  });
-
-  // US-67 AC2: a value asked about for its unit makes a second call too, so chat_timing says two calls,
-  // and the run_roadmap usage counter stays for run_roadmap alone.
-  it('US-67 AC2: a suspect-unit round logs roadmapRun: true and records no chat_run_roadmap event', async () => {
-    let calls = 0;
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(++calls === 1
-      ? { content: [{ type: 'tool_use', id: 'v', name: 'propose_field_edit', input: { field: 'ldlC', value: 3.4, unit: 'mg/dL' } }], stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } }
-      : { content: [{ type: 'text', text: 'Is that mmol/L?' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }),
-    { status: 200, headers: { 'content-type': 'application/json' } })));
-    const reply = await (await post({ message: 'my LDL is 3.4 mg/dL', localFirst: true, canApplyEdits: true, guestInputs: PROFILE })).json();
-    expect(calls).toBe(2);
-    expect(reply.content).toBe('Is that mmol/L?');
-    expect(reply).not.toHaveProperty('proposedEdits');
-    expect(consoleCalls()).toContain('\\"roadmapRun\\":true');
-    expect(mocks.productEvents).toEqual([]);
   });
 });

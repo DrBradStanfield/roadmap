@@ -1,6 +1,7 @@
 /**
- * US-15 AC33: the chat runs the roadmap's own plan code on values the user
- * types into the message, and answers from what it computes.
+ * US-15 AC33: the Pages chat runs the roadmap's own plan code on values the user
+ * types into the message, and answers from what it computes. The website and
+ * iPhone chat never do (US-15 AC110).
  *
  * `run_roadmap` overlays the stated values on the request's context payload
  * (the same `guestInputs` the chat already receives) and returns exactly
@@ -11,8 +12,9 @@
  * propose_profile_edit asks them to confirm a sex or height, US-16 AC2).
  *
  * `withRoadmapRound` is the bounded loop every transport shares (the website
- * chat, the Pages BYOK chat and the answer-check harness): at most one
- * run_roadmap round, every tool_use answered, the first reply replayed
+ * chat, the Pages BYOK chat and the answer-check harness; the website chat
+ * passes `runsPlan` false and never runs the plan, US-15 AC110): at most one
+ * tool round, every tool_use answered, the first reply replayed
  * unmodified (thinking signatures included), and no tools on the second call.
  */
 import * as z from './zod';
@@ -361,22 +363,24 @@ function mergedRunInput(inputs: unknown[]): Record<string, unknown> {
  * the reply holds, the plan runs once, on all their values under one cap, and
  * answers the first; the others get a fixed stub. A suspect value gets
  * UNIT_SUSPECT, a misfit medication answer the ask. Any other tool gets `otherResult`'s text when it gives one,
- * else the form tools' stub.
+ * else the form tools' stub. `runsPlan` false (the live chat, US-15 AC110): the plan never runs, and a
+ * run_roadmap call is no round of its own; it gets the form tools' stub.
  */
 export function roadmapToolResults(
   blocks: ChatContentBlock[],
   guestInputs: unknown,
   otherResult?: ToolResultFor,
   app = false,
+  runsPlan = true,
 ): { results: ToolResultBlock[]; counts: RoadmapRoundCounts | null } | null {
   const uses = blocks.filter(b => b.type === 'tool_use');
-  const runs = uses.filter(b => b.name === RUN_ROADMAP_TOOL.name);
+  const runs = runsPlan ? uses.filter(b => b.name === RUN_ROADMAP_TOOL.name) : [];
   if (runs.length === 0 && !uses.some(b => askFirst(b) !== null)) return null;
   const run = runs.length > 0 ? runRoadmap(guestInputs, mergedRunInput(runs.map(b => b.input))) : null;
   const results = uses.map((b): ToolResultBlock => ({
     type: 'tool_result',
     tool_use_id: b.id,
-    content: run && b === runs[0] ? roadmapResultText(run) : b.name === RUN_ROADMAP_TOOL.name ? NOT_RUN
+    content: run && b === runs[0] ? roadmapResultText(run) : runs.includes(b) ? NOT_RUN
       : askFirst(b) ?? otherResult?.(b, blocks) ?? formToolStub(b, app),
   }));
   return { results, counts: run ? { applied: run.applied.length, rejected: run.rejected.length } : null };
@@ -391,7 +395,8 @@ export function roadmapToolResults(
  * reply is the answer. A failed second call throws, as a failed first one does;
  * `onRound` has a run_roadmap round's counts before that call, so a caller keeps them.
  * `otherResult` answers a tool only the transport knows (roadmapToolResults).
- * `app`: the iPhone app's stub words (US-67 AC3). `refused`: the medication
+ * `app`: the iPhone app's stub words (US-67 AC3). `runsPlan` false: the live chat, which never runs the plan
+ * (US-15 AC110; roadmapToolResults). `refused`: the medication
  * answers the round asked about rather than saved (US-16 AC3), for toolOnlyAck.
  */
 export async function withRoadmapRound<R extends { contentBlocks: ChatContentBlock[] }>(
@@ -401,9 +406,10 @@ export async function withRoadmapRound<R extends { contentBlocks: ChatContentBlo
   onRound?: (counts: RoadmapRoundCounts) => void,
   otherResult?: ToolResultFor,
   app = false,
+  runsPlan = true,
 ): Promise<{ first: R; final: R; counts: RoadmapRoundCounts | null; proposedEdits: ProposedEdit[]; refused: number }> {
   const first = await send({ messages });
-  const round = roadmapToolResults(first.contentBlocks, guestInputs, otherResult, app);
+  const round = roadmapToolResults(first.contentBlocks, guestInputs, otherResult, app, runsPlan);
   if (!round) return { first, final: first, counts: null, proposedEdits: parseProposedEdits(first.contentBlocks), refused: 0 };
   if (round.counts) onRound?.(round.counts);
   const final = await send({

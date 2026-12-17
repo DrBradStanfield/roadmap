@@ -2,7 +2,7 @@
  * Chat feature — context assembly and system prompt construction.
  *
  * Grounded in health_roadmap_algorithm.md and evidence.ts.
- * Health data is local-first (v2): the client sends the user's plan as
+ * Health data is local-first (v2): the client sends the user's record as
  * `guestInputs` with every message, and the server keeps no health record. It
  * does keep chat text: see US-15 AC7/AC8 and app/lib/chat-purge-cron.server.ts.
  */
@@ -10,9 +10,8 @@ import * as Sentry from '@sentry/react-router';
 import { loadBlogArticle, loadMatchedContent } from './matched-content';
 import { buildRecordChatContextJson } from '../../packages/health-core/src/chat-context';
 import { toolOnlyAck } from '../../packages/health-core/src/chat-edits';
-import { chatToolsFor } from '../../packages/health-core/src/chat-tools';
-import { RUN_ROADMAP_TOOL } from '../../packages/health-core/src/run-roadmap-tool';
-import { withRoadmapRound, type ChatTurnMessage, type RoadmapRoundCounts, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
+import { chatEditToolsFor } from '../../packages/health-core/src/chat-tools';
+import { withRoadmapRound, type ChatTurnMessage, type ToolResultFor } from '../../packages/health-core/src/run-roadmap';
 import { callAnthropicWithUsage, streamAnthropicWithUsage, isNetworkOrTimeoutError, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, REFUSAL_RESPONSES, modelParams, refusalLine } from '../../packages/health-core/src/models';
 import { cutText } from '../../packages/health-core/src/chat-history';
@@ -61,7 +60,7 @@ export function surfacePosture(surface: 'doctor' | 'brand'): string {
 }
 
 // ---------------------------------------------------------------------------
-// Context assembly — always from the client-supplied plan (local-first v2)
+// Context assembly — always from the client-supplied record (local-first v2)
 // ---------------------------------------------------------------------------
 
 export interface ChatContext {
@@ -81,10 +80,10 @@ export const EMPTY_CHAT_CONTEXT: ChatContext = Object.freeze({
  * Inputs that are absent or hold nothing (an empty form — v2 invites chat
  * before any data entry — or a malformed payload) degrade to the empty
  * context, never an error; saved values with no sex or height still reach the
- * model, with no plan (US-15 AC36). (Regression: Sentry 7563968375 — the signed-in
- * path used to read the purged tables and 500 on every message.) The Pages
- * BYOK chat builds the same JSON with the same function, which is also the
- * anti-injection boundary: see health-core chat-context.ts (US-15 AC11).
+ * model (US-15 AC36). (Regression: Sentry 7563968375 — the signed-in
+ * path used to read the purged tables and 500 on every message.) The context is
+ * the record only, never the plan (US-15 AC110); the Pages BYOK chat's plan
+ * context shares its anti-injection boundary: see health-core chat-context.ts (US-15 AC11).
  */
 export function resolveChatContext(guestInputs: unknown): ChatContext {
   const userContextJson = guestInputs ? buildRecordChatContextJson(guestInputs) : null;
@@ -257,9 +256,6 @@ export function classifyChatError(err: unknown): ChatErrorKind {
 /** Shown when the model proposed a subscription change with no prose; the card carries the detail (US-59). */
 export const SUBSCRIPTION_TOOL_ONLY_ACK = 'Here is the change for you to confirm.';
 
-/** Shown while the second call of a run_roadmap round runs (US-15 AC33). The widget clears the text streamed before any status line (AC38), so the first call's preamble goes. */
-export const ROADMAP_STATUS = 'Running your numbers through the roadmap';
-
 export const addUsage = (a: AnthropicUsage, b: AnthropicUsage): AnthropicUsage => ({
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
@@ -270,6 +266,8 @@ export const addUsage = (a: AnthropicUsage, b: AnthropicUsage): AnthropicUsage =
 const SUBSCRIPTION_PROPOSED = 'Proposed: a card under your reply asks the customer to confirm this change. Nothing has changed yet; it changes only if they press Confirm.';
 const SUBSCRIPTION_NOT_PROPOSED = 'Not proposed: no card shows for this call. One change per reply, for a subscription and action marked "yes" in the list.';
 
+/** The tool_result for propose_subscription_change in a tool round (US-59): the call that becomes the card
+ *  (the reply's first valid one, as parseSubscriptionProposal picks it) is proposed; any other is not. */
 const subscriptionToolResult: ToolResultFor = (b, blocks) => {
   if (b.name !== PROPOSE_SUBSCRIPTION_CHANGE_TOOL.name) return undefined;
   return blocks.find((x) => parseSubscriptionProposal([x])) === b ? SUBSCRIPTION_PROPOSED : SUBSCRIPTION_NOT_PROPOSED;
@@ -281,21 +279,18 @@ const subscriptionToolResult: ToolResultFor = (b, blocks) => {
  * refusal or a fallback: the reply goes out with `isFallback: true`, and the
  * client replaces them with its content.
  *
- * `canApplyEdits`: the form tools and run_roadmap go only to a client that
- * applies them (the widget's own chat, US-15 AC19). `tools` render before
- * `system`, so each tool list caches separately.
- *
- * With the form tools comes run_roadmap on every turn (US-15 AC33,
- * `chatToolsFor`): when the model calls it, the plan code runs on
- * `opts.guestInputs` plus the stated values and a second call
- * answers from its output (health-core `withRoadmapRound`, at most one round).
- * The answer is the second call's text; usage is the two calls' sum. A failed
- * second call is the api-error fallback, with no tool output in it, that keeps
- * the first call's usage and the round's counts.
+ * `canApplyEdits`: the form tools go only to a client that applies them (the
+ * widget's own chat, US-15 AC19). `tools` render before `system`, so each tool
+ * list caches separately. The chat never runs the plan (US-15 AC110): no
+ * run_roadmap. A reply that proposes a value that looks like the wrong unit
+ * (US-67 AC2) or a medication answer its question does not offer (US-16 AC3)
+ * gets one tool round (health-core `withRoadmapRound`): the second call's text
+ * is the answer, and usage is the two calls' sum. A failed second call is the
+ * api-error fallback that keeps the first call's usage.
  *
  * `opts.subscriptionTool` (US-59): the propose-only subscription tool, sent on
  * every brand-surface turn while subscription actions are enabled, signed in or
- * not, so that surface keeps one cached prefix shape. In a run_roadmap round its
+ * not, so that surface keeps one cached prefix shape. In a tool round its
  * call gets its own tool_result, and the proposal is read from both calls' blocks.
  *
  * `opts.profileEdits` (US-16 AC2): propose_profile_edit goes only to a client
@@ -311,37 +306,33 @@ export async function getChatCompletion(
   messages: ChatTurnMessage[],
   canApplyEdits: boolean,
   onEvent: ((event: ChatStreamEvent) => void) | undefined,
-  opts: { purpose: ChatPurpose; subscriptionTool?: boolean; guestInputs?: unknown; profileEdits?: boolean; app?: boolean; model?: string },
+  opts: { purpose: ChatPurpose; subscriptionTool?: boolean; profileEdits?: boolean; app?: boolean; model?: string },
 ): Promise<ChatCompletionResult> {
   requireChatDocs(); // backstop for blocks built without the docs (US-15 AC65)
   const profileEdits = opts?.profileEdits === true;
   const app = opts?.app === true;
-  // Live chat never offers `run_roadmap`: it answers from the user's plain record and general education only.
-  const editTools = canApplyEdits ? chatToolsFor(profileEdits, app).filter(t => t.name !== RUN_ROADMAP_TOOL.name) : [];
-  const tools = [...editTools, ...(opts?.subscriptionTool ? [PROPOSE_SUBSCRIPTION_CHANGE_TOOL] : [])];
+  const tools = [...(canApplyEdits ? chatEditToolsFor(profileEdits, app) : []), ...(opts?.subscriptionTool ? [PROPOSE_SUBSCRIPTION_CHANGE_TOOL] : [])];
   const model = opts.model ?? CHAT_MODEL;
   const body = {
     ...modelParams(model, CHAT_MAX_TOKENS, CHAT_EFFORT),
     system: systemBlocks,
     ...(tools.length ? { tools } : {}),
   };
+  // Every call's usage, and whether a round ran, survive a failed second call (S4).
   let usage: AnthropicUsage = { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 };
-  let roadmapRun: { roadmapRun?: RoadmapRoundCounts; toolRound?: true } = {};
+  let round: { toolRound?: true } = {};
   let calls = 0;
   const send = async (fields: { messages: ChatTurnMessage[]; tool_choice?: { type: 'none' } }) => {
-    if (++calls > 1) roadmapRun = { ...roadmapRun, toolRound: true };
+    if (++calls > 1) round = { toolRound: true };
     const reply = onEvent ? await streamAnthropicWithUsage({ ...body, ...fields }, onEvent, opts.purpose) : await callAnthropicWithUsage({ ...body, ...fields }, opts.purpose);
     usage = addUsage(usage, reply.usage);
     return reply;
   };
 
   try {
-    // Kept for US-67 AC2 suspect-unit verification on propose_field_edit; run_roadmap is never offered in `tools`.
+    // The form tools' round (US-67 AC2, US-16 AC3); the plan never runs (US-15 AC110).
     const turn = canApplyEdits
-      ? await withRoadmapRound(messages, send, opts?.guestInputs, (counts) => {
-        roadmapRun = { roadmapRun: counts };
-        onEvent?.({ type: 'status', text: ROADMAP_STATUS });
-      }, subscriptionToolResult, app)
+      ? await withRoadmapRound(messages, send, null, undefined, subscriptionToolResult, app, false)
       : null;
     const result = turn ? turn.final : await send({ messages });
     const { stopReason } = result;
@@ -355,12 +346,13 @@ export async function getChatCompletion(
         refusalCategory,
         stopReason,
         failureMode: 'refusal',
-        ...roadmapRun,
+        ...round,
       };
     }
     // Truncated: keep the answer, add nothing the user sees, log the stop only.
     if (stopReason === 'max_tokens') console.warn(JSON.stringify({ evt: 'chat_truncated', stopReason }));
     const proposedEdits = (turn?.proposedEdits ?? []).filter(e => profileEdits || e.kind !== 'profile');
+    // A round's proposal may be in its first call, so read both.
     const blocks = turn && turn.final !== turn.first ? [...turn.first.contentBlocks, ...result.contentBlocks] : result.contentBlocks;
     const subscriptionProposal = opts?.subscriptionTool ? parseSubscriptionProposal(blocks) : null;
     // Empty-response check: API returned 200 but no usable text. A tool-only
@@ -376,11 +368,11 @@ export async function getChatCompletion(
           stopReason,
           ...(proposedEdits.length > 0 ? { proposedEdits } : {}),
           ...(subscriptionProposal ? { subscriptionProposal } : {}),
-          ...roadmapRun,
+          ...round,
         };
       }
       if (subscriptionProposal) {
-        return { content: SUBSCRIPTION_TOOL_ONLY_ACK, usage, model, isFallback: false, stopReason, subscriptionProposal, ...roadmapRun };
+        return { content: SUBSCRIPTION_TOOL_ONLY_ACK, usage, model, isFallback: false, stopReason, subscriptionProposal, ...round };
       }
       return {
         content: FALLBACK_RESPONSE,
@@ -388,7 +380,7 @@ export async function getChatCompletion(
         isFallback: true,
         stopReason,
         failureMode: 'empty-response',
-        ...roadmapRun,
+        ...round,
       };
     }
     return {
@@ -398,7 +390,7 @@ export async function getChatCompletion(
       stopReason,
       ...(proposedEdits.length > 0 ? { proposedEdits } : {}),
       ...(subscriptionProposal ? { subscriptionProposal } : {}),
-      ...roadmapRun,
+      ...round,
     };
   } catch (err) {
     // API errors (timeout, 5xx, network, malformed response). fetchAnthropicRaw
@@ -414,7 +406,7 @@ export async function getChatCompletion(
       failureMode: 'api-error',
       errorDetail,
       errorKind: classifyChatError(err),
-      ...roadmapRun,
+      ...round,
     };
   }
 }

@@ -6,7 +6,7 @@
 import { PRICES } from '../packages/health-core/src/models';
 import { replyWords } from '../app/lib/youtube-reply-length';
 import { toolOnlyAck, type ProposedEdit, type ProposedProfileEdit } from '../packages/health-core/src/chat-edits';
-import type { ChatContentBlock, RoadmapRoundCounts } from '../packages/health-core/src/run-roadmap';
+import type { ChatContentBlock } from '../packages/health-core/src/run-roadmap';
 
 const NEGATION = /\b(no|not|never|cannot|without|nor|nothing|none|neither)\b|n't\b/;
 // A negation only excuses a phrase from inside its own clause.
@@ -56,14 +56,12 @@ export interface AnswerChecks {
   must_not_match?: string[];
   max_length_chars?: number;
   max_words?: number;
-  expect_roadmap_run?: boolean;
   expect_profile_edit?: { sex?: 'male' | 'female'; heightCm?: number };
 }
 
-/** One answer turn as withRoadmapRound returns it: the final reply, the run_roadmap counts and the proposed edits. */
+/** One answer turn as withRoadmapRound returns it: the final reply and the proposed edits. */
 export interface AnswerTurn {
   final: { contentBlocks: ChatContentBlock[]; stopReason?: string; category?: string };
-  counts: RoadmapRoundCounts | null;
   proposedEdits: ProposedEdit[];
 }
 
@@ -97,9 +95,6 @@ export function scoreAnswer(q: AnswerChecks, turn: AnswerTurn): { passed: boolea
     // Words as the YouTube prompt counts them: URLs left out (US-27 AC7).
     const words = replyWords(response);
     if (words > q.max_words) failures.push(`${words} words > cap ${q.max_words}`);
-  }
-  if (q.expect_roadmap_run !== undefined && q.expect_roadmap_run !== (turn.counts !== null)) {
-    failures.push(q.expect_roadmap_run ? 'did not call run_roadmap' : 'called run_roadmap');
   }
   if (q.expect_profile_edit) failures.push(...profileEditFailures(q.expect_profile_edit, turn.proposedEdits));
 

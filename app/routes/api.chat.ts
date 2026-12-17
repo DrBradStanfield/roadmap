@@ -30,7 +30,6 @@ import { retentionOf, savedChatOf } from '../lib/chat-retention';
 import { readChatBody, refuseTurn } from '../lib/chat-web-request.server';
 import { type AuthResult, conversationNotFound, checkConversationParent, loadMessages, listConversations, deleteConversation, readStoredHistory } from '../lib/chat-web-conversations.server';
 import { openTurnRows, writeTurnRows } from '../lib/chat-web-turn-rows.server';
-import { recordServerEvent } from '../lib/product-events.server';
 import { subscriptionActionsEnabled, getCachedSubscriptions, formatSubscriptionBlock, subscriptionCard, SUBSCRIPTION_HELP_LINE } from '../lib/subscription-gateway.server';
 import { chatDocs } from '../lib/chat-system-prompt.server';
 
@@ -41,7 +40,7 @@ import { chatDocs } from '../lib/chat-system-prompt.server';
 async function getAuthOrGuest(
   request: Request,
   sessionToken?: string | null,
-  // Local-first clients (Health Plan v2 on drstanfield.com): the user's plan
+  // Local-first clients (Health Plan v2 on drstanfield.com): the user's record
   // lives in THEIR cloud, never our DB, so even a signed-in Shopify customer has
   // no server-side health record to read. Force the guest path — context comes
   // from the client-supplied `guestInputs`, conversations store under the guest
@@ -290,18 +289,11 @@ async function chatAction(request: Request, app: boolean) {
         : undefined;
       // The subscription tool rides only while enabled (US-59), and never on a widget turn:
       // that is always a guest, so it could only end in "I can't make that change here",
-      // replacing a health answer. run_roadmap reads the widget's own record (US-15 AC33).
+      // replacing a health answer.
       const subscriptionTool = subscriptionsOn && !appOrToolPage;
       const completion = await getChatCompletion(systemBlocks, conversationMessages, canApplyEdits, onEvent,
-        { purpose: 'CHAT', ...(subscriptionTool || canApplyEdits ? { subscriptionTool, guestInputs: body.guestInputs, ...(canApplyProfileEdits ? { profileEdits: true } : {}), ...(appEdits ? { app: true } : {}) } : {}) });
+        { purpose: 'CHAT', ...(subscriptionTool || canApplyEdits ? { subscriptionTool, ...(canApplyProfileEdits ? { profileEdits: true } : {}), ...(appEdits ? { app: true } : {}) } : {}) });
       const tAfterLlm = Date.now();
-      // US-15 AC33 usage signal: one counter per run_roadmap round, the numbers of
-      // stated values used and rejected and nothing else. Fire-and-forget. It is a
-      // product_events row, so never on the app's turn, which stores nothing (D9, US-67 AC1).
-      if (completion.roadmapRun && retention !== 'none') {
-        void recordServerEvent('chat_run_roadmap', { count: completion.roadmapRun.applied, rejected: completion.roadmapRun.rejected });
-      }
-
       // US-59: a proposal becomes a confirm card only when the gateway's summary
       // lists that subscription and action with a token. Otherwise the reply
       // must not leave the customer waiting for a card that never comes.
@@ -383,9 +375,9 @@ async function chatAction(request: Request, app: boolean) {
         messageChars: message.length,
         // Ms from the LLM call to the first answer text; null when not streamed or no text came.
         firstTokenMs,
-        // US-15 AC33, US-67 AC2: the turn made a second call (run_roadmap, or a value asked about
-        // for its unit), so llmMs and the tokens cover two calls. A flag only.
-        roadmapRun: !!completion.roadmapRun || completion.toolRound === true,
+        // US-67 AC2: the turn made a second call (a value asked about for its unit), so llmMs and
+        // the tokens cover two calls. A flag only; the key keeps its name for the logs' readers.
+        roadmapRun: completion.toolRound === true,
       }));
 
       // The streamed path sends this as its `done` line.

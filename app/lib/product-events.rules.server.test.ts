@@ -81,7 +81,6 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
         "lpa_check_answered",
       ],
       "count": [
-        "chat_run_roadmap",
         "record_unreadable_kept",
       ],
       "device requires device": [

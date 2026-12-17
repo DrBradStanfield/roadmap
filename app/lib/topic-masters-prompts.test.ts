@@ -215,13 +215,14 @@ describe('answer prompt and condition guides (US-70 AC6)', () => {
     expect(loaded).toContain("a guide's Current evidence position is never Brad's view");
   });
 
-  it('the plan wins over a guide', () => {
-    expect(loaded).toContain("If a guide and the user's plan disagree, the plan wins");
+  // US-15 AC110: the chat has no plan, so no plan-over-guide rule.
+  it('no longer says the plan wins over a guide (US-15 AC110)', () => {
+    expect(loaded).not.toContain('the plan wins');
   });
 
   it('reaches the model in the built system prompt', () => {
     const text = buildSystemBlocks('{}').map(b => b.text).join('\n');
-    expect(text).toContain("If a guide and the user's plan disagree, the plan wins");
+    expect(text).toContain("a guide's Current evidence position is never Brad's view");
   });
 });
 

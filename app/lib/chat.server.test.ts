@@ -13,7 +13,7 @@ import {
   surfacePosture,
 } from './chat.server';
 import { REFUSAL_RESPONSES } from '../../packages/health-core/src/models';
-import { chatContextOf, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE } from '../../packages/health-core/src/chat-context';
+import { chatContextOf, LIMIT_AS_PRINTED_RULE, LIMIT_CHAT_RULE, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE } from '../../packages/health-core/src/chat-context';
 import { MAX_HISTORY_TURN_CHARS } from '../../packages/health-core/src/chat-history';
 import { CHAT_EDIT_TOOLS, EDITABLE_FIELDS } from '../../packages/health-core/src/chat-edits';
 import { loadBlogIndex } from './blog-index.server';
@@ -202,17 +202,26 @@ describe('buildSystemBlocks', () => {
       expect(text).toContain(MINOR_CHAT_RULE);
       expect(text).toContain("Don't grade their values");
       expect(text).toContain("don't suggest or discuss starting a medicine for them");
-      expect(text).toContain('the plan is built for adults');
+      // US-15 AC110: the chat has no plan, so the rule names the product.
+      expect(text).toContain('Health by Dr Brad is built for adults');
       expect(text).toContain("the child's doctor");
     }
   });
 
   // US-15 AC36 (2026-10-18, Brad): saved values with no sex or height reach the model with no
-  // plan; it asks for them and says why, and grades nothing itself (AC31).
-  it('US-15 AC36: the base prompt carries the no-plan rule on every surface, byte-identical to health-core\'s', () => {
+  // plan; it asks for them and says why, and grades nothing itself (AC31). Since US-15 AC110 the
+  // live chat has no plan at all, so only the Pages chat (byok-chat.ts) carries the rule.
+  it('US-15 AC110: the base prompt carries neither plan-gap rule; the Pages chat\'s no-plan rule keeps its words', () => {
     for (const surfaceContext of [undefined, 'DOCTOR', 'BRAND']) {
       const text = buildSystemBlocks('{}', { surfaceContext, savedChat })[0].text;
-      expect(text).toContain(NO_PLAN_CHAT_RULE);
+      expect(text).not.toContain(NO_PLAN_CHAT_RULE);
+      expect(text).not.toContain(NO_SEX_CHAT_RULE);
+      // The prompt's own text, before the algorithm document it loads (which describes get_plan's fields).
+      const prompt = text.slice(0, text.indexOf('## Health Roadmap Algorithm'));
+      for (const key of ['currentSuggestions', 'missingInputs', 'run_roadmap', 'the plan wins']) expect(prompt).not.toContain(key);
+      // US-12 AC20: a limit is said as printed, with no word about cards.
+      expect(text).toContain(LIMIT_AS_PRINTED_RULE);
+      expect(text).not.toContain(LIMIT_CHAT_RULE);
     }
     expect(NO_PLAN_CHAT_RULE).toMatch(/without grading them/);
     expect(NO_PLAN_CHAT_RULE).toMatch(/ask them for the missing height \(and sex, if `missingInputs` names it\)/);
@@ -224,11 +233,8 @@ describe('buildSystemBlocks', () => {
     expect(NO_PLAN_CHAT_RULE).not.toMatch(/\u2014/);
   });
 
-  // US-07 AC8: no sex is a plan with cards but none of the sex parts; its own rule, on every surface.
-  it('US-07 AC8: the base prompt carries the no-sex rule on every surface, byte-identical to health-core\'s', () => {
-    for (const surfaceContext of [undefined, 'DOCTOR', 'BRAND']) {
-      expect(buildSystemBlocks('{}', { surfaceContext, savedChat })[0].text).toContain(NO_SEX_CHAT_RULE);
-    }
+  // US-07 AC8: no sex is a plan with cards but none of the sex parts; the Pages chat's own rule.
+  it('US-07 AC8: the Pages chat\'s no-sex rule keeps its words', () => {
     expect(NO_SEX_CHAT_RULE).toMatch(/`missingInputs` naming `sex`, the plan has no ideal body weight, protein target/);
     // Review R4: eGFR needs more than sex.
     expect(NO_SEX_CHAT_RULE).toMatch(/calculated eGFR \(it needs sex, age and creatinine\)/);

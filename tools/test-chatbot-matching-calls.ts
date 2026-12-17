@@ -144,8 +144,8 @@ async function checkAnswer(q: TestQuery, matchedHandles: string[] = []): Promise
     }
   };
 
-  // As production (getChatCompletion): the same one-round run_roadmap loop, on the payload the widget sends.
-  const turn = await withRoadmapRound(messages, send, q.user_context ?? null)
+  // As production (getChatCompletion): the form tools' one round, and the plan never runs (US-15 AC110).
+  const turn = await withRoadmapRound(messages, send, null, undefined, undefined, false, false)
     .catch((err: unknown) => { if (err instanceof AnswerApiError) return err; throw err; });
   if (turn instanceof AnswerApiError) {
     // Count it: a majority vote could otherwise hide one timeout and exit green.

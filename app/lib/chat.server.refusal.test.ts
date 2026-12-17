@@ -119,7 +119,7 @@ describe('US-67 AC2: the server asks about a value that looks like the wrong uni
   const reply = (content: unknown[]) => ({ ok: true, status: 200, json: async () => ({ content, stop_reason: 'end_turn', stop_details: null, usage: { input_tokens: 10, output_tokens: 5 } }) });
   const suspect = { type: 'tool_use', id: 'v', name: 'propose_field_edit', input: { field: 'ldlC', value: 3.4, unit: 'mg/dL' } };
 
-  it.each([{}, { app: true }])('US-67 AC2: LDL 3.4 mg/dL: the answer is the second call\'s, with no edit and no run_roadmap counts (%o)', async (flags) => {
+  it.each([{}, { app: true }])('US-67 AC2: LDL 3.4 mg/dL: the answer is the second call\'s, with no edit (%o)', async (flags) => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(reply([suspect]))
       .mockResolvedValueOnce(reply([{ type: 'text', text: 'Did you mean 3.4 mmol/L?' }]));
@@ -131,7 +131,6 @@ describe('US-67 AC2: the server asks about a value that looks like the wrong uni
     expect(second.messages.at(-1).content).toEqual([{ type: 'tool_result', tool_use_id: 'v', content: UNIT_SUSPECT }]);
     expect(result.content).toBe('Did you mean 3.4 mmol/L?');
     expect(result).not.toHaveProperty('proposedEdits');
-    expect(result).not.toHaveProperty('roadmapRun');
     expect(result.toolRound).toBe(true);
   });
 

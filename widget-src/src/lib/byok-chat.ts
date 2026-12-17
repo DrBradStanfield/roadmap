@@ -18,7 +18,7 @@
  * data; for the full cited experience the copy points at drstanfield.com.
  */
 import { buildChatContextJson, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE, LIMIT_CHAT_RULE } from '@roadmap/health-core/chat-context';
-import { chatToolsFor } from '@roadmap/health-core/chat-tools';
+import { CHAT_TOOLS } from '@roadmap/health-core/chat-tools';
 import { withRoadmapRound, type ChatTurnMessage } from '@roadmap/health-core/run-roadmap';
 import { MAX_HISTORY_MESSAGES } from '@roadmap/health-core/chat-history';
 import { toolOnlyAck, type ProposedEdit } from '@roadmap/health-core/chat-edits';
@@ -187,7 +187,7 @@ export async function sendMessage(
     ];
     const turn = await withRoadmapRound(messages, async (fields) => {
       try {
-        const { text, blocks } = await callAnthropicDirectRaw(apiKey, { ...modelParams(CHAT_MODEL, CHAT_MAX_TOKENS), system, tools: chatToolsFor(), ...fields });
+        const { text, blocks } = await callAnthropicDirectRaw(apiKey, { ...modelParams(CHAT_MODEL, CHAT_MAX_TOKENS), system, tools: CHAT_TOOLS, ...fields });
         return { text, contentBlocks: blocks };
       } catch (error) {
         // An empty second reply is no answer, not a failure: the tool-only line below covers it (US-16 AC3).

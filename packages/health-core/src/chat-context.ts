@@ -1,13 +1,16 @@
 /**
- * The chat's plan context: one builder on each side, so every chat plans
- * from the same rows the widget does (US-15 AC11).
+ * The chat's context: one builder on each side, so every chat reads the
+ * same rows the widget does (US-15 AC11).
  *
  * `chatContextOf` is what a client sends: the widget, the chatbot embed and
- * the blog bubble all build it here. `buildChatContextJson` turns a payload
- * into the JSON the model reads. The Shopify server runs it on the client's
- * payload, and the Pages BYOK chat runs it on the user's own file.
+ * the blog bubble all build it here. Two builders turn a payload into the
+ * JSON the model reads. `buildRecordChatContextJson` is the live chat's
+ * (the Shopify server, for the web and the iPhone): the record and plain
+ * arithmetic, never the plan (US-15 AC110). `buildChatContextJson` adds the
+ * plan: the Pages BYOK chat runs it on the user's own file, and runRoadmap
+ * on stated values.
  *
- * `buildChatContextJson` is the chat's anti-injection boundary. No client
+ * Both share one anti-injection boundary (`recordOf`). No client
  * text reaches the prompt unless it is allowlisted or bounded:
  *   - profile.sex, profile.heightCm: the input schema (enum, optional since
  *     US-07 AC8; ranged number);
@@ -58,6 +61,10 @@
  *     date only if it is a real calendar date (a "last done" date no later
  *     than this month) and an option only if it is listed, as it does for
  *     the widget's plan.
+ *   - derivedValues in the record context: bmi, waistToHeightRatio,
+ *     nonHdlCholesterol and eGFR, the plan's own arithmetic (plan-measures.ts)
+ *     with no category or grade; eGFR withheld for a known minor, as below.
+ * The plan context adds:
  *   - currentSuggestions: the plan computed from the above, each card with
  *     the description the user sees (US-15 AC31). The cards are code text;
  *     the record text they can print is the statin's name and dose (the
@@ -70,7 +77,7 @@
  * Every other key is dropped.
  */
 import * as z from './zod';
-import type { HealthInputs, SuggestionInputs } from './types';
+import type { HealthInputs, HealthResults, SuggestionInputs } from './types';
 import { MEDICATION_ANSWERS } from './chat-edits';
 import type { UnitSystem } from './units';
 import {
@@ -86,6 +93,7 @@ import {
   type DatedMeasurement, type MeasurementHistoryMap,
 } from './measurement-history';
 import { calculateAge, calculateHealthResults, knownMinorOf, missingPlanInputs } from './calculations';
+import { nonHdlCholesterol, planMeasures } from './plan-measures';
 import { fields, screeningRows } from './chat-payload';
 import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, limitSIText, withoutLimit, withRowValue, type Comparator, type LimitField } from './lab-limits';
 
@@ -110,12 +118,12 @@ export { chatContextOf } from './chat-payload';
 export const MINOR_CHAT_RULE =
   "When the user's health data has `profile.knownMinor: true`, the user is under 18. Don't grade their values " +
   '(LDL, BMI, blood pressure, or any other lab or measurement) against adult targets or ranges, and ' +
-  "don't suggest or discuss starting a medicine for them. Say plainly that the plan is built for adults, and " +
+  "don't suggest or discuss starting a medicine for them. Say plainly that Health by Dr Brad is built for adults, and " +
   "point them to their doctor (when a parent is asking, the child's doctor).";
 
 /**
- * The rule every chat's prompt carries for a context with values and no plan
- * (US-15 AC36): no usable height. Verdicts come only from the plan (AC31), so
+ * The rule the Pages chat's prompt carries for a context with values and no plan
+ * (US-15 AC36): no usable height. The live chat has no plan, so not this rule (US-15 AC110). Verdicts come only from the plan (AC31), so
  * the model grades nothing and asks for what the plan needs. A plan without
  * sex has its own rule, NO_SEX_CHAT_RULE (US-07 AC8).
  * Once stated, the chat proposes saving them where it has the tool (US-16 AC2).
@@ -130,7 +138,7 @@ export const NO_PLAN_CHAT_RULE =
   'them in the roadmap tool.';
 
 /**
- * The rule every chat's prompt carries for a plan without sex (US-07 AC8):
+ * The rule the Pages chat's prompt carries for a plan without sex (US-07 AC8):
  * the plan has cards, but none of the parts that need sex, and the model must
  * not fill them in. A plan run_roadmap computed this turn from a stated sex wins
  * (US-15 AC33), as it does over NO_PLAN_CHAT_RULE.
@@ -146,16 +154,20 @@ export const NO_SEX_CHAT_RULE =
  * The rule every chat's prompt carries for a lab result printed as a limit
  * (US-12 AC20): the context says it as printed, and the model must too.
  */
-export const LIMIT_CHAT_RULE =
+export const LIMIT_AS_PRINTED_RULE =
   'A value written with a symbol ("> 60", "< 5": in `latestValues`, in `derivedValues.eGFR`, or a `measurementHistory` ' +
   'point with a `comparator`) is a lab limit, not the number: say it as printed, never as an exact value, and never ' +
-  'grade it yourself. When no card grades it, the roadmap could not grade it against its cutoff: say so plainly.';
+  'grade it yourself.';
+
+/** The Pages chat's, which has the plan's cards: the same rule, and what no card means. */
+export const LIMIT_CHAT_RULE =
+  `${LIMIT_AS_PRINTED_RULE} When no card grades it, the roadmap could not grade it against its cutoff: say so plainly.`;
 
 /**
- * The JSON the model reads for a payload, or null when it holds nothing:
- * no plan and nothing saved (an empty form). See the header for what reaches it.
+ * The record both contexts print, sanitized once: the anti-injection boundary
+ * in the header. Nothing here runs the plan.
  */
-export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string): string | null {
+function recordOf(payload: unknown) {
   const raw = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
   // Sanitize per field first: one out-of-range number must cost its own field,
   // not collapse the whole context to "no data entered". The snapshot is read
@@ -199,27 +211,9 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   const unitSystem: UnitSystem = raw.unitSystem === 'conventional' ? 'conventional' : 'si';
   const medicationRowsOnRecord = medicationRows(raw.medications);
   const screenings = screeningsToInputs(screeningRows(raw.screenings));
-  // US-06 AC14: the prostate cards read the newest usable saved PSA, by the plan's own rule; `screenings` stays
-  // the answers. A day's points arrive in the plan's order (buildMeasurementHistory), so the later point wins a tie.
-  // US-06 AC21 item 6: its `raisedBefore` is taken as sent, never worked out from this trimmed series.
-  const psaPoints = (measurementHistory.psa ?? []).map((p, i) => ({
-    id: String(i).padStart(4, '0'), metricType: 'psa', value: p.value, recordedAt: p.date, ...comparatorOf(p),
-    ...(p.raisedBefore && { raisedBefore: true as const }),
-  }));
-  const planScreenings = withPsaMeasurement(screenings, newestUsablePsa(psaPoints, new Date()));
-  // US-07 AC11: a left-out pair turns the blood pressure prompt into "check your reading".
-  // US-07 AC7: the eGFR's age is the one on the creatinine's day: a stated value's own
-  // (runRoadmap passes today for an undated one), else the saved point's.
-  const creatinineDay = statedCreatinineDay ?? creatinineDayOf(inputs.creatinine, raw.measurementHistory);
-  const planInputs = parsed.success ? {
-    ...inputs, ...(pressure ? { pressureOrder: true as const } : {}), ...(creatinineDay ? { creatinineDay } : {}),
-  } as SuggestionInputs : null;
-  const results = planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(medicationRowsOnRecord), planScreenings)
-    : null;
   // An unlisted drug name must never reach the prompt, so it reads UNLISTED
-  // here, and a dose shows only within (0, MAX_DOSE]. The plan above used the
-  // name and dose themselves, which is safe only while no suggestion title
+  // here, and a dose shows only within (0, MAX_DOSE]. The plan
+  // (buildChatContextJson) uses the name and dose themselves, which is safe only while no suggestion title
   // carries a drug name: chat-context.test.ts pins that. An empty name is
   // "not answered" to the plan, so the prompt leaves its key out.
   const medications = medicationsToInputs(medicationRowsOnRecord.flatMap(r => (r.drugName === '' ? [] : [
@@ -228,14 +222,26 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   for (const m of [medications.statin, medications.glp1, medications.sglt2i]) {
     if (m?.dose != null && !(m.dose > 0 && m.dose <= MAX_DOSE)) m.dose = null;
   }
-  // US-15 AC31: each card's description, from the plan over the medications
-  // above, so no unlisted name or out-of-range dose reaches the prompt.
-  const descriptions = new Map(planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medications, planScreenings).suggestions.map(s => [s.id, s.description])
-    : []);
-  // As plan.ts: a known minor's raw numbers stay; the adult readings go (US-07 AC6).
-  const adult = results?.knownMinor ? undefined : results;
+  const hasHistory = Object.keys(measurementHistory).length > 0;
+  // US-15 AC36: nothing saved is the empty form, which the callers send as '{}'.
+  const empty = !knownMinor && !hasHistory && excludedFields.length === 0
+    && [inputs, medications, screenings].every(o => Object.values(o).every(v => v === undefined));
+  return {
+    raw, inputs, schemaPassed: parsed.success, pressure, knownMinor, excludedFields, unitSystem,
+    medicationRowsOnRecord, medications, screenings, measurementHistory, hasHistory, empty,
+  };
+}
 
+type RecordParts = ReturnType<typeof recordOf>;
+
+/** The plan's numbers the model may read. A record-only context leaves out the BMI category (US-15 AC110). */
+type DerivedValues = Pick<HealthResults, 'bmi' | 'bmiCategory' | 'waistToHeightRatio' | 'nonHdlCholesterol'> & { eGFR?: number | string };
+
+/** The JSON both builders return: the record, then the plan parts a caller adds. */
+function contextJson(r: RecordParts, age: number | undefined, derivedValues: DerivedValues | undefined, plan: {
+  missingInputs?: string[]; currentSuggestions?: Array<{ id: string; category: string; priority: string; title: string; description?: string }>;
+} = {}): string {
+  const { inputs, unitSystem, knownMinor, excludedFields, measurementHistory, hasHistory } = r;
   const latestValues: Record<string, string> = {};
   for (const field of LONGITUDINAL_FIELDS) {
     const limit = limitOf(inputs, field);
@@ -243,16 +249,12 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
     if (limit) latestValues[field] = limitSIText(field as LimitField, limit);
     else if (inputs[field] !== undefined && inputs[field] !== null) latestValues[field] = `${inputs[field]}`;
   }
-  // latestValues are the values the plan above was computed from, so the model
-  // explains the plan the person sees: an unsaved value the widget sends stands
+  // latestValues are the values the plan is computed from, so the model
+  // reads the values the person sees: an unsaved value the widget sends stands
   // in for the saved one (US-03 AC6). Every client now builds the snapshot from
   // the latest value by clinical date (US-07 AC4), which is what the old
   // "history wins" override was for. The dated series fills only fields the
   // snapshot lacks, and is sent beside it.
-  const hasHistory = Object.keys(measurementHistory).length > 0;
-  // US-15 AC36: no plan and nothing saved is the empty form, which the callers send as '{}'.
-  if (!results && !knownMinor && !hasHistory && excludedFields.length === 0
-    && [inputs, medications, screenings].every(o => Object.values(o).every(v => v === undefined))) return null;
   // A field the plan left out (out of range, or a pressure the wrong way up)
   // gets no older value either: the plan reads as if none was entered (US-03 AC7).
   // Nor does a blood pressure the snapshot lacks: a half-day is no reading (US-07 AC30).
@@ -264,34 +266,103 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   return JSON.stringify({
     // US-07 AC6: the plan's adults-only gate applies, so every surface's model knows.
     profile: {
-      sex: inputs.sex, age: results ? results.age : knownMinor ? undefined : ageOf(inputs), heightCm: inputs.heightCm, unitSystem,
+      sex: inputs.sex, age, heightCm: inputs.heightCm, unitSystem,
       ...(knownMinor ? { knownMinor: true } : {}),
       ...(inputs.alcohol ? { alcohol: inputs.alcohol === 'none' ? 'does not drink' : 'drinks' } : {}),
     },
     latestValues,
     // US-15 AC33: what a bare latestValues number is in, whatever profile.unitSystem says (US-32 AC35's table).
     units: Object.fromEntries(Object.keys(latestValues).map(field => [field, FIELD_UNITS[field]])),
-    // US-15 AC31: the plan's own numbers and verdicts, so the model reports them rather than computing them.
-    ...(results ? {
-      derivedValues: {
-        bmi: results.bmi,
-        bmiCategory: adult?.bmiCategory,
-        waistToHeightRatio: results.waistToHeightRatio,
-        nonHdlCholesterol: results.nonHdlCholesterol,
-        eGFR: egfrAsPrinted(inputs, adult),
-      },
-    } : {}),
-    // US-15 AC36: with no plan too, so the model asks for what the plan needs.
-    // Not for a known minor with no plan: their plan is withheld whatever they add.
-    ...(results || !knownMinor ? { missingInputs: missingPlanInputs(inputs) } : {}),
+    // US-15 AC31: the plan's own numbers, so the model reports them rather than computing them.
+    ...(derivedValues ? { derivedValues } : {}),
+    ...(plan.missingInputs ? { missingInputs: plan.missingInputs } : {}),
     // Field names only: the user HAS a value here, but it was out of range,
     // or was a blood pressure the wrong way up (US-02 AC8).
     // Without it the model reads the gap as "never entered".
     ...(excludedFields.length > 0 ? { excludedFields } : {}),
-    // Chronological per metric; the LAST entry is the most recent, in SI. The plan above read `raisedBefore`; the model never sees it.
+    // Chronological per metric; the LAST entry is the most recent, in SI. The plan read `raisedBefore`; the model never sees it.
     ...(hasHistory ? { measurementHistory: { ...measurementHistory, ...(measurementHistory.psa && { psa: measurementHistory.psa.map(({ raisedBefore: _, ...p }) => p) }) } } : {}),
-    medications,
-    screenings,
+    medications: r.medications,
+    screenings: r.screenings,
+    ...(plan.currentSuggestions ? { currentSuggestions: plan.currentSuggestions } : {}),
+  }, null, 2);
+}
+
+/** The age the plan would compute, for a context with no plan (US-15 AC36); none for a known minor with no plan. */
+const ageOf = (r: RecordParts, measured: { age?: number } | null) => measured
+  ? measured.age
+  : r.knownMinor || r.inputs.birthYear === undefined ? undefined : calculateAge(r.inputs.birthYear, r.inputs.birthMonth ?? 1);
+
+/**
+ * The live chat's context (web and iPhone, US-15 AC110): the record as saved
+ * and plain arithmetic on it, never the plan. No suggestion, no grade or
+ * category, no list of what the plan lacks. Null when the record holds nothing.
+ */
+export function buildRecordChatContextJson(payload: unknown): string | null {
+  const r = recordOf(payload);
+  const { inputs } = r;
+  if (r.empty) return null;
+  // The eGFR's age is the one on the creatinine's day, as the plan's (US-07 AC7).
+  const creatinineDay = creatinineDayOf(inputs.creatinine, r.raw.measurementHistory);
+  const measured = r.schemaPassed
+    ? planMeasures({ ...inputs, ...(creatinineDay ? { creatinineDay } : {}) } as SuggestionInputs, new Date())
+    : null;
+  // As plan.ts: a known minor's raw numbers stay; the adult readings go (US-07 AC6).
+  const adult = measured?.knownMinor ? undefined : measured;
+  const nonHdl = nonHdlCholesterol(
+    { value: inputs.totalCholesterol, comparator: limitOf(inputs, 'totalCholesterol')?.comparator },
+    { value: inputs.hdlC, comparator: limitOf(inputs, 'hdlC')?.comparator },
+  );
+  return contextJson(r, ageOf(r, measured), measured ? {
+    bmi: measured.bmi, waistToHeightRatio: measured.waistToHeightRatio, nonHdlCholesterol: nonHdl, eGFR: egfrAsPrinted(inputs, adult),
+  } : undefined);
+}
+
+/**
+ * The plan context (the Pages chat, run_roadmap, the answer harness): the
+ * record plus the plan computed from it. Null when it holds nothing: no plan
+ * and nothing saved (an empty form). See the header for what reaches it.
+ */
+export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string): string | null {
+  const r = recordOf(payload);
+  const { inputs, unitSystem, medications, screenings, measurementHistory } = r;
+  // US-06 AC14: the prostate cards read the newest usable saved PSA, by the plan's own rule; `screenings` stays
+  // the answers. A day's points arrive in the plan's order (buildMeasurementHistory), so the later point wins a tie.
+  // US-06 AC21 item 6: its `raisedBefore` is taken as sent, never worked out from this trimmed series.
+  const psaPoints = (measurementHistory.psa ?? []).map((p, i) => ({
+    id: String(i).padStart(4, '0'), metricType: 'psa', value: p.value, recordedAt: p.date, ...comparatorOf(p),
+    ...(p.raisedBefore && { raisedBefore: true as const }),
+  }));
+  const planScreenings = withPsaMeasurement(screenings, newestUsablePsa(psaPoints, new Date()));
+  // US-07 AC11: a left-out pair turns the blood pressure prompt into "check your reading".
+  // US-07 AC7: the eGFR's age is the one on the creatinine's day: a stated value's own
+  // (runRoadmap passes today for an undated one), else the saved point's.
+  const creatinineDay = statedCreatinineDay ?? creatinineDayOf(inputs.creatinine, r.raw.measurementHistory);
+  const planInputs = r.schemaPassed ? {
+    ...inputs, ...(r.pressure ? { pressureOrder: true as const } : {}), ...(creatinineDay ? { creatinineDay } : {}),
+  } as SuggestionInputs : null;
+  const results = planInputs
+    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord), planScreenings)
+    : null;
+  if (!results && r.empty) return null;
+  // US-15 AC31: each card's description, from the plan over the prompt's
+  // medications, so no unlisted name or out-of-range dose reaches the prompt.
+  const descriptions = new Map(planInputs
+    ? calculateHealthResults(planInputs, unitSystem, medications, planScreenings).suggestions.map(s => [s.id, s.description])
+    : []);
+  // As plan.ts: a known minor's raw numbers stay; the adult readings go (US-07 AC6).
+  const adult = results?.knownMinor ? undefined : results;
+
+  return contextJson(r, ageOf(r, results), results ? {
+    bmi: results.bmi,
+    bmiCategory: adult?.bmiCategory,
+    waistToHeightRatio: results.waistToHeightRatio,
+    nonHdlCholesterol: results.nonHdlCholesterol,
+    eGFR: egfrAsPrinted(inputs, adult),
+  } : undefined, {
+    // US-15 AC36: with no plan too, so the model asks for what the plan needs.
+    // Not for a known minor with no plan: their plan is withheld whatever they add.
+    ...(results || !r.knownMinor ? { missingInputs: missingPlanInputs(inputs) } : {}),
     ...(results ? {
       currentSuggestions: results.suggestions.map(s => ({
         id: s.id,
@@ -301,34 +372,8 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
         description: descriptions.get(s.id),
       })),
     } : {}),
-  }, null, 2);
+  });
 }
-
-/**
- * Record-only chat context for the live chat (iOS and web): keeps the same
- * anti-injection sanitization as `buildChatContextJson`, but omits all
- * generated plan suggestions (`currentSuggestions`), clinical grade labels
- * (`derivedValues.bmiCategory`), and plan-gating prompts (`missingInputs`).
- * Plain recorded values, units, dates, medications, screenings, and plain
- * arithmetic numbers (`bmi`, `waistToHeightRatio`, `nonHdlCholesterol`, `eGFR`)
- * remain available for neutral lookup.
- */
-export function buildRecordChatContextJson(payload: unknown): string | null {
-  const full = buildChatContextJson(payload);
-  if (full === null) return null;
-  const parsed = JSON.parse(full) as Record<string, unknown>;
-  delete parsed.currentSuggestions;
-  delete parsed.missingInputs;
-  if (parsed.derivedValues && typeof parsed.derivedValues === 'object') {
-    const { bmiCategory: _grade, ...plain } = parsed.derivedValues as Record<string, unknown>;
-    parsed.derivedValues = plain;
-  }
-  return JSON.stringify(parsed, null, 2);
-}
-
-/** The age the plan would compute, for a context with no plan (US-15 AC36). */
-const ageOf = (inputs: Partial<HealthInputs>) =>
-  inputs.birthYear === undefined ? undefined : calculateAge(inputs.birthYear, inputs.birthMonth ?? 1);
 
 // ---------------------------------------------------------------------------
 // Row sanitizers

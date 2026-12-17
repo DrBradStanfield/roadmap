@@ -12,7 +12,7 @@ import {
   runRoadmap, roadmapResultText, roadmapToolResults, withRoadmapRound,
   UNIT_SUSPECT,
 } from './run-roadmap';
-import { CHAT_TOOLS, chatToolsFor } from './chat-tools';
+import { CHAT_TOOLS, chatEditToolsFor } from './chat-tools';
 import { RUN_ROADMAP_MAX_VALUES, RUN_ROADMAP_TOOL } from './run-roadmap-tool';
 
 const PROFILE = {
@@ -145,18 +145,17 @@ describe('US-15 AC33: runRoadmap overlays stated values and returns the plan cod
       .toEqual(PROPOSE_FIELD_EDIT_TOOL.input_schema.properties.field.enum);
   });
 
-  // US-15 AC33 (amended 2026-12-11): one tool list per client, whatever the user said, so the cached
-  // prefix (tools render before the system prompt) has one shape per client, not two.
-  it('US-15 AC33: chatToolsFor offers run_roadmap on every turn, with the form tools', () => {
-    expect(chatToolsFor()).toBe(CHAT_TOOLS);
-    expect(chatToolsFor().map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
-    expect(chatToolsFor(true, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit', 'run_roadmap']);
+  // US-15 AC110 (2026-12-18): the live chat (web and iPhone) never runs the plan, so it never gets run_roadmap;
+  // one tool list per client, whatever the user said, so the cached prefix has one shape per client.
+  it('US-15 AC110: chatEditToolsFor offers the form tools only, never run_roadmap', () => {
+    expect(chatEditToolsFor().map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
+    expect(chatEditToolsFor(true, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'propose_profile_edit']);
   });
 
   // US-16 AC2 (adversary R1): a widget built before the profile tool gets the old set.
-  it('chatToolsFor without profile edits leaves out propose_profile_edit, and only it', () => {
-    expect(chatToolsFor(false).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
-    expect(chatToolsFor(false, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
+  it('chatEditToolsFor without profile edits leaves out propose_profile_edit, and only it', () => {
+    expect(chatEditToolsFor(false).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit']);
+    expect(chatEditToolsFor(false, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit']);
   });
 
   it('the usage guidance lives in the tool description, not the system prompt', () => {
@@ -924,18 +923,20 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
   // US-07 AC19 (Brad 2026-11-27, "Capitals everywhere"): the bempedoic acid answers read "Nexletol (Bempedoic
   // acid 180mg)" and "Nexlizet (Bempedoic acid + Ezetimibe)". It moved again with US-07 AC27 (Brad 2026-11-30, doses and
   // brands off): they read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". Any other move is a
-  // cache-prefix change to explain.
+  // cache-prefix change to explain. US-15 AC110 (2026-12-18) moved the web's: its live chat lost run_roadmap;
+  // CHAT_TOOLS, the Pages chat's, keeps its pin.
   it('US-67 AC3: the web\'s tools are byte-identical to the pinned ones (prompt cache prefix)', () => {
     const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
     expect(sha(CHAT_TOOLS)).toBe('9907341f5640992b1bca944dd0b490ac3d875fcbfc791a15e0eb27940a814fff');
-    expect(chatToolsFor()).toBe(CHAT_TOOLS);
-    expect(chatToolsFor(true, false)).toBe(CHAT_TOOLS);
+    expect(sha(chatEditToolsFor())).toBe('7de077cde399f8aa7dc012607deeec26d506a6083b4525ff7b728d6bf08dca30');
+    expect(chatEditToolsFor(true, false)).toEqual(CHAT_TOOLS.filter(t => t.name !== 'run_roadmap'));
   });
 
-  it('US-67 AC3: the app gets the same four tools and schemas, with banner words and no pre-filled cell', () => {
-    const app = chatToolsFor(true, true);
-    expect(app.map(t => t.name)).toEqual(CHAT_TOOLS.map(t => t.name));
-    expect(app.map(t => t.input_schema)).toEqual(CHAT_TOOLS.map(t => t.input_schema));
+  it('US-67 AC3: the app gets the same three tools and schemas, with banner words and no pre-filled cell', () => {
+    const app = chatEditToolsFor(true, true);
+    const web = chatEditToolsFor();
+    expect(app.map(t => t.name)).toEqual(web.map(t => t.name));
+    expect(app.map(t => t.input_schema)).toEqual(web.map(t => t.input_schema));
     expect(desc(app, 'propose_field_edit')).toMatch(/banner/);
     expect(desc(app, 'propose_field_edit')).toMatch(/never that it is saved/);
     expect(desc(app, 'propose_field_edit')).not.toMatch(/pre-fill/i);
@@ -943,7 +944,7 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
     expect(desc(app, 'propose_profile_edit')).not.toMatch(/roadmap tool/);
     // A medication saves at once with Undo on both (Brad: copy the web).
     expect(desc(app, 'propose_medication_edit')).toBe(desc(CHAT_TOOLS, 'propose_medication_edit'));
-    expect(chatToolsFor(false, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit', 'run_roadmap']);
+    expect(chatEditToolsFor(false, true).map(t => t.name)).toEqual(['propose_field_edit', 'propose_medication_edit']);
   });
 
   it('US-67 AC3: beside run_roadmap the app\'s stubs say shown to review and Save, never pre-filled', () => {
@@ -983,6 +984,27 @@ describe('US-67 AC2: a value that looks like the wrong unit is asked about, not 
   const reply = (...contentBlocks: object[]) => ({ contentBlocks, text: '' });
   const asked = reply({ type: 'text', text: 'Is that 3.4 mmol/L or mg/dL?' });
   const statin = use('m', 'propose_medication_edit', { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20, doseUnit: 'mg' });
+
+  // US-15 AC110: the live chat passes runsPlan false. A run_roadmap call (never offered there) runs no plan:
+  // alone it is no round; beside a suspect value the round still asks, and the call gets the form stub, no plan.
+  it('US-15 AC110: with runsPlan false the plan never runs, and the suspect-unit round still asks', async () => {
+    const run = use('r', 'run_roadmap', { values: [val('ldlC', 4.1, 'mmol/L')], sex: 'male' });
+    const alone = vi.fn().mockResolvedValueOnce(reply(run));
+    const onRound = vi.fn();
+    const quiet = await withRoadmapRound(said, alone, PROFILE, onRound, undefined, false, false);
+    expect(alone).toHaveBeenCalledTimes(1);
+    expect(quiet.counts).toBeNull();
+    const send = vi.fn().mockResolvedValueOnce(reply(run, use('v', 'propose_field_edit', val('ldlC', 3.4, 'mg/dL')))).mockResolvedValueOnce(asked);
+    const turn = await withRoadmapRound(said, send, PROFILE, onRound, undefined, false, false);
+    const results = send.mock.calls[1][0].messages.at(-1).content;
+    expect(results).toEqual([
+      { type: 'tool_result', tool_use_id: 'r', content: "Not applied: the edit did not pass the form's checks, so nothing was pre-filled or saved." },
+      { type: 'tool_result', tool_use_id: 'v', content: UNIT_SUSPECT },
+    ]);
+    expect(JSON.stringify(results)).not.toMatch(/currentSuggestions|"roadmap"/);
+    expect(turn.counts).toBeNull();
+    expect(onRound).not.toHaveBeenCalled();
+  });
 
   it.each([false, true])('US-67 AC2: LDL 3.4 mg/dL gets a second call whose tool_result says not saved, and no edit (app %s)', async (app) => {
     const send = vi.fn().mockResolvedValueOnce(reply(use('v', 'propose_field_edit', val('ldlC', 3.4, 'mg/dL')))).mockResolvedValueOnce(asked);

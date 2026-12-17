@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// C1 (Fable after the build): the audit row and the run_roadmap event now read
-// `retention !== 'none'` in place of `!app`. The iPhone app's turn writes neither
-// (US-52 AC5, D9, US-67 AC1); the tool page's widget and the bubble write both,
-// as on main (US-15 AC33).
+// C1 (Fable after the build): the audit row reads `retention !== 'none'` in place of
+// `!app`. The iPhone app's turn writes none (US-52 AC5, D9, US-67 AC1); the tool page's
+// widget and the bubble write it, as on main. No turn writes the run_roadmap usage
+// event: the chat never runs the plan (US-15 AC110).
 
 const mocks = vi.hoisted(() => ({ logAudit: vi.fn(), recordServerEvent: vi.fn(async () => {}) }));
 vi.mock('../lib/route-helpers.server', async (original) => ({
@@ -31,7 +31,7 @@ vi.mock('../lib/supabase-client.server', () => ({ supabaseAdmin: null, createUse
 vi.mock('../lib/chat.server', async (original) => (await import('../lib/chat-server.test-helpers')).chatServerStub(await original<typeof import('../lib/chat.server')>(), {
   getChatCompletion: async () => ({
     content: 'Synthetic answer', usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
-    isFallback: false, stopReason: 'end_turn', roadmapRun: { applied: 2, rejected: 1 },
+    isFallback: false, stopReason: 'end_turn', toolRound: true,
   }),
 }));
 vi.mock('../lib/chat-router.server', async (original) => ({
@@ -60,8 +60,8 @@ async function post(body: Record<string, unknown>, context?: Record<symbol, unkn
   expect(res.status).toBe(200);
 }
 
-describe('C1: the audit row and the run_roadmap event, per surface', () => {
-  it("the iPhone app's turn writes no audit row and no run_roadmap event (US-52 AC5, D9)", async () => {
+describe('C1: the audit row, per surface', () => {
+  it("the iPhone app's turn writes no audit row and no usage event (US-52 AC5, D9)", async () => {
     await post({ history: [] }, { [Symbol.for('roadmap.us52.app-attested')]: true });
     expect(mocks.logAudit).not.toHaveBeenCalled();
     expect(mocks.recordServerEvent).not.toHaveBeenCalled();
@@ -70,9 +70,9 @@ describe('C1: the audit row and the run_roadmap event, per surface', () => {
   it.each([
     ['the tool page widget', { localFirst: true, sessionToken: 'tok' }],
     ['the bubble', { sessionToken: 'tok' }],
-  ])('%s writes the audit row and the run_roadmap event, as main does (US-15 AC33)', async (_surface, body) => {
+  ])('%s writes the audit row, as main does, and no run_roadmap event, even after a tool round (US-15 AC110)', async (_surface, body) => {
     await post(body);
     expect(mocks.logAudit).toHaveBeenCalledWith('87654321-4321-4321-8321-cba987654321', 'CHAT_MESSAGE', 'chat', expect.any(String), { cacheRead: 0, cacheCreation: 0 });
-    expect(mocks.recordServerEvent).toHaveBeenCalledWith('chat_run_roadmap', { count: 2, rejected: 1 });
+    expect(mocks.recordServerEvent).not.toHaveBeenCalledWith('chat_run_roadmap', expect.anything());
   });
 });

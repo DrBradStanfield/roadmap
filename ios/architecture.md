@@ -2495,7 +2495,7 @@ app" (Brad 2026-11-23). Pinned by
 - **What:** the engine's screen and plan doors run health-core's `computeRecordPlan`, not the full plan. My health
   shows the record plainly (no grade, status, target or colour chosen by a result), plain-number tiles with their own
   "what it is" lines, the always-shown lifestyle cards, screening by a named authority with Dr Brad's view as fixed
-  notes, and past screening tests. The web, the command line, the connector and the chat keep the full plan.
+  notes, and past screening tests. The web, the command line and the connector keep the full plan; the chat answers from the saved record and general education (US-15 AC110).
 - **Why:** one record, shown plainly, with general information beside it; the full plan's grading and medicine
   cascades stay where a doctor-facing view belongs. Rules as built: `health_roadmap_algorithm.md` section 14.
 - **Named parts:** `ios/engine/engine-inputs.mjs` lists every health-core file the bundle may read;
