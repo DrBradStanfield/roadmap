@@ -26,6 +26,7 @@ extension MyDataView {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
             .listRowSeparator(.hidden)
+            .id(TourTarget.top.id) // Where the tour leaves the page when it ends (US-57 AC13).
             // The jump pills (Brad, round 6): they scroll with the page; equal widths across the cards' width (round 7).
             // One above another at accessibility sizes, where three across cut each to "Bl…".
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {

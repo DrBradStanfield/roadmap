@@ -1,3 +1,4 @@
+import { UNIT_OVERRIDES_KEY } from './browser-keys';
 import { needsLpaCheck } from '@roadmap/health-core/lpa-check';
 // The unit Lp(a)'s field shows and reads typed numbers in (US-05 AC2): one of
 // nmol/L, mg/dL and mg/L, as the user last chose it. The record keeps the
@@ -28,7 +29,7 @@ export function effectiveLpaUnit(saved: unknown, legacy: unknown, unitSystem: Un
 /** The old build's toggle for the Lp(a) field, in the per-field overrides (hooks/useUnits.ts, the same key). */
 function legacyToggle(): unknown {
   try {
-    return JSON.parse(safeGetItem('health_roadmap_unit_overrides') ?? '{}')?.lpa;
+    return JSON.parse(safeGetItem(UNIT_OVERRIDES_KEY) ?? '{}')?.lpa;
   } catch {
     return undefined;
   }

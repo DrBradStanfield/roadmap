@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DriveAdapter } from '@roadmap/health-core/drive-rest';
+import { ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
 import { MemoryAdapter } from '@roadmap/health-core/memory-adapter';
 
 vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -41,7 +43,7 @@ function makeStorage(failKey?: string | ((key: string) => boolean), onChange?: (
       values[key] = String(value);
       if (changed) onChange?.(key); // a browser signals real changes only
     } },
-    removeItem: { value: (key: string) => {
+    removeItem: { configurable: true, value: (key: string) => {
       const changed = key in values;
       delete values[key];
       if (changed) onChange?.(key);
@@ -332,9 +334,7 @@ describe('US-09 AC2c: each barrier guard is load-bearing', () => {
   });
 });
 
-// Adversary R2: another tab on this device latches too. Adversary re-check R2:
-// only a tab whose roadmap backend is a cloud; a local-mode tab keeps saving.
-describe('US-09 AC2c: log-off closes the barrier in every cloud-mode tab on the device', () => {
+describe('US-09 AC80: log-off protects every open tab', () => {
   const SIGNAL_KEY = 'health_roadmap_log_off_signal';
   /** Deliver each change to the page's listeners, as a browser does to other tabs. */
   function storageEventsReachOtherTabs(failKey?: (key: string) => boolean) {
@@ -347,6 +347,8 @@ describe('US-09 AC2c: log-off closes the barrier in every cloud-mode tab on the 
   async function otherTab() {
     vi.resetModules();
     return {
+      watch: (await import('./other-tab-log-off')).watchLogOff,
+      data: await import('../src/lib/roadmap-data'),
       storage: await import('../src/storage/roadmap-store'),
       local: await import('../src/storage/local-storage-adapter'),
     };
@@ -375,7 +377,7 @@ describe('US-09 AC2c: log-off closes the barrier in every cloud-mode tab on the 
     expectDeviceWriteRefused(other);
   });
 
-  it('Codex re-check R1: a signal lost to a full localStorage is sent again after the wipe frees space', async () => {
+  it('US-09 AC86 a full browser keeps the original record and generation for retry', async () => {
     // Full while the device file is there: the first signal write throws.
     let refusedSignals = 0;
     storageEventsReachOtherTabs((key) => {
@@ -389,11 +391,15 @@ describe('US-09 AC2c: log-off closes the barrier in every cloud-mode tab on the 
     const other = await otherTab();
     await other.storage.RoadmapStore.create(new ControlledCloud());
 
-    await connect.logOff('local');
+    const record = localStorage.getItem(FILE_KEY);
+    expect(record).not.toBeNull();
+    await expect(connect.logOff('local')).rejects.toThrow('please retry');
     expect(refusedSignals).toBe(1);
-    expect(other.local.roadmapLocalWritesStopped()).toBe(true);
-    expect(reload).toHaveBeenCalledOnce();
-    expectDeviceWriteRefused(other);
+    expect(localStorage.getItem('health_roadmap_log_off_id')).toBeNull();
+    expect(localStorage.getItem(FILE_KEY)).toBe(record);
+    expect(other.local.roadmapLocalWritesStopped()).toBe(false);
+    expect(localStorage.getItem(SIGNAL_KEY)).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   /** A tab for the cloud this browser chose ('memory'), whose first read failed: it runs on its device copy. */
@@ -431,27 +437,163 @@ describe('US-09 AC2c: log-off closes the barrier in every cloud-mode tab on the 
     expectFallbackWroteNothing(tab);
   });
 
-  it('US-09 AC2c: the same when the log-off signal never arrives (a full localStorage): the changed id refuses it', async () => {
+  it('US-09 AC86: a fallback tab keeps its session when storage refuses the signal', async () => {
     storageEventsReachOtherTabs((key) => key === SIGNAL_KEY);
     const tab = await fallbackTab();
-
-    await connect.logOff('local');
+    await expect(connect.logOff('local')).rejects.toThrow('please retry');
+    expect(tab.mirror.healthWritesAllowed()).toBe(true);
     tab.store.addMeasurement('weight', 81, '2026-01-01', tab.store.shownErase);
     await tab.store.flush().catch(() => {});
-    expectFallbackWroteNothing(tab);
+    expect(localStorage.getItem(FILE_KEY)).not.toBeNull();
   });
 
-  it('US-09 AC2c: a guest tab (no cloud chosen) keeps saving after another tab logs off (its device copy is its only store)', async () => {
+  function page() {
+    const root = { hidden: false, append: vi.fn() };
+    Object.assign(document, { documentElement: root, body: { style: { setProperty: () => { root.hidden = true; } } },
+      createElement: () => ({ setAttribute: vi.fn() }) });
+    return root;
+  }
+
+  it.each(['waiting', 'running', 'failed'] as const)('US-09 AC80 hides during a %s cloud save and follows its result', async mode => {
+    storageEventsReachOtherTabs();
+    const other = await otherTab();
+    const root = page();
+    other.watch();
+    const cloud = new ControlledCloud();
+    await other.data.initRoadmapStore(cloud);
+    await other.data.addMeasurement('weight', 77, '2026-01-01', other.data.getShownErase());
+    cloud.gate = deferred();
+    cloud.fail = mode === 'failed';
+    if (mode === 'running') {
+      void other.data.flushRoadmapStore();
+      await cloud.entered.promise;
+    }
+    const loggingOff = connect.logOff('local');
+    expect(root.hidden).toBe(true);
+    await loggingOff;
+    await cloud.entered.promise;
+    expect(reload).toHaveBeenCalledOnce();
+    cloud.gate.resolve();
+    await settleLifecycle();
+    if (cloud.fail) {
+      expect(reload).toHaveBeenCalledOnce();
+      expect(root.append).toHaveBeenCalledWith(expect.objectContaining({ textContent: 'You logged off in another tab. The latest changes on this page were not saved to your cloud. Reload to sign in again.' }));
+    } else {
+      expect(reload).toHaveBeenCalledTimes(2);
+      expect((await other.storage.RoadmapStore.create(cloud)).loadAllHistory()).toMatchObject([{ value: 77 }]);
+    }
+    expectDeviceEmpty();
+  });
+
+  it('US-09 AC80 shows the device notice outside the hidden record after a failed device save', async () => {
+    let full = false;
+    storageEventsReachOtherTabs(key => full && key === FILE_KEY);
+    const other = await otherTab();
+    const root = page();
+    other.watch();
+    await other.data.initRoadmapStore(new other.local.LocalStorageAdapter());
+    full = true;
+    await other.data.addMeasurement('weight', 77, '2026-01-01', other.data.getShownErase());
+    await expect(other.data.flushRoadmapStore()).rejects.toThrow();
+    await connect.logOff('local');
+    expect(root.hidden).toBe(true);
+    expect(root.append).toHaveBeenCalledWith(expect.objectContaining({ textContent: 'You logged off in another tab. Reload to continue.' }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('US-09 AC80 retries the unsaved Drive edit once when the connection returns', async () => {
+    storageEventsReachOtherTabs(key => key === FILE_KEY);
+    localStorage.setItem('health_roadmap_backend', 'google-drive');
+    const other = await otherTab();
+    const root = page();
+    other.watch();
+    let json = JSON.stringify(ROADMAP_DOC.migrate(null, { deviceId: 'laptop', now: '2026-01-01T00:00:00.000Z' }));
+    let offline = false;
+    let version = 1;
+    vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
+      if (offline) throw new TypeError('offline');
+      const url = String(input);
+      if (url.includes('/upload/')) {
+        json = String(init.body);
+        return Response.json({ id: 'record', version: String(++version) });
+      }
+      if (url.includes('mimeType')) return Response.json({ files: [{ id: 'folder', name: 'Health Roadmap' }] });
+      if (url.includes('/files?q=')) return Response.json({ files: [{ id: 'record', createdTime: '2026-01-01T00:00:00.000Z' }] });
+      if (url.includes('fields=version')) return Response.json({ version: String(version) });
+      if (url.includes('alt=media')) return new Response(json);
+      throw new Error(url);
+    });
+    await other.data.initRoadmapStore(new DriveAdapter('test-token'));
+    await other.data.addMeasurement('weight', 77, '2026-01-01', other.data.getShownErase());
+    offline = true;
+    await expect(other.data.flushRoadmapStore()).rejects.toThrow();
+    expect(other.data.currentSaveStatus()).toBe('not-saved');
+    offline = false;
+    const before = version;
+    await connect.logOff('local');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(root.hidden).toBe(true);
+    expect(version).toBe(before + 1);
+    expect(other.data.currentSaveStatus()).toBe('saved');
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('US-09 AC86 keeps B hidden until A verifies cleanup on retry', async () => {
+    storageEventsReachOtherTabs();
+    const other = await otherTab();
+    const root = page();
+    other.watch();
+    const key = 'health_roadmap_gdrive_tokens';
+    localStorage.setItem(key, 'held');
+    const remove = localStorage.removeItem;
+    const blocked = vi.spyOn(localStorage, 'removeItem').mockImplementation(name => { if (name !== key) remove(name); });
+    await expect(connect.logOff('local')).rejects.toThrow('please retry');
+    expect(localStorage.getItem(SIGNAL_KEY)).toBe('1');
+    expect(root.hidden).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+    blocked.mockRestore();
+    await connect.logOff('local');
+    expect(localStorage.getItem(SIGNAL_KEY)).toBeNull();
+    expect(reload).toHaveBeenCalledTimes(2); // A and B once each
+  });
+
+  it('US-09 AC80: log-off stops a guest tab and reloads it blank', async () => {
     storageEventsReachOtherTabs();
     expect(localStorage.getItem('health_roadmap_backend')).toBeNull(); // a guest
     const other = await otherTab();
     const store = await other.storage.RoadmapStore.create(new other.local.LocalStorageAdapter());
 
-    await connect.logOff('local');
-    expect(other.local.roadmapLocalWritesStopped()).toBe(false);
+    other.watch();
+    const root = page();
+    vi.stubGlobal('sessionStorage', makeStorage());
+    sessionStorage.setItem('health_roadmap_dropbox_pkce', 'test-value');
+    const atReload: boolean[] = [];
+    reload.mockImplementation(() => atReload.push(root.hidden));
+    const loggingOff = connect.logOff('local');
+    expect(root.hidden).toBe(true);
+    expect(atReload).toEqual([]);
+    await loggingOff;
+    expect(atReload).toEqual([true, true]);
+    expect(other.local.roadmapLocalWritesStopped()).toBe(true);
     store.addMeasurement('weight', 81, '2026-01-01', store.shownErase);
-    await store.flush();
-    expect(localStorage.getItem(FILE_KEY)).not.toBeNull();
+    await store.flush().catch(() => {});
+    expect(localStorage.getItem(FILE_KEY)).toBeNull();
+  });
+
+  it('US-09 AC80: a restored tab checks its generation and clears its own session', async () => {
+    const other = await otherTab();
+    other.watch();
+    const root = page();
+    vi.stubGlobal('sessionStorage', makeStorage());
+    sessionStorage.setItem('health_roadmap_dropbox_pkce', 'test-value');
+    const restore = () => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    restore();
+    expect(reload).not.toHaveBeenCalled();
+    localStorage.setItem('health_roadmap_log_off_id', 'next');
+    restore();
+    expect(root.hidden).toBe(true);
+    expect(sessionStorage.getItem('health_roadmap_dropbox_pkce')).toBeNull();
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('an unrelated storage event leaves a cloud-mode tab writing', async () => {

@@ -1,8 +1,10 @@
-import { listenForOtherTabsLogOff } from '../src/storage/local-storage-adapter';
+import { watchLogOff, type WidgetLogOff } from './other-tab-log-off';
+import { safeGetItem } from '../src/lib/storage';
+import { LOG_OFF_SIGNAL_KEY, listenForOtherTabsLogOff } from '../src/storage/local-storage-adapter';
 import { initSentry } from '../src/lib/sentry';
 import { takeEmailFlag } from './email-landing';
 import { showLoadFailure } from './load-failure';
-import { signInAtBoot, startOnBackend, type ResolvedBackend } from './connect';
+import { logOff, signInAtBoot, startOnBackend, type ResolvedBackend } from './connect';
 import { bootSignIn } from '../src/storage/sign-in-state';
 
 /**
@@ -17,11 +19,17 @@ export async function boot(
   initStore: Parameters<typeof startOnBackend>[1],
   /** What a load failure does: the full app's panel in its own root unless an entry handles it in its own (US-74 review C10). */
   onLoadFailure: (error: unknown, connectFailed?: string) => never = showLoadFailure,
+  widgets?: WidgetLogOff,
 ) {
-  // First, before any await (US-09 AC2h): another tab's log-off signal is set
-  // and removed at once, so note one heard during the OAuth code exchange or
-  // a Drive token refresh too: a log-off heard while loading stops the page
-  // wherever it opens.
+  // A fresh page completes an interrupted wipe before opening any record (US-09 AC86).
+  if (safeGetItem(LOG_OFF_SIGNAL_KEY) !== null) {
+    widgets?.hide();
+    try {
+      await logOff('local', widgets?.loggedOff);
+    } catch (error) { return onLoadFailure(error); }
+    return new Promise<never>(() => {}); // Navigation or the logged-off widget owns this page.
+  }
+  watchLogOff(widgets);
   listenForOtherTabsLogOff();
   initSentry();
   // Before the first await (US-22 AC13): an OAuth return rewrites the URL.
