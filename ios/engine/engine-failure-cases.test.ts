@@ -22,7 +22,8 @@ import { describe, expect, it } from 'vitest';
 import * as z from '../../packages/health-core/src/zod';
 import { StorageError } from '../../packages/health-core/src/adapter';
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
-import { appendMeasurement, correctValue, type EditRejectionReason } from '../../packages/health-core/src/record-edits';
+import type { EditRejectionReason } from '../../packages/health-core/src/record-edit-rules';
+import { appendMeasurement, correctValue } from '../../packages/health-core/src/record-edits';
 import type { UploadSaveResult } from '../../packages/health-core/src/upload-save';
 import { CLOUD_REASON, FAILED_REASON, FAILURE, REFUSAL_REASON, answerOf, type RefusalReason } from './contract';
 import { applyEdit, newRecord, parseEdit, type EditOutcome } from './my-data';
@@ -43,7 +44,7 @@ export const producersWithin: [
   Within<Reason<ReturnType<typeof parseEdit>>, RefusalReason>, // my-data.ts
   Within<Reason<ReturnType<typeof applyPressure>>, RefusalReason>, // blood-pressure.ts
   Within<Reason<ReturnType<typeof applyChatEdit>>, RefusalReason>, // chat-edits.ts
-  Within<EditRejectionReason, RefusalReason>, // health-core record-edits.ts
+  Within<EditRejectionReason, RefusalReason>, // health-core record-edit-rules.ts
   Within<UploadRefusalReason, RefusalReason>, // upload-doors.ts
   Within<Reason<UploadSaveResult>, RefusalReason>, // health-core upload-save.ts
 ] = [true, true, true, true, true, true, true];

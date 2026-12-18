@@ -1,6 +1,6 @@
 /**
- * Card words for the general cards (protein, multivitamin, skin), with the same
- * rules as card-wording.ts, which re-exports them (US-07 AC23 to AC27).
+ * Card words for the general cards (protein, supplements, skin), with the same
+ * rules as card-wording.ts, which re-exports the original lines (US-07 AC23 to AC27).
  */
 
 // ---------------------------------------------------------------- Protein (P1 to P3)
@@ -21,14 +21,20 @@ export function recordProteinText(kidney: 'standard' | 'reduced' | 'low', grams:
   return `A lower amount for ${weight} is about ${grams}g of protein a day. With lower kidney function, guidelines often suggest less protein. Ask your doctor what amount is right for you.`;
 }
 
-// ---------------------------------------------------------------- Multivitamin (K4)
-
-export const MULTIVITAMIN_VIEW = 'Guidelines do not recommend a daily multivitamin for everyone. Taking one is Dr Brad\'s view.';
-/** The US product card names neither Dr Brad nor a disease (US-61). */
-export const MULTIVITAMIN_VIEW_US = 'This suggestion is not from a guideline.';
-
 // ---------------------------------------------------------------- Skin (K1)
 
 export const RETINOID_TEXT = 'Consider discussing a topical retinoid, such as Adapalene or Tretinoin, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy. Tretinoin needs a prescription.';
 /** The record plan's (US-77 AC8): RETINOID_TEXT without the prescription medicine and its sentence. */
 export const RECORD_RETINOID_TEXT = 'Consider discussing a topical retinoid, such as Adapalene, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy.';
+
+// US-07 AC35. The guide entries also supply the evidence text.
+export const SUPPLEMENT_GUIDE = {
+  COSMOS: 'COSMOS randomized 21,442 US adults (women aged 65 and over, men aged 60 and over) to a daily multivitamin-mineral supplement or a placebo. A 2024 meta-analysis of three cognitive studies within COSMOS (5,203 people) found the daily multivitamin improved global cognition and episodic memory compared with placebo.',
+  VITAMIN_D3_K2: 'Vitamin D3 supports calcium absorption in the gut and plays a role in bone mineralization. Vitamin K2 activates osteocalcin, a protein that binds calcium in bone. MK-7 is the long-chain menaquinone form with the longest half-life of the K2 forms studied. A meta-analysis of 8 randomized controlled trials found combined vitamin K and D supplementation was associated with improved bone mineral density and reduced undercarboxylated osteocalcin. Vitamin K2 can affect blood clotting, so anyone taking a blood thinner such as warfarin should speak to their doctor first.',
+  LYCOPENE: 'Lycopene is the red carotenoid in tomatoes. A 2017 meta-analysis of tomato and lycopene trials found lycopene supplements lowered systolic blood pressure by about 5.7 mmHg on average.',
+  HYALURONIC_ACID: 'Hyaluronic acid taken by mouth has been tested for skin in double-blind trials. In a trial of 60 women, those taking 200 mg a day for 28 days saw skin hydration rise by 10.6% and wrinkle depth fall by 18.8% from baseline. Both changes were greater than with placebo. In a 12-week trial in 150 adults, 120 mg a day improved skin hydration and elasticity.',
+  TAURINE: 'Taurine is an amino acid found in high amounts in heart muscle, skeletal muscle and the brain. A 2025 meta-analysis of 34 randomized trials found taurine supplements lowered fasting blood glucose, total and LDL cholesterol, blood pressure and C-reactive protein, a marker of inflammation. The researchers found larger effects at doses of 1.5 to 3 g a day.',
+  MELATONIN: 'The body makes roughly 20 to 40 micrograms of melatonin a night. In a study of 2 mg and 4 mg tablets, only about 15% of an oral dose reached the bloodstream. In adults over 50, 0.3 mg raised night-time melatonin to normal levels, while 3 mg kept it raised into the daylight hours and lowered body temperature. An umbrella review found melatonin shortened the time to fall asleep and lengthened total sleep. Rules on buying melatonin differ by country: it is prescription-only in the UK and a scheduled medicine in Australia.',
+  GLYCINE: 'Three small trials gave 3 g of glycine before bed: people rated their sleep better, fell asleep faster and felt less tired the next day. In one, overnight recordings showed people reached slow-wave sleep sooner. No trial reported fewer night-time wake-ups.',
+  MAGNESIUM: 'Magnesium is needed to convert vitamin D into its active hormone form, calcitriol. A 2021 review pooled two small trials that gave 500 to 729 mg a day of magnesium as magnesium oxide: people fell asleep about 17 minutes sooner than with placebo, and the evidence was rated low to very low quality. A 2025 trial in 155 adults with poor sleep gave 250 mg a day as magnesium bisglycinate: a sleep-difficulty questionnaire improved slightly more than with placebo, while a single sleep-quality rating did not differ.',
+} as const;

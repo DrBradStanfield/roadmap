@@ -14,7 +14,7 @@ import { getJson, loadUnitPreference, safeRemoveItem, safeSetItem, saveUnitPrefe
 import { heldUnits, opposite, pendingUnits, seenUnits, transition, type Units, type UnitsEvent } from '@roadmap/health-core/units-machine';
 
 /** This device's per-field unit toggles (lib/lpa-unit.ts reads its old Lp(a) entry). */
-const UNIT_OVERRIDES_KEY = 'health_roadmap_unit_overrides';
+import { UNIT_OVERRIDES_KEY } from '../lib/browser-keys';
 
 /** This device's per-field unit toggles: the entries whose unit is 'si' or
  *  'conventional'. A stored value that is not a plain object reads as none,
