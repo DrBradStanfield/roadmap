@@ -359,6 +359,38 @@ final class MoveTestStoreTests: XCTestCase {
         }
     }
 
+    func testAChangeDuringAFailedMoveClearsMyAnswer() async throws {
+        let engine = try engine()
+        let store = try await phoneStore(engine: engine)
+        let model = await opened(store, picking: to)
+        let clash = try XCTUnwrap(try preview(model).clashes.first)
+        model.answer(clash.heldId, .moving)
+        let source = try XCTUnwrap(try active(store.recordJSON, "ldl").first { day($0) == from }?["id"] as? String)
+        // The record's turns, held so the order is: another device's correction, the refreshed preview, then the write.
+        let (first, releaseFirst) = AsyncStream.makeStream(of: Void.self)
+        let (second, releaseSecond) = AsyncStream.makeStream(of: Void.self)
+        store.chain { for await _ in first { break } }
+        let corrected = store.chain { await store.applyInTurn(.correct(id: source, value: 4.8), as: store.screen) }
+        store.chain { for await _ in second { break } }
+        _ = try engine.blocking { try $0.evaluate("__moveFails = true") }
+        let (task, _) = try XCTUnwrap(model.press())
+        XCTAssertTrue(model.saving)
+        releaseFirst.yield()
+        let correction = await corrected.value
+        XCTAssertEqual(correction, .saved())
+        await model.refresh()  // the refreshed preview arrives while the write is still waiting
+        XCTAssertTrue(model.saving)
+        releaseSecond.yield()
+        let landed = await task.value
+        XCTAssertEqual(landed, .failed(.error))
+        XCTAssertEqual(model.answers, [:], "the answer was given against 3.2, not 4.8")
+        XCTAssertFalse(model.canMove)
+        _ = try engine.blocking { try $0.evaluate("__moveFails = false") }
+        let before = store.recordJSON
+        XCTAssertNil(model.press())
+        XCTAssertEqual(store.recordJSON, before, "nothing written")
+    }
+
     func testNoDayCanBePickedWhileTheMoveSaves() async throws {
         let store = try await phoneStore(held: nil)
         let model = await opened(store, picking: to)

@@ -157,6 +157,9 @@ final class MoveTestModel {
     let seen: RecordStore.Screen
     private(set) var flow = MoveTestFlow.unasked
     private var read: (key: Key, answer: MoveTestAnswer)?
+    /// What the answers were given against: the preview on screen at the last answer or Move (`asked`).
+    /// Data, not a mode: `reconcile` compares the preview shown now with it.
+    private var answeredAgainst: [String]?
 
     init(store: RecordStore, source: String, seen: RecordStore.Screen) {
         (self.store, self.source, self.seen) = (store, source, seen)
@@ -203,7 +206,10 @@ final class MoveTestModel {
     var canPick: Bool { !saving }
 
     func pick(_ day: String) { send(.pick(from: source, to: day)) }
-    func answer(_ heldId: String, _ keep: MoveTestFlow.Keep) { send(.answer(heldId: heldId, keep: keep)) }
+    func answer(_ heldId: String, _ keep: MoveTestFlow.Keep) {
+        send(.answer(heldId: heldId, keep: keep))
+        answeredAgainst = shown.map(Self.asked)
+    }
 
     /// Cancel: true when the sheet closes now. A sheet with no day picked yet is `unasked`, which the
     /// shared transition leaves as it is, so the sheet closes whenever no write is running.
@@ -213,19 +219,24 @@ final class MoveTestModel {
         return !saving
     }
 
-    /// Reads the preview for the ask open now; it lands only if that is still the ask. A preview whose
-    /// moving rows or clashes differ from the one the answers were given against (a value corrected on
-    /// another device) starts the panel again, answers cleared, through the shared transition's own
-    /// events: close, then the same day picked again (a fresh panel).
+    /// Reads the preview for the ask open now; it lands only if that is still the ask.
     func refresh() async {
         guard let key else { return }
         guard let answer = await store.movePreview(key.ask), key == self.key else { return }
-        if let before = read, before.key.opened == key.opened, Self.asked(before.answer) != Self.asked(answer),
-           case .open(_, let from, let to, let answers, _) = flow, !answers.isEmpty {
-            send(.close)
-            send(.pick(from: from, to: to))
-        }
-        read = (self.key ?? key, answer)
+        read = (key, answer)
+        reconcile()
+    }
+
+    /// Answers given against other values than the preview shown now (a value corrected on another device,
+    /// seen on a refresh or once a failed write reopens the panel) are cleared through the shared transition's
+    /// own events: close, then the same day picked again (a fresh panel). The failure words go with them.
+    private func reconcile() {
+        guard case .open(_, let from, let to, let answers, _) = flow, !answers.isEmpty, let current = shown,
+              Self.asked(current) != answeredAgainst else { return }
+        send(.close)
+        send(.pick(from: from, to: to))
+        answeredAgainst = nil
+        if let key { read = (key, current) }
     }
 
     /// What a person answers against: each moving row and each clash, by id and words.
@@ -238,13 +249,15 @@ final class MoveTestModel {
     /// answers to its clashes. Nil when Move is not offered, a second tap included.
     func press() -> (Task<MoveTestFlow.Landing, Never>, (day: String, success: String))? {
         guard canMove, let key, case .preview(_, _, _, let rows, _, let clashes, let success)? = shown else { return nil }
-        guard case .open(let opened, _, _, let answers, _) = flow else { return nil }
+        guard case .open(let opened, _, _, let answers, _) = flow, let pressed = shown else { return nil }
+        answeredAgainst = Self.asked(pressed)
         send(.press)
         let keep = Dictionary(uniqueKeysWithValues: clashes.compactMap { clash in answers[clash.heldId].map { (clash.heldId, $0) } })
         let (store, seen) = (store, seen)
         let task = Task { @MainActor in
             let landing = await store.moveTest(key.ask, rows: rows.map(\.id), keep: keep, as: seen)
             self.send(.landed(opened: opened, landing))
+            self.reconcile()
             return landing
         }
         return (task, (key.ask.to, success))
