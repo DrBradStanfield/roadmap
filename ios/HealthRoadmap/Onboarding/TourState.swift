@@ -77,6 +77,8 @@ enum TourState: Equatable {
         /// "Tour tip closed n" or "Tour skipped n".
         case logged(TourStep, skipped: Bool)
         case openLabUpload
+        /// The tour ended by a tip: the list goes back to its top (AC13, owner 2026-12-18).
+        case toTop
         /// The tour ended by a tip: RootView then offers the cloud prompt (review R2c).
         case tourEnded
     }
@@ -101,11 +103,11 @@ enum TourState: Equatable {
         case (.showing(let up), .acted(let step)) where step == up && up == .bloodTests:
             return (.leaving(up, then: .labUpload), [.logged(up, skipped: false)])
         case (.showing(let up), .skipped(let step)) where step == up:
-            return (.finished, [.logged(up, skipped: true), .tourEnded])
+            return (.finished, [.logged(up, skipped: true), .toTop, .tourEnded])
         case (.leaving(let left, .nextTip), .gone(let step)) where step == left:
             return (TourState(left.next), [])
         case (.leaving(let left, .labUpload), .gone(let step)) where step == left:
-            return (.finished, [.openLabUpload, .tourEnded])
+            return (.finished, [.openLabUpload, .toTop, .tourEnded])
         default:
             return (state, [])
         }
@@ -113,7 +115,7 @@ enum TourState: Equatable {
 
     /// `step` closed with nothing up after it: the next tip is due, or the tour ends.
     private static func passed(_ step: TourStep) -> (TourState, [Effect]) {
-        step.next == .done ? (.finished, [.logged(step, skipped: false), .tourEnded]) : (.waiting(step.next), [.logged(step, skipped: false)])
+        step.next == .done ? (.finished, [.logged(step, skipped: false), .toTop, .tourEnded]) : (.waiting(step.next), [.logged(step, skipped: false)])
     }
 }
 
@@ -123,6 +125,9 @@ struct TourTarget: Equatable {
     let id: String
     /// Where the scroll puts it: the top for a heading the tip hangs under, else the middle.
     let atTop: Bool
+
+    /// My health's title row: where the tour leaves the list when it ends (AC13).
+    static let top = TourTarget(id: "tour.top", atTop: true)
 }
 
 /// How far the list can scroll, from its scroll geometry (iOS 18+).
