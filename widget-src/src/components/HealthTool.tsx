@@ -28,6 +28,7 @@ import {
   getEraseIdentity,
   loadLatestMeasurementsSync,
   getBackendKind,
+  recordScreen, readableRecordSync,
 } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
@@ -306,7 +307,11 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     sex: inputs.sex, unitFor: (metric) => unitOverrides[METRIC_TO_FIELD[metric]] ?? unitSystem }), [hasLipidInput, hasWeightInput, medications, screenings, planBasis, inputs.sex, unitOverrides, unitSystem]);
 
   const plan = usePlanView({
-    results, shownErase, isValid, tiles, forms, cardsShown: fullForm, // US-07 AC3: MyHealth draws the cards only then
+    readReport: now => ({
+      screen: recordScreen(now, metricUnitOverrides ?? {}, { inputs: { ...inputs, unitSystem }, medications, screenings }),
+      file: readableRecordSync(),
+    }),
+    results, shownErase, isValid, forms, cardsShown: fullForm, // US-07 AC3: MyHealth draws the cards only then
     hasUnsavedLongitudinal: loaded && LONGITUDINAL_FIELDS.some(f => inputs[f] !== undefined),
     onSaveLongitudinal: handleSaveLongitudinal,
     showEmailCapture: emailCaptureActive,
