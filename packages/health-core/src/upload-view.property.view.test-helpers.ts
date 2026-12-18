@@ -18,6 +18,7 @@ import { uploadListPage, type ListPage } from './upload-list-page';
 import { FIX_ERRORS_TEXT, UPLOAD_TEXT } from './upload-text';
 import { IMPORT_REVIEW_TEXT, isOfferedRef, offeredValues } from './import-review';
 import { cellLabel, cellToSI } from './cell-unit';
+import { isCoreRow } from './core-rows';
 import type { UnitSystem } from './units';
 import { NOW, PICKED_DAY, EARLY, type Setup, rowsOf, key, shownWritable, allRows, written, fail, type Note, sourceKey, refusedAnyDay, checkOracles, checkDays, expectedDay, columnFixes, unitsOf } from './upload-view.property.base.test-helpers';
 
@@ -177,9 +178,20 @@ function checkNumbers(s: UploadState, review: UploadReview, rows: ValueRow[], wr
     } else if (shown !== bulk.value || row.unit !== bulk.unit) fail('P7', `${k} shows ${row.value} ${row.unit}, Save writes ${bulk.value} ${bulk.unit}`);
     if (bulk.correctsId) {
       const old = rowsOf(record).find((x) => x.id === bulk.correctsId);
-      if (!old || !row.held?.includes(String(old.value))) fail('P7', `${k} replaces ${old?.value}, shows held ${row.held}`);
+      if (!old || !heldNames(row.held, old)) fail('P7', `${k} replaces ${old?.value}, shows held ${row.held}`);
     }
   }
+}
+
+/** P7's Replace: the held text names the value it replaces. A core value reads at its display step in its unit (US-13
+ *  AC3a), so read back from its number and unit it is the saved value within one shown step; another lab value shows its number. */
+function heldNames(held: string | null | undefined, old: ReturnType<typeof rowsOf>[number]): boolean {
+  const metric = 'metricType' in old ? old.metricType : isCoreRow(old) ? old.metricName : null;
+  if (!metric) return !!held?.includes(String(old.value));
+  const [, num = '', unit = ''] = /^(?:[<>]=?\s*)?(\d+(?:\.\d+)?) (.+)$/.exec(held ?? '') ?? [];
+  const back = (n: number) => reportedToCanonical(metric as MetricType, n, unit)?.valueSI ?? NaN;
+  const step = 10 ** -(num.split('.')[1]?.length ?? 0);
+  return Math.abs(back(Number(num)) - old.value) <= Math.abs(back(Number(num) + step) - back(Number(num))) + 1e-9;
 }
 
 /** P7 in the person's unit (the web's): a written row's `shown` number, read back from that unit, is what Save writes, to the place shown. */

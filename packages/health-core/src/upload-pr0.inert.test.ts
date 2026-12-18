@@ -53,7 +53,8 @@ import type { UploadFile, UploadState } from './upload-flow';
 import { labReadFound, planIsEmpty, uploadSavePlan, type UploadSavePlan } from './upload-plan';
 import { uploadReview } from './upload-review';
 import { FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, UPLOAD_TEXT } from './upload-text';
-import { documentDateLine, uploadView } from './upload-view';
+import { documentDateLine, heldText, uploadView } from './upload-view';
+import { isCoreRow } from './core-rows';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 
 const GOLDEN = join(__dirname, '__fixtures__', 'upload-pr0-golden.json');
@@ -201,8 +202,19 @@ function parts(c: Case, previewEdits = true) {
   // US-12 AC6 (2026-11-23): Save says "Saving..." while it saves, on both platforms, on purpose. Undone here for every
   // saving seed, after checking it: the label main drew then, the plan's words.
   if (c.state.phase === 'saving') expect(drawn.save.label).toBe(UPLOAD_TEXT.saving);
-  const view = c.state.phase === 'saving' ? { ...drawn, save: { ...drawn.save, label: mainLabel(plan.counts) } }
+  const saved = c.state.phase === 'saving' ? { ...drawn, save: { ...drawn.save, label: mainLabel(plan.counts) } }
     : { ...drawn, save: mainSave(drawn.save, c.state, review) };
+  // US-13 AC3a (2026-12-18): a core value's saved value beside Replace reads as its grid cell ("2.0 mmol/L"). Undone here
+  // for every seed, after checking it is `heldText`'s: main printed the stored number with the row's unit ("2 mmol/L").
+  const mainHeld = <R extends { replaces: string | null; held?: string | null }>(r: R): R => {
+    const old = c.record.labValues.find((x) => x.id === r.replaces);
+    if (!old || !isCoreRow(old)) return r;
+    expect(r.held).toBe(heldText(old, c.record));
+    const { core: _, ...lab } = old;
+    return { ...r, held: heldText(lab, c.record) };
+  };
+  const view = { ...saved, sections: saved.sections.map((x) => (x.kind === 'unsure' ? { ...x, rows: x.rows.map(mainHeld) } : x)),
+    sure: saved.sure && { ...saved.sure, rows: saved.sure.rows.map(mainHeld) } };
   const labFiles = review.labFiles.map((l) => {
     const { needsColumnDay, waits, days: _days, ...old } = l as typeof l & { needsColumnDay?: boolean; waits?: readonly string[]; days?: unknown };
     expect(needsColumnDay ?? false).toBe(false);

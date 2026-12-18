@@ -66,7 +66,7 @@ describe('upload view for the phone: each value as the report printed it', () =>
     const row = v.sections.flatMap((x) => (x.kind === 'unsure' ? x.rows : []))[0];
     expect(row).toMatchObject({ ref: 'v0', replace: 'Replace', replaceLabel: 'Replace the saved LDL cholesterol value from 1 Nov 2026', replacing: false });
     expect(row.replaces).toBeTruthy();
-    expect([row.value, row.unit, row.held]).toEqual(['3.1', 'mmol/L', '2 mmol/L']);
+    expect([row.value, row.unit, row.held]).toEqual(['3.1', 'mmol/L', '2.0 mmol/L']); // the saved value as its grid cell reads (US-13 AC3a)
   });
 
   // PR 1908 review, US-12 AC20: an older build corrected "> 60" to 85 by copying the row, so the

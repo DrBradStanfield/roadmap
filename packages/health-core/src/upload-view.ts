@@ -14,7 +14,9 @@ import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file'
 import { effectiveComparator, isReadableRow } from './readable-rows';
 import { type MetricType } from './units';
 import { getDisplayLabel } from './units-display';
-import type { CellUnit } from './cell-unit';
+import { cellLabel, limitCellText, type CellUnit } from './cell-unit';
+import { cellUnitFor } from './record-display-units';
+import { isCoreRow } from './core-rows';
 import { shownValue, type ShownValue } from './cell-input';
 import { filesCounted, inFlight, RETRYABLE, saveEnabled, uploadFileName, type FileStatus, type SaveOutcome, type UploadFile, type UploadState } from './upload-flow';
 import { labReadFound, planIsEmpty, uploadSavePlan, type UploadSavePlan } from './upload-plan';
@@ -221,13 +223,15 @@ export const savesOn = (day: string | null | undefined, reportDay: string | null
   day == null ? null : validDay(day, { now })?.slice(0, 10) ?? reportDay?.slice(0, 10) ?? null;
 
 /** A held row as readers show it: its number with the limit sign this build reads in it (an older build's
- *  copied sign on a correction left out, US-12 AC20) and its unit; never a row no reader can read (US-65 AC3). */
-export function heldText(row: FileMeasurement | FileLabValue | undefined, record: RoadmapFile): string | null {
+ *  copied sign on a correction left out, US-12 AC20) and its unit; never a row no reader can read (US-65 AC3). A core
+ *  value or vital reads as its grid cell, in `unitOf`'s unit (the record's units when none is given, US-13 AC3a). */
+export function heldText(row: FileMeasurement | FileLabValue | undefined, record: RoadmapFile, unitOf = (m: MetricType) => cellUnitFor(record, m)): string | null {
   if (!row) return null;
   if (!isReadableRow('metricType' in row ? 'measurements' : 'labValues', row)) return UNREADABLE_VALUE_TEXT;
-  const unit = 'metricType' in row ? getDisplayLabel(row.metricType as MetricType, 'si') : row.unit;
   const comparator = 'metricType' in row ? effectiveComparator(record.measurements, row) : effectiveComparator(record.labValues, row);
-  return [withComparator(String(row.value), comparator), unit].filter(Boolean).join(' ');
+  if (!('metricType' in row) && !isCoreRow(row)) return [withComparator(String(row.value), comparator), row.unit].filter(Boolean).join(' ');
+  const metric = ('metricType' in row ? row.metricType : row.metricName) as MetricType;
+  return `${limitCellText(metric, row.value, unitOf(metric), comparator)} ${cellLabel(metric, unitOf(metric))}`;
 }
 
 /** `promised`: while saving, what the press promised (`reviewed`), by `fileId:ref`; null when every written row saves. */
@@ -245,7 +249,7 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
     return { ...facts, dayLine, ...row,
       replace: heldId ? REVIEW_CELL_TEXT.replace : null,
       replaceLabel: heldId && dayLine ? REVIEW_CELL_TEXT.replaceLabel(v.label, dayLine) : null,
-      held: heldText(heldId ? rows.get(heldId) : undefined, record),
+      held: heldText(heldId ? rows.get(heldId) : undefined, record, unitOf),
       // A refused copy says only why, as the web's refused row; one in a conflict keeps its caption, as the web's copy row
       // (owner, 2026-12-07).
       copy: v.copy && !(row.error && !row.reasons.includes('conflict')) ? NOT_SAVED_TEXT.sameDay : null,

@@ -216,7 +216,7 @@ export function uploadList(s: UploadState, record: RoadmapFile, now: string, rev
       saves: c.v.sent && c.v.writes && (!promised || promised.has(`${c.fileId}:${c.ref}`)),
       ticked: c.ticked, typed: c.typed, input: c.at.kind === 'core' && !isCellMetric(c.at.value.metric) ? 'none' : 'number',
       shown, error,
-      replaces, replacing, held: heldText(replaces ? rowsById.get(replaces) : undefined, record),
+      replaces, replacing, held: heldText(replaces ? rowsById.get(replaces) : undefined, record, unitOf),
       attention: check || touched, reasons,
       name: REVIEW_CELL_TEXT.rowName(c.v.label, from, again), dayLine: dayLine || null, again,
       replaceLabel: replaces && dayLine ? REVIEW_CELL_TEXT.replaceLabel(c.v.label, dayLine) : null,
