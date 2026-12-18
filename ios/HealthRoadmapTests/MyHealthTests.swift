@@ -152,8 +152,8 @@ final class MyHealthTests: XCTestCase {
     }
 
     /// US-57 AC13, US-54 (2026-12-18, the owner's rule): when onboarding ends the person is at the top of
-    /// My health. Onboarding asks no waist, so on the record it leaves (sex, birth, height, weight) tip 1
-    /// must still have a row near the top; before, it passed with no anchor, and with no Weight & diabetes
+    /// My health. Onboarding asks no waist, so on the record it leaves (sex, birth, height, weight) the waist
+    /// row is drawn empty and tip 1 sits on it; before, it passed with no anchor, and with no Weight & diabetes
     /// card tip 2 passed too, so the tour scrolled straight to Blood tests.
     func testTipOneAnchorsOnTheFirstRowSoOnboardingEndsAtTheTop_US57_AC13() throws {
         let year = Calendar.current.component(.year, from: .now)
@@ -166,11 +166,11 @@ final class MyHealthTests: XCTestCase {
         record["profile"] = person
         record["measurements"] = [Self.measurement("o1", "weight", 70, today)]
         let page = try page(try text(record))
-        XCTAssertNil(page.waist, "onboarding asks no waist")
+        XCTAssertNil(page.waist?.latest, "onboarding asks no waist, so its row is drawn empty")
         XCTAssertNotNil(page.weight, "onboarding requires the weight")
-        XCTAssertEqual(page.firstWeightRow?.metric, "weight", "the first row drawn is the weight")
+        XCTAssertEqual(page.firstWeightRow?.metric, "waist", "the first row drawn is the empty waist row")
         XCTAssertEqual(MyDataView.tourTargets(page)[.snapshot], TourTarget(id: MyDataView.firstRow, atTop: false),
-                       "tip 1 anchors on the weight row at the top, so the tour does not start at Blood tests")
+                       "tip 1 anchors on the first row at the top, so the tour does not start at Blood tests")
     }
 
     // MARK: AC3
