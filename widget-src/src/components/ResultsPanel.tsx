@@ -17,8 +17,8 @@ import { FeedbackForm } from './FeedbackForm';
 import type { AlcoholQuestion } from './AlcoholQuestion';
 import { getMarketCountry } from '../lib/market-country';
 import { observeVisibility } from '../lib/observe-visibility';
-import { ColumnHeader } from './ColumnHeader';
-import { GroupedSuggestionCard, NO_HIGHLIGHTS, QuickStats, SuggestionCard, type Highlights, type OpenEvidence } from './PlanCards';
+import { DoctorVisitReport, type ReportReader } from './DoctorVisitReport';
+import { NO_HIGHLIGHTS, type Highlights, type OpenEvidence } from './PlanCards';
 import { emailPulses, pdfBox, PlanPdf, storagePulse, useEmailCaptureState, usePlanPrint } from './PlanPdf';
 import { useHighlights } from '../hooks/useHighlights';
 
@@ -37,7 +37,7 @@ export interface PlanView {
   urgent: { title: string; cardId: string } | null;
   /** Each topic's card DOM ids, urgent and the rest, in its cards' order: their place on the page, never what they found (US-09 AC7d). */
   cardIds: ReadonlyMap<TopicId, { urgent: string[]; others: string[] }>;
-  /** The reasons open on screen; the PDF prints them open (US-62 AC28). Provide it as OpenEvidenceContext. */
+  /** The reasons open on screen (US-62 AC28). Provide it as OpenEvidenceContext. */
   evidence: OpenEvidence;
   /** US-61 AC8: on the Supplements section, so its products count once it is on screen. */
   supplementsRef: React.RefObject<HTMLElement>;
@@ -49,35 +49,6 @@ export interface PlanView {
   attention: boolean;
   /** The plan as Save as PDF prints it (US-08): drawn, hidden, only while getReportHtml copies it. */
   report: React.ReactNode;
-}
-
-/**
- * The plan as its PDF has always printed it (US-08, US-18, US-62 AC28): its
- * title, the tiles, the suggestions by priority (planSections) with the reasons
- * opened on screen, the disclaimer and the privacy link. Hidden, and drawn only
- * while getReportHtml copies it: My health shows the same cards by topic.
- */
-function PlanReport({ tiles, sections, alcoholQuestion }: { tiles: StatTile[]; sections: UsPlanSection[]; alcoholQuestion?: AlcoholQuestion }) {
-  return (
-    <div className="health-results-panel hr-report" hidden>
-      <ColumnHeader title="Your plan to discuss with your doctor"/>
-      <QuickStats tiles={tiles}/>
-      <section className="suggestions-section">
-        {sections.map((section) => (
-          <div key={section.key} className={`suggestions-group${section.key === 'skin' || section.key === 'supplements' ? ` ${section.key}-group` : ''}`}>
-            <h4 className={`suggestions-group-title ${section.key}`}>{section.title}</h4>
-            {section.cards.map((card) => (card.suggestions.length > 1
-              ? <GroupedSuggestionCard key={card.category} card={card} highlightedIds={NO_HIGHLIGHTS} fadingOutIds={NO_HIGHLIGHTS} alcoholQuestion={alcoholQuestion} />
-              : <SuggestionCard key={card.suggestions[0].id} suggestion={card.suggestions[0]} alcoholQuestion={alcoholQuestion} />))}
-          </div>
-        ))}
-      </section>
-      <div className="health-disclaimer">
-        <strong>Disclaimer:</strong> {DISCLAIMER}
-      </div>
-      <PrivacyLink/>
-    </div>
-  );
 }
 
 function PrivacyLink() {
@@ -100,7 +71,7 @@ interface PlanViewOptions {
   /** The erase the screen shows (useErase): the PDF window and the open reasons are this record's. */
   shownErase: string;
   isValid: boolean;
-  /** The plan's tiles, for the PDF. */
+  readReport?: ReportReader;
   tiles: StatTile[];
   /** The form's questions, so a medicine or screening suggestion sits on the row that asks it. */
   forms: PlanForms;
@@ -113,7 +84,7 @@ interface PlanViewOptions {
   alcoholQuestion?: AlcoholQuestion;
 }
 
-export function usePlanView({ results, shownErase, isValid, tiles, forms, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, cardsShown, alcoholQuestion }: PlanViewOptions): PlanView {
+export function usePlanView({ results, shownErase, isValid, readReport, forms, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, cardsShown, alcoholQuestion }: PlanViewOptions): PlanView {
   const { print, handlePrint, forget } = usePlanPrint(!!results, hasUnsavedLongitudinal, onSaveLongitudinal);
 
   const capture = useEmailCaptureState();
@@ -187,7 +158,12 @@ export function usePlanView({ results, shownErase, isValid, tiles, forms, hasUns
   // US-09 AC19: the storage button's pulse.
   const attention = storagePulse({ shopify: SHOPIFY_SURFACE, state: capture.state, gateSkipped: capture.gateSkipped, knownMinor: !!results?.knownMinor, pdfOpened: print.opened });
 
-  const report = planned && print.phase === 'drawing' && <PlanReport tiles={tiles} sections={sections} alcoholQuestion={alcoholQuestion}/>;
+  const report = planned && print.phase === 'drawing' && (
+    <DoctorVisitReport read={readReport}>
+      <div><strong>Disclaimer:</strong> {DISCLAIMER}</div>
+      <PrivacyLink/>
+    </DoctorVisitReport>
+  );
   const pdf = (
     <PlanPdf key={shownErase} mode={pdfMode} formStage={formStage} capture={capture}
              print={print} onPrint={handlePrint} onCapturePrint={() => handlePrint('capture')}/>

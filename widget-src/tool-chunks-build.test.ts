@@ -131,6 +131,13 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
     // With source maps on, as the Pages build ships them.
     beforeAll(async () => { out = await emitted(standaloneFactory({ command: 'build', mode: 'production' }), true); }, 180_000);
 
+    it('ships the print styles without the product overlay or report subscription on Pages', () => {
+      const entry = chunks(out).find(c => c.isEntry)!;
+      expect(entry.code.includes('.hr-report .education')).toBe(true);
+      expect(entry.map?.sources.some(path => path.endsWith('us-products.ts'))).toBe(false);
+      expect(entry.code.includes('klaviyoCapture')).toBe(false);
+    });
+
     it('each retry asks for the chunk\'s real hashed name: the history chunk, the upload chunk, its PDF and JSZip chunks (US-62 AC53, US-12 AC34, AC36)', () => {
       const all = chunks(out);
       const lazy = (name: string) => all.find((c) => c.isDynamicEntry && c.name === name)!;

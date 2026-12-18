@@ -223,10 +223,10 @@ function savePdf(view: RenderResult) {
   press(pdf);
   fireEvent.click(pdf);
 }
-/** The LDL figure on the plan: its tile on the page (the onboarding's, or the PDF's), else the tile the plan holds. */
+/** The LDL figure on the plan: its tile on the page, else the tile the plan holds. */
 const ldlTile = (container: HTMLElement) => Array.from(container.querySelectorAll('.stat-card'))
   .find((c) => c.querySelector('.stat-label')?.textContent === 'LDL cholesterol')?.querySelector('.stat-value')?.textContent
-  ?? (container.ownerDocument === document ? planLdl() : undefined);
+  ?? planLdl();
 const planLdl = () => {
   const tile = planSeen.tiles.find((t) => t.label === 'LDL cholesterol');
   return tile && `${tile.value} ${tile.unit}`;
@@ -283,13 +283,13 @@ function rotatablePhone() {
     await wait(200);
   };
 }
-/** Save as PDF, and the LDL figure on the page it prints. */
 async function printedLdl(view: RenderResult) {
   let printed = '';
   vi.stubGlobal('open', () => ({ document: { write: (html: string) => { printed = html; }, close() {} }, print() {} }));
   savePdf(view);
   await waitFor(() => expect(printed).not.toBe(''));
-  return ldlTile(new DOMParser().parseFromString(printed, 'text/html').body);
+  return [...new DOMParser().parseFromString(printed, 'text/html').querySelectorAll('tbody tr')]
+    .find(row => row.querySelector('th')?.textContent === 'LDL cholesterol')?.querySelector('td')?.textContent;
 }
 
 beforeEach(() => {

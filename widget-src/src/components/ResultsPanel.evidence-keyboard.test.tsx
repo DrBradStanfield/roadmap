@@ -18,6 +18,9 @@ vi.mock('../lib/build-flags', () => ({ SHOPIFY_SURFACE: false }));
 vi.mock('../lib/assistant-config', () => ({ getSkipEmailGate: () => false }));
 vi.mock('./FeedbackForm', () => ({ FeedbackForm: () => null }));
 import { PlanHost as ResultsPanel } from '../testing/plan-host';
+import { createEmptyFile, createMeasurement } from '@roadmap/health-core/roadmap-file';
+import { buildRecordScreen } from '@roadmap/health-core/record-screen';
+import { subjectKey } from '../lib/my-data-rows';
 import { PlanTile } from './PlanCards';
 
 afterEach(cleanup);
@@ -160,26 +163,39 @@ describe("US-07 AC16a: an open tile's links are not inside its button", () => {
 
 describe('US-07 AC16: the printed plan keeps them', () => {
   // The PDF's copy of the plan is drawn only while Save as PDF copies it (US-62 AC26).
-  it('the PDF snapshot, which drops buttons, still holds the tiles and the toggles', async () => {
+  it('prints the reading and its education without controls', async () => {
     const { getReportHtml: real } = await vi.importActual<typeof import('../lib/roadmap-data')>('../lib/roadmap-data');
     const { getReportHtml } = await import('../lib/roadmap-data');
     let html = '';
     vi.mocked(getReportHtml).mockImplementation(real);
     vi.stubGlobal('open', () => ({ document: { write: (h: string) => { html = h; }, close() {} }, print() {} }));
-    const view = plan();
+    const now = '2026-11-01T12:00:00Z';
+    const file = createEmptyFile({ deviceId: 'test', now });
+    file.profile.heightCm = 175;
+    file.measurements.push(createMeasurement({ id: 'm', metricType: 'ldl', value: 4.9, recordedAt: now, createdAt: now }));
+    const screen = buildRecordScreen(file, now, {}, { products: null, idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }) });
+    const view = render(<ResultsPanel results={calculateHealthResults(inputs)} isValid readReport={() => ({ screen, file })}/>);
     expect(view.container.querySelector('.health-results-panel')).toBeNull(); // not drawn on screen
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
     await vi.waitFor(() => expect(html).not.toBe(''));
-    vi.unstubAllGlobals();
     expect(view.container.querySelector('.health-results-panel')).toBeNull();
     const printed = new DOMParser().parseFromString(html, 'text/html');
-    expect(Array.from(printed.querySelectorAll('.stat-label')).map((l) => l.textContent)).toContain('LDL cholesterol');
-    expect(printed.querySelectorAll('.evidence-toggle').length).toBeGreaterThan(1);
+    expect(printed.querySelector('tbody')?.textContent).toContain('4.9');
+    expect(printed.querySelector('.education a')).toBeTruthy();
+    expect(printed.querySelector('button, details, .evidence-toggle')).toBeNull();
+    expect(printed.querySelector('footer a')?.getAttribute('href')).toBe('https://drstanfield.com/pages/connector-privacy');
+    expect(printed.querySelector('footer')?.textContent?.includes('Disclaimer:')).toBe(true);
+    // The browser returns from print() on cancellation too. Printing again after opening a reason is identical.
+    fireEvent.click(view.getAllByRole('button', { name: /Why this suggestion\?/ })[0]);
+    const first = html;
+    html = '';
+    fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
+    await waitFor(() => expect(html === first).toBe(true));
+    vi.unstubAllGlobals();
   });
 });
 
-// US-62 AC28, review re-check: which reasons are open is the screen's and its PDF's,
-// and an erase forgets it with the record.
+// An erase forgets the screen's open reasons with the record.
 it('Delete all my data closes every opened reason', async () => {
   const results = calculateHealthResults(inputs)!;
   const view = render(<ResultsPanel results={results} isValid tiles={statTiles(results, { unitSystem: 'si' })} onDeleteData={async () => true}/>);

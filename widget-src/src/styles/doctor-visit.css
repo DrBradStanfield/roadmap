@@ -1,0 +1,28 @@
+.hr-report {
+  background: white;
+  color: black;
+  font: 11pt/1.4 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.hr-report h1 { font-size: 19pt; }
+.hr-report h2 { font-size: 15pt; border-bottom: 1pt solid; }
+.hr-report h3 { font-size: 13pt; }
+.hr-report h4 { font-size: 11pt; }
+.hr-report :is(h1,h2,h3,h4) { margin: 1em 0 .35em; break-after: avoid; }
+.hr-report p { margin: .35em 0; white-space: pre-line; orphans: 3; widows: 3; }
+.hr-report :is(ul,ol) { padding-left: 1.5em; margin: .35em 0; }
+.hr-report li { margin-bottom: .25em; break-inside: avoid; }
+.hr-report table { width: 100%; border-collapse: collapse; font-size: 10pt; table-layout: fixed; }
+.hr-report thead { display: table-header-group; break-after: avoid; }
+.hr-report tr { break-inside: avoid; }
+.hr-report :is(td,th) { text-align: left; padding: .4em .25em; border-bottom: .5pt solid; }
+.hr-report th:first-child { width: 26%; }
+.hr-report th:nth-child(2) { width: 23%; }
+.hr-report svg { max-width: 100%; width: 62pt; height: 18pt; }
+.hr-report a { color: inherit; font-size: 10pt; }
+.hr-report a::after { content: " " attr(href); }
+.hr-report footer { margin-top: 2em; border-top: 1pt solid; padding-top: 1em; }
+@media print {
+  .hr-report .education { break-before: page; }
+  .hr-report :is(h1,h2,h3,h4) + p { break-inside: avoid; }
+}

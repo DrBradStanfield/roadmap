@@ -13,7 +13,8 @@ import type { AlcoholQuestion } from '../components/AlcoholQuestion';
 
 const NO_FORMS = { medications: [], screenings: [], screeningNote: null };
 
-export function PlanHost({ results, isValid, tiles = [], showEmailCapture, formStage, syncControl, remindersSection, onDeleteData, isDeleting, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal, shownErase = '', cardsShown = true }: {
+export function PlanHost({ readReport, results, isValid, tiles = [], showEmailCapture, formStage, syncControl, remindersSection, onDeleteData, isDeleting, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal, shownErase = '', cardsShown = true }: {
+  readReport?: Parameters<typeof usePlanView>[0]['readReport'];
   results: HealthResults | null;
   isValid: boolean;
   tiles?: StatTile[];
@@ -33,7 +34,7 @@ export function PlanHost({ results, isValid, tiles = [], showEmailCapture, formS
 }) {
   // A successful Delete here moves the erase, as useErase does.
   const [erased, setErased] = useState(0);
-  const plan = usePlanView({ results, shownErase: `${shownErase}:${erased}`, isValid, tiles, forms: NO_FORMS, showEmailCapture, formStage, cardsShown, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal });
+  const plan = usePlanView({ readReport, results, shownErase: `${shownErase}:${erased}`, isValid, tiles, forms: NO_FORMS, showEmailCapture, formStage, cardsShown, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal });
   const planned = isValid && !!results;
   return (
     <OpenEvidenceContext.Provider value={plan.evidence}>
