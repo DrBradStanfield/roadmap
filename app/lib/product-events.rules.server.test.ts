@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { PER_ACTION_EVENT_NAMES, PRODUCT_EVENT_NAMES, UPLOAD_OUTCOME_KEYS, UPLOAD_REVIEW_KEYS } from '../../packages/health-core/src/product-events';
 import { LIMIT_TEST_WORDS } from '../../packages/health-core/src/lab-extraction';
-import { parseProductEvent, productEventSchema } from './product-events.server';
+import { parseProductEvent, productEventSchema, SERVER_VISITOR_ID } from './product-events.server';
 
 vi.mock('@sentry/react-router', () => ({ captureMessage: vi.fn(), captureException: vi.fn() }));
 vi.mock('./supabase-client.server', () => ({ supabaseAdmin: null }));
@@ -9,6 +9,22 @@ vi.mock('./supabase-client.server', () => ({ supabaseAdmin: null }));
 const visitorId = '5f0e3e9a-6c1f-4b1a-9a3e-2d4c8b7a6f5e';
 const eventName = 'drive_reconnect_check';
 const outcomes = ['ok', 'missing', 'failed', 'skipped', 'incomplete'];
+
+it.each(['pdf_email_submitted', 'pdf_window_opened'])('US-79 accepts %s from a browser by name alone', (eventName) => {
+  const event = { eventName, visitorId };
+  expect(PRODUCT_EVENT_NAMES).toContain(eventName);
+  expect(parseProductEvent(event)).toEqual(event);
+  expect(parseProductEvent({ ...event, visitorId: SERVER_VISITOR_ID })).toBeNull();
+});
+
+it.each(['pdf_email_submitted', 'pdf_window_opened'])('US-79 keeps no extra field on %s', (eventName) => {
+  const event = { eventName, visitorId };
+  for (const extra of [{ email: 'test@example.com' }, { value: 5.5 }, { count: 1 }, { provider: 'dropbox' }]) {
+    expect(parseProductEvent({ ...event, metadata: extra })).toBeNull();
+    // A stray top-level field is dropped, never stored.
+    expect(parseProductEvent({ ...event, ...extra })).toEqual(event);
+  }
+});
 
 it('US-09 AC78 counts each Drive check with only its outcome', () => {
   expect(PER_ACTION_EVENT_NAMES).toContain(eventName);
@@ -67,6 +83,8 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
       "": [
         "blood_test_moved",
         "chat_panel_shown",
+        "pdf_email_submitted",
+        "pdf_window_opened",
         "chat_question_archived",
         "alcohol_question_answered",
         "onboarding_done",
