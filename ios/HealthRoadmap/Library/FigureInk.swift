@@ -56,9 +56,10 @@ struct FrameSpace {
     let scale: CGFloat
     let origin: CGPoint
 
-    init(size: CGSize) {
-        scale = min(size.height, size.width / Self.aspect)
-        origin = CGPoint(x: (size.width - scale * Self.aspect) / 2, y: (size.height - scale) / 2)
+    /// A frame `aspect` wide (a scene's own, or the Swift drawings' 1.6), centred in `size`.
+    init(size: CGSize, aspect: CGFloat = Self.aspect) {
+        scale = min(size.height, size.width / aspect)
+        origin = CGPoint(x: (size.width - scale * aspect) / 2, y: (size.height - scale) / 2)
     }
 
     func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: origin.x + x * scale, y: origin.y + y * scale) }
@@ -67,8 +68,11 @@ struct FrameSpace {
         CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
     }
 
-    /// A line width given in frame units, never under a point.
-    func line(_ width: Double, _ ink: FigureInk) -> CGFloat { max(1, width * scale) * ink.weight }
+    /// A line width given in frame units, never under `minimum` points, times `weight` (heavier under Increase Contrast).
+    func line(_ width: Double, minimum: Double, weight: CGFloat) -> CGFloat { max(minimum, width * scale) * weight }
+
+    /// A Swift drawing's line width: never under a point, in `ink`'s weight.
+    func line(_ width: Double, _ ink: FigureInk) -> CGFloat { line(width, minimum: 1, weight: ink.weight) }
 
     /// Smooth 0-to-1 progress of `t` across `start...end`: 0 before, 1 after, eased between. A drawing's phases use it.
     static func ease(_ t: Double, _ start: Double, _ end: Double) -> Double {

@@ -72,7 +72,7 @@ struct NumberedSteps: View {
 /// with the line that introduces it, or a block as it is.
 struct ReadingPieceView: View {
     let piece: LibraryReadingPiece
-    var figure: LibraryFigureKey?
+    var figure: StagedFigure?
     var marked: Int?
     var tap: ((Int) -> Void)?
 

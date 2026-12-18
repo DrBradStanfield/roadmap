@@ -2549,6 +2549,26 @@ app" (Brad 2026-11-23). Pinned by
   item's label then text as sent, the page title alone, sources open. Each client still decides one thing itself: the
   iPhone stacks every label above its text at an accessibility text size; the web drops the column when its width is
   narrow (a container query in `library.css`).
+- **Library drawings as data (US-77 AC37, 2026-12-18):** waist to height is drawn from health-core's scene
+  (`library/figures/`, format version 1), served with its palette, Increase Contrast weight and thinnest line by the
+  optional door `libraryFigureJson(id)` (null for a figure with no scene; the bridge id is unchanged). The engine checks
+  every registered scene with `validateScene` once when it loads; the door only looks up. Why: one picture, one source;
+  the web draws the same scene (`FigureStage.tsx`). Released iPhone builds read this format strictly. A scene that uses
+  anything a shipped build does not know (a new field, kind, easing or version) draws nothing on that build, and its
+  words stay. So existing scenes stay inside what shipped builds read; a scene needing something new carries the next
+  version number. `FigureScene.swift` checks structure (version, keys, kinds, easings; `SceneArt` the colour names) and
+  only the values its own code needs to be safe (keyframe times strictly increasing within 0...1, two keyframes or
+  more, aspect, duration, segment ends, stroke width and radii above 0, a trimmed layer of one shape, the array caps);
+  `validateScene` owns every other value, since a scene only arrives from a signed engine that checked it. The shared
+  table `figure-scene-cases.json` pins the two readers together. `SceneDrawing.swift` follows the format's paint rules
+  (scene.ts): each layer one group under its opacity and its own clip, each shape filled then stroked, round strokes
+  round-capped and round-joined, others butt-capped and mitered at limit 4, trim only on one shape. `Track.at` samples as
+  `sample.ts` does (`figure-sample-cases.json`). Per US-25 AC74 Swift keeps no copy of the drawing: without the answer
+  waist to height draws nothing and the page keeps every word. `FigurePlayback` stays the iPhone's playback machine; a
+  scene's progress is its animated clock. The three drawings the format cannot express yet (waist measuring, blood
+  pressure, ApoB) stay in Swift with `FigureInk`, whose colours `library-figure.test.ts` keeps equal to the shared
+  palette; a scene the engine serves for one of them takes its place. One `FigureGround` draws every drawing's ground
+  from a top and bottom colour pair. Exported frames of the Swift drawing and the scene matched to anti-aliasing only.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.
