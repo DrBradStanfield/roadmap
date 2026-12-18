@@ -55,7 +55,7 @@ export function useWidgetSave(args: {
         step({ type: 'failed', chosen, seen: seenAfterFailure(state.current!.seen, values, chosen, outcome.staged) });
         return false;
       }
-      // At once, a field found changed may be an earlier save's own row, its write unanswered: asked again behind it.
+      // At once, a field found changed may be an earlier save's own row, its write unanswered: not marked a conflict, asked again behind it.
       const again = atOnce ? outcome.changed : [];
       const refused = new Set([...outcome.refused, ...again]);
       const settled = new Set([...chosen].filter((f) => !refused.has(f)));
@@ -72,7 +72,7 @@ export function useWidgetSave(args: {
         for (const f of ['weight', 'waist'] as const) if (settled.has(f)) out[f] = days[f];
         return out;
       });
-      const { waistKept } = step({ type: 'stored', settled, saved: outcome.saved, changed: outcome.changed, seen: seenWith(state.current!.seen, settled) });
+      const { waistKept } = step({ type: 'stored', settled, saved: outcome.saved, changed: outcome.changed.filter((f) => !again.includes(f)), seen: seenWith(state.current!.seen, settled) });
       // waist_widget_saved goes once per page view, once a waist is kept and a ratio exists (Brad 2026-11-18, review R9).
       if (waistKept && !pageView.savedCounted && resultsFor(record, unit)?.whtr) {
         pageView.savedCounted = true;

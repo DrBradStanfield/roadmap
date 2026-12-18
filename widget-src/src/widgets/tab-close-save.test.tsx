@@ -107,9 +107,9 @@ describe('US-74 AC4a: the waist widget saves a typed entry when the tab closes',
     expect(active('waist')).toEqual([95]);
   });
 
-  it.each([['pagehide', true], ['pagehide', false], ['hidden', true]] as const)('a save still on its way (height and waist left, the write not answered), then weight typed, waist and height changed, tab %s: the device holds that save and, on a close, the weight; the page stays (that write answered before the next leave: %s): the newer entries are saved', async (event, answerFirst) => {
-    const answer = held();
-    render(<WaistToHeightWidget />);
+  it.each([['pagehide', 'that write answered, then the boxes left'], ['pagehide', 'the boxes left, then that write answered'], ['hidden', 'that write answered, then the boxes left'], ['pagehide', 'the next-step link clicked, then that write answered'], ['hidden', 'the next-step link clicked, then that write answered']] as const)('a save still on its way (height and waist left, the write not answered), then weight typed, waist and height changed, tab %s: the device holds that save and, on a close, the weight; the page stays, %s: the newer entries are saved, and the link follows only once they are', async (event, then) => {
+    const answer = held(), answerFirst = then.startsWith('that'), atLink: unknown[] = [];
+    render(<WaistToHeightWidget nextUrl="/next" nextLabel="Next step" navigate={() => { atLink.push([height(), active('waist'), active('weight')]); }} />);
     type(/^Height/, '180'); type(/^Waist/, '94');
     fireEvent.focusIn(document.body); // left: the save stages both, then waits on the write
     await act(async () => { await Promise.resolve(); });
@@ -119,9 +119,9 @@ describe('US-74 AC4a: the waist widget saves a typed entry when the tab closes',
     expect([height(), active('waist'), active('weight')]).toEqual([180, [94], event === 'hidden' ? [] : [82]]);
     // The page stays (back-forward cache, iOS leaving the app): what the hide could not save is saved once that write is answered.
     if (answerFirst) { answer(); await settled(); expect([height(), active('waist')]).toEqual([181, event === 'hidden' ? [94] : [95]]); }
-    fireEvent.focusIn(document.body); if (!answerFirst) { await settled(); answer(); } // the boxes left, then answered
-    await settled(); await settled();
-    expect([box(/^Waist/).value, height(), active('waist'), active('weight')]).toEqual(['95', 181, [95], [82]]);
+    if (then.includes('link')) fireEvent.click(screen.getByText('Next step')); else fireEvent.focusIn(document.body); if (!answerFirst) { await settled(); answer(); }
+    await settled(); await settled(); // the link's spy reads the device copy when it is called
+    expect([box(/^Waist/).value, height(), active('waist'), active('weight'), atLink]).toEqual(['95', 181, [95], [82], then.includes('link') ? [[181, [95], [82]]] : []]);
   });
 });
 
