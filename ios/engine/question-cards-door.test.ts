@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cardsAboveQuestions } from '../../packages/health-core/src/library/question-cards';
-import { TOPICS } from '../../packages/health-core/src/plan-sections';
+import { TOPICS, type TopicCard } from '../../packages/health-core/src/plan-sections';
 import { recordGoldenRecords, recordGrid } from '../../packages/health-core/src/record-plan.fixtures';
 import { questionCardsJson, screenJson } from './entry';
 import { parityFixtures } from './fixtures.mjs';
@@ -25,7 +25,7 @@ const records: Array<[string, unknown]> = [
 ];
 
 type Placement = { underRows: string[]; amongCards: string[]; cardsAbove: number; last: string[] };
-type Card = { category: string; suggestions: Array<{ id: string }> };
+type Card = Pick<TopicCard, 'category' | 'suggestions'>;
 
 describe('US-77 AC32: questionCardsJson agrees with screenJson', () => {
   it.each(records)('%s', (_name, record) => {

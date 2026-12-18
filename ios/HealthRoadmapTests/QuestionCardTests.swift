@@ -34,7 +34,9 @@ final class QuestionCardTests: XCTestCase {
     }
 
     func testEveryCardIsShortSpecificAndStatic() throws {
-        for card in try answer().cards {
+        let cards = try answer().cards
+        XCTAssertFalse(cards.isEmpty, "the engine sends cards to check")
+        for card in cards {
             XCTAssertTrue((3...5).contains(card.sections.count), "\(card.id): \(card.sections.count) sections")
             XCTAssertFalse(card.sources.isEmpty, card.id)
             XCTAssertTrue(card.sources.allSatisfy { $0.link != nil }, card.id)

@@ -80,6 +80,8 @@ describe('US-77 AC32 where the question cards sit', () => {
   it('names only topics the iPhone knows (HealthTopic in TopicPlan.swift)', () => {
     const swift = readFileSync(join(__dirname, '../../../../ios/HealthRoadmap/MyData/TopicPlan.swift'), 'utf8');
     const known = swift.match(/enum HealthTopic: [^{]*\{\n\s*case ([\w, ]+)\n/)![1].split(', ');
-    for (const topic of Object.keys(placeQuestionCards(() => [], false).topics)) expect(known).toContain(topic);
+    const topics = Object.keys(placeQuestionCards(() => [], false).topics);
+    expect(topics).not.toHaveLength(0);
+    for (const topic of topics) expect(known).toContain(topic);
   });
 });
