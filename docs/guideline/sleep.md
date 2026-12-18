@@ -205,7 +205,7 @@ Brad keeps melatonin to 1 mg or less [Brad, melatonin reference], taken 3 to 4 h
 - In young adults, 0.3 mg or 1 mg taken 2 to 4 hours before bed helped them fall asleep sooner than placebo, with no next-morning effects on mood or performance tests [Zhdanova 1996].
 - Sustained-release pharmacokinetics come from a study of 5 mg capsules in 16 people, funded by the ingredient's maker, with two authors employed by it: about half the peak of immediate-release, and a half-life of about 5.1 hours against 1.0 hour [Thanawala 2024]. Levels after 4 hours were higher with sustained-release, but not significantly. Say "a lower peak, with a lower level kept going later into the night", not that melatonin is still present at 3 am. The study did not test Sleep's 0.8 mg dose.
 
-**Algorithm link:** `supplement-sleep` (always-show supplement card)
+**Algorithm link:** Melatonin (`supplement-sleep`), Glycine (`supplement-glycine`) and Magnesium (`supplement-magnesium`) are separate supplement cards.
 
 ### Magnesium
 

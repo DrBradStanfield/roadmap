@@ -421,64 +421,21 @@
     "title": "Consider a DEXA bone density scan",
     "description": "Dr Brad recommends a DEXA scan for all women from 50 and all men from 60. This is earlier than official guidelines, which recommend it for women from 65 and men from 70, or earlier with risk factors such as a previous fracture, smoking or certain medicines. A DEXA scan measures bone density and can find osteoporosis before a fracture. Discuss with your doctor."
    },
+   "supplement-micronutrient-base",
+   "supplement-vitamin-d3-k2",
+   "supplement-creatine",
+   "supplement-collagen",
+   "supplement-hyaluronic-acid",
+   "supplement-lutein-zeaxanthin",
+   "supplement-lycopene",
+   "supplement-tmg",
+   "supplement-taurine",
+   "supplement-omega3",
+   "supplement-sleep",
+   "supplement-glycine",
+   "supplement-magnesium",
    {
-    "order": 10,
-    "id": "supplement-micronutrient-base",
-    "priority": "info",
-    "category": "supplements",
-    "title": "Micronutrient base",
-    "description": "A meta-analysis of three COSMOS trial sub-studies (2024) found that a daily multivitamin improved global cognition and episodic memory in older adults. This suggests broad micronutrient support may benefit brain health alongside filling common dietary gaps. The WHO's 2026 dementia guideline recommends against vitamin B, vitamin E, omega-3 and multivitamin-mineral supplements to reduce the risk of cognitive decline and dementia in people without a diagnosed deficiency, a strong recommendation based on moderate-certainty evidence. It kept its earlier recommendation without reassessing supplements, and did not cite the COSMOS trials. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR. Guidelines do not recommend a daily multivitamin for everyone. Taking one is Dr Brad's view. Whether it suits you is worth discussing with your doctor or pharmacist."
-   },
-   {
-    "order": 11,
-    "id": "supplement-creatine",
-    "priority": "info",
-    "category": "supplements",
-    "title": "Creatine",
-    "description": "One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training. There is also an interesting signal that it may help memory, another possible benefit; formal reviews are mixed, with the clearest benefit in older adults. Whether it suits you is worth discussing with your doctor or pharmacist."
-   },
-   {
-    "order": 12,
-    "id": "supplement-collagen",
-    "priority": "info",
-    "category": "supplements",
-    "title": "Collagen peptides",
-    "description": "Collagen peptides may improve skin hydration and elasticity (Batool 2026). Whether it suits you is worth discussing with your doctor or pharmacist."
-   },
-   {
-    "order": 13,
-    "id": "supplement-lutein-zeaxanthin",
-    "priority": "info",
-    "category": "supplements",
-    "title": "Lutein and zeaxanthin",
-    "description": "Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene's lung cancer signal in former smokers. Whether it suits you is worth discussing with your doctor or pharmacist."
-   },
-   {
-    "order": 14,
-    "id": "supplement-tmg",
-    "priority": "info",
-    "category": "supplements",
-    "title": "TMG (trimethylglycine)",
-    "description": "TMG lowers blood homocysteine, according to a meta-analysis of randomized trials. Small trials suggest it may improve strength and power. Whether it suits you is worth discussing with your doctor or pharmacist."
-   },
-   {
-    "order": 15,
-    "id": "supplement-omega3",
-    "priority": "info",
-    "category": "supplements",
-    "title": "Omega-3",
-    "description": "A meta-analysis found omega-3 (EPA/DHA) reduces cardiovascular events and cardiac death. Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. If you have atrial fibrillation or take a blood thinner, check with your doctor first. In one trial (VITACOG), B vitamins slowed brain atrophy only with good omega-3 levels; another (FACIT) found the reverse. WHO's 2026 guideline recommends against omega-3 supplements to reduce the risk of cognitive decline and dementia in people without a diagnosed deficiency, a strong recommendation based on moderate-certainty evidence. It did not consider the omega-3 analyses of VITACOG or FACIT. It does not address omega-3 for heart health. Whether it suits you is worth discussing with your doctor or pharmacist."
-   },
-   {
-    "order": 16,
-    "id": "supplement-sleep",
-    "priority": "info",
-    "category": "supplements",
-    "title": "Sleep support",
-    "description": "An umbrella review of meta-analyses found melatonin may reduce the time taken to fall asleep and may improve sleep quality, with a good safety profile — useful as part of a good sleep-hygiene routine. Whether it suits you is worth discussing with your doctor or pharmacist."
-   },
-   {
-    "order": 17,
+    "order": 23,
     "id": "skin-moisturizer",
     "priority": "info",
     "category": "skin",
@@ -486,7 +443,7 @@
     "description": "Use a moisturizer containing ceramides and nicotinamide (vitamin B3) daily. Ceramides restore the skin barrier and reduce wrinkles, while nicotinamide improves hydration and reduces pigmentation."
    },
    {
-    "order": 18,
+    "order": 24,
     "id": "skin-sunscreen",
     "priority": "info",
     "category": "skin",
@@ -494,7 +451,7 @@
     "description": "Apply broad-spectrum SPF 50+ sunscreen daily to exposed skin. Beauty of Joseon Relief Sun SPF50+ PA++++ uses newer-generation chemical filters (Tinosorb S, Uvinul A Plus) that are photostable and do not absorb into the bloodstream."
    },
    {
-    "order": 19,
+    "order": 25,
     "id": "skin-retinoid",
     "priority": "info",
     "category": "skin",
@@ -502,7 +459,7 @@
     "description": "Consider discussing a topical retinoid, such as Adapalene or Tretinoin, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy. Tretinoin needs a prescription."
    },
    {
-    "order": 20,
+    "order": 26,
     "id": "skin-advanced",
     "priority": "info",
     "category": "skin",

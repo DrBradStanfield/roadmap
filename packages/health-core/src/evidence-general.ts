@@ -9,6 +9,7 @@
  * suggestions-lifestyle-always.ts, and each screening authority's statement and references in record-screening.ts.
  * The cool-room, dark-room and light-evening sleep cards carry no reason.
  */
+import { SUPPLEMENT_GUIDE } from './card-wording-general';
 import type { UsProductCardId } from './types';
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
 
@@ -49,8 +50,19 @@ export const REFS_BP_TRIALS: SuggestionReference[] = [
 
 export const GUIDELINES_BP = ['ISH/ESH 2023'];
 
+const MELATONIN_GUIDE_LINKS: SuggestionReference[] = [
+  { label: 'Fourtillan et al., 2001', url: 'https://doi.org/10.1152/ajpendo.2001.280.1.E11' },
+  { label: 'DeMuro et al., 2000', url: 'https://doi.org/10.1177/00912700022009422' },
+  { label: 'Zhdanova et al., 2001', url: 'https://doi.org/10.1210/jcem.86.10.7901' },
+  { label: 'Low et al., J Psychiatr Res 2020', url: 'https://doi.org/10.1016/j.jpsychires.2019.10.022' },
+];
+
+const COSMOS_GUIDE_LINKS: SuggestionReference[] = [
+  { label: 'COSMOS, NCT02422745', url: 'https://clinicaltrials.gov/study/NCT02422745' },
+  { label: 'Vyas et al., Am J Clin Nutr 2024', url: 'https://doi.org/10.1016/j.ajcnut.2023.12.011' },
+];
 const REFS_COSMOS: SuggestionReference[] = [
-  { label: 'Vyas 2024 – Multivitamin & cognition: COSMOS-Clinic + meta-analysis of 3 COSMOS sub-studies (Am J Clin Nutr)', url: 'https://doi.org/10.1016/j.ajcnut.2023.12.011' },
+  ...COSMOS_GUIDE_LINKS,
   { label: 'Baker 2023 – Multivitamin & cognitive function: COSMOS-Mind trial (Alzheimers Dement)', url: 'https://doi.org/10.1002/alz.12767' },
 ];
 const REF_WHO_DEMENTIA_2026: SuggestionReference = { label: 'WHO 2026 – Risk reduction of cognitive decline and dementia: guidelines, 2nd edition', url: 'https://www.who.int/publications/i/item/9789240123557' };
@@ -64,8 +76,6 @@ const REF_MPOD: SuggestionReference = { label: 'Wilson 2021 – Lutein/zeaxanthi
  * overlay (us-products.ts); never attached by the engine.
  */
 export const US_SUPPLEMENT_REFERENCES: Readonly<Partial<Record<UsProductCardId, SuggestionReference[]>>> = {
-  // No WHO dementia guideline.
-  'supplement-micronutrient-base': [...REFS_COSMOS, REF_K2_VKA, REF_USPSTF_2022_VITAMINS],
   // No cognition or memory references.
   'supplement-creatine': [REF_CREATINE_STRENGTH],
   // No macular degeneration trials.
@@ -195,13 +205,22 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
   // ── Supplements ────────────────────────────────────────────
 
   'supplement-micronutrient-base': {
-    reason: 'A comprehensive daily supplement can help fill nutritional gaps. The COSMOS trial enrolled men aged 60 and over and women aged 65 and over. A meta-analysis of its three cognition sub-studies (about 5,200 people) found that a daily multivitamin-mineral improved global cognition and episodic memory compared with placebo. The effect on global cognition was equivalent to about 2 years less cognitive ageing. This suggests broad micronutrient support may benefit brain health alongside physical health.\n\nThe WHO 2026 guideline on reducing the risk of cognitive decline and dementia recommends against vitamin B, vitamin E, omega-3 and multivitamin-mineral supplements for that purpose in people without a diagnosed deficiency. It is a strong recommendation based on moderate-certainty evidence; WHO gave the reason as \'unexpected harmful effects that outweigh any potential benefits\'. It kept its 2019 recommendation without reassessing supplements, and it did not cite the COSMOS trials.\n\nThe US Preventive Services Task Force (2022) found the evidence insufficient to weigh the benefits and harms of multivitamins for preventing heart disease or cancer in non-pregnant adults. Suggesting one daily is Dr Brad\'s view.\n\nThe base includes vitamin K2. In healthy volunteers taking a vitamin K antagonist, MK-7 (a form of vitamin K2) at 10 to 20 mcg a day lowered the INR enough to matter clinically in at least 40 to 60% of people, and 45 mcg a day lowered the group\'s average INR by about 40%. The study authors concluded that MK-7 supplements should be avoided with vitamin K antagonist therapy. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.',
+    reason: SUPPLEMENT_GUIDE.COSMOS + ' The effect on global cognition was equivalent to about 2 years less cognitive ageing.\n\nThe US Preventive Services Task Force (2022) found the evidence insufficient to weigh the benefits and harms of multivitamins for preventing heart disease or cancer in non-pregnant adults.\n\nThe base includes vitamin K2. In healthy volunteers taking a vitamin K antagonist, MK-7 (a form of vitamin K2) at 10 to 20 mcg a day lowered the INR enough to matter clinically in at least 40 to 60% of people, and 45 mcg a day lowered the group\'s average INR by about 40%. The study authors concluded that MK-7 supplements should be avoided with vitamin K antagonist therapy. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.',
     guidelines: [],
+    cardReferences: [...COSMOS_GUIDE_LINKS, REF_K2_VKA, REF_USPSTF_2022_VITAMINS],
     references: [
       ...REFS_COSMOS,
-      REF_WHO_DEMENTIA_2026,
       REF_K2_VKA,
       REF_USPSTF_2022_VITAMINS,
+    ],
+  },
+
+  'supplement-vitamin-d3-k2': {
+    reason: SUPPLEMENT_GUIDE.VITAMIN_D3_K2,
+    guidelines: [],
+    references: [
+      { label: 'Kuang et al., Food Funct 2020', url: 'https://doi.org/10.1039/c9fo03063h' },
+      REF_K2_VKA,
     ],
   },
 
@@ -226,6 +245,15 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
     ],
   },
 
+  'supplement-hyaluronic-acid': {
+    reason: SUPPLEMENT_GUIDE.HYALURONIC_ACID,
+    guidelines: [],
+    references: [
+      { label: 'Michelotti et al., Eur J Dermatol 2021', url: 'https://doi.org/10.1684/ejd.2021.4176' },
+      { label: 'Dolečková et al., Sci Rep 2025', url: 'https://doi.org/10.1038/s41598-025-32758-5' },
+    ],
+  },
+
   // US-61: AREDS framing (Brad): beta-carotene in AREDS slowed progression; in
   // AREDS2 lutein and zeaxanthin worked as well, without the lung cancer signal.
   'supplement-lutein-zeaxanthin': {
@@ -237,6 +265,14 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
       { label: 'AREDS2 2013 – Lutein + zeaxanthin and omega-3 fatty acids for age-related macular degeneration (JAMA)', url: 'https://doi.org/10.1001/jama.2013.4997' },
       // The 10-year follow-up is what shows lutein and zeaxanthin carry no lung cancer signal.
       { label: 'AREDS2 Report 28, 2022 – Long-term outcomes of lutein/zeaxanthin vs beta-carotene, including lung cancer (JAMA Ophthalmol)', url: 'https://doi.org/10.1001/jamaophthalmol.2022.1640' },
+    ],
+  },
+
+  'supplement-lycopene': {
+    reason: SUPPLEMENT_GUIDE.LYCOPENE,
+    guidelines: [],
+    references: [
+      { label: 'Cheng et al., Atherosclerosis 2017', url: 'https://doi.org/10.1016/j.atherosclerosis.2017.01.009' },
     ],
   },
 
@@ -253,6 +289,14 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
     ],
   },
 
+  'supplement-taurine': {
+    reason: SUPPLEMENT_GUIDE.TAURINE,
+    guidelines: [],
+    references: [
+      { label: 'Nie et al., Nutr Rev 2025', url: 'https://doi.org/10.1093/nutrit/nuaf220' },
+    ],
+  },
+
   'supplement-omega3': {
     reason: 'An updated meta-analysis of interventional trials found that omega-3 supplementation reduces cardiovascular events and cardiac death, with benefits increasing at higher doses. The effect appears strongest for EPA-rich formulations.\n\nHigher doses carry a cost. A meta-analysis of seven large cardiovascular trials found that omega-3 supplements raised the risk of atrial fibrillation, an irregular heart rhythm. The risk was greater in trials testing more than 1 g a day (hazard ratio 1.49) than in trials testing 1 g a day or less (1.12). Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined: benefit may rise with dose, but so may the risk of atrial fibrillation. If you have atrial fibrillation or take a blood thinner, check with your doctor first.\n\nOmega-3 levels may also matter for brain health. In one trial (VITACOG), B vitamin supplementation slowed brain atrophy by 40%, but only in participants with good omega-3 levels. When omega-3 was low, B vitamins had no effect. This suggests the cognitive benefit of B vitamins may depend on good omega-3 levels. A Dutch trial found the reverse. In FACIT (791 adults aged 50 to 70 with raised homocysteine), 800 mcg of folic acid a day improved global cognition and processing speed only in people with lower omega-3 levels. Omega-3 was not randomised in either trial, so how the two interact remains uncertain.\n\nThe WHO 2026 guideline on reducing the risk of cognitive decline and dementia recommends against omega-3, vitamin B, vitamin E and multivitamin-mineral supplements for that purpose in people without a diagnosed deficiency. It is a strong recommendation based on moderate-certainty evidence; WHO gave the reason as \'unexpected harmful effects that outweigh any potential benefits\'. It kept its 2019 recommendation without reassessing supplements, and it did not consider the omega-3 analyses of VITACOG or FACIT. It does not address omega-3 for heart health.',
     guidelines: [],
@@ -262,16 +306,37 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
       { label: 'Jernerén 2015 – B vitamins + omega-3 slow brain atrophy (Am J Clin Nutr)', url: 'https://doi.org/10.3945/ajcn.114.103283' },
       { label: 'Oulhaj 2016 – Omega-3 enhances B vitamin cognitive protection (J Alzheimers Dis)', url: 'https://doi.org/10.3233/JAD-150777' },
       { label: 'van Soest 2021 – Folic acid & cognition by omega-3 status: FACIT trial (Am J Clin Nutr)', url: 'https://doi.org/10.1093/ajcn/nqaa373' },
-      { label: 'WHO 2026 – Risk reduction of cognitive decline and dementia: guidelines, 2nd edition', url: 'https://www.who.int/publications/i/item/9789240123557' },
+      REF_WHO_DEMENTIA_2026,
     ],
   },
 
   'supplement-sleep': {
-    reason: 'An umbrella review of meta-analyses reports that melatonin supplementation may reduce sleep onset latency and improve sleep quality, with a good safety profile. A 2024 dose-response meta-analysis of 26 trials suggests that taking it about 3 hours before bedtime may work better than taking it 30 minutes before. This supports its use as part of a comprehensive sleep hygiene strategy.',
+    reason: SUPPLEMENT_GUIDE.MELATONIN + ' A 2024 dose-response meta-analysis of 26 trials suggests that taking it about 3 hours before bedtime may work better than taking it 30 minutes before.',
     guidelines: [],
     references: [
-      { label: 'Low 2020 – Melatonin efficacy for insomnia (J Psychiatr Res)', url: 'https://doi.org/10.1016/j.jpsychires.2019.10.022' },
+      ...MELATONIN_GUIDE_LINKS,
       { label: 'Cruz-Sanabria 2024 – Melatonin timing and dose: dose-response meta-analysis (J Pineal Res)', url: 'https://doi.org/10.1111/jpi.12985' },
+    ],
+    cardReferences: MELATONIN_GUIDE_LINKS,
+  },
+
+  'supplement-glycine': {
+    reason: SUPPLEMENT_GUIDE.GLYCINE,
+    guidelines: [],
+    references: [
+      { label: 'Inagawa et al., 2006', url: 'https://doi.org/10.1111/j.1479-8425.2006.00193.x' },
+      { label: 'Yamadera et al., 2007', url: 'https://doi.org/10.1111/j.1479-8425.2007.00262.x' },
+      { label: 'Bannai et al., 2012', url: 'https://doi.org/10.3389/fneur.2012.00061' },
+    ],
+  },
+
+  'supplement-magnesium': {
+    reason: SUPPLEMENT_GUIDE.MAGNESIUM,
+    guidelines: [],
+    references: [
+      { label: 'Mah & Pitre, BMC Complement Med Ther 2021', url: 'https://doi.org/10.1186/s12906-021-03297-z' },
+      { label: 'Schuster et al., Nat Sci Sleep 2025', url: 'https://doi.org/10.2147/NSS.S524348' },
+      { label: 'Uwitonze & Razzaque, J Am Osteopath Assoc 2018', url: 'https://pubmed.ncbi.nlm.nih.gov/29480918/' },
     ],
   },
 

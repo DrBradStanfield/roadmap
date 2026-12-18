@@ -93,7 +93,9 @@ describe('US-61 AC4/AC5: blocks for a known adult in the US, on the Shopify buil
     const expected = adult.suggestions.filter((s) => (PRODUCT_CARDS as string[]).includes(s.id)).map((s) => s.title);
     expect(expected).toHaveLength(6);
     expect(blockedCardTitles(container)).toEqual(expected);
-    expect(cardById(container, 'supplement-omega3').querySelector('.us-product')).toBeNull();
+    for (const id of ['omega3', 'vitamin-d3-k2', 'lycopene', 'hyaluronic-acid', 'taurine', 'glycine', 'magnesium']) {
+      expect(cardById(container, 'supplement-' + id).querySelector('.us-product')).toBeNull();
+    }
     // Fiber sits in the grouped Nutrition card, which the overlay never touches.
     expect(container.querySelector('.grouped-card .us-product')).toBeNull();
   });
@@ -137,9 +139,9 @@ describe('US-61 AC4/AC5: blocks for a known adult in the US, on the Shopify buil
 });
 
 describe('US-61 AC2: the US card text replaces the base text on the US cards only', () => {
-  it('base, creatine and lutein show their US text and references; the other cards keep theirs', () => {
+  it('only creatine and lutein swap text and references', () => {
     const { container } = show();
-    for (const id of ['supplement-micronutrient-base', 'supplement-creatine', 'supplement-lutein-zeaxanthin'] as const) {
+    for (const id of ['supplement-creatine', 'supplement-lutein-zeaxanthin'] as const) {
       const card = cardById(container, id);
       expect(card.querySelector('.suggestion-desc')?.textContent).toBe(US_SUPPLEMENT_DESCRIPTIONS[id]);
       fireEvent.click(card.querySelector('.evidence-toggle')!);
@@ -147,7 +149,7 @@ describe('US-61 AC2: the US card text replaces the base text on the US cards onl
       expect(refs).toEqual(US_SUPPLEMENT_REFERENCES[id]!.map((r) => r.url));
     }
     expect(cardById(container, 'supplement-micronutrient-base').textContent).not.toContain(WHO_SENTENCE);
-    for (const id of ['supplement-collagen', 'supplement-tmg', 'supplement-omega3', 'supplement-sleep']) {
+    for (const id of ['supplement-micronutrient-base', 'supplement-collagen', 'supplement-tmg', 'supplement-omega3', 'supplement-sleep']) {
       expect(cardById(container, id).querySelector('.suggestion-desc')?.textContent)
         .toBe(adult.suggestions.find((s) => s.id === id)!.description);
     }
@@ -180,7 +182,8 @@ describe('US-61 AC2: the US card text replaces the base text on the US cards onl
     const { container } = show();
     for (const [id, banned] of Object.entries(WHY_BANNED)) {
       const panel = whyPanel(container, id);
-      expect(panel.textContent).toMatch(banned);
+      if (id === 'supplement-micronutrient-base') expect(panel.textContent).not.toMatch(banned);
+      else expect(panel.textContent).toMatch(banned);
       expect(panel.querySelectorAll('.evidence-refs a')).toHaveLength(adult.suggestions.find((s) => s.id === id)!.references!.length);
     }
   });
@@ -192,7 +195,7 @@ describe('US-61 AC2: the US card text replaces the base text on the US cards onl
       expect(cardById(container, id).querySelector('.suggestion-desc')?.textContent)
         .toBe(adult.suggestions.find((s) => s.id === id)!.description);
     }
-    expect(cardById(container, 'supplement-micronutrient-base').textContent).toContain(WHO_SENTENCE);
+    expect(cardById(container, 'supplement-micronutrient-base').textContent).not.toContain(WHO_SENTENCE);
   });
 });
 

@@ -6,7 +6,7 @@
 import { IMPORT_LIMITS } from '@roadmap/health-core/import-hints';
 import { layoutPdfPage } from '@roadmap/health-core/pdf-layout';
 import { pdfRenderScaleFor, UPLOAD_LIMITS } from '@roadmap/health-core/upload-rules';
-import { cutText } from './cut-text';
+import { cutText } from '@roadmap/health-core/cut-text';
 import type { PdfReadRules } from './pdf-extract';
 
 export const PDF_READ_RULES: PdfReadRules = {
