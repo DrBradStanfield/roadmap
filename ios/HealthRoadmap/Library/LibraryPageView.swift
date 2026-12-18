@@ -46,7 +46,9 @@ extension HealthEngine {
     /// A page and how it reads: health-core's reading, or the page's plain blocks without one. Nil for no page.
     func libraryRead(id: String) -> LibraryRead? {
         guard let page = try? libraryPage(id: id) else { return nil }
-        return LibraryRead(page: page, reading: libraryReading(id: id) ?? .plain(page))
+        let reading = libraryReading(id: id) ?? .plain(page)
+        let named = Set(reading.sections.compactMap(\.figure))
+        return LibraryRead(page: page, reading: reading, figures: named.reduce(into: [:]) { $0[$1] = libraryFigure($1) })
     }
 }
 
@@ -66,7 +68,7 @@ struct LibraryReader: View {
                 // Lazy, so a drawing further down plays when it comes on screen, not while the page opens.
                 LazyVStack(alignment: .leading, spacing: 44) {
                     ForEach(Array(read.reading.sections.enumerated()), id: \.offset) { _, section in
-                        ReadingSectionView(section: section)
+                        ReadingSectionView(section: section, figure: read.figure(for: section))
                     }
                 }
                 // The sections belong to this page: another page drawn here starts each drawing's playback afresh.
@@ -112,9 +114,10 @@ struct LibraryReader: View {
 /// marked, and once the play is over a tap on a step shows that step's moment in the drawing.
 struct ReadingSectionView: View {
     let section: LibraryReadingSection
+    /// The section's drawing as this build draws it, or nil: none named, or none it can draw.
+    let figure: StagedFigure?
     @State private var playback = FigurePlayback.ready
 
-    private var figure: LibraryFigureKey? { section.figure.flatMap { $0.drawn ? $0 : nil } }
     private var leads: Bool { section.figurePlace == .leads }
     private var urgent: Bool { section.urgent == true }
 

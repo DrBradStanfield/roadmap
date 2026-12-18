@@ -15,6 +15,7 @@ export const IPHONE_INPUTS = {
     'library/care.ts', 'library/catalogue.ts', 'library/everyday.ts', 'library/heart.ts', 'library/index.ts',
     'library/links.ts', 'library/metabolic.ts', 'library/question-cards.ts', 'library/reading.ts',
     'library/screening-cancer.ts', 'library/screening-more.ts',
+    'library/figures/palette.ts', 'library/figures/registry.ts', 'library/figures/scene.ts', 'library/figures/waist-height.ts',
   ],
   /** Reminders: main's schedule less the follow-up and raised-PSA items (US-77 AC17), read by ios/engine/reminders.ts;
    *  record-reminders.ts holds the record's gate. psa-schedule.ts is the routine PSA date's. */

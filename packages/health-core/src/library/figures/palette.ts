@@ -24,3 +24,5 @@ export const palette = {
 export type Ink = keyof typeof palette;
 export const contrastWeight = 1.4;
 export const minimumStroke = 1;
+/** The miter limit of a stroke without round set (scene.ts, the paint rules). */
+export const miterLimit = 4;
