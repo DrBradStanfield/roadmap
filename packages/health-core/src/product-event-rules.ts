@@ -41,6 +41,8 @@ const rules: Partial<Record<ProductEventName, Rule>> = {
   reminder_cancel_many: { required: ['provider', 'count'] },
   blood_test_moved: nameOnly,
   chat_panel_shown: nameOnly,
+  pdf_email_submitted: nameOnly,
+  pdf_window_opened: nameOnly,
   alcohol_question_answered: nameOnly,
   us_product_shown: product,
   us_product_link_clicked: product,

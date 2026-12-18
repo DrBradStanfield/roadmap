@@ -26,6 +26,8 @@ The user-perspective spec for every journey in the tool. Written 2026-08-07, gro
 
 - [US-08 · Print / save my plan](stories/US-08.md)
 
+- [US-79 · My health on the web and my doctor-visit summary](stories/US-79.md)
+
 ## Epic C — Owning my data (local-first)
 
 - [US-09 · Choosing where my data lives](stories/US-09.md)
