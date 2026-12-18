@@ -12,7 +12,7 @@
 // - Layers paint in order. A layer is one group under its opacity: overlapping shapes in it do not darken each other.
 // - A layer's clip applies to that layer alone; it does not leak to the next.
 // - Each shape is filled, then stroked, before the next shape.
-// - A stroke with round set has round caps and round joins; otherwise butt caps and miter joins, miter limit 4.
+// - A stroke with round set has round caps and round joins; otherwise butt caps and miter joins, at the palette's miter limit (palette.ts).
 // - A stroke's trim draws that fraction of the shape from its start, and only a layer of one path or line is trimmed:
 //   a rect or an ellipse has no start the renderers agree on.
 // - A rect runs from one corner to the other. Its corners are circular, their radius clamped to half its shorter
