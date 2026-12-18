@@ -128,6 +128,31 @@ describe('seal / unseal (US-32)', () => {
   });
 });
 
+describe('US-32 AC14a: a header that reads as JSON null is refused like any other bad blob', () => {
+  const NULL_HEADER = Buffer.from('null', 'utf8').toString('base64url'); // "bnVsbA"
+  const TYPES = ['state', 'code', 'access', 'refresh'] as const;
+  const framed = (blob: string) => `${Buffer.from('synthetic-client', 'utf8').toString('base64url')}~${blob}`;
+
+  it('unseal answers null for every blob type, with a short and a full-length body', () => {
+    const fullBody = seal('access', { clientId: AUDIENCE.clientId, rt: 'r' }, AUDIENCE).split('.')[1];
+    for (const typ of TYPES) {
+      expect(unseal(typ, `${NULL_HEADER}.AAAA`, AUDIENCE)).toBeNull();
+      expect(unseal(typ, `${NULL_HEADER}.${fullBody}`, AUDIENCE)).toBeNull();
+    }
+  });
+
+  it('unpackSealed answers null for every blob type, the client id in front as every route sends it', () => {
+    for (const typ of TYPES) expect(unpackSealed(typ, framed(`${NULL_HEADER}.AAAA`))).toBeNull();
+  });
+
+  it('a good blob of each type still opens', () => {
+    for (const typ of TYPES) {
+      const payload = typ === 'refresh' ? { clientId: AUDIENCE.clientId } : { clientId: AUDIENCE.clientId, rt: 'r' };
+      expect(unpackSealed(typ, packSealed(typ, AUDIENCE.clientId, payload))).toMatchObject({ clientId: AUDIENCE.clientId });
+    }
+  });
+});
+
 describe('token framing binds the client (US-32)', () => {
   it('round-trips, and rejects a swapped client id', () => {
     const packed = packSealed('access', AUDIENCE.clientId, { clientId: AUDIENCE.clientId, rt: 'r' });
