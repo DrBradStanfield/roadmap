@@ -6,7 +6,6 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, waitFor, fireEvent, within, type RenderResult } from '@testing-library/react';
-import type { Suggestion } from '@roadmap/health-core/types';
 import {
   addMeasurement,
   deleteUserData,
@@ -14,11 +13,10 @@ import {
   saveChangedMeasurements,
   saveMedication,
   saveScreening,
-  saveSupplement, getShownErase,
+  saveSupplement, deleteSupplementApi, getShownErase,
 } from '../lib/roadmap-data';
 import { seedGuest, useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { deleteButton, openSettings } from '../testing/settings';
-import { rowTitle } from '../testing/plan-on-page';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 import { trackProductEvent } from '../lib/server-api';
 
@@ -35,13 +33,6 @@ vi.mock('./UploadModal', () => ({
   UploadModal: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
     open ? <div role="dialog" aria-label="Lab upload"><button type="button" onClick={onClose}>Close upload</button></div> : null,
 }));
-// The plan's suggestions, as usePlanView is handed them: what the page must draw.
-const planSeen = vi.hoisted(() => ({ suggestions: [] as Suggestion[] }));
-vi.mock('./ResultsPanel', async (importOriginal) => {
-  const real = await importOriginal<typeof import('./ResultsPanel')>();
-  return { ...real, usePlanView: (o: Parameters<typeof real.usePlanView>[0]) => { planSeen.suggestions = o.results?.suggestions ?? []; return real.usePlanView(o); } };
-});
-
 import { HealthTool } from './HealthTool';
 import { seedOpenDocuments, seedOpenLabValues } from '../testing/seed-record';
 
@@ -95,28 +86,11 @@ async function show(record: () => Promise<void>): Promise<RenderResult> {
   await flushRoadmapStore();
   const view = render(<HealthTool />);
   await waitFor(() => expect(view.container.querySelector('.mh-sections')).not.toBeNull());
-  await waitFor(() => expect(planSeen.suggestions.length).toBeGreaterThan(0));
+  expect(view.container.querySelector('.suggestion-title')).toBeTruthy();
   return view;
 }
 
 const topics = (view: RenderResult) => [...view.container.querySelectorAll<HTMLElement>('.mh-topic')].map(t => t.dataset.topic);
-/** The plan's suggestion with this title; the page names none by id (US-09 AC7d). */
-function titled(title: string) {
-  const found = planSeen.suggestions.filter(s => s.title === title);
-  expect(found, title).toHaveLength(1);
-  return found[0];
-}
-/** The suggestions a card draws, by their titles. */
-const cardSuggestions = (card: Element) => [...card.querySelectorAll('.suggestion-title')].map(t => titled(t.textContent!));
-/** The suggestion a row draws, by its info button's name. */
-const rowSuggestion = (row: Element) => titled(rowTitle(row));
-/** Each suggestion id drawn as a card, and on a row. */
-function drawn(view: RenderResult) {
-  const cards = [...view.container.querySelectorAll('.mh-sections .mh-card')].flatMap(c => cardSuggestions(c).map(s => s.id));
-  const rows = [...view.container.querySelectorAll('.mh-sections .mh-row-suggestion')].map(r => rowSuggestion(r).id);
-  return { cards, rows };
-}
-const count = (list: string[], id: string) => list.filter(x => x === id).length;
 const rowNamed = (view: RenderResult, scope: string, label: string) =>
   [...view.container.querySelectorAll(`${scope} .md-row`)].find(r => r.querySelector('.md-row-label')?.textContent === label) as HTMLElement | undefined;
 
@@ -130,7 +104,7 @@ describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
     expect(shown).not.toContain('other'); // nothing unknown in this plan
     for (const t of shown) {
       const section = view.container.querySelector(`[data-topic="${t}"]`)!;
-      expect(section.querySelector('.md-row, .suggestion-card, .health-field, .supplement-add'), t).not.toBeNull();
+      expect(section.querySelector('.md-row, .suggestion-card, .mh-record-row, .supplement-add'), t).not.toBeNull();
     }
     expect(view.container.querySelector('h2.mh-title')?.textContent).toBe('My health');
   });
@@ -167,7 +141,7 @@ describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
   /** Cancer screening's parts: its questions (the screening form) and its note (US-62 AC41). */
   const screening = (view: RenderResult) => {
     const section = view.container.querySelector('.mh-topic[data-topic="screening"]');
-    return section && { questions: section.querySelector('.screening-cascade') !== null, note: section.querySelector('.mh-screening-note')?.textContent ?? null };
+    return section && { questions: section.querySelector('.mh-record-row') !== null, note: section.querySelector('.mh-screening-note')?.textContent ?? null };
   };
 
   // US-62 AC41 (Brad 2026-11-26): where no screening question applies, Cancer screening shows the iPhone's note, no questions.
@@ -191,94 +165,77 @@ describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
     expect(screening(await at(85))).toEqual({ questions: true, note: null });
   });
 
-  it('with no lipid value and nothing elevated, no cholesterol medicine questions (US-06 AC5 hidden mode)', async () => {
-    const view = await show(() => seedGuest({ sex: 'male', heightCm: 180, birthYear: 1975, birthMonth: 1, unitSystem: 'si' }, [['weight', 80]], [], DAY));
-    expect(topics(view).length).toBeGreaterThan(0); // the plan is drawn
-    expect(view.container.querySelector('#statin-name')).toBeNull();
-  });
-
-  it('with no weight, HbA1c or triglycerides and the trigger off, no weight or diabetes medicine questions (US-06 AC5 hidden mode)', async () => {
-    const view = await show(() => seedGuest({ sex: 'male', heightCm: 180, birthYear: 1975, birthMonth: 1, unitSystem: 'si' }, [['ldl', 2.8]], [], DAY));
-    expect(topics(view).length).toBeGreaterThan(0); // the plan is drawn
-    expect(view.container.querySelector('#glp1-name')).toBeNull();
-  });
 });
 
-describe('US-62 AC18: every suggestion drawn exactly once', () => {
-  it.each(Object.keys(RECORDS))('%s', async (name) => {
+describe('US-79 AC29', () => {
+  it.each(Object.keys(RECORDS))('renders every topic, row and card once in its place for %s', async name => {
     const view = await show(RECORDS[name]);
-    const { cards, rows } = drawn(view);
-    expect(planSeen.suggestions.length).toBeGreaterThan(0);
-    for (const s of planSeen.suggestions) {
-      if (s.priority === 'urgent') {
-        // An urgent one: a card at the top of its section, and on its row when it has one.
-        expect(count(cards, s.id), s.id).toBe(1);
-        expect(count(rows, s.id), s.id).toBeLessThanOrEqual(1);
-      } else {
-        expect(count(cards, s.id) + count(rows, s.id), s.id).toBe(1);
+    const { myData: data, plan } = recordScreen(new Date(), {})!;
+    if (!('sections' in plan) || !plan.topics) throw Error('No record layout');
+    const sections = view.container.querySelectorAll('.mh-topic');
+    expect(sections.length).toBeGreaterThan(0);
+    const topic = (id: string) => {
+      const matching = [...sections].filter(s => s.getAttribute('data-topic') === id);
+      expect(matching).toHaveLength(1);
+      return matching[0];
+    };
+    expect(new Set(topics(view)).size).toBe(sections.length);
+    for (const section of plan.topics.sections) {
+      const area = topic(section.topic);
+      expect(area.querySelector('h3')?.textContent).toBe(section.title);
+      expect([...area.querySelectorAll('.suggestion-title')].map(t => t.textContent))
+        .toEqual(section.cards.flatMap(c => c.suggestions.map(s => s.title)));
+    }
+    const rows = (id: string) => [...topic(id).querySelectorAll('.md-row-label')].map(r => r.textContent);
+    const label = (key: string) => [...data.vitals, ...data.bloodTests].find(r => r.metric === key)!.label;
+    const kidney = data.egfr ? ['eGFR'] : [];
+    expect(rows('weight')).toEqual([data.vitals.find(r => r.metric === 'waist')?.latest ? 'Waist-to-height' : label('waist'), label('weight'), label('hba1c')]);
+    expect(rows('bloodPressure')).toEqual([label('blood_pressure'), label('creatinine'), ...kidney]);
+    expect(rows('cholesterol')).toEqual(data.planRows.cholesterol.map(k => k === 'nonHdl' ? 'Non-HDL cholesterol' : label(k)));
+    expect(rows('bloodTests')).toEqual([...data.bloodTests.flatMap(r => r.metric === 'creatinine' ? [r.label, ...kidney] : [r.label]),
+      ...data.labTests.filter(r => 'lab:' + r.metric !== data.planRows.egfrHides).map(r => r.label)]);
+    for (const id of ['weight', 'cholesterol']) {
+      expect([...topic(id).querySelectorAll('.mh-record-row')].map(b => b.textContent))
+        .toEqual(data.medicines.filter(r => r.topic === id).map(r => r.label + (r.summary ?? 'Add')));
+    }
+    expect([...topic('supplements').querySelectorAll('.supplement-name')].map(el => el.textContent)).toEqual(data.supplements.active.map(s => s.name));
+    for (const group of plan.topics.screenings) {
+      for (const s of group.suggestions) {
+        const line = /-(overdue|upcoming)$/.test(s.id) ? s.description : s.title;
+        expect([...topic('screening').querySelectorAll('.md-row-meta')].filter(el => el.textContent?.startsWith(line))).toHaveLength(1);
       }
     }
-    // Nothing drawn that the plan does not hold.
-    const ids = new Set(planSeen.suggestions.map(s => s.id));
-    for (const id of [...cards, ...rows]) expect(ids.has(id), id).toBe(true);
-  });
-
-  it('within a section: urgent, then attention, then info; the urgent card first', async () => {
-    const view = await show(RECORDS['urgent results, both cascades, a supplement']);
-    const rank = { urgent: 0, attention: 1, info: 2 } as const;
-    for (const section of view.container.querySelectorAll('.mh-topic')) {
-      const levels = [...section.querySelectorAll(':scope > .mh-card')]
-        .map(c => Math.min(...cardSuggestions(c).map(s => rank[s.priority])));
-      expect(levels, (section as HTMLElement).dataset.topic).toEqual([...levels].sort((a, b) => a - b));
+    const tests = data.screenings.flatMap(s => s.groups.map(g => g.title || s.title));
+    if (tests.length) expect([...topic('screening').querySelectorAll('.mh-record-row')].map(b => b.firstChild?.firstChild?.textContent)).toEqual(tests);
+    expect(view.container.querySelector('.mh-banner,.mh-status,.suggestion-urgent,.medication-cascade,.suggestion-highlight')).toBeNull();
+    const readings = [...view.container.querySelectorAll('.md-row')];
+    expect(readings.length).toBeGreaterThan(0);
+    for (const row of readings) {
+      expect(row.querySelector('[class*="md-status"],[class*="grade"]')).toBeNull();
+      expect(row.textContent).not.toMatch(/target|optimal|normal|above range|below range/i);
     }
   });
 
-  it('US-62 AC20: a medicine suggestion sits on its question, its title one line, its text behind the info button', async () => {
-    const view = await show(RECORDS['urgent results, both cascades, a supplement']);
-    const placed = view.container.querySelector<HTMLElement>('.medication-cascade .mh-row-suggestion');
-    expect(placed).not.toBeNull();
-    const s = rowSuggestion(placed!);
-    expect(s.category).toBe('medication');
-    expect(placed!.querySelector('.mh-row-suggestion-text')!.textContent).toBe(s.title);
-    expect(placed!.querySelector('.suggestion-desc')).toBeNull();
-    const info = within(placed!).getByRole('button', { name: `About: ${s.title}` });
-    expect(info.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(info);
-    expect(placed!.querySelector('.suggestion-desc')!.textContent).toBe(s.description);
-  });
-
-  it('US-62 AC20: a screening suggestion shows its text under its test; prostate\'s note shows once', async () => {
-    const view = await show(RECORDS['a man of 66 who will screen, PSA 6.5, a former smoker']);
-    const prostate = [...view.container.querySelectorAll('.screening-group')].find(g => g.querySelector('h4')?.textContent === 'Prostate')!;
-    const lines = [...prostate.querySelectorAll<HTMLElement>('.mh-row-suggestion')];
-    expect(lines.length).toBeGreaterThan(0);
-    for (const line of lines) {
-      const s = rowSuggestion(line);
-      expect(line.querySelector('.mh-row-suggestion-text')!.textContent).toBe(s.description);
+  it.each(['a known minor', 'urgent results, both cascades, a supplement'])('opens only the approved questions for %s', async name => {
+    HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+    const view = await show(RECORDS[name]);
+    const cards = recordScreen(new Date(), {})!.plan.questions!.cards;
+    expect(cards.map(c => c.id).sort()).toEqual(name === 'a known minor' ? ['protein'] : ['apob', 'blood-pressure', 'protein', 'weight-sugar']);
+    expect(view.container.querySelectorAll('.mh-topic .hr-guides-row')).toHaveLength(cards.length);
+    if (name === 'a known minor') {
+      expect(view.getByText('This plan is built for adults')).toBeTruthy();
+      expect(view.container.querySelector('.email-capture, .us-product, .reminders-section')).toBeNull();
     }
-    const note = prostate.querySelectorAll('.screening-age-message');
-    const said = lines.some(l => [...note].some(n => l.textContent!.includes(n.textContent!.trim())));
-    expect(said).toBe(false); // a note a suggestion already says is not shown again
-  });
-});
-
-describe('US-62 AC19: the urgent banner', () => {
-  it('names the first urgent card and, pressed, scrolls to it and moves the focus there', async () => {
-    const scrolled: Element[] = [];
-    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
-    const view = await show(RECORDS['urgent results, both cascades, a supplement']);
-    const banner = view.getByRole('button', { name: /^Needs attention: / });
-    const firstUrgent = view.container.querySelector<HTMLElement>('.mh-sections .mh-card .suggestion-urgent')!.closest<HTMLElement>('.mh-card')!;
-    expect(banner.textContent).toContain(firstUrgent.querySelector('.suggestion-title')!.textContent);
-    fireEvent.click(banner);
-    expect(scrolled).toContain(firstUrgent);
-    expect(document.activeElement).toBe(firstUrgent);
-  });
-
-  it('shows no banner without an urgent suggestion', async () => {
-    const view = await show(RECORDS['a known minor']);
-    expect(planSeen.suggestions.some(s => s.priority === 'urgent')).toBe(false); // the premise
-    expect(view.container.querySelector('.mh-banner')).toBeNull();
+    for (const card of cards) {
+      const button = view.getByRole('button', { name: card.label });
+      fireEvent.click(button);
+      const dialog = view.getByRole('dialog', { name: card.label });
+      expect(dialog.textContent).toContain(card.lead);
+      for (const section of card.sections) expect(dialog.textContent).toContain(section.heading);
+      expect([...dialog.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(card.sources.map(s => s.url));
+      fireEvent.click(within(dialog).getByText('Done'));
+      expect(document.activeElement).toBe(button);
+    }
   });
 });
 
@@ -299,12 +256,12 @@ describe('US-62 AC17: the jump pills', () => {
 });
 
 describe('US-62 AC21: the rows', () => {
-  it('waist-to-height leads Weight & diabetes with "Normal <0.5", the series\' value and the one before; weight shows the BMI; HbA1c in both topics', async () => {
+  it('waist-to-height leads Weight & diabetes without a target, the series\' value and the one before; weight shows the BMI; HbA1c in both topics', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const weightRows = [...view.container.querySelectorAll('[data-topic="weight"] .md-row-label')].map(l => l.textContent);
     expect(weightRows).toEqual(['Waist-to-height', 'Weight', 'HbA1c']);
     const whtr = rowNamed(view, '[data-topic="weight"]', 'Waist-to-height')!;
-    expect(whtr.querySelector('.md-row-meta')!.textContent).toBe('Normal <0.5 · Oct 2026');
+    expect(whtr.querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
     expect(whtr.querySelector('.md-row-value')!.textContent).toBe(`${(101 / 178).toFixed(2)} (${(104 / 178).toFixed(2)})`);
     expect(rowNamed(view, '[data-topic="weight"]', 'Weight')!.querySelector('.md-row-meta')!.textContent).toBe(`BMI ${Math.round(92 / 1.78 ** 2 * 10) / 10} · Oct 2026`);
     expect(rowNamed(view, '[data-topic="bloodTests"]', 'HbA1c')).toBeDefined();
@@ -351,7 +308,7 @@ describe('US-62 AC21: the rows', () => {
     fireEvent.click(egfr);
     const page = view.container.querySelector<HTMLElement>('.md-page')!;
     expect(within(page).getByRole('button', { name: 'Creatinine' })).toBeTruthy();
-    expect(within(page).getByText('eGFR', { selector: '.stat-label' })).toBeTruthy(); // the tile's explainer on its page (AC26)
+    expect(page.querySelector('.md-page-latest-value')?.textContent).toBe('38');
   });
 
   it('Cholesterol leads with ApoB, LDL, total, HDL, then non-HDL when the plan works it out, triglycerides and Lp(a)', async () => {
@@ -388,6 +345,20 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     expect(add.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(add);
     expect(within(section).getByLabelText('Test')).toBeTruthy(); // the existing add (US-21)
+  });
+
+  it('shows stopped supplements and restarts the same dose only on request', async () => {
+    const view = await show(async () => {
+      await RECORDS['urgent results, both cascades, a supplement']();
+      await deleteSupplementApi('magnesium', getShownErase());
+    });
+    const section = view.container.querySelector<HTMLElement>('[data-topic="supplements"]')!;
+    expect(section.textContent).toContain('Stopped');
+    expect(section.textContent).toContain('Magnesium');
+    expect(recordScreen(new Date(), {})!.myData.supplements.active).toHaveLength(0);
+    fireEvent.click(within(section).getByText('Taking again'));
+    await waitFor(() => expect(recordScreen(new Date(), {})!.myData.supplements.active).toMatchObject([{ name: 'Magnesium', dose: 300, unit: 'mg' }]));
+    expect(section.querySelectorAll('.supplement-row')).toHaveLength(1);
   });
 
   it('Supplements: the cards, then my list ending in "Add another supplement"; no quick-add chips', async () => {
@@ -625,16 +596,11 @@ describe('US-62 AC28: Save as PDF prints the plan as it always has', () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const written: string[] = [];
     vi.spyOn(window, 'open').mockImplementation(() => ({ document: { write: (h: string) => written.push(h), close() {} }, print() {} }) as unknown as Window);
-    // A reason opened on a card, and one on a row.
+    // A reason opened on a card, independent of printing.
     const card = [...view.container.querySelectorAll('.mh-card')].find(c => c.querySelector('.evidence-toggle'))!;
-    const cardSuggestion = cardSuggestions(card)[0];
+
     fireEvent.click(card.querySelector('.evidence-toggle')!);
-    expect(card.querySelector('.evidence-reason')!.textContent).toBe(cardSuggestion.reason);
-    const line = view.container.querySelector('.medication-cascade .mh-row-suggestion')!;
-    const rowSuggestionShown = rowSuggestion(line);
-    fireEvent.click(line.querySelector('.mh-info-btn')!);
-    fireEvent.click(line.querySelector('.evidence-toggle')!);
-    expect(line.querySelector('.evidence-reason')!.textContent).toBe(rowSuggestionShown.reason);
+    expect(card.querySelector('.evidence-reason')!.textContent).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
     await waitFor(() => expect(written).toHaveLength(1));
     const doc = new DOMParser().parseFromString(written[0], 'text/html');
@@ -738,7 +704,7 @@ describe('US-62 live fixes (2026-11-06): jumps clear the theme\'s sticky header;
     return () => { bar.remove(); delete (document as { elementsFromPoint?: unknown }).elementsFromPoint; };
   }
 
-  it('a pill, the banner and a value page land 12px under a 60px theme header; with none, 12px under the top', async () => {
+  it('a pill and a value page land 12px under a 60px theme header; with none, 12px under the top', async () => {
     const scrolled: Element[] = [];
     const how: Array<ScrollIntoViewOptions | undefined> = [];
     Element.prototype.scrollIntoView = function (this: Element, o?: boolean | ScrollIntoViewOptions) { scrolled.push(this); how.push(o as ScrollIntoViewOptions); };
@@ -748,8 +714,6 @@ describe('US-62 live fixes (2026-11-06): jumps clear the theme\'s sticky header;
     const heading = view.container.querySelector<HTMLElement>('#mh-topic-cholesterol')!;
     expect(scrolled.at(-1)).toBe(heading);
     expect(heading.style.scrollMarginTop).toBe('72px');
-    fireEvent.click(view.container.querySelector('.mh-banner')!);
-    expect((scrolled.at(-1) as HTMLElement).style.scrollMarginTop).toBe('72px');
     fireEvent.click(rowNamed(view, '[data-topic="weight"]', 'Weight')!);
     // The page's own top (its Back link) lands 12px under the header (design re-check 2026-11-06).
     const valuePage = view.container.querySelector<HTMLElement>('.md-page:not(.mh-settings)')!;
@@ -788,7 +752,7 @@ describe('US-62 AC10 (design review 2026-11-06): the value page leads with its l
     expect(within(page).getByText('Ideal body weight', { selector: '.stat-label' })).toBeTruthy();
     expect(page.querySelector('.md-page-target')).toBeNull();
     // A graded BMI tile shows a range, so the page says once that a range is not a diagnosis (US-07 AC17).
-    expect(page.querySelector('.md-page-range')?.textContent).toBe('A range is not a diagnosis. Your doctor confirms one.');
+    expect(page.querySelector('.md-page-range')).toBeNull();
     const units = [...page.querySelectorAll('.md-history-row')].map(r => r.querySelector('.alr-cell-unit')?.textContent);
     expect(units).toEqual(['kg', 'kg']);
     expect(page.querySelector('.md-page-hint')!.textContent).toBe('Tap a value to correct it.');
@@ -812,13 +776,11 @@ describe('US-05 AC4: a value page reads in its field\'s own unit', () => {
     fireEvent.click(rowNamed(view, '[data-topic="cholesterol"]', 'LDL cholesterol')!);
     const page = view.container.querySelector<HTMLElement>('.md-page')!;
     expect(page.querySelector('.md-page-latest-unit')!.textContent).toBe('mg/dL');
-    const tile = within(page).getByText('LDL cholesterol', { selector: '.stat-label' }).closest('.stat-card')!;
-    expect(tile.querySelector('.stat-value')!.textContent).toMatch(/mg\/dL$/);
   });
 });
 
 describe('US-62 AC27: the desktop section list', () => {
-  it('lists the sections the page holds, in order, as links in a nav landmark; one is current; a red dot marks an urgent one', async () => {
+  it('lists the sections the page holds, in order, as links in a nav landmark; one is current; none has an urgency dot', async () => {
     const scrolled: Element[] = [];
     Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
@@ -827,13 +789,7 @@ describe('US-62 AC27: the desktop section list', () => {
     expect(links.map(l => l.querySelector('.mh-nav-title')!.textContent)).toEqual(
       [...view.container.querySelectorAll('.mh-topic .mh-topic-head h3')].map(h => h.textContent));
     expect(links.filter(l => l.getAttribute('aria-current') === 'location')).toHaveLength(1);
-    // The dot sits on each section holding an urgent card, and on no other.
-    const urgentTopics = [...view.container.querySelectorAll<HTMLElement>('.mh-topic')]
-      .filter(t => t.querySelector(':scope > .mh-card .suggestion-urgent')).map(t => t.querySelector('h3')!.textContent);
-    expect(urgentTopics.length).toBeGreaterThan(0);
-    expect(links.filter(l => l.querySelector('.mh-nav-dot')).map(l => l.querySelector('.mh-nav-title')!.textContent)).toEqual(urgentTopics);
-    expect(links.find(l => l.querySelector('.mh-nav-dot'))!.textContent).toContain(', needs attention'); // said, not only drawn
-    // A press goes to its section and marks it current.
+    // Section navigation has no urgency markers.
     const cholesterol = links.find(l => l.textContent?.startsWith('Cholesterol'))!;
     expect(cholesterol.getAttribute('href')).toBe('#mh-topic-cholesterol');
     fireEvent.click(cholesterol);

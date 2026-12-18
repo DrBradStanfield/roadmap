@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { changeDose, recordButton } from '../testing/record-sheet';
 /**
  * US-16 AC2 (2026-10-20, Brad: "the chatbot should be asking the user to
  * input the missing values, which it can do either in the chat or in the tool
@@ -66,10 +67,9 @@ import { loadUploadWindow } from '../testing/upload-window';
 /** The guest's record as this browser holds it, after every pending save. */
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const banner = () => document.body.querySelector('.chat-profile-proposal[role="status"]') as HTMLElement | null;
-/** The plan computed: the empty preview ("Real suggestions appear once you fill in your details") is gone. */
 // A plan on My health: its tiles under the onboarding, or its cards in the topics (US-62 AC25).
 const planShown = (view: RenderResult) =>
-  !view.container.querySelector('.plan-empty-preview') && !!view.container.querySelector('.quick-stats .stat-card, .mh-sections .suggestion-card');
+  !!view.container.querySelector('.quick-stats .stat-card, .mh-sections .suggestion-card');
 
 /** This tab's store; a cloud page runs with its backend remembered, as a real one does. */
 async function openStore(adapter: StorageAdapter) {
@@ -799,19 +799,14 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     expect(banner()).not.toBeNull();
   });
 
-  it('US-06 AC12: a chat drug change resets an escalation answer still waiting to save', async () => {
+  it('US-06 AC12: a chat drug change resets a held escalation answer', async () => {
     const cloud = new MemoryCloud();
-    // An LDL over target opens the cascade; a recorded answer keeps the question on the form (US-06 AC7).
     const view = await cloudGuestOnStatin(new HeldCloud(cloud), async () => {
       await addMeasurement('ldl', 4.2, '2026-09-01', getShownErase());
-      await saveMedication('statin_escalation', 'not_yet', undefined, undefined, getShownErase());
+      await saveMedication('statin_escalation', 'not_tolerated', undefined, undefined, getShownErase());
     });
-    const select = await waitFor(() => {
-      const el = view.container.querySelector<HTMLSelectElement>('#statin-escalation');
-      expect(el).not.toBeNull();
-      return el!;
-    });
-    fireEvent.change(select, { target: { value: 'not_tolerated' } }); // saves in 300 ms
+    await waitFor(() => expect(recordButton(view, /^Statin/i)).toBeTruthy());
+    expect(view.container.querySelector('#statin-escalation')).toBeNull();
     act(() => chat.proposeEdit!([atorvastatin]));
     await wait(1500);
     await act(async () => { await flushRoadmapStore(); });
@@ -820,16 +815,13 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     expect(meds.find(m => m.medicationKey === 'statin_escalation')?.drugName ?? 'not_yet').toBe('not_yet');
   });
 
-  it('US-06 AC12: a chat dose equal to the saved one still resets an answer given after a form dose change not yet saved', async () => {
+  it('US-06 AC12: a chat dose equal to the saved one still resets a held answer after a pending sheet change', async () => {
     const cloud = new MemoryCloud();
     const view = await cloudGuestOnStatin(new HeldCloud(cloud), async () => {
       await addMeasurement('ldl', 4.2, '2026-09-01', getShownErase());
-      await saveMedication('statin_escalation', 'not_yet', undefined, undefined, getShownErase());
+      await saveMedication('statin_escalation', 'not_tolerated', undefined, undefined, getShownErase());
     });
-    // Saved: rosuvastatin 10 mg. The form moves to 20 mg and answers the
-    // escalation; both saves wait 300 ms. The chat then states 10 mg.
-    fireEvent.change(view.container.querySelector('#statin-dose')!, { target: { value: '20' } });
-    fireEvent.change(view.container.querySelector('#statin-escalation')!, { target: { value: 'not_tolerated' } });
+    changeDose(view, /^Statin/i, '20');
     act(() => chat.proposeEdit!([{ kind: 'medication', medicationKey: 'statin', drugName: 'rosuvastatin', doseValue: 10, doseUnit: 'mg' }]));
     await wait(1500);
     await act(async () => { await flushRoadmapStore(); });

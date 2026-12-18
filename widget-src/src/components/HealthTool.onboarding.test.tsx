@@ -162,7 +162,7 @@ describe('US-62 AC13: each step reveals the next', () => {
     const view = await open();
     await measurements(view);
     fireEvent.click(view.getByRole('radio', { name: 'Female' }));
-    await waitFor(() => expect(tiles(view)).toEqual(expect.arrayContaining(['BMI', 'Ideal body weight', 'Protein target'])));
+    await waitFor(() => expect(tiles(view)).toEqual(expect.arrayContaining(['BMI', 'Ideal body weight', 'Daily protein'])));
     expect(q(view, '#birthMonth')).toBeTruthy();
     expect(view.getByText(WHY_BIRTH)).toBeTruthy();
     expect(fullForm(view)).toBe(false);
@@ -666,6 +666,7 @@ describe('US-62 AC13 review fixes, round 3 (PR 421)', () => {
     act(() => chat.proposeEdit!([{ kind: 'field', field: 'weightKg', displayValue: 80, unitSystem: 'si', date: null }]));
     await waitFor(() => expect((q(view, '#weightKg') as HTMLInputElement).value).toBe('80'));
     const bmi = Array.from(view.container.querySelectorAll('.stat-card')).find((c) => c.querySelector('.stat-label')?.textContent === 'BMI');
+    expect(document.querySelector('.plan-empty-preview, .stat-status[class*=status-normal]')).toBeNull();
     expect(bmi?.querySelector('.stat-value')?.textContent).toBe('27.7'); // 80 kg at 170 cm
     expect(JSON.parse(localStorage.getItem('health_roadmap_vitals_draft') ?? '{}')?.draft?.values?.weight).toBeUndefined();
     expect(weightPlaces(view)).toHaveLength(1);

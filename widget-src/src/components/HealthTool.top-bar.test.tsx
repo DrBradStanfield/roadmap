@@ -92,7 +92,7 @@ describe.each([['desktop', false], ['phone', true]] as const)('on %s', (_, isPho
       expect(link).not.toBeNull();
       return link!;
     });
-    expect(view.container.querySelector('.plan-empty-preview')).not.toBeNull(); // no plan yet
+    expect(view.container.querySelector('.plan-empty-preview')).toBeNull();
     expect(card.textContent).toContain('Supercharge this tool');
     expect(card.getAttribute('href')).toBe(GUIDE_URL);
   });

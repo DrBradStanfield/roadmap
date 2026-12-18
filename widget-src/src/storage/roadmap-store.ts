@@ -1,3 +1,5 @@
+import { saveRecordMedication } from '@roadmap/health-core/record-writes';
+import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
 // The record written here goes to the user's own cloud or localStorage, never to
 // our server. README.md, "Verifying this yourself", says how to check that live.
 /**
@@ -281,6 +283,11 @@ export class RoadmapStore {
       if (result.status === 'inserted') added.push(result.row);
     }
     return { ok: true, birthRefused, added, ...(Object.keys(refused).length > 0 ? { refused } : {}) };
+  }
+
+  saveMedicine(save: RecordMedicationSave, erase: string): boolean {
+    if (this.refuses(erase)) return false;
+    return this.session.edit(file => saveRecordMedication(file, save, new Date().toISOString()).file, erase);
   }
 
   saveMedication(medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null, erase: string): boolean {

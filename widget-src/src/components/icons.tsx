@@ -7,7 +7,7 @@
  * from SF Symbols (Apple's licence; docs/gotchas.md, 2026-10-25). Decorative:
  * hidden from screen readers, as on the iPhone; the title beside says it.
  */
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 type IconName = 'person' | 'heart' | 'drop' | 'pills' | 'stethoscope' | 'leaf'
   | 'fork' | 'run' | 'moon' | 'sun' | 'sparkles' | 'scale' | 'bed' | 'ellipsis';
@@ -67,7 +67,6 @@ const ACCESSIBLE: Partial<Record<Tint, readonly [number, number, number]>> = {
   orange: [201, 52, 0], green: [36, 138, 61], cyan: [0, 113, 164], gray: [108, 108, 112],
 };
 
-const rgb = (tint: Tint, alpha = 1) => `rgba(${TINTS[tint].join(', ')}, ${alpha})`;
 
 /** The My health sections, as SectionTitle.swift and TopicPlan.swift name and tint them. */
 const SECTIONS = {
@@ -91,25 +90,4 @@ export function SectionIcon({ section }: { section: SectionKey }) {
   const [name, tint] = SECTIONS[section];
   const color = `rgb(${(ACCESSIBLE[tint] ?? TINTS[tint]).join(', ')})`;
   return <span className="section-icon" data-icon={name} aria-hidden="true" style={{ color }}><Icon name={name} size={20}/></span>;
-}
-
-/** The plan's categories, as CategoryIcon.style(for:) maps them; anything else, sparkles. */
-const CATEGORIES: Record<string, readonly [IconName, Tint]> = {
-  nutrition: ['fork', 'green'],
-  exercise: ['run', 'orange'],
-  bloodwork: ['drop', 'red'],
-  blood_pressure: ['heart', 'pink'],
-  sleep: ['moon', 'indigo'],
-  medication: ['pills', 'teal'],
-  screening: ['stethoscope', 'blue'],
-  supplements: ['leaf', 'mint'],
-  skin: ['sun', 'yellow'],
-};
-
-/** A plan card's category symbol on a 40px rounded square, its tint at 14%. Drawn
- *  at 22px, the visual size of the iPhone's 17pt semibold symbol. */
-export function CategoryIcon({ category }: { category: string }) {
-  const [name, tint] = CATEGORIES[category] ?? ['sparkles', 'purple'];
-  const style: CSSProperties = { color: rgb(tint), background: rgb(tint, 0.14) };
-  return <span className="category-icon" data-icon={name} aria-hidden="true" style={style}><Icon name={name} size={22}/></span>;
 }

@@ -1,12 +1,15 @@
 import { projectFormInputs } from '@roadmap/health-core/record-draft';
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { gradingOf } from '@roadmap/health-core/row-grade';
-import { getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
+import { validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
 import { labEgfrOf } from '@roadmap/health-core/plan';
-import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
+import { planInputsFrom } from '@roadmap/health-core/plan-inputs';
+import { planMeasures } from '@roadmap/health-core/plan-measures';
+import { screeningAge } from '@roadmap/health-core/screening-rules';
+import { isSex } from '@roadmap/health-core/types';
 import type { AlcoholAnswer, HealthInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
-import { LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, screeningsToInputs, computeFormStage, weightStepOpen } from '@roadmap/health-core/mappings';
+import { LONGITUDINAL_FIELDS, computeFormStage, weightStepOpen } from '@roadmap/health-core/mappings';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
 import type { LatestMeasurementsResult } from '../lib/api-types';
@@ -15,7 +18,6 @@ import { usePlanView } from './ResultsPanel';
 import { OpenEvidenceContext } from './PlanCards';
 import { MyHealth, RecordHidden, type FormSlots } from './MyHealth';
 import { revealAndFocus } from '../lib/reveal';
-import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { ChatEmbed } from './ChatEmbed';
 import { FloatingChat } from './FloatingChat';
 import type { UploadOpen } from './UploadModal';
@@ -28,7 +30,7 @@ import {
   getEraseIdentity,
   loadLatestMeasurementsSync,
   getBackendKind,
-  recordScreen, readableRecordSync,
+  recordScreen, readableRecordSync, loadDerivedSeries,
 } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
@@ -45,7 +47,7 @@ import { useLongitudinalSave } from '../hooks/useLongitudinalSave';
 import { useFirstRead, useRecordEdits, usePageHideStage, useForgetRecord } from '../hooks/usePageRecord';
 import { useChatPrefetch, useRevealCell, useChatSectionProps } from '../hooks/usePageChat';
 import { useUnreadable, useOpenEvents } from '../hooks/usePageEvents';
-import { usePlanRows } from '../hooks/usePlanRows';
+
 import { useSettingsPlace } from '../hooks/useSettingsPlace';
 import { useChatEdits } from './ChatEdits';
 
@@ -130,7 +132,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   });
   // The medication, screening and supplement saves (hooks/useListSaves).
   const {
-    handleMedicationChange, handleScreeningChange, handleSupplementChange, handleSupplementDelete,
+    handleMedicineSave, handleMedicationChange, handleScreeningChange, handleSupplementChange, handleSupplementDelete,
     flushListSaves, dropListSaves, medicationWaiting,
   } = useListSaves({ patchMedication, patchScreening, patchSupplement, stopSupplement }, writeRefused);
 
@@ -205,26 +207,21 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
   const { unreadable, unreadableLine } = useUnreadable();
 
-  // Calculate results using effective inputs (form + fallback to previous)
-  const { results, isValid, validationErrors, planBasis } = useMemo(() => {
-    // The plan needs a height; what needs sex waits for it (US-07 AC8).
-    if (!planInputs.heightCm) {
-      return { results: null, isValid: false, validationErrors: null, planBasis: null };
-    }
-
-    // computePlan's own steps from inputs on (US-30 AC10): validate, strip, calculate, and the basis the form
-    // follows (US-06 AC5). One instant for the plan's cards and the screening questions (US-23 AC6c).
-    const now = new Date();
-    const plan = planFromInputs({
-      inputs: planInputs, unitSystem, medications: medicationsToInputs(medications),
-      screenings: screeningsToInputs(screenings, now), psaRows: history, unitOverrides: metricUnitOverrides, now,
-    });
-    // Convert error messages to user's unit system (e.g., "20 kg" → "44 lbs")
-    const { errors } = plan.validation;
-    const validationErrors = errors ? convertValidationErrorsToUnits(getValidationErrors(errors), unitSystem) : null;
-    return { results: plan.results, isValid: !!plan.results, validationErrors, planBasis: plan.basis };
-  }, [planInputs, unitSystem, medications, screenings, history, metricUnitOverrides]);
-
+  const now = new Date();
+  const readScreen = (at: Date) => recordScreen(at, metricUnitOverrides ?? {}, { inputs: { ...inputs, unitSystem }, medications, screenings });
+  const screen = readScreen(now);
+  const ready = screen && 'sections' in screen.plan ? screen.plan : undefined;
+  const tiles = ready?.tiles ?? [];
+  // Validation and the existing grid editors still need the numerical basis.
+  const validation = validateHealthInputs(planInputs, now);
+  const kept = planInputsFrom(planInputs, validation);
+  const planBasis = kept ? { ...planMeasures(kept, now), heightCm: kept.heightCm, screeningAge: screeningAge(kept, now) } : null;
+  const validationErrors = planInputs.heightCm && validation.errors
+    ? convertValidationErrorsToUnits(getValidationErrors(validation.errors), unitSystem) : null;
+  const series = useMemo(() => loadDerivedSeries({
+    heightCm: inputs.heightCm, sex: inputs.sex, birthYear: inputs.birthYear, birthMonth: inputs.birthMonth,
+  }), [history, labValueHistory, inputs.heightCm, inputs.sex, inputs.birthYear, inputs.birthMonth]);
+  const sex = isSex(inputs.sex) ? inputs.sex : undefined;
   const errors = validationErrors ?? NO_ERRORS; // the field errors, in the commit that made them
 
   // US-07 AC6: the form withholds its adult readings from a known minor by the
@@ -243,9 +240,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // The phone's three tabs, each keeping its own scroll (hooks/useTabs, US-20 AC6).
   const { activeTab, selectTab, tabIds, chatCardRef, tabBarRef } = useTabs(rootRef, isMobile);
 
-  const sectionsRef = useOpenEvents({ isMobile, results, fullForm, activeTab });
-
-  const { sex, tiles, series, egfrCurrent } = usePlanRows({ inputs, results, unitSystem, metricUnitOverrides, history, labValueHistory, planInputs });
+  const sectionsRef = useOpenEvents({ isMobile, hasSuggestions: !!ready?.sections.length, fullForm, activeTab });
 
   const [revealCell, setRevealCell] = useRevealCell(isMobileRef, tabIds);
 
@@ -301,17 +296,9 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     });
   }, [selectTab]);
 
-  // The form's medicine and screening questions (health-core plan-forms.ts, the engine's too; a target in its field's chip): US-62 AC20.
-  const { hasLipidInput, hasWeightInput } = medicineInputs(effectiveInputs);
-  const forms = useMemo(() => planForms({ hasLipidInput, hasWeightInput, medications: medicationsToInputs(medications), screenings: screeningsToInputs(screenings), planBasis,
-    sex: inputs.sex, unitFor: (metric) => unitOverrides[METRIC_TO_FIELD[metric]] ?? unitSystem }), [hasLipidInput, hasWeightInput, medications, screenings, planBasis, inputs.sex, unitOverrides, unitSystem]);
-
   const plan = usePlanView({
-    readReport: now => ({
-      screen: recordScreen(now, metricUnitOverrides ?? {}, { inputs: { ...inputs, unitSystem }, medications, screenings }),
-      file: readableRecordSync(),
-    }),
-    results, shownErase, isValid, forms, cardsShown: fullForm, // US-07 AC3: MyHealth draws the cards only then
+    readReport: at => ({ screen: readScreen(at), file: readableRecordSync() }),
+    layout: ready?.topics, planned: !!ready, knownMinor: grading === null, shownErase, cardsShown: fullForm,
     hasUnsavedLongitudinal: loaded && LONGITUDINAL_FIELDS.some(f => inputs[f] !== undefined),
     onSaveLongitudinal: handleSaveLongitudinal,
     showEmailCapture: emailCaptureActive,
@@ -331,7 +318,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const storageCard = syncControl?.({ hasData: plan.planned || (isMobile && settingsShown), attention: plan.attention });
 
   const myHealthProps = {
-    plan, tiles, series, egfrCurrent, sectionsRef, setShowUploadModal: openUpload, titleRef, readyTitleRef,
+    plan, tiles, series, screen, sectionsRef, setShowUploadModal: openUpload, titleRef, readyTitleRef,
     // On My health's title line on desktop; on a phone, on the Account tab's (US-62 AC34).
     storageBar,
     personButton,
@@ -341,7 +328,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     onSettingsClose: closeSettings,
     settingsHost: isMobile ? accountHost : undefined,
     // US-07 AC6: no reminders for a known minor, who is never enrolled and must see no mailing-list box.
-    reminders: plan.planned && !results?.knownMinor ? remindersSection : null,
+    reminders: plan.planned && grading !== null ? remindersSection : null,
     storageCard,
     // A record exists, drawn as a plan or not, or the first read failed: Delete shows (MyHealth adds a stored chat; US-11 AC10, H114).
     recordHeld: readFailed || unreadable > 0 || Object.keys(inputs).length > 0 || [previousMeasurements, medications, screenings, supplements, documentHistory, labValueHistory].some(list => list.length > 0), isDeleting,
@@ -352,7 +339,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   };
   // The reasons open on screen are the PDF's too (US-62 AC28).
   const myHealth = (form: FormSlots) => (
-    <OpenEvidenceContext.Provider value={plan.evidence}><MyHealth form={form} {...myHealthProps}/></OpenEvidenceContext.Provider>
+    <OpenEvidenceContext.Provider value={plan.evidence}><MyHealth shownErase={shownErase} form={form} {...myHealthProps}/></OpenEvidenceContext.Provider>
   );
 
   const inputPanelProps = {
@@ -372,8 +359,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     onSaveBloodTestBatch: handleSaveLongitudinal,
     onCorrectValue: handleCorrectValue,
     moveTest,
-    medications,
-    onMedicationChange: handleMedicationChange,
+    onMedicationChange: handleMedicineSave,
     screenings,
     onScreeningChange: handleScreeningChange,
     psaDate,
@@ -393,7 +379,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     onboarding: { stage: formStage, reached, fullForm, aboutYouLow, profileLeft, answered: answeredIn, rested, left },
     setShowUploadModal: openUpload,
     planBasis,
-    forms,
     grading,
     // On a phone a chat edit opens the grids, so the filled cell shows (US-62 AC11).
     revealCell,

@@ -286,6 +286,10 @@ export async function saveChangedMeasurements(current: Partial<HealthInputs>, pr
   if (result.ok) countMeasuresAdded(result.added);
   return result;
 }
+export async function saveMedicine(save: Parameters<RoadmapStore['saveMedicine']>[0], erase: string): Promise<boolean> {
+  return store?.saveMedicine(save, erase) ?? false;
+}
+
 export async function saveMedication(medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null, erase: string): Promise<boolean> {
   return store ? store.saveMedication(medicationKey, drugName, doseValue, doseUnit, erase) : false;
 }

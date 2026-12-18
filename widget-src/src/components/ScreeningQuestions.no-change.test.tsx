@@ -8,11 +8,11 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { SCREENING_TEXT } from '@roadmap/health-core/input-form';
+import type { FormSlots } from './MyHealth';
 import type { ApiScreening } from '@roadmap/health-core/mappings';
 import { InputPanel } from './InputPanel';
 import { withForms } from '../testing/panel-forms';
-import { MY_HEALTH_PROPS } from '../testing/my-health-props';
+
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -29,7 +29,7 @@ const rows = (s: Record<string, string>): ApiScreening[] =>
 function cancerCard(sex: 'female' | 'male' | undefined, age: number, screenings: Record<string, string>) {
   const inputs = { sex, heightCm: 178, birthYear: 1970, birthMonth: 1 };
   const props = {
-    ...MY_HEALTH_PROPS,
+
     inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
@@ -38,18 +38,26 @@ function cancerCard(sex: 'female' | 'male' | undefined, age: number, screenings:
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age, screeningAge: age }, grading: {},
   };
-  const { container } = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
-  const card = [...container.querySelectorAll('.section-card')]
-    .find(c => c.querySelector('.health-section-desc')?.textContent?.trim() === SCREENING_TEXT.intro);
-  if (!card) return null;
+  // Preserve the historical field snapshot across the move to one sheet per group.
+  // Project the supplied headings and intro back into reading order with the
+  // actual controls. The page tests separately check row and dialog placement.
+  const section = withForms(props).forms.screenings.find(s => s.id === 'cancer-screening');
+  if (!section) return null;
+  const children = (form: FormSlots) => <>{section.groups.map(g =>
+    <div key={g.id}>{form.screening({ ...section, groups: [g] })}</div>
+  )}</>;
+  const { container: card } = render(<InputPanel {...({ ...props, children } as unknown as Parameters<typeof InputPanel>[0])} />);
+  const fields = [...card.querySelectorAll('.screening-group')];
+  expect(fields).toHaveLength(section.groups.length);
+  expect(fields.length).toBeGreaterThan(0);
   const all = (sel: string, f: (el: Element) => string) => [...card.querySelectorAll(sel)].map(f);
   const view = {
-    groups: all('h4:not(.mh-group-label)', el => el.textContent!),
+    groups: section.groups.map(g => g.title),
     notes: all('.screening-notice, .screening-age-message', el => `${el.className}: ${el.textContent!.trim()}`),
     labels: all('label', el => `${el.getAttribute('for')}: ${el.textContent}`),
     controls: all('select, input', el => `${el.tagName.toLowerCase()}#${el.id || el.getAttribute('aria-label')}${el instanceof HTMLSelectElement || el instanceof HTMLInputElement ? `=${el.value}` : ''}`),
     hints: all('.field-hint', el => el.textContent!),
-    text: card.textContent!.replace(/\s+/g, ' ').trim(),
+    text: (section.intro + fields.map((el, i) => section.groups[i].title + el.textContent).join('')).replace(/\s+/g, ' ').trim(),
   };
   cleanup();
   return view;

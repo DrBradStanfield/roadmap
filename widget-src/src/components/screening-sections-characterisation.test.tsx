@@ -24,7 +24,7 @@ import type { FileScreenings, RoadmapFile } from '../../../packages/health-core/
 import { applyEdit, newRecord } from '../../../ios/engine/my-data';
 import { RoadmapStore } from '../storage/roadmap-store';
 import { InputPanel } from './InputPanel';
-import type { FormSlots, Placement } from './MyHealth';
+import type { FormSlots } from './MyHealth';
 import { NOW, RECORDS } from './plan-records.fixture';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
@@ -114,8 +114,7 @@ function drawnScreenings(web: Awaited<ReturnType<typeof webSide>>): string[] {
   render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>);
   const form = slots as FormSlots | null;
   if (!form) throw new Error('InputPanel handed no slots');
-  const place: Placement = { on: () => null, in: () => null, noteShown: () => true };
-  return ([['cancer-screening', form.screening(place)], ['bone-density', form.boneDensity(place)]] as const)
+  return web.forms.screenings.map(section => [section.id, form.screening(section)] as const)
     .filter(([, node]) => node !== null && node !== undefined).map(([id]) => id);
 }
 

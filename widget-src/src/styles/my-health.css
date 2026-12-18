@@ -103,8 +103,6 @@
 }
 .mh-person-btn:focus-visible,
 .mh-pill:focus-visible,
-.mh-banner:focus-visible,
-.mh-info-btn:focus-visible,
 .mh-head-text-btn:focus-visible,
 .health-tool .hr-library :is(button, summary, a):focus-visible,
 .health-tool .mh-nav-link:focus-visible {
@@ -172,26 +170,6 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-/* The urgent banner: white on the urgent red, an outline icon before its words. */
-.mh-banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 14px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--color-grade-bad-text);
-  color: #fff;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.mh-banner-icon {
-  flex: 0 0 auto;
-}
 .mh-topic {
   display: flex;
   flex-direction: column;
@@ -210,15 +188,8 @@
   scroll-margin-top: 12px;
 }
 .mh-topic-head .health-section-title:focus,
-.mh-card:focus,
 .mh-settings-title:focus {
   outline: none;
-}
-.mh-card {
-  scroll-margin: 80px 0;
-}
-.mh-card:focus-visible > .suggestion-card {
-  box-shadow: 0 0 0 2px var(--color-brand-text);
 }
 /* The rows carry their own 8px padding, so the card adds only 4px above and below. !important
    because a phone forces 12px on every .section-card (max-width 768px), which stacked to 20px. */
@@ -242,7 +213,7 @@
   cursor: pointer;
 }
 
-/* A suggestion card on My health (AC28): one neutral white card; a status is a word and a dot. */
+/* A suggestion card on My health (AC28): one neutral white card. */
 .suggestion-card.suggestion-card--calm,
 .suggestion-card.suggestion-card--calm:hover {
   margin: 0;
@@ -298,28 +269,6 @@
   padding-top: 0;
   margin-top: 0;
 }
-.mh-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-.mh-status::before,
-.mh-row-suggestion.suggestion-attention .mh-row-suggestion-text::before,
-.mh-row-suggestion.suggestion-urgent .mh-row-suggestion-text::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.mh-status--urgent,
-.mh-row-suggestion.suggestion-urgent .mh-row-suggestion-text::before { color: var(--color-grade-bad-text); }
-.mh-status--attention,
-.mh-row-suggestion.suggestion-attention .mh-row-suggestion-text::before { color: var(--color-grade-warn-text); }
 
 /* Medicines: a plain group under the section's own title (AC20, AC28). */
 .mh-group-label {
@@ -329,8 +278,7 @@
   color: var(--color-text-secondary);
   letter-spacing: 0.01em;
 }
-.mh-topics .medication-cascade .health-section-desc,
-.mh-topics .screening-cascade .health-section-desc {
+.mh-topics .mh-record-row + .health-section-desc {
   font-size: 14px;
   color: var(--color-text-secondary);
   margin: 0 0 12px;
@@ -339,79 +287,6 @@
 .mh-topics .screening-notice,
 .mh-topics .screening-age-message {
   margin: 0 0 16px;
-}
-/* The quiet fill: a suggestion on its question (AC20). */
-.mh-row-suggestion {
-  border: 0;
-  border-radius: 10px;
-  background: var(--bt-ink-50);
-  margin: 8px 0 16px;
-  padding: 10px 12px;
-}
-.mh-row-suggestion-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.mh-row-suggestion-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.35;
-}
-.mh-row-suggestion-text::before {
-  margin: 0 8px 1px 0;
-}
-.mh-info-btn {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin: -8px -10px -8px 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.mh-info-btn > span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--color-brand-text);
-  border-radius: 50%;
-  color: var(--color-brand-text);
-  font: 600 12px/1 inherit;
-}
-.mh-row-suggestion-detail {
-  padding: 4px 0 2px;
-  font-size: 14px;
-}
-.mh-row-suggestion-title {
-  margin: 0 0 4px;
-  font-weight: 600;
-}
-/* A new or changed suggestion (US-07 AC3): one soft teal glow on its card or row, whatever
-   its priority; then it fades back to the card's own fill. */
-.suggestion-card.suggestion-card--calm.suggestion-highlight,
-.suggestion-card--calm .suggestion-highlight,
-.mh-row-suggestion.suggestion-highlight {
-  background-color: rgba(0, 163, 139, 0.08);
-  animation: highlight-fade-in 0.5s ease backwards;
-}
-.suggestion-card.suggestion-card--calm.suggestion-fade-out { background-color: #fff; }
-.suggestion-card--calm .suggestion-fade-out { background-color: transparent; }
-.mh-row-suggestion.suggestion-fade-out { background-color: var(--bt-ink-50); }
-.suggestion-card.suggestion-card--calm.suggestion-fade-out,
-.suggestion-card--calm .suggestion-fade-out,
-.mh-row-suggestion.suggestion-fade-out {
-  animation: mh-glow-out 0.5s ease !important;
-}
-@keyframes mh-glow-out {
-  from { background-color: rgba(0, 163, 139, 0.08); }
 }
 
 /* "All results as a table": the list's last row, left-aligned (AC22). */
@@ -498,3 +373,43 @@
   color: #fff;
 }
 
+
+.health-tool .mh-sheet {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px));
+  max-height: 88dvh;
+  margin: auto;
+  padding: clamp(14px, 4vw, 24px);
+  border: 0;
+  border-radius: 18px;
+  color: inherit;
+  background: white;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.mh-sheet::backdrop { background: rgb(0 0 0 / 38%); }
+.mh-sheet .mh-settings-head { align-items: flex-start; gap: 10px; }
+.mh-sheet h3 { margin: 0; font-size: 20px; line-height: 1.25; }
+.mh-sheet .health-field { display: block; margin: 14px 0; }
+.mh-sheet :is(select, input) { display: block; width: 100%; min-width: 0; font-size: 16px; }
+.mh-sheet .section-card { padding-inline: 0 !important; box-shadow: none; }
+.health-tool .mh-record-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.mh-record-row + .mh-record-row { border-top: 1px solid var(--bt-ink-100); }
+.mh-record-row > span:last-child { max-width: 48%; text-align: right; color: var(--color-brand-text); }
+.mh-record-row .md-row-meta { display: block; }
+.mh-topics .hr-guides-row { text-align: left; white-space: normal; }

@@ -6,8 +6,8 @@ import { SectionIcon } from './icons';
 import { useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import type { UploadOpen } from './UploadModal';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
-import type { PlanForms } from '@roadmap/health-core/plan-forms';
-import { type HealthInputs, type ScreeningInputs, type MedicationInputs } from '@roadmap/health-core/types';
+import type { FormSection } from '@roadmap/health-core/input-form';
+import { type HealthInputs, type ScreeningInputs } from '@roadmap/health-core/types';
 import type { CorrectFn, Refused, SaveTask } from '../lib/matrix-save';
 import { mayStillFit, type Grading } from '../lib/blood-test-cell';
 import { useRangeWait } from '../lib/useRangeWait';
@@ -16,7 +16,7 @@ import type { ApiLabValue, ApiSupplement } from '../lib/api-types';
 import type { FieldUnitToggle, UnitSwitchSource } from '../lib/useBloodDraftUnits';
 import { useLeaveField, type PanelOnboarding } from '../hooks/useOnboarding';
 
-import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiMedication, type ApiScreening, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
+import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiScreening, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
 import { type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
 import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
@@ -25,7 +25,6 @@ import { rowGradeContext } from '@roadmap/health-core/row-grade';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
 import { screeningWrites, readScreening } from '@roadmap/health-core/input-form';
-import { lipidCascadeOn, medicationWrites, weightCascadeOn } from '@roadmap/health-core/medication-form';
 import { FORM_PLACES_START, transition as placeFields, weightBesideHeight } from '@roadmap/health-core/form-places';
 import { monthOptions } from '../lib/month-options';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
@@ -40,10 +39,9 @@ import { ValuePage } from './ValuePage';
 import { WeightStillCounts } from './WeightStillCounts';
 import { AddLabTest } from './AddLabTest';
 import { SupplementsSection } from './SupplementsSection';
-import type { FormSlots, Placement } from './MyHealth';
+import type { FormSlots } from './MyHealth';
 import type { FormKit } from './form-kit';
 import { ScreeningQuestions } from './ScreeningQuestions';
-import { MedicationSection } from './MedicationSection';
 import { BoneDensity } from './BoneDensity';
 import { AboutRows, AlcoholField, BirthFields, SexField } from './AboutYou';
 import { HeightField, useHeightPair } from './HeightField';
@@ -81,8 +79,7 @@ export interface InputPanelProps {
   onCorrectValue?: CorrectFn;
   /** Moves a saved blood test to another day (US-04 AC5), from either blood-test matrix. */
   moveTest?: MoveTestApi;
-  medications: ApiMedication[];
-  onMedicationChange: (medicationKey: string, drugName: string, doseValue: number | null, doseUnit: string | null) => void;
+  onMedicationChange: FormSlots['saveMedicine'];
   screenings: ApiScreening[];
   onScreeningChange: (screeningKey: string, value: string) => void;
   /** The PSA's day, YYYY-MM-DD (US-06 AC15): null until picked, today shows meanwhile. */
@@ -115,9 +112,7 @@ export interface InputPanelProps {
   setShowUploadModal?: (open: UploadOpen) => void;
   /** What the plan was computed from. Null until there is a plan (no valid
    *  sex or height). */
-  planBasis: PlanBasis | null;
-  /** HealthTool's medicine and screening questions (health-core planForms, the engine's too). */
-  forms: PlanForms;
+  planBasis: Pick<PlanBasis, 'heightCm' | 'age' | 'idealBodyWeight'> | null;
   /** Whom the blood tests' hints and colours grade for. Null for a known minor
    *  by the validated birth info, plan or no plan: the form withholds its
    *  adult targets, hints and colours (US-07 AC6). */
@@ -132,13 +127,13 @@ export function InputPanel({
   unitOverrides, onToggleFieldUnit, startUnitOf,
   previousMeasurements, bloodTestHistory, vitalsHistory, labValues, onLabValueAdded, onSaveBloodTestBatch,
   onCorrectValue, moveTest,
-  medications, onMedicationChange,
+  onMedicationChange,
   screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit,
   supplements, onSupplementChange, onSupplementDelete,
   scheduleLongitudinalSave, flushLongitudinalSave,
   isSavingLongitudinal, hasApiResponse,
   bloodTestFlushRef, vitalsFlushRef, bloodTestPrefillRef, vitalsPrefillRef,
-  onboarding, setShowUploadModal, planBasis, forms, grading, revealCell = null,
+  onboarding, setShowUploadModal, planBasis, grading, revealCell = null,
 }: InputPanelProps) {
   const { stage: formStage, reached, fullForm, aboutYouLow, profileLeft: onProfileLeft, answered, rested, left } = onboarding;
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
@@ -247,10 +242,6 @@ export function InputPanel({
     : rawInputs[field] ?? String(inputs[field as keyof HealthInputs] ?? '');
   const errors = Object.fromEntries(Object.entries(allErrors).filter(([field]) => !rangeWait.waits(field, shownText(field))));
   const typeIn = (field: string, raw: string) => rangeWait.typed(field, raw, mayStillFit(raw, range(field).min, range(field).max));
-  /** Send one medication answer's writes, in order (health-core's rules). */
-  const writeMedication = (meds: MedicationInputs, cascadeMode: boolean, field: string, value: string) => {
-    for (const w of medicationWrites(meds, cascadeMode, field, value)) onMedicationChange(w.medicationKey, w.drugName, w.doseValue, w.doseUnit);
-  };
   const form: FormKit = { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, blurOnWheel, settleOnEnter, autoSaveGate: hasApiResponse, rangeWait };
 
   /** A saved value as shown, a printed limit with its symbol (US-12 AC20). */
@@ -374,28 +365,11 @@ export function InputPanel({
     for (const [k, v] of screeningWrites(scr, key, value)) onScreeningChange(k, v);
   };
 
-  // The medicine sections draw where HealthTool's forms hold them (health-core planForms: a cascade while the plan's
-  // marker or trigger is on, US-06 AC5, flat once a relevant value is entered), with the forms' intro (US-30 AC13)
-  // and questions (US-30 AC15).
-  const renderMedicines = (id: string, cascade: boolean) => (place: Placement) => {
-    const section = forms.medications.find((s) => s.id === id);
-    return section ? <MedicationSection place={place} writeMedication={writeMedication} medications={medications} cascade={cascade} section={section}/> : null;
-  };
-
-  // The screening sections draw where the forms hold them (health-core planForms, US-30 AC14). Null, not an empty
-  // element, otherwise: My health draws a topic for any element (US-62 AC17). Each draws its section's questions.
-  const screeningSection = (id: string) => forms.screenings.find((s) => s.id === id);
-  const renderScreening = (place: Placement) => {
-    const section = screeningSection('cancer-screening');
-    return section
-      ? <ScreeningQuestions place={place} form={form} screenings={screenings} onScreeningChange={onScreeningChange}
-                            psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}
-                            section={section} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
-      : null;
-  };
-  const renderBoneDensity = (place: Placement) => {
-    const section = screeningSection('bone-density');
-    return section ? <BoneDensity place={place} screenings={screenings} section={section} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/> : null;
+  const renderScreening = (section: FormSection) => {
+    const props = { screenings, section, writeScreening, renderScreeningDateInput };
+    return section.id === 'bone-density' ? <BoneDensity {...props}/> :
+      <ScreeningQuestions {...props} form={form} onScreeningChange={onScreeningChange}
+        psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}/>;
   };
 
   const aboutCard = (
@@ -420,7 +394,7 @@ export function InputPanel({
       {guides && <div hidden={!!reading}><LibraryRoute destination={{ kind: 'guides' }} open={openReading} back={closePage}/></div>}
       {reading && <LibraryRoute destination={reading} open={openReading} back={closePage}/>}
     </>,
-    rows: { ctx: rowCtx, open: openPage, vitals: vitalsHistory, blood: bloodTestHistory, labs: labValues, withoutWeight: weightInProfile },
+    rows: { open: openPage, withoutWeight: weightInProfile },
     vitalsCue: unsavedCue(draftedVitals),
     bloodCue: unsavedCue(draftedBlood),
     tableShown,
@@ -437,11 +411,9 @@ export function InputPanel({
         bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues} onLabValueAdded={onLabValueAdded}/>
     ),
     addTest: onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues} coreValues={bloodTestHistory} onCorrect={onCorrectValue}/>,
-    weightMedications: renderMedicines('weight-medications', weightCascadeOn(planBasis?.weightMedTrigger)),
-    lipidMedications: renderMedicines('lipid-medications', lipidCascadeOn(planBasis?.lipidMarker)),
+    saveMedicine: onMedicationChange,
     screening: renderScreening,
-    boneDensity: renderBoneDensity,
-    supplements: () => <SupplementsSection supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,
+    supplements: view => <SupplementsSection view={view} supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,
   });
 }
 
