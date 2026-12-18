@@ -22,7 +22,8 @@ import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file
 import { RoadmapStore } from '../storage/roadmap-store';
 import { effectiveLpaUnit } from '../lib/lpa-unit';
 import type { ApiLabValue } from '../lib/api-types';
-import { rowModels, subjectKey, type RowModel } from './MyDataRows';
+import { subjectKey } from '../lib/my-data-rows';
+import { rowModels, type RowModel } from './MyDataRows';
 import { TILE_PAGES } from '@roadmap/health-core/plan-rows';
 import { NOW, RECORDS } from './plan-records.fixture';
 

@@ -69,7 +69,7 @@ export interface RecordPlan {
  * record and writes nothing. `derived`: the record's inputs at `now`, when the caller has them already.
  */
 export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
-  derived: PlanInputs = derivePlanInputs(file, now)): RecordPlan | null {
+  derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>> = derivePlanInputs(file, now)): RecordPlan | null {
   const validation = validateHealthInputs(derived.inputs, now);
   const inputs = planInputsFrom(derived.inputs, validation);
   if (!inputs) return null;
@@ -101,7 +101,7 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
     today: localDay(now),
     unitSystem: derived.unitSystem,
     currentRows: derived.currentRows,
-    labs: derivePlanLabs(file),
+    labs: derived.labs ?? derivePlanLabs(file),
     excluded: excludedFields(validation),
     ...(inputs.pressureOrder ? { pressureOrder: true } : {}),
     measures: { heightCm: inputs.heightCm, ...adult, ...shown },
