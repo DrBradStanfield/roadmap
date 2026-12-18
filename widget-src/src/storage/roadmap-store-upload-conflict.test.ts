@@ -4,7 +4,7 @@ import { RoadmapStore } from './roadmap-store';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { toOldShape } from '@roadmap/health-core/blood-tests';
-import { bulkAppendValues } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues } from '@roadmap/health-core/record-edits-bulk';
 import { uploadReview } from '@roadmap/health-core/upload-review';
 import { pickOf, uploadThrough, type PickedReport } from '../testing/upload-save-kit';
 

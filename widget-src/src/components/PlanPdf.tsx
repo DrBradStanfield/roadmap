@@ -78,9 +78,9 @@ export function usePlanPrint(hasPlan: boolean, hasUnsavedLongitudinal?: boolean,
   };
 
   const handlePrint = async (at: PdfButton) => {
-    if (at === 'capture') trackOnce('pdf_email_submitted');
     const press = { type: 'press', at } as const;
     if (transition(print, press) === print) return;
+    if (at === 'capture') trackOnce('pdf_email_submitted');
     // US-03 AC3: Save as PDF saves what the fields hold, but never waits for it (Brad
     // 2026-11-10): the report copies the page as drawn, and the window must open
     // inside the click or a popup blocker refuses it.

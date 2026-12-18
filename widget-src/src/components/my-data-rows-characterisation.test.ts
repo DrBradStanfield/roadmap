@@ -1,5 +1,5 @@
 // US-62 AC45 (characterisation of AC8's rows, written on main's code before the shared day-readings move): what the web's
-// My health rows (MyDataRows.tsx rowModels) and the iPhone engine's My data rows (ios/engine/my-data.ts
+// My health rows (MyDataRows.tsx rowModels) and the iPhone engine's My data rows (packages/health-core/src/record-rows.ts
 // myData) each print for the same synthetic records: ten years of values, corrections, limits, a
 // half-pair blood pressure, a day after today, both sexes, no sex, a minor, no height, both unit
 // systems. Both sides read what their stores hand them (currentValueRows, the web's as valueView
@@ -10,7 +10,7 @@ import { BLOOD_TEST_METRICS, METRIC_TO_FIELD, VITAL_METRICS, type ApiMeasurement
 import type { MetricType } from '@roadmap/health-core/units';
 import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { currentValueRows, isCoreRow } from '../../../packages/health-core/src/blood-tests';
-import { myData } from '../../../ios/engine/my-data';
+import { myData } from '../../../packages/health-core/src/record-rows';
 import { derivePlanInputs } from '../../../packages/health-core/src/plan';
 import { gradingOf, rowGradeContext } from '../../../packages/health-core/src/row-grade';
 import { computePlan } from '../../../packages/health-core/src/plan';
