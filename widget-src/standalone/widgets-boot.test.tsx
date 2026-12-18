@@ -65,7 +65,7 @@ it.each(['open', 'interrupted'] as const)('US-09 AC80 protects the host form on 
     const { startWidgets } = await import('./widgets');
     const { healthWritesAllowed } = await import('../src/lib/storage');
     const { initRoadmapStore } = await import('../src/lib/roadmap-data');
-    vi.mocked(initRoadmapStore).mockResolvedValueOnce(undefined);
+    if (mode === 'open') vi.mocked(initRoadmapStore).mockResolvedValueOnce(undefined);
     document.body.innerHTML = '<form><input></form><div class="hr-widget" data-widget="waist-to-height"></div>';
     const input = document.querySelector('input')!;
     input.value = 'draft';
@@ -98,6 +98,42 @@ it.each(['open', 'interrupted'] as const)('US-09 AC80 protects the host form on 
     expect(reload).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllGlobals();
+    localStorage.clear();
+  }
+});
+
+it.each(['fails', 'succeeds'] as const)('keeps blocks hidden after another tab logs off while the store opens and boot %s', async outcome => {
+  vi.resetModules();
+  localStorage.clear();
+  const { startWidgets } = await import('./widgets');
+  const { initRoadmapStore } = await import('../src/lib/roadmap-data');
+  let resolve!: () => void;
+  let reject!: (error: StorageError) => void;
+  const opening = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
+  vi.mocked(initRoadmapStore).mockClear().mockReturnValueOnce(opening);
+  const signal = 'health_roadmap_log_off_signal';
+  try {
+    document.body.innerHTML = '<div class="hr-widget" data-widget="waist-to-height"></div>'.repeat(2);
+    const blocks = document.querySelectorAll<HTMLElement>('.hr-widget');
+    let started!: Promise<void>;
+    await act(async () => { started = startWidgets(); });
+    expect(initRoadmapStore).toHaveBeenCalledTimes(1);
+    for (const block of blocks) expect(block.textContent).toBe('Loading…');
+    localStorage.setItem(signal, '1');
+    window.dispatchEvent(new StorageEvent('storage', { key: signal }));
+    for (const block of blocks) expect(block.style.display).toBe('none');
+
+    await act(async () => {
+      if (outcome === 'fails') reject(new StorageError('The saved record could not be read', 'local'));
+      else resolve();
+      await started;
+    });
+    for (const block of blocks) {
+      expect(block.style.display).toBe('none');
+      expect(block.querySelector('[role="alert"]')).toBeNull();
+      expect(block.textContent).toBe('Loading…');
+    }
+  } finally {
     localStorage.clear();
   }
 });
