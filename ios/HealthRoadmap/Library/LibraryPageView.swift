@@ -175,7 +175,7 @@ struct AboutLibraryLink: View {
             NavigationLink {
                 LibraryPageView(engine: engine, id: link.id)
             } label: {
-                Label("About \(link.title)", systemImage: "book.closed")
+                Label("\(LibraryLabels.about) \(link.title)", systemImage: "book.closed")
             }
         }
     }
@@ -197,7 +197,7 @@ struct MeasureWaistLink: View {
                 Divider().padding(.leading, 16)
                 Button { open(link) } label: {
                     HStack(spacing: 12) {
-                        Label("About \(link.title)", systemImage: "book.closed")
+                        Label("\(LibraryLabels.about) \(link.title)", systemImage: "book.closed")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.primary)
                         Spacer(minLength: 8)

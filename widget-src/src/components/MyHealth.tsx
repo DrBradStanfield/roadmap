@@ -55,6 +55,7 @@ export interface FormSlots {
   fullForm: boolean;
   planReady: boolean;
   pageOpen: boolean;
+  guidesRow?: ReactNode;
   renderPage: (tiles: StatTile[]) => ReactNode;
   rows: { ctx: RowContext; open: (s: ValueSubject, from?: Element) => void; vitals: ApiMeasurement[]; blood: ApiMeasurement[]; labs: ApiLabValue[]; withoutWeight: boolean };
   vitalsCue: ReactNode;
@@ -341,6 +342,7 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
       {!form.fullForm && documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
       {!settingsOpen && storageCard && <div className="mh-foot-storage" hidden={!storageAtFoot}>{storageCard}</div>}
       {!form.fullForm && plan.pdf}
+      {form.guidesRow}
       {plan.foot}
       {plan.report}
     </div>

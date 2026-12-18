@@ -10,6 +10,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES, VIEW_LABEL, libraryPage, type LibraryPage, type LibraryPageId } from './index';
+import { libraryLinks } from './links';
 import { US_PRODUCTS } from '../us-products';
 import {
   APOB_THRESHOLDS, BP_THRESHOLDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS, LDL_THRESHOLDS, LIPID_TREATMENT_TARGETS,
@@ -203,4 +204,8 @@ describe('the library imports no engine module', () => {
     expect(inputs.filter((path) => banned.some((b) => path.endsWith(`/${b}`)))).toEqual([]);
     expect(inputs.filter((path) => !path.startsWith('packages/health-core/src/library/'))).toEqual([]);
   }, 30_000);
+});
+
+it('keeps every link id, title and group identical to its page', () => {
+  expect(libraryLinks).toEqual(Object.fromEntries(LIBRARY_PAGES.map(({ id, title, group }) => [id, { title, group }])));
 });

@@ -247,6 +247,7 @@ const MetricRow = memo(function MetricRow({ row, onOpen }: { row: RowModel; onOp
 
 /** A subject's stable key: a row's React key and its page's tile map key (ValuePage). */
 export const subjectKey = (s: ValueSubject) => (s.kind === 'lab' ? `lab:${s.seriesKey}` : s.kind === 'bp' ? 'bp' : s.metric);
+export const libraryMetric = (s: ValueSubject) => s.kind === 'bp' ? 'blood_pressure' : s.kind === 'lab' ? s.seriesKey : s.metric;
 
 /** A list of rows, the iPhone's ValueRow list. */
 export function MetricRows({ rows, onOpen }: { rows: RowModel[]; onOpen: (s: ValueSubject, from?: Element) => void }) {
