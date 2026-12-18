@@ -60,4 +60,21 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertEqual(LibraryLoad<Int>(nil), .failed)
         XCTAssertEqual(LibraryLoad<Int>(3), .loaded(3))
     }
+
+    /// US-77 AC41: a screening sheet's question opens the page the engine names for that screening; Swift keeps no
+    /// table of its own, and with no answer the sheet draws no question row.
+    func testAScreeningsQuestionOpensTheEnginesPage_US77_AC41() throws {
+        let engine = try HealthEngine()
+        let screenings = ["colorectal", "breast", "cervical", "lung", "prostate", "dexa"]
+        for screening in screenings {
+            let about = try XCTUnwrap(try engine.blocking { try $0.aboutPage(for: screening) }, screening)
+            let link = try XCTUnwrap(ScreeningInfo.link(screening, about: about), screening)
+            XCTAssertEqual(link.page, about.id, screening)
+            XCTAssertEqual(link.question, ScreeningInfo.question(screening), screening)
+            XCTAssertNil(ScreeningInfo.link(screening, about: nil), "\(screening): no answer, no row")
+        }
+        XCTAssertEqual(ScreeningInfo.link("lung", about: LibraryLink(id: "elsewhere", title: "Elsewhere"))?.page, "elsewhere",
+                       "the page is the engine's answer, whatever it names")
+        XCTAssertNil(ScreeningInfo.link("endometrial", about: LibraryLink(id: "x", title: "X")), "no question, no row")
+    }
 }

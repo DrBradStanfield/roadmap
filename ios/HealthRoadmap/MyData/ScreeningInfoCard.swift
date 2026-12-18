@@ -6,6 +6,8 @@ import SwiftUI
 struct ScreeningInfoCard: View {
     let engine: HealthEngine
     let screening: String
+    /// The library page, as the engine named it for this screening (`ScreeningInfo.link`).
+    let page: String
     let views: [ScreeningView]
     @State private var load = LibraryLoad<LibraryRead>.loading
 
@@ -14,10 +16,9 @@ struct ScreeningInfoCard: View {
         .background(Color(.systemBackground))
         .firmTopEdge()
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: screening) {
-            guard let id = ScreeningInfo.pages[screening] else { load = .failed; return }
+        .task(id: page) {
             let view = views.first { $0.screening == screening }
-            load = await LibraryLoad(engine.libraryRead(id: id).map { Self.card($0, view: view) })
+            load = await LibraryLoad(engine.libraryRead(id: page).map { Self.card($0, view: view) })
         }
     }
 
@@ -30,14 +31,9 @@ struct ScreeningInfoCard: View {
     }
 }
 
-/// Which library page each screening's card shows, and the question that opens it (Brad's wording, 9 Dec), one
-/// constant each. Endometrial has no library page, so no question.
+/// The question that opens each screening's card (Brad's wording, 9 Dec), one constant each. Which page it opens is
+/// the engine's (`aboutPage(for:)`, health-core's `ABOUT_PAGE_FOR_METRIC`). Endometrial has no page, so no question.
 enum ScreeningInfo {
-    static let pages = [
-        "colorectal": "screening-colorectal", "breast": "screening-breast", "cervical": "screening-cervical",
-        "lung": "screening-lung", "prostate": "screening-prostate", "dexa": "screening-bone-density",
-    ]
-
     static let colorectal = "When should I be screened for colorectal cancer?"
     static let breast = "When should I be screened for breast cancer?"
     static let cervical = "When should I be screened for cervical cancer?"
@@ -55,5 +51,11 @@ enum ScreeningInfo {
         case "dexa": dexa
         default: nil
         }
+    }
+
+    /// The sheet's question row and the page it opens: the page is the engine's answer; no answer, no row.
+    static func link(_ screening: String, about: LibraryLink?) -> (question: String, page: String)? {
+        guard let about, let question = question(screening) else { return nil }
+        return (question, about.id)
     }
 }
