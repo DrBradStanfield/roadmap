@@ -200,10 +200,11 @@ const script = noScript || !copyBoxes ? '' : `
 document.querySelectorAll('.rmg-copy').forEach(function (el) {
   var pre = el.parentNode.querySelector('pre');
   el.addEventListener('click', function () {
-    var was = el.textContent;
+    el.disabled = true;
     new Promise(function (done) { done(navigator.clipboard.writeText(pre.textContent)); }).then(function () {
+      el.disabled = false;
       el.textContent = 'Copied';
-      setTimeout(function () { el.textContent = was; }, 1500);
+      setTimeout(function () { el.textContent = 'Copy'; }, 1500);
     }, function () {
       var hint = document.createElement('p');
       hint.className = 'rmg-hint';
