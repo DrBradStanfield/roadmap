@@ -74,6 +74,18 @@ describe('US-12 AC13: extractFromPdf cuts a page past the text-page cap', () => 
     doc.pages = [runs];
     expect((await extractFromPdf(new File([], 'u.pdf'))).pages).toEqual([{ type: 'text', content: `[Page 1/1]\n${runs.map(r => r.str).join(' ').trim()}` }]);
   });
+  it('counts the page label and keeps a surrogate pair only when both units fit (AC38)', async () => {
+    const label = '[Page 1/1]\n';
+    const prefix = 'a'.repeat(IMPORT_LIMITS.websiteTextPageChars - label.length - 2);
+    doc.pages = [[{ str: prefix + '😀' }]];
+    expect(await extractFromPdf(new File([], 'fit.pdf'))).toEqual({
+      pages: [{ type: 'text', content: label + prefix + '😀' }], truncated: false,
+    });
+    doc.pages = [[{ str: prefix + 'b😀' }]];
+    expect(await extractFromPdf(new File([], 'over.pdf'))).toEqual({
+      pages: [{ type: 'text', content: label + prefix + 'b' }], truncated: true,
+    });
+  });
   it('cuts a page past the cap at a line end, within the cap, and marks it truncated', async () => {
     doc.pages = [Array.from({ length: 8000 }, (_, k) => at('Ferritin 85 ug/L', 72, 100_000 - 12 * k))];
     const { pages, truncated } = await extractFromPdf(new File([], 'dense.pdf'));
