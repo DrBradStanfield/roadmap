@@ -4,7 +4,7 @@
 // Seeded, no dependency.
 import { describe, expect, it } from 'vitest';
 import { createEmptyFile, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { bulkAppendValues, type BulkRow } from '../../packages/health-core/src/record-edits';
+import { bulkAppendValues, type BulkRow } from '../../packages/health-core/src/record-edits-bulk';
 import type { UploadFile, UploadState } from '../../packages/health-core/src/upload-flow';
 import { uploadSavePlan } from '../../packages/health-core/src/upload-plan';
 import { uploadReview } from '../../packages/health-core/src/upload-review';

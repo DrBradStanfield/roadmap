@@ -23,7 +23,8 @@
  *  - Medication-history chart annotations use explicit change types saved at write time.
  */
 import { moveRefusal } from '@roadmap/health-core/move-test-view';
-import { type AddLabValueRequest, type AddLabValueResult, addLabValue as addRecordLabValue, bulkAppendValues, placeMeasurement, type MoveKeep, type MoveRejection, type MovePlan, correctValue as correctRecordValue, moveBloodTest as moveRecordBloodTest, planBloodTestMove } from '@roadmap/health-core/record-edits';
+import { type AddLabValueRequest, type AddLabValueResult, addLabValue as addRecordLabValue, placeMeasurement, type MoveKeep, type MoveRejection, type MovePlan, correctValue as correctRecordValue, moveBloodTest as moveRecordBloodTest, planBloodTestMove } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues } from '@roadmap/health-core/record-edits-bulk';
 import { LiveRefresh } from '@roadmap/health-core/live-refresh';
 import { RecordSession, saveRecordInto, type EraseResult, type EraseSteps } from '@roadmap/health-core/record-session';
 import { documentView, writtenLabRows } from '@roadmap/health-core/document-save';

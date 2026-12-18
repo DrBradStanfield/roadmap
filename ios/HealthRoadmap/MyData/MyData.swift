@@ -1,7 +1,7 @@
 import Foundation
 
 /// My health's rows and forms (US-25 AC5, US-73), as the engine writes it
-/// (`MyData` in ios/engine/my-data.ts). Values are already in the user's units.
+/// (`MyData` in packages/health-core/src/record-rows.ts). Values are already in the user's units.
 extension MyData {
     typealias Profile = MyDataProfile
     typealias Row = MyDataRow
@@ -24,7 +24,7 @@ extension MyData {
     /// "female" or "male" as the screens write it.
     static func sexLabel(_ sex: String) -> String { sex == "female" ? "Female" : "Male" }
 
-    /// The Vitals row that pairs systolic and diastolic (ios/engine/blood-pressure.ts).
+    /// The Vitals row that pairs systolic and diastolic (packages/health-core/src/record-pressure-history.ts).
     static let bloodPressure = "blood_pressure"
 
     /// The range a value typed for `metric` in `unit` is read against; nil when unknown.

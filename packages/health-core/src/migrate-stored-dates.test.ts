@@ -5,7 +5,7 @@ import { migrateFile } from './migrate';
 import { mergeFiles } from './merge';
 import { ROADMAP_DOC, recordSync } from './roadmap-doc';
 import { SyncManager } from './sync-manager';
-import { bulkAppendValues, type BulkRow } from './record-edits';
+import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import { createEmptyFile, createMeasurement, type FileDocument, type FileLabValue } from './roadmap-file';
 
 const CTX = { deviceId: 'synthetic', now: '2026-10-19T12:00:00.000Z' };

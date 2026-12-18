@@ -1,5 +1,5 @@
 // What the form reads from the plan (US-06 AC5, US-62 AC44): one composition, read by the web's
-// HealthTool.tsx and the iPhone engine's my-data-forms.ts. Its own file: suggestions.ts, plan.ts
+// HealthTool.tsx and the iPhone engine's record-forms.ts. Its own file: suggestions.ts, plan.ts
 // and input-form.ts are over 500 lines and never grow.
 import { lipidMarkerFor, medicinesShown, weightMedicationTrigger, type LipidMarker, type WeightMedicationTrigger } from './suggestions';
 import { screeningAge } from './screening-rules';
