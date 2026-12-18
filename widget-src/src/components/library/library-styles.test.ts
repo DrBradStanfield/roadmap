@@ -36,3 +36,12 @@ it('US-79 AC19: at 375px the tab supplies both gutters and the reader keeps full
   expect(cascaded(guide, 'min-height', 375)).toBe('48px');
   expect(cascaded(guide, 'width', 375)).toBe('100%');
 });
+
+it('US-77 AC35 keeps the SVG within the reading column at 375px', () => {
+  const stage = nest('health-tool', 'hr-library', 'hr-figure');
+  const svg = stage.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+  expect(cascaded(stage, 'width', 375)).toBe('100%');
+  expect(cascaded(svg, 'width', 375)).toBe('100%');
+  expect(cascaded(svg, 'max-width', 375)).toBe('100%');
+  expect(cascaded(svg, 'height', 375)).toBe('auto');
+});

@@ -99,3 +99,29 @@
 @media (prefers-reduced-motion: reduce) {
   .health-tool .hr-library * { animation: none; transition: none; }
 }
+
+.health-tool .hr-library .hr-figure {
+  position: relative;
+  width: 100%;
+  margin-block: 16px;
+}
+.health-tool .hr-library .hr-figure svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  background: linear-gradient(var(--figure-groundTop), var(--figure-groundBottom));
+}
+.health-tool .hr-library .hr-figure button {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 20px;
+  cursor: pointer;
+}

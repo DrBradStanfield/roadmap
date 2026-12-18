@@ -1,4 +1,6 @@
 import type { ReadingPiece, ReadingSection } from '@roadmap/health-core/library/reading';
+import { scenes } from '@roadmap/health-core/library/figures/registry';
+import { FigureStage } from './FigureStage';
 
 function Block({ piece }: { piece: ReadingPiece }) {
   switch (piece.kind) {
@@ -20,10 +22,14 @@ function Block({ piece }: { piece: ReadingPiece }) {
 }
 
 export function ReadingBlocks({ sections }: { sections: readonly ReadingSection[] }) {
-  return <>{sections.map(section =>
-    <section key={section.heading} className={section.urgent ? 'hr-urgent' : undefined}>
+  return <>{sections.map(section => {
+    const scene = section.figure && scenes.get(section.figure);
+    const figure = scene && <FigureStage key={section.figure} scene={scene}/>;
+    return <section key={section.heading} className={section.urgent ? 'hr-urgent' : undefined}>
       <h4>{section.heading}</h4>
-      {/* Future illustrations use section.figure and figurePlace around these words. */}
+      {section.figurePlace === 'leads' && figure}
       {section.pieces.map((piece, i) => <Block key={i} piece={piece}/>)}
-    </section>)}</>;
+      {section.figurePlace === 'after' && figure}
+    </section>;
+  })}</>;
 }
