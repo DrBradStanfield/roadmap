@@ -19,6 +19,12 @@ it('US-77 AC36 draws the first, middle and finished frames', () => {
   expect(svg.getAttribute('viewBox')).toBe('0 0 1.6 1');
   expect(svg.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
   const layer = (name: string) => svg.querySelector('[data-layer="' + name + '"]')!;
+  const gradient = layer('body').querySelector('linearGradient')!.id;
+  expect(gradient).toMatch(/^figure-[a-zA-Z0-9_-]+-2$/);
+  expect(layer('body').getAttribute('fill')).toBe('url(#' + gradient + ')');
+  const clip = gradient.slice(0, -1) + (scene.layers.length - 1) + '-clip';
+  expect(layer('tab').querySelector('clipPath')!.id).toBe(clip);
+  expect(layer('tab').getAttribute('clip-path')).toBe('url(#' + clip + ')');
   expect(layer('body').querySelectorAll('ellipse')).toHaveLength(5);
   expect(layer('body').querySelectorAll('path')).toHaveLength(6);
   expect(layer('body').querySelectorAll('stop')).toHaveLength(4);
@@ -86,16 +92,21 @@ it('waits for visibility, pauses offscreen, settles once, replays and releases t
   const band = () => view.container.querySelector('[data-layer="band"]')?.getAttribute('opacity');
   expect(frames.size).toBe(0);
   visible(true);
-  advance(1750);
+  advance(4000);
+  expect(Number(band())).toBeLessThan(1);
+  for (let i = 0; i < 16; i++) advance(100);
+  advance(50);
   expect(band()).toBe('1');
   visible(false);
   expect(frames.size).toBe(0);
   advance(4000);
   visible(true);
-  advance(875);
+  for (let i = 0; i < 8; i++) advance(100);
+  advance(75);
   expect(Number(band())).toBeGreaterThan(0.5);
   expect(Number(band())).toBeLessThan(1);
-  advance(875);
+  for (let i = 0; i < 8; i++) advance(100);
+  advance(75);
   expect(band()).toBe('0.5');
   expect(frames.size).toBe(0);
   expect(disconnect).toHaveBeenCalledOnce();
@@ -133,4 +144,55 @@ it('shows the last frame immediately under reduced motion with increased contras
   expect(svg.querySelector('[data-layer="tape"] path')?.getAttribute('d')).toMatch(/^M1.04 0.5L/);
   expect(view.queryByRole('button')).toBeNull();
   expect(frames.size).toBe(0);
+});
+
+it('plays without an observer, pauses while hidden and finishes each segment before Replay', () => {
+  const { frames, advance } = browser();
+  vi.stubGlobal('IntersectionObserver', undefined);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('contrast'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+  const view = render(<FigureStage scene={{ ...scene, duration: 0.2, segmentEnds: [0.5, 1] }}/>);
+  expect(frames.size).toBe(1);
+  advance(50);
+  const hidden = vi.spyOn(document, 'hidden', 'get');
+  function hide(value: boolean) {
+    hidden.mockReturnValue(value);
+    fireEvent(document, new Event('visibilitychange'));
+  }
+  hide(true);
+  expect(frames.size).toBe(0);
+  advance(5000);
+  hide(false);
+  advance(50);
+  expect(view.queryByRole('button')).toBeNull();
+  expect(view.container.querySelector('[data-layer="band"]')?.getAttribute('opacity')).toBe('1');
+  advance(100);
+  expect(view.getByRole('button').style.color).toBe('rgb(58, 58, 60)');
+  expect(frames.size).toBe(0);
+});
+
+it('keeps ticks at one CSS pixel as the column resizes', () => {
+  let width = 288;
+  vi.spyOn(SVGSVGElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, width));
+  const view = render(<FigureFrame scene={scene} t={1}/>);
+  const tick = view.container.querySelector('[data-layer="tick-1"]')!;
+  const pixels = () => Number(tick.getAttribute('stroke-width')) * width / scene.aspect;
+  expect(pixels()).toBeCloseTo(1);
+  width = 343;
+  fireEvent(window, new Event('resize'));
+  expect(pixels()).toBeCloseTo(1);
+  view.rerender(<FigureFrame scene={scene} t={1} strong/>);
+  expect(pixels()).toBeCloseTo(1.4);
+});
+
+it('reuses static geometry across progress updates', () => {
+  const ground = scene.layers[0];
+  const shapes = vi.fn(() => ground.shapes);
+  const drawing = { ...scene, layers: [{ ...ground, get shapes() { return shapes(); } }, ...scene.layers.slice(1)] };
+  const view = render(<FigureFrame scene={drawing} t={0}/>);
+  expect(shapes).toHaveBeenCalled();
+  shapes.mockClear();
+  view.rerender(<FigureFrame scene={drawing} t={0.5}/>);
+  expect(shapes).not.toHaveBeenCalled();
 });

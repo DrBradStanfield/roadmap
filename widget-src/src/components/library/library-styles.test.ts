@@ -51,6 +51,7 @@ it('US-77 AC36 gives Replay a 44px target and a keyboard focus ring', () => {
   const replay = stage.appendChild(document.createElement('button'));
   expect(cascaded(replay, 'min-width', 375)).toBe('44px');
   expect(cascaded(replay, 'min-height', 375)).toBe('44px');
+  expect(cascaded(replay, 'inset-inline-end', 375)).toBe('0');
   const keyboard = { width: 375, states: focusOn(replay) };
   expect(cascaded(replay, 'outline', keyboard)).toBe('2px solid var(--color-brand-text)');
   expect(cascaded(replay, 'outline-offset', keyboard)).toBe('2px');

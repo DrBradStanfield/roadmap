@@ -23,3 +23,4 @@ export const palette = {
 };
 export type Ink = keyof typeof palette;
 export const contrastWeight = 1.4;
+export const minimumStroke = 1;

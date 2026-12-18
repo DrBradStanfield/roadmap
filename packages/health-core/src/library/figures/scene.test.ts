@@ -7,11 +7,12 @@ import { waistHeight } from './waist-height';
 it('US-77 AC36 registers a serializable waist-height scene alone', () => {
   expect([...scenes.keys()]).toEqual(['waistHeight']);
   expect(validateScene(JSON.parse(JSON.stringify(scenes.get('waistHeight'))))).toBe(true);
-  expect(waistHeight).toMatchObject({ duration: 3.5, segmentEnds: [1], aspect: 1.6, accessibilityLabel: 'Illustration' });
+  expect(waistHeight).toMatchObject({ duration: 3.5, segmentEnds: [1], aspect: 1.6 });
 });
 
 const ground = waistHeight.layers[0];
 it.each([
+  { name: 'x'.repeat(81) }, { shapes: Array(257).fill(ground.shapes[0]) },
   { fill: '#fff' }, { fill: 'constructor' }, { html: '<p>' }, { opacity: NaN }, { opacity: 2 },
   { shapes: [{ kind: 'svg' }] }, { shapes: [{ kind: 'path', start: [0, 0], closed: false, segments: ['L1 1'] }] },
   { shapes: [{ kind: 'line', from: [0, Infinity], to: [0, 0] }] },
@@ -36,4 +37,15 @@ it.each([
     expect(sample(tape.start, i / 100)).toEqual([1.04, 0.5]);
     expect(sample(tape.segments[0].to, i / 100)[1]).toBe(sample(tick.to, i / 100)[1]);
   }
+});
+
+it('bounds scene size and timing and accepts unique free-form layer names', () => {
+  for (const change of [{ duration: 31 }, { aspect: 0 }, { segmentEnds: Array.from({ length: 33 }, (_, i) => (i + 1) / 33) }]) {
+    expect(validateScene({ ...waistHeight, ...change })).toBe(false);
+  }
+  const renamed = { ...ground, name: 'Ground line' };
+  expect(validateScene({ ...waistHeight, layers: [renamed] })).toBe(true);
+  expect(validateScene({ ...waistHeight, layers: [renamed, renamed] })).toBe(false);
+  const ellipse = { kind: 'ellipse', center: [0, 0], rx: layer('band').opacity, ry: 1 };
+  expect(validateScene({ ...waistHeight, layers: [{ ...ground, shapes: [ellipse] }] })).toBe(false);
 });

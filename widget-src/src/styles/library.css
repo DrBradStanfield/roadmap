@@ -116,16 +116,11 @@
 .health-tool .hr-library .hr-figure button {
   position: absolute;
   bottom: 0;
-  right: 0;
-  width: 44px;
+  inset-inline-end: 0;
   padding: 0;
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
   font-size: 20px;
   cursor: pointer;
-}
-.health-tool .hr-library .hr-figure button:focus-visible {
-  outline: 2px solid var(--color-brand-text);
-  outline-offset: 2px;
 }

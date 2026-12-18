@@ -1,38 +1,30 @@
+export const figureLabel = 'Illustration';
 export const replayLabel = 'Replay';
 export type FigurePlayback =
   | { kind: 'ready' }
-  | { kind: 'playing'; run: number; segment: number; progress?: number }
+  | { kind: 'playing'; run: number; segment: number }
   | { kind: 'settled'; run: number }
   | { kind: 'showing'; step: number; run: number };
 
 export type PlaybackEvent =
   | { kind: 'appeared'; reduceMotion: boolean }
-  | { kind: 'finished'; run: number; segment: number; segments: number }
+  | { kind: 'finished'; run: number; segment: number }
   | { kind: 'replay' }
-  | { kind: 'tapped'; step: number }
-  | { kind: 'frame'; run: number; delta: number; ends: readonly number[] }
-  | { kind: 'reduceMotion' };
+  | { kind: 'tapped'; step: number };
 
-export function transition(state: FigurePlayback, event: PlaybackEvent): FigurePlayback {
+export function transition(state: FigurePlayback, event: PlaybackEvent, segments: number): FigurePlayback {
   switch (state.kind) {
     case 'ready':
-      if (event.kind !== 'appeared' && event.kind !== 'reduceMotion') return state;
-      return event.kind === 'reduceMotion' || event.reduceMotion
+      if (event.kind !== 'appeared') return state;
+      return event.reduceMotion
         ? { kind: 'settled', run: 1 } : { kind: 'playing', run: 1, segment: 0 };
     case 'playing': {
       const { run, segment } = state;
-      if (event.kind === 'reduceMotion') return { kind: 'settled', run };
       if (event.kind === 'finished' && event.run === run && event.segment === segment) {
-        return segment + 1 < event.segments
+        return segment + 1 < segments
           ? { kind: 'playing', run, segment: segment + 1 } : { kind: 'settled', run };
       }
-      if (event.kind !== 'frame' || event.run !== run) return state;
-      const next = progress(state, event.ends) + event.delta;
-      let current: FigurePlayback = state;
-      while (current.kind === 'playing' && next >= event.ends[current.segment]) {
-        current = transition(current, { kind: 'finished', run, segment: current.segment, segments: event.ends.length });
-      }
-      return current.kind === 'playing' ? { ...current, progress: next } : current;
+      return state;
     }
     case 'settled':
     case 'showing':
@@ -46,16 +38,17 @@ export function transition(state: FigurePlayback, event: PlaybackEvent): FigureP
 export function progress(state: FigurePlayback, ends: readonly number[]): number {
   switch (state.kind) {
     case 'ready': return 0;
-    case 'playing': return state.progress ?? ends[state.segment - 1] ?? 0;
+    case 'playing': return ends[state.segment - 1] ?? 0;
     case 'settled': return 1;
     case 'showing': return ends[state.step] ?? 1;
   }
 }
 
+// Spec for the future iPhone renderer and engine. No production caller yet.
 export function markedStep(state: FigurePlayback) {
   return state.kind === 'playing' ? state.segment : state.kind === 'showing' ? state.step : undefined;
 }
 
-export function canReplay(state: FigurePlayback) {
-  return state.kind === 'settled' || state.kind === 'showing';
+export function canReplay(state: FigurePlayback, reduceMotion: boolean) {
+  return !reduceMotion && (state.kind === 'settled' || state.kind === 'showing');
 }

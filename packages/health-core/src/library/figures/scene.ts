@@ -1,17 +1,24 @@
-import { z } from 'zod';
+// Internal figure format, version 1. Nothing outside this repository reads it.
+// Layers draw lines, ellipses and paths with solid or linear fills, strokes and clips.
+// Keyframes move points and change opacity or stroke trim with linear, smooth or hold easing.
+// Extend it one drawing at a time. Features still missing:
+// Waist measuring needs a ribbon whose front and back runs change each frame.
+// Blood pressure needs arcs or rotation for the dial and hand.
+// ApoB needs radial gradients, per-stop opacity and repeated transformed shapes with staggered easing.
+import * as z from '../../zod';
 import { palette, type Ink } from './palette';
 
 // Frame height is one, width is aspect, y increases downwards. Parts may enter from outside.
 const point = z.tuple([z.number(), z.number()]);
-const unit = z.number().min(0).max(1);
-const positive = z.number().positive();
+const unit = z.number().check(z.gte(0), z.lte(1));
+const positive = z.number().check(z.positive());
 const colour = z.enum(Object.keys(palette) as Ink[]);
 const ordered = (items: { at: number }[]) => items.every(({ at }, i) => !i || at > items[i - 1].at);
 
-function animated<T extends z.ZodType>(value: T) {
+function animated<T extends z.ZodMiniType>(value: T) {
   return z.union([value, z.strictObject({
     easing: z.enum(['linear', 'smooth', 'hold']),
-    frames: z.array(z.strictObject({ at: unit, value })).min(2).refine(ordered),
+    frames: z.array(z.strictObject({ at: unit, value })).check(z.minLength(2), z.maxLength(128), z.refine(ordered)),
   })]);
 }
 const location = animated(point);
@@ -22,29 +29,29 @@ const segment = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cubic'), first: location, second: location, to: location }),
 ]);
 const path = z.strictObject({
-  kind: z.literal('path'), start: location, segments: z.array(segment).min(1), closed: z.boolean(),
+  kind: z.literal('path'), start: location, segments: z.array(segment).check(z.minLength(1), z.maxLength(512)), closed: z.boolean(),
 });
 const shape = z.discriminatedUnion('kind', [
   path,
-  z.strictObject({ kind: z.literal('ellipse'), center: location, rx: animated(positive), ry: animated(positive) }),
+  z.strictObject({ kind: z.literal('ellipse'), center: location, rx: positive, ry: positive }),
   z.strictObject({ kind: z.literal('line'), from: location, to: location }),
 ]);
 const gradient = z.strictObject({
-  from: point, to: point, stops: z.array(z.strictObject({ at: unit, colour })).min(2).refine(ordered),
+  from: point, to: point, stops: z.array(z.strictObject({ at: unit, colour })).check(z.minLength(2), z.maxLength(128), z.refine(ordered)),
 });
 const stroke = z.strictObject({
-  colour, width: positive, round: z.boolean(), trim: fraction.optional(),
+  colour, width: positive, round: z.boolean(), trim: z.optional(fraction),
 });
 const layer = z.strictObject({
-  name: z.string().regex(/^[a-z][a-zA-Z0-9-]*$/),
-  shapes: z.array(shape).min(1), opacity: fraction.optional(),
-  fill: z.union([colour, gradient]).optional(), stroke: stroke.optional(), clip: path.optional(),
-}).refine(l => !!l.stroke || (!!l.fill && l.shapes.every(s => s.kind !== 'line')));
+  name: z.string().check(z.maxLength(80)),
+  shapes: z.array(shape).check(z.minLength(1), z.maxLength(256)), opacity: z.optional(fraction),
+  fill: z.optional(z.union([colour, gradient])), stroke: z.optional(stroke), clip: z.optional(path),
+}).check(z.refine(l => !!l.stroke || (!!l.fill && l.shapes.every(s => s.kind !== 'line'))));
 const scene = z.strictObject({
-  version: z.literal(1), aspect: positive, duration: positive,
-  segmentEnds: z.array(unit).min(1).refine(a => a[a.length - 1] === 1 && a.every((v, i) => v > (i ? a[i - 1] : 0))),
-  accessibilityLabel: z.string().trim().min(1).regex(/^[^<>]+$/),
-  layers: z.array(layer).min(1).refine(a => new Set(a.map(l => l.name)).size === a.length),
+  version: z.literal(1), aspect: z.number().check(z.gte(0.25), z.lte(4)),
+  duration: z.number().check(z.gte(0.1), z.lte(30)),
+  segmentEnds: z.array(unit).check(z.minLength(1), z.maxLength(32), z.refine(a => a[a.length - 1] === 1 && a.every((v, i) => v > (i ? a[i - 1] : 0)))),
+  layers: z.array(layer).check(z.minLength(1), z.maxLength(256), z.refine(a => new Set(a.map(l => l.name)).size === a.length)),
 });
 
 export type Scene = z.infer<typeof scene>;
@@ -55,6 +62,7 @@ export type Location = z.infer<typeof location>;
 export type Segment = z.infer<typeof segment>;
 export type Fraction = z.infer<typeof fraction>;
 
+// Spec for the future iPhone renderer and engine. No production caller yet.
 export function validateScene(input: unknown): input is Scene {
   return scene.safeParse(input).success;
 }

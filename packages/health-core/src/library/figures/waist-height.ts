@@ -20,8 +20,8 @@ function curve(points: Point[]): Segment[] {
   });
 }
 function band(a: Point[], b: Point[]) {
-  b.reverse();
-  return path(a[0], [...curve(a), ...lines([b[0]]), ...curve(b)]);
+  const back = [...b].reverse();
+  return path(a[0], [...curve(a), ...lines([back[0]]), ...curve(back)]);
 }
 const side = (sign: number, points: Point[]): Point[] => points.map(([dx, y]) => [x + sign * dx, y]);
 const torso: Point[] = [[0.03, 0.212], [0.095, 0.226], [0.13, 0.26], [0.115, 0.34],
@@ -51,15 +51,17 @@ const [start, ...edge] = waistEdge(-0.012);
 function smooth<T extends number | Point>(...pairs: [number, T][]) {
   return { easing: 'smooth' as const, frames: pairs.map(([at, value]) => ({ at, value })) };
 }
-const rise = (x: number, dy = 0) => smooth<Point>([0.55, [x, ground + dy]], [0.9, [x, half + dy]]);
+const riseStart = 0.55, riseEnd = 0.9;
+const tickGap = 0.022, tabClearance = 0.016;
+const rise = (x: number, dy = 0) => smooth<Point>([riseStart, [x, ground + dy]], [riseEnd, [x, half + dy]]);
 const rule = { colour: 'rule', width: 0.005, round: true } as const;
 
 // Invert smoothstep at authoring time. Each tick appears once the tab clears it.
 const ticks: Layer[] = [];
-for (let n = 1; ground - n * 0.022 > half + 0.016; n++) {
-  const y = ground - n * 0.022;
-  const fraction = (ground - y + 0.016) / (ground - half);
-  const at = 0.55 + 0.35 * (0.5 - Math.sin(Math.asin(1 - 2 * fraction) / 3));
+for (let n = 1; ground - n * tickGap > half + tabClearance; n++) {
+  const y = ground - n * tickGap;
+  const fraction = (ground - y + tabClearance) / (ground - half);
+  const at = riseStart + (riseEnd - riseStart) * (0.5 - Math.sin(Math.asin(1 - 2 * fraction) / 3));
   ticks.push({
     name: 'tick-' + n, shapes: [line([left, y], [left + (n % 5 ? 0.012 : 0.022), y])],
     stroke: { colour: 'tick', width: 0.0028, round: false },
@@ -68,7 +70,7 @@ for (let n = 1; ground - n * 0.022 > half + 0.016; n++) {
 }
 
 export const waistHeight: Scene = {
-  version: 1, aspect: 1.6, duration: 3.5, segmentEnds: [1], accessibilityLabel: 'Illustration',
+  version: 1, aspect: 1.6, duration: 3.5, segmentEnds: [1],
   layers: [
     { name: 'ground', shapes: [line([0.3, ground], [1.3, ground])], stroke: rule, opacity: 0.4 },
     { name: 'outline', shapes: body, stroke: { colour: 'edge', width: 0.008, round: false } },
@@ -77,7 +79,7 @@ export const waistHeight: Scene = {
       { at: 0.6, colour: 'body' }, { at: 0.8, colour: 'bodySide' },
     ] } },
     { name: 'band', shapes: [polygon(start, ...edge, ...waistEdge(0.012).reverse())],
-      opacity: smooth([0, 0], [0.15, 1], [0.55, 1], [0.9, 0.5]),
+      opacity: smooth([0, 0], [0.15, 1], [riseStart, 1], [riseEnd, 0.5]),
       fill: { from: [x - 0.1, 0], to: [x + 0.1, 0], stops: [
         { at: 0, colour: 'tapeDark' }, { at: 0.5, colour: 'tapeLight' }, { at: 1, colour: 'tapeDark' },
       ] } },
