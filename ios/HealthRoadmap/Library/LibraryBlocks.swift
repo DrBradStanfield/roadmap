@@ -213,7 +213,7 @@ struct LibrarySources: View {
                     withAnimation(.snappy(duration: 0.3)) { open.toggle() }
                 } label: {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Sources").font(.headline)
+                        Text(LibraryLabels.sources).font(.headline)
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.down")
                             .font(.footnote.weight(.semibold))
@@ -228,7 +228,7 @@ struct LibrarySources: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHint(open ? "Hides the sources" : "Shows the sources")
             } else {
-                Text("Sources").font(.headline).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
+                Text(LibraryLabels.sources).font(.headline).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
             }
             if !folds || open {
                 // Each source a full-width row at least 44 pt tall, so a tap lands on the one meant.

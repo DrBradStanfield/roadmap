@@ -52,15 +52,15 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
     beforeAll(async () => { out = await emitted(shopifyProd); }, 180_000);
 
     it('emits the entry, the history chunk, the upload chunk with its JSZip and PDF chunks, and one stylesheet', () => {
-      expect(chunks(out).map((c) => c.fileName).sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js', 'health-plan-v2-jszip.js', 'health-plan-v2-pdf-extract.js', 'health-plan-v2.js']);
+      expect(chunks(out).map((c) => c.fileName).sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js', 'health-plan-v2-jszip.js', 'health-plan-v2-pdf-extract.js', 'health-plan-v2.js']);
       expect(out.filter((o) => o.type === 'asset' && o.fileName.endsWith('.css')).map((o) => o.fileName)).toEqual(['health-plan-v2.css']);
     });
 
     it('the entry imports each lazy chunk once by its fixed name, with no preload list, and under ?retry=n (US-62 AC53, US-12 AC34)', () => {
       const entry = chunk('health-plan-v2.js');
       expect(entry.imports).toEqual([]);
-      expect(entry.dynamicImports.sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js']);
-      for (const file of ['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js']) {
+      expect(entry.dynamicImports.sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js']);
+      for (const file of ['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js']) {
         expect(literal(entry.code, file), file).toBe(1);
         expect(entry.code, file).toContain(`import("./${file}"),[])`); // no deps: nothing asked of the store's root
         expect(entry.code, file).toContain(`"${file}"`);
@@ -69,7 +69,7 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
     });
 
     it('the history and upload chunks import only the entry, by its plain name (US-62 AC53, US-12 AC34)', () => {
-      for (const file of ['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js']) {
+      for (const file of ['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js']) {
         const c = chunk(file);
         expect(c.imports, file).toEqual(['health-plan-v2.js']);
         expect(c.code, file).toMatch(/^(?:var [^;]*;)*import\s*\{[^}]*\}\s*from\s*"\.\/health-plan-v2\.js";/);
@@ -121,13 +121,17 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
       const all = chunks(out);
       const lazy = (name: string) => all.find((c) => c.isDynamicEntry && c.name === name)!;
       const entry = all.find((c) => c.isEntry)!;
-      const [history, upload, pdf, jszip] = ['HistoryPanel', 'UploadModal', 'pdf-extract', 'jszip'].map(lazy);
-      for (const c of [history, upload, pdf, jszip]) expect(base(c.fileName)).toMatch(new RegExp(`^${c.name}-[\\w-]{8}\\.js$`));
+      const [history, library, upload, pdf, jszip] = ['HistoryPanel', 'LibraryReader', 'UploadModal', 'pdf-extract', 'jszip'].map(lazy);
+      for (const c of [history, library, upload, pdf, jszip]) expect(base(c.fileName)).toMatch(new RegExp(`^${c.name}-[\\w-]{8}\\.js$`));
+      expect(entry.code).toContain(`"${base(library.fileName)}"`);
+      expect(library.imports).toEqual([entry.fileName]);
+      expect(has(library, 'library/reading.ts')).toBe(true);
+      expect(has(entry, 'library/reading.ts')).toBe(false);
       expect(entry.code).toContain(`"${base(history.fileName)}"`);
       expect(entry.code).toContain(`"${base(upload.fileName)}"`);
       expect(upload.code).toContain(`"${base(pdf.fileName)}"`);
       expect(upload.code).toContain(`"${base(jszip.fileName)}"`);
-      for (const c of all) expect(c.code, c.fileName).not.toMatch(/"health-plan-v2-(?:HistoryPanel|UploadModal|pdf-extract|jszip)\.js"/);
+      for (const c of all) expect(c.code, c.fileName).not.toMatch(/"health-plan-v2-(?:HistoryPanel|LibraryReader|UploadModal|pdf-extract|jszip)\.js"/);
       expect(upload.imports).toEqual([entry.fileName]);
       expect(pdf.imports).toEqual([]);
       expect(jszip.imports).toEqual([entry.fileName]);

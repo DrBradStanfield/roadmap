@@ -1,21 +1,6 @@
-// My health's view state (US-62 AC10, AC11): which value page is open, whether
-// the grids show as a table, and the browser history entry a page owns.
-//
-// The page machine, in one place:
-//   rows ──openPage──▶ page(subject) ──switchPage──▶ page(other subject)   (asks first if typed)
-//   page ──close / Back──▶ rows, focus back on the row it opened from
-//        (after a switch, on what held the focus as it switched)
-//   page ──erase / chat reveal──▶ rows (drop: goes back too; its popstate,
-//        if it lands before the page unmounts, closes as Back does)
-// Back is ignored while My health's tab is hidden; with Settings over the page,
-// Back closes Settings and the page keeps its entry. A reload drops a stale entry.
-// The view is one named state (lib/value-view-machine): rows or a page, each
-// carrying the table toggle; showTable opens and closes it, and a chat edit to
-// a grid cell shows it too.
-// A page is a history entry (a state marker, no URL change), so the phone's
-// back gesture closes it. Typed, unsaved input is not dropped silently:
-// leaving asks first, and a chat reveal that drops it says so. An erase
-// drops it as it drops everything else (US-16 AC2a).
+// My health owns one history entry per visible level. Only a value page
+// asks about leaving unsaved typing. A reader keeps that form mounted.
+import type { LibraryPageId } from '@roadmap/health-core/library/types';
 import { useEffect, useReducer, useRef, type RefObject } from 'react';
 import { DRAFTS_CLEARED_EVENT } from './storage';
 import { useLiveRegion } from '../components/MatrixSavedCells';
@@ -30,47 +15,71 @@ const LEAVE_UNSAVED = 'Leave without saving the value you typed?';
 /** Said when a chat edit closes a page that held typed input. */
 const TYPED_NOT_SAVED = 'Your typed value was not saved.';
 
-const onPageEntry = () => !!window.history.state?.[VALUE_PAGE_STATE];
-const pushPageEntry = () => window.history.pushState({ ...window.history.state, [VALUE_PAGE_STATE]: true }, '');
+// Opaque depth markers only. The existing first-level marker is also used by Guides.
+const NESTED = 'b';
+const onPageEntry = () => [true, NESTED].includes(window.history.state?.[VALUE_PAGE_STATE]);
+const pushPageEntry = (marker: boolean | string = true) => window.history.pushState({ ...window.history.state, [VALUE_PAGE_STATE]: marker }, '');
 
 export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>) {
   const [view, send] = useReducer(transition, ROWS);
   // A chat reveal closes the value page; only a filled grid cell opens the table (adversary R6).
   const { revealing, page: pageShown, table: tableShown } = shown(view, revealCell);
-  const open = view.kind === 'page' ? view : null;
+  const open = view.kind === 'rows' ? null : view;
+  const base = view.kind === 'reading' ? view.parent : view;
+  const reading = !revealing && view.kind === 'reading' ? view : null;
+  const guides = !revealing && base.kind === 'guides';
+  const marker = view.kind === 'reading' ? NESTED : true;
   /** Written by the open page's form as it renders, while it holds typed, unsaved input. */
   const pageDirty = useRef(false);
   const mayLeave = () => !pageDirty.current || window.confirm(LEAVE_UNSAVED);
 
   // `from` is the row pressed: WebKit does not focus a button on a tap, so the active element is stale.
+  const origin = (el: Element | null): CameFrom => ({
+    el, y: window.scrollY,
+    fallback: el?.closest('.mh-topic')?.querySelector<HTMLElement>('h3,h4') ?? panelRef.current?.querySelector('.mh-title'),
+  });
+  const openGuides = (el: HTMLElement) => {
+    send({ type: 'guides', from: origin(el), reveal: revealCell });
+    pushPageEntry();
+  };
+  const openReading = (id: LibraryPageId, el: HTMLElement) => {
+    send({ type: 'reading', id, from: origin(el) });
+    pushPageEntry(NESTED);
+  };
   const openPage = (subject: ValueSubject, from?: Element) => {
-    send({ type: 'open', subject, from: { el: from ?? document.activeElement, y: window.scrollY }, reveal: revealCell });
+    send({ type: 'open', subject, from: origin(from ?? document.activeElement), reveal: revealCell });
     if (!onPageEntry()) pushPageEntry();
   };
   /** From one page to another: asks first if the page holds typed input. */
   const switchPage = (subject: ValueSubject) => { if (mayLeave()) openPage(subject); };
-  /** Back to the rows, the focus on the row the page opened from. */
-  const finishClose = ({ el, y }: CameFrom) => {
-    pageDirty.current = false;
+  /** Restore the previous level after it becomes visible. */
+  const finishClose = ({ el, y, fallback }: CameFrom) => {
+    if (!reading) pageDirty.current = false;
     send({ type: 'close' });
     requestAnimationFrame(() => {
-      if (el instanceof HTMLElement && el.isConnected) {
-        el.scrollIntoView({ behavior: 'instant', block: 'center' });
-        el.focus({ preventScroll: true });
-      } else window.scrollTo?.({ top: y, behavior: 'instant' });
+      window.scrollTo?.({ top: y, behavior: 'instant' });
+      const target = el instanceof HTMLElement && el.isConnected ? el : fallback;
+      // Keep the saved offset unless a layout change moved the opener off screen.
+      target?.scrollIntoView?.({ behavior: 'instant', block: 'nearest' });
+      target?.focus({ preventScroll: true });
     });
   };
   /** Closed from outside (an erase, a chat reveal): what it held goes, with its entry. */
   const drop = () => {
-    send({ type: 'close' });
+    send({ type: 'drop' });
     pageDirty.current = false;
-    if (onPageEntry()) window.history.back();
+    if (onPageEntry()) {
+      if (view.kind === 'reading' && window.history.state[VALUE_PAGE_STATE] === NESTED) window.history.go(-2);
+      else window.history.back();
+    }
   };
   // "‹ Back": goes back, so its popstate closes the page.
   const closePage = () => {
-    if (!mayLeave()) return;
-    pageDirty.current = false;
-    if (onPageEntry()) window.history.back();
+    if (open?.kind === 'page') {
+      if (!mayLeave()) return;
+      pageDirty.current = false;
+    }
+    if (window.history.state?.[VALUE_PAGE_STATE] === marker) window.history.back();
     else if (open) finishClose(open.from);
   };
   const showTable = (show: boolean) => send({ type: 'table', open: show, reveal: revealCell });
@@ -90,7 +99,10 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
 
   // A reload on a page's entry opens on the rows: drop the stale marker, so the next page pushes its own.
   useEffect(() => {
-    if (onPageEntry()) window.history.replaceState({ ...window.history.state, [VALUE_PAGE_STATE]: undefined }, '');
+    if (!onPageEntry()) return;
+    const host = { ...window.history.state };
+    delete host[VALUE_PAGE_STATE];
+    window.history.replaceState(host, '');
   }, []);
   // While a page is open it answers Back, and an erase, here or on another device,
   // closes it and drops what it held (US-16 AC2a).
@@ -98,11 +110,11 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     if (!open) return;
     const onPop = () => {
       // A page left open on My health while another tab shows does not answer Back.
-      if (onPageEntry() || panelRef.current?.closest('[hidden]')) return;
+      if (window.history.state?.[VALUE_PAGE_STATE] === marker || panelRef.current?.closest('[hidden]')) return;
       // Settings cover the page: Back closes them (HealthTool), and the page keeps its entry.
-      if (panelRef.current?.querySelector('.mh-page-host[hidden]')) { pushPageEntry(); return; }
+      if (panelRef.current?.querySelector('.mh-page-host[hidden]')) { pushPageEntry(marker); return; }
       // Back from a page holding typed input, declined: stay, and keep the entry.
-      if (!mayLeave()) { pushPageEntry(); return; }
+      if (open.kind === 'page' && !mayLeave()) { pushPageEntry(marker); return; }
       finishClose(open.from);
     };
     window.addEventListener('popstate', onPop);
@@ -122,7 +134,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     drop();
   }, [revealing]);
 
-  return { pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages };
+  return { reading, guides, openReading, openGuides, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages };
 }
 
 /** Where a table's grid opens (US-62 AC11): at its right edge, or, given its date column's width, at the last whole

@@ -58,3 +58,28 @@ describe('shown: a reveal the view has not moved on from', () => {
     expect(shown(view, reveal)).toEqual(want);
   });
 });
+
+describe('US-79 AC20: each location × event, including both return paths', () => {
+  const guides = transition(ROWS, { type: 'guides', from, reveal: null });
+  const read = { type: 'reading', id: 'lpa', from: from2 } as const;
+  const events: ValueViewEvent[] = [
+    { type: 'open', subject: bp, from, reveal: null }, { type: 'guides', from, reveal: null }, read,
+    { type: 'close' }, { type: 'drop' }, { type: 'table', open: true, reveal: cell },
+  ];
+  const states: Array<[ValueView, string[]]> = [
+    [ROWS, ['page', 'guides', 'rows', 'rows', 'rows', 'rows']],
+    [page(), ['page', 'page', 'reading', 'rows', 'rows', 'page']],
+    [guides, ['guides', 'guides', 'reading', 'rows', 'rows', 'guides']],
+    [transition(page(), read), ['reading', 'reading', 'reading', 'page', 'rows', 'reading']],
+    [transition(guides, read), ['reading', 'reading', 'reading', 'guides', 'rows', 'reading']],
+  ];
+  for (const [state, expected] of states) {
+    it(state.kind + (state.kind === 'reading' ? ' from ' + state.parent.kind : ''), () => {
+      expect(events.map(event => transition(state, event).kind)).toEqual(expected);
+      if (state.kind === 'reading') {
+        expect(transition(state, { type: 'close' })).toEqual(state.parent);
+        expect(shown(state, cell)).toEqual({ page: null, revealing: true, table: true });
+      }
+    });
+  }
+});

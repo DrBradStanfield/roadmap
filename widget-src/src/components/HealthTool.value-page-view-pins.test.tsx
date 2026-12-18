@@ -12,6 +12,12 @@ import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { addMeasurement, flushRoadmapStore, initRoadmapStore, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
 
+import { libraryIndex, aboutPage } from '@roadmap/health-core/library/catalogue';
+import { libraryLabels } from '@roadmap/health-core/library/labels';
+import { trackProductEvent } from '../lib/server-api';
+import { openSettings, settingsShown } from '../testing/settings';
+import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
+
 const chat = vi.hoisted(() => ({ proposeEdit: null as null | ((edits: ProposedEdit[]) => void) }));
 vi.mock('../lib/build-flags', () => ({ LOCAL_FIRST: true, SHOPIFY_SURFACE: true }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -150,5 +156,90 @@ describe('US-62 AC10: typed input and Back', () => {
     fireEvent.click(within(page(view)!).getByRole('button', { name: '‹ Back' }));
     await waitFor(() => expect(page(view)).toBeNull());
     expect(confirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('US-79 AC20–22: My health reading paths', () => {
+  it('Guides lists the catalogue, keeps history private and restores both openers', async () => {
+    history.replaceState({ host: 42 }, '');
+    const url = location.href;
+    const view = await renderTool();
+    const host = within(view.container.querySelector<HTMLElement>('.mh-page-host')!);
+    const opener = view.getByText(libraryLabels.guides);
+    vi.mocked(trackProductEvent).mockClear();
+    vi.mocked(fetch).mockClear();
+    fireEvent.click(opener);
+    expect(await host.findByRole('heading', { name: libraryLabels.guides })).toBe(document.activeElement);
+    const groups = libraryIndex().groups;
+    expect(host.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(groups.map(g => g.title));
+    const buttons = host.getAllByRole('button').slice(1);
+    const pages = groups.flatMap(g => g.pages);
+    expect(buttons.map(b => b.textContent)).toEqual(pages.map(p => p.title + p.summary));
+    vi.stubGlobal('scrollY', 321);
+    fireEvent.click(buttons[0]);
+    expect(await host.findByRole('heading', { name: pages[0].title })).toBe(document.activeElement);
+    expect(location.href).toBe(url);
+    expect(history.state).toEqual({ host: 42, hrValuePage: 'b' });
+    fireEvent.click(host.getByRole('button', { name: libraryLabels.back }));
+    await waitFor(() => expect(document.activeElement).toBe(buttons[0]));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 321, behavior: 'instant' });
+    act(() => history.back());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(history.state).toEqual({ host: 42 });
+    expect(trackProductEvent).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('browser Back from About retains the draft and its guard until leaving the value page', async () => {
+    const view = await renderTool();
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    const opener = row(view, 'LDL cholesterol');
+    fireEvent.click(opener);
+    const input = within(page(view)!).getByLabelText(/Value/) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '2.2' } });
+    const link = aboutPage('ldl')!;
+    const about = await view.findByText(libraryLabels.about + ' ' + link.title);
+    fireEvent.click(about);
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(link.title));
+    expect(input.closest('[hidden]')).toBeTruthy();
+    act(() => history.back());
+    await waitFor(() => expect(document.activeElement).toBe(about));
+    expect(input.isConnected && input.value).toBe('2.2');
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.click(within(page(view)!).getByRole('button', { name: '‹ Back' }));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it('a reload forgets the marker, Settings takes one Back and a chat reveal clears both levels', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: media.includes('min-width'), media, addEventListener() {}, removeEventListener() {} }));
+    history.replaceState({ host: 42, hrValuePage: 'b' }, '');
+    const view = await renderTool();
+    expect(history.state).toEqual({ host: 42 });
+    fireEvent.click(view.getByText(libraryLabels.guides));
+    const first = libraryIndex().groups[0].pages[0];
+    fireEvent.click(await view.findByText(first.summary));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(first.title));
+    openSettings(view.container);
+    expect(settingsShown(view.container)).toBe(true);
+    act(() => history.back());
+    await waitFor(() => expect(settingsShown(view.container)).toBe(false));
+    expect(view.container.querySelector('.hr-library article h3')?.textContent).toBe(first.title);
+    chatLdl();
+    await waitFor(() => expect(history.state).toEqual({ host: 42 }));
+    expect(table(view).hidden).toBe(false);
+    expect(view.container.querySelector('.md-page-open')).toBeNull();
+  });
+
+  it('erase from a reading drops both levels', async () => {
+    const view = await renderTool();
+    fireEvent.click(view.getByText(libraryLabels.guides));
+    const first = libraryIndex().groups[0].pages[0];
+    fireEvent.click(await view.findByText(first.summary));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(first.title));
+    act(() => { window.dispatchEvent(new Event(DRAFTS_CLEARED_EVENT)); });
+    await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());
+    expect(view.container.querySelector('.md-page-open')).toBeNull();
+    expect(view.container.querySelector('.mh-page-host')?.textContent).toBe('');
   });
 });
