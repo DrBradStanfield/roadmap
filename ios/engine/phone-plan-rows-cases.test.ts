@@ -34,7 +34,7 @@ type Screen = {
 /** A row's id as the phone keys it (MyData.swift `MyDataRow.id`). */
 const idOf = (row: Row) => (row.series ? `${row.series}:${row.metric}` : row.metric);
 
-/** What the phone draws from one screen answer: the engine's `myData.planRows` (phone-plan-rows.ts), each id
+/** What the phone draws from one screen answer: the engine's `myData.planRows` (record-plan-rows.ts), each id
  *  looked up among the answer's rows and tiles as HealthPage does (TopicPlan.swift). */
 function drawn(screen: Screen) {
   const data = screen.myData;

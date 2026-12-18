@@ -1,6 +1,7 @@
 import { it } from 'vitest';
 import { newRecord } from '../../../ios/engine/my-data';
-import { readUnitChoices, systemFor } from '../../../ios/engine/unit-choices';
+import { readUnitChoices } from '../../../ios/engine/unit-choices';
+import { systemFor } from '../../../packages/health-core/src/record-display-units';
 import { checkTable } from './case-table.test-helpers';
 
 it('US-25 AC63 selects the system for one metric from the saved preferences', async () => {

@@ -344,7 +344,7 @@ final class MyHealthTests: XCTestCase {
             let shown = try drawn(json)
             let pages: [String: [String]] = shown.myData.planRows?.value?.tilePages ?? [:]
             let homed = Set(pages.values.flatMap { $0 })
-            // The keys the record profile's tiles can give (ios/engine/record-tiles.ts), each with a page.
+            // The keys the record profile's tiles can give (packages/health-core/src/record-tiles.ts), each with a page.
             XCTAssertEqual(homed, ["whtr", "bmi", "ibw", "protein", "nonHdl"], name)
             guard case .planned(let tiles, _) = shown.plan else { continue }
             for tile in tiles { XCTAssertTrue(homed.contains(tile.key), "\(name): \(tile.key) has no page") }

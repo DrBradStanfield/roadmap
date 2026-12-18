@@ -1,6 +1,5 @@
 // The engine the iPhone app runs in JavaScriptCore (ios/architecture.md D2).
-// The same health-core the web runs; this file only gives Swift a
-// string-in, string-out door, because JSON is the one shape both sides share.
+// The same health-core the web runs; this file only gives Swift a string-in, string-out door, because JSON is the one shape both sides share.
 // Its door list is bridge-contract.json; bridge.test.ts holds the two together.
 // bundle.ts is what the app loads: these doors, those the contract marks `envelope`
 // answering the failure envelope (I-10). The engine's tests call them here, plain.
@@ -22,15 +21,16 @@ import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
 import { editPhoneRecord } from './phone-edit';
 import { moveTestAnswer } from './move-test-door';
-import { movedRecord, myData, newRecord, readRecord, readView, Refusal } from './my-data';
+import { movedRecord, idOf, myData, newRecord, readRecord, readView, Refusal } from './my-data';
 import { newerRecord } from './contract-reminder-refusal';
-import { phonePlanRows } from './phone-plan-rows';
+import { phonePlanRows } from '../../packages/health-core/src/record-plan-rows';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
-import { recordTiles } from './record-tiles';
+import { recordTiles } from '../../packages/health-core/src/record-tiles';
 import { aboutPage, libraryIndex, libraryPageOf } from './library';
 import { chatEditsPreview } from './chat-edits';
-import { readUnitChoices, type UnitChoices } from './unit-choices';
+import type { UnitChoices } from '../../packages/health-core/src/record-display-units';
+import { readUnitChoices } from './unit-choices';
 import { phoneReminders } from './reminders';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
@@ -165,11 +165,11 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
   // And each screening's tests, newest first (screening-tests.ts).
-  // And the rows My health builds from the plan, by the phone's row ids (phone-plan-rows.ts).
+  // And the rows My health builds from the plan, by the phone's row ids (record-plan-rows.ts).
   const rows = myData(file, nowIso, choices, derived);
   const data = {
     ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
-    planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : []),
+    planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : [], idOf),
   };
   if ('sections' in view) {
     try {

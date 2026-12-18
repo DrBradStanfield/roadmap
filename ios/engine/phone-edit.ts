@@ -4,7 +4,7 @@ import { checkArgs } from './contract';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { guardedEdit, refuse, type EditTarget, type Shown } from './guarded-edit';
 import { parseEdit, readRecord, refused } from './my-data';
-import { unitsOf } from './unit-choices';
+import { unitsOf } from '../../packages/health-core/src/record-display-units';
 
 export function editPhoneRecord(recordJson: string, editJson: string, nowIso: string, deviceId: string,
   choicesJson?: string, shown?: Pick<Shown, 'units' | 'lpaUnit'> & { epoch: number }) {

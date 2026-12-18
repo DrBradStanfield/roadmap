@@ -4,7 +4,7 @@
 // Synthetic values only.
 import { describe, expect, it } from 'vitest';
 import { applyEditJson, chatContextJson, healthWritesJson, historyJson, newRecordJson, planJson, remindersJson, screenJson } from './entry';
-import { unitsOf } from './unit-choices';
+import { unitsOf } from '../../packages/health-core/src/record-display-units';
 
 const NOW = '2026-11-01T00:00:00.000Z';
 const DAY = '2026-10-01T00:00:00Z';

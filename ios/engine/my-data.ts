@@ -39,9 +39,12 @@ import { detectUnitSystem } from '../../packages/health-core/src/units-locale';
 import { applyPressure, BLOOD_PRESSURE, pressureHistory } from './blood-pressure';
 import { applyChatEdit } from './chat-edits';
 import { EDIT, type Edit, type RefusalReason } from './contract';
-import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from './unit-choices';
+import { cellUnitFor, lpaUnitOf, SWITCHABLE, unitsOf, type UnitChoices } from '../../packages/health-core/src/record-display-units';
 import { cellFromSI, cellLabel, cellRange, isCellMetric, isLpaUnit, rangeMessage, typedRangeError, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { formatValue } from '../../packages/health-core/src/lab-limits';
+import type { ValueSubject } from '../../packages/health-core/src/plan-rows';
+
+export const idOf = (subject: ValueSubject) => (subject.kind === 'lab' ? `lab:${subject.seriesKey}` : subject.kind === 'core' ? subject.metric : 'blood_pressure');
 
 /** One row of Vitals or Blood tests: the current value, if any, in the user's units, plain: no grade, colour, target or
  *  cut-off; a lab test keeps the range its report printed (the record profile, US-77 AC7). */
