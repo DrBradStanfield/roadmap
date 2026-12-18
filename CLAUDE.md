@@ -200,7 +200,7 @@ the source of truth; never commit the `.html`: Pages builds it, US-64 AC11).
   clinical, merge/FHIR or security call. Brief it with the evidence (failing output, diff, file paths), not your
   theory; it returns a diagnosis and a plan, which Opus carries out. Say in one line
   why you called it. Review rounds capped: one round by class + one fix-scoped re-check, then `helper`, then Brad
-  (docs/review-format.md). Full 1M context kept (Brad 2026-10-20, no auto-compact cap); Brad compacts or `/clear`s by hand. Spawn agents by name, never with a per-call
+  (docs/review-format.md). Every model auto-compacts at 400k tokens (Brad 2026-12-19; was the full 1M with no cap); Brad may still compact or `/clear` by hand. Spawn agents by name, never with a per-call
   `model`; never set `CLAUDE_CODE_SUBAGENT_MODEL`. The newest Haiku is allowed (2026-10-12; first use: customer-service
   email triage). Loops: docs/loops/LOOP.md.
 - **Neon beside the adversary where the class needs it** (Brad, 2026-11-30, scoped 2026-12-11, US-40 AC23): a fresh `adversary`
