@@ -3,7 +3,7 @@ import XCTest
 
 /// The question cards are short static education (Brad 2026-12-09): a lead, 3 to 5 headed sections of short lines, no
 /// Metformin, nothing about the reader's own record, sources at the end. The text lives once in health-core (US-79 AC6,
-/// pinned word for word by library/question-cards.test.ts); the app reads it from the engine door `questionCardsJson`.
+/// pinned word for word by library/question-cards.test.ts); the app reads it in the screen answer's `plan.questions`, from the same call as the plan.
 final class QuestionCardTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_792_585_800) // 2026-10-21T12:30:00Z
 
@@ -20,7 +20,7 @@ final class QuestionCardTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         let record = try String(contentsOf: url, encoding: .utf8)
         let drawn = try HealthEngine(bundle: .main).blocking { [now] in try $0.screen(recordJSON: record, now: now, deviceId: "question-test") }
-        return try XCTUnwrap(drawn.questions, "the bundled engine has questionCardsJson")
+        return try XCTUnwrap(drawn.questions, "the bundled engine sends plan.questions")
     }
 
     /// US-79 AC6, AC7: the screen carries the engine's cards for an adult, each placed in one topic the app knows.
@@ -54,12 +54,16 @@ final class QuestionCardTests: XCTestCase {
         }
     }
 
-    /// US-79 AC7: no answer (an engine before the door, or a door that threw) and an answer that does not read both
-    /// leave My health whole with no question row.
-    func testNoAnswerOrABadOneShowsNoQuestionRows_US79_AC7() throws {
-        XCTAssertNil(QuestionCards.read(nil), "an engine without the door")
-        XCTAssertNil(QuestionCards.read("not json"))
-        XCTAssertNil(QuestionCards.read(#"{"cards":[{"id":"x"}],"topics":{}}"#))
+    /// US-79 AC7: a screen answer with no question cards (an engine before them) or ones that do not read keeps its
+    /// plan and leaves My health whole, with no question row.
+    func testNoQuestionsOrUnreadableOnesShowNoQuestionRows_US79_AC7() throws {
+        let plan = { (questions: String) in try JSONDecoder().decode(ScreenPlan.self, from: Data(#"{"sections":[],"tiles":[]\#(questions)}"#.utf8)) }
+        for (what, questions) in [("an engine before them", ""), ("not an object", #","questions":"not json""#),
+                                  ("a card without its text", #","questions":{"cards":[{"id":"x"}],"topics":{}}"#)] {
+            let read = try plan(questions)
+            XCTAssertNil(read.questions, what)
+            XCTAssertEqual(read.sections, [], "\(what): the plan still reads")
+        }
         let page = HealthPage(data: nil, plan: .needsDetails, layout: nil, whtr: nil, questions: nil)
         XCTAssertTrue(page.questions.isEmpty)
         XCTAssertTrue(page[.weight].isEmpty, "the page still builds")

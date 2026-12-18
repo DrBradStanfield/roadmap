@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 8c023a6538cf3b15
+// contractHash: a9b5b8826006f723
 
 import Foundation
 
@@ -123,6 +123,46 @@ struct LatestValue: Decodable, Hashable, Sendable {
     let day: String
 }
 
+enum LibraryBlock: Decodable, Equatable, Hashable, Sendable {
+    case paragraph(String)
+    case bullets([String])
+    case steps([String])
+    case view(label: String, paragraphs: [String])
+    case note(String)
+
+    private enum Key: String, CodingKey {
+        case kind, text, items, label, paragraphs
+    }
+
+    init(from decoder: Decoder) throws {
+        let json = try decoder.container(keyedBy: Key.self)
+        switch try json.decode(String.self, forKey: .kind) {
+        case "paragraph":
+            self = try .paragraph(json.decode(String.self, forKey: .text))
+        case "bullets":
+            self = try .bullets(json.decode([String].self, forKey: .items))
+        case "steps":
+            self = try .steps(json.decode([String].self, forKey: .items))
+        case "view":
+            self = try .view(label: json.decode(String.self, forKey: .label), paragraphs: json.decode([String].self, forKey: .paragraphs))
+        case "note":
+            self = try .note(json.decode(String.self, forKey: .text))
+        default:
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: json, debugDescription: "unknown block kind")
+        }
+    }
+}
+
+struct LibrarySection: Equatable, Sendable {
+    let heading: String
+    let blocks: [LibraryBlock]
+}
+
+struct LibrarySource: Decodable, Hashable, Sendable {
+    let label: String
+    let url: String
+}
+
 struct MetricInputRange: Decodable, Equatable, Sendable {
     let min: Double
     let max: Double
@@ -215,6 +255,27 @@ struct PlanSection: Decodable, Equatable, Sendable {
     var ownershipLine: String?
 }
 
+struct QuestionCard: Decodable, Equatable, Sendable {
+    let id: String
+    let label: String
+    let lead: String
+    var intro: String?
+    let sections: [LibrarySection]
+    let sources: [LibrarySource]
+}
+
+struct QuestionCards: Decodable, Equatable, Sendable {
+    let cards: [QuestionCard]
+    let topics: [String: QuestionPlacement]
+}
+
+struct QuestionPlacement: Decodable, Equatable, Sendable {
+    let underRows: [String]
+    let amongCards: [String]
+    let cardsAbove: Int
+    let last: [String]
+}
+
 struct RecordMedicineChoice: Decodable, Hashable, Sendable {
     let value: String
     let label: String
@@ -270,6 +331,7 @@ struct ScreenPlan: Equatable, Sendable {
     var usProducts: [PlanSection]?
     var topics: TopicLayout?
     var screeningViews: [ScreeningView]?
+    var questions: QuestionCards?
 }
 
 enum ShelfBlock: Codable, Equatable, Hashable, Sendable {

@@ -11,14 +11,6 @@ import { UPLOAD_VERDICTS } from './contract-upload-verdicts';
 import { UPLOAD_SAVE_PLAN } from './contract-upload-save-plan';
 import { UPLOAD_USAGE } from './contract-upload-usage';
 import { UPLOAD_SAVE } from './contract-upload-save';
-import { section, source } from './contract-reader-answers';
-
-const placement = z.object({
-  underRows: z.array(text), amongCards: z.array(text), cardsAbove: z.int(), last: z.array(text),
-}).check(z.meta({ id: 'QuestionPlacement' }));
-const questionCard = z.object({
-  id: text, label: text, lead: text, intro: z.optional(text), sections: z.array(section), sources: z.array(source),
-}).check(z.meta({ id: 'QuestionCard' }));
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -167,14 +159,6 @@ export const OPTIONAL_DOORS = {
       outcome: z.object({ confirmed: z.int() }).check(z.meta({ id: 'MedicationReviewCounts' })),
     }).check(z.meta({ id: 'MedicationReviewResult' })),
     returns: 'US-78 AC24. Draft (snapshot plus choices) on the same target as medicationImportJson. {ok, record, erase?, outcome: {confirmed}, problem?} or refusal, record-changed for stale choices.',
-  },
-  questionCardsJson: {
-    kind: 'sync',
-    envelope: true,
-    optionalDoor: true,
-    args: [['recordJson', text], ['nowIso', text], ['deviceId', text]],
-    result: z.object({ cards: z.array(questionCard), topics: z.record(text, placement) }).check(z.meta({ id: 'QuestionCards' })),
-    returns: "US-77 AC32, US-79 AC6, AC7: My health's question cards for the record, health-core placeQuestionCards, as JSON {cards: [{id, label, lead, intro?, sections, sources}], topics: {topic id: {underRows, amongCards, cardsAbove, last}}}: the cards offered (a known minor by birth data, with or without a plan, is offered protein alone) and, per topic, which card ids sit under its value rows, which among its plan cards after the first cardsAbove of the topic's cards as plan.topics lays them out, and which last, after its medicines. The app keeps no copy and no rule. An engine before it has no such door: optionalCall answers nil, and the app shows no question rows.",
   },
   labResultsRulesJson: {
     kind: 'sync',

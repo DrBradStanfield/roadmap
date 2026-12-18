@@ -1,13 +1,13 @@
-// US-77 AC32: the question cards door and the screen lay a record out the same way. The door places protein after
-// the first `cardsAbove` of a topic's cards; the app splits the screen's own topic cards at that count. So for every
-// golden record the count must be the anchor rule run over the screen answer's cards, or the two layout paths drifted.
+// US-77 AC32: the screen answer carries the question cards (plan.questions), placed against its own plan.topics in the
+// same call. The app splits the screen's topic cards at `cardsAbove`, so for every golden record the count must be the
+// anchor rule run over the answer's own topic cards.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cardsAboveQuestions } from '../../packages/health-core/src/library/question-cards';
 import { TOPICS, type TopicCard } from '../../packages/health-core/src/plan-sections';
 import { recordGoldenRecords, recordGrid } from '../../packages/health-core/src/record-plan.fixtures';
-import { questionCardsJson, screenJson } from './entry';
+import { screenJson } from './entry';
 import { parityFixtures } from './fixtures.mjs';
 
 const NOW = '2026-10-21T08:00:00.000Z';
@@ -26,12 +26,14 @@ const records: Array<[string, unknown]> = [
 
 type Placement = { underRows: string[]; amongCards: string[]; cardsAbove: number; last: string[] };
 type Card = Pick<TopicCard, 'category' | 'suggestions'>;
+type Shown = { plan: { topics?: { sections: Array<{ topic: string; cards: Card[] }> }; questions?: { cards: Array<{ id: string }>; topics: Record<string, Placement> } } };
 
-describe('US-77 AC32: questionCardsJson agrees with screenJson', () => {
+describe('US-77 AC32: plan.questions agrees with plan.topics in the same screen answer', () => {
   it.each(records)('%s', (_name, record) => {
     const json = JSON.stringify(record);
-    const answer = JSON.parse(questionCardsJson(json, NOW, DEVICE)) as { cards: Array<{ id: string }>; topics: Record<string, Placement> };
-    const shown = JSON.parse(screenJson(json, NOW, DEVICE, '{}')) as { plan: { topics?: { sections: Array<{ topic: string; cards: Card[] }> } } };
+    const shown = JSON.parse(screenJson(json, NOW, DEVICE, '{}')) as Shown;
+    const answer = shown.plan.questions!;
+    expect(answer, 'every answer carries the question cards').toBeDefined();
     const known = new Set(TOPICS.map(({ topic }) => topic));
     const sent = answer.cards.map(card => card.id);
     const placed: string[] = [];
@@ -48,9 +50,9 @@ describe('US-77 AC32: questionCardsJson agrees with screenJson', () => {
 
 it('is not vacuous: on the sample, protein follows the screen\'s alcohol card, with a Weight card above it', () => {
   const json = JSON.stringify(sample);
-  const { topics } = JSON.parse(questionCardsJson(json, NOW, DEVICE)) as { topics: Record<string, Placement> };
-  const shown = JSON.parse(screenJson(json, NOW, DEVICE, '{}')) as { plan: { topics: { sections: Array<{ topic: string; cards: Card[] }> } } };
-  const weight = shown.plan.topics.sections.find(section => section.topic === 'weight')!.cards;
+  const shown = JSON.parse(screenJson(json, NOW, DEVICE, '{}')) as Shown;
+  const topics = shown.plan.questions!.topics;
+  const weight = shown.plan.topics!.sections.find(section => section.topic === 'weight')!.cards;
   const alcohol = weight.findIndex(card => card.suggestions.some(s => s.id === 'reduce-alcohol'));
   expect(alcohol).toBeGreaterThanOrEqual(0);
   expect(topics.weight).toMatchObject({ amongCards: ['protein'], cardsAbove: alcohol + 1 });

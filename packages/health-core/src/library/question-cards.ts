@@ -73,7 +73,7 @@ const fiber = "Fiber: 25 to 35 g a day from whole grains, fruits and vegetables.
 const discussInOrder = "To discuss with your doctor, in this order:";
 const noDoses = "No doses are given here. Your doctor chooses the medicine and the dose.";
 
-/** US-77 AC12. Approved text in display order; the iPhone reads it through the engine door questionCardsJson. */
+/** US-77 AC12. Approved text in display order; the iPhone reads it in the screen answer's plan.questions. */
 export const QUESTION_CARDS: readonly QuestionCard[] = [
   {
     id: 'weight-sugar',

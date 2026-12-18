@@ -123,12 +123,10 @@ function swiftTypes(schema: Schema, group: Group): string[] {
   const read = reached([metaOf(FAILURE)!.id!, ...typedAnswers(schema, false), ...typedAnswers(schema, true), ...Object.values(schema.eventPayloads)], schema.types);
   // A type holding opaque JSON, at any depth, is not Hashable: OpaqueJSON is not.
   const hashable = (name: string) => !reached([name], schema.types).has(OPAQUE);
-  // LibrarySection's Swift is Decodable alone (LibraryModels.swift), so a struct holding one is read, never written.
-  const readOnly = (name: string) => reached([name], schema.types).has('LibrarySection');
   return Object.entries(schema.types).filter(([name]) => file(name) === group).flatMap(([name, shape]) => {
     if (shape.type === 'enum') return ['', ...swiftEnum(name, shape.values, shape.open, shape.names)];
     if (shape.type === 'union') return ['', ...swiftUnion(name, shape, read.has(name), hashable(name))];
-    if (group === 'screen' || group === 'answers' || readOnly(name)) return ['', ...answerStruct(name, shape.fields)];
+    if (group === 'screen' || group === 'answers') return ['', ...answerStruct(name, shape.fields)];
     return ['', ...swiftStruct(name, shape.fields, hashable(name))];
   });
 }

@@ -128,8 +128,7 @@ actor HealthEngine {
     func screen(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> Drawn {
         let answer = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units, isUS: storefrontIsUS)
         return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord,
-                     screeningViews: answer.plan.screeningViews ?? [],
-                     questions: QuestionCards.read(try? doorQuestionCardsJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)))
+                     screeningViews: answer.plan.screeningViews ?? [], questions: answer.plan.questions)
     }
 
     /// One record as the screens show it: My health's rows and the plan, from the same engine call.
@@ -145,8 +144,8 @@ actor HealthEngine {
         /// Dr Brad's screening views (US-77, `plan.screeningViews`): the same fixed notes for every record; none
         /// from an engine before them.
         var screeningViews: [ScreeningView] = []
-        /// My health's question cards and where each sits (`questionCardsJson`, US-77 AC32); nil from an engine
-        /// before the door or an answer that does not read, and then no question row shows.
+        /// My health's question cards and where each sits (`plan.questions`, US-77 AC32), from this same call; nil from
+        /// an engine before them or an answer that does not read, and then no question row shows.
         var questions: QuestionCards?
     }
 
@@ -393,7 +392,7 @@ actor HealthEngine {
 }
 
 extension ScreenPlan: Decodable {
-    enum CodingKeys: CodingKey { case sections, tiles, error, planError, usProducts, topics, screeningViews }
+    enum CodingKeys: CodingKey { case sections, tiles, error, planError, usProducts, topics, screeningViews, questions }
     /// Sections decode strictly: sections Swift cannot read fail the plan, never My health.
     /// A tile Swift cannot read leaves no tiles, never a blank plan.
     init(from decoder: Decoder) throws {
@@ -403,6 +402,8 @@ extension ScreenPlan: Decodable {
         usProducts = (try? c.decodeIfPresent([PlanSection].self, forKey: .usProducts)) ?? nil
         topics = (try? c.decodeIfPresent(TopicLayout.self, forKey: .topics)) ?? nil
         screeningViews = (try? c.decodeIfPresent([ScreeningView].self, forKey: .screeningViews)) ?? []
+        // US-77 AC32: question cards Swift cannot read show no question row, never a blank My health.
+        questions = (try? c.decodeIfPresent(QuestionCards.self, forKey: .questions)) ?? nil
         do {
             (sections, error) = (try c.decodeIfPresent([PlanSection].self, forKey: .sections), try c.decodeIfPresent(String.self, forKey: .error))
         } catch {

@@ -27,7 +27,7 @@ import { phonePlanRows } from '../../packages/health-core/src/record-plan-rows';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
 import { recordTiles } from '../../packages/health-core/src/record-tiles';
-import { questionCardsOf } from './question-cards-door';
+import { questionsOf } from './question-cards';
 import { chatEditsPreview } from './chat-edits';
 import type { UnitChoices } from '../../packages/health-core/src/record-display-units';
 import { readUnitChoices } from './unit-choices';
@@ -179,7 +179,8 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     }
   }
   const moved = movedRecord(recordJson, nowIso, deviceId);
-  return JSON.stringify({ myData: data, plan: view, ...(moved ? { movedRecord: moved } : null) });
+  const questions = questionsOf(file, nowIso, 'sections' in view ? view.topics : undefined, derived);
+  return JSON.stringify({ myData: data, plan: { ...view, ...(questions && { questions }) }, ...(moved ? { movedRecord: moved } : null) });
 }
 
 export { applyEditJson } from './phone-edit';
@@ -434,13 +435,6 @@ function originalGone(error: unknown): boolean {
 }
 // The reference library (library.ts, US-77): static pages, the same for every reader; no door takes a record.
 export { aboutPageFor, libraryIndexJson, libraryPageJson } from './library';
-
-/** My health's question cards for the record and where each sits, as JSON (question-cards-door.ts, health-core
- *  placeQuestionCards, US-77 AC32). An optional door, like labSearchJson. */
-export function questionCardsJson(recordJson: string, nowIso: string, deviceId: string): string {
-  checkArgs('questionCardsJson', arguments);
-  return JSON.stringify(questionCardsOf(readView(recordJson, nowIso, deviceId), nowIso));
-}
 
 // Chat (US-52): app-doors.ts.
 export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson, chatDeleteJson, settledJson } from './app-doors';

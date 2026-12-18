@@ -131,11 +131,6 @@ describe('bridge contract (US-25 AC18)', () => {
       shape: { ok: 'boolean', record: 'string', outcome: { confirmed: 'number' } },
     },
     labResultsRulesJson: { args: [], call: [], shape: { version: 'number' }, envelope: true }, // lead M1, US-72
-    questionCardsJson: { // US-77 AC32
-      args: ['recordJson', 'nowIso', 'deviceId'], call: [SAMPLE, NOW, 'phone'], envelope: true,
-      shape: { cards: [{ id: 'string', label: 'string', lead: 'string', sections: [{ heading: 'string', blocks: ['object'] }], sources: [{ label: 'string', url: 'string' }] }],
-        topics: { weight: { underRows: ['string'], amongCards: ['string'], cardsAbove: 'number' }, cholesterol: { last: ['string'] } } },
-    },
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read
     cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'], envelope: true }, // S50b: 'none' with no cloud open

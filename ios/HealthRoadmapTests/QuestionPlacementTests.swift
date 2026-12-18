@@ -9,7 +9,7 @@ final class QuestionPlacementTests: XCTestCase {
     }
 
     private func answer(_ topics: String, cards: [String] = ["a", "b", "c"]) throws -> QuestionCards {
-        try XCTUnwrap(QuestionCards.read(#"{"cards":[\#(cards.map(card).joined(separator: ","))],"topics":\#(topics)}"#))
+        try JSONDecoder().decode(QuestionCards.self, from: Data(#"{"cards":[\#(cards.map(card).joined(separator: ","))],"topics":\#(topics)}"#.utf8))
     }
 
     func testThePageHoldsEachTopicsPlacementAsSent_US77_AC32() throws {

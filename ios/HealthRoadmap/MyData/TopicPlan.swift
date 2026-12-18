@@ -212,7 +212,7 @@ struct HealthPage {
 }
 
 extension HealthPage {
-    /// A topic's question cards where the engine put them (health-core placeQuestionCards through `questionCardsJson`,
+    /// A topic's question cards where the engine put them (health-core placeQuestionCards, the screen answer's `plan.questions`,
     /// US-77 AC32): under its value rows, among its cards after the first `cardsAbove`, or last, after its medicines.
     struct Questions {
         private(set) var underRows: [QuestionCard] = []
