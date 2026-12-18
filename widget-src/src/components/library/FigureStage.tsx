@@ -2,7 +2,7 @@ import { useLayoutEffect, useId, useMemo, useReducer, useRef, useState, type CSS
 import { palette, contrastWeight, miterLimit, minimumStroke, type Ink } from '@roadmap/health-core/library/figures/palette';
 import { canReplay, figureLabel, progress, replayLabel, transition, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
 import { resolve, type Command, type Drawn, type Element } from '@roadmap/health-core/library/figures/resolve';
-import type { Scene } from '@roadmap/health-core/library/figures/scene';
+import type { Gradient, Scene } from '@roadmap/health-core/library/figures/scene';
 import { observeVisibility } from '../../lib/observe-visibility';
 import { useMatchMedia } from '../../lib/useIsMobile';
 
@@ -25,6 +25,13 @@ function primitive(shape: Drawn, key: number, trimmed = false) {
   }
 }
 
+function paint(gradient: Gradient, id: string) {
+  const stops = gradient.stops.map(stop => <stop key={stop.at} offset={stop.at} stopColor={colour(stop.colour)} stopOpacity={stop.opacity}/>);
+  return gradient.kind === 'linear'
+    ? <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={gradient.from[0]} y1={gradient.from[1]} x2={gradient.to[0]} y2={gradient.to[1]}>{stops}</linearGradient>
+    : <radialGradient id={id} gradientUnits="userSpaceOnUse" cx={gradient.center[0]} cy={gradient.center[1]} r={gradient.radius}>{stops}</radialGradient>;
+}
+
 // One resolved layer as SVG: a group under its opacity, transform and clip, each shape filled then stroked.
 function draw({ name, opacity, matrix, clip, shapes, fill, stroke, trim }: Command, id: string) {
   const gradient = typeof fill === 'object' ? fill : undefined;
@@ -35,10 +42,7 @@ function draw({ name, opacity, matrix, clip, shapes, fill, stroke, trim }: Comma
     strokeWidth={stroke?.width} strokeLinecap={stroke && (stroke.round ? 'round' : 'butt')}
     strokeLinejoin={stroke && (stroke.round ? 'round' : 'miter')} strokeMiterlimit={stroke && !stroke.round ? miterLimit : undefined}
     strokeDasharray={trim < 1 ? trim + ' 1' : undefined}>
-    {gradient && <linearGradient id={id} gradientUnits="userSpaceOnUse"
-      x1={gradient.from[0]} y1={gradient.from[1]} x2={gradient.to[0]} y2={gradient.to[1]}>
-      {gradient.stops.map(stop => <stop key={stop.at} offset={stop.at} stopColor={colour(stop.colour)}/>)}
-    </linearGradient>}
+    {gradient && paint(gradient, id)}
     {clip && <clipPath id={id + '-clip'}><path d={d(clip)}/></clipPath>}
     {shapes.map((shape, i) => primitive(shape, i, trim < 1))}
   </g>;

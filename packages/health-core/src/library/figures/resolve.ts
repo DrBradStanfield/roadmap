@@ -1,7 +1,7 @@
 import { arcCubics } from './arc';
 import type { Ink } from './palette';
 import { sample } from './sample';
-import type { Layer, Location, Phases, Point, Segment, Shape } from './scene';
+import type { Gradient, Layer, Location, Phases, Point, Segment, Shape } from './scene';
 
 // A layer at one moment, everything sampled and every rule applied, in frame units: what a renderer paints, and what
 // SceneDrawing.swift's resolver must give too (figure-command-cases.json). The web draws these as SVG (FigureStage).
@@ -16,12 +16,12 @@ export type Drawn =
 export type Command = {
   name: string;
   opacity: number;
-  // The layer's transform as [a, b, c, d, e, f]: x' = a x + c y + e, y' = b x + d y + f.
+  // The layer's transform as [a, b, c, d, e, f]: x' = a x + c y + e, y' = b x + d y + f; scaled, turned, then moved.
   matrix?: [number, number, number, number, number, number];
   clip?: Element[];
   // A rect with no width or height is left out.
   shapes: Drawn[];
-  fill?: Ink | { from: Point; to: Point; stops: { at: number; colour: Ink }[] };
+  fill?: Ink | Gradient;
   // Width in frame units, the thinnest line and the weight applied; no stroke while its trim is 0.
   stroke?: { colour: Ink; width: number; round: boolean };
   trim: number;
@@ -63,13 +63,14 @@ export function resolve(layer: Layer, t: number, phases: Phases | undefined, flo
   const trim = sample(stroke?.trim ?? 1, t, phases);
   const turn = transform && sample(transform.rotate, t, phases) * Math.PI / 180;
   const move = transform && at(transform.translate);
+  const [sx, sy] = transform?.scale ? at(transform.scale) : [1, 1];
   return {
     name: layer.name,
     opacity: sample(layer.opacity ?? 1, t, phases),
-    ...(turn !== undefined && move ? { matrix: [Math.cos(turn), Math.sin(turn), -Math.sin(turn), Math.cos(turn), move[0], move[1]] } : {}),
+    ...(turn !== undefined && move ? { matrix: [sx * Math.cos(turn), sx * Math.sin(turn), -sy * Math.sin(turn), sy * Math.cos(turn), move[0], move[1]] } : {}),
     ...(clip ? { clip: elements(clip.start, clip.segments, clip.closed) } : {}),
     shapes: layer.shapes.flatMap(drawn),
-    ...(fill ? { fill: typeof fill === 'string' ? fill : { from: fill.from, to: fill.to, stops: fill.stops } } : {}),
+    ...(fill ? { fill } : {}),
     ...(stroke && trim > 0 ? { stroke: { colour: stroke.colour, width: Math.max(floor, stroke.width) * weight, round: stroke.round } } : {}),
     trim,
   };

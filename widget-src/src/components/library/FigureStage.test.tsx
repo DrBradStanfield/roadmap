@@ -7,6 +7,9 @@ import { bloodPressure } from '@roadmap/health-core/library/figures/blood-pressu
 import { LIBRARY_PAGES } from '@roadmap/health-core/library/index';
 import { scenes } from '@roadmap/health-core/library/figures/registry';
 import type { Command } from '@roadmap/health-core/library/figures/resolve';
+import type { LibraryFigure } from '@roadmap/health-core/library/reading';
+import { apob } from '@roadmap/health-core/library/figures/apob';
+import { waistMeasure } from '@roadmap/health-core/library/figures/waist-measure';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FigureFrame, FigureStage } from './FigureStage';
@@ -55,8 +58,9 @@ it('US-77 AC36 draws the first, middle and finished frames', () => {
 
 it('places the drawing after the words, or first when the section leads with it', () => {
   const view = render(<LibraryReader id="weight-waist"/>);
-  expect(view.getAllByRole('img')).toHaveLength(1);
+  expect(view.getAllByRole('img')).toHaveLength(2);
   expect(view.getByText('What it is').parentElement?.lastElementChild?.querySelector('svg')).toBeTruthy();
+  expect(view.getByText('Measuring your waist').nextElementSibling?.querySelector('[data-layer="tape-front"]')).toBeTruthy();
   view.rerender(<ReadingBlocks sections={[{ heading: 'Test', figure: 'waistHeight', figurePlace: 'leads',
     pieces: [{ kind: 'paragraph', text: 'Words' }] }]}/>);
   expect(view.getByText('Words').previousElementSibling?.querySelector('svg')).toBeTruthy();
@@ -71,7 +75,7 @@ it('US-77 AC38 the blood pressure guide shows one drawing, above the words of "M
   view.unmount();
   for (const { id } of LIBRARY_PAGES) {
     const page = render(<LibraryReader id={id}/>);
-    expect(page.queryAllByRole('img').length, id).toBe(['weight-waist', 'blood-pressure'].includes(id) ? 1 : 0);
+    expect(page.queryAllByRole('img').length, id).toBe(({ 'weight-waist': 2, 'blood-pressure': 1, 'cholesterol-apob': 1 } as Record<string, number>)[id] ?? 0);
     page.unmount();
   }
 });
@@ -101,10 +105,27 @@ it('US-77 AC38 draws a rect with circular corners, nothing for a rect of no widt
   expect(wedge).toMatch(/ 1\.38 0\.148\d*Z$/);
 });
 
+it('US-77 AC39 draws a radial gradient with a stop\'s opacity, scales a layer, and draws nothing of a flattened one', () => {
+  const view = render(<FigureFrame scene={apob} t={1}/>);
+  const layer = (name: string) => view.container.querySelector('[data-layer="' + name + '"]')!;
+  const hdl = layer('particle-3').querySelector('radialGradient')!;
+  expect(layer('particle-3').getAttribute('fill')).toBe('url(#' + hdl.id + ')');
+  expect([...hdl.attributes].filter(a => ['cx', 'cy', 'r'].includes(a.name)).map(a => Number(a.value))).toEqual([-0.0084, -0.0084, 0.0392]);
+  expect([...hdl.querySelectorAll('stop')].map(s => s.getAttribute('stop-opacity'))).toEqual([null, '0.6']);
+  expect(layer('mark-0').getAttribute('transform')).toMatch(/^matrix\(0\.78\d* 0\.62\d* -0\.62\d* 0\.78\d* /);
+  view.rerender(<FigureFrame scene={apob} t={0}/>);
+  expect(layer('mark-0').getAttribute('transform')).toMatch(/^matrix\(0 0 -?0 0 /);
+  view.rerender(<FigureFrame scene={waistMeasure} t={0.83}/>);
+  const across = Number(layer('tape-front').getAttribute('transform')!.match(/^matrix\(([0-9.]+) 0 -?0 1 /)![1]);
+  expect(across).toBeGreaterThan(1);
+  expect(layer('tape-ticks').querySelectorAll('line')).toHaveLength(17);
+  expect(layer('tape-ticks').getAttribute('clip-path')).toMatch(/^url\(#figure-/);
+});
+
 // US-77 AC38: what the web draws is the shared command table (figure-command-cases.json), which the iPhone's resolver
 // also gives: each layer's opacity, transform, stroke width and dashes, and every shape's numbers, 343 points wide.
 it('US-77 AC38 draws each layer as the shared command table resolves it', () => {
-  const table: { width: number; cases: { figure: 'waistHeight' | 'bloodPressureCuff'; t: number; weight: number; commands: Command[] }[] } =
+  const table: { width: number; cases: { figure: LibraryFigure; t: number; weight: number; commands: Command[] }[] } =
     JSON.parse(readFileSync(join(__dirname, '../../../../packages/health-core/src/__fixtures__/figure-command-cases.json'), 'utf8'));
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: table.width } as DOMRect);
   const numbers = (text: string | null) => (text ?? '').match(/-?[0-9.]+(e-?[0-9]+)?/g)?.map(Number) ?? [];
@@ -112,7 +133,7 @@ it('US-77 AC38 draws each layer as the shared command table resolves it', () => 
     expect(a).toHaveLength(b.length);
     a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9));
   };
-  expect(table.cases).toHaveLength(20);
+  expect(table.cases).toHaveLength(40);
   for (const { figure, t, weight, commands } of table.cases) {
     const view = render(<FigureFrame scene={scenes.get(figure)!} t={t} strong={weight > 1}/>);
     for (const command of commands) {
@@ -122,7 +143,7 @@ it('US-77 AC38 draws each layer as the shared command table resolves it', () => 
       close(numbers(g.getAttribute('stroke-width')), command.stroke ? [command.stroke.width] : []);
       expect(g.getAttribute('stroke-dasharray')).toBe(command.trim < 1 ? command.trim + ' 1' : null);
       close(numbers(g.querySelector('clipPath path')?.getAttribute('d') ?? null), command.clip?.flatMap(([, ...n]) => n) ?? []);
-      const drawn = [...g.children].filter(e => !['linearGradient', 'clipPath'].includes(e.tagName));
+      const drawn = [...g.children].filter(e => !['linearGradient', 'radialGradient', 'clipPath'].includes(e.tagName));
       expect(drawn).toHaveLength(command.shapes.length);
       command.shapes.forEach((shape, i) => {
         const e = drawn[i], attrs = (...names: string[]) => names.map(n => Number(e.getAttribute(n)));
