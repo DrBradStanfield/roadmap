@@ -44,7 +44,12 @@ export function progress(state: FigurePlayback, ends: readonly number[]): number
   }
 }
 
-// Spec for the future iPhone renderer and engine. No production caller yet.
+// Each step needs its own segment in a multi-segment drawing.
+export function tiesSteps(segmentEnds: readonly number[], stepCount: number): boolean {
+  return segmentEnds.length > 1 && segmentEnds.length === stepCount;
+}
+
+// Mark the segment being drawn or the step selected after playback.
 export function markedStep(state: FigurePlayback) {
   return state.kind === 'playing' ? state.segment : state.kind === 'showing' ? state.step : undefined;
 }
