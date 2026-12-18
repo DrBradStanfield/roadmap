@@ -1,28 +1,10 @@
-import { across, appears, ellipse, fine, finePoint, smooth } from './author';
-import type { Layer, Location, Point, Scene, Segment, Shape } from './scene';
+import { across, appears, band, ellipse, fine, finePoint, lines, path, polygon, smooth } from './author';
+import type { Layer, Location, Point, Scene, Shape } from './scene';
 
 const x = 0.62, top = 0.06, ground = 0.94, half = (top + ground) / 2;
 const left = 1.04, right = left + 0.048;
-const path = (start: Location, segments: Segment[], closed = true) => ({ kind: 'path', start, segments, closed } as const);
-const lines = (points: Location[]): Segment[] => points.map(to => ({ kind: 'line', to }));
-const polygon = (start: Location, ...rest: Location[]) => path(start, lines(rest));
 const line = (from: Point, to: Location): Shape => ({ kind: 'line', from, to });
 
-// FrameSpace's Catmull-Rom conversion, repeating the end points.
-function curve(points: Point[]): Segment[] {
-  return points.slice(1).map((to, i) => {
-    const before = points[i - 1] ?? points[i], from = points[i], after = points[i + 2] ?? to;
-    return {
-      kind: 'cubic', to,
-      first: finePoint([from[0] + (to[0] - before[0]) / 6, from[1] + (to[1] - before[1]) / 6]),
-      second: finePoint([to[0] - (after[0] - from[0]) / 6, to[1] - (after[1] - from[1]) / 6]),
-    };
-  });
-}
-function band(a: Point[], b: Point[]) {
-  const back = [...b].reverse();
-  return path(a[0], [...curve(a), ...lines([back[0]]), ...curve(back)]);
-}
 const side = (sign: number, points: Point[]): Point[] => points.map(([dx, y]) => finePoint([x + sign * dx, y]));
 const torso: Point[] = [[0.03, 0.212], [0.095, 0.226], [0.13, 0.26], [0.115, 0.34],
   [0.092, 0.42], [0.105, 0.50], [0.11, 0.56], [0, 0.59]];

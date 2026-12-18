@@ -7,8 +7,8 @@ import { waistHeight } from './waist-height';
 import { bloodPressure, cuffFrom, cuffTo, elbow, shoulder } from './blood-pressure';
 import { contrastWeight, minimumStroke, palette } from './palette';
 
-it('US-77 AC36, AC38 registers serializable waist-height and blood pressure scenes', () => {
-  expect([...scenes.keys()]).toEqual(['waistHeight', 'bloodPressureCuff']);
+it('US-77 AC36, AC38, AC39 registers a serializable scene for each of the four drawings', () => {
+  expect([...scenes.keys()]).toEqual(['waistMeasuring', 'waistHeight', 'bloodPressureCuff', 'apobParticles']);
   for (const scene of scenes.values()) expect(validateScene(JSON.parse(JSON.stringify(scene)))).toBe(true);
   expect(waistHeight).toMatchObject({ duration: 3.5, segmentEnds: [1], aspect: 1.6 });
   expect(bloodPressure).toMatchObject({ duration: 4.5, segmentEnds: [1], aspect: 1.6 });
@@ -32,7 +32,12 @@ const cases: Case[] = [
     rotate: { easing: 'smooth', frames: [{ at: 0, value: 0 }, { at: 1, value: 360 }] } } }, shared: true },
   { name: 'a rect of no radius', layer: { shapes: [{ kind: 'rect', from: [0, 0], to: [1, 1], radius: 0 }] }, shared: true },
   { name: 'a rect by its size', layer: { shapes: [{ kind: 'rect', from: [0, 0], size: [1, 1], radius: 0.1 }] }, shared: true },
-  { name: 'a transform that scales', layer: { transform: { translate: [0, 0], rotate: 0, scale: 2 } }, shared: true },
+  { name: 'a scale as one number', layer: { transform: { translate: [0, 0], rotate: 0, scale: 2 } }, shared: true },
+  { name: 'a transform that scales', layer: { transform: { translate: [0.5, 0.2], rotate: 0,
+    scale: { easing: 'smooth', frames: [{ at: 0, value: [0, 0] }, { at: 1, value: [1.2, 1] }] } } }, shared: true },
+  { name: 'a scale of three numbers', layer: { transform: { translate: [0, 0], rotate: 0, scale: [1, 1, 1] } }, shared: true },
+  { name: 'a negative scale', layer: { transform: { translate: [0, 0], rotate: 0, scale: [-1, 1] } }, shared: false },
+  { name: 'a scale over 4', layer: { transform: { translate: [0, 0], rotate: 0, scale: [5, 1] } }, shared: false },
   { name: 'a transform without its turn', layer: { transform: { translate: [0, 0] } }, shared: true },
   { name: 'a turn as text', layer: { transform: { translate: [0, 0], rotate: '90deg' } }, shared: true },
   { name: 'a square rect rounded to a circle', layer: { shapes: [{ kind: 'rect', from: [0.2, 0.2], to: [0.4, 0.4], radius: 0.1 }] }, shared: true },
@@ -56,8 +61,18 @@ const cases: Case[] = [
     fill: { kind: 'linear', from: [0, 0], to: [1, 0], stops: [{ at: 0, colour: 'tape' }, { at: 1, colour: 'tapeDark' }] } }, shared: true },
   { name: 'a gradient without its kind', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
     fill: { from: [0, 0], to: [1, 0], stops: [{ at: 0, colour: 'tape' }, { at: 1, colour: 'tape' }] } }, shared: true },
-  { name: 'a radial gradient', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
+  { name: 'a radial gradient by its ends', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
     fill: { kind: 'radial', from: [0, 0], to: [1, 0], stops: [{ at: 0, colour: 'tape' }, { at: 1, colour: 'tape' }] } }, shared: true },
+  { name: 'a radial gradient', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
+    fill: { kind: 'radial', center: [0.97, 0.47], radius: 0.14, stops: [{ at: 0, colour: 'object' }, { at: 1, colour: 'objectEdge', opacity: 0.6 }] } }, shared: true },
+  { name: 'a radial gradient of no radius', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
+    fill: { kind: 'radial', center: [1, 0.5], radius: 0, stops: [{ at: 0, colour: 'tape' }, { at: 1, colour: 'tape' }] } }, shared: true },
+  { name: 'a stop opacity as text', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
+    fill: { kind: 'linear', from: [0, 0], to: [1, 0], stops: [{ at: 0, colour: 'tape', opacity: 'half' }, { at: 1, colour: 'tape' }] } }, shared: true },
+  { name: 'a negative stop opacity', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
+    fill: { kind: 'linear', from: [0, 0], to: [1, 0], stops: [{ at: 0, colour: 'tape', opacity: -0.1 }, { at: 1, colour: 'tape' }] } }, shared: false },
+  { name: 'a stop opacity over 1', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
+    fill: { kind: 'linear', from: [0, 0], to: [1, 0], stops: [{ at: 0, colour: 'tape', opacity: 2 }, { at: 1, colour: 'tape' }] } }, shared: false },
   { name: 'a colour that is not a name', layer: { fill: '#fff' }, shared: true },
   { name: 'an inherited key as a colour', layer: { fill: 'constructor' }, shared: true },
   { name: 'a field no reader knows', layer: { html: '<p>' }, shared: true },
@@ -71,6 +86,7 @@ const cases: Case[] = [
   { name: 'a trimmed path', layer: { shapes: [{ kind: 'path', start: [0, 0], closed: false, segments: [{ kind: 'line', to: [1, 1] }] }],
     stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
   { name: 'a trimmed rect', layer: { shapes: [{ kind: 'rect', from: [0, 0], to: [1, 1], radius: 0.1 }], stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
+  { name: 'a rect trimmed to nothing', layer: { shapes: [{ kind: 'rect', from: [0, 0], to: [1, 1], radius: 0.1 }], stroke: { ...ground.stroke!, trim: 0 } }, shared: true },
   { name: 'a trimmed ellipse', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }], stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
   { name: 'a trimmed stroke on two shapes', layer: { shapes: [line, line], stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
   { name: 'a stroke of no width', layer: { stroke: { ...ground.stroke!, width: 0 } }, shared: true },
@@ -100,7 +116,8 @@ const sceneOf = (c: Case) => JSON.parse(JSON.stringify({ ...header, layers: [{ .
 
 it.each(cases)('validateScene: $name', c => {
   const valid = c.name.startsWith('a one-layer') || ['a free-form layer name', 'a trimmed stroke on one shape', 'a linear gradient fill',
-    'a rounded rect', 'a layer transform', 'a square rect rounded to a circle', 'an arc', 'a track on a named phase', 'a trimmed path'].includes(c.name);
+    'a rounded rect', 'a layer transform', 'a square rect rounded to a circle', 'an arc', 'a track on a named phase', 'a trimmed path',
+    'a transform that scales', 'a radial gradient'].includes(c.name);
   expect(validateScene(sceneOf(c))).toBe(valid);
 });
 
@@ -121,7 +138,7 @@ const table = {
 it('US-77 AC37 the shared scene table is what validateScene decides, for structure and the iPhone guards', () => {
   if (process.env.FIGURE_SCENE_WRITE) writeFileSync(file, JSON.stringify(table) + '\n');
   expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(table);
-  expect(table.cases.filter(c => c.reads).length).toBe(10);
+  expect(table.cases.filter(c => c.reads).length).toBe(12);
   expect(contrastWeight).toBeGreaterThan(0);
   expect(minimumStroke).toBeGreaterThanOrEqual(0);
 });
@@ -145,7 +162,7 @@ it.each([
 });
 
 it('US-77 AC37 every line has length, so no renderer needs a rule for a line of none', () => {
-  for (const { phases, layers } of [waistHeight, bloodPressure]) {
+  for (const { phases, layers } of scenes.values()) {
     for (const shape of layers.flatMap(l => l.shapes)) {
       if (shape.kind !== 'line') continue;
       for (let i = 0; i <= 100; i++) expect(sample(shape.from, i / 100, phases)).not.toEqual(sample(shape.to, i / 100, phases));

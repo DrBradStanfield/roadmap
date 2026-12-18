@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { waistHeight } from '../../packages/health-core/src/library/figures/waist-height';
 import { bloodPressure } from '../../packages/health-core/src/library/figures/blood-pressure';
+import { waistMeasure } from '../../packages/health-core/src/library/figures/waist-measure';
+import { apob } from '../../packages/health-core/src/library/figures/apob';
 import { contrastWeight, minimumStroke, miterLimit, palette } from '../../packages/health-core/src/library/figures/palette';
 import { scenes } from '../../packages/health-core/src/library/figures/registry';
 import { figureLabel, replayLabel } from '../../packages/health-core/src/library/figures/playback';
@@ -11,16 +13,15 @@ import { sentScenes } from './library';
 import { OPTIONAL_DOORS } from './contract-optional-doors';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const ink = read('../HealthRoadmap/Library/FigureInk.swift');
 
-it('US-77 AC37, AC38 the iPhone draws waist to height and blood pressure from the shared scenes, served by an optional door, with no Swift copy', () => {
-  for (const [id, scene] of [['waistHeight', waistHeight], ['bloodPressureCuff', bloodPressure]] as const) {
+it('US-77 AC37, AC38, AC39 the iPhone draws all four drawings from the shared scenes, served by an optional door, with no Swift copy', () => {
+  for (const [id, scene] of [['waistMeasuring', waistMeasure], ['waistHeight', waistHeight], ['bloodPressureCuff', bloodPressure], ['apobParticles', apob]] as const) {
     const answer = JSON.parse(libraryFigureJson(id));
     expect(answer).toEqual(JSON.parse(JSON.stringify({ scene, palette, contrastWeight, minimumStroke })));
     expect(validateScene(answer.scene)).toBe(true);
   }
-  expect(read('../HealthRoadmap/Library/FigurePlayback.swift')).not.toMatch(/BloodPressure/);
-  for (const id of ['waistMeasuring', 'apobParticles', 'later', '__proto__', 'constructor']) {
+  expect(read('../HealthRoadmap/Library/FigurePlayback.swift')).not.toMatch(/BloodPressure|WaistMeasure|ApoB/);
+  for (const id of ['later', '__proto__', 'constructor']) {
     expect(JSON.parse(libraryFigureJson(id)), id).toBeNull();
   }
   expect(OPTIONAL_DOORS.libraryFigureJson).toMatchObject({ optionalDoor: true, envelope: true });
@@ -32,22 +33,9 @@ it('US-77 AC37 every registered scene passes validateScene when the engine loads
   for (const id of scenes.keys()) expect(JSON.parse(libraryFigureJson(id)).scene, id).toEqual(JSON.parse(JSON.stringify(scenes.get(id))));
 });
 
-// FigureInk keeps only the colours the drawings still in Swift use (US-77 AC38); each is the palette's.
-it('US-77 AC36 matches every FigureInk colour and line weight', () => {
-  const [dark, light] = ink.split('if scheme == .dark {')[1].split('} else {');
-  function colours(source: string, strong: boolean) {
-    return Object.fromEntries([...source.matchAll(/(\w+) = rgb\((?:strong \? 0x(\w+) : )?0x(\w+)\)/g)]
-      .map(([, key, increased, normal]) => [key, '#' + (strong && increased ? increased : normal)]));
-  }
-  for (const mode of ['light', 'dark', 'strongLight', 'strongDark'] as const) {
-    const source = mode.toLowerCase().endsWith('dark') ? dark : light;
-    const swift = colours(source, mode.startsWith('strong'));
-    expect(Object.keys(swift).length).toBeGreaterThan(10);
-    expect(swift).toEqual(Object.fromEntries(Object.keys(swift).map(key => [key, palette[key as keyof typeof palette]?.[mode]])));
-  }
-  expect(ink).toContain('weight = strong ? ' + contrastWeight + ' : 1');
-  // The Swift drawings' thinnest line and the scene renderer's miter limit, as the format states them.
-  expect(ink).toContain('line(width, minimum: ' + minimumStroke + ', weight: ink.weight)');
+// The scene renderer's miter limit, as the format states it; every colour and line weight comes from the door's answer.
+it('US-77 AC36, AC39 the iPhone keeps no colour of its own and draws with the format\'s miter limit', () => {
+  expect(existsSync(new URL('../HealthRoadmap/Library/FigureInk.swift', import.meta.url))).toBe(false);
   expect(read('../HealthRoadmap/Library/SceneDrawing.swift')).toContain('static let miterLimit: CGFloat = ' + miterLimit);
 });
 

@@ -1,4 +1,4 @@
-import { across, appears, between, ellipse, fine, finePoint, smooth } from './author';
+import { across, appears, between, degrees, ellipse, fine, finePoint, smooth } from './author';
 import type { Layer, Phases, Point, Scene, Shape } from './scene';
 
 // "Measuring at home", drawn: a person sits quietly in a chair, a small dial's hand sweeps once for the few minutes,
@@ -23,7 +23,6 @@ export const phases = {
 
 const rect = (x: number, y: number, width: number, height: number, radius: number): Shape =>
   ({ kind: 'rect', from: finePoint([x, y]), to: finePoint([x + width, y + height]), radius });
-const degrees = (radians: number) => fine(radians * 180 / Math.PI);
 // A limb: a capsule `width` wide from a to b, its far end's half circle, then its near end's.
 function limb(a: Point, b: Point, width: number): Shape {
   const r = width / 2, turn = degrees(Math.atan2(b[1] - a[1], b[0] - a[0]));
