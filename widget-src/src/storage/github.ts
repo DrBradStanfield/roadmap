@@ -16,13 +16,14 @@
  * dev/privacy audience can live with that; the Git Data blob API would lift the
  * cap later if needed. See the implementation build log.
  */
+import { GITHUB_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
 import { answerOutcome, ConflictError, StorageError, fetchOrFail, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
 import { getSignIn, logOffId, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../lib/storage';
 import { encodeStoragePath, legacyDocumentUrl } from './storage-path';
 import { bytesToBase64, base64ToBytes } from '../lib/base64';
 
-export const CONFIG_KEY = 'health_roadmap_github';
+export { GITHUB_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
 const API = 'https://api.github.com';
 
 export interface GitHubConfig {

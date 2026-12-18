@@ -62,7 +62,7 @@ export { cancelReminders };
  *  permission, a pre-openid Drive grant). That answer won't change on its own,
  *  so auto-enrolment stops asking; the manual toggle still works and asks the
  *  user to type the address once. Never set on a transient failure. */
-const AUTO_ENROL_BLOCKED_KEY = 'hr_reminders_autoenrol_blocked';
+import { AUTO_ENROL_BLOCKED_KEY, ENROL_NOTICE_KEY } from '../src/lib/browser-keys';
 
 /** A fresh connect may bring a token that CAN give an email (a new GitHub PAT
  *  with the permission, a new openid Drive grant) — let auto-enrolment ask again. */
@@ -80,7 +80,7 @@ export class ReminderEmailNeeded extends Error {
 }
 
 /** Survives a reload so the enrolment notice isn't lost to one refresh. */
-export const ENROL_NOTICE_KEY = 'hr_reminders_notice';
+export { ENROL_NOTICE_KEY };
 
 /** Reminders need an account email the browser can read (§10; the provider table says which). */
 export function remindersSupported(backend: Backend): backend is ReminderBackend {

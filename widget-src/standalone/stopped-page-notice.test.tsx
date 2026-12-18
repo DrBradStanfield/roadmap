@@ -75,7 +75,7 @@ describe('US-09 AC2i: a page whose device writes stopped says it has stopped sav
     expect(notice()).not.toBeNull();
   });
 
-  it('a page that opened on the device after the log-off id changed shows the notice', () => {
+  it('a device page sees the changed id at first render before the storage event arrives', () => {
     localStorage.setItem('health_roadmap_backend', 'dropbox');
     localStorage.setItem(LOG_OFF_ID_KEY, 'id-after'); // changed after this page loaded
     storage.noteDevicePage();
@@ -94,7 +94,7 @@ describe('US-09 AC2i: a page whose device writes stopped says it has stopped sav
     expect(notice()).toBeNull();
   });
 
-  it('a guest page shows no notice, with no log-off or after one heard (its copy is its only store)', () => {
+  it('a guest with an unchanged id keeps the bar and tabs clear on logOffHeard alone', () => {
     storage.noteDevicePage();
     render(<><sync.StorageBar backend="local" /><sync.LocalSaveAlert backend="local" /></>);
     expect(notice()).toBeNull();
