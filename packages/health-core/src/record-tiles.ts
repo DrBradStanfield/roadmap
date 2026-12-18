@@ -1,11 +1,11 @@
 // The record profile's summary numbers (US-77): the record plan's plain measures as tiles, in
 // the tiles' shape the app already draws. A number with its unit and its "what it is" line;
 // no status word, tone or explainer that grades it. Ideal body weight carries the height it is for.
-import { nonHdlCholesterol } from '../../packages/health-core/src/plan-measures';
-import type { RecordPlan } from '../../packages/health-core/src/record-plan';
-import { STAT_TILE_ABOUT, type StatTile } from '../../packages/health-core/src/stat-tile-about';
-import type { MetricType, UnitSystem } from '../../packages/health-core/src/units';
-import { formatDisplayValue, formatHeightDisplay, getDisplayLabel } from '../../packages/health-core/src/units-display';
+import { nonHdlCholesterol } from './plan-measures';
+import type { RecordPlan } from './record-plan';
+import { STAT_TILE_ABOUT, type StatTile } from './stat-tile-about';
+import type { MetricType, UnitSystem } from './units';
+import { formatDisplayValue, formatHeightDisplay, getDisplayLabel } from './units-display';
 
 /** The "what it is" lines of the tiles the record shows (drafts, Brad 2026-12-10): the full plan's lines, less what
  *  only the full plan does with a number. The full plan and the web keep STAT_TILE_ABOUT. */

@@ -14,7 +14,8 @@ import type { MoveTestAnswer } from './contract-move-test';
 import { commitEdit, editGuard } from './guarded-edit';
 import { readRecord, refused } from './my-data';
 import { phoneTarget } from './phone-edit';
-import { cellUnitFor, readUnitChoices, unitsOf } from './unit-choices';
+import { readUnitChoices } from './unit-choices';
+import { cellUnitFor, unitsOf } from '../../packages/health-core/src/record-display-units';
 
 const text = z.string();
 const context = {

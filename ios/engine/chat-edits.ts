@@ -28,7 +28,7 @@ import { getDisplayLabel } from '../../packages/health-core/src/units-display';
 import { cellLabel, cellText, limitCellText } from '../../packages/health-core/src/cell-unit';
 import { sameAsTyped } from '../../packages/health-core/src/typed-number';
 import { applyPressure } from './blood-pressure';
-import { cellUnitFor, unitsOf, type UnitChoices } from './unit-choices';
+import { cellUnitFor, unitsOf, type UnitChoices } from '../../packages/health-core/src/record-display-units';
 import { isReadableRow, readableView } from '../../packages/health-core/src/readable-rows';
 import { chatRefusalLines, partRefusal, refuseUnreadableEdits } from '../../packages/health-core/src/chat-edit-refusals';
 import type { ChatEdit, RefusalReason } from './contract';

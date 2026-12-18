@@ -3,7 +3,7 @@
  * non-HDL and the one eGFR row, weight's BMI target line, and the tiles each row's page
  * explains. Plain data, no drawing: the web draws these (MyDataRows.tsx, ValuePage.tsx); the
  * iPhone draws what the engine's screen answer sends from them (`myData.planRows`,
- * ios/engine/phone-plan-rows.ts). Which rows a topic lists is `planTopics`'.
+ * record-plan-rows.ts). Which rows a topic lists is `planTopics`'.
  */
 import { METRIC_TINT as TINT } from './metric-tint';
 import type { EgfrPoint, WhtrPoint } from './plan-series';

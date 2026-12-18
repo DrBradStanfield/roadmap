@@ -12,7 +12,7 @@ import { BLOOD_RESULT_EVIDENCE, BP_RESULT_EVIDENCE } from '../../packages/health
 import { addCreatinine, addLabEgfr, baseRecord, recordGrid } from '../../packages/health-core/src/record-plan.fixtures';
 import { createEmptyFile, createLabValue, createMeasurement } from '../../packages/health-core/src/roadmap-file';
 import { historyJson, screenJson } from './entry';
-import { RECORD_TILE_ABOUT } from './record-tiles';
+import { RECORD_TILE_ABOUT } from '../../packages/health-core/src/record-tiles';
 import { STAT_TILE_ABOUT } from '../../packages/health-core/src/stat-tile-about';
 
 const NOW = '2026-12-09T09:00:00.000Z';
