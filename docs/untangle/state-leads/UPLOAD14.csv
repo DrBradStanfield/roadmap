@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+UPLOAD14,lab upload,Share the UTF-16 cut rule for imported text,lead,done,"US-12 AC38. packages/health-core/src/cut-text.ts supplies DOCX and PDF imports and the 12 expected results in pdf-cut-cases.test.ts. The reference lived in widget-src/src/lib/cut-text.ts:7-17 alongside web readers. LabFileReader.swift:166-191 stays native and PDFCutTableTests replays the same corpus.",,no

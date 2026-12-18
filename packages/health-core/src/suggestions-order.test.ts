@@ -158,7 +158,17 @@ function emittableIds(): string[] {
   return [...new Set(ids)].sort();
 }
 
-const order = (s: Suggestion[]) => s.map((c) => `${c.id} ${c.priority} ${c.category}`);
+// Pin the invariant supplement block once. Its position stays in every record snapshot.
+const supplementCards: Suggestion[] = JSON.parse(SRC('./__fixtures__/supplement-cards.json'));
+function order(cards: Suggestion[]) {
+  const rows = cards.map((c) => `${c.id} ${c.priority} ${c.category}`);
+  const first = cards.findIndex(c => c.category === 'supplements');
+  if (first !== -1) {
+    expect(cards.slice(first, first + supplementCards.length)).toEqual(supplementCards);
+    rows.splice(first, supplementCards.length, 'supplement-cards.json');
+  }
+  return rows;
+}
 
 describe('US-07 AC29: the plan\'s card order, record by record', () => {
   const plans = Object.fromEntries(Object.entries(RECORDS).map(([name, r]) => [name, plan(r)]));

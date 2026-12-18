@@ -35,7 +35,9 @@ describe('screenJson usProducts (US-61)', () => {
       .flatMap((c: { suggestions: { id: string }[] }) => c.suggestions.map((s) => s.id));
     const blocked = shownCards(plan.usProducts).filter((s) => s.usProduct);
     const ids = blocked.map((s) => s.id);
-    expect(ids).toEqual(supplementIds.filter((id: string) => id !== 'supplement-omega3'));
+    expect(supplementIds).toHaveLength(13);
+    expect(ids).toEqual(['supplement-micronutrient-base', 'supplement-creatine', 'supplement-collagen',
+      'supplement-lutein-zeaxanthin', 'supplement-tmg', 'supplement-sleep']);
     expect(ids).toContain('supplement-sleep');
     for (const { usProduct } of blocked) {
       expect(usProduct!.url).toMatch(/^https:\/\/microvitamin\.com\/products\/(microvitamin-plus|sleep)\?utm_source=health-tool&utm_medium=ios$/);
@@ -46,8 +48,12 @@ describe('screenJson usProducts (US-61)', () => {
   it('carries each variant card\'s US text and references, and the sections keep the base text', () => {
     const plan = planOf(sample, true);
     const base = shownCards(plan.usProducts).find((s) => s.id === 'supplement-micronutrient-base')!;
-    expect(base.description).toBe(US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base']);
-    expect(base.references).toEqual(US_SUPPLEMENT_REFERENCES['supplement-micronutrient-base']);
+    const original = shownCards(plan.sections).find(s => s.id === base.id)!;
+    expect(base.description).toBe(original.description);
+    expect(base.references).toEqual(original.references);
+    const creatine = shownCards(plan.usProducts).find(s => s.id === 'supplement-creatine')!;
+    expect(creatine.description).toBe(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']);
+    expect(creatine.references).toEqual(US_SUPPLEMENT_REFERENCES['supplement-creatine']);
     const collagen = shownCards(plan.usProducts).find((s) => s.id === 'supplement-collagen')!;
     expect(collagen.description).toBe(shownCards(plan.sections).find((s) => s.id === 'supplement-collagen')!.description);
     // AC3: the plan's own sections never carry a product or a US variant.

@@ -36,6 +36,19 @@ describe('trackProductEvent on the Shopify surface', () => {
     fetchMock = stubBrowserGlobals();
   });
 
+  it('US-09 AC83 ends visitor tracking when log-off starts', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
+    const { trackProductEvent, getVisitorId } = await import('./server-api');
+    const storage = await import('./storage');
+    storage.stopLocalHealthWrites();
+    storage.newLogOffId();
+    expect(getVisitorId()).toBeTruthy();
+    expect(localStorage.setItem).not.toHaveBeenCalledWith('hr_vid', expect.any(String));
+    trackProductEvent('chat_opened');
+    expect(sessionStorage.getItem('hr_pe_chat_opened')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('POSTs the event with the visitor id', async () => {
     const { trackProductEvent } = await import('./server-api');
     trackProductEvent('chat_opened');
