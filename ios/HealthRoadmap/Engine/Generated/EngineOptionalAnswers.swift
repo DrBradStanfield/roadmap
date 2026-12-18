@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 82dfdda4b92d9fb6
+// contractHash: d295d919355b196b
 
 import Foundation
 
@@ -76,11 +76,25 @@ enum EraseHeldAnswer: Codable, Hashable, Sendable {
     }
 }
 
+struct FigureInkValues: Codable, Equatable, Hashable, Sendable {
+    let light: String
+    let dark: String
+    let strongLight: String
+    let strongDark: String
+}
+
 struct LabSearchMatch: Codable, Equatable, Hashable, Sendable {
     let name: String
     let key: String
     let kind: String
     let units: [String]
+}
+
+struct LibraryFigureArt: Codable, Equatable, Sendable {
+    let scene: OpaqueJSON
+    let palette: [String: FigureInkValues]
+    let contrastWeight: Double
+    let minimumStroke: Double
 }
 
 struct MedicationImportCounts: Codable, Equatable, Hashable, Sendable {

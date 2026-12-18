@@ -1,13 +1,19 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC31, AC33: the library's drawings. Their playback is one state (the table); each plays through its segments
+/// US-77 AC31, AC33, AC37: the library's drawings. Their playback is one state (the table); each plays through its segments
 /// to its finished frame; the waist tape stays level just above the belly button and the upright tape ends at the
 /// halfway tick; the blood pressure cuff sits on the upper arm, clear of the elbow; every ApoB particle carries
 /// exactly one ApoB mark and HDL none, and the count passes over each mark once.
 final class LibraryFigureTests: XCTestCase {
-    func testEveryDrawingPlaysThroughItsSegmentsAndSettles_US77_AC33() {
-        for figure in LibraryFigureKey.allCases {
+    /// Waist to height as the bundled engine serves it (US-77 AC37).
+    private func waistHeight() throws -> SceneArt {
+        try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.waistHeight) }, "the bundled engine serves the scene")
+    }
+
+    func testEveryDrawingPlaysThroughItsSegmentsAndSettles_US77_AC33() throws {
+        let figures: [StagedFigure] = [.scene(try waistHeight()), .waistMeasuring, .bloodPressureCuff, .apobParticles]
+        for figure in figures {
             let ends = figure.segmentEnds
             XCTAssertEqual(ends.last, 1, "\(figure) ends at its finished frame")
             XCTAssertEqual(ends, ends.sorted(), "\(figure) segments run forward")
@@ -25,12 +31,12 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
-    func testOnlyAStepListOfThePlaysLengthIsTiedToIt_US77_AC33() {
-        XCTAssertTrue(LibraryFigureKey.waistMeasuring.tiesSteps(3))
-        XCTAssertFalse(LibraryFigureKey.waistMeasuring.tiesSteps(2), "a list of another length marks no step")
-        XCTAssertFalse(LibraryFigureKey.waistMeasuring.tiesSteps(4))
-        XCTAssertFalse(LibraryFigureKey.waistHeight.tiesSteps(1), "a one-segment play marks no step")
-        XCTAssertFalse(LibraryFigureKey.unknown("later").tiesSteps(1))
+    func testOnlyAStepListOfThePlaysLengthIsTiedToIt_US77_AC33() throws {
+        XCTAssertTrue(StagedFigure.waistMeasuring.tiesSteps(3))
+        XCTAssertFalse(StagedFigure.waistMeasuring.tiesSteps(2), "a list of another length marks no step")
+        XCTAssertFalse(StagedFigure.waistMeasuring.tiesSteps(4))
+        let scene = StagedFigure.scene(try waistHeight())
+        XCTAssertFalse(scene.tiesSteps(1), "a one-segment play marks no step")
     }
 
     func testThePlaybackTable_US77_AC31() {
@@ -118,13 +124,98 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertTrue(half.back.joined().allSatisfy { sin($0) <= 1e-9 })
     }
 
-    /// The upright tape ends exactly at the halfway tick once settled, and holds there before the play ends.
-    func testTheWaistTapeIsHalfTheFiguresHeight_US77_AC31() {
-        let g = WaistHeightGeometry.self
-        XCTAssertEqual(g.tapeLength, (g.ground - g.top) / 2, accuracy: 1e-9)
-        XCTAssertEqual(WaistHeightFrame.at(1).tapeTop, g.half, accuracy: 1e-9, "settled, it ends at the halfway tick")
-        XCTAssertEqual(WaistHeightFrame.at(0.9).tapeTop, g.half, accuracy: 1e-9, "up before the play ends, and holding")
-        XCTAssertEqual(WaistHeightFrame.at(0).tapeTop, g.ground, "on the ground before the play")
+    /// The upright tape, drawn from the shared scene, is half the figure's height: it rises from the ground, reaches the
+    /// halfway tick at 0.9 and holds there, its top exactly on the tick's line.
+    func testTheWaistTapeIsHalfTheFiguresHeight_US77_AC31() throws {
+        let scene = try waistHeight().scene
+        let layer = { (name: String) in try XCTUnwrap(scene.layers.first { $0.name == name }, name) }
+        guard case .line(let groundFrom, _) = try layer("ground").shapes[0],
+              case .ellipse(let head, _, let headRy) = try layer("outline").shapes[0],
+              case .line(_, let tick) = try layer("half").shapes[0], let split = try layer("half").stroke?.trim,
+              case .path(let tape) = try layer("tape").shapes[0] else { return XCTFail("the scene's shapes") }
+        let ground = groundFrom.at(0).y, top = head.at(0).y - headRy
+        XCTAssertEqual(tape.start.at(0).y, ground, "on the ground before the play")
+        for step in 90...100 {
+            let t = Double(step) / 100
+            XCTAssertEqual(tape.start.at(t).y, (top + ground) / 2, accuracy: 1e-9, "up by 0.9 and holding, at \(step)%")
+            XCTAssertEqual(tape.start.at(t).y, tick.at(t).y, "its top on the halfway tick, at \(step)%")
+            XCTAssertEqual(split.at(t), 1, "the tick drawn all the way across, at \(step)%")
+            XCTAssertEqual(ground - tape.start.at(t).y, (ground - top) / 2, accuracy: 1e-9, "half the figure's height")
+        }
+        XCTAssertGreaterThan(tape.start.at(0.7).y, tape.start.at(0.9).y, "still rising before 0.9")
+    }
+
+    /// US-25 AC74: Swift keeps no copy of the drawing. An engine without the door gives the page with every heading and
+    /// piece the bundled engine gives, and waist to height draws nothing; the drawings still in Swift still draw.
+    func testWithoutTheDoorWaistToHeightDrawsNothingAndEveryWordStays_US77_AC37() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let older = """
+            HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.libraryFigureJson; return o; })(HealthEngine);
+            """
+        let without = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + older, sourceURL: nil)
+        let bundled = try HealthEngine()
+        let bare = try XCTUnwrap(without.blocking { $0.libraryRead(id: "weight-waist") })
+        let full = try XCTUnwrap(bundled.blocking { $0.libraryRead(id: "weight-waist") })
+        XCTAssertTrue(bare.figures.isEmpty, "no door, no drawing as data")
+        XCTAssertEqual(bare.reading.sections.map(\.heading), full.reading.sections.map(\.heading))
+        XCTAssertEqual(bare.reading.sections.map(\.pieces), full.reading.sections.map(\.pieces), "every piece, every word")
+        XCTAssertEqual(bare.page.sections.map(\.heading).sorted(), bare.reading.sections.map(\.heading).sorted(), "every heading of the page, the reading in its own order")
+        let section = try XCTUnwrap(bare.reading.sections.first { $0.figure == .waistHeight })
+        XCTAssertNil(bare.figure(for: section), "waist to height draws nothing")
+        XCTAssertNotNil(full.figure(for: section), "the bundled engine's scene is drawn")
+        let measuring = try XCTUnwrap(bare.reading.sections.first { $0.figure == .waistMeasuring })
+        XCTAssertEqual(bare.figure(for: measuring), .waistMeasuring, "a Swift drawing still draws")
+        XCTAssertNil(LibraryFigureKey.unknown("later").staged(nil))
+    }
+
+    /// The shared table (`figure-scene-cases.json`, from scene.test.ts): each scene as the door would answer it reads
+    /// on the iPhone exactly when it should, for structure and the value guards the reader keeps.
+    func testTheSharedSceneTable_US77_AC37() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-scene-cases", withExtension: "json"))
+        let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
+        XCTAssertGreaterThan(cases.count, 20)
+        for row in cases {
+            let answer: [String: Any] = ["scene": row["scene"]!, "palette": table["palette"]!,
+                                         "contrastWeight": row["contrastWeight"] ?? table["contrastWeight"]!,
+                                         "minimumStroke": row["minimumStroke"] ?? table["minimumStroke"]!]
+            let text = String(decoding: try JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
+            let art = SceneArt((try? HealthEngine.readLibraryFigureJson(text)) ?? nil)
+            XCTAssertEqual(art != nil, row["reads"] as? Bool, row["name"] as? String ?? "")
+        }
+    }
+
+    /// The paint rules' strokes: round caps and joins when round is set; otherwise butt caps and miter joins at limit 4.
+    func testStrokesJoinByThePaintRules_US77_AC37() throws {
+        let strokes = try waistHeight().scene.layers.compactMap(\.stroke)
+        let round = try XCTUnwrap(strokes.first { $0.round }), square = try XCTUnwrap(strokes.first { !$0.round })
+        let r = SceneDrawing.style(round, width: 2), s = SceneDrawing.style(square, width: 2)
+        XCTAssertEqual([r.lineCap, s.lineCap], [.round, .butt])
+        XCTAssertEqual([r.lineJoin, s.lineJoin], [.round, .miter])
+        XCTAssertEqual(s.miterLimit, 4)
+    }
+
+    /// A keyframed value at progress p is the number health-core's sample.ts gives, for every easing and edge and every
+    /// moving value in the waist-height scene (the shared table, `figure-sample-cases.json`).
+    func testSamplingMatchesHealthCore_US77_AC37() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-sample-cases", withExtension: "json"))
+        let table = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+        let times = table["times"] as! [Double]
+        let cases = table["cases"] as! [[String: Any]]
+        XCTAssertGreaterThan(cases.count, 30)
+        for (n, row) in cases.enumerated() {
+            let track = try JSONSerialization.data(withJSONObject: row["track"]!, options: .fragmentsAllowed)
+            let values = row["values"] as! [Any]
+            if let numbers = values as? [Double], let fraction = try? JSONDecoder().decode(Track<Double>.self, from: track) {
+                for (t, want) in zip(times, numbers) { XCTAssertEqual(fraction.at(t), want, accuracy: 1e-12, "case \(n) at \(t)") }
+            } else {
+                let point = try JSONDecoder().decode(Track<FigurePoint>.self, from: track)
+                for (t, want) in zip(times, values as! [[Double]]) {
+                    XCTAssertEqual(point.at(t).x, want[0], accuracy: 1e-12, "case \(n) at \(t)")
+                    XCTAssertEqual(point.at(t).y, want[1], accuracy: 1e-12, "case \(n) at \(t)")
+                }
+            }
+        }
     }
 
     func testTheCuffWrapsTheUpperArmClearOfTheElbow_US77_AC33() {

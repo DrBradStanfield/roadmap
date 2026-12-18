@@ -1,5 +1,5 @@
 import { useLayoutEffect, useId, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
-import { palette, contrastWeight, minimumStroke, type Ink } from '@roadmap/health-core/library/figures/palette';
+import { palette, contrastWeight, miterLimit, minimumStroke, type Ink } from '@roadmap/health-core/library/figures/palette';
 import { canReplay, figureLabel, progress, replayLabel, transition, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
 import { sample } from '@roadmap/health-core/library/figures/sample';
 import type { Layer, Location, Scene, Shape } from '@roadmap/health-core/library/figures/scene';
@@ -21,7 +21,6 @@ function primitive(shape: Shape, t: number, key: number, trimmed = false) {
     }
     case 'line': {
       const [x1, y1] = sample(shape.from, t), [x2, y2] = sample(shape.to, t);
-      if (x1 === x2 && y1 === y2) return null;
       return <line key={key} x1={x1} y1={y1} x2={x2} y2={y2} pathLength={length}/>;
     }
     case 'path': {
@@ -47,6 +46,7 @@ function draw(layer: Layer, t: number, id: string, weight: number, floor: number
     fill={typeof fill === 'string' ? colour(fill) : gradient ? 'url(#' + id + ')' : 'none'}
     stroke={stroke && trim ? colour(stroke.colour) : 'none'}
     strokeWidth={stroke && Math.max(floor, stroke.width) * weight} strokeLinecap={stroke?.round ? 'round' : 'butt'}
+    strokeLinejoin={stroke?.round ? 'round' : 'miter'} strokeMiterlimit={stroke && !stroke.round ? miterLimit : undefined}
     strokeDasharray={trim < 1 ? trim + ' 1' : undefined}>
     {gradient && <linearGradient id={id} gradientUnits="userSpaceOnUse"
       x1={gradient.from[0]} y1={gradient.from[1]} x2={gradient.to[0]} y2={gradient.to[1]}>

@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 82dfdda4b92d9fb6
+// contractHash: d295d919355b196b
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -76,6 +76,7 @@ enum class EngineDoor(
     MEDICATION_IMPORT_JSON("medicationImportJson", DoorKind.PROMISE, true, true, false, listOf("recordsJson", "recordJson", "recordId", "erase", "nowIso", "deviceId"), listOf(), "MedicationImportResult"),
     MEDICATION_REVIEW_SAVE_JSON("medicationReviewSaveJson", DoorKind.PROMISE, true, true, false, listOf("draftJson", "incomplete", "recordJson", "recordId", "erase", "nowIso", "deviceId"), listOf(), "MedicationReviewResult"),
     LIBRARY_READING_JSON("libraryReadingJson", DoorKind.SYNC, true, true, false, listOf("id"), listOf(), "LibraryReading?"),
+    LIBRARY_FIGURE_JSON("libraryFigureJson", DoorKind.SYNC, true, true, false, listOf("id"), listOf(), "LibraryFigureArt?"),
     LAB_RESULTS_RULES_JSON("labResultsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), "ClinicalRulesVersion"),
     PHONE_EDIT("phoneEdit", DoorKind.SYNC, true, true, false, listOf("recordJson", "editJson", "shownEpoch", "shownUnits", "shownLpaUnit", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome");
 }

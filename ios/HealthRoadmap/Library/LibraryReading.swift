@@ -44,10 +44,11 @@ extension LibraryReadingPiece {
     }
 }
 
-/// A library page and how it reads, loaded together.
+/// A library page and how it reads, loaded together, with each drawing health-core serves as data, by its name.
 struct LibraryRead: Equatable, Sendable {
     let page: LibraryPage
-    let reading: LibraryReading
+    var reading: LibraryReading
+    let figures: [LibraryFigureKey: SceneArt]
 }
 
 /// A list as the app draws it: its layout, whether its rows share a label column, and each item's label, text and
