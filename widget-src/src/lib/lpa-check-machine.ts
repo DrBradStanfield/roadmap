@@ -1,48 +1,70 @@
-/**
- * The Lp(a) check's answering mode as one named state (US-05 AC3, lead W1-6),
- * changed only through the pure `transition`. LpaChecks sends the events and
- * runs the work: the keep mark, the correction, what the region says, the focus.
- *
- * Phases, one answer at a time (every answer button is disabled outside idle):
- * - idle: free to answer.
- * - saving: a correction of `rowId` is writing.
- * - cooling: an answer just ended, whatever its outcome; for 600 ms
- *   (LpaChecks' timer sends `cooled`), so the second click of a double click
- *   never answers the notice that moved into its place (adversary R1).
- * `refusals` holds each row's last refusal text; a row's retry clears its own.
- */
 import type { CorrectStatus } from '../storage/roadmap-store';
 import { saveErrorText } from './value-cell-state';
 
-export type Answering = { phase: 'idle' } | { phase: 'saving'; rowId: string } | { phase: 'cooling' };
-export type LpaCheckState = { answering: Answering; refusals: Record<string, string> };
+// US-05 AC3. Once the first question appears, its live region stays mounted.
+// Each row can have one result. Keeping or saving replaces any refusal.
+type Result = 'answered' | { refusal: string };
+type Outcome =
+  | { kind: 'answered' | 'changed'; focus: string | undefined; announcement: string }
+  | { kind: 'refused'; focus: string };
+export type LpaCheckState = { results: ReadonlyMap<string, Result> } & (
+  | { phase: 'unasked' }
+  | { phase: 'idle' }
+  | { phase: 'saving'; rowId: string }
+  | { phase: 'cooling'; outcome: Outcome }
+);
+
+type Answer = { rowId: string; nextId: string | undefined; day: string };
 export type LpaCheckEvent =
-  | { type: 'kept' }
+  | { type: 'shown' }
+  | ({ type: 'kept' } & Answer)
   | { type: 'correcting'; rowId: string }
-  | { type: 'settled'; status: CorrectStatus }
+  | ({ type: 'settled'; status: CorrectStatus } & Answer)
   | { type: 'cooled' };
 
-export const LPA_CHECK_START: LpaCheckState = { answering: { phase: 'idle' }, refusals: {} };
-/** How long every answer button rests after an answer. */
+export const LPA_CHECK_START: LpaCheckState = { phase: 'unasked', results: new Map() };
+// Rest every button so a double click can't answer the notice that moved into place.
 export const LPA_CHECK_COOL_MS = 600;
 
-/** The same state back means the event changed nothing. */
 export function transition(state: LpaCheckState, event: LpaCheckEvent): LpaCheckState {
-  const { answering } = state;
+  const { results } = state;
   switch (event.type) {
-    case 'kept':
-      return answering.phase === 'idle' ? { ...state, answering: { phase: 'cooling' } } : state;
-    case 'correcting': {
-      if (answering.phase !== 'idle') return state;
-      const { [event.rowId]: _old, ...refusals } = state.refusals;
-      return { answering: { phase: 'saving', rowId: event.rowId }, refusals };
-    }
-    case 'settled':
-      if (answering.phase !== 'saving') return state;
-      return event.status === 'ok' || event.status === 'changed'
-        ? { ...state, answering: { phase: 'cooling' } }
-        : { answering: { phase: 'cooling' }, refusals: { ...state.refusals, [answering.rowId]: saveErrorText(event.status) } };
+    case 'shown':
+      return state.phase === 'unasked' ? { phase: 'idle', results } : state;
     case 'cooled':
-      return answering.phase === 'cooling' ? { ...state, answering: { phase: 'idle' } } : state;
+      return state.phase === 'cooling' ? { phase: 'idle', results } : state;
+    case 'correcting': {
+      if (state.phase !== 'idle' || results.get(event.rowId) === 'answered') return state;
+      const retry = new Map(results);
+      retry.delete(event.rowId);
+      return { phase: 'saving', rowId: event.rowId, results: retry };
+    }
+    case 'kept':
+      if (state.phase !== 'idle' || results.get(event.rowId) === 'answered') return state;
+      break;
+    case 'settled': {
+      if (state.phase !== 'saving' || state.rowId !== event.rowId) return state;
+      if (event.status === 'changed') {
+        // The re-read removes the notice. Say why where the message outlives it.
+        return { phase: 'cooling', results, outcome: {
+          kind: 'changed', focus: event.nextId, announcement: 'This result changed on another device. Nothing was saved.',
+        } };
+      }
+      if (event.status !== 'ok') {
+        return {
+          phase: 'cooling', results: new Map(results).set(event.rowId, { refusal: saveErrorText(event.status) }),
+          outcome: { kind: 'refused', focus: event.rowId },
+        };
+      }
+      break;
+    }
   }
+  // Name the day so consecutive answers read differently.
+  const announcement = event.type === 'kept'
+    ? `Kept the result from ${event.day} as saved.`
+    : `Saved the result from ${event.day}.`;
+  return {
+    phase: 'cooling', results: new Map(results).set(event.rowId, 'answered'),
+    outcome: { kind: 'answered', focus: event.nextId, announcement },
+  };
 }
