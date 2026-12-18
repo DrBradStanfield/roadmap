@@ -7,10 +7,11 @@
  * owns the off-file data (ownsOffFileData, the one owner rule). Log-off removes
  * it (standalone/connect.ts logOff).
  */
+import { CLEARED_ERASE_KEY } from './browser-keys';
 import { readErase } from '@roadmap/health-core/erase-identity';
 import { ownsOffFileData, safeGetItem, safeSetItem } from './storage';
 
-export const CLEARED_ERASE_KEY = 'health_roadmap_cleared_erase';
+export { CLEARED_ERASE_KEY } from './browser-keys';
 
 /** The erase kept for `storeId`; null unless it owns the off-file data, the
  *  kept one is its own, and the erase reads. */

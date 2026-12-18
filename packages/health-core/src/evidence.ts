@@ -30,6 +30,8 @@ export interface SuggestionEvidence {
   reason: string;
   guidelines: string[];
   references: SuggestionReference[];
+  /** Use when the card cites a subset of the evidence. */
+  cardReferences?: SuggestionReference[];
 }
 
 // ============================================================
