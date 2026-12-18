@@ -57,3 +57,8 @@ it('is not vacuous: on the sample, protein follows the screen\'s alcohol card, w
   expect(alcohol).toBeGreaterThanOrEqual(0);
   expect(topics.weight).toMatchObject({ amongCards: ['protein'], cardsAbove: alcohol + 1 });
 });
+
+it('US-77 AC32: a known minor with no height is offered the protein question alone', () => {
+  const shown = JSON.parse(screenJson(JSON.stringify(minorNoHeight), NOW, DEVICE, '{}')) as Shown;
+  expect(shown.plan.questions?.cards.map(card => card.id)).toEqual(['protein']);
+});
