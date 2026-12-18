@@ -13,10 +13,10 @@ import { safeErrorFields } from './safe-error-fields.server';
 /**
  * The Shopify customer ID from the app proxy request — the ONE reader of
  * `logged_in_customer_id` (US-09 AC24). Null unless the query passes our own
- * signature check, which refuses a duplicated Shopify param; Shopify's
- * `authenticate.public.appProxy` (shopify-api 15) passes a repeated
- * `logged_in_customer_id` signed over both copies, so it alone cannot vouch
- * for the id. Null too if missing or non-numeric.
+ * signature check, which refuses a duplicated Shopify param. Shopify's
+ * `authenticate.public.appProxy` refuses one too from shopify-api 15.1.5, but
+ * the id must not rest on the library's version. Null too if missing or
+ * non-numeric.
  */
 export function getCustomerId(request: Request): string | null {
   if (!verifyAppProxySignature(request)) return null;
