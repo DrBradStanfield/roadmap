@@ -9,6 +9,8 @@ struct LibraryPresentation: Equatable, Sendable {
     var leadSection: String?
     /// Each drawing, by the heading of the section it belongs to.
     var figures: [String: LibraryFigure] = [:]
+    /// Sections drawn on the urgent tone's soft ground, by heading: what to do at once.
+    var urgent: Set<String> = []
 
     /// A page with no entry: the plain template.
     static let plain = LibraryPresentation()
@@ -19,6 +21,7 @@ struct LibraryPresentation: Equatable, Sendable {
             leadSection: "Measuring your waist",
             figures: ["Measuring your waist": .waistMeasuring, "What it is": .waistToHeight]
         ),
+        "urgent-care": LibraryPresentation(urgent: ["Call your emergency number now"]),
     ]
 
     static func page(_ id: String) -> LibraryPresentation { pages[id] ?? .plain }
@@ -30,14 +33,16 @@ struct LibraryPresentation: Equatable, Sendable {
         if let leadSection, let at = ordered.firstIndex(where: { $0.heading == leadSection }) {
             ordered.insert(ordered.remove(at: at), at: 0)
         }
-        return ordered.map { ReadingSection(section: $0, figure: figures[$0.heading]) }
+        return ordered.map { ReadingSection(section: $0, figure: figures[$0.heading], urgent: urgent.contains($0.heading)) }
     }
 }
 
-/// One section as the reader draws it: the page's section, untouched, and its drawing if it has one.
+/// One section as the reader draws it: the page's section, untouched, its drawing if it has one, and whether it is
+/// what to do at once.
 struct ReadingSection: Equatable, Sendable {
     let section: LibrarySection
     let figure: LibraryFigure?
+    var urgent = false
 }
 
 /// A drawing a library section can carry. Each teaches one relationship from the section's own words and reads no record.

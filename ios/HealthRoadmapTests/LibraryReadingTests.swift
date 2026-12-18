@@ -33,9 +33,39 @@ final class LibraryReadingTests: XCTestCase {
                 expected.insert(expected.remove(at: at), at: 0)
             }
             XCTAssertEqual(drawn, expected, "\(id): every section whole, in order")
+            // The template's grouping gives back every block of every section exactly: no word moved or lost.
+            for section in drawn {
+                XCTAssertEqual(ReadingPiece.pieces(section.blocks).flatMap(\.blocks), section.blocks, "\(id) · \(section.heading)")
+            }
             XCTAssertEqual(texts(drawn).sorted(), texts(page.sections).sorted(), "\(id): no string dropped, added or changed")
             if presentation == .plain { XCTAssertEqual(drawn, page.sections, "\(id): a page with no presentation keeps its order") }
         }
+    }
+
+    func testTheTemplateGroupsWordsWithoutChangingThem_US77_AC31() {
+        // A long paragraph breaks only between whole sentences, never after a short word or an abbreviation.
+        let long = "Guidelines set goals by heart risk. The U.S. guideline sets one goal for most people, class I. "
+            + "35 to 39.9 is class II. Evidence suggests the best single marker is the one to go by, so the best one on "
+            + "record is the one to use. A doctor can check for it, and can say what it means for you in particular. "
+            + "Weight usually returns when they stop (in one trial, two-thirds within a year)."
+        let runs = ReadingPiece.runs(of: long)
+        XCTAssertGreaterThan(runs.count, 1)
+        XCTAssertEqual(runs.joined(separator: " "), long)
+        XCTAssertTrue(runs.allSatisfy { $0.hasSuffix(".") }, "each run ends a sentence")
+        XCTAssertFalse(ReadingPiece.sentences(of: long).contains { $0.hasSuffix("U.S.") || $0.hasSuffix("class I.") })
+        XCTAssertEqual(ReadingPiece.runs(of: "Short. Two sentences."), ["Short. Two sentences."], "a short paragraph stays whole")
+
+        // A list whose every item opens with a short label reads as rows; one without, or a mixed one, stays a list.
+        let lead = LibraryBlock.paragraph("The ranges:")
+        let ranges = LibraryBlock.bullets(["Elevated: 120 to 129 / below 80.", "Stage 1: 130 to 139 / 80 to 89."])
+        guard case .rows(let introduced, let rows) = ReadingPiece.pieces([lead, ranges]).first else { return XCTFail("rows") }
+        XCTAssertEqual(introduced, "The ranges:")
+        XCTAssertEqual(rows.map(\.label), ["Elevated:", "Stage 1:"])
+        XCTAssertEqual(rows.map(\.text), ["Elevated: 120 to 129 / below 80.", "Stage 1: 130 to 139 / 80 to 89."])
+        let mixed = LibraryBlock.bullets(["Legumes: beans and lentils.", "Tofu, tempeh and edamame."])
+        XCTAssertEqual(ReadingPiece.pieces([mixed]), [.list(lead: nil, block: mixed)])
+        XCTAssertNil(LabelledRow("A sentence. Then a colon: here."), "a label holds no sentence")
+        XCTAssertEqual(ReadingPiece.pieces([.paragraph("Ends with a colon:"), .note("N")]).count, 2, "a lead needs a list after it")
     }
 
     /// The presentation still matches the live page: if a heading changes, this fails before the drawing silently goes.

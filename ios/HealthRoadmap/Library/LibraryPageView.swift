@@ -107,17 +107,26 @@ struct ReadingSectionView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(reading.section.heading)
                 .font(.title3.weight(.semibold))
+                .foregroundStyle(reading.urgent ? Color.status("urgent") : Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if let figure = reading.figure, figure.leads { FigureStage(figure: figure, playback: playback, send: send).padding(.bottom, 6) }
-            ForEach(Array(reading.section.blocks.enumerated()), id: \.offset) { _, block in
-                if case .steps(let items) = block, let figure = reading.figure, figure.stills(forSteps: items.count) != nil {
-                    NumberedSteps(items: items, marked: playback.markedStep) { send(.tapped(step: $0)) }
+            ForEach(Array(ReadingPiece.pieces(reading.section.blocks).enumerated()), id: \.offset) { _, piece in
+                if case .list(let lead, .steps(let items)) = piece, let figure = reading.figure, figure.stills(forSteps: items.count) != nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let lead { LeadLine(lead) }
+                        NumberedSteps(items: items, marked: playback.markedStep) { send(.tapped(step: $0)) }
+                    }
                 } else {
-                    LibraryBlockView(block: block)
+                    ReadingPieceView(piece: piece)
                 }
             }
             if let figure = reading.figure, !figure.leads { FigureStage(figure: figure, playback: playback, send: send).padding(.top, 6) }
+        }
+        // An urgent section (call your emergency number) stands on a soft ground of the urgent tone, so it is found first.
+        .padding(reading.urgent ? 18 : 0)
+        .background {
+            if reading.urgent { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.status("urgent").opacity(0.08)) }
         }
     }
 
@@ -172,7 +181,14 @@ struct MeasureWaistLink: View {
     @State private var link: LibraryLink?
 
     var body: some View {
-        Button { if let link { open(link) } } label: {
+        // Never disabled: the engine answers after My health's own build, so a tap that comes first waits for the
+        // answer and then opens the page, rather than landing on a dead row (first tap did nothing, 2026-12-18).
+        Button {
+            Task {
+                if link == nil { link = try? await engine.aboutPage(for: "waist") }
+                if let link { open(link) }
+            }
+        } label: {
             HStack(spacing: 12) {
                 Label(link.map { "About \($0.title)" } ?? "About", systemImage: "book.closed")
                     .font(.subheadline.weight(.medium))
@@ -186,11 +202,11 @@ struct MeasureWaistLink: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            // The whole row, edge to edge and 48 pt tall, is the one hit target.
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .disabled(link == nil)
-        .task { link = try? await engine.aboutPage(for: "waist") }
+        .task { if link == nil { link = try? await engine.aboutPage(for: "waist") } }
     }
 }
 

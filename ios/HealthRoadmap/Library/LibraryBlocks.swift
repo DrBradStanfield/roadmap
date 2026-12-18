@@ -107,6 +107,86 @@ struct NumberedSteps: View {
     }
 }
 
+/// One piece of a section as the template groups it (`ReadingPiece`): a long paragraph as short runs, a list with the
+/// line that introduces it, labelled rows, or a block as it is.
+struct ReadingPieceView: View {
+    let piece: ReadingPiece
+
+    var body: some View {
+        switch piece {
+        case .prose(let runs):
+            // One paragraph: its runs closer together than two paragraphs, so it still reads as one.
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(runs.enumerated()), id: \.offset) { _, run in Prose(run) }
+            }
+        case .list(let lead, let block):
+            VStack(alignment: .leading, spacing: 10) {
+                if let lead { LeadLine(lead) }
+                LibraryBlockView(block: block)
+            }
+        case .rows(let lead, let rows):
+            VStack(alignment: .leading, spacing: 10) {
+                if let lead { LeadLine(lead) }
+                LabelledRows(rows: rows)
+            }
+        case .block(let block):
+            LibraryBlockView(block: block)
+        }
+    }
+}
+
+/// The short line that introduces a list, a step quieter than body text and close above it.
+struct LeadLine: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Labelled items as rows between hairlines: the label in a column of its own when every label is short and the text
+/// is not at an accessibility size, else the label over its text. Each row reads to VoiceOver as its item, whole.
+struct LabelledRows: View {
+    let rows: [LabelledRow]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The label column's width, growing with the text.
+    @ScaledMetric(relativeTo: .body) private var labelWidth = 104.0
+
+    /// Labels this short or shorter share one column.
+    static let columnLabel = 12
+
+    var body: some View {
+        let columns = !typeSize.isAccessibilitySize && rows.allSatisfy { $0.label.count <= Self.columnLabel }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { Divider() }
+                Group {
+                    if columns {
+                        HStack(alignment: .firstTextBaseline, spacing: 14) {
+                            label(row).frame(width: labelWidth, alignment: .leading)
+                            Prose(String(row.rest.dropFirst()))
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 4) {
+                            label(row)
+                            Prose(String(row.rest.dropFirst()))
+                        }
+                    }
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(row.text)
+            }
+        }
+    }
+
+    private func label(_ row: LabelledRow) -> some View {
+        Text(row.label).font(.body.weight(.semibold)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Body text for reading: the body style, a little extra leading, never cut short.
 struct Prose: View {
     let text: String
