@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UPLOAD_STEP } from './contract-upload-step';
 import { uploadSavePlanJson, uploadStartJson, uploadStepJson, uploadUsageJson, uploadViewJson } from './upload-doors.test-helpers';
 import { createEmptyFile, type FileDocument, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { bulkAppendValues, type BulkRow } from '../../packages/health-core/src/record-edits';
+import { bulkAppendValues, type BulkRow } from '../../packages/health-core/src/record-edits-bulk';
 import { initialUpload, transition, uploadFileName, type UploadEvent, type UploadState } from '../../packages/health-core/src/upload-flow';
 import { knownAs, knownIndex, readIsLegacy } from '../../packages/health-core/src/upload-known';
 import { appGateFailure } from '../../packages/health-core/src/upload-failure';

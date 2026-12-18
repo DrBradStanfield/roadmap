@@ -9,7 +9,7 @@ import { CATALOG_UNITS, canonicalLabValue, labSlotKey, labTestLabel, resolveLabC
 import { groupLabValues } from './lab-series';
 import { createEmptyFile, createLabValue } from './roadmap-file';
 import { mergeFiles } from './merge';
-import { bulkAppendValues } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { scrubText } from './sentry-scrub';
 import { prepareImport } from './mcp-import-extract';
 

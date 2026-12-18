@@ -3,7 +3,8 @@
 // matrix pairs them (StartingInfoVitals.tsx). This file writes both or
 // neither, and reads them back as pairs.
 import type { FileMeasurement, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt, slotKey } from '../../packages/health-core/src/record-edits';
+import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt } from '../../packages/health-core/src/record-edits';
+import { slotKey } from '../../packages/health-core/src/record-edit-rules';
 import { appendPressurePair } from '../../packages/health-core/src/record-edits-pressure';
 import { slotKeeps } from '../../packages/health-core/src/merge-rows';
 import { PRESSURE_ORDER, pressureInverted } from '../../packages/health-core/src/validation';

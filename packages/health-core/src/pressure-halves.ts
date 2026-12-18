@@ -20,7 +20,7 @@ export const PRESSURE_ORDER_HALF = `${PRESSURE_ORDER} To change both numbers, ch
 /** The iPhone sheet's words (ios/engine/blood-pressure.ts), approved for every door (Brad 2026-12-04). */
 export const PRESSURE_NEEDS_BOTH = 'A blood pressure needs both numbers.';
 
-/** A refusal in record-edits' shape (`EditRejection`, `MeasurementRefusal`). */
+/** A refusal shared by record-edits and record-edits-bulk (`EditRejection`, `MeasurementRefusal`). */
 export interface PressureFault { ok: false; reason: 'out-of-range' | 'invalid-value'; message: string }
 
 const fault = (reason: PressureFault['reason'], message: string): PressureFault => ({ ok: false, reason, message });
@@ -58,7 +58,7 @@ export function pressureAppendFault(file: RoadmapFile, metricType: string, value
     ?? (activeHalf(file, other, day) === undefined ? fault('invalid-value', PRESSURE_NEEDS_BOTH) : null);
 }
 
-/** The parts of a batch row this reads (record-edits' `BulkRow`, by shape). */
+/** The parts of a batch row this reads (record-edits-bulk's `BulkRow`, by shape). */
 type BatchRow = { kind: 'measurement'; metricType: string; value: number; recordedAt: string; correctsId?: string } | { kind: 'lab' };
 type Held = (metric: string, day: string) => FileMeasurement | FileLabValue | undefined;
 

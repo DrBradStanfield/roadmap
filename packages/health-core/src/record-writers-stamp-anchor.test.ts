@@ -38,8 +38,9 @@ import { OUTPUTS, runToolOverSync } from './mcp-tools';
 import { migrateFile } from './migrate';
 import { updateProfile } from './profile-edits';
 import {
-  addLabValue, appendLabValue, appendMeasurement, bulkAppendValues, correctValue, moveBloodTest, placeMeasurement, planBloodTestMove,
+  addLabValue, appendLabValue, appendMeasurement, correctValue, moveBloodTest, placeMeasurement, planBloodTestMove,
 } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { recordSync } from './roadmap-doc';
 import { saveRecordMedication, saveRecordScreening } from './record-writes';
 import { createMeasurement, stableStringify, type RoadmapFile } from './roadmap-file';

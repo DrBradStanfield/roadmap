@@ -8,7 +8,7 @@ import { applyEdit, myData, newRecord } from './my-data';
 import { metricHistory } from './my-data-forms';
 import { historyJson, screenJson } from './entry';
 import { classifyImportValues, reportImportFile, type ImportFile } from '../../packages/health-core/src/import-review';
-import { bulkAppendValues } from '../../packages/health-core/src/record-edits';
+import { bulkAppendValues } from '../../packages/health-core/src/record-edits-bulk';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
 const NOW = '2026-10-21T08:00:00.000Z';
