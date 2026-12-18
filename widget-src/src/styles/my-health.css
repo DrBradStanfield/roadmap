@@ -383,7 +383,9 @@
   border: 1.5px solid var(--color-brand-text);
   border-radius: 50%;
   color: var(--color-brand-text);
-  font: 600 12px/1 inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
 }
 .mh-row-suggestion-detail {
   padding: 4px 0 2px;
