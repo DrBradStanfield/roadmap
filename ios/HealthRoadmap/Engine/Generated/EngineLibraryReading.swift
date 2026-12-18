@@ -1,0 +1,140 @@
+// Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
+// ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
+// contractHash: ccec332f3ce170f3
+
+import Foundation
+
+enum LibraryFigureKey: Codable, Hashable, Sendable {
+    case waistMeasuring
+    case waistHeight
+    case bloodPressureCuff
+    case apobParticles
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [LibraryFigureKey] = [.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .waistMeasuring: return "waistMeasuring"
+        case .waistHeight: return "waistHeight"
+        case .bloodPressureCuff: return "bloodPressureCuff"
+        case .apobParticles: return "apobParticles"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
+}
+
+enum LibraryFigurePlace: Codable, Hashable, Sendable {
+    case leads
+    case after
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [LibraryFigurePlace] = [.leads, .after]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .leads: return "leads"
+        case .after: return "after"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
+}
+
+struct LibraryReading: Codable, Equatable, Hashable, Sendable {
+    let sections: [LibraryReadingSection]
+}
+
+struct LibraryReadingItem: Codable, Equatable, Hashable, Sendable {
+    let label: String?
+    let text: String
+}
+
+enum LibraryReadingPiece: Codable, Equatable, Hashable, Sendable {
+    case prose(runs: [String])
+    case list(lead: String? = nil, ordered: Bool, items: [LibraryReadingItem])
+    case paragraph(text: String)
+    case view(label: String, paragraphs: [String])
+    case note(text: String)
+
+    private enum Key: String, CodingKey {
+        case kind, runs, lead, ordered, items, text, label, paragraphs
+    }
+
+    init(from decoder: Decoder) throws {
+        let json = try decoder.container(keyedBy: Key.self)
+        switch try json.decode(String.self, forKey: .kind) {
+        case "prose":
+            self = try .prose(runs: json.decode([String].self, forKey: .runs))
+        case "list":
+            self = try .list(lead: json.decodeIfPresent(String.self, forKey: .lead), ordered: json.decode(Bool.self, forKey: .ordered), items: json.decode([LibraryReadingItem].self, forKey: .items))
+        case "paragraph":
+            self = try .paragraph(text: json.decode(String.self, forKey: .text))
+        case "view":
+            self = try .view(label: json.decode(String.self, forKey: .label), paragraphs: json.decode([String].self, forKey: .paragraphs))
+        case "note":
+            self = try .note(text: json.decode(String.self, forKey: .text))
+        case let tag:
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: json, debugDescription: "LibraryReadingPiece: no case \(tag)")
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.container(keyedBy: Key.self)
+        switch self {
+        case .prose(let runs):
+            try json.encode("prose", forKey: .kind)
+            try json.encode(runs, forKey: .runs)
+        case .list(let lead, let ordered, let items):
+            try json.encode("list", forKey: .kind)
+            try json.encodeIfPresent(lead, forKey: .lead)
+            try json.encode(ordered, forKey: .ordered)
+            try json.encode(items, forKey: .items)
+        case .paragraph(let text):
+            try json.encode("paragraph", forKey: .kind)
+            try json.encode(text, forKey: .text)
+        case .view(let label, let paragraphs):
+            try json.encode("view", forKey: .kind)
+            try json.encode(label, forKey: .label)
+            try json.encode(paragraphs, forKey: .paragraphs)
+        case .note(let text):
+            try json.encode("note", forKey: .kind)
+            try json.encode(text, forKey: .text)
+        }
+    }
+}
+
+struct LibraryReadingSection: Codable, Equatable, Hashable, Sendable {
+    let heading: String
+    let pieces: [LibraryReadingPiece]
+    let figure: LibraryFigureKey?
+    let figurePlace: LibraryFigurePlace?
+    let urgent: Bool?
+}

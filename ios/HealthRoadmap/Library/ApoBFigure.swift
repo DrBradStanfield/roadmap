@@ -41,16 +41,20 @@ enum ApoBGeometry {
 struct ApoBFrame: Equatable, Sendable {
     var drift, marks, lodge, count: Double
 
-    /// The frame at progress `t`, 0 to 1. About 5 s.
+    /// One play: 5.0 s, one segment.
+    static let duration = 5.0
+    static let segmentEnds = [1.0]
+
+    /// The frame at progress `t`, 0 to 1.
     static func at(_ t: Double) -> ApoBFrame {
-        let ease = FigurePlayback.ease
+        let ease = FrameSpace.ease
         return ApoBFrame(drift: ease(t, 0, 0.4), marks: ease(t, 0.38, 0.58), lodge: ease(t, 0.55, 0.78), count: t < 0.76 ? 0 : min(1, (t - 0.76) / 0.22))
     }
 
     /// Particle `i`'s centre in this frame: drifting in from the left, staggered; a lodging one moving into the wall.
     func centre(_ i: Int) -> CGPoint {
         let p = ApoBGeometry.particles[i]
-        let arrive = FigurePlayback.ease(drift, Double(i) * 0.05, 0.6 + Double(i) * 0.05)
+        let arrive = FrameSpace.ease(drift, Double(i) * 0.05, 0.6 + Double(i) * 0.05)
         var at = CGPoint(x: p.centre.x - 0.7 * (1 - arrive), y: p.centre.y)
         if let lodges = p.lodges { at = Path.between(at, lodges, lodge) }
         return at
@@ -67,13 +71,9 @@ struct ApoBFrame: Equatable, Sendable {
 
 struct ApoBDrawing: View {
     let frame: ApoBFrame
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Canvas { context, size in
-            let ink = FigureInk(scheme, contrast)
-            let space = FrameSpace(size: size)
+        FigureCanvas { context, space, ink in
             let g = ApoBGeometry.self
             let edge = StrokeStyle(lineWidth: space.line(0.004, ink), lineCap: .round)
 
@@ -108,7 +108,7 @@ struct ApoBDrawing: View {
                     halo.stroke(Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2)).applying(space.transform),
                                 with: .color(ink.marker), style: StrokeStyle(lineWidth: space.line(0.006, ink)))
                 }
-                let pop = FigurePlayback.ease(frame.marks, Double(n) * 0.07, Double(n) * 0.07 + 0.4)
+                let pop = FrameSpace.ease(frame.marks, Double(n) * 0.07, Double(n) * 0.07 + 0.4)
                 if pop > 0 {
                     // The ApoB mark: a small tab standing on the particle's upper right, one per particle.
                     let angle = -0.9
@@ -120,7 +120,6 @@ struct ApoBDrawing: View {
                 n += 1
             }
         }
-        .accessibilityHidden(true)
     }
 
     /// The lower wall, its lining rising softly over the plaque.

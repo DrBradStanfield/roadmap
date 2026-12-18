@@ -23,9 +23,13 @@ enum BloodPressureGeometry {
 struct BloodPressureFrame: Equatable, Sendable {
     var settle, minutes, cuff, tube, screen: Double
 
-    /// The frame at progress `t`, 0 to 1. About 4.5 s.
+    /// One play: 4.5 s, one segment.
+    static let duration = 4.5
+    static let segmentEnds = [1.0]
+
+    /// The frame at progress `t`, 0 to 1.
     static func at(_ t: Double) -> BloodPressureFrame {
-        let ease = FigurePlayback.ease
+        let ease = FrameSpace.ease
         return BloodPressureFrame(settle: ease(t, 0, 0.2), minutes: ease(t, 0.12, 0.45), cuff: ease(t, 0.45, 0.66),
                                   tube: ease(t, 0.64, 0.76), screen: ease(t, 0.76, 1))
     }
@@ -33,13 +37,9 @@ struct BloodPressureFrame: Equatable, Sendable {
 
 struct BloodPressureDrawing: View {
     let frame: BloodPressureFrame
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Canvas { context, size in
-            let ink = FigureInk(scheme, contrast)
-            let space = FrameSpace(size: size)
+        FigureCanvas { context, space, ink in
             let g = BloodPressureGeometry.self
             let edge = space.line(0.008, ink)
             let thin = StrokeStyle(lineWidth: space.line(0.004, ink), lineCap: .round)
@@ -53,10 +53,10 @@ struct BloodPressureDrawing: View {
             // The chair, then the person on it, then the table over the knees, then the arm resting on the table.
             let chair = Self.chair.map { $0.applying(space.transform) }
             for part in chair { context.fill(part, with: .color(ink.object)); context.stroke(part, with: .color(ink.objectEdge), style: thin) }
-            Self.outlined(Self.body.map { $0.applying(drop).applying(space.transform) }, ink, edge, &context)
+            context.outlined(Self.body.map { $0.applying(drop).applying(space.transform) }, edge: ink.edge, width: edge, fill: .color(ink.body))
             let table = Self.table.map { $0.applying(space.transform) }
             for part in table { context.fill(part, with: .color(ink.object)); context.stroke(part, with: .color(ink.objectEdge), style: thin) }
-            Self.outlined(Self.arm.map { $0.applying(space.transform) }, ink, edge, &context)
+            context.outlined(Self.arm.map { $0.applying(space.transform) }, edge: ink.edge, width: edge, fill: .color(ink.body))
 
             // The cuff: wraps the upper arm from the shoulder end, then snugs.
             if frame.cuff > 0 {
@@ -84,7 +84,7 @@ struct BloodPressureDrawing: View {
             let screenRect = g.monitor.insetBy(dx: 0.022, dy: 0.022)
             context.fill(Path(roundedRect: screenRect, cornerRadius: 0.01).applying(space.transform), with: .color(ink.screen))
             for (i, width) in [0.11, 0.08, 0.05].enumerated() {
-                let lit = FigurePlayback.ease(frame.screen, Double(i) * 0.25, Double(i) * 0.25 + 0.5)
+                let lit = FrameSpace.ease(frame.screen, Double(i) * 0.25, Double(i) * 0.25 + 0.5)
                 guard lit > 0 else { continue }
                 let bar = CGRect(x: screenRect.minX + 0.018, y: screenRect.minY + 0.016 + Double(i) * 0.028, width: width * lit, height: 0.014)
                 context.fill(Path(roundedRect: bar, cornerRadius: 0.007).applying(space.transform), with: .color(ink.tape))
@@ -105,13 +105,6 @@ struct BloodPressureDrawing: View {
                 context.stroke(hand.applying(space.transform), with: .color(ink.marker), style: StrokeStyle(lineWidth: space.line(0.006, ink), lineCap: .round))
             }
         }
-        .accessibilityHidden(true)
-    }
-
-    /// Fills shapes as one: every edge first, then every fill, so overlaps show no inner lines.
-    private static func outlined(_ parts: [Path], _ ink: FigureInk, _ edge: CGFloat, _ context: inout GraphicsContext) {
-        for part in parts { context.stroke(part, with: .color(ink.edge), lineWidth: edge) }
-        for part in parts { context.fill(part, with: .color(ink.body)) }
     }
 
     /// The seated body, side on, facing the table: head, neck, torso, thigh on the seat, shin, foot flat.

@@ -1,0 +1,98 @@
+// Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
+// `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
+// ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
+// contractHash: ccec332f3ce170f3
+
+@file:OptIn(ExperimentalSerializationApi::class)
+
+package com.drstanfield.healthroadmap.bridge
+
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.json.JsonElement
+
+// Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.
+
+
+@Serializable
+@JvmInline
+value class LibraryFigureKey(val value: String) {
+    companion object {
+        val WAIST_MEASURING = LibraryFigureKey("waistMeasuring")
+        val WAIST_HEIGHT = LibraryFigureKey("waistHeight")
+        val BLOOD_PRESSURE_CUFF = LibraryFigureKey("bloodPressureCuff")
+        val APOB_PARTICLES = LibraryFigureKey("apobParticles")
+        val KNOWN: List<LibraryFigureKey> = listOf(WAIST_MEASURING, WAIST_HEIGHT, BLOOD_PRESSURE_CUFF, APOB_PARTICLES)
+    }
+}
+
+@Serializable
+@JvmInline
+value class LibraryFigurePlace(val value: String) {
+    companion object {
+        val LEADS = LibraryFigurePlace("leads")
+        val AFTER = LibraryFigurePlace("after")
+        val KNOWN: List<LibraryFigurePlace> = listOf(LEADS, AFTER)
+    }
+}
+
+@Serializable
+data class LibraryReading(
+    val sections: List<LibraryReadingSection>
+)
+
+@Serializable
+data class LibraryReadingItem(
+    val label: String? = null,
+    val text: String
+)
+
+@Serializable
+@JsonClassDiscriminator("kind")
+sealed interface LibraryReadingPiece {
+
+    @Serializable
+    @SerialName("prose")
+    data class Prose(
+        val runs: List<String>
+    ) : LibraryReadingPiece
+
+    @Serializable
+    @SerialName("list")
+    data class List(
+        val lead: String? = null,
+        val ordered: Boolean,
+        val items: List<LibraryReadingItem>
+    ) : LibraryReadingPiece
+
+    @Serializable
+    @SerialName("paragraph")
+    data class Paragraph(
+        val text: String
+    ) : LibraryReadingPiece
+
+    @Serializable
+    @SerialName("view")
+    data class View(
+        val label: String,
+        val paragraphs: List<String>
+    ) : LibraryReadingPiece
+
+    @Serializable
+    @SerialName("note")
+    data class Note(
+        val text: String
+    ) : LibraryReadingPiece
+}
+
+@Serializable
+data class LibraryReadingSection(
+    val heading: String,
+    val pieces: List<LibraryReadingPiece>,
+    val figure: LibraryFigureKey? = null,
+    val figurePlace: LibraryFigurePlace? = null,
+    val urgent: Boolean? = null
+)

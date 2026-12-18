@@ -44,10 +44,14 @@ enum WaistGeometry {
 struct WaistMeasureFrame: Equatable, Sendable {
     var ribs, hips, markers, guide, tape, markersOut, breath, read: Double
 
-    /// The frame at progress `t`, 0 to 1. Three segments, one per step (`LibraryFigure.segmentEnds`): the landmarks
-    /// and their markers; the halfway guide and the tape travelling round; the breath in and out, the tape settling.
+    /// One play: 5 s in three segments, one per step: the landmarks and their markers; the halfway guide and the tape
+    /// travelling round; the breath in and out, the tape settling. Each segment's end is its step's moment.
+    static let duration = 5.0
+    static let segmentEnds = [0.30, 0.72, 1]
+
+    /// The frame at progress `t`, 0 to 1.
     static func at(_ t: Double) -> WaistMeasureFrame {
-        let ease = FigurePlayback.ease
+        let ease = FrameSpace.ease
         return WaistMeasureFrame(
             ribs: ease(t, 0.02, 0.16), hips: ease(t, 0.08, 0.22), markers: ease(t, 0.18, 0.28),
             guide: ease(t, 0.32, 0.42), tape: ease(t, 0.42, 0.70), markersOut: ease(t, 0.74, 0.86),
@@ -76,13 +80,9 @@ struct WaistMeasureFrame: Equatable, Sendable {
 /// The torso drawing for one frame, scaled to the space it is given.
 struct WaistMeasureDrawing: View {
     let frame: WaistMeasureFrame
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Canvas { context, size in
-            let ink = FigureInk(scheme, contrast)
-            let space = FrameSpace(size: size)
+        FigureCanvas { context, space, ink in
             let g = WaistGeometry.self
             let widen = CGAffineTransform(translationX: g.centre, y: 0).scaledBy(x: frame.bodyScale, y: 1).translatedBy(x: -g.centre, y: 0)
             let torso = Self.torso.applying(widen).applying(space.transform)
@@ -100,10 +100,7 @@ struct WaistMeasureDrawing: View {
                                                          startPoint: space.point(g.centre + side * 0.57, 0), endPoint: space.point(g.centre + side * 0.86, 0)))
                 context.stroke(path, with: .color(ink.edge), lineWidth: space.line(0.004, ink))
             }
-            context.fill(torso, with: .linearGradient(Gradient(stops: [
-                .init(color: ink.bodySide, location: 0.2), .init(color: ink.body, location: 0.4),
-                .init(color: ink.body, location: 0.6), .init(color: ink.bodySide, location: 0.8),
-            ]), startPoint: CGPoint(x: left, y: 0), endPoint: CGPoint(x: right, y: 0)))
+            context.fill(torso, with: ink.bodyLight(CGPoint(x: left, y: 0), CGPoint(x: right, y: 0)))
 
             // The rib cage, lightly shaded down to its lower edge, and the hip crests.
             var inside = context
@@ -143,7 +140,6 @@ struct WaistMeasureDrawing: View {
                 context.fill(Path(roundedRect: tab, cornerRadius: 0.006).applying(space.transform), with: .color(ink.tab))
             }
         }
-        .accessibilityHidden(true)
     }
 
     /// The markers on the landmarks and the guide to the halfway point between them, on both sides; they fade once
@@ -226,26 +222,13 @@ struct WaistMeasureDrawing: View {
         return p
     }
 
-    private static func points(_ pairs: [(Double, Double)], side: Double) -> [CGPoint] {
-        pairs.map { CGPoint(x: WaistGeometry.centre + side * $0.0, y: $0.1) }
-    }
-
     /// The torso, cropped above and below by the frame.
-    static let torso: Path = {
-        var p = Path()
-        p.addSmoothCurve(through: points(WaistGeometry.profile, side: 1), move: true)
-        p.addSmoothCurve(through: points(WaistGeometry.profile, side: -1).reversed(), move: false)
-        p.closeSubpath()
-        return p
-    }()
+    static let torso = Path.mirrored(WaistGeometry.profile, centre: WaistGeometry.centre)
 
     /// Both arms, hanging at the sides and running off the frame.
     static let arms: [Path] = [-1.0, 1.0].map { side in
-        var p = Path()
-        p.addSmoothCurve(through: points(WaistGeometry.armInner, side: side), move: true)
-        p.addSmoothCurve(through: points(WaistGeometry.armOuter, side: side).reversed(), move: false)
-        p.closeSubpath()
-        return p
+        let edge = { (pairs: [(Double, Double)]) in pairs.map { CGPoint(x: WaistGeometry.centre + side * $0.0, y: $0.1) } }
+        return .band(edge(WaistGeometry.armInner), edge(WaistGeometry.armOuter))
     }
 
     /// The bottom of the rib cage: two shallow curves from the sides meeting at the breastbone.

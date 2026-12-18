@@ -50,12 +50,15 @@ struct FigureInk {
 
 /// Frame units to points: a drawing is laid out in a box 1.6 wide and 1 tall (y down), scaled to the space it is given.
 struct FrameSpace {
+    /// The drawings' frame: 1.6 wide for 1 tall, wider than tall as a phone's reading column is.
+    static let aspect: CGFloat = 1.6
+
     let scale: CGFloat
     let origin: CGPoint
 
     init(size: CGSize) {
-        scale = min(size.height, size.width / LibraryFigureAspect.value)
-        origin = CGPoint(x: (size.width - scale * LibraryFigureAspect.value) / 2, y: (size.height - scale) / 2)
+        scale = min(size.height, size.width / Self.aspect)
+        origin = CGPoint(x: (size.width - scale * Self.aspect) / 2, y: (size.height - scale) / 2)
     }
 
     func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: origin.x + x * scale, y: origin.y + y * scale) }
@@ -66,11 +69,43 @@ struct FrameSpace {
 
     /// A line width given in frame units, never under a point.
     func line(_ width: Double, _ ink: FigureInk) -> CGFloat { max(1, width * scale) * ink.weight }
+
+    /// Smooth 0-to-1 progress of `t` across `start...end`: 0 before, 1 after, eased between. A drawing's phases use it.
+    static func ease(_ t: Double, _ start: Double, _ end: Double) -> Double {
+        let x = min(max((t - start) / (end - start), 0), 1)
+        return x * x * (3 - 2 * x)
+    }
 }
 
-/// The drawings' frame: 1.6 wide for 1 tall, wider than tall as a phone's reading column is.
-enum LibraryFigureAspect {
-    static let value: CGFloat = 1.6
+/// The canvas every library drawing paints on: the colour scheme and contrast read once, the ink and the frame made,
+/// hidden from VoiceOver (the stage around it says "Illustration").
+struct FigureCanvas: View {
+    let paint: (inout GraphicsContext, FrameSpace, FigureInk) -> Void
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let ink = FigureInk(scheme, contrast)
+        Canvas { context, size in paint(&context, FrameSpace(size: size), ink) }
+            .accessibilityHidden(true)
+    }
+}
+
+extension GraphicsContext {
+    /// Fills shapes as one: every edge first, then every fill, so overlaps show no inner lines.
+    mutating func outlined(_ parts: [Path], edge: Color, width: CGFloat, fill: Shading) {
+        for part in parts { stroke(part, with: .color(edge), lineWidth: width) }
+        for part in parts { self.fill(part, with: fill) }
+    }
+}
+
+extension FigureInk {
+    /// A body lit down its middle and shaded at its sides, from `left` to `right` (points).
+    func bodyLight(_ left: CGPoint, _ right: CGPoint) -> GraphicsContext.Shading {
+        .linearGradient(Gradient(stops: [.init(color: bodySide, location: 0.2), .init(color: body, location: 0.4),
+                                         .init(color: body, location: 0.6), .init(color: bodySide, location: 0.8)]),
+                        startPoint: left, endPoint: right)
+    }
 }
 
 extension Path {
@@ -85,9 +120,21 @@ extension Path {
             addCurve(to: p2, control1: c1, control2: c2)
         }
     }
-}
 
-extension Path {
+    /// The closed shape between two smooth edges, each drawn top to bottom.
+    static func band(_ first: [CGPoint], _ second: [CGPoint]) -> Path {
+        var p = Path()
+        p.addSmoothCurve(through: first, move: true)
+        p.addSmoothCurve(through: second.reversed(), move: false)
+        p.closeSubpath()
+        return p
+    }
+
+    /// A body outline from its right edge, top to bottom (half-width from the centre line, y), mirrored for the left.
+    static func mirrored(_ right: [(Double, Double)], centre: Double) -> Path {
+        band(right.map { CGPoint(x: centre + $0.0, y: $0.1) }, right.map { CGPoint(x: centre - $0.0, y: $0.1) })
+    }
+
     /// A limb: a capsule of `width` from `a` to `b`, its ends rounded.
     static func limb(_ a: CGPoint, _ b: CGPoint, width: Double) -> Path {
         let length = hypot(b.x - a.x, b.y - a.y)

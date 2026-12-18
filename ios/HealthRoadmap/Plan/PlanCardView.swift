@@ -6,7 +6,7 @@ struct PlanCardView: View {
     let card: PlanCard
     /// Opens "Do you drink alcohol?" (US-60); only the reduce-alcohol suggestion offers it.
     var askAboutAlcohol: AlcoholQuestion? = nil
-    /// A row at the foot of the card, under a hairline, inside its ground (the missing-waist card's About row).
+    /// A row at the foot of the card, inside its ground (the missing-waist card's About row, which draws its own hairline).
     var footer: AnyView? = nil
 
     var body: some View {
@@ -23,10 +23,7 @@ struct PlanCardView: View {
             } else if let suggestion = card.suggestions.first {
                 SuggestionRow(suggestion: suggestion, showsIcon: true, dismiss: dismiss(for: suggestion))
             }
-            if let footer {
-                Divider().padding(.leading, 16)
-                footer
-            }
+            footer
         }
         .cardGround()
     }
@@ -59,10 +56,15 @@ struct CardHeading<Trailing: View>: View {
     }
 }
 
+extension RoundedRectangle {
+    /// The cards' rounded shape: plan cards, the library's drawings and its urgent ground.
+    static let cardShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+}
+
 extension View {
     /// A plan card's ground: the grouped background in the cards' rounded shape.
     func cardGround() -> some View {
-        background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle.cardShape)
     }
 }
 

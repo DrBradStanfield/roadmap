@@ -7,7 +7,7 @@ import SwiftUI
 struct LibraryPageView: View {
     let engine: HealthEngine
     let id: String
-    @State private var load = LibraryLoad<LibraryPage>.loading
+    @State private var load = LibraryLoad<LibraryRead>.loading
     @Environment(LibraryPresence.self) private var presence: LibraryPresence?
     @Environment(\.analytics) private var analytics
 
@@ -16,7 +16,7 @@ struct LibraryPageView: View {
         .background(Color(.systemBackground))
         .navigationTitle(load.title)
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: id) { load = LibraryLoad(try? await engine.libraryPage(id: id)) }
+        .task(id: id) { load = await LibraryLoad(engine.libraryRead(id: id)) }
         // US-77's usage signal: that a page was opened, never which.
         .onAppear {
             presence?.pagesOpen += 1
@@ -26,27 +26,36 @@ struct LibraryPageView: View {
     }
 }
 
-extension LibraryLoad<LibraryPage> {
+extension LibraryLoad<LibraryRead> {
     /// The bar's title once the page is read.
-    var title: String { if case .loaded(let page) = self { page.title } else { "" } }
+    var title: String { if case .loaded(let read) = self { read.page.title } else { "" } }
 
-    /// The load drawn: a spinner, the page unavailable, or the page, as `shown` gives it, to read.
-    func reading(_ shown: (LibraryPage) -> LibraryPage = { $0 }) -> some View {
+    /// The load drawn: a spinner, the page unavailable, or the page to read.
+    func reading() -> some View {
         Group {
             switch self {
             case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed: LibraryUnavailable()
-            case .loaded(let page): LibraryReader(page: shown(page))
+            case .loaded(let read): LibraryReader(read: read)
             }
         }
     }
 }
 
+extension HealthEngine {
+    /// A page and how it reads: health-core's reading, or the page's plain blocks without one. Nil for no page.
+    func libraryRead(id: String) -> LibraryRead? {
+        guard let page = try? libraryPage(id: id) else { return nil }
+        return LibraryRead(page: page, reading: libraryReading(id: id) ?? .plain(page))
+    }
+}
+
 /// The reading template every library page gets: a quiet group label, the title, the summary as the takeaway, then
-/// each section with generous space between, any drawing `LibraryPresentation` gives it, and the sources folded at the
-/// end. A page with no presentation reads in its own order with no drawing. The words are the page's, whole.
+/// each section as health-core reads it (`LibraryReading`), with generous space between, and the sources folded at
+/// the end. The words are the page's, whole.
 struct LibraryReader: View {
-    let page: LibraryPage
+    let read: LibraryRead
+    private var page: LibraryPage { read.page }
     /// The widest line of text: about 70 characters of body text, so a line is easy to follow on an iPad.
     @ScaledMetric(relativeTo: .body) private var measure = 620.0
 
@@ -56,8 +65,8 @@ struct LibraryReader: View {
                 header
                 // Lazy, so a drawing further down plays when it comes on screen, not while the page opens.
                 LazyVStack(alignment: .leading, spacing: 44) {
-                    ForEach(Array(LibraryPresentation.page(page.id).arrange(page.sections).enumerated()), id: \.offset) { _, reading in
-                        ReadingSectionView(reading: reading)
+                    ForEach(Array(read.reading.sections.enumerated()), id: \.offset) { _, section in
+                        ReadingSectionView(section: section)
                     }
                 }
                 .padding(.top, 36)
@@ -100,40 +109,39 @@ struct LibraryReader: View {
 /// The section holds its drawing's playback; when the drawing goes with the section's steps, the step being drawn is
 /// marked, and once the play is over a tap on a step shows that step's moment in the drawing.
 struct ReadingSectionView: View {
-    let reading: ReadingSection
+    let section: LibraryReadingSection
     @State private var playback = FigurePlayback.ready
+
+    private var figure: LibraryFigureKey? { section.figure.flatMap { $0.drawn ? $0 : nil } }
+    private var leads: Bool { section.figurePlace == .leads }
+    private var urgent: Bool { section.urgent == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(reading.section.heading)
+            Text(section.heading)
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(reading.urgent ? Color.status("urgent") : Color.primary)
+                .foregroundStyle(urgent ? Color.status("urgent") : Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if let figure = reading.figure, figure.leads { FigureStage(figure: figure, playback: playback, send: send).padding(.bottom, 6) }
-            ForEach(Array(ReadingPiece.pieces(reading.section.blocks).enumerated()), id: \.offset) { _, piece in
-                if case .list(let lead, .steps(let items)) = piece, let figure = reading.figure, figure.stills(forSteps: items.count) != nil {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if let lead { LeadLine(lead) }
-                        NumberedSteps(items: items, marked: playback.markedStep) { send(.tapped(step: $0)) }
-                    }
+            if let figure, leads { FigureStage(figure: figure, playback: playback, send: send).padding(.bottom, 6) }
+            ForEach(Array(section.pieces.enumerated()), id: \.offset) { _, piece in
+                if case .list(let lead, true, let items) = piece, let figure, figure.tiesSteps(items.count) {
+                    ListPiece(lead: lead, ordered: true, items: items, marked: playback.markedStep) { send(.tapped(step: $0)) }
                 } else {
                     ReadingPieceView(piece: piece)
                 }
             }
-            if let figure = reading.figure, !figure.leads { FigureStage(figure: figure, playback: playback, send: send).padding(.top, 6) }
+            if let figure, !leads { FigureStage(figure: figure, playback: playback, send: send).padding(.top, 6) }
         }
         // An urgent section (call your emergency number) stands on a soft ground of the urgent tone, so it is found first.
-        .padding(reading.urgent ? 18 : 0)
-        .background {
-            if reading.urgent { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.status("urgent").opacity(0.08)) }
-        }
+        .padding(urgent ? 18 : 0)
+        .background { if urgent { RoundedRectangle.cardShape.fill(Color.status("urgent").opacity(0.08)) } }
     }
 
     /// Takes the next playback state. A play runs one linear clock segment by segment, each segment's end sending
     /// the next; Reduce Motion's first frame is the finished one, with nothing moving.
     private func send(_ event: FigurePlayback.Event) {
-        guard let figure = reading.figure else { return }
+        guard let figure else { return }
         let ends = figure.segmentEnds
         let next = FigurePlayback.transition(playback, event, segments: ends.count)
         guard next != playback else { return }
@@ -172,42 +180,52 @@ struct AboutLibraryLink: View {
 }
 
 /// The missing-waist card's way to the measuring steps (2026-12-18): a row at the foot of "Measure your waist
-/// circumference", inside the card, that opens the waist's own About page, where "Measuring your waist" comes first.
-/// The page and its title are the engine's (`aboutPage(for: "waist")`), so the row says only what the About link on
-/// the waist's page says. My health pushes the page (`open`), as it pushes a metric's page.
+/// circumference", inside the card under a hairline, that opens the waist's own About page, where "Measuring your
+/// waist" comes first. The page and its title are the engine's (`aboutPage(for: "waist")`), so the row says only what
+/// the About link on the waist's page says; when the engine has no page, there is no row. My health pushes the page
+/// (`open`), as it pushes a metric's page.
 struct MeasureWaistLink: View {
     let engine: HealthEngine
     let open: (LibraryLink) -> Void
-    @State private var link: LibraryLink?
+    @State private var link = LibraryLoad<LibraryLink>.loading
 
     var body: some View {
-        // Never disabled: the engine answers after My health's own build, so a tap that comes first waits for the
-        // answer and then opens the page, rather than landing on a dead row (first tap did nothing, 2026-12-18).
-        Button {
-            Task {
-                if link == nil { link = try? await engine.aboutPage(for: "waist") }
-                if let link { open(link) }
+        Group {
+            if link != .failed {
+                Divider().padding(.leading, 16)
+                // While the engine is still answering (it answers after My health's own build), a tap waits for the
+                // answer and then opens the page, rather than landing on a dead row (first tap did nothing, 2026-12-18).
+                Button {
+                    Task {
+                        if link == .loading { link = await LibraryLoad(try? engine.aboutPage(for: "waist")) }
+                        if case .loaded(let page) = link { open(page) }
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        Label(link.title.map { "About \($0)" } ?? "About", systemImage: "book.closed")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    // The whole row, edge to edge and 48 pt tall, is the one hit target.
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
             }
-        } label: {
-            HStack(spacing: 12) {
-                Label(link.map { "About \($0.title)" } ?? "About", systemImage: "book.closed")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            // The whole row, edge to edge and 48 pt tall, is the one hit target.
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle())
-        .task { if link == nil { link = try? await engine.aboutPage(for: "waist") } }
+        .task { if link == .loading { link = await LibraryLoad(try? engine.aboutPage(for: "waist")) } }
     }
+}
+
+private extension LibraryLoad<LibraryLink> {
+    var title: String? { if case .loaded(let link) = self { link.title } else { nil } }
 }
 
 #Preview("Weight and waist") {

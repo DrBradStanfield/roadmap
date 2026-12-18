@@ -28,10 +28,10 @@ import { phonePlanRows } from './phone-plan-rows';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
 import { recordTiles } from './record-tiles';
-import { aboutPage, libraryIndex, libraryPageOf } from './library';
 import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices, type UnitChoices } from './unit-choices';
 import { phoneReminders } from './reminders';
+import { libraryReading } from '../../packages/health-core/src/library/reading';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
 import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
@@ -433,24 +433,13 @@ function originalGone(error: unknown): boolean {
   return error instanceof StorageError && (error.status === 404 || error.status === 409 || error.reason === 'not-found');
 }
 // The reference library (library.ts, US-77): static pages, the same for every reader; no door takes a record.
+export { aboutPageFor, libraryIndexJson, libraryPageJson } from './library';
 
-/** The library's groups and each page's title and summary, in its fixed order, as JSON. */
-export function libraryIndexJson(): string {
-  checkArgs('libraryIndexJson', arguments);
-  return JSON.stringify(libraryIndex());
-}
-
-/** One library page, whole, as JSON: `null` for an id the library does not hold. */
-export function libraryPageJson(id: string): string {
-  checkArgs('libraryPageJson', arguments);
-  return JSON.stringify(libraryPageOf(id));
-}
-
-/** A measure's "About" page by the measure's key, `{id, title}` or `null`, as JSON: the same for every
- *  reader, whatever the value. */
-export function aboutPageFor(metricKey: string): string {
-  checkArgs('aboutPageFor', arguments);
-  return JSON.stringify(aboutPage(metricKey));
+/** How a library page reads, as JSON (health-core libraryReading, US-77 AC34): its sections in reading order, the
+ *  words grouped, each drawing and the urgent ground placed; `null` for an id the library does not hold. Optional. */
+export function libraryReadingJson(id: string): string {
+  checkArgs('libraryReadingJson', arguments);
+  return JSON.stringify(libraryReading(id));
 }
 
 // Chat (US-52): app-doors.ts.

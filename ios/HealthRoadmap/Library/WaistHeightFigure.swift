@@ -24,9 +24,13 @@ enum WaistHeightGeometry {
 struct WaistHeightFrame: Equatable, Sendable {
     var band, bracket, split, tape: Double
 
-    /// The frame at progress `t`, 0 to 1. About 3.5 s; the tape is fully up by 0.9 and holds.
+    /// One play: 3.5 s, one segment; the tape is fully up by 0.9 and holds.
+    static let duration = 3.5
+    static let segmentEnds = [1.0]
+
+    /// The frame at progress `t`, 0 to 1.
     static func at(_ t: Double) -> WaistHeightFrame {
-        let ease = FigurePlayback.ease
+        let ease = FrameSpace.ease
         return WaistHeightFrame(band: ease(t, 0, 0.15), bracket: ease(t, 0.12, 0.40), split: ease(t, 0.40, 0.52), tape: ease(t, 0.55, 0.90))
     }
 
@@ -36,13 +40,9 @@ struct WaistHeightFrame: Equatable, Sendable {
 
 struct WaistHeightDrawing: View {
     let frame: WaistHeightFrame
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Canvas { context, size in
-            let ink = FigureInk(scheme, contrast)
-            let space = FrameSpace(size: size)
+        FigureCanvas { context, space, ink in
             let g = WaistHeightGeometry.self
             let rule = StrokeStyle(lineWidth: space.line(0.005, ink), lineCap: .round)
             let faint = StrokeStyle(lineWidth: space.line(0.003, ink), lineCap: .round)
@@ -51,13 +51,8 @@ struct WaistHeightDrawing: View {
             var ground = Path()
             ground.move(to: CGPoint(x: 0.3, y: g.ground)); ground.addLine(to: CGPoint(x: 1.3, y: g.ground))
             context.stroke(ground.applying(space.transform), with: .color(ink.rule.opacity(0.4)), style: rule)
-            let parts = Self.figure.map { $0.applying(space.transform) }
-            for part in parts { context.stroke(part, with: .color(ink.edge), lineWidth: space.line(0.008, ink)) }
-            let lit = Gradient(stops: [.init(color: ink.bodySide, location: 0.1), .init(color: ink.body, location: 0.4),
-                                       .init(color: ink.body, location: 0.6), .init(color: ink.bodySide, location: 0.9)])
-            for part in parts {
-                context.fill(part, with: .linearGradient(lit, startPoint: space.point(g.figureX - 0.19, 0), endPoint: space.point(g.figureX + 0.19, 0)))
-            }
+            context.outlined(Self.figure.map { $0.applying(space.transform) }, edge: ink.edge, width: space.line(0.008, ink),
+                             fill: ink.bodyLight(space.point(g.figureX - 0.25, 0), space.point(g.figureX + 0.25, 0)))
 
             // The tape round the waist; it dims as its upright twin rises.
             if frame.band > 0 {
@@ -107,21 +102,12 @@ struct WaistHeightDrawing: View {
                 context.fill(Path(tab).applying(space.transform), with: .color(ink.tab))
             }
         }
-        .accessibilityHidden(true)
     }
 
     private static func side(_ pairs: [(Double, Double)], _ sign: Double) -> [CGPoint] {
         pairs.map { CGPoint(x: WaistHeightGeometry.figureX + sign * $0.0, y: $0.1) }
     }
 
-    /// A closed shape from its right edge and, mirrored or given, its left.
-    private static func shape(_ right: [CGPoint], _ left: [CGPoint]) -> Path {
-        var p = Path()
-        p.addSmoothCurve(through: right, move: true)
-        p.addSmoothCurve(through: left.reversed(), move: false)
-        p.closeSubpath()
-        return p
-    }
 
     /// The standing figure's parts: head, neck, body, arms with hands, legs with feet.
     static let figure: [Path] = {
@@ -131,16 +117,16 @@ struct WaistHeightDrawing: View {
         var parts = [
             Path(ellipseIn: CGRect(x: x - 0.068, y: g.top, width: 0.136, height: 0.15)),
             Path(CGRect(x: x - 0.026, y: 0.19, width: 0.052, height: 0.05)),
-            shape(side(torso, 1), side(torso, -1)),
+            .mirrored(torso, centre: x),
         ]
         for sign in [-1.0, 1.0] {
             let armIn: [(Double, Double)] = [(0.09, 0.27), (0.117, 0.32), (0.126, 0.40), (0.14, 0.53)]
             let armOut: [(Double, Double)] = [(0.1, 0.24), (0.15, 0.29), (0.166, 0.40), (0.178, 0.53)]
-            parts.append(shape(side(armIn, sign), side(armOut, sign)))
+            parts.append(.band(side(armIn, sign), side(armOut, sign)))
             parts.append(Path(ellipseIn: CGRect(x: x + sign * 0.159 - 0.022, y: 0.53, width: 0.044, height: 0.05)))
             let legIn: [(Double, Double)] = [(0.008, 0.56), (0.012, 0.75), (0.018, 0.915)]
             let legOut: [(Double, Double)] = [(0.108, 0.54), (0.09, 0.75), (0.066, 0.915)]
-            parts.append(shape(side(legIn, sign), side(legOut, sign)))
+            parts.append(.band(side(legIn, sign), side(legOut, sign)))
             parts.append(Path(ellipseIn: CGRect(x: x + sign * 0.05 - 0.042, y: g.ground - 0.03, width: 0.084, height: 0.03)))
         }
         return parts
@@ -161,16 +147,16 @@ struct WaistHeightDrawing: View {
 
 #Preview("Drawings, settled") {
     VStack(spacing: 20) {
-        WaistMeasureDrawing(frame: .at(1)).aspectRatio(LibraryFigureAspect.value, contentMode: .fit).figureGround()
-        WaistHeightDrawing(frame: .at(1)).aspectRatio(LibraryFigureAspect.value, contentMode: .fit).figureGround()
+        WaistMeasureDrawing(frame: .at(1)).aspectRatio(FrameSpace.aspect, contentMode: .fit).figureGround()
+        WaistHeightDrawing(frame: .at(1)).aspectRatio(FrameSpace.aspect, contentMode: .fit).figureGround()
     }
     .padding(20)
 }
 
 #Preview("Drawings, settled, dark") {
     VStack(spacing: 20) {
-        WaistMeasureDrawing(frame: .at(1)).aspectRatio(LibraryFigureAspect.value, contentMode: .fit).figureGround()
-        WaistHeightDrawing(frame: .at(1)).aspectRatio(LibraryFigureAspect.value, contentMode: .fit).figureGround()
+        WaistMeasureDrawing(frame: .at(1)).aspectRatio(FrameSpace.aspect, contentMode: .fit).figureGround()
+        WaistHeightDrawing(frame: .at(1)).aspectRatio(FrameSpace.aspect, contentMode: .fit).figureGround()
     }
     .padding(20)
     .background(Color.black)

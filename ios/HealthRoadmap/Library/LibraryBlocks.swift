@@ -11,19 +11,9 @@ struct LibraryBlockView: View {
         case .paragraph(let text):
             Prose(text)
         case .bullets(let items):
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    // The dot hangs in its own column; wrapped lines return under the text, not under the dot.
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Circle().fill(Color.accentColor).frame(width: 6, height: 6)
-                            .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 4 }
-                            .accessibilityHidden(true)
-                        Prose(item)
-                    }
-                }
-            }
+            ListPiece(lead: nil, ordered: false, items: items.map { LibraryReadingItem(label: nil, text: $0) })
         case .steps(let items):
-            NumberedSteps(items: items)
+            ListPiece(lead: nil, ordered: true, items: items.map { LibraryReadingItem(label: nil, text: $0) })
         case .view(let label, let paragraphs):
             VStack(alignment: .leading, spacing: 10) {
                 Label(label, systemImage: "quote.opening")
@@ -107,10 +97,10 @@ struct NumberedSteps: View {
     }
 }
 
-/// One piece of a section as the template groups it (`ReadingPiece`): a long paragraph as short runs, a list with the
-/// line that introduces it, labelled rows, or a block as it is.
+/// One piece of a section as health-core groups it (`LibraryReadingPiece`): a long paragraph as short runs, a list
+/// with the line that introduces it, or a block as it is.
 struct ReadingPieceView: View {
-    let piece: ReadingPiece
+    let piece: LibraryReadingPiece
 
     var body: some View {
         switch piece {
@@ -119,36 +109,27 @@ struct ReadingPieceView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(runs.enumerated()), id: \.offset) { _, run in Prose(run) }
             }
-        case .list(let lead, let block):
-            VStack(alignment: .leading, spacing: 10) {
-                if let lead { LeadLine(lead) }
-                LibraryBlockView(block: block)
-            }
-        case .rows(let lead, let rows):
-            VStack(alignment: .leading, spacing: 10) {
-                if let lead { LeadLine(lead) }
-                LabelledRows(rows: rows)
-            }
-        case .block(let block):
-            LibraryBlockView(block: block)
+        case .list(let lead, let ordered, let items):
+            ListPiece(lead: lead, ordered: ordered, items: items)
+        case .paragraph(let text):
+            LibraryBlockView(block: .paragraph(text))
+        case .view(let label, let paragraphs):
+            LibraryBlockView(block: .view(label: label, paragraphs: paragraphs))
+        case .note(let text):
+            LibraryBlockView(block: .note(text))
         }
     }
 }
 
-/// The short line that introduces a list, a step quieter than body text and close above it.
-struct LeadLine: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// Labelled items as rows between hairlines: the label in a column of its own when every label is short and the text
-/// is not at an accessibility size, else the label over its text. Each row reads to VoiceOver as its item, whole.
-struct LabelledRows: View {
-    let rows: [LabelledRow]
+/// A list, with the short line that introduces it a step quieter and close above it: numbered steps; rows of label
+/// and text between hairlines when every item has a label; bullets with hanging indents otherwise. Steps that go with a
+/// drawing take its marked step and a tap. Each labelled row reads to VoiceOver as its item, whole.
+struct ListPiece: View {
+    let lead: String?
+    let ordered: Bool
+    let items: [LibraryReadingItem]
+    var marked: Int?
+    var tap: ((Int) -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The label column's width, growing with the text.
     @ScaledMetric(relativeTo: .body) private var labelWidth = 104.0
@@ -157,34 +138,54 @@ struct LabelledRows: View {
     static let columnLabel = 12
 
     var body: some View {
-        let columns = !typeSize.isAccessibilitySize && rows.allSatisfy { $0.label.count <= Self.columnLabel }
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+        VStack(alignment: .leading, spacing: 10) {
+            if let lead {
+                Text(lead).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if ordered {
+                NumberedSteps(items: items.map(\.whole), marked: marked, tap: tap)
+            } else if items.count > 1, items.allSatisfy({ $0.label != nil }) {
+                rows
+            } else {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    // The dot hangs in its own column; wrapped lines return under the text, not under the dot.
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Circle().fill(Color.accentColor).frame(width: 6, height: 6)
+                            .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 4 }
+                            .accessibilityHidden(true)
+                        Prose(item.whole)
+                    }
+                }
+            }
+        }
+    }
+
+    private var rows: some View {
+        let columns = !typeSize.isAccessibilitySize && items.allSatisfy { ($0.label ?? "").count <= Self.columnLabel }
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 if index > 0 { Divider() }
+                let label = Text(item.label ?? "").font(.body.weight(.semibold)).monospacedDigit()
+                let text = Prose(item.text.hasPrefix(" ") ? String(item.text.dropFirst()) : item.text)
                 Group {
                     if columns {
-                        HStack(alignment: .firstTextBaseline, spacing: 14) {
-                            label(row).frame(width: labelWidth, alignment: .leading)
-                            Prose(String(row.rest.dropFirst()))
-                        }
+                        HStack(alignment: .firstTextBaseline, spacing: 14) { label.frame(width: labelWidth, alignment: .leading); text }
                     } else {
-                        VStack(alignment: .leading, spacing: 4) {
-                            label(row)
-                            Prose(String(row.rest.dropFirst()))
-                        }
+                        VStack(alignment: .leading, spacing: 4) { label.fixedSize(horizontal: false, vertical: true); text }
                     }
                 }
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(row.text)
+                .accessibilityLabel(item.whole)
             }
         }
     }
+}
 
-    private func label(_ row: LabelledRow) -> some View {
-        Text(row.label).font(.body.weight(.semibold)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
-    }
+extension LibraryReadingItem {
+    /// The item's words as the page gives them: its label, if any, then its text.
+    var whole: String { (label ?? "") + text }
 }
 
 /// Body text for reading: the body style, a little extra leading, never cut short.

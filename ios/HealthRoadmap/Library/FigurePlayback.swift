@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// A library drawing's playback, one named state changed only through `transition` (table: LibraryReadingTests).
+/// A library drawing's playback, one named state changed only through `transition` (table: LibraryFigureTests).
 /// It plays once when it first appears, in segments (one per numbered step it goes with, so the step being drawn can
 /// be marked), settles on its finished frame and offers a quiet replay. Once settled, tapping a step shows that step's
 /// moment; tapping it again returns to the finished frame. Under Reduce Motion it shows the finished frame at once and
-/// a step's tap still switches the picture. Nothing loops while a person reads.
+/// a step's tap still switches the picture; there is no replay, so the replay button is not shown. Nothing loops while a
+/// person reads.
 enum FigurePlayback: Equatable, Sendable {
     /// Not yet seen: the opening frame, waiting to play.
     case ready
@@ -21,7 +22,7 @@ enum FigurePlayback: Equatable, Sendable {
         /// The `run`-th play's `segment` finished.
         case finished(run: Int, segment: Int)
         /// Replay was tapped.
-        case replay(reduceMotion: Bool)
+        case replay
         /// A numbered step was tapped (0-based).
         case tapped(step: Int)
     }
@@ -33,10 +34,8 @@ enum FigurePlayback: Equatable, Sendable {
             reduceMotion ? .settled(run: 1) : .playing(run: 1, segment: 0)
         case (.playing(let run, let segment), .finished(let done, let finished)) where run == done && segment == finished:
             segment + 1 < segments ? .playing(run: run, segment: segment + 1) : .settled(run: run)
-        case (.settled(let run), .replay(reduceMotion: false)), (.showing(_, let run), .replay(reduceMotion: false)):
+        case (.settled(let run), .replay), (.showing(_, let run), .replay):
             .playing(run: run + 1, segment: 0)
-        case (.ready, .tapped(let step)):
-            .showing(step: step, run: 1)
         case (.settled(let run), .tapped(let step)):
             .showing(step: step, run: run)
         case (.showing(let shown, let run), .tapped(let step)):
@@ -88,18 +87,12 @@ enum FigurePlayback: Equatable, Sendable {
     static func progress(clock: Double, run: Int) -> Double {
         min(max(clock - Double(run - 1), 0), 1)
     }
-
-    /// Smooth 0-to-1 progress of `t` across `start...end`: 0 before, 1 after, eased between. A drawing's phases use it.
-    static func ease(_ t: Double, _ start: Double, _ end: Double) -> Double {
-        let x = min(max((t - start) / (end - start), 0), 1)
-        return x * x * (3 - 2 * x)
-    }
 }
 
 /// A library drawing on its ground, as `FigurePlayback` says: the play's progress each frame, or a tapped step's moment.
 /// VoiceOver hears one element, "Illustration": the words beside it say what it shows.
 struct FigureStage: View {
-    let figure: LibraryFigure
+    let figure: LibraryFigureKey
     let playback: FigurePlayback
     let send: (FigurePlayback.Event) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -115,14 +108,14 @@ struct FigureStage: View {
                     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
             }
         }
-        .aspectRatio(LibraryFigureAspect.value, contentMode: .fit)
+        .aspectRatio(FrameSpace.aspect, contentMode: .fit)
         .frame(maxWidth: .infinity)
         .figureGround()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Illustration")
         .overlay(alignment: .bottomTrailing) {
             if playback.canReplay, !reduceMotion {
-                Button { send(.replay(reduceMotion: reduceMotion)) } label: {
+                Button { send(.replay) } label: {
                     Image(systemName: "arrow.counterclockwise")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -152,16 +145,47 @@ private struct Clocked<Drawing: View>: View, Animatable {
     var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
 }
 
-@MainActor
-extension LibraryFigure {
+/// Each drawing health-core names (`libraryReadingJson`'s figure), as this build draws it: its frames and its timing,
+/// which live beside each frame's `at(t)`. One this build does not know draws nothing; the words are all still there.
+extension LibraryFigureKey {
+    /// Whether this build has a drawing for it.
+    var drawn: Bool { if case .unknown = self { false } else { true } }
+
+    /// How long one play lasts, in seconds.
+    var duration: Double {
+        switch self {
+        case .waistMeasuring: WaistMeasureFrame.duration
+        case .waistHeight: WaistHeightFrame.duration
+        case .bloodPressureCuff: BloodPressureFrame.duration
+        case .apobParticles: ApoBFrame.duration
+        case .unknown: 0
+        }
+    }
+
+    /// Where each segment of the play ends, 0 to 1; a play with more than one marks the steps it goes with.
+    var segmentEnds: [Double] {
+        switch self {
+        case .waistMeasuring: WaistMeasureFrame.segmentEnds
+        case .waistHeight: WaistHeightFrame.segmentEnds
+        case .bloodPressureCuff: BloodPressureFrame.segmentEnds
+        case .apobParticles: ApoBFrame.segmentEnds
+        case .unknown: [1]
+        }
+    }
+
+    /// Whether a list of `count` steps goes with the play, one segment each: then the step being drawn is marked and a
+    /// tap on a step shows its moment. A list of another length is not tied, so no step marks the wrong moment.
+    func tiesSteps(_ count: Int) -> Bool { segmentEnds.count > 1 && count == segmentEnds.count }
+
     /// The drawing at progress `t`, 0 to 1.
-    @ViewBuilder
+    @MainActor @ViewBuilder
     func drawing(at t: Double) -> some View {
         switch self {
         case .waistMeasuring: WaistMeasureDrawing(frame: .at(t))
-        case .waistToHeight: WaistHeightDrawing(frame: .at(t))
-        case .bloodPressureAtHome: BloodPressureDrawing(frame: .at(t))
-        case .apoBParticles: ApoBDrawing(frame: .at(t))
+        case .waistHeight: WaistHeightDrawing(frame: .at(t))
+        case .bloodPressureCuff: BloodPressureDrawing(frame: .at(t))
+        case .apobParticles: ApoBDrawing(frame: .at(t))
+        case .unknown: EmptyView()
         }
     }
 }
@@ -179,6 +203,6 @@ private struct FigureGround: ViewModifier {
         let ink = FigureInk(scheme, contrast)
         content
             .background(LinearGradient(colors: [ink.groundTop, ink.groundBottom], startPoint: .top, endPoint: .bottom))
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .clipShape(RoundedRectangle.cardShape)
     }
 }
