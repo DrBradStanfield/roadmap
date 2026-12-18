@@ -195,13 +195,13 @@ describe('US-09 AC2c controls: no log-off, a device page, a host built after the
     expect(isSyncPending()).toBe(true);
   });
 
-  it('a device-tier page keeps saving after the id changes', async () => {
+  it('US-09 AC80 a device page stops saving on a generation change', async () => {
     localStorage.removeItem(BACKEND_KEY);
     const tab = await RecordSession.open(webRecordHost(new LocalStorageAdapter()));
     localStorage.setItem(LOG_OFF_ID_KEY, 'id-after');
     add(tab, 'kept', 81);
-    await tab.flush();
-    expect(ids(deviceCopy())).toEqual(['kept']);
+    await expect(tab.flush()).rejects.toThrow();
+    expect(deviceCopy()).toBeNull();
   });
 
   it('a page opened before the first log-off mirrors while there is still none', async () => {
