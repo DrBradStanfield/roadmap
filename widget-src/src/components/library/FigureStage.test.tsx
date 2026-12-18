@@ -5,6 +5,10 @@ import { palette } from '@roadmap/health-core/library/figures/palette';
 import { waistHeight as scene } from '@roadmap/health-core/library/figures/waist-height';
 import { bloodPressure } from '@roadmap/health-core/library/figures/blood-pressure';
 import { LIBRARY_PAGES } from '@roadmap/health-core/library/index';
+import { scenes } from '@roadmap/health-core/library/figures/registry';
+import type { Command } from '@roadmap/health-core/library/figures/resolve';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { FigureFrame, FigureStage } from './FigureStage';
 import { LibraryReader } from './LibraryReader';
 import { ReadingBlocks } from './ReadingBlocks';
@@ -81,20 +85,57 @@ it('US-77 AC38 draws a rect with circular corners, nothing for a rect of no widt
   const cuff = () => layer('cuff').querySelector('rect')!;
   expect([cuff().getAttribute('rx'), cuff().getAttribute('height')]).toEqual(['0.0425', '0.085']);
   expect(layer('bars').querySelectorAll('rect')).toHaveLength(0);
-  expect(layer('body').getAttribute('transform')).toBe('translate(0 -0.03) rotate(0)');
+  expect(layer('body').getAttribute('transform')).toBe('matrix(1 0 0 1 0 -0.03)');
   expect(layer('hand').getAttribute('opacity')).toBe('0');
   view.rerender(<FigureFrame scene={bloodPressure} t={1}/>);
   expect(layer('bars').querySelectorAll('rect')).toHaveLength(3);
   expect(layer('bars').querySelector('rect')!.getAttribute('rx')).toBe('0.007');
-  expect(layer('body').getAttribute('transform')).toBe('translate(0 0) rotate(0)');
-  expect(layer('hand').getAttribute('transform')).toBe('translate(1.38 0.2) rotate(360)');
-  expect(layer('cuff').getAttribute('transform')).toMatch(/^translate\(0\.4891 0\.3575\) rotate\(38\.8/);
+  expect(layer('body').getAttribute('transform')).toBe('matrix(1 0 0 1 0 0)');
+  expect(layer('hand').getAttribute('transform')).toMatch(/^matrix\(1 -?[0-9.e-]+ -?[0-9.e-]+ 1 1\.38 0\.2\)$/);
+  expect(layer('cuff').getAttribute('transform')).toMatch(/^matrix\(0\.778\d* 0\.627\d* -0\.627\d* 0\.778\d* 0\.4891 0\.3575\)$/);
   expect(layer('cuff').getAttribute('fill')).toMatch(/^url\(#figure-/);
   // The wedge, all the way round: a line to twelve o'clock, then four quarter arcs back to it.
   const wedge = layer('sweep').querySelector('path')!.getAttribute('d')!;
   expect(wedge).toMatch(/^M1\.38 0\.2L1\.38 0\.148\d*C/);
   expect(wedge.match(/C/g)).toHaveLength(4);
   expect(wedge).toMatch(/ 1\.38 0\.148\d*Z$/);
+});
+
+// US-77 AC38: what the web draws is the shared command table (figure-command-cases.json), which the iPhone's resolver
+// also gives: each layer's opacity, transform, stroke width and dashes, and every shape's numbers, 343 points wide.
+it('US-77 AC38 draws each layer as the shared command table resolves it', () => {
+  const table: { width: number; cases: { figure: 'waistHeight' | 'bloodPressureCuff'; t: number; weight: number; commands: Command[] }[] } =
+    JSON.parse(readFileSync(join(__dirname, '../../../../packages/health-core/src/__fixtures__/figure-command-cases.json'), 'utf8'));
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: table.width } as DOMRect);
+  const numbers = (text: string | null) => (text ?? '').match(/-?[0-9.]+(e-?[0-9]+)?/g)?.map(Number) ?? [];
+  const close = (a: number[], b: number[]) => {
+    expect(a).toHaveLength(b.length);
+    a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9));
+  };
+  expect(table.cases).toHaveLength(20);
+  for (const { figure, t, weight, commands } of table.cases) {
+    const view = render(<FigureFrame scene={scenes.get(figure)!} t={t} strong={weight > 1}/>);
+    for (const command of commands) {
+      const g = view.container.querySelector('[data-layer="' + command.name + '"]')!;
+      expect(Number(g.getAttribute('opacity'))).toBeCloseTo(command.opacity, 9);
+      close(numbers(g.getAttribute('transform')), command.matrix ?? []);
+      close(numbers(g.getAttribute('stroke-width')), command.stroke ? [command.stroke.width] : []);
+      expect(g.getAttribute('stroke-dasharray')).toBe(command.trim < 1 ? command.trim + ' 1' : null);
+      close(numbers(g.querySelector('clipPath path')?.getAttribute('d') ?? null), command.clip?.flatMap(([, ...n]) => n) ?? []);
+      const drawn = [...g.children].filter(e => !['linearGradient', 'clipPath'].includes(e.tagName));
+      expect(drawn).toHaveLength(command.shapes.length);
+      command.shapes.forEach((shape, i) => {
+        const e = drawn[i], attrs = (...names: string[]) => names.map(n => Number(e.getAttribute(n)));
+        switch (shape.kind) {
+          case 'path': return close(numbers(e.getAttribute('d')), shape.elements.flatMap(([, ...n]) => n));
+          case 'ellipse': return close(attrs('cx', 'cy', 'rx', 'ry'), [...shape.center, shape.rx, shape.ry]);
+          case 'line': return close(attrs('x1', 'y1', 'x2', 'y2'), [...shape.from, ...shape.to]);
+          case 'rect': return close(attrs('x', 'y', 'width', 'height', 'rx', 'ry'), [...shape.origin, ...shape.size, shape.radius, shape.radius]);
+        }
+      });
+    }
+    view.unmount();
+  }
 });
 
 function browser() {

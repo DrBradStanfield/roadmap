@@ -2572,14 +2572,18 @@ app" (Brad 2026-11-23). Pinned by
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
   `SceneDrawing`, the web through `FigureStage`, and without the answer it draws nothing (US-25 AC74). The format stays
-  version 1 and gained two features, because no build holding `FigureScene.swift` has shipped: a `rect` shape (the
-  iPhone draws it with Apple's own Path(roundedRect:), continuous corners; the web with `corners.ts`, the same
-  algorithm, pinned point for point by `figure-corner-cases.json`) and a layer `transform` (rotate about the origin,
-  then translate, either moving; shapes, clip and gradient alike). Why these and no arc primitive: the cuff and bars
-  are rounded rects whose corners Apple pulls in when a side is short, which keyframed points cannot follow cheaply; the
-  settle and the dial's hand are exact as a move and a turn. The dial's growing wedge is traced data-side as keyframed
-  cubic points, which avoided a new primitive at the cost of a 50 KB answer. Once a build ships, a new need takes the
-  next version.
+  version 1 and gained four features, because no build holding `FigureScene.swift` has shipped: a `rect` shape with
+  circular corners (radius clamped to half the shorter side; the iPhone draws Path(roundedRect:style: .circular), the
+  web a native rect), a layer `transform` (turn about the origin, then move; shapes, clip and gradient alike), an
+  elliptical `arc` path segment, drawn as cubics by one rule on both clients (`arc.ts`, `SceneCommands.arcCubics`), and
+  named `phases`, so a track runs on a phase's eased progress (`Track.at` takes its window as `FigureScene.read` reads
+  the scene). Why: the simplest format that draws every part exactly, before it locks at the first build that ships the
+  reader. Continuous corners were dropped for circular ones (sub-point differences at the ends of limbs); traced
+  keyframes for arcs and phases (the answer fell from 49,927 to 8,873 bytes). Each client resolves a layer at a moment
+  into draw commands before painting: health-core `resolve.ts` (the web paints it as SVG) and `SceneCommands.swift`
+  (`SceneDrawing` paints it with Canvas); `figure-command-cases.json` pins both, so transform order, gradients under a
+  transform, trim, clips, empty rects and group opacity agree without comparing pixels. Once a build ships, a new need
+  takes the next version.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.

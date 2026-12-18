@@ -210,11 +210,106 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
+    /// US-77 AC38: the iPhone's resolver gives what health-core's resolve.ts gives (`figure-command-cases.json`): both
+    /// scenes at eight moments and under Increase Contrast, each layer's opacity, transform, clip, shapes, fill and
+    /// gradient ends, stroke and trim, 343 points wide.
+    func testTheResolverMatchesTheSharedCommandTable_US77_AC38() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-command-cases", withExtension: "json"))
+        let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let width = try XCTUnwrap(table["width"] as? Double)
+        let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 20)
+        let arts = ["waistHeight": try waistHeight(), "bloodPressureCuff": try bloodPressure()]
+        for row in cases {
+            let art = try XCTUnwrap(arts[row["figure"] as! String]), t = row["t"] as! Double
+            let ours = SceneCommands.commands(art, t: t, size: CGSize(width: width, height: width / art.scene.aspect),
+                                              contrast: row["weight"] as! Double)
+            let theirs = row["commands"] as! [[String: Any]]
+            XCTAssertEqual(ours.count, theirs.count)
+            for (command, expected) in zip(ours, theirs) {
+                let a = Self.tokens(command), b = Self.tokens(expected), why = "\(row["figure"]!) \(command.name) at \(t)"
+                XCTAssertEqual(a.count, b.count, why)
+                for (x, y) in zip(a, b) {
+                    switch (x, y) {
+                    case (.number(let p), .number(let q)): XCTAssertEqual(p, q, accuracy: 1e-6, why)
+                    default: XCTAssertEqual(x, y, why)
+                    }
+                }
+            }
+        }
+    }
+
+    private enum Token: Equatable { case word(String), number(Double) }
+
+    private static func tokens(_ steps: [PathElement]) -> [Token] {
+        steps.flatMap { step -> [Token] in
+            switch step {
+            case .move(let p): [.word("M"), .number(p.x), .number(p.y)]
+            case .line(let p): [.word("L"), .number(p.x), .number(p.y)]
+            case .quad(let c, let p): [.word("Q"), .number(c.x), .number(c.y), .number(p.x), .number(p.y)]
+            case .curve(let a, let b, let p): [.word("C")] + [a.x, a.y, b.x, b.y, p.x, p.y].map(Token.number)
+            case .close: [.word("Z")]
+            }
+        }
+    }
+
+    /// A resolved command as words and numbers, in the order resolve.ts writes its JSON.
+    private static func tokens(_ c: DrawCommand) -> [Token] {
+        var out: [Token] = [.word(c.name), .number(c.opacity)]
+        if let m = c.matrix { out += [.word("matrix")] + [m.a, m.b, m.c, m.d, m.tx, m.ty].map(Token.number) }
+        if let clip = c.clip { out += [.word("clip")] + tokens(clip) }
+        for shape in c.shapes {
+            switch shape {
+            case .path(let steps): out += [.word("path")] + tokens(steps)
+            case .ellipse(let p, let rx, let ry): out += [.word("ellipse")] + [p.x, p.y, rx, ry].map(Token.number)
+            case .line(let a, let b): out += [.word("line")] + [a.x, a.y, b.x, b.y].map(Token.number)
+            case .rect(let r, let radius): out += [.word("rect")] + [r.minX, r.minY, r.width, r.height, radius].map(Token.number)
+            }
+        }
+        switch c.fill {
+        case .colour(let name): out.append(.word(name))
+        case .linear(let from, let to, let stops):
+            out += [.word("linear")] + [from.x, from.y, to.x, to.y].map(Token.number) + stops.flatMap { [Token.number($0.at), .word($0.colour)] }
+        case nil: break
+        }
+        if let s = c.stroke { out += [.word("stroke"), .word(s.colour), .number(s.width), .word("\(s.round)")] }
+        return out + [.number(c.trim)]
+    }
+
+    private static func tokens(_ c: [String: Any]) -> [Token] {
+        let numbers = { (value: Any?) in (value as? [Double] ?? []).map(Token.number) }
+        let steps = { (value: Any?) -> [Token] in
+            (value as? [[Any]] ?? []).flatMap { step in [Token.word(step[0] as! String)] + step.dropFirst().map { .number($0 as! Double) } }
+        }
+        var out: [Token] = [.word(c["name"] as! String), .number(c["opacity"] as! Double)]
+        if c["matrix"] != nil { out += [.word("matrix")] + numbers(c["matrix"]) }
+        if c["clip"] != nil { out += [.word("clip")] + steps(c["clip"]) }
+        for shape in c["shapes"] as! [[String: Any]] {
+            let kind = shape["kind"] as! String
+            out.append(.word(kind))
+            switch kind {
+            case "path": out += steps(shape["elements"])
+            case "ellipse": out += numbers(shape["center"]) + [.number(shape["rx"] as! Double), .number(shape["ry"] as! Double)]
+            case "line": out += numbers(shape["from"]) + numbers(shape["to"])
+            default: out += numbers(shape["origin"]) + numbers(shape["size"]) + [.number(shape["radius"] as! Double)]
+            }
+        }
+        if let name = c["fill"] as? String { out.append(.word(name)) }
+        if let g = c["fill"] as? [String: Any] {
+            out += [.word("linear")] + numbers(g["from"]) + numbers(g["to"])
+            out += (g["stops"] as! [[String: Any]]).flatMap { [Token.number($0["at"] as! Double), .word($0["colour"] as! String)] }
+        }
+        if let s = c["stroke"] as? [String: Any] {
+            out += [.word("stroke"), .word(s["colour"] as! String), .number(s["width"] as! Double), .word("\(s["round"] as! Bool)")]
+        }
+        return out + [.number(c["trim"] as! Double)]
+    }
+
     /// The paint rules' strokes: round caps and joins when round is set; otherwise butt caps and miter joins at limit 4.
     func testStrokesJoinByThePaintRules_US77_AC37() throws {
         let strokes = try waistHeight().scene.layers.compactMap(\.stroke)
         let round = try XCTUnwrap(strokes.first { $0.round }), square = try XCTUnwrap(strokes.first { !$0.round })
-        let r = SceneDrawing.style(round, width: 2), s = SceneDrawing.style(square, width: 2)
+        let r = SceneDrawing.style(round: round.round, width: 2), s = SceneDrawing.style(round: square.round, width: 2)
         XCTAssertEqual([r.lineCap, s.lineCap], [.round, .butt])
         XCTAssertEqual([r.lineJoin, s.lineJoin], [.round, .miter])
         XCTAssertEqual(s.miterLimit, 4)
@@ -257,7 +352,7 @@ final class LibraryFigureTests: XCTestCase {
         let cuff = try layer("cuff"), arm = try layer("arm"), body = try layer("body"), hand = try layer("hand")
         guard case .rect(_, let to, _) = cuff.shapes[0], let move = cuff.transform, let settle = body.transform,
               case .path(let upper) = arm.shapes[0], case .path(let fore) = arm.shapes[1] else { return XCTFail("the scene's shapes") }
-        let outline = { (o: FigureScene.Outline) in SceneDrawing.path(o, at: 1) }
+        let outline = { (o: FigureScene.Outline) in SceneDrawing.path(SceneCommands.elements(o, at: 1)) }
         let end = to.at(1), turn = move.rotate.at(1) * .pi / 180, start = move.translate.at(1)
         let reach = end.x - end.y
         XCTAssertGreaterThan(turn, 0, "the upper arm runs down from the shoulder")
