@@ -1,6 +1,6 @@
 import { computeRecordPlan, type RecordPlan } from './record-plan';
 import type { RoadmapFile } from './roadmap-file';
-import { derivePlanInputs, derivePlanLabs, labEgfrOf, type PlanInputs } from './plan-inputs';
+import { derivePlanInputs, labEgfrOf, type PlanInputs } from './plan-inputs';
 import { planSections, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
 import type { StatTile } from './stat-tile-about';
 import type { UsPlanSection } from './us-products';
@@ -61,25 +61,36 @@ const state = Symbol('record screen');
 type ProjectedDraft = ReturnType<typeof projectRecordDraft>;
 type AssemblyOptions = Omit<RecordScreenOptions<unknown>, 'documentShelf'>;
 
-/** Keep the saved rows and the projection basis together for one record, day and unit selection. */
+/** Keep the saved rows and the projection basis together for one record, instant and unit selection. */
 export function prepareRecordScreen<Documents>(
   file: RoadmapFile, nowIso: string, choices: UnitChoices,
   { documentShelf, startTimer }: Pick<RecordScreenOptions<Documents>, 'documentShelf' | 'startTimer'>,
 ) {
   choices = { ...choices };
   const now = new Date(nowIso);
-  const elapsed = startTimer?.();
-  const saved = { ...derivePlanInputs(file, now), labs: derivePlanLabs(file) };
-  const inputMs = elapsed?.() ?? 0;
-  const lab = labEgfrOf(file.labValues);
+  let saved: (PlanInputs & Partial<Pick<RecordPlan, 'labs'>>) | undefined;
+  let failure: unknown;
+  let inputMs = 0;
+  try {
+    const elapsed = startTimer?.();
+    saved = derivePlanInputs(file, now);
+    inputMs = elapsed?.() ?? 0;
+  } catch (error) {
+    failure = error;
+  }
+  let lab: ReturnType<typeof labEgfrOf> | undefined;
   const rows = myData(file, nowIso, choices, saved);
   const fixed = {
     documents: documentShelf(file), screeningHistory: screeningHistories(file),
     screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
   };
   return {
-    [state]: { file, nowIso, now, choices, saved, inputMs, rows, fixed },
-    project: (projector: typeof projectRecordDraft, draft: RecordDraft) => projector(file, saved, lab, now, draft),
+    [state]: { file, nowIso, now, choices, saved, failure, inputMs, rows, fixed },
+    project: (projector: typeof projectRecordDraft, draft: RecordDraft) => {
+      if (!saved) return undefined;
+      if (lab === undefined) lab = labEgfrOf(file.labValues);
+      return projector(file, saved, lab, now, draft);
+    },
   };
 }
 
@@ -88,7 +99,7 @@ type Prepared<Documents> = ReturnType<typeof prepareRecordScreen<Documents>>;
 function draftRows<Documents>({ file, nowIso, now, choices, saved, rows }: Prepared<Documents>[typeof state],
   { profile, derived, medications }: ProjectedDraft) {
   const shown = { ...file, profile };
-  const base = derived.unitSystem === saved.unitSystem ? rows : myData(shown, nowIso, choices, derived);
+  const base = derived.unitSystem === saved?.unitSystem ? rows : myData(shown, nowIso, choices, derived);
   const sameAgeAndSex = profile.sex === file.profile.sex && profile.birthYear === file.profile.birthYear
     && profile.birthMonth === file.profile.birthMonth;
   return {
@@ -103,11 +114,14 @@ export function assembleRecordScreen<Documents>(
   { idOf, alcoholQuestion, products, startTimer, movedRecord }: AssemblyOptions,
 ) {
   const { file, nowIso, choices, saved, inputMs, fixed } = prepared[state];
-  const derived = draft ? { ...draft.derived, labs: saved.labs } : saved;
+  const derived = draft ? { ...draft.derived, labs: saved?.labs } : saved;
   let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms?: number } | { error: string; planError: boolean };
   try {
+    if (!derived) throw prepared[state].failure;
     const elapsed = startTimer?.();
+    // Let computeRecordPlan validate height before deriving labs, then reuse them for drafts.
     const plan = recordPlanOf(file, nowIso, choices, derived);
+    if (saved) saved.labs = plan.labs;
     let tiles: StatTile[] = [];
     try {
       tiles = recordTiles(plan, choices);

@@ -1,4 +1,3 @@
-import { localDay } from '@roadmap/health-core/merge';
 import type { UnitChoices } from '@roadmap/health-core/record-display-units';
 import { documentShelf } from '@roadmap/health-core/record-documents';
 import { confirmedInputs, projectRecordDraft, type RecordDraft } from '@roadmap/health-core/record-draft';
@@ -18,8 +17,8 @@ function freeze(value: unknown) {
   }
 }
 
-function readerForDay(file: RoadmapFile, day: string, choices: UnitChoices) {
-  const prepared = prepareRecordScreen(file, new Date(day + 'T12:00:00').toISOString(), choices, {
+function readerForSlot(file: RoadmapFile, slot: string, choices: UnitChoices) {
+  const prepared = prepareRecordScreen(file, slot, choices, {
     documentShelf: record => documentShelf(record, d => ({ id: d.id, title: d.title, date: d.documentDate, type: d.documentType })),
   });
 
@@ -47,14 +46,25 @@ function readerForDay(file: RoadmapFile, day: string, choices: UnitChoices) {
   };
 }
 
-/** Shared read-only result per local day. Local noon makes the answer independent of call order. */
+function instantInQuarterHour(now: Date) {
+  // Every date rule turns on a whole UTC hour or a local midnight, and every time-zone
+  // offset is a multiple of 15 minutes, so all instants strictly inside one UTC quarter
+  // hour sit on the same side of every rule. One millisecond past the slot's start stands
+  // for them all (the start itself would sit on a boundary), so call order cannot change
+  // the answer and it equals what the real instant gives.
+  const slotMs = 15 * 60_000;
+  return new Date(Math.floor(now.getTime() / slotMs) * slotMs + 1).toISOString();
+}
+
 export function screenReader(session: () => RecordSession) {
-  let cache: { key: string; read: ReturnType<typeof readerForDay> } | undefined;
+  let cache: { session: RecordSession; key: string; read: ReturnType<typeof readerForSlot> } | undefined;
   return (now: Date, choices: UnitChoices, draft?: RecordDraft) => {
     const record = session();
-    const day = localDay(now);
-    const key = stableStringify([record.recordRevision, record.eraseIdentity, day, choices]);
-    if (cache?.key !== key) cache = { key, read: readerForDay(readableView(record.file).file, day, choices) };
+    const slot = instantInQuarterHour(now);
+    const key = stableStringify([record.recordRevision, record.eraseIdentity, slot, choices]);
+    if (cache?.session !== record || cache.key !== key) {
+      cache = { session: record, key, read: readerForSlot(readableView(record.file).file, slot, choices) };
+    }
     return cache.read(draft);
   };
 }

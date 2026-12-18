@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { buildRecordScreen } from '@roadmap/health-core/record-screen';
+import { subjectKey } from '../lib/my-data-rows';
+import { screenReader } from './record-screen';
 import { expect, it, vi } from 'vitest';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
@@ -72,7 +75,7 @@ it('ignores unconfirmed waist and pressure but reads confirmed lists', async () 
 it('caches until units, local midnight, edit or erase change the answer', async () => {
   const store = await open();
   const first = store.recordScreen(now, {});
-  expect(store.recordScreen(new Date(2026, 9, 21, 23, 59), {})).toBe(first);
+  expect(store.recordScreen(new Date(2026, 9, 21, 12, 14), {})).toBe(first);
   const units = { weight: 'conventional' } as const;
   const us = store.recordScreen(now, units);
   expect(us.myData.vitals.find(row => row.metric === 'weight')?.unit).toBe('lbs');
@@ -165,4 +168,49 @@ it('invalidates when the shop market changes', async () => {
     market.SHOPIFY_SURFACE = false;
     market.country = 'US';
   }
+});
+
+it.each([
+  ['Auckland birth month', 'Pacific/Auckland', '2026-11-01T14:00:00+13:00', 1981, null],
+  ['Auckland screening month', 'Pacific/Auckland', '2026-11-01T14:00:00+13:00', 1981, '2026-11'],
+  ['Auckland minute after a due month begins', 'Pacific/Auckland', '2026-11-01T00:01:00+13:00', 1981, '2025-11'],
+  ['New York 18th birthday month', 'America/New_York', '2026-11-01T01:00:00-04:00', 2008, null],
+] as const)('matches the real instant in the %s', async (_, zone, instant, birthYear, lastTest) => {
+  vi.stubEnv('TZ', zone);
+  try {
+    const at = new Date(instant);
+    expect(at.getDate()).toBe(1);
+    const file = sample();
+    Object.assign(file.profile, { birthYear, birthMonth: 11 });
+    if (lastTest) Object.assign(file.screenings, { colorectalMethod: 'fit_annual', colorectalLastDate: lastTest });
+    const store = await open(file);
+    expect(store.recordScreen(at, {})).toEqual(buildRecordScreen(store.file, at.toISOString(), {}, {
+      idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }), products: null,
+    }));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it('shares a UTC slot and refreshes across UTC midnight', async () => {
+  vi.stubEnv('TZ', 'Pacific/Auckland');
+  try {
+    const store = await open();
+    const read = (iso: string) => store.recordScreen(new Date(iso), {});
+    const first = read('2026-10-31T23:59:59Z');
+    expect(read('2026-10-31T23:45:00Z')).toBe(first);
+    expect(read('2026-11-01T00:00:00Z')).not.toBe(first);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it('separates fresh sessions with equal revision and erase identity', async () => {
+  let session = (await open())['session'];
+  const read = screenReader(() => session);
+  const first = read(now, {});
+  const next = (await open())['session'];
+  expect([next.recordRevision, next.eraseIdentity]).toEqual([session.recordRevision, session.eraseIdentity]);
+  session = next;
+  expect(read(now, {})).not.toBe(first);
 });
