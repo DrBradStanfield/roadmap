@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { transition, markedStep, progress, type FigurePlayback as P, type PlaybackEvent as Event } from './playback';
+import { transition, tiesSteps, markedStep, progress, type FigurePlayback as P, type PlaybackEvent as Event } from './playback';
 
 const ready = { kind: 'ready' } as const;
 const playing = (run: number, segment: number): P => ({ kind: 'playing', run, segment });
@@ -20,4 +20,15 @@ it('marks segments, seeks steps and resets progress on replay', () => {
     .toEqual([0, 0.3, 0.72, 1, 0.72, 0]);
   const still = transition(ready, { kind: 'appeared', reduceMotion: true }, ends.length);
   expect(progress(transition(still, { kind: 'tapped', step: 0 }, ends.length), ends)).toBe(0.3);
+});
+
+it.each([
+  { ends: [], count: 0, tied: false },
+  { ends: [1], count: 1, tied: false },
+  { ends: [0.5, 1], count: 2, tied: true },
+  { ends: [0.5, 1], count: 3, tied: false },
+  { ends: [0.3, 0.72, 1], count: 2, tied: false },
+  { ends: [0.3, 0.72, 1], count: 3, tied: true },
+])('US-77 AC40 ties $count steps to $ends: $tied', ({ ends, count, tied }) => {
+  expect(tiesSteps(ends, count)).toBe(tied);
 });
