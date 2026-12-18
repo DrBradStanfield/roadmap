@@ -93,7 +93,7 @@ it('preserves an open result without a routine date and prints the supplied rout
 
 it('omits empty tables and sections, retaining only the questions supplied without a plan', async () => {
   const { body, text } = await print(empty());
-  expect(body.querySelector('table, section:empty, h3, .new-page')).toBeNull();
+  expect(body.querySelector('table, section:empty, section > h3, .new-page')).toBeNull();
   expect(text.includes(L.provider)).toBe(false);
   expect(text.includes('Supplements')).toBe(false);
 });
@@ -126,7 +126,7 @@ it('prints the minor notice once before the first section and keeps the protein 
     expect(body.textContent?.includes(p)).toBe(false);
     expect(html?.includes(p)).toBe(false);
   }
-  expect([...body.querySelectorAll('.education > article > h2')].map(h => h.textContent)).toEqual([QUESTION_CARDS[1].label]);
+  expect([...body.querySelectorAll('.education > article > h3')].map(h => h.textContent)).toEqual([QUESTION_CARDS[1].label]);
 });
 
 it('wraps many labs, mixed units and long names with no active markup or private fields', async () => {

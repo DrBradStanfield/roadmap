@@ -171,3 +171,15 @@ it('uses the same short month in provider dates', () => {
   const { record } = report(read(sample('Example', { authoredOn: '2026-09-11' })));
   expect(record).toContain('11 Sep 2026');
 });
+
+it('takes the minor fact from the profile the screen shows, before the saved one', () => {
+  const file = full();
+  const at = new Date(now);
+  expect(visitExtras(file, at).knownMinor).toBe(false);
+  expect(visitExtras(file, at, { birthYear: 2015, birthMonth: 1 }).knownMinor).toBe(true);
+  expect(visitExtras(file, at, { birthYear: null, birthMonth: null }).knownMinor).toBe(false);
+  const minor = full();
+  Object.assign(minor.profile, { birthYear: 2015, birthMonth: 1 });
+  expect(visitExtras(minor, at).knownMinor).toBe(true);
+  expect(visitExtras(minor, at, { birthYear: 1970, birthMonth: 1 }).knownMinor).toBe(false);
+});

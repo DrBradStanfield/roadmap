@@ -32,7 +32,10 @@ type Extras = {
 };
 
 // The screen omits previous readings for mixed series. Keep the printed unit with the earlier value.
-export function visitExtras(file: RoadmapFile | null | undefined, now: Date): Extras {
+// The minor fact comes from the profile the screen shows (a confirmed draft included), so the notes and the
+// rest of the page agree; the saved record is the fallback when there is no screen.
+export function visitExtras(file: RoadmapFile | null | undefined, now: Date,
+  shown?: { birthYear?: number | null; birthMonth?: number | null }): Extras {
   const day = localDay(now);
   if (!file) return { day, knownMinor: false };
   const mixed: Record<string, string> = Object.create(null);
@@ -45,7 +48,9 @@ export function visitExtras(file: RoadmapFile | null | undefined, now: Date): Ex
       }
     }
   }
-  const knownMinor = knownMinorOf(derivePlanInputs(file, now).inputs, now);
+  const knownMinor = knownMinorOf(shown
+    ? { birthYear: shown.birthYear ?? undefined, birthMonth: shown.birthMonth ?? undefined }
+    : derivePlanInputs(file, now).inputs, now);
   return { day, mixed, knownMinor, provider: medicationList(file, now.toISOString()) };
 }
 
@@ -201,7 +206,7 @@ export function buildVisitReport(screen: Screen | null | undefined, extras: Extr
     }
   }
   return {
-    title: 'Your plan to discuss with your doctor', date: L.date + ' ' + longDate(extras.day),
+    title: 'Your plan to discuss with your doctor', date: L.date + ' ' + paperDate(extras.day),
     profile: screen ? profileLine(screen.myData) : '', notice, sections,
     reading: questions.length || general.length ? {
       heading: libraryLabels.guides, questions, general,

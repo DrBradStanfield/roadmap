@@ -67,7 +67,8 @@ export function DoctorVisitReport({ read, disclaimer, children }: {
 }) {
   const now = new Date();
   const record = read?.(now);
-  const { title, date, profile, notice, sections, reading } = buildVisitReport(record?.screen, visitExtras(record?.file, now));
+  const { title, date, profile, notice, sections, reading } = buildVisitReport(record?.screen,
+    visitExtras(record?.file, now, record?.screen?.myData.profile));
   return <div className="health-results-panel hr-report" hidden>
     <header>
       <h1>{title}</h1><p>{date}</p>
@@ -80,7 +81,7 @@ export function DoctorVisitReport({ read, disclaimer, children }: {
     {reading && <div className="education">
       <h2>{reading.heading}</h2>
       {reading.questions.map(q => <article key={q.heading}>
-        <h2>{q.heading}</h2><p>{q.lead}</p>{q.intro && <p>{q.intro}</p>}
+        <h3>{q.heading}</h3><p>{q.lead}</p>{q.intro && <p>{q.intro}</p>}
         <ReadingText print sections={q.sections}/>
         <LibrarySources print sources={q.sources} fold={false}/>
       </article>)}
