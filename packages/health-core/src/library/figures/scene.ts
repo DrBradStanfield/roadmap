@@ -1,19 +1,23 @@
 // Figure format, version 1: the web draws it, and released iPhone builds read it from the engine.
-// Released iPhone builds read this format strictly. A scene that uses anything a shipped build does not know (a new
+// No app build that holds the iPhone's reader has been released yet, so version 1 may still grow; once one ships,
+// a new need takes the next version. Released iPhone builds read this format strictly. A scene that uses anything a shipped build does not know (a new
 // field, kind, easing or version) draws nothing on that build, and its words stay. So existing scenes stay inside what
 // shipped builds read; a scene needing something new carries the next version number.
-// Layers draw lines, ellipses and paths with solid or linear gradient fills, strokes and clips.
-// Keyframes move points and change opacity or stroke trim with linear, smooth or hold easing.
+// Layers draw lines, ellipses, rounded rects and paths with solid or linear gradient fills, strokes and clips.
+// Keyframes move points, turn layers and change opacity or stroke trim with linear, smooth or hold easing.
 // Paint rules, the same on every renderer:
 // - Layers paint in order. A layer is one group under its opacity: overlapping shapes in it do not darken each other.
 // - A layer's clip applies to that layer alone; it does not leak to the next.
 // - Each shape is filled, then stroked, before the next shape.
 // - A stroke with round set has round caps and round joins; otherwise butt caps and miter joins, miter limit 4.
 // - A stroke's trim draws that fraction of the shape from its start, and only a layer of one shape is trimmed.
+// - A rect runs from one corner to the other. Its radius is clamped to half its shorter side, its corners are
+//   continuous as Apple draws them (corners.ts), and a rect with no width or height draws nothing.
+// - A layer's transform turns its shapes, clip and gradient by `rotate` degrees (clockwise, y down) about the
+//   origin, then moves them by `translate`.
 // Extend it one drawing at a time. Features still missing:
 // Waist measuring needs a ribbon whose front and back runs change each frame.
-// Blood pressure needs arcs or rotation for the dial and hand.
-// ApoB needs radial gradients, per-stop opacity and repeated transformed shapes with staggered easing.
+// ApoB needs radial gradients, per-stop opacity and repeated shapes with staggered easing (a layer transform can move each).
 import * as z from '../../zod';
 import { palette, type Ink } from './palette';
 
@@ -32,6 +36,7 @@ function animated<T extends z.ZodMiniType>(value: T) {
 }
 const location = animated(point);
 const fraction = animated(unit);
+const degrees = animated(z.number().check(z.gte(-360), z.lte(360)));
 const segment = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('line'), to: location }),
   z.strictObject({ kind: z.literal('quad'), control: location, to: location }),
@@ -44,6 +49,7 @@ const shape = z.discriminatedUnion('kind', [
   path,
   z.strictObject({ kind: z.literal('ellipse'), center: location, rx: positive, ry: positive }),
   z.strictObject({ kind: z.literal('line'), from: location, to: location }),
+  z.strictObject({ kind: z.literal('rect'), from: location, to: location, radius: positive }),
 ]);
 const gradient = z.strictObject({
   kind: z.literal('linear'), from: point, to: point, stops: z.array(z.strictObject({ at: unit, colour })).check(z.minLength(2), z.maxLength(128), z.refine(ordered)),
@@ -55,6 +61,7 @@ const layer = z.strictObject({
   name: z.string().check(z.maxLength(80)),
   shapes: z.array(shape).check(z.minLength(1), z.maxLength(256)), opacity: z.optional(fraction),
   fill: z.optional(z.union([colour, gradient])), stroke: z.optional(stroke), clip: z.optional(path),
+  transform: z.optional(z.strictObject({ translate: location, rotate: degrees })),
 }).check(
   z.refine(l => !!l.stroke || (!!l.fill && l.shapes.every(s => s.kind !== 'line'))),
   // A trimmed stroke draws one shape, so no renderer must choose between trimming each shape and trimming them as one.

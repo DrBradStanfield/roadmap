@@ -2,14 +2,14 @@ import Foundation
 
 /// A library drawing as data: health-core's figure format, version 1 (packages/health-core/src/library/figures/scene.ts),
 /// served by `libraryFigureJson`. The frame is `aspect` wide and 1 tall, y down. Layers draw in order; each has shapes
-/// (paths, ellipses, lines), a fill (a colour name or a linear gradient), a stroke, an opacity and a clip, and any point
-/// or fraction may move over the play as keyframes.
+/// (paths, ellipses, lines, rounded rects), a fill (a colour name or a linear gradient), a stroke, an opacity, a clip
+/// and a transform, and any point, fraction or angle may move over the play as keyframes.
 ///
 /// The engine's `validateScene` owns the values: a scene only ever arrives from a signed engine that checked it. This
 /// reader checks the structure (the version, every key, kind and easing; `SceneArt` the colour names) and only the
 /// values its own code needs to be safe: keyframe times strictly increasing within 0...1, at least two keyframes, an
 /// aspect within 0.25...4, a duration within 0.1...30, segment ends strictly increasing in (0, 1] and ending at 1, a
-/// stroke width and ellipse radii above 0, a trimmed layer of one shape, and validateScene's array caps. Anything else
+/// stroke width, ellipse radii and rect radius above 0, a trimmed layer of one shape, and validateScene's array caps. Anything else
 /// fails the read, and the app then draws no drawing; the words stay (US-25 AC74). The shared table
 /// `figure-scene-cases.json` pins this against validateScene.
 struct FigureScene: Decodable, Equatable, Sendable {
@@ -26,15 +26,17 @@ struct FigureScene: Decodable, Equatable, Sendable {
         let fill: Fill?
         let stroke: Stroke?
         let clip: Outline?
+        let transform: Transform?
 
         init(from decoder: Decoder) throws {
-            let c = try strictContainer(decoder, ["name", "shapes", "opacity", "fill", "stroke", "clip"])
+            let c = try strictContainer(decoder, ["name", "shapes", "opacity", "fill", "stroke", "clip", "transform"])
             name = try c.decode(String.self, forKey: "name")
             shapes = try capped(c.decode([Shape].self, forKey: "shapes"), 256, decoder)
             opacity = try c.decodeIfPresent(Track<Double>.self, forKey: "opacity")
             fill = try c.decodeIfPresent(Fill.self, forKey: "fill")
             stroke = try c.decodeIfPresent(Stroke.self, forKey: "stroke")
             clip = try c.decodeIfPresent(Outline.self, forKey: "clip")
+            transform = try c.decodeIfPresent(Transform.self, forKey: "transform")
             try require(stroke?.trim == nil || shapes.count == 1, decoder, "a trimmed layer has one shape")
         }
     }
@@ -43,6 +45,8 @@ struct FigureScene: Decodable, Equatable, Sendable {
         case path(Outline)
         case ellipse(center: Track<FigurePoint>, rx: Double, ry: Double)
         case line(from: Track<FigurePoint>, to: Track<FigurePoint>)
+        /// From one corner to the other, its corners continuous with this radius (clamped to half the shorter side).
+        case rect(from: Track<FigurePoint>, to: Track<FigurePoint>, radius: Double)
 
         init(from decoder: Decoder) throws {
             switch try decoder.container(keyedBy: SceneField.self).decode(String.self, forKey: "kind") {
@@ -55,6 +59,12 @@ struct FigureScene: Decodable, Equatable, Sendable {
             case "line":
                 let c = try strictContainer(decoder, ["kind", "from", "to"])
                 self = .line(from: try c.decode(Track<FigurePoint>.self, forKey: "from"), to: try c.decode(Track<FigurePoint>.self, forKey: "to"))
+            case "rect":
+                let c = try strictContainer(decoder, ["kind", "from", "to", "radius"])
+                let radius = try c.decode(Double.self, forKey: "radius")
+                try require(radius > 0, decoder, "a rect has a radius")
+                self = .rect(from: try c.decode(Track<FigurePoint>.self, forKey: "from"), to: try c.decode(Track<FigurePoint>.self, forKey: "to"),
+                             radius: radius)
             case let kind: throw unreadable(decoder, "no shape \(kind)")
             }
         }
@@ -116,6 +126,18 @@ struct FigureScene: Decodable, Equatable, Sendable {
             try require(try c.decode(String.self, forKey: "kind") == "linear", decoder, "no such gradient")
             self = .linear(from: try c.decode(FigurePoint.self, forKey: "from"), to: try c.decode(FigurePoint.self, forKey: "to"),
                            stops: try capped(c.decode([Stop].self, forKey: "stops"), 128, decoder))
+        }
+    }
+
+    /// Turns a layer by `rotate` degrees (clockwise, y down) about the origin, then moves it by `translate`.
+    struct Transform: Decodable, Equatable, Sendable {
+        let translate: Track<FigurePoint>
+        let rotate: Track<Double>
+
+        init(from decoder: Decoder) throws {
+            let c = try strictContainer(decoder, ["translate", "rotate"])
+            translate = try c.decode(Track<FigurePoint>.self, forKey: "translate")
+            rotate = try c.decode(Track<Double>.self, forKey: "rotate")
         }
     }
 

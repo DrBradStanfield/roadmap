@@ -52,7 +52,8 @@ struct SceneArt: Equatable, Sendable {
 
 /// A scene drawn at progress `t`, 0 to 1, by the format's paint rules (scene.ts), as the web's FigureFrame draws it:
 /// layers in order, each one group under its opacity and its own clip, each shape filled then stroked; a round stroke
-/// has round caps and joins, any other butt caps and miter joins at limit 4; a trim draws that much of the shape.
+/// has round caps and joins, any other butt caps and miter joins at limit 4; a trim draws that much of the shape; a
+/// transform turns and moves a layer's shapes, clip and gradient alike.
 struct SceneDrawing: View {
     let art: SceneArt
     let t: Double
@@ -79,12 +80,17 @@ struct SceneDrawing: View {
     private func draw(_ layer: FigureScene.Layer, in context: inout GraphicsContext, _ space: FrameSpace) {
         let opacity = layer.opacity?.at(t) ?? 1
         guard opacity > 0 else { return }
+        let place = layer.transform.map { move in
+            let by = move.translate.at(t)
+            return CGAffineTransform(translationX: by.x, y: by.y).rotated(by: move.rotate.at(t) * .pi / 180)
+        }
+        let toPoints = (place ?? .identity).concatenating(space.transform)
         let paint = { (context: inout GraphicsContext) in
-            if let clip = layer.clip { context.clip(to: path(clip).applying(space.transform)) }
+            if let clip = layer.clip { context.clip(to: path(clip).applying(toPoints)) }
             let trim = layer.stroke?.trim?.at(t) ?? 1
             for shape in layer.shapes {
-                let outline = path(shape).applying(space.transform)
-                if let fill = layer.fill, !shape.isLine { context.fill(outline, with: shading(fill, space)) }
+                let outline = path(shape).applying(toPoints)
+                if let fill = layer.fill, !shape.isLine { context.fill(outline, with: shading(fill, toPoints)) }
                 if let stroke = layer.stroke, trim > 0 {
                     let width = space.line(stroke.width, minimum: art.minimumStroke, weight: contrast == .increased ? art.contrastWeight : 1)
                     context.stroke(trim < 1 ? outline.trimmedPath(from: 0, to: trim) : outline, with: .color(colour(stroke.colour)),
@@ -103,12 +109,12 @@ struct SceneDrawing: View {
         }
     }
 
-    private func shading(_ fill: FigureScene.Fill, _ space: FrameSpace) -> GraphicsContext.Shading {
+    private func shading(_ fill: FigureScene.Fill, _ toPoints: CGAffineTransform) -> GraphicsContext.Shading {
         switch fill {
         case .colour(let name): .color(colour(name))
         case .linear(let from, let to, let stops):
             .linearGradient(Gradient(stops: stops.map { .init(color: colour($0.colour), location: $0.at) }),
-                            startPoint: space.point(from.x, from.y), endPoint: space.point(to.x, to.y))
+                            startPoint: from.cg.applying(toPoints), endPoint: to.cg.applying(toPoints))
         }
     }
 
@@ -123,6 +129,10 @@ struct SceneDrawing: View {
             p.move(to: from.at(t).cg)
             p.addLine(to: to.at(t).cg)
             return p
+        case .rect(let from, let to, let radius):
+            let a = from.at(t), b = to.at(t)
+            let rect = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
+            return rect.width > 0 && rect.height > 0 ? Path(roundedRect: rect, cornerRadius: radius) : Path()
         }
     }
 

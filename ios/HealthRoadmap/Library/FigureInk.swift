@@ -14,10 +14,8 @@ struct FigureInk {
     let tape, tapeLight, tapeDark, tick, tab: Color
     /// The soft markers on the landmarks and the halfway guide.
     let marker: Color
-    /// The height bracket and the ground line.
-    let rule: Color
-    /// Furniture and devices (a chair, a table, a monitor): their fill, edge and screen.
-    let object, objectEdge, screen: Color
+    /// Furniture and things in the drawing: their fill and edge.
+    let object, objectEdge: Color
     /// Line widths grow by this much under Increase Contrast.
     let weight: CGFloat
 
@@ -30,15 +28,15 @@ struct FigureInk {
             body = rgb(0x5E5047); bodySide = rgb(0x4B3F37); edge = rgb(strong ? 0xB39C8B : 0x85715F); arm = rgb(0x3F352E)
             landmark = rgb(strong ? 0xC9B4A3 : 0x9C8676)
             tape = rgb(0x33D18F); tapeLight = rgb(0x52D49C); tapeDark = rgb(0x1C7A53); tick = rgb(0x0E2A1D); tab = rgb(0xD1D1D6)
-            marker = rgb(0x33D18F); rule = rgb(strong ? 0xD1D1D6 : 0x8E8E93)
-            object = rgb(0x3A3A3C); objectEdge = rgb(strong ? 0xAEAEB2 : 0x636366); screen = rgb(0x111113)
+            marker = rgb(0x33D18F)
+            object = rgb(0x3A3A3C); objectEdge = rgb(strong ? 0xAEAEB2 : 0x636366)
         } else {
             groundTop = rgb(0xE6F2EC); groundBottom = rgb(0xF5F6F5)
             body = rgb(0xF3E7DC); bodySide = rgb(0xE6D3C3); edge = rgb(strong ? 0x8C6E58 : 0xC4A792); arm = rgb(0xDCC5B3)
             landmark = rgb(strong ? 0x7A5E4A : 0xB0927C)
             tape = rgb(0x0B7A55); tapeLight = rgb(0x2E9E74); tapeDark = rgb(0x06492F); tick = rgb(0xFFFFFF); tab = rgb(0x3A3A3C)
-            marker = rgb(0x0B7A55); rule = rgb(strong ? 0x3A3A3C : 0x8E8E93)
-            object = rgb(0xDCD8D3); objectEdge = rgb(strong ? 0x636366 : 0xA9A39C); screen = rgb(0x2C2C2E)
+            marker = rgb(0x0B7A55)
+            object = rgb(0xDCD8D3); objectEdge = rgb(strong ? 0x636366 : 0xA9A39C)
         }
     }
 
@@ -137,14 +135,6 @@ extension Path {
     /// A body outline from its right edge, top to bottom (half-width from the centre line, y), mirrored for the left.
     static func mirrored(_ right: [(Double, Double)], centre: Double) -> Path {
         band(right.map { CGPoint(x: centre + $0.0, y: $0.1) }, right.map { CGPoint(x: centre - $0.0, y: $0.1) })
-    }
-
-    /// A limb: a capsule of `width` from `a` to `b`, its ends rounded.
-    static func limb(_ a: CGPoint, _ b: CGPoint, width: Double) -> Path {
-        let length = hypot(b.x - a.x, b.y - a.y)
-        let rect = CGRect(x: -width / 2, y: -width / 2, width: length + width, height: width)
-        let turn = CGAffineTransform(translationX: a.x, y: a.y).rotated(by: atan2(b.y - a.y, b.x - a.x))
-        return Path(roundedRect: rect, cornerRadius: width / 2).applying(turn)
     }
 
     /// The point `f` of the way from `a` to `b`.

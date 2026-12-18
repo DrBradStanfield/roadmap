@@ -2,7 +2,8 @@ import { useLayoutEffect, useId, useMemo, useReducer, useRef, useState, type CSS
 import { palette, contrastWeight, miterLimit, minimumStroke, type Ink } from '@roadmap/health-core/library/figures/palette';
 import { canReplay, figureLabel, progress, replayLabel, transition, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
 import { sample } from '@roadmap/health-core/library/figures/sample';
-import type { Layer, Location, Scene, Shape } from '@roadmap/health-core/library/figures/scene';
+import type { Layer, Location, Scene, Segment, Shape } from '@roadmap/health-core/library/figures/scene';
+import { roundedRect } from '@roadmap/health-core/library/figures/corners';
 import { observeVisibility } from '../../lib/observe-visibility';
 import { useMatchMedia } from '../../lib/useIsMobile';
 
@@ -23,25 +24,32 @@ function primitive(shape: Shape, t: number, key: number, trimmed = false) {
       const [x1, y1] = sample(shape.from, t), [x2, y2] = sample(shape.to, t);
       return <line key={key} x1={x1} y1={y1} x2={x2} y2={y2} pathLength={length}/>;
     }
-    case 'path': {
-      const point = (p: Location) => sample(p, t).join(' ');
-      const parts = shape.segments.map(s => {
-        switch (s.kind) {
-          case 'line': return 'L' + point(s.to);
-          case 'quad': return 'Q' + point(s.control) + ' ' + point(s.to);
-          case 'cubic': return 'C' + point(s.first) + ' ' + point(s.second) + ' ' + point(s.to);
-        }
-      });
-      return <path key={key} d={'M' + point(shape.start) + parts.join('') + (shape.closed ? 'Z' : '')} pathLength={length}/>;
+    case 'path': return <path key={key} d={outline(shape, t)} pathLength={length}/>;
+    case 'rect': {
+      const corners = roundedRect(sample(shape.from, t), sample(shape.to, t), shape.radius);
+      return corners && <path key={key} d={outline({ ...corners, closed: true }, t)} pathLength={length}/>;
     }
   }
 }
 
+function outline(shape: { start: Location; segments: Segment[]; closed: boolean }, t: number) {
+  const point = (p: Location) => sample(p, t).join(' ');
+  const parts = shape.segments.map(s => {
+    switch (s.kind) {
+      case 'line': return 'L' + point(s.to);
+      case 'quad': return 'Q' + point(s.control) + ' ' + point(s.to);
+      case 'cubic': return 'C' + point(s.first) + ' ' + point(s.second) + ' ' + point(s.to);
+    }
+  });
+  return 'M' + point(shape.start) + parts.join('') + (shape.closed ? 'Z' : '');
+}
+
 function draw(layer: Layer, t: number, id: string, weight: number, floor: number) {
-  const { name, shapes, fill, stroke, clip } = layer;
+  const { name, shapes, fill, stroke, clip, transform } = layer;
   const gradient = typeof fill === 'object' ? fill : undefined;
   const trim = sample(stroke?.trim ?? 1, t);
-  return <g key={name} data-layer={name} opacity={sample(layer.opacity ?? 1, t)}
+  const place = transform && 'translate(' + sample(transform.translate, t).join(' ') + ') rotate(' + sample(transform.rotate, t) + ')';
+  return <g key={name} data-layer={name} opacity={sample(layer.opacity ?? 1, t)} transform={place}
     clipPath={clip ? 'url(#' + id + '-clip)' : undefined}
     fill={typeof fill === 'string' ? colour(fill) : gradient ? 'url(#' + id + ')' : 'none'}
     stroke={stroke && trim ? colour(stroke.colour) : 'none'}

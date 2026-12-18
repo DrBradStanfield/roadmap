@@ -3,6 +3,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { palette } from '@roadmap/health-core/library/figures/palette';
 import { waistHeight as scene } from '@roadmap/health-core/library/figures/waist-height';
+import { bloodPressure } from '@roadmap/health-core/library/figures/blood-pressure';
+import { roundedRect } from '@roadmap/health-core/library/figures/corners';
+import { LIBRARY_PAGES } from '@roadmap/health-core/library/index';
 import { FigureFrame, FigureStage } from './FigureStage';
 import { LibraryReader } from './LibraryReader';
 import { ReadingBlocks } from './ReadingBlocks';
@@ -54,9 +57,37 @@ it('places the drawing after the words, or first when the section leads with it'
   view.rerender(<ReadingBlocks sections={[{ heading: 'Test', figure: 'waistHeight', figurePlace: 'leads',
     pieces: [{ kind: 'paragraph', text: 'Words' }] }]}/>);
   expect(view.getByText('Words').previousElementSibling?.querySelector('svg')).toBeTruthy();
-  view.rerender(<LibraryReader id="blood-pressure"/>);
-  expect(view.queryByRole('img')).toBeNull();
-  expect(view.getByText('Measuring at home')).toBeTruthy();
+});
+
+it('US-77 AC38 the blood pressure guide shows one drawing, above the words of "Measuring at home"; no other page changes', () => {
+  const view = render(<LibraryReader id="blood-pressure"/>);
+  expect(view.getAllByRole('img')).toHaveLength(1);
+  const heading = view.getByText('Measuring at home');
+  expect(heading.nextElementSibling?.className).toBe('hr-figure');
+  expect(heading.nextElementSibling?.querySelector('[data-layer="cuff"]')).toBeTruthy();
+  view.unmount();
+  for (const { id } of LIBRARY_PAGES) {
+    const page = render(<LibraryReader id={id}/>);
+    expect(page.queryAllByRole('img').length, id).toBe(['weight-waist', 'blood-pressure'].includes(id) ? 1 : 0);
+    page.unmount();
+  }
+});
+
+it('US-77 AC38 draws a rect with continuous corners, nothing for a rect of no width, and turns a layer', () => {
+  const view = render(<FigureFrame scene={bloodPressure} t={0}/>);
+  const layer = (name: string) => view.container.querySelector('[data-layer="' + name + '"]')!;
+  expect(layer('monitor').querySelector('path')?.getAttribute('d')).toBe('M' + [1.2, 0.4075].join(' ') +
+    roundedRect([0.98, 0.335], [1.2, 0.48], 0.022)!.segments.map(s => s.kind === 'line' ? 'L' + s.to.join(' ')
+      : 'C' + [s.first, s.second, s.to].map(p => p.join(' ')).join(' ')).join('') + 'Z');
+  expect(layer('bars').querySelectorAll('path')).toHaveLength(0);
+  expect(layer('body').getAttribute('transform')).toBe('translate(0 -0.03) rotate(0)');
+  expect(layer('hand').getAttribute('opacity')).toBe('0');
+  view.rerender(<FigureFrame scene={bloodPressure} t={1}/>);
+  expect(layer('bars').querySelectorAll('path')).toHaveLength(3);
+  expect(layer('body').getAttribute('transform')).toBe('translate(0 0) rotate(0)');
+  expect(layer('hand').getAttribute('transform')).toBe('translate(1.38 0.2) rotate(360)');
+  expect(layer('cuff').getAttribute('transform')).toMatch(/^translate\(0\.4891 0\.3575\d*\) rotate\(38\.8/);
+  expect(layer('cuff').getAttribute('fill')).toMatch(/^url\(#figure-/);
 });
 
 function browser() {

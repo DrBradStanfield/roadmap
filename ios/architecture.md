@@ -2569,6 +2569,17 @@ app" (Brad 2026-11-23). Pinned by
   pressure, ApoB) stay in Swift with `FigureInk`, whose colours `library-figure.test.ts` keeps equal to the shared
   palette; a scene the engine serves for one of them takes its place. One `FigureGround` draws every drawing's ground
   from a top and bottom colour pair. Exported frames of the Swift drawing and the scene matched to anti-aliasing only.
+- **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
+  (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
+  `SceneDrawing`, the web through `FigureStage`, and without the answer it draws nothing (US-25 AC74). The format stays
+  version 1 and gained two features, because no build holding `FigureScene.swift` has shipped: a `rect` shape (the
+  iPhone draws it with Apple's own Path(roundedRect:), continuous corners; the web with `corners.ts`, the same
+  algorithm, pinned point for point by `figure-corner-cases.json`) and a layer `transform` (rotate about the origin,
+  then translate, either moving; shapes, clip and gradient alike). Why these and no arc primitive: the cuff and bars
+  are rounded rects whose corners Apple pulls in when a side is short, which keyframed points cannot follow cheaply; the
+  settle and the dial's hand are exact as a move and a turn. The dial's growing wedge is traced data-side as keyframed
+  cubic points, which avoided a new primitive at the cost of a 50 KB answer. Once a build ships, a new need takes the
+  next version.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.
