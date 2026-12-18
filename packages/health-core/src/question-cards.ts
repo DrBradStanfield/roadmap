@@ -19,6 +19,14 @@ export function questionCardsFor(topic: QuestionCard['topic'], { minor }: { mino
   return QUESTION_CARDS.filter(card => card.topic === topic && (!minor || card.id === 'protein'));
 }
 
+/** The iPhone's bundled copy (build-engine.mjs writes it as question-cards.json): every card, and each topic's card
+ *  ids as questionCardsFor gives them, for an adult or unknown age and for a known minor, so the app keeps no rule. */
+export function questionCardsResource() {
+  const topics = [...new Set(QUESTION_CARDS.map(card => card.topic))];
+  const offers = (minor: boolean) => Object.fromEntries(topics.map(topic => [topic, questionCardsFor(topic, { minor }).map(card => card.id)]));
+  return { cards: QUESTION_CARDS, topics: { adult: offers(false), minor: offers(true) } };
+}
+
 const fiber = "Fiber: 25 to 35 g a day from whole grains, fruits and vegetables.";
 const discussInOrder = "To discuss with your doctor, in this order:";
 const noDoses = "No doses are given here. Your doctor chooses the medicine and the dose.";

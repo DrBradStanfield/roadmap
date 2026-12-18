@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { QUESTION_CARDS } from '../../packages/health-core/src/question-cards';
+import { questionCardsResource } from '../../packages/health-core/src/question-cards';
 import { copyCaseTables, writeQuestionCards } from './build-engine.mjs';
 
 const repo = join(__dirname, '..', '..');
@@ -54,7 +54,7 @@ describe('copyCaseTables (US-71 AC14)', () => {
 });
 
 it('generates the current question cards and catches a stale iPhone resource (US-77 AC12)', () => {
-  const expected = JSON.stringify(QUESTION_CARDS) + '\n';
+  const expected = JSON.stringify(questionCardsResource()) + '\n';
   writeQuestionCards(work);
   expect(readFileSync(join(work, 'question-cards.json'), 'utf8')).toBe(expected);
   // A clean checkout has no generated engine resources yet.

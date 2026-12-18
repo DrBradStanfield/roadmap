@@ -3,6 +3,7 @@ import XCTest
 
 /// The question cards are short static education (Brad 2026-12-09): a lead, 3 to 5 headed sections of short
 /// lines, the medicines in the plan's order, no Metformin, nothing about the reader's own record, sources at the end.
+/// The text lives once in health-core (US-79 AC6, pinned by question-cards.test.ts); the app reads the bundled copy.
 final class QuestionCardTests: XCTestCase {
     private static func lines(_ block: LibraryPage.Block) -> [String] {
         switch block {
@@ -16,9 +17,21 @@ final class QuestionCardTests: XCTestCase {
         card.sections.first { $0.heading == heading }?.blocks.compactMap { if case .steps(let items) = $0 { items } else { nil } }.first ?? []
     }
 
-    func testEveryCardIsShortSpecificAndStatic() {
-        XCTAssertEqual(QuestionCard.all.map(\.id), ["weight-sugar", "protein", "apob", "blood-pressure"], "no eGFR or Lp(a) card")
-        for card in QuestionCard.all {
+    private func bundled() throws -> QuestionCatalogue { try XCTUnwrap(QuestionCatalogue.bundled, "the app bundles question-cards.json") }
+
+    private func card(_ id: String) throws -> QuestionCard { try XCTUnwrap(bundled().cards.first { $0.id == id }, id) }
+
+    /// US-79 AC6: the app decodes every card from the bundled copy, with its sections' block kinds and its sources.
+    func testTheBundledCopyDecodesEveryCard_US79_AC6() throws {
+        let catalogue = try bundled()
+        XCTAssertEqual(catalogue.cards.map(\.id), ["weight-sugar", "protein", "apob", "blood-pressure"], "no eGFR or Lp(a) card")
+        XCTAssertEqual(try card("apob").label, "How do I lower my ApoB?")
+        XCTAssertEqual(try card("protein").sections.map(\.heading), ["Why it matters", "How much", "Where to find it", "Good to know"])
+        XCTAssertEqual(try card("blood-pressure").sources.count, 10)
+    }
+
+    func testEveryCardIsShortSpecificAndStatic() throws {
+        for card in try bundled().cards {
             XCTAssertTrue((3...5).contains(card.sections.count), "\(card.id): \(card.sections.count) sections")
             XCTAssertFalse(card.sources.isEmpty, card.id)
             XCTAssertTrue(card.sources.allSatisfy { $0.link != nil }, card.id)
@@ -36,17 +49,34 @@ final class QuestionCardTests: XCTestCase {
         }
     }
 
-    /// Each topic's grouped card on My health (MyDataView reads `byTopic`): Blood pressure lists its card (Brad
-    /// 2026-12-10), Cholesterol shows ApoB alone, and every card has a topic.
-    func testEachTopicListsItsCards() {
-        XCTAssertEqual(QuestionCard.byTopic[.bloodPressure]?.map(\.id), ["blood-pressure"])
-        XCTAssertEqual(QuestionCard.byTopic[.cholesterol]?.map(\.id), ["apob"])
-        XCTAssertEqual(QuestionCard.byTopic[.weight]?.map(\.id), ["weight-sugar", "protein"])
-        XCTAssertEqual(Set(QuestionCard.byTopic.values.joined().map(\.id)), Set(QuestionCard.all.map(\.id)))
+    /// US-79 AC7: each topic's cards come from the bundled offer (health-core questionCardsFor): Blood pressure lists
+    /// its card (Brad 2026-12-10), Cholesterol shows ApoB alone, and a known minor is offered protein alone.
+    func testEachTopicListsItsCards_US79_AC7() throws {
+        let catalogue = try bundled()
+        let ids = { (topic: HealthTopic, minor: Bool) in catalogue.cards(for: topic, knownMinor: minor).map(\.id) }
+        XCTAssertEqual(ids(.bloodPressure, false), ["blood-pressure"])
+        XCTAssertEqual(ids(.cholesterol, false), ["apob"])
+        XCTAssertEqual(ids(.weight, false), ["weight-sugar", "protein"])
+        XCTAssertEqual(ids(.weight, true), ["protein"])
+        XCTAssertEqual(ids(.bloodPressure, true), [])
+        XCTAssertEqual(ids(.cholesterol, true), [])
+        XCTAssertEqual(ids(.sleep, false), [], "a topic the offer does not name has none")
     }
 
-    func testWeightCardIsFoodExerciseThenTheMedicineOrder() {
-        let card = QuestionCard.weightAndSugar
+    /// US-79 AC7: a missing or unreadable copy never blanks My health: the page builds, and no question row shows.
+    func testAMissingOrBrokenCopyShowsNoQuestionRows_US79_AC7() throws {
+        XCTAssertNil(QuestionCatalogue.read(nil))
+        XCTAssertNil(QuestionCatalogue.read(Data("not json".utf8)))
+        XCTAssertNil(QuestionCatalogue.read(Data(#"{"cards":[{"id":"x"}],"topics":{"adult":{},"minor":{}}}"#.utf8)))
+        let page = HealthPage(data: nil, plan: .needsDetails, layout: nil, whtr: nil, questions: nil)
+        XCTAssertTrue(HealthTopic.allCases.allSatisfy { page.questions[$0] ?? [] == [] })
+        // An offer naming a card the copy lacks leaves that one out and keeps the rest.
+        let partial = try XCTUnwrap(QuestionCatalogue.read(Data(#"{"cards":[],"topics":{"adult":{"weight":["gone"]},"minor":{}}}"#.utf8)))
+        XCTAssertEqual(partial.cards(for: .weight, knownMinor: false), [])
+    }
+
+    func testWeightCardIsFoodExerciseThenTheMedicineOrder() throws {
+        let card = try card("weight-sugar")
         XCTAssertEqual(Array(card.sections.map(\.heading).prefix(3)), ["Food", "Exercise", "Medicines"])
         let food = card.sections[0].blocks.flatMap(Self.lines).joined(separator: " ")
         for fact in ["1.2 g per kg of ideal body weight", "25 to 35 g", "whole, unprocessed"] { XCTAssertTrue(food.contains(fact), fact) }
@@ -59,19 +89,20 @@ final class QuestionCardTests: XCTestCase {
         XCTAssertTrue(medicines[2].hasPrefix("An SGLT2 inhibitor"))
     }
 
-    func testApoBCardKeepsTheStatinOrder() {
-        let order = Self.steps(.apoB, "Medicines")
+    func testApoBCardKeepsTheStatinOrder() throws {
+        let apoB = try card("apob")
+        let order = Self.steps(apoB, "Medicines")
         XCTAssertEqual(order.count, 4)
         for (step, start) in zip(order, ["A low-dose statin", "Ezetimibe", "A higher statin dose", "A PCSK9 inhibitor"]) {
             XCTAssertTrue(step.hasPrefix(start), step)
         }
-        XCTAssertEqual(Self.steps(.apoB, "If a statin is not tolerated").map { String($0.prefix(8)) }, ["A PCSK9 ", "Ezetimib", "Bempedoi"])
+        XCTAssertEqual(Self.steps(apoB, "If a statin is not tolerated").map { String($0.prefix(8)) }, ["A PCSK9 ", "Ezetimib", "Bempedoi"])
     }
 
     /// US-07 AC14, US-77: the ApoB card keeps the ruled pregnancy words of the medicine cards, lower case after the
     /// colon (Brad's approved wording, 10 Dec), and Dr Brad's ApoB aim beside the guideline goals.
-    func testApoBCardKeepsThePregnancyWords_US07_AC14() {
-        let good = QuestionCard.apoB.sections.first { $0.heading == "Good to know" }?.blocks.flatMap(Self.lines) ?? []
+    func testApoBCardKeepsThePregnancyWords_US07_AC14() throws {
+        let good = try card("apob").sections.first { $0.heading == "Good to know" }?.blocks.flatMap(Self.lines) ?? []
         XCTAssertTrue(good.contains("The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor."))
         XCTAssertTrue(good.contains("Bempedoic acid: not recommended in pregnancy; talk to your doctor if you are pregnant or planning to be."))
         XCTAssertTrue(good.contains("Ezetimibe and PCSK9 inhibitors: not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be."))

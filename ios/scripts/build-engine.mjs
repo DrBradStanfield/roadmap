@@ -148,10 +148,10 @@ export function copyCaseTables(from, to) {
   return names;
 }
 
-// Static education ships with the app, outside the executable engine and its bridge.
+// Static education ships with the app, outside the executable engine and its bridge: the cards and each topic's offer.
 export function writeQuestionCards(directory) {
-  const { QUESTION_CARDS } = requireTs('../../packages/health-core/src/question-cards.ts', import.meta.url);
-  writeFileSync(join(directory, 'question-cards.json'), JSON.stringify(QUESTION_CARDS) + '\n');
+  const { questionCardsResource } = requireTs('../../packages/health-core/src/question-cards.ts', import.meta.url);
+  writeFileSync(join(directory, 'question-cards.json'), JSON.stringify(questionCardsResource()) + '\n');
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

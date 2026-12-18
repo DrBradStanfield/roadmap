@@ -188,7 +188,7 @@ struct MyDataView: View {
             planNotice
             topicSection(.weight, page, rows: { weightRows(page) }, after: {
                 MedicationsSection(rows: data.medicineRows("weight")) { send(.show(.medicine($0))) }
-                questionCards(.weight)
+                questionCards(.weight, page)
             })
             liveTopic(.sleep, page)
             liveTopic(.fitness, page, bands: data.vo2Bands?.value.map { [.vo2Max: $0] } ?? [:])
@@ -205,12 +205,12 @@ struct MyDataView: View {
                     .listSectionSpacing(.compact)
                 }
             }, after: {
-                questionCards(.bloodPressure)
+                questionCards(.bloodPressure, page)
             })
             topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
                 MedicationsSection(rows: data.medicineRows("cholesterol")) { send(.show(.medicine($0))) }
                 ProviderMedicineSection(page: medicines)
-                questionCards(.cholesterol)
+                questionCards(.cholesterol, page)
             })
             if page.showsScreening {
                 topicSection(.screening, page, rows: {
@@ -290,9 +290,12 @@ struct MyDataView: View {
         detail = row
     }
 
-    /// A topic's question cards; a tap opens its card's sheet.
-    private func questionCards(_ topic: HealthTopic) -> some View {
-        QuestionCardButton(cards: QuestionCard.byTopic[topic] ?? [], tint: topic.title.tint) { send(.show(.questionCard($0))) }
+    /// A topic's question cards, none when it offers none; a tap opens its card's sheet.
+    @ViewBuilder
+    private func questionCards(_ topic: HealthTopic, _ page: HealthPage) -> some View {
+        if let cards = page.questions[topic], !cards.isEmpty {
+            QuestionCardButton(cards: cards, tint: topic.title.tint) { send(.show(.questionCard($0))) }
+        }
     }
 
     // MARK: Entry

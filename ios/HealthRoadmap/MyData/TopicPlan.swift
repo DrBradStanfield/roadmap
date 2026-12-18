@@ -77,6 +77,8 @@ struct HealthPage {
     /// Screening suggestions by the group id they sit in, for the groups drawn.
     private(set) var screenings: [String: [Suggestion]] = [:]
     let tiles: PlanTiles
+    /// Each topic's question cards, as the bundled catalogue offers them (US-79 AC7); none without it.
+    private(set) var questions: [HealthTopic: [QuestionCard]] = [:]
 
     // Weight & diabetes: waist-to-height (or waist), weight with its BMI, HbA1c.
     private(set) var whtr: DerivedRow?
@@ -130,8 +132,14 @@ struct HealthPage {
         self.init(data: store.myData, plan: store.plan, layout: store.topics, whtr: store.shownChart(for: Self.whtrSummary, series: "whtr")?.history)
     }
 
-    init(data: MyData?, plan: PlanState?, layout: TopicLayout?, whtr whtrHistory: MetricHistory?) {
+    init(data: MyData?, plan: PlanState?, layout: TopicLayout?, whtr whtrHistory: MetricHistory?, questions catalogue: QuestionCatalogue? = .bundled) {
         tiles = PlanTiles(plan)
+        if let catalogue {
+            // A known minor is not offered the cards that discuss medicines; an unknown age is offered every card.
+            var minor = false
+            if case .planned(_, let sections) = plan { minor = sections.contains { $0.cards.contains { $0.suggestions.contains { $0.id == Suggestion.adultsOnly } } } }
+            for topic in HealthTopic.allCases { questions[topic] = catalogue.cards(for: topic, knownMinor: minor) }
+        }
         if case .planned(_, let sections) = plan {
             var cards: [HealthTopic: [PlanCard]] = [:]
             if let layout {

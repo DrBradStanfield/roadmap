@@ -16,6 +16,10 @@ extension Suggestion: Identifiable {
 
     /// The one suggestion with a Dismiss button, which asks "Do you drink alcohol?" (US-60).
     static let reduceAlcohol = "reduce-alcohol"
+
+    /// The one card a known minor gets in place of the plan (health-core adultsOnlyCard, US-07 AC6): the record
+    /// plan's `measures.knownMinor` as it reaches the app.
+    static let adultsOnly = "adults-only"
 }
 
 /// The plan for one record, as the engine's `screenJson` gave it with My health's rows (US-25 AC2).

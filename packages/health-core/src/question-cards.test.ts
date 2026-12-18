@@ -1,44 +1,27 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { planMeasures } from './plan-measures';
-import { QUESTION_CARDS, questionCardsFor } from './question-cards';
+import { QUESTION_CARDS, questionCardsFor, questionCardsResource } from './question-cards';
 import approved from './__fixtures__/question-cards-approved.json';
-
-// Read the original Swift initializers, including their shared strings and the joined blood pressure note.
-// The pin was written once from this helper. Never regenerate it from the catalogue.
-function swiftCards() {
-  const source = readFileSync(join(__dirname, '../../../ios/HealthRoadmap/MyData/QuestionCard.swift'), 'utf8')
-    .replace(/^\s*\/\/.*$/gm, '');
-  const constants = new Map([...source.matchAll(/^private let (\w+) = (".*")$/gm)].map(([, name, value]) => [name, value]));
-  function string(expression: string): string {
-    return expression.split(' + ').map(part => JSON.parse(constants.get(part) ?? part)).join('');
-  }
-  return [...source.matchAll(/static let \w+ = QuestionCard\(\s+id: (".*"),\s+label: (".*"),\s+lead: (".*"),\s+sections: \[([\s\S]*?)\],\s+sources: \[([\s\S]*?)\]\)/g)]
-    .map(([, id, label, lead, sections, sources]) => ({
-      id: string(id), label: string(label), lead: string(lead),
-      sections: [...sections.matchAll(/(bullets|steps)\((".*?"), (?:intro: (.*?), )?\[([\s\S]*?)\](?:, note: (.*))?\),/g)]
-        .map(([, kind, heading, intro, list, note]) => ({
-          heading: string(heading),
-          blocks: [
-            ...(intro ? [{ kind: 'paragraph', text: string(intro) }] : []),
-            { kind, items: list.trim().split(/,\s*\n/).map(item => string(item.trim().replace(/,$/, ''))) },
-            ...(note ? [{ kind: 'note', text: string(note) }] : []),
-          ],
-        })),
-      sources: [...sources.matchAll(/Source\(label: (".*"), url: (".*")\),/g)]
-        .map(([, name, url]) => ({ label: string(name), url: string(url) })),
-    }));
-}
 
 describe('US-77 AC12 approved question cards', () => {
   const content = QUESTION_CARDS.map(({ topic: _topic, ...card }) => card);
-  it('matches the Swift originals, including block kinds and source order', () => {
-    expect(content).toStrictEqual(swiftCards());
+  // US-79 AC6: the committed fixture is the approved reference, written once from the Swift originals, which are gone.
+  it('keeps the approved text, block kinds and source order (US-79 AC6)', () => {
+    expect(content).toStrictEqual(approved);
   });
 
-  it('preserves the approved text independently of the Swift reader', () => {
-    expect(content).toStrictEqual(approved);
+  // US-79 AC7: the iPhone reads which cards a topic offers from its bundled copy, so it keeps no rule of its own.
+  it('gives the iPhone every card and each topic\'s offer for an adult and a known minor (US-79 AC7)', () => {
+    const { cards, topics } = questionCardsResource();
+    expect(cards).toBe(QUESTION_CARDS);
+    for (const minor of [false, true]) {
+      const offer = minor ? topics.minor : topics.adult;
+      expect(Object.keys(offer)).toEqual(['weight', 'cholesterol', 'bloodPressure']);
+      for (const topic of ['weight', 'cholesterol', 'bloodPressure'] as const) {
+        expect(offer[topic]).toEqual(questionCardsFor(topic, { minor }).map(card => card.id));
+      }
+    }
+    expect(topics.minor).toEqual({ weight: ['protein'], cholesterol: [], bloodPressure: [] });
   });
 
   const now = new Date(2026, 11, 18);
