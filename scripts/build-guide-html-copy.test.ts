@@ -44,10 +44,12 @@ afterEach(() => {
 /**
  * The built page in its own jsdom window with scripts on, so its <script> runs on load as a reader's
  * browser runs it. No `clipboard` leaves the page with no clipboard API. The page's setTimeout calls
- * the test's, so fake timers drive its 1.5 s reset.
+ * the test's, so fake timers drive its 1.5 s reset. The page gets a URL because, without one, a failing
+ * assertion on one of its elements prints only a localStorage SecurityError.
  */
 function page(clipboard?: unknown) {
   const { window }: { window: Window } = new JSDOM(html, {
+    url: 'https://example.test/',
     runScripts: 'dangerously',
     beforeParse(w: Window) {
       if (clipboard) Object.defineProperty(w.navigator, 'clipboard', { value: clipboard, configurable: true });
