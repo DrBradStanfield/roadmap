@@ -72,7 +72,7 @@ struct LibraryReader: View {
                 // The sections belong to this page: another page drawn here starts each drawing's playback afresh.
                 .id(page.id)
                 .padding(.top, 36)
-                LibrarySources(sources: page.sources, folds: read.reading.folds).padding(.top, 48)
+                if !page.sources.isEmpty { LibrarySources(sources: page.sources, folds: read.reading.folds).padding(.top, 48) }
             }
             .frame(maxWidth: measure, alignment: .leading)
             .padding(.horizontal, 20)

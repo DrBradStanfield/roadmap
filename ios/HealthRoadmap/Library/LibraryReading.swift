@@ -50,12 +50,14 @@ struct LibraryRead: Equatable, Sendable {
     let reading: LibraryReading
 }
 
-/// An older over-the-air engine omits the AC35 fields and keeps the separator in text.
-/// Resolve its list rules here so both plain and illustrated lists draw the same answer.
-struct ReadingList {
-    struct Item {
+/// A list as the app draws it: its layout, whether its rows share a label column, and each item's label, text and
+/// whole words. Health-core decides these (US-77 AC35); `OlderEngine` fills any the answer leaves out.
+struct ReadingList: Equatable {
+    struct Item: Equatable {
         let label: String?
+        /// The words after the label, without the space that follows it.
         let text: String
+        /// The item's words exactly as the page gives them: what bullets, steps and VoiceOver read.
         let whole: String
     }
     let layout: LibraryListLayout
@@ -63,25 +65,55 @@ struct ReadingList {
     let items: [Item]
 
     init(_ items: [LibraryReadingItem], ordered: Bool, layout: LibraryListLayout?, labelColumn: Bool?) {
-        let resolved = layout ?? (ordered ? .steps : (items.count > 1 && items.allSatisfy { $0.label != nil } ? .rows : .bullets))
+        let resolved = layout ?? OlderEngine.layout(items, ordered: ordered)
         self.layout = resolved
-        self.labelColumn = labelColumn ?? (resolved == .rows && items.allSatisfy { ($0.label ?? "").count <= 12 })
-        self.items = items.map { item in
-            if let whole = item.whole { return Item(label: item.label, text: item.text, whole: whole) }
-            let text = item.label != nil && item.text.hasPrefix(" ") ? String(item.text.dropFirst()) : item.text
-            return Item(label: item.label, text: text, whole: (item.label ?? "") + item.text)
-        }
+        self.labelColumn = labelColumn ?? (resolved == .rows && OlderEngine.labelColumn(items))
+        self.items = items.map { item in item.whole.map { Item(label: item.label, text: item.text, whole: $0) } ?? OlderEngine.item(item) }
     }
 }
 
+/// Why this exists: an engine built before US-77 AC35 (an over-the-air engine this app may still run) sends none of
+/// health-core's presentation fields: no list `layout`, `labelColumn` or item `whole`, no About `label`, no
+/// `foldSources`, and it keeps the space after a label in the item's text. For such an answer the app decides them
+/// itself, here and nowhere else, exactly as it did before AC35, so an older engine draws what it always drew.
+/// health-core's own rules (packages/health-core/src/library/reading.ts) give the same answers for every page.
+enum OlderEngine {
+    /// Labels this short or shorter share one column.
+    static let columnLabel = 12
+
+    /// Steps when ordered; rows when more than one item and every item has a label; bullets otherwise.
+    static func layout(_ items: [LibraryReadingItem], ordered: Bool) -> LibraryListLayout {
+        if ordered { return .steps }
+        return items.count > 1 && items.allSatisfy { $0.label != nil } ? .rows : .bullets
+    }
+
+    /// Rows share a label column when no label is longer than `columnLabel` characters.
+    static func labelColumn(_ items: [LibraryReadingItem]) -> Bool {
+        items.allSatisfy { ($0.label ?? "").count <= columnLabel }
+    }
+
+    /// The item's whole is its label then its text; a row shows the text without its leading space.
+    static func item(_ item: LibraryReadingItem) -> ReadingList.Item {
+        let text = item.label != nil && item.text.hasPrefix(" ") ? String(item.text.dropFirst()) : item.text
+        return ReadingList.Item(label: item.label, text: text, whole: (item.label ?? "") + item.text)
+    }
+
+    /// "About" and the page's title.
+    static func aboutLabel(_ title: String) -> String { "About \(title)" }
+
+    /// A library page folds its sources; a question card shows them open.
+    static let pageFoldsSources = true
+    static let cardFoldsSources = false
+}
+
 extension LibraryLink {
-    var displayLabel: String { label ?? "About \(title)" }
+    var displayLabel: String { label ?? OlderEngine.aboutLabel(title) }
 }
 
 extension LibraryReading {
-    var folds: Bool { foldSources ?? true }
+    var folds: Bool { foldSources ?? OlderEngine.pageFoldsSources }
 }
 
 extension QuestionCard {
-    var folds: Bool { foldSources ?? false }
+    var folds: Bool { foldSources ?? OlderEngine.cardFoldsSources }
 }

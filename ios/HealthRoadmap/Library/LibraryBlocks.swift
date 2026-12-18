@@ -154,7 +154,7 @@ struct ListPiece: View {
     }
 
     private var rows: some View {
-        let columns = list.labelColumn && !typeSize.isAccessibilitySize
+        let columns = list.labelColumn(at: typeSize)
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(list.items.enumerated()), id: \.offset) { index, item in
                 if index > 0 { Divider() }
@@ -174,6 +174,12 @@ struct ListPiece: View {
             }
         }
     }
+}
+
+extension ReadingList {
+    /// Whether the rows set their labels in a column at this text size: never at an accessibility size, where each
+    /// label stacks above its text.
+    func labelColumn(at size: DynamicTypeSize) -> Bool { labelColumn && !size.isAccessibilitySize }
 }
 
 /// Body text for reading: the body style, a little extra leading, never cut short.
