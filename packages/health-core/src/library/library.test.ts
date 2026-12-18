@@ -115,6 +115,15 @@ describe('ABOUT_PAGE_FOR_METRIC', () => {
     }
     for (const key of ['egfr', 'bmi', 'whtr', 'nonHdl', 'blood_pressure']) expect(ABOUT_PAGE_FOR_METRIC[key], key).toBeDefined();
   });
+
+  // US-77 AC41: both apps open a screening's guide from this table alone, so the pairs are pinned here.
+  it('names each screening its own guide', () => {
+    const pages = Object.fromEntries(SCREENING_RULES.filter(r => r.id !== 'endometrial').map(r => [r.id, ABOUT_PAGE_FOR_METRIC[r.id]]));
+    expect(pages).toEqual({
+      colorectal: 'screening-colorectal', breast: 'screening-breast', cervical: 'screening-cervical',
+      lung: 'screening-lung', prostate: 'screening-prostate', dexa: 'screening-bone-density',
+    });
+  });
 });
 
 describe('library pages: each quoted threshold equals its engine constant', () => {
