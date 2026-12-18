@@ -12,6 +12,7 @@
 // or ENGINE_VERSION. A sidecar, health-engine.json, tells the app the bundled
 // engine's version, bridge and schema without loading it (D3, US-25 AC18).
 // release-engine.mjs reuses bundleEngine, bundleFacts and checkParity.
+import { require as requireTs } from 'tsx/cjs/api';
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -147,9 +148,16 @@ export function copyCaseTables(from, to) {
   return names;
 }
 
+// Static education ships with the app, outside the executable engine and its bridge.
+export function writeQuestionCards(directory) {
+  const { QUESTION_CARDS } = requireTs('../../packages/health-core/src/question-cards.ts', import.meta.url);
+  writeFileSync(join(directory, 'question-cards.json'), JSON.stringify(QUESTION_CARDS) + '\n');
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const version = process.env.ENGINE_VERSION ? Number(process.env.ENGINE_VERSION) : commitVersion();
   await bundleEngine(engineOut, version);
+  writeQuestionCards(dirname(engineOut));
   const count = checkParity(engineOut, fixtures);
   // The upload decisions table both clients pin (UploadDecisionPinsTests.swift; the web's upload-decisions pins).
   copyFileSync(join(repo, 'packages/health-core/src/__fixtures__/upload-decisions.json'), join(fixtures, 'upload-decisions.json'));
