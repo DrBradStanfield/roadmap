@@ -23,7 +23,9 @@ export type MetricTypeValue = typeof METRIC_TYPES[number];
 /** This year in the zone furthest ahead (UTC+14), as `birthInFuture` judges the
  *  month. Read at each check, so a tab or server left running across New Year
  *  takes the new year. */
-const latestYear = (now: string | Date = new Date()) => Number(latestDayOnEarth(now).slice(0, 4));
+// A day that cannot be read falls back to the real one, so a check with no birth in it never throws.
+const latestYear = (now: string | Date = new Date()) =>
+  Number(latestDayOnEarth(Number.isNaN(new Date(now).getTime()) ? new Date() : now).slice(0, 4));
 const notFutureYear = (year: number) => year <= latestYear();
 /** The earliest birth year taken; the iPhone's picker copy is pinned by __fixtures__/shared-constants.json (US-25 AC42). */
 export const BIRTH_YEAR_MIN = 1900;
@@ -92,7 +94,7 @@ export const healthInputSchema = z.object({
 // Keep the exported schema live for direct parses. Reuse one schema for calls
 // with a supplied clock so we don't rebuild the whole object on every keystroke.
 let cached: { year: number; schema: typeof healthInputSchema } | undefined;
-function healthInputSchemaAt(now: string | Date) {
+export function healthInputSchemaAt(now: string | Date) {
   const year = latestYear(now);
   if (cached?.year !== year) {
     const birthYear = birthYearField((value) => value <= year);
