@@ -6,8 +6,10 @@ function secure(url: string) {
   catch { return false; }
 }
 
-export function LibrarySources({ sources }: { sources: readonly LibrarySource[] }) {
-  return <details>
+// A page passes health-core's `foldSources`; a question sheet, when the web has one, will pass its card's own.
+export function LibrarySources({ sources, fold }: { sources: readonly LibrarySource[]; fold: boolean }) {
+  if (sources.length === 0) return null;
+  return <details open={!fold}>
     <summary>{libraryLabels.sources}</summary>
     <ul>{sources.map(({ label, url }, i) => <li key={i}>
       {secure(url) ? <a href={url} rel="noopener noreferrer" target="_blank">{label}</a> : label}

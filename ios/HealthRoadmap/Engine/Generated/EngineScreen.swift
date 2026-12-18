@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c1fbf94b8ecf389c
+// contractHash: 82dfdda4b92d9fb6
 
 import Foundation
 
@@ -262,6 +262,7 @@ struct QuestionCard: Decodable, Equatable, Sendable {
     var intro: String?
     let sections: [LibrarySection]
     let sources: [LibrarySource]
+    var foldSources: Bool?
 }
 
 struct QuestionCards: Decodable, Equatable, Sendable {

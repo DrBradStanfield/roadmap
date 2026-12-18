@@ -46,5 +46,5 @@ export const appAlcoholQuestion = (answer: AlcoholAnswer | undefined, inCloud: b
 };
 
 /** The plan's suggestions with those words on the reduce-alcohol one, as the engine sends them. */
-export const withAppAlcoholQuestion = <S extends { id: string }>(suggestions: S[], answer: AlcoholAnswer | undefined, inCloud: boolean) =>
-  suggestions.map((s) => (s.id === REDUCE_ALCOHOL_ID ? { ...s, alcoholQuestion: appAlcoholQuestion(answer, inCloud) } : s));
+export const withAppAlcoholQuestion = <S extends { id: string }>(suggestions: S[], alcoholQuestion: ReturnType<typeof appAlcoholQuestion>) =>
+  suggestions.map((s) => (s.id === REDUCE_ALCOHOL_ID ? { ...s, alcoholQuestion } : s));
