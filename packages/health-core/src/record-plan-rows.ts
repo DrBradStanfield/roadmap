@@ -1,6 +1,6 @@
 // What the iPhone's My health draws from the plan rows (lead SH-PLANROWS): health-core's planRows,
-// cholesterolRows and egfrSubject over the screen answer's own rows and tiles, by the phone's row ids
-// (`lab:<series>` for a lab test, else the metric). An optional addition to `myData`: the app draws what it is
+// cholesterolRows and egfrSubject over the screen answer's own rows and tiles, by the row ids the caller's
+// `idOf` gives (the iPhone: `lab:<series>` for a lab test, else the metric). An optional addition to `myData`: the app draws what it is
 // given, and an absent field draws none of these rows.
 import { LAB_EGFR, TILE_PAGES, egfrSubject, planRows, type ValueSubject } from './plan-rows';
 import { cholesterolRows } from './plan-topics';

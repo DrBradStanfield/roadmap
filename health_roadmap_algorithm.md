@@ -1530,7 +1530,7 @@ target or cut-off line (waist-to-height included); `row-target.ts` and `referenc
 engine. A lab test keeps the range its report printed, when it printed one. The Weight row's line is its BMI, as a
 plain number. eGFR shows as a plain number (the lab's, else worked out from creatinine),
 with no stage word. The tiles show waist-to-height, BMI, ideal body weight, daily protein and non-HDL cholesterol as
-plain numbers, each with a "what it is" line (`ios/engine/record-tiles.ts`).
+plain numbers, each with a "what it is" line (`packages/health-core/src/record-tiles.ts`).
 
 ### 14.4 Question cards and library pages
 
