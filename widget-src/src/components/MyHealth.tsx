@@ -99,7 +99,7 @@ export interface MyHealthProps {
   readyTitleRef?: RefObject<HTMLHeadingElement>;
 }
 
-/** The phone's jump pills (US-62 AC17): ids only, their words TOPICS'. */
+/** The phone's jump pills, the iPhone's set (US-79 AC29): ids only. */
 const PILLS: readonly TopicId[] = ['bloodTests', 'screening', 'supplements'];
 const titleOf = (id: TopicId) => TOPICS.find(t => t.topic === id)!.title;
 

@@ -76,7 +76,7 @@ export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = ['psa-schedule.ts', 'reminder-sch
  *  screening-inputs.ts import them, as data the engine never runs for a card. */
 export const EXCLUDED_INPUTS = [
   ...RECORD_PLAN_EXCLUDED.filter((path) => !PLAN_EXCLUDED_THE_IPHONE_ALLOWS.includes(path)),
-  'plan-forms.ts', 'egfr-links.ts', 'medication-hints.ts', 'reference-hints.ts',
+  'egfr-links.ts', 'medication-hints.ts', 'reference-hints.ts',
 ];
 
 /** Text only an excluded part writes: the record plan's shared text (card ids, grade and eGFR stage words), plus

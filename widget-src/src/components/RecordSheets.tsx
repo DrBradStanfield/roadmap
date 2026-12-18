@@ -40,8 +40,10 @@ export function sheetTransition(state: Sheet, event: Action): Sheet {
       if (state.kind !== 'medicine') return state;
       const choice = state.row.choices.find(c => c.value === event.drug);
       const dose = state.dose;
-      return { ...state, drug: event.drug, dose: dose.kind === 'listed' && !choice?.doses.includes(dose.mg)
-        ? { kind: 'empty' } : dose };
+      // A dose the new medicine does not list goes; so does a held off-list dose of a fixed-dose class.
+      const gone = dose.kind === 'listed' ? !choice?.doses.includes(dose.mg)
+        : dose.kind === 'typed' && !state.row.typedDose && event.drug !== state.row.drug;
+      return { ...state, drug: event.drug, dose: gone ? { kind: 'empty' } : dose };
     }
     case 'dose': return state.kind === 'medicine' ? { ...state, dose: event.dose } : state;
   }

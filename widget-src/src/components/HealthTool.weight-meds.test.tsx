@@ -277,7 +277,7 @@ describe('US-06 AC5 and US-07 AC6, age on the record page', () => {
   });
 });
 
-it('US-79 AC29 keeps the held fixed dose when the medicine changes', async () => {
+it('US-79 AC29 a held off-list dose stays with its own medicine, never moves to another', async () => {
   const view = await guestWith({ sex: 'male', weight: 80, meds: [['bempedoic_acid', 'bempedoic_acid', 90]] });
   await view.findByText(/Bempedoic acid 90 mg/);
   const sheet = openRecordSheet(view, /^Bempedoic/);
@@ -285,6 +285,10 @@ it('US-79 AC29 keeps the held fixed dose when the medicine changes', async () =>
   expect(dose.selectedOptions[0].textContent).toBe('90 mg');
   expect(dose.selectedOptions[0].disabled).toBe(true);
   fireEvent.change(sheet.getByLabelText('Medicine'), { target: { value: 'bempedoic_acid_ezetimibe' } });
+  expect((sheet.getByText('Save') as HTMLButtonElement).disabled).toBe(true);
+  expect((sheet.getByLabelText('Dose') as HTMLSelectElement).selectedOptions[0].textContent).not.toBe('90 mg');
+  fireEvent.change(sheet.getByLabelText('Dose'), { target: { value: '180' } });
   fireEvent.click(sheet.getByText('Save'));
-  await view.findByText('Bempedoic acid with Ezetimibe 90 mg');
+  await view.findByText(/Bempedoic acid with Ezetimibe 180 mg/);
+  expect(view.queryByText(/Ezetimibe 90 mg/)).toBeNull();
 });
