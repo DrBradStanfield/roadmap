@@ -4,7 +4,7 @@
  * native client replays one table (`__fixtures__/vo2max-band-cases.json`, vo2max-band-cases.test.ts)
  * instead of keeping its own copy unchecked. Display only: no cut-point, band or word lives here.
  * Read by the table only, until an engine field serves it (the engine sends the bands alone today,
- * ios/engine/my-data.ts `vo2Bands`); each function is pure over the row that field sends.
+ * record-rows.ts `vo2Bands`); each function is pure over the row that field sends.
  */
 import type { Vo2MaxBand, Vo2MaxBandsRow } from './vo2max-bands';
 

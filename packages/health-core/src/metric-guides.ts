@@ -15,7 +15,7 @@
  * Keys: metric types from mappings.ts (blood pressure as one, `blood_pressure`), height,
  * MEDICATION_KEYS without the two escalation answers, and the four Apple Health metrics in snake case
  * (the app's `LiveMetric.guideKey`). The iOS engine serves them on
- * My health (ios/engine/my-data.ts), so a correction ships over the air (ios/architecture.md D3).
+ * My health (record-rows.ts), so a correction ships over the air (ios/architecture.md D3).
  */
 import { GUIDE_REFERENCES, SUGGESTION_EVIDENCE, STAT_CARD_EVIDENCE, getBmiEvidence, getIbwEvidence, type SuggestionReference } from './evidence';
 

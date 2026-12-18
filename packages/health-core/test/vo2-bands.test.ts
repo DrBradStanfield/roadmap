@@ -1,9 +1,10 @@
 // US-56 AC8: the engine serves the person's VO2 max band row (FRIEND 2022, vo2max-bands.ts)
 // on My data, for their age today. No VO2 max value enters the engine (AC1).
 import { describe, expect, it } from 'vitest';
-import { myData, newRecord } from './my-data';
-import { stampProfile } from '../../packages/health-core/src/state-edits';
-import { VO2MAX_BANDS_NOTE, vo2MaxBandsFor } from '../../packages/health-core/src/vo2max-bands';
+import { newRecord } from '../../../ios/engine/my-data';
+import { myData } from '../src/record-rows';
+import { stampProfile } from '../src/state-edits';
+import { VO2MAX_BANDS_NOTE, vo2MaxBandsFor } from '../src/vo2max-bands';
 
 const NOW = '2026-10-15T12:00:00.000Z';
 const person = (sex?: 'male' | 'female', birthYear?: number, birthMonth?: number) =>

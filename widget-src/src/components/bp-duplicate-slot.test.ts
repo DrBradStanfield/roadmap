@@ -7,7 +7,7 @@ import { createEmptyFile, createMeasurement, type RoadmapFile } from '../../../p
 import { computePlan } from '../../../packages/health-core/src/plan';
 import { redactRecord } from '../../../packages/health-core/src/mcp-read-tools';
 import { currentValueRows } from '../../../packages/health-core/src/blood-tests';
-import { myData } from '../../../ios/engine/my-data';
+import { myData } from '../../../packages/health-core/src/record-rows';
 import { metricHistory } from '../../../ios/engine/my-data-forms';
 import { gradingOf, rowGradeContext } from '../../../packages/health-core/src/row-grade';
 import { valueView } from '../storage/store-value-saves';

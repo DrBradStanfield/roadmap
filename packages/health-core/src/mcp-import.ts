@@ -16,13 +16,11 @@ import {
 } from './lab-extraction';
 import { oneLine } from './plan';
 import {
-  type BulkRow,
-  bulkAppendValues,
   type EditContext,
-  slotIndex,
-  slotKey,
   stampUpdatedAt,
 } from './record-edits';
+import { slotKey } from './record-edit-rules';
+import { slotIndex, type BulkRow, bulkAppendValues } from './record-edits-bulk';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import { isReadableRow } from './readable-rows';
 import type { RoadmapFile } from './roadmap-file';

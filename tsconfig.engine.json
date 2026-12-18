@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["ios/engine/*.ts"]
+  "include": ["ios/engine/*.ts", "packages/health-core/test/*.ts"]
 }
