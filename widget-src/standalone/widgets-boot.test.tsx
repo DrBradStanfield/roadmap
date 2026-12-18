@@ -124,7 +124,7 @@ it.each(['fails', 'succeeds'] as const)('keeps blocks hidden after another tab l
     for (const block of blocks) expect(block.style.display).toBe('none');
 
     await act(async () => {
-      if (outcome === 'fails') reject(new StorageError('The saved record could not be read', 'local'));
+      if (outcome === 'fails') reject(new StorageError('The saved record could not be read', 'local', undefined, undefined, undefined, 'no-answer'));
       else resolve();
       await started;
     });
