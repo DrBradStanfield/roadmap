@@ -3,7 +3,8 @@ import UIKit
 import SwiftUI
 
 /// The two tabs (US-73 AC1): My health, which the app opens on, then Chat (US-52). No Library tab (Brad
-/// 2026-12-09): library text opens from question buttons in context. The web twin is
+/// 2026-12-09): library text opens from question buttons in context, and the list of every guide from the Guides
+/// row at the foot of My health (US-77 AC42). The web twin is
 /// widget-src/src/components/BottomTabBar.tsx. Each tab sits in a navigation stack;
 /// My health has no bar (Brad 2026-10-22, US-25 AC17), and a strip of its background keeps
 /// rows from the clock.

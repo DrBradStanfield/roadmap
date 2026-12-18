@@ -60,4 +60,22 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertEqual(LibraryLoad<Int>(nil), .failed)
         XCTAssertEqual(LibraryLoad<Int>(3), .loaded(3))
     }
+
+    /// US-77 AC42: the Guides list draws the engine's index as it comes, every page once in the library's order,
+    /// the three pages no question opens included; no answer is the unavailable screen.
+    func testTheGuidesListHoldsEveryPageInTheLibrarysOrder_US77_AC42() throws {
+        let engine = try HealthEngine()
+        guard case .loaded(let index) = LibraryLoad(try? engine.blocking({ try $0.libraryIndex() })) else {
+            return XCTFail("the engine's index loads")
+        }
+        XCTAssertEqual(index.groups.map { $0.pages.map(\.id) }, [
+            ["cholesterol-apob", "lpa", "blood-pressure", "blood-sugar", "kidney-function"],
+            ["weight-waist", "protein"],
+            ["screening-colorectal", "screening-breast", "screening-cervical", "screening-lung", "screening-prostate",
+             "screening-bone-density"],
+            ["urgent-care", "questions-for-doctor"],
+        ])
+        XCTAssertEqual(index.groups.flatMap(\.pages).first { $0.id == "urgent-care" }?.title, "When to seek urgent care")
+        XCTAssertEqual(LibraryLoad<LibraryIndex>(nil), .failed)
+    }
 }
