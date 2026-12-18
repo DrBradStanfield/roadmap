@@ -1,0 +1,2 @@
+id,area,title,kind,status,evidence,pr,needs_brad
+debounced-save,web saves,One waiting save owns its timer,implicit state,done,"US-06 AC15 (2026-12-18). widget-src/src/lib/useDebouncedSave.ts:31 shares one transition across all queue operations. At b029859af lines 24-68 held the timer and callback separately and repeated the dequeue in flush and expiry. useDebouncedSave.test.ts covers the state table and caller behaviour.",3057,no
