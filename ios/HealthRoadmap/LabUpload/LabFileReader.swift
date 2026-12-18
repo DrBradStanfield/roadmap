@@ -163,7 +163,7 @@ enum LabFileReader {
 
     static func isTextPage(_ text: String, threshold: Int) -> Bool { text.count > threshold }
 
-    /// Text cut to at most `limit` UTF-16 units on the web's boundary (widget-src/src/lib/cut-text.ts, US-12 AC13):
+    /// Text cut to at most `limit` UTF-16 units on the web's boundary (packages/health-core/src/cut-text.ts, US-12 AC13):
     /// the last line end, else the last space, else the limit backed out of a number and a surrogate pair.
     static func cutText(_ text: String, limit: Int) -> (String, Bool) {
         let units = Array(text.utf16)
