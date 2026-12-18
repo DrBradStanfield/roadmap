@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 import type { ScreeningHistoryEntry } from '@roadmap/health-core/screening-history';
 import { SCREENING_RULES } from '@roadmap/health-core/screening-rules';
 import type { Suggestion } from '@roadmap/health-core/types';
@@ -74,11 +74,11 @@ export function Questions({ ids, cards, send }: { ids?: string[]; cards?: Questi
 
 export function Medicines({ rows, send }: { rows: MedicineRow[]; send: Send }) {
   if (!rows.length) return null;
-  return <div className="section-card">
+  return <div className="section-card mh-rows-card">
     <h4 className="mh-group-label">Medications</h4>
     {rows.map(row => <button type="button" key={row.key} className="mh-record-row" aria-haspopup="dialog"
       onClick={e => send({ kind: 'medicine', row, opener: e.currentTarget })}>
-      <span>{row.label}</span><span>{row.summary ?? 'Add'}</span>
+      <span>{row.label}</span><span className={row.summary ? 'mh-record-value' : 'mh-record-add'}>{row.summary ?? 'Add'}</span>
     </button>)}
   </div>;
 }
@@ -163,21 +163,24 @@ function authority(s: Suggestion) {
 export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanView; send: Send }) {
   const { screeningNote, screenings } = screen.myData;
   if (screeningNote) return <p className="mh-screening-note">{screeningNote}</p>;
-  return <>{screenings.map(section => <div key={section.id} className="section-card">
+  // As the iPhone's rows: the test recorded under the name, the plan's line under that, "Add" alone on the right;
+  // the section's intro under its card.
+  return <>{screenings.map(section => <Fragment key={section.id}><div className="section-card mh-rows-card">
     {section.groups.map(group => {
       const suggestions = plan.layout?.screenings.find(g => g.group === group.id)?.suggestions;
+      const recorded = summary(group, screen);
       return <button key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
         onClick={e => send({ kind: 'screening', id: group.id, opener: e.currentTarget })}>
         <span>{group.title || section.title}
+          {recorded && <span className="mh-record-summary">{recorded}</span>}
           {suggestions?.map(s => <span key={s.id} className="md-row-meta">{[
             s.id.endsWith('-overdue') || s.id.endsWith('-upcoming') ? s.description : s.title, authority(s),
           ].filter(Boolean).join(' · ')}</span>)}
         </span>
-        <span>{summary(group, screen) || 'Add'}</span>
+        {!recorded && <span className="mh-record-add">Add</span>}
       </button>;
     })}
-    <p className="health-section-desc">{section.intro}</p>
-  </div>)}</>;
+  </div><p className="mh-card-foot">{section.intro}</p></Fragment>)}</>;
 }
 
 export function RecordSheet({ state, send, screen, plan, save, fields }: {
