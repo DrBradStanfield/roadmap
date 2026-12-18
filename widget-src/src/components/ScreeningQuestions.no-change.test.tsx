@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 /**
- * US-06, audit A2-1 step 7: the web screening questions read the one screening table
- * (screeningForm) instead of their own ages and gates, and nothing a person sees changes.
- * This pin was written on the old JSX and its snapshot taken there: for every age and sex
- * in the grid, with no answers and with every answer, plus the follow-up states, the
- * cancer screening card's groups, notes, labels, controls and text must stay the same.
+ * US-79 AC29 pins the shared record screen's cancer screening card across the
+ * age and sex grid, with no answers, every answer and specific follow-up states.
+ * Capture the supplied groups and intro alongside the web fields and notes.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
@@ -79,7 +77,7 @@ const EVERY: Record<string, string> = {
   endometrial_discussion: 'discussed', endometrial_abnormal_bleeding: 'no',
 };
 
-describe('US-06 A2-1 step 7 — the cancer screening card does not change', () => {
+describe('US-79 AC29 — the cancer screening card as the shared record screen builds it', () => {
   for (const sex of SEXES) {
     it(`no answers, ${sex ?? 'no sex'}, across the age grid`, () => {
       expect(Object.fromEntries(AGES.map(age => [age, cancerCard(sex, age, {})]))).toMatchSnapshot();
