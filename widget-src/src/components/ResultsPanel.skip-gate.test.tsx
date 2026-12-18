@@ -63,6 +63,53 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks(); });
 
+// US-79 AC18: keep every argument and repeated call, including any unexpected metadata.
+const pdfEvents = () => mocks.trackProductEvent.mock.calls.filter(([name]) => name.startsWith('pdf_'));
+const submitted = ['pdf_email_submitted'];
+const opened = ['pdf_window_opened'];
+
+describe('US-79 AC18 — PDF events', () => {
+  it('an invalid address sends nothing, then a valid one counts before the report and after print', async () => {
+    mocks.skip.value = false;
+    const view = showPlan();
+    const input = view.getByLabelText('Email for your PDF');
+    fireEvent.change(input, { target: { value: 'invalid' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await view.findByText('Please enter a valid email address');
+    expect(pdfEvents()).toEqual([]);
+    expect(mocks.getReportHtml).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: 'reader@example.com' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(pdfEvents()).toEqual([submitted]);
+    await waitFor(() => expect(mocks.markReportEmailCaptured).toHaveBeenCalledOnce());
+    expect(pdfEvents()).toEqual([submitted, opened]);
+    const order = (name: string) => mocks.trackProductEvent.mock.invocationCallOrder[
+      mocks.trackProductEvent.mock.calls.findIndex(([event]) => event === name)
+    ];
+    expect(order('pdf_email_submitted')).toBeLessThan(mocks.getReportHtml.mock.invocationCallOrder[0]);
+    expect(order('pdf_window_opened')).toBeGreaterThan(print.mock.invocationCallOrder[0]);
+    expect(order('pdf_window_opened')).toBeLessThan(mocks.sendGuestReport.mock.invocationCallOrder[0]);
+  });
+
+  it('double Enter and a retry after failed enrolment count each event once across two prints', async () => {
+    mocks.skip.value = false;
+    mocks.sendGuestReport.mockResolvedValueOnce({ success: false, error: 'Please retry' });
+    const view = showPlan();
+    const input = view.getByLabelText('Email for your PDF');
+    fireEvent.change(input, { target: { value: 'reader@example.com' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await view.findByText('Please retry');
+    expect(print).toHaveBeenCalledOnce();
+    expect(pdfEvents()).toEqual([submitted, opened]);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(mocks.markReportEmailCaptured).toHaveBeenCalledOnce());
+    expect(print).toHaveBeenCalledTimes(2);
+    expect(pdfEvents()).toEqual([submitted, opened]);
+  });
+});
+
 describe('US-44 AC2 — gate skipped: Save as PDF straight away, nothing persisted', () => {
   it('shows Save as PDF on first render, with no gating email box and no write to the record', () => {
     const view = showPlan();
@@ -118,6 +165,10 @@ describe('US-44 AC3/AC4 — the optional reminders line', () => {
     expect(mocks.markReportEmailCaptured).toHaveBeenCalledOnce();
     expect(view.getByRole('button', { name: 'Save as PDF' })).toBeTruthy();
     expect(view.container.querySelector('input[type="email"]')).toBeNull();
+    expect(pdfEvents()).toEqual([]);
+    fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+    expect(pdfEvents()).toEqual([opened]);
   });
 
   it('rejects a bad address without calling the server', () => {
@@ -220,10 +271,12 @@ describe('US-18 AC6 — a refused print window is never silent', () => {
     fireEvent.change(view.container.querySelector('#guestEmail')!, { target: { value: 'reader@example.com' } });
     fireEvent.click(view.getAllByRole('button', { name: GUEST_CAPTURE_BUTTON_LABEL })[0]);
     await waitFor(() => expect(view.getByText(BLOCKED)).toBeTruthy());
+    expect(pdfEvents()).toEqual([submitted, ['pdf_window_blocked']]);
     vi.mocked(window.open).mockImplementation(() => ({ document: { write: vi.fn(), close: vi.fn() }, print }) as unknown as Window);
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
     await waitFor(() => expect(print).toHaveBeenCalledOnce());
     await waitFor(() => expect(view.queryByText(BLOCKED)).toBeNull());
+    expect(pdfEvents()).toEqual([submitted, ['pdf_window_blocked'], opened]);
   });
 
   it('skip-gate (/pages/start): the header Save as PDF says so when its own window is refused, and clears on success', async () => {
@@ -280,7 +333,7 @@ describe('US-18 AC6 — a refused print window is never silent', () => {
     expect(window.open).not.toHaveBeenCalled();
     expect(mocks.markReportEmailCaptured).toHaveBeenCalledOnce();
     expect(view.getByText(BLOCKED)).toBeTruthy();
-    expect(blockedEvents()).toEqual([['pdf_window_blocked']]);
+    expect(pdfEvents()).toEqual([submitted, ['pdf_window_blocked']]);
   });
 
   it('Save as PDF whose report could not be built counts as a refusal', async () => {
@@ -314,12 +367,12 @@ describe('US-18 AC6 — a refused print window is never silent', () => {
     expect(view.getByText(BLOCKED).closest('.mh-pdf')).toBe(buttons[0].closest('.mh-pdf')); // the PDF box's one region (AC8)
   });
 
-  it('a window that opens shows no message and fires no event', async () => {
+  it('a window that opens shows no message and counts only the open', async () => {
     const view = showPlan();
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
     await waitFor(() => expect(print).toHaveBeenCalledOnce());
     expect(view.queryByText(BLOCKED)).toBeNull();
-    expect(blockedEvents()).toEqual([]);
+    expect(pdfEvents()).toEqual([opened]);
   });
 });
 
@@ -551,12 +604,14 @@ describe('US-09 AC19 — the storage button\'s attention flag', () => {
         fillAndCapture(view);
         await waitFor(() => expect(mocks.sendGuestReport).toHaveBeenCalledTimes(1));
         expect(print).toHaveBeenCalledOnce();
+        expect(pdfEvents()).toEqual([submitted, opened]);
         fireEvent.click(deleteButton());
         await waitFor(() => expect(view.getByRole('button', { name: GUEST_CAPTURE_BUTTON_LABEL })).toBeTruthy());
         freshEnter(view, 'next@example.com');
         await waitFor(() => expect(mocks.sendGuestReport).toHaveBeenCalledTimes(2));
         expect(mocks.sendGuestReport).toHaveBeenLastCalledWith('next@example.com');
         expect(print).toHaveBeenCalledTimes(2);
+        expect(pdfEvents()).toEqual([submitted, opened]);
       });
 
       it('pending send, then another device\'s erase: the old send succeeding leaves the new box and no pulse', async () => {
@@ -622,6 +677,7 @@ describe('US-09 AC19 — the storage button\'s attention flag', () => {
     expect(attention(view)).toBe('false');
     fireEvent.click(view.getAllByRole('button', { name: 'Save as PDF' })[0]);
     await waitFor(() => expect(print).toHaveBeenCalledOnce());
+    expect(pdfEvents()).toEqual([]);
     expect(attention(view)).toBe('false');
   });
 });
