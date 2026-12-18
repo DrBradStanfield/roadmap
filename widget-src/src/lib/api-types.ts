@@ -12,7 +12,7 @@ import type { DocumentType } from '@roadmap/health-core/validation';
 import type { DocumentView } from '@roadmap/health-core/document-save';
 import type { ApiMeasurement, ApiMedication, ApiScreening } from '@roadmap/health-core/mappings';
 import type { MedicationChange } from '@roadmap/health-core/medication-annotations';
-import type { MeasurementRefusal } from '@roadmap/health-core/record-edits';
+import type { MeasurementRefusal } from '@roadmap/health-core/record-edits-bulk';
 import type { AdditionalLabValue, RefusedLabValue, UnreadLabValue } from '@roadmap/health-core/lab-extraction';
 export type { AdditionalLabValue };
 import type { ExtractionStopCode } from '@roadmap/health-core/models';

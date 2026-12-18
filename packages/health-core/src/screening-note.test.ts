@@ -43,7 +43,8 @@ describe('US-62 AC41: the screening note', () => {
   // form's (recordScreeningForms over input-form.ts screeningForm and screeningNote), its medicine questions health-core's
   // record form, its plan computeRecordPlan: the engine holds no copy of the words and builds no basis of its own.
   it('US-62 AC42, US-77: the iPhone engine builds its questions from the record composition and holds no copy of the words', () => {
-    const engine = readFileSync(new URL('../../../ios/engine/my-data-forms.ts', import.meta.url), 'utf8');
+    const engine = ['../../../ios/engine/my-data-forms.ts', './record-forms.ts']
+      .map((path) => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
     expect(engine).toMatch(/import \{[^}]*\brecordScreeningForms\b[^}]*\} from '[^']*record-screening-form';/);
     expect(engine).toMatch(/import \{[^}]*\brecordMedicationForm\b[^}]*\} from '[^']*record-medication-form';/);
     expect(engine).toMatch(/import \{[^}]*\bcomputeRecordPlan\b[^}]*\} from '[^']*record-plan';/);
@@ -57,7 +58,8 @@ describe('US-62 AC41: the screening note', () => {
   });
   // US-30 AC11: no client computes a plan basis of its own; the iPhone's record build needs none (US-77).
   it('US-30 AC11: the iPhone engine computes no plan basis of its own', () => {
-    const source = readFileSync(new URL('../../../ios/engine/my-data-forms.ts', import.meta.url), 'utf8');
+    const source = ['../../../ios/engine/my-data-forms.ts', './record-forms.ts']
+      .map((path) => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
     expect(source).not.toMatch(/\bplanBasisOf\b/);
     expect(source).not.toMatch(/\bplanAndBasis\(/);
   });

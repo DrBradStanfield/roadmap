@@ -87,3 +87,10 @@ export const EXCLUDED_TEXT = [
  *  record plan's bundle; the iPhone engine reads it). screening-followup-info.ts has left it too, but each of its
  *  words is also in screening-rules.ts, which stays. */
 export const RECORD_PLAN_EXCLUDED_TEXT = [...EXCLUDED_TEXT, 'pitavastatin', 'dulaglutide'];
+
+/** Shared screen reads used by the iPhone in addition to the record plan itself. */
+export const RECORD_SCREEN_INPUTS = [
+  'record-derived-rows.ts', 'record-display-units.ts', 'record-documents.ts',
+  'record-forms.ts', 'record-plan-rows.ts', 'record-pressure-history.ts',
+  'record-rows.ts', 'record-screening-history.ts', 'record-tiles.ts',
+];

@@ -45,7 +45,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { UNDATED_PREVIOUS, type AdditionalLabValue, type ExtractedValue, type UnifiedExtractionResult } from './lab-extraction';
-import { bulkAppendValues, type BulkRow } from './record-edits';
+import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { candidates } from './upload-candidates';
 import { NO_CHOICES, type FileChoices } from './upload-choices';

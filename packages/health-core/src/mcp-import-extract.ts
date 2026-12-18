@@ -19,11 +19,11 @@ import {
   type EditContext,
   resolveRecordedAt,
   sameLabQuantity,
-  slotIndex,
-  slotKey,
   type EditRejection,
   validDay,
 } from './record-edits';
+import { slotKey } from './record-edit-rules';
+import { slotIndex } from './record-edits-bulk';
 import { sameReading } from './review-slots';
 import { isPairRefusal, PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
