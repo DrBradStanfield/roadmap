@@ -8,9 +8,11 @@ import { bloodTestRows } from './blood-tests';
 import { addLabValues, addMeasurement } from './mcp-tools';
 import { readRecord } from './mcp-read-tools';
 import {
-  appendLabValue, appendMeasurement, bulkAppendValues, correctValue, findActiveInSlot, moveBloodTest, placeMeasurement,
-  planBloodTestMove, slotIndex, slotKey,
+  appendLabValue, appendMeasurement, correctValue, findActiveInSlot, moveBloodTest, placeMeasurement,
+  planBloodTestMove,
 } from './record-edits';
+import { slotKey } from './record-edit-rules';
+import { slotIndex, bulkAppendValues } from './record-edits-bulk';
 import { createEmptyFile, createLabValue, createMeasurement, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import { reportedToCanonical } from './units-reported';
 

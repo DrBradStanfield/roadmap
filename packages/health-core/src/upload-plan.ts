@@ -7,7 +7,7 @@
 import { documentView, pendingRowsFor } from './document-save';
 import type { DocumentFields } from './document-rows';
 import type { UnifiedExtractionResult } from './lab-extraction';
-import type { BulkRow } from './record-edits';
+import type { BulkRow } from './record-edits-bulk';
 import { isReadableRow } from './readable-rows';
 import type { RoadmapFile } from './roadmap-file';
 import { documentDate } from './upload-choices';

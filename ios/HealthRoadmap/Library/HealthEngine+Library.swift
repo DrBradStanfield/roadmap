@@ -17,3 +17,11 @@ extension HealthEngine {
         try doorAboutPageFor(metricKey: metricKey)
     }
 }
+
+extension HealthEngine {
+    /// How a page reads (US-77 AC34), as health-core groups and places it; nil from an engine without the door, a
+    /// throw or an answer that does not read, and then the app draws the page's plain blocks.
+    func libraryReading(id: String) -> LibraryReading? {
+        LibraryReading.read(try? doorLibraryReadingJson(id: id))
+    }
+}
