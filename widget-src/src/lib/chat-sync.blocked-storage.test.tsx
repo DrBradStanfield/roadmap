@@ -7,7 +7,7 @@
  * throw reached the error boundary and the tool showed "Something went wrong".
  * Synthetic constructors only; no real Firefox run.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('./chat-api', () => ({
@@ -161,5 +161,22 @@ describe.each([
     sync.postSync(again);
     await aTaskLater();
     expect(heard).toEqual([again]);
+  });
+
+  it('a copy made under this page\'s log-off id passes the log-off filter (US-09 AC80); after a log-off since load none does', async () => {
+    const key = 'health_roadmap_log_off_id';
+    onTestFinished(() => { localStorage.removeItem(key); });
+    localStorage.setItem(key, 'at-load');
+    vi.stubGlobal('BroadcastChannel', Channel);
+    const { sync } = await freshModules();
+    const heard: unknown[] = [];
+    sync.subscribeSync((m) => heard.push(m));
+    sync.postSync(fromBubble);
+    await aTaskLater();
+    expect(heard).toEqual([{ ...fromBubble, generation: 'at-load' }]);
+    localStorage.setItem(key, 'after-a-log-off'); // another tab logged off
+    sync.postSync({ ...fromBubble, ts: 2 });
+    await aTaskLater();
+    expect(heard).toHaveLength(1);
   });
 });
