@@ -1,13 +1,12 @@
-/**
- * My health's view (US-62 AC10, AC11; US-16 AC2) as one named state: the rows,
- * a value page or Guides, then a reading over either. The table is a toggle that both carry, so a page
- * opened and closed over the table leaves it shown. `seen` is the last chat
- * reveal the user moved on from (a page opened, the table toggled); a newer
- * one closes the page and, for a grid cell, shows the table (adversary R6).
- *
- * Changed only through the pure `transition`. The hook (useValuePage) runs
- * what the browser must do: the history entry, the focus, the confirm.
- */
+// My health's view state (US-62 AC10, AC11, US-79 AC20)
+//   rows ──openPage──▶ page(subject) ──switchPage──▶ page(other subject) (asks if typed)
+//   rows ──openGuides──▶ guides
+//   page ──About──▶ reading(page) ──Back──▶ page (draft kept)
+//   guides ──guide row──▶ reading(guides) ──Back──▶ guides
+//   page / guides ──close or Back──▶ rows (focus returns to the opener)
+//   page / guides / reading ──erase or chat reveal──▶ rows (drop all levels)
+// Back ignores a hidden tab and closes Settings first. Reload clears the current marker.
+// All views carry the table toggle and the last reveal seen. A new grid reveal shows the table.
 import type { LibraryPageId } from '@roadmap/health-core/library/types';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 
@@ -36,6 +35,10 @@ export type ValueViewEvent =
   | { type: 'table'; open: boolean; reveal: RevealCell };
 
 export const ROWS: ValueView = { kind: 'rows', table: false, seen: null };
+
+export function depth(view: ValueView): 0 | 1 | 2 {
+  return view.kind === 'rows' ? 0 : view.kind === 'reading' ? 2 : 1;
+}
 
 function rowsOf(view: ValueView): ValueView {
   return view.kind === 'rows' ? view : { kind: 'rows', table: view.table, seen: view.seen };
@@ -66,7 +69,9 @@ export function shown(view: ValueView, revealCell: RevealCell) {
   const base = view.kind === 'reading' ? view.parent : view;
   const revealing = !!revealCell && revealCell !== view.seen;
   return {
-    revealing,
+    revealing, base,
+    reading: !revealing && view.kind === 'reading' ? view : null,
+    guides: !revealing && base.kind === 'guides',
     page: base.kind === 'page' && !revealing ? base.subject : null,
     table: view.table || (revealing && revealCell.grid),
   };

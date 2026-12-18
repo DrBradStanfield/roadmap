@@ -407,14 +407,15 @@ export function InputPanel({
   return children({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
     pageOpen: !!pageShown || guides,
-    guidesRow: <div className="hr-library no-print"><button type="button" className="hr-guide"
-      onClick={e => openGuides(e.currentTarget)}>{libraryLabels.guides}</button></div>,
+    guidesRow: <div className="section-card mh-rows-card no-print">
+      <button type="button" className="hr-guides-row" onClick={e => openGuides(e.currentTarget)}>
+        <span className="md-row-label">{libraryLabels.guides}</span><span aria-hidden="true">›</span>
+      </button>
+    </div>,
     renderPage: tiles => <>
       {pageShown && <div hidden={!!reading}>
         <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} labValues={labValues}
-                 ctx={rowCtx} tiles={tiles} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
-        <LibraryRoute destination={{ kind: 'about', metric: pageShown.kind === 'bp' ? 'blood_pressure'
-          : pageShown.kind === 'core' ? pageShown.metric : pageShown.seriesKey }} open={openReading} back={closePage}/>
+                 ctx={rowCtx} tiles={tiles} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} onRead={openReading} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
       </div>}
       {guides && <div hidden={!!reading}><LibraryRoute destination={{ kind: 'guides' }} open={openReading} back={closePage}/></div>}
       {reading && <LibraryRoute destination={reading} open={openReading} back={closePage}/>}

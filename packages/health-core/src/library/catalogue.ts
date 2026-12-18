@@ -1,4 +1,4 @@
-import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES, libraryPage, type LibraryGroup, type LibraryPageId } from './index';
+import { LIBRARY_GROUPS, LIBRARY_PAGES, libraryPage, type LibraryGroup, type LibraryPageId } from './index';
 
 export interface LibraryIndex {
   groups: Array<{
@@ -23,9 +23,4 @@ export function libraryPageOf(id: string) {
   return libraryPage(id) ?? null;
 }
 
-/** A measure's "About" page: its id and title, or null when the measure has none. */
-export function aboutPage(metricKey: string): { id: LibraryPageId; title: string } | null {
-  const id = Object.prototype.hasOwnProperty.call(ABOUT_PAGE_FOR_METRIC, metricKey) ? ABOUT_PAGE_FOR_METRIC[metricKey] : undefined;
-  const page = id ? libraryPage(id) : undefined;
-  return page ? { id: page.id, title: page.title } : null;
-}
+export { aboutPage } from './links';

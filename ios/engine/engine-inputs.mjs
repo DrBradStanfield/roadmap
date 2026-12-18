@@ -14,7 +14,7 @@ export const IPHONE_INPUTS = {
    *  (the record screening cards take their sources and Dr Brad's view from them), so they are listed there. */
   library: [
     'library/care.ts', 'library/catalogue.ts', 'library/everyday.ts', 'library/heart.ts', 'library/index.ts',
-    'library/metabolic.ts', 'library/question-cards.ts', 'library/reading.ts',
+    'library/links.ts', 'library/metabolic.ts', 'library/question-cards.ts', 'library/reading.ts',
   ],
   /** Reminders: main's schedule less the follow-up and raised-PSA items (US-77 AC17), read by ios/engine/reminders.ts;
    *  record-reminders.ts holds the record's gate. psa-schedule.ts is the routine PSA date's. */

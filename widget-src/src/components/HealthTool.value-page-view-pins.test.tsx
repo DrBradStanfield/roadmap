@@ -160,15 +160,53 @@ describe('US-62 AC10: typed input and Back', () => {
 });
 
 describe('US-79 AC20–22: My health reading paths', () => {
+  function doubleClick(el: HTMLElement) {
+    const push = vi.spyOn(history, 'pushState');
+    act(() => { el.click(); el.click(); });
+    expect(push).toHaveBeenCalledOnce();
+    push.mockRestore();
+  }
+
+  it('reload while reading, Back, then Guides reuses the entry below', async () => {
+    history.replaceState({ host: 42 }, '');
+    const first = await renderTool();
+    fireEvent.click(first.getByText(libraryLabels.guides));
+    fireEvent.click(await first.findByText(libraryIndex().groups[0].pages[0].summary));
+    first.unmount();
+    const again = await renderTool();
+    expect(history.state).toEqual({ host: 42 });
+    act(() => history.back());
+    await waitFor(() => expect(history.state.hrValuePage).toBe(true));
+    fireEvent.click(again.getByText(libraryLabels.guides));
+    const title = await again.findByRole('heading', { name: libraryLabels.guides });
+    act(() => history.back());
+    await waitFor(() => expect(title.isConnected).toBe(false));
+    expect(history.state).toEqual({ host: 42 });
+  });
+
+  it('Forward to a deeper marker leaves Guides open', async () => {
+    const view = await renderTool();
+    fireEvent.click(view.getByText(libraryLabels.guides));
+    const title = await view.findByRole('heading', { name: libraryLabels.guides });
+    fireEvent.click(view.getByText(libraryIndex().groups[0].pages[0].summary));
+    act(() => history.back());
+    await waitFor(() => expect(title.closest('[hidden]')).toBeNull());
+    act(() => history.forward());
+    await waitFor(() => expect(history.state.hrValuePage).toBe('b'));
+    expect(title.isConnected).toBe(true);
+    expect(title.closest('[hidden]')).toBeNull();
+  });
+
   it('Guides lists the catalogue, keeps history private and restores both openers', async () => {
     history.replaceState({ host: 42 }, '');
     const url = location.href;
     const view = await renderTool();
     const host = within(view.container.querySelector<HTMLElement>('.mh-page-host')!);
-    const opener = view.getByText(libraryLabels.guides);
+    const opener = view.getByText(libraryLabels.guides).closest('button')!;
     vi.mocked(trackProductEvent).mockClear();
     vi.mocked(fetch).mockClear();
-    fireEvent.click(opener);
+    expect(opener.closest('.section-card')?.querySelector('[aria-hidden=true]')?.textContent).toBe('›');
+    doubleClick(opener);
     expect(await host.findByRole('heading', { name: libraryLabels.guides })).toBe(document.activeElement);
     const groups = libraryIndex().groups;
     expect(host.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(groups.map(g => g.title));
@@ -176,11 +214,11 @@ describe('US-79 AC20–22: My health reading paths', () => {
     const pages = groups.flatMap(g => g.pages);
     expect(buttons.map(b => b.textContent)).toEqual(pages.map(p => p.title + p.summary));
     vi.stubGlobal('scrollY', 321);
-    fireEvent.click(buttons[0]);
+    doubleClick(buttons[0]);
     expect(await host.findByRole('heading', { name: pages[0].title })).toBe(document.activeElement);
     expect(location.href).toBe(url);
     expect(history.state).toEqual({ host: 42, hrValuePage: 'b' });
-    fireEvent.click(host.getByRole('button', { name: libraryLabels.back }));
+    fireEvent.click(host.getByRole('button', { name: '‹ Back' }));
     await waitFor(() => expect(document.activeElement).toBe(buttons[0]));
     expect(scrollTo).toHaveBeenCalledWith({ top: 321, behavior: 'instant' });
     act(() => history.back());
@@ -198,8 +236,8 @@ describe('US-79 AC20–22: My health reading paths', () => {
     const input = within(page(view)!).getByLabelText(/Value/) as HTMLInputElement;
     fireEvent.change(input, { target: { value: '2.2' } });
     const link = aboutPage('ldl')!;
-    const about = await view.findByText(libraryLabels.about + ' ' + link.title);
-    fireEvent.click(about);
+    const about = within(page(view)!).getByText(libraryLabels.about + ' ' + link.title);
+    doubleClick(about);
     await waitFor(() => expect(document.activeElement?.textContent).toBe(link.title));
     expect(input.closest('[hidden]')).toBeTruthy();
     act(() => history.back());

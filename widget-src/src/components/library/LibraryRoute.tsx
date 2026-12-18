@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type LazyExoticComponent } from 'react';
 import { libraryLabels } from '@roadmap/health-core/library/labels';
 import { retryingImport, retryUrl } from '../../lib/retrying-import';
 import { scrollToTop } from '../../lib/reveal';
@@ -18,16 +18,21 @@ export function Unavailable() {
   return <h3 ref={focusHeading} tabIndex={-1}>{libraryLabels.unavailable}</h3>;
 }
 
+let current: LazyExoticComponent<typeof import('./LibraryReader').default> | null = null;
+
+function takeLibrary() {
+  return current ??= lazy(() => load().catch(() => {
+    current = null;
+    return { default: Unavailable };
+  }));
+}
+
 export function LibraryRoute({ destination, open, back }: {
   destination: Destination; open: OpenReading; back: () => void;
 }) {
-  const [Library] = useState(() => lazy(() => load().catch(() => ({
-    default: destination.kind === 'about' ? () => null : Unavailable,
-  }))));
-  const content = <Suspense fallback={null}><Library destination={destination} open={open}/></Suspense>;
-  if (destination.kind === 'about') return content;
+  const [Library] = useState(takeLibrary);
   return <div className="hr-library no-print">
-    <button type="button" onClick={back}>{libraryLabels.back}</button>
-    {content}
+    <button type="button" className="md-back" onClick={back}>‹ {libraryLabels.back}</button>
+    <Suspense fallback={null}><Library destination={destination} open={open}/></Suspense>
   </div>;
 }

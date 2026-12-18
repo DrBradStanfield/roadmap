@@ -8,9 +8,18 @@
   font-size: max(16px, 1rem);
   line-height: 1.55;
 }
-.health-tool .hr-library :is(p, li, button, summary, a) {
+.health-tool .hr-library :is(p, li, .hr-guide, summary, a) {
   color: inherit;
   font: inherit;
+}
+.health-tool .hr-library :is(h3, h4) {
+  font-family: var(--font-family-base);
+  letter-spacing: normal;
+}
+.health-tool .hr-library h3[tabindex="-1"]:focus,
+.health-tool .hr-library h3[tabindex="-1"]:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 .health-tool .hr-library h3 {
   font-size: 27px;
@@ -31,19 +40,20 @@
 }
 .health-tool .hr-library :is(button, summary, a) {
   min-height: 44px;
+  min-width: 44px;
   box-sizing: border-box;
+}
+.health-tool .hr-library :is(.hr-guide, summary, a) {
   padding: 10px 0;
   cursor: pointer;
   color: var(--color-brand-text);
 }
-.health-tool .hr-library button {
+.health-tool .hr-library .hr-guide {
   background: transparent;
   border: 0;
   text-align: start;
   font-weight: 600;
   white-space: normal;
-}
-.health-tool .hr-library .hr-guide {
   width: 100%;
   min-height: 48px;
   border-top: 1px solid var(--color-gray-border);
@@ -71,7 +81,19 @@
 }
 .health-tool .hr-library .hr-urgent { background: color-mix(in srgb, var(--color-error) 8%, transparent); }
 .health-tool .hr-library .hr-urgent h4 { color: var(--color-grade-bad-text); }
-.health-tool .hr-library .hr-note::before { content: "ⓘ  "; }
+.health-tool .hr-guides-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-text);
+  cursor: pointer;
+}
 .health-tool .hr-library summary { font-weight: bold; }
 .health-tool .hr-library a { display: block; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {

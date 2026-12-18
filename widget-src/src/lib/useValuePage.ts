@@ -5,7 +5,7 @@ import { useEffect, useReducer, useRef, type RefObject } from 'react';
 import { DRAFTS_CLEARED_EVENT } from './storage';
 import { useLiveRegion } from '../components/MatrixSavedCells';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
-import { ROWS, shown, transition, type CameFrom, type RevealCell } from './value-view-machine';
+import { ROWS, depth, type ValueViewEvent, shown, transition, type CameFrom, type RevealCell } from './value-view-machine';
 
 export type { RevealCell };
 
@@ -15,20 +15,19 @@ const LEAVE_UNSAVED = 'Leave without saving the value you typed?';
 /** Said when a chat edit closes a page that held typed input. */
 const TYPED_NOT_SAVED = 'Your typed value was not saved.';
 
-// Opaque depth markers only. The existing first-level marker is also used by Guides.
-const NESTED = 'b';
-const onPageEntry = () => [true, NESTED].includes(window.history.state?.[VALUE_PAGE_STATE]);
-const pushPageEntry = (marker: boolean | string = true) => window.history.pushState({ ...window.history.state, [VALUE_PAGE_STATE]: marker }, '');
+// Keep the existing opaque markers across reloads. No entry identifies a subject.
+const markers = [undefined, true, 'b'];
+const entryDepth = () => Math.max(0, markers.indexOf(window.history.state?.[VALUE_PAGE_STATE]));
+function pushPageEntry(level: number) {
+  if (entryDepth() !== level) window.history.pushState({ ...window.history.state, [VALUE_PAGE_STATE]: markers[level] }, '');
+}
 
 export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>) {
   const [view, send] = useReducer(transition, ROWS);
   // A chat reveal closes the value page; only a filled grid cell opens the table (adversary R6).
-  const { revealing, page: pageShown, table: tableShown } = shown(view, revealCell);
+  const { revealing, reading, guides, page: pageShown, table: tableShown } = shown(view, revealCell);
   const open = view.kind === 'rows' ? null : view;
-  const base = view.kind === 'reading' ? view.parent : view;
-  const reading = !revealing && view.kind === 'reading' ? view : null;
-  const guides = !revealing && base.kind === 'guides';
-  const marker = view.kind === 'reading' ? NESTED : true;
+  const level = depth(view);
   /** Written by the open page's form as it renders, while it holds typed, unsaved input. */
   const pageDirty = useRef(false);
   const mayLeave = () => !pageDirty.current || window.confirm(LEAVE_UNSAVED);
@@ -38,18 +37,16 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     el, y: window.scrollY,
     fallback: el?.closest('.mh-topic')?.querySelector<HTMLElement>('h3,h4') ?? panelRef.current?.querySelector('.mh-title'),
   });
-  const openGuides = (el: HTMLElement) => {
-    send({ type: 'guides', from: origin(el), reveal: revealCell });
-    pushPageEntry();
+  const enter = (event: Extract<ValueViewEvent, { type: 'guides' | 'reading' | 'open' }>) => {
+    const next = transition(view, event);
+    if (next === view) return;
+    send(event);
+    pushPageEntry(depth(next));
   };
-  const openReading = (id: LibraryPageId, el: HTMLElement) => {
-    send({ type: 'reading', id, from: origin(el) });
-    pushPageEntry(NESTED);
-  };
-  const openPage = (subject: ValueSubject, from?: Element) => {
-    send({ type: 'open', subject, from: origin(from ?? document.activeElement), reveal: revealCell });
-    if (!onPageEntry()) pushPageEntry();
-  };
+  const openGuides = (el: HTMLElement) => enter({ type: 'guides', from: origin(el), reveal: revealCell });
+  const openReading = (id: LibraryPageId, el: HTMLElement) => enter({ type: 'reading', id, from: origin(el) });
+  const openPage = (subject: ValueSubject, from?: Element) =>
+    enter({ type: 'open', subject, from: origin(from ?? document.activeElement), reveal: revealCell });
   /** From one page to another: asks first if the page holds typed input. */
   const switchPage = (subject: ValueSubject) => { if (mayLeave()) openPage(subject); };
   /** Restore the previous level after it becomes visible. */
@@ -68,10 +65,8 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   const drop = () => {
     send({ type: 'drop' });
     pageDirty.current = false;
-    if (onPageEntry()) {
-      if (view.kind === 'reading' && window.history.state[VALUE_PAGE_STATE] === NESTED) window.history.go(-2);
-      else window.history.back();
-    }
+    const steps = Math.min(level, entryDepth());
+    if (steps) window.history.go(-steps);
   };
   // "‹ Back": goes back, so its popstate closes the page.
   const closePage = () => {
@@ -79,7 +74,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
       if (!mayLeave()) return;
       pageDirty.current = false;
     }
-    if (window.history.state?.[VALUE_PAGE_STATE] === marker) window.history.back();
+    if (open && entryDepth() === level) window.history.back();
     else if (open) finishClose(open.from);
   };
   const showTable = (show: boolean) => send({ type: 'table', open: show, reveal: revealCell });
@@ -99,7 +94,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
 
   // A reload on a page's entry opens on the rows: drop the stale marker, so the next page pushes its own.
   useEffect(() => {
-    if (!onPageEntry()) return;
+    if (!entryDepth()) return;
     const host = { ...window.history.state };
     delete host[VALUE_PAGE_STATE];
     window.history.replaceState(host, '');
@@ -110,11 +105,11 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     if (!open) return;
     const onPop = () => {
       // A page left open on My health while another tab shows does not answer Back.
-      if (window.history.state?.[VALUE_PAGE_STATE] === marker || panelRef.current?.closest('[hidden]')) return;
+      if (entryDepth() >= level || panelRef.current?.closest('[hidden]')) return;
       // Settings cover the page: Back closes them (HealthTool), and the page keeps its entry.
-      if (panelRef.current?.querySelector('.mh-page-host[hidden]')) { pushPageEntry(marker); return; }
+      if (panelRef.current?.querySelector('.mh-page-host[hidden]')) { pushPageEntry(level); return; }
       // Back from a page holding typed input, declined: stay, and keep the entry.
-      if (open.kind === 'page' && !mayLeave()) { pushPageEntry(marker); return; }
+      if (open.kind === 'page' && !mayLeave()) { pushPageEntry(level); return; }
       finishClose(open.from);
     };
     window.addEventListener('popstate', onPop);

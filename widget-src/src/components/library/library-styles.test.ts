@@ -14,12 +14,25 @@ it('US-79 AC19: at 375px the tab supplies both gutters and the reader keeps full
   expect(cascaded(reader, 'line-height', 375)).toBe('1.55');
   const title = reader.appendChild(document.createElement('h3'));
   expect(cascaded(title, 'font-size', 375)).toBe('27px');
+  title.tabIndex = -1;
+  title.focus();
+  expect(cascaded(title, 'outline', 375)).toBe('none');
+  expect(cascaded(title, 'box-shadow', 375)).toBe('none');
+  for (const heading of [title, reader.appendChild(document.createElement('h4'))]) {
+    expect(cascaded(heading, 'font-family', 375)).toBe('var(--font-family-base)');
+    expect(cascaded(heading, 'letter-spacing', 375)).toBe('normal');
+  }
   for (const tag of ['button', 'summary', 'a']) {
     const control = reader.appendChild(document.createElement(tag));
+    if (tag === 'button') control.className = 'md-back';
+    expect(cascaded(control, 'min-width', 375)).toBe('44px');
     expect(cascaded(control, 'min-height', 375)).toBe('44px');
   }
-  const row = reader.appendChild(document.createElement('button'));
-  row.className = 'hr-guide';
+  const row = nest('health-tool', 'section-card', 'hr-guides-row');
   expect(cascaded(row, 'min-height', 375)).toBe('48px');
   expect(cascaded(row, 'width', 375)).toBe('100%');
+  const guide = reader.appendChild(document.createElement('button'));
+  guide.className = 'hr-guide';
+  expect(cascaded(guide, 'min-height', 375)).toBe('48px');
+  expect(cascaded(guide, 'width', 375)).toBe('100%');
 });

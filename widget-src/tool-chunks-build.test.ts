@@ -21,6 +21,15 @@ const base = (file: string) => file.slice(file.lastIndexOf('/') + 1);
 const has = (chunk: Rollup.OutputChunk, path: string) => Object.keys(chunk.modules).some((id) => id.includes(path));
 const literal = (code: string, file: string) => code.split(`import("./${file}")`).length - 1;
 
+function checkLibrary(entry: Rollup.OutputChunk, reader: Rollup.OutputChunk) {
+  expect(has(entry, 'library/links.ts')).toBe(true);
+  for (const name of ['care', 'everyday', 'heart', 'metabolic', 'screening-cancer', 'screening-more', 'reading', 'catalogue']) {
+    const path = `library/${name}.ts`;
+    expect(has(entry, path), path).toBe(false);
+    expect(has(reader, path), path).toBe(true);
+  }
+}
+
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 /** The source a map gives for a (0-based) line and column of the built code: a plain base64-VLQ reading. */
 function sourceAt(map: { sources: string[]; mappings: string }, line: number, column: number): string | null {
@@ -58,6 +67,7 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
 
     it('the entry imports each lazy chunk once by its fixed name, with no preload list, and under ?retry=n (US-62 AC53, US-12 AC34)', () => {
       const entry = chunk('health-plan-v2.js');
+      checkLibrary(entry, chunk('health-plan-v2-LibraryReader.js'));
       expect(entry.imports).toEqual([]);
       expect(entry.dynamicImports.sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js']);
       for (const file of ['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js']) {
@@ -125,8 +135,7 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
       for (const c of [history, library, upload, pdf, jszip]) expect(base(c.fileName)).toMatch(new RegExp(`^${c.name}-[\\w-]{8}\\.js$`));
       expect(entry.code).toContain(`"${base(library.fileName)}"`);
       expect(library.imports).toEqual([entry.fileName]);
-      expect(has(library, 'library/reading.ts')).toBe(true);
-      expect(has(entry, 'library/reading.ts')).toBe(false);
+      checkLibrary(entry, library);
       expect(entry.code).toContain(`"${base(history.fileName)}"`);
       expect(entry.code).toContain(`"${base(upload.fileName)}"`);
       expect(upload.code).toContain(`"${base(pdf.fileName)}"`);
