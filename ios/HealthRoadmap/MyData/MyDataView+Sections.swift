@@ -21,15 +21,22 @@ extension MyDataView {
     }
 
     /// One topic as every section draws it: its heading, its rows, its cards (with `footer` under
-    /// them), then anything after (a section's medicines).
+    /// them), then anything after (a section's medicines), its question cards where `HealthPage.Questions` puts them.
     @ViewBuilder
     func topicSection(_ topic: HealthTopic, _ page: HealthPage, footer: String? = nil,
                               @ViewBuilder rows: () -> some View = { EmptyView() },
                               @ViewBuilder after: () -> some View = { EmptyView() }) -> some View {
+        let questions = page.questions[topic] ?? HealthPage.Questions()
+        let cards = page[topic].cards
+        let below = Array(cards.dropFirst(questions.cardsAbove))
         heading(topic)
         rows()
-        cardSection(page[topic].cards, page: page, footer: footer)
+        questionCards(questions.underRows, topic)
+        cardSection(Array(cards.prefix(questions.cardsAbove)), page: page, footer: below.isEmpty ? footer : nil)
+        questionCards(questions.amongCards, topic)
+        cardSection(below, page: page, footer: footer)
         after()
+        questionCards(questions.last, topic)
     }
 
     /// Sleep or Fitness: the Apple Health cards between the topic's heading and its cards. The

@@ -56,19 +56,29 @@ final class USProductsTests: XCTestCase {
     func testTheUSCardTextAndReferencesReplaceTheCardsOwn_US61() throws {
         let engine = try HealthEngine()
         let adult = try record(engine, birthYear: 1970)
-        let base = try XCTUnwrap(suggestions(try sections(engine, adult, isUS: false)).first { $0.id == "supplement-micronutrient-base" })
-        let us = try XCTUnwrap(suggestions(try sections(engine, adult, isUS: true)).first { $0.id == "supplement-micronutrient-base" })
+        let own = suggestions(try sections(engine, adult, isUS: false))
+        let shownUS = suggestions(try sections(engine, adult, isUS: true))
+        // Creatine has a US variant (AC2): the card's own text minus its memory sentence, and
+        // only the strength reference. The engine's two answers are the expectations.
+        let base = try XCTUnwrap(own.first { $0.id == "supplement-creatine" })
+        let us = try XCTUnwrap(shownUS.first { $0.id == "supplement-creatine" })
         XCTAssertNotNil(us.usProduct)
-        XCTAssertNotEqual(us.description, base.description, "the base card has its US text")
-        XCTAssertFalse(us.description.contains("WHO"), "no dementia sentences beside a product (AC2)")
-        XCTAssertFalse(us.references?.contains { $0.label.contains("WHO") } ?? true, "the US references, not the card's")
-        XCTAssertLessThan(us.references?.count ?? 0, base.references?.count ?? 0, "the WHO reference goes with its sentence")
-        // A card with no US variant keeps its own text and references.
-        let collagen = try XCTUnwrap(suggestions(try sections(engine, adult, isUS: true)).first { $0.id == "supplement-collagen" })
-        let ownCollagen = try XCTUnwrap(suggestions(try sections(engine, adult, isUS: false)).first { $0.id == "supplement-collagen" })
-        XCTAssertNotNil(collagen.usProduct)
-        XCTAssertEqual(collagen.description, ownCollagen.description)
-        XCTAssertEqual(collagen.references?.map(\.url), ownCollagen.references?.map(\.url))
+        XCTAssertNotEqual(us.description, base.description, "the creatine card has its US text")
+        XCTAssertTrue(base.description.hasPrefix(us.description), "the variant is the card's own text, cut short")
+        XCTAssertTrue(base.description.contains("memory"))
+        XCTAssertFalse(us.description.contains("memory"), "no memory outcome beside a product (AC2)")
+        let usURLs = try XCTUnwrap(us.references).map(\.url)
+        XCTAssertLessThan(usURLs.count, base.references?.count ?? 0, "the memory references go with their sentence")
+        XCTAssertEqual(usURLs, Array(try XCTUnwrap(base.references).map(\.url).prefix(usURLs.count)), "the US references are the card's own")
+        // Cards with no US variant keep their own text and references: the multivitamin
+        // (one text in every market, AC2 amended 2026-12-18) and collagen.
+        for id in ["supplement-micronutrient-base", "supplement-collagen"] {
+            let card = try XCTUnwrap(shownUS.first { $0.id == id }, id)
+            let ownCard = try XCTUnwrap(own.first { $0.id == id }, id)
+            XCTAssertNotNil(card.usProduct, id)
+            XCTAssertEqual(card.description, ownCard.description, id)
+            XCTAssertEqual(card.references?.map(\.url), ownCard.references?.map(\.url), id)
+        }
     }
 
     func testOutsideTheUSOrForAMinorOrAnUnknownAgeNothingShows_US61() throws {

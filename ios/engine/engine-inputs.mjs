@@ -14,7 +14,7 @@ export const IPHONE_INPUTS = {
    *  (the record screening cards take their sources and Dr Brad's view from them), so they are listed there. */
   library: [
     'library/care.ts', 'library/everyday.ts', 'library/heart.ts', 'library/index.ts',
-    'library/metabolic.ts', 'library/reading.ts',
+    'library/metabolic.ts', 'library/question-cards.ts', 'library/reading.ts',
   ],
   /** Reminders: main's schedule less the follow-up and raised-PSA items (US-77 AC17), read by ios/engine/reminders.ts;
    *  record-reminders.ts holds the record's gate. psa-schedule.ts is the routine PSA date's. */
@@ -46,6 +46,8 @@ export const IPHONE_INPUTS = {
   ],
   /** My health's rows, edits and forms: the record writes, the plain medicine form, profile and value edits, Apple Health and Health Records, units and typed numbers, the plain tiles, the plan layout and the rows built from the plan, the US product overlay, reminder words. */
   myHealth: [
+    'bulk-row-target.ts', 'lab-series.ts', 'pressure-halves.ts', 'printed-range.ts',
+    'readable-rows.ts', 'record-edits-move.ts', 'record-edits.ts',
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
     'device-import.ts', 'health-records-fhir.ts', 'health-records-import.ts', 'history-change.ts',
     'chart-days.ts', 'health-records-medication-fhir.ts', 'health-records-medications.ts', 'medication-digest.ts',
@@ -53,6 +55,7 @@ export const IPHONE_INPUTS = {
     'input-form.ts', 'medication-annotations.ts', 'medication-change.ts', 'medication-fields.ts',
     'medication-options.ts', 'lpa-check.ts', 'move-test-view.ts', 'metric-tint.ts', 'one-line.ts', 'phone-units.ts', 'plan-rows.ts', 'plan-sections.ts', 'plan-series.ts', 'plan-topics.ts',
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',
+    'record-display-units.ts', 'record-plan-rows.ts', 'record-tiles.ts',
     'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-test-sheet.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
     'state-edits.ts', 'supplement-dose.ts', 'typed-number.ts', 'types.ts',
     'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',

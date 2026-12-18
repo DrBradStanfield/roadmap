@@ -55,6 +55,8 @@ extension RecordStore {
     var plan: PlanState? { readable?.drawn?.plan }
     /// The plan's cards by topic, from the same call (US-73 AC3).
     var topics: TopicLayout? { readable?.drawn?.topics }
+    /// The record's question cards as the engine placed them (`HealthEngine.Drawn.questions`).
+    var questions: QuestionCards? { readable?.drawn?.questions }
     /// Dr Brad's screening views, from the same call (US-77).
     var screeningViews: [ScreeningView] { readable?.drawn?.screeningViews ?? [] }
     /// The drawing the store holds, read or not: a sheet's pin (`screen`) reads its units and Lp(a) unit here.

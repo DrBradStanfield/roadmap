@@ -48,7 +48,7 @@ export function postCancel(token: string, idToken: string | null, keepalive = fa
 /** A superseded enrolment's cancels that failed (US-11 AC20): each token with
  *  its retention time, provider and the record this browser had chosen (`chosenRecord`: the
  *  store and the sign-in). */
-const OWED_KEY = 'hr_reminders_cancel_owed';
+import { OWED_KEY } from '../src/lib/browser-keys';
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 type Owed = { keptAt: number; token: string; provider: ReminderBackend; record: string };
 
