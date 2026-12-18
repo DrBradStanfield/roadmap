@@ -43,9 +43,9 @@ afterEach(() => {
 
 /**
  * The built page in its own jsdom window with scripts on, so its <script> runs on load as a reader's
- * browser runs it. No `clipboard` leaves the page with no clipboard API. The page's setTimeout calls
- * the test's, so fake timers drive its 1.5 s reset. The page gets a URL because, without one, a failing
- * assertion on one of its elements prints only a localStorage SecurityError.
+ * browser runs it. No `clipboard` leaves the page with no clipboard API. The page's setTimeout and
+ * clearTimeout call the test's, so fake timers drive its 1.5 s reset. The page gets a URL because,
+ * without one, a failing assertion on one of its elements prints only a localStorage SecurityError.
  */
 function page(clipboard?: unknown) {
   const { window }: { window: Window } = new JSDOM(html, {
@@ -54,6 +54,7 @@ function page(clipboard?: unknown) {
     beforeParse(w: Window) {
       if (clipboard) Object.defineProperty(w.navigator, 'clipboard', { value: clipboard, configurable: true });
       w.setTimeout = ((f: () => void, ms?: number) => setTimeout(f, ms)) as unknown as Window['setTimeout'];
+      w.clearTimeout = ((id?: number) => clearTimeout(id)) as unknown as Window['clearTimeout'];
     },
   });
   const boxes = [...window.document.querySelectorAll('.rmg-promptbox')] as HTMLElement[];
