@@ -63,6 +63,7 @@ health_roadmap_file*
 
 # Shopify storefront builds
 /extensions/health-tool-widget/assets/health-plan-v2-HistoryPanel.js
+/extensions/health-tool-widget/assets/health-plan-v2-LibraryReader.js
 /extensions/health-tool-widget/assets/health-plan-v2-UploadModal.js
 /extensions/health-tool-widget/assets/health-plan-v2-jszip.js
 /extensions/health-tool-widget/assets/health-plan-v2-pdf-extract.js

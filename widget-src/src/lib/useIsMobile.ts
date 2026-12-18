@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-function useMatchMedia(query: string): boolean {
+export function useMatchMedia(query: string): boolean {
   // No matchMedia (jsdom) reads as no match: a desktop.
   const [matches, setMatches] = useState(() =>
     typeof window !== 'undefined' && !!window.matchMedia?.(query).matches

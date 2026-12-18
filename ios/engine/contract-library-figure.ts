@@ -1,0 +1,12 @@
+// US-77 AC37: libraryFigureJson's answer, a library drawing as data (health-core library/figures). The scene is
+// opaque here: its format (scene.ts, version 1) is internal to this repository, checked by validateScene before it
+// is sent, and read by the app's own renderer, which draws nothing from a scene it cannot read (US-25 AC74). The
+// colours are the semantic names the scene uses, each in light, dark and Increase Contrast.
+import * as z from '../../packages/health-core/src/zod';
+import { number, text } from './contract-wire';
+
+const ink = z.object({ light: text, dark: text, strongLight: text, strongDark: text }).check(z.meta({ id: 'FigureInkValues' }));
+
+export const LIBRARY_FIGURE = z.nullable(z.object({
+  scene: z.unknown(), palette: z.record(z.string(), ink), contrastWeight: number, minimumStroke: number,
+}).check(z.meta({ id: 'LibraryFigureArt' })));

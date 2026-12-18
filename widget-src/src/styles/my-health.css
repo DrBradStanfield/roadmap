@@ -106,6 +106,7 @@
 .mh-banner:focus-visible,
 .mh-info-btn:focus-visible,
 .mh-head-text-btn:focus-visible,
+.health-tool .hr-library :is(button, summary, a):focus-visible,
 .health-tool .mh-nav-link:focus-visible {
   outline: 2px solid var(--color-brand-text);
   outline-offset: 2px;

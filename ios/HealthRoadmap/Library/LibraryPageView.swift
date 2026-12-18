@@ -46,7 +46,9 @@ extension HealthEngine {
     /// A page and how it reads: health-core's reading, or the page's plain blocks without one. Nil for no page.
     func libraryRead(id: String) -> LibraryRead? {
         guard let page = try? libraryPage(id: id) else { return nil }
-        return LibraryRead(page: page, reading: libraryReading(id: id) ?? .plain(page))
+        let reading = libraryReading(id: id) ?? .plain(page)
+        let named = Set(reading.sections.compactMap(\.figure))
+        return LibraryRead(page: page, reading: reading, figures: named.reduce(into: [:]) { $0[$1] = libraryFigure($1) })
     }
 }
 
@@ -66,13 +68,13 @@ struct LibraryReader: View {
                 // Lazy, so a drawing further down plays when it comes on screen, not while the page opens.
                 LazyVStack(alignment: .leading, spacing: 44) {
                     ForEach(Array(read.reading.sections.enumerated()), id: \.offset) { _, section in
-                        ReadingSectionView(section: section)
+                        ReadingSectionView(section: section, figure: read.figure(for: section))
                     }
                 }
                 // The sections belong to this page: another page drawn here starts each drawing's playback afresh.
                 .id(page.id)
                 .padding(.top, 36)
-                if !page.sources.isEmpty { LibrarySources(sources: page.sources, folds: true).padding(.top, 48) }
+                if !page.sources.isEmpty { LibrarySources(sources: page.sources, folds: read.reading.folds).padding(.top, 48) }
             }
             .frame(maxWidth: measure, alignment: .leading)
             .padding(.horizontal, 20)
@@ -112,9 +114,10 @@ struct LibraryReader: View {
 /// marked, and once the play is over a tap on a step shows that step's moment in the drawing.
 struct ReadingSectionView: View {
     let section: LibraryReadingSection
+    /// The section's drawing as this build draws it, or nil: none named, or none it can draw.
+    let figure: SceneArt?
     @State private var playback = FigurePlayback.ready
 
-    private var figure: LibraryFigureKey? { section.figure.flatMap { $0.drawn ? $0 : nil } }
     private var leads: Bool { section.figurePlace == .leads }
     private var urgent: Bool { section.urgent == true }
 
@@ -127,11 +130,7 @@ struct ReadingSectionView: View {
                 .accessibilityAddTraits(.isHeader)
             if let figure, leads { FigureStage(figure: figure, playback: playback, send: send).padding(.bottom, 6) }
             ForEach(Array(section.pieces.enumerated()), id: \.offset) { _, piece in
-                if case .list(let lead, true, let items) = piece, let figure, figure.tiesSteps(items.count) {
-                    ListPiece(lead: lead, ordered: true, items: items, marked: playback.markedStep) { send(.tapped(step: $0)) }
-                } else {
-                    ReadingPieceView(piece: piece)
-                }
+                ReadingPieceView(piece: piece, figure: figure, marked: playback.markedStep) { send(.tapped(step: $0)) }
             }
             if let figure, !leads { FigureStage(figure: figure, playback: playback, send: send).padding(.top, 6) }
         }
@@ -144,13 +143,13 @@ struct ReadingSectionView: View {
     /// the next; Reduce Motion's first frame is the finished one, with nothing moving.
     private func send(_ event: FigurePlayback.Event) {
         guard let figure else { return }
-        let ends = figure.segmentEnds
+        let ends = figure.scene.segmentEnds
         let next = FigurePlayback.transition(playback, event, segments: ends.count)
         guard next != playback else { return }
         switch next {
         case .playing(let run, let segment):
             let length = ends[segment] - (segment == 0 ? 0 : ends[segment - 1])
-            withAnimation(.linear(duration: figure.duration * length)) { playback = next } completion: {
+            withAnimation(.linear(duration: figure.scene.duration * length)) { playback = next } completion: {
                 send(.finished(run: run, segment: segment))
             }
         case .settled where playback == .ready:
@@ -175,7 +174,7 @@ struct AboutLibraryLink: View {
             NavigationLink {
                 LibraryPageView(engine: engine, id: link.id)
             } label: {
-                Label("About \(link.title)", systemImage: "book.closed")
+                Label(link.displayLabel, systemImage: "book.closed")
             }
         }
     }
@@ -197,7 +196,7 @@ struct MeasureWaistLink: View {
                 Divider().padding(.leading, 16)
                 Button { open(link) } label: {
                     HStack(spacing: 12) {
-                        Label("About \(link.title)", systemImage: "book.closed")
+                        Label(link.displayLabel, systemImage: "book.closed")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.primary)
                         Spacer(minLength: 8)

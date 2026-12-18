@@ -6,7 +6,7 @@ import SwiftUI
 /// Why a library list or page is not shown: the engine could not give it.
 struct LibraryUnavailable: View {
     var body: some View {
-        ContentUnavailableView("The library could not be opened", systemImage: "books.vertical")
+        ContentUnavailableView(LibraryLabels.unavailable, systemImage: "books.vertical")
     }
 }
 

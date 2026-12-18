@@ -92,27 +92,28 @@ enum FigurePlayback: Equatable, Sendable {
 /// A library drawing on its ground, as `FigurePlayback` says: the play's progress each frame, or a tapped step's moment.
 /// VoiceOver hears one element, "Illustration": the words beside it say what it shows.
 struct FigureStage: View {
-    let figure: LibraryFigureKey
+    let figure: SceneArt
     let playback: FigurePlayback
     let send: (FigurePlayback.Event) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let step = playback.shownStep.flatMap { $0 < figure.segmentEnds.count ? $0 : nil }
+        let ends = figure.scene.segmentEnds
+        let step = playback.shownStep.flatMap { $0 < ends.count ? $0 : nil }
         ZStack {
             // The play stays on stage for the stage's whole life, only hidden under a tapped step's moment, so its clock
             // keeps the settled value and a replay animates from there instead of starting at the first segment's end.
-            Clocked(clock: playback.clock(figure.segmentEnds), run: playback.run) { figure.drawing(at: $0) }
+            Clocked(clock: playback.clock(ends), run: playback.run) { SceneDrawing(art: figure, t: $0) }
                 .animation(.easeInOut(duration: 0.3)) { $0.opacity(step == nil ? 1 : 0) }
             if let step {
-                figure.drawing(at: figure.segmentEnds[step])
+                SceneDrawing(art: figure, t: ends[step])
                     .id(step)
                     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
             }
         }
-        .aspectRatio(FrameSpace.aspect, contentMode: .fit)
+        .aspectRatio(figure.scene.aspect, contentMode: .fit)
         .frame(maxWidth: .infinity)
-        .figureGround()
+        .figureGround(figure)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Illustration")
         .overlay(alignment: .bottomTrailing) {
@@ -147,64 +148,40 @@ private struct Clocked<Drawing: View>: View, Animatable {
     var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
 }
 
-/// Each drawing health-core names (`libraryReadingJson`'s figure), as this build draws it: its frames and its timing,
-/// which live beside each frame's `at(t)`. One this build does not know draws nothing; the words are all still there.
-extension LibraryFigureKey {
-    /// Whether this build has a drawing for it.
-    var drawn: Bool { if case .unknown = self { false } else { true } }
-
-    /// How long one play lasts, in seconds.
-    var duration: Double {
-        switch self {
-        case .waistMeasuring: WaistMeasureFrame.duration
-        case .waistHeight: WaistHeightFrame.duration
-        case .bloodPressureCuff: BloodPressureFrame.duration
-        case .apobParticles: ApoBFrame.duration
-        case .unknown: 0
-        }
-    }
-
-    /// Where each segment of the play ends, 0 to 1; a play with more than one marks the steps it goes with.
-    var segmentEnds: [Double] {
-        switch self {
-        case .waistMeasuring: WaistMeasureFrame.segmentEnds
-        case .waistHeight: WaistHeightFrame.segmentEnds
-        case .bloodPressureCuff: BloodPressureFrame.segmentEnds
-        case .apobParticles: ApoBFrame.segmentEnds
-        case .unknown: [1]
-        }
-    }
-
+/// A section's drawing is health-core's scene (`libraryFigureJson`, US-77 AC37, AC38, AC39).
+extension SceneArt {
     /// Whether a list of `count` steps goes with the play, one segment each: then the step being drawn is marked and a
     /// tap on a step shows its moment. A list of another length is not tied, so no step marks the wrong moment.
-    func tiesSteps(_ count: Int) -> Bool { segmentEnds.count > 1 && count == segmentEnds.count }
+    func tiesSteps(_ count: Int) -> Bool { scene.segmentEnds.count > 1 && count == scene.segmentEnds.count }
+}
 
-    /// The drawing at progress `t`, 0 to 1.
-    @MainActor @ViewBuilder
-    func drawing(at t: Double) -> some View {
-        switch self {
-        case .waistMeasuring: WaistMeasureDrawing(frame: .at(t))
-        case .waistHeight: WaistHeightDrawing(frame: .at(t))
-        case .bloodPressureCuff: BloodPressureDrawing(frame: .at(t))
-        case .apobParticles: ApoBDrawing(frame: .at(t))
-        case .unknown: EmptyView()
-        }
+extension LibraryRead {
+    /// The drawing a section names, or nil. Per US-25 AC74 Swift keeps no copy of any drawing: without the engine's
+    /// scene (an engine without the door, or a name this build does not know) the section draws nothing, and every
+    /// word is still there.
+    func figure(for section: LibraryReadingSection) -> SceneArt? {
+        section.figure.flatMap { figures[$0] }
     }
 }
 
 extension View {
-    /// A drawing's ground: the plan cards' rounded shape, a faint wash of the accent from the top.
-    func figureGround() -> some View { modifier(FigureGround()) }
+    /// A drawing's ground: the plan cards' rounded shape, a faint wash of the accent from the top, in the scene's own
+    /// palette.
+    func figureGround(_ figure: SceneArt) -> some View {
+        modifier(FigureGround(colours: { (figure.colour("groundTop", $0, $1), figure.colour("groundBottom", $0, $1)) }))
+    }
 }
 
+/// A drawing's ground, its top and bottom colours read for the appearance.
 private struct FigureGround: ViewModifier {
+    let colours: (ColorScheme, ColorSchemeContrast) -> (top: Color, bottom: Color)
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        let ink = FigureInk(scheme, contrast)
+        let (top, bottom) = colours(scheme, contrast)
         content
-            .background(LinearGradient(colors: [ink.groundTop, ink.groundBottom], startPoint: .top, endPoint: .bottom))
+            .background(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
             .clipShape(RoundedRectangle.cardShape)
     }
 }

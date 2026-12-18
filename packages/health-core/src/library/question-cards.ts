@@ -66,7 +66,7 @@ export function placeQuestionCards(
     if (placement.amongCards.length > 0) placement.cardsAbove = cardsAboveQuestions(cards);
     topics[topic] = placement;
   }
-  return { cards: catalogue.filter(card => shown.has(card.id)).map(({ topic: _topic, ...card }) => card), topics };
+  return { cards: catalogue.filter(card => shown.has(card.id)).map(({ topic: _topic, ...card }) => ({ ...card, foldSources: false })), topics };
 }
 
 const fiber = "Fiber: 25 to 35 g a day from whole grains, fruits and vegetables.";
