@@ -36,7 +36,6 @@ import { useRangeWait } from '../lib/useRangeWait';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
 import { aboutPage } from '@roadmap/health-core/library/links';
-import { libraryLabels } from '@roadmap/health-core/library/labels';
 import type { OpenReading } from './library/LibraryIndex';
 import { isLabEgfr, libraryMetric, pressureText, subjectKey, tintOf, type RowContext } from './MyDataRows';
 import { PlanTile } from './PlanCards';
@@ -226,7 +225,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
       {subject.kind !== 'lab' && <p className="md-page-hint">To change units, use {unitsHome} or All results as a table.</p>}
       {onRead && link && <div className="hr-library no-print">
         <button type="button" className="hr-guide" onClick={e => onRead(link.id, e.currentTarget)}>
-          {libraryLabels.about} {link.title}
+          {link.label}
         </button>
       </div>}
       {messages}

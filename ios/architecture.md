@@ -2540,6 +2540,15 @@ app" (Brad 2026-11-23). Pinned by
   picks a card or its text. The text, who is offered which card (a known minor by birth data, plan or not) and where
   each sits are health-core's (`library/question-cards.ts`, `placeQuestionCards`), carried in the screen answer's
   optional `plan.questions` from the same call; `HealthPage.Questions` only reads it, and none means no question rows (US-77 AC32).
+- **Library pages (US-77 AC34, AC35):** health-core's `libraryReadingJson` decides how a page reads: sections, word
+  groups, drawings, the urgent ground, and (AC35) each list's layout (steps, rows or bullets), whether rows share a label
+  column, each item's `whole` and its text with the label's space trimmed, the About link's `label`, and `foldSources`
+  (pages fold, question cards show them open). Swift (`LibraryReading.swift` `ReadingList`) draws these as sent and
+  keeps no copy of the rule. A field left out, or a layout this build does not know (`LibraryListLayout` is an open
+  enum), takes the neutral path (US-25 AC74): steps or bullets by the list's `ordered` flag, no label column, the
+  item's label then text as sent, the page title alone, sources open. Each client still decides one thing itself: the
+  iPhone stacks every label above its text at an accessibility text size; the web drops the column when its width is
+  narrow (a container query in `library.css`).
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.

@@ -61,7 +61,8 @@ describe('US-77 AC32 where the question cards sit', () => {
       bloodPressure: { underRows: [], amongCards: [], cardsAbove: 0, last: ['blood-pressure'] },
     });
     expect(answer.cards.map(c => c.id)).toEqual(['weight-sugar', 'protein', 'apob', 'blood-pressure']);
-    expect(answer.cards[0]).toStrictEqual(approved[0]);
+    expect(answer.cards.every(card => card.foldSources === false)).toBe(true);
+    expect(answer.cards[0]).toStrictEqual({ ...approved[0], foldSources: false });
   });
 
   it('offers a known minor protein alone, and sends only that card (US-79 AC7)', () => {

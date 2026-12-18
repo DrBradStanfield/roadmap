@@ -8,11 +8,15 @@ function Block({ piece }: { piece: ReadingPiece }) {
       {piece.paragraphs.map((text, i) => <p key={i}>{text}</p>)}</aside>;
     case 'note': return <p className="hr-note" role="note"><span aria-hidden="true">ⓘ </span>{piece.text}</p>;
     case 'list': {
-      const List = piece.ordered ? 'ol' : 'ul';
+      const List = piece.layout === 'steps' ? 'ol' : 'ul';
+      const rows = piece.layout === 'rows';
       return <>
         {piece.lead && <p><strong>{piece.lead}</strong></p>}
-        <List>{piece.items.map(({ label, text }, i) =>
-          <li key={i}>{label && <strong>{label}</strong>}{text}</li>)}</List>
+        <List className={rows ? (piece.labelColumn ? 'hr-rows hr-columns' : 'hr-rows') : undefined}>
+          {piece.items.map(({ label, text, whole }, i) => rows
+            ? <li key={i} aria-label={whole}><strong>{label}</strong> <span>{text}</span></li>
+            : <li key={i}>{whole}</li>)}
+        </List>
       </>;
     }
     default: return piece satisfies never;
