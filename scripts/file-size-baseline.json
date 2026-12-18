@@ -2,7 +2,7 @@
   "limit": 500,
   "exempt": {},
   "files": {
-    "packages/health-core/src/record-edits.ts": 1029,
+    "packages/health-core/src/record-edits.ts": 455,
     "ios/scripts/app-store-video-compose.swift": 882,
     "packages/health-core/src/units.ts": 463,
     "packages/health-core/src/lab-catalog.ts": 802,

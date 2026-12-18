@@ -49,7 +49,7 @@ import { typedCommit } from '@roadmap/health-core/cell-input';
 import { core, DAY, EMPTY, extra, NOW } from '@roadmap/health-core/import-review.test-helpers';
 import { valueAt } from '@roadmap/health-core/import-review';
 import type { UnifiedExtractionResult } from '@roadmap/health-core/lab-extraction';
-import { bulkAppendValues, type BulkRow } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues, type BulkRow } from '@roadmap/health-core/record-edits-bulk';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import type { CellUnit } from '@roadmap/health-core/cell-unit';
 import { NO_CHOICES, type ChoiceChange } from '@roadmap/health-core/upload-choices';

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { core, DAY, EMPTY, extra, NOW } from '@roadmap/health-core/import-review.test-helpers';
 import type { UnifiedExtractionResult } from '@roadmap/health-core/lab-extraction';
-import { bulkAppendValues } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues } from '@roadmap/health-core/record-edits-bulk';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { NO_CHOICES } from '@roadmap/health-core/upload-choices';
 import { transition, type UploadState } from '@roadmap/health-core/upload-flow';

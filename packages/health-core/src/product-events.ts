@@ -176,7 +176,7 @@ export const CHAT_PROFILE_FIELDS = ['sex', 'heightCm'] as const;
 export const CHAT_PROFILE_CHOICES = ['shown', 'saved', 'declined'] as const;
 
 /** US-35 AC17: why the record refused a core value. `MeasurementRefusal.reason`
- *  (record-edits.ts) is typed from this list, so the two cannot drift. */
+ *  (record-edits-bulk.ts) is typed from this list, so the two cannot drift. */
 export const MEASUREMENT_REFUSAL_REASONS = ['unknown-metric', 'invalid-value', 'out-of-range'] as const;
 
 /** The one reason `measurement_refused` may name its metric for (Brad,

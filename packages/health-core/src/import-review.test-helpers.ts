@@ -1,7 +1,7 @@
 // Test fixtures for the import review's tests (US-13 AC13). Not shipped: only tests import it.
 import { importRow, valueDays, type ImportFile } from './import-review';
 import type { AdditionalLabValue, ExtractedValue } from './lab-extraction';
-import { bulkAppendValues, type BulkRow } from './record-edits';
+import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 
