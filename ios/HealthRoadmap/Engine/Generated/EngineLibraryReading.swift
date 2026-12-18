@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c1fbf94b8ecf389c
+// contractHash: bcccff3bb2a995c3
 
 import Foundation
 
@@ -68,24 +68,32 @@ enum LibraryFigurePlace: Codable, Hashable, Sendable {
     }
 }
 
+enum LibraryListLayout: String, Codable, CaseIterable, Sendable {
+    case steps = "steps"
+    case rows = "rows"
+    case bullets = "bullets"
+}
+
 struct LibraryReading: Codable, Equatable, Hashable, Sendable {
     let sections: [LibraryReadingSection]
+    let foldSources: Bool?
 }
 
 struct LibraryReadingItem: Codable, Equatable, Hashable, Sendable {
     let label: String?
     let text: String
+    let whole: String?
 }
 
 enum LibraryReadingPiece: Codable, Equatable, Hashable, Sendable {
     case prose(runs: [String])
-    case list(lead: String? = nil, ordered: Bool, items: [LibraryReadingItem])
+    case list(lead: String? = nil, ordered: Bool, items: [LibraryReadingItem], layout: LibraryListLayout? = nil, labelColumn: Bool? = nil)
     case paragraph(text: String)
     case view(label: String, paragraphs: [String])
     case note(text: String)
 
     private enum Key: String, CodingKey {
-        case kind, runs, lead, ordered, items, text, label, paragraphs
+        case kind, runs, lead, ordered, items, layout, labelColumn, text, label, paragraphs
     }
 
     init(from decoder: Decoder) throws {
@@ -94,7 +102,7 @@ enum LibraryReadingPiece: Codable, Equatable, Hashable, Sendable {
         case "prose":
             self = try .prose(runs: json.decode([String].self, forKey: .runs))
         case "list":
-            self = try .list(lead: json.decodeIfPresent(String.self, forKey: .lead), ordered: json.decode(Bool.self, forKey: .ordered), items: json.decode([LibraryReadingItem].self, forKey: .items))
+            self = try .list(lead: json.decodeIfPresent(String.self, forKey: .lead), ordered: json.decode(Bool.self, forKey: .ordered), items: json.decode([LibraryReadingItem].self, forKey: .items), layout: json.decodeIfPresent(LibraryListLayout.self, forKey: .layout), labelColumn: json.decodeIfPresent(Bool.self, forKey: .labelColumn))
         case "paragraph":
             self = try .paragraph(text: json.decode(String.self, forKey: .text))
         case "view":
@@ -112,11 +120,13 @@ enum LibraryReadingPiece: Codable, Equatable, Hashable, Sendable {
         case .prose(let runs):
             try json.encode("prose", forKey: .kind)
             try json.encode(runs, forKey: .runs)
-        case .list(let lead, let ordered, let items):
+        case .list(let lead, let ordered, let items, let layout, let labelColumn):
             try json.encode("list", forKey: .kind)
             try json.encodeIfPresent(lead, forKey: .lead)
             try json.encode(ordered, forKey: .ordered)
             try json.encode(items, forKey: .items)
+            try json.encode(layout, forKey: .layout)
+            try json.encode(labelColumn, forKey: .labelColumn)
         case .paragraph(let text):
             try json.encode("paragraph", forKey: .kind)
             try json.encode(text, forKey: .text)

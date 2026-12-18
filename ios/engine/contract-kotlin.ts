@@ -24,8 +24,7 @@ export function kotlinFiles(): Record<string, string> {
 const HEADER = (hash: string) => `// Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // \`npx tsx ios/scripts/gen-contract.ts\` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: ${hash}
-`;
+// contractHash: ${hash}`;
 
 // Kotlin's hard keywords: quote a field such as a month's `when` with backticks.
 const KEYWORDS = new Set(['as', 'break', 'class', 'continue', 'do', 'else', 'false', 'for', 'fun', 'if', 'in', 'interface', 'is',

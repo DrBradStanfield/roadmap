@@ -11,13 +11,40 @@ final class LibraryReadingTests: XCTestCase {
         pieces.flatMap { piece -> [LibraryBlock] in
             switch piece {
             case .prose(let runs): [.paragraph(runs.joined())]
-            case .list(let lead, let ordered, let items):
-                (lead.map { [.paragraph($0)] } ?? []) + [ordered ? .steps(items.map(\.whole)) : .bullets(items.map(\.whole))]
+            case .list(let lead, let ordered, let items, _, _):
+                (lead.map { [.paragraph($0)] } ?? []) + [ordered ? .steps(items.compactMap(\.whole)) : .bullets(items.compactMap(\.whole))]
             case .paragraph(let text): [.paragraph(text)]
             case .view(let label, let paragraphs): [.view(label: label, paragraphs: paragraphs)]
             case .note(let text): [.note(text)]
             }
         }
+    }
+
+    func testCurrentAndOlderReadingAnswers_US77_AC35() throws {
+        func list(_ json: String) throws -> ReadingList {
+            let piece = try JSONDecoder().decode(LibraryReadingPiece.self, from: Data(json.utf8))
+            guard case .list(_, let ordered, let items, let layout, let column) = piece else {
+                throw CocoaError(.coderReadCorrupt)
+            }
+            return ReadingList(items, ordered: ordered, layout: layout, labelColumn: column)
+        }
+        let old = try list(#"{"kind":"list","ordered":false,"items":[{"label":"A:","text":" B"},{"label":"C:","text":" D"}]}"#)
+        XCTAssertEqual(old.layout, .rows)
+        XCTAssertTrue(old.labelColumn)
+        XCTAssertEqual(old.items.first?.text, "B")
+        XCTAssertEqual(old.items.first?.whole, "A: B")
+        let current = try list(#"{"kind":"list","ordered":false,"layout":"rows","labelColumn":false,"items":[{"label":"A:","text":" B","whole":"A:  B"}]}"#)
+        XCTAssertEqual(current.layout, .rows)
+        XCTAssertFalse(current.labelColumn)
+        XCTAssertEqual(current.items.first?.text, " B")
+        XCTAssertEqual(current.items.first?.whole, "A:  B")
+        XCTAssertEqual(LibraryLink(id: "a", title: "A").displayLabel, "About A")
+        XCTAssertEqual(LibraryLink(id: "a", title: "A", label: "B").displayLabel, "B")
+        XCTAssertTrue(LibraryReading(sections: [], foldSources: nil).folds)
+        var card = QuestionCard(id: "a", label: "A", lead: "B", sections: [], sources: [])
+        XCTAssertFalse(card.folds)
+        card.foldSources = true
+        XCTAssertTrue(card.folds)
     }
 
     func testEveryPageReadsThroughTheEngineWithEveryWord_US77_AC34() throws {
@@ -42,7 +69,7 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(waist.sections.first?.heading, "Measuring your waist")
         XCTAssertEqual(waist.sections.first?.figure, .waistMeasuring)
         XCTAssertEqual(waist.sections.first?.figurePlace, .leads)
-        guard case .list(_, true, let steps) = waist.sections.first?.pieces.first else { return XCTFail("the measuring steps") }
+        guard case .list(_, true, let steps, .steps, _) = waist.sections.first?.pieces.first else { return XCTFail("the measuring steps") }
         XCTAssertTrue(LibraryFigureKey.waistMeasuring.tiesSteps(steps.count), "each step has its moment in the play")
         XCTAssertEqual(waist.sections.first { $0.heading == "What it is" }?.figure, .waistHeight)
         XCTAssertEqual(try XCTUnwrap(engine.blocking { $0.libraryReading(id: "blood-pressure") }).sections.compactMap(\.figure), [.bloodPressureCuff])
@@ -71,15 +98,16 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(plain.sections.map(\.heading), ["A", "B"], "the page's own order")
         XCTAssertEqual(plain.sections.map { blocks($0.pieces) }, page.sections.map(\.blocks), "every block, whole")
         XCTAssertTrue(plain.sections.allSatisfy { $0.figure == nil && $0.urgent == nil }, "no drawing, no urgent ground")
-        guard case .list(nil, false, let items) = plain.sections[0].pieces[1] else { return XCTFail("bullets") }
+        guard case .list(nil, false, let items, _, _) = plain.sections[0].pieces[1] else { return XCTFail("bullets") }
         XCTAssertTrue(items.allSatisfy { $0.label == nil }, "no labels of its own: the rows are health-core's rule")
     }
 
     func testAScreeningCardShowsTheRecordsViewInPlaceOfTheLibrarys_US77_AC34() throws {
         let reading = LibraryReading(sections: [LibraryReadingSection(heading: "H", pieces: [
             .paragraph(text: "P"), .view(label: "Dr Brad's view", paragraphs: ["Library words."]),
-        ], figure: nil, figurePlace: nil, urgent: nil)])
+        ], figure: nil, figurePlace: nil, urgent: nil)], foldSources: false)
         let view = try JSONDecoder().decode(ScreeningView.self, from: Data(#"{"screening":"colorectal","label":"Dr Brad's view","paragraphs":["Record words."]}"#.utf8))
+        XCTAssertFalse(reading.replacingViews(with: view).folds)
         XCTAssertEqual(reading.replacingViews(with: view).sections[0].pieces,
                        [.paragraph(text: "P"), .view(label: "Dr Brad's view", paragraphs: ["Record words."])])
         XCTAssertEqual(reading.replacingViews(with: nil), reading, "no record view: the library's stays")

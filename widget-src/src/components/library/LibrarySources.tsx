@@ -6,11 +6,10 @@ function secure(url: string) {
   catch { return false; }
 }
 
-export function LibrarySources({ sources }: { sources: readonly LibrarySource[] }) {
-  return <details>
-    <summary>{libraryLabels.sources}</summary>
-    <ul>{sources.map(({ label, url }, i) => <li key={i}>
-      {secure(url) ? <a href={url} rel="noopener noreferrer" target="_blank">{label}</a> : label}
-    </li>)}</ul>
-  </details>;
+export function LibrarySources({ sources, fold }: { sources: readonly LibrarySource[]; fold: boolean }) {
+  const items = <ul>{sources.map(({ label, url }, i) => <li key={i}>
+    {secure(url) ? <a href={url} rel="noopener noreferrer" target="_blank">{label}</a> : label}
+  </li>)}</ul>;
+  return fold ? <details><summary>{libraryLabels.sources}</summary>{items}</details>
+    : <section><h4>{libraryLabels.sources}</h4>{items}</section>;
 }

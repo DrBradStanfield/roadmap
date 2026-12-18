@@ -1,5 +1,5 @@
 import { libraryPageOf } from '@roadmap/health-core/library/catalogue';
-import { readingOf } from '@roadmap/health-core/library/reading';
+import { libraryReading } from '@roadmap/health-core/library/reading';
 import { LibrarySources } from './LibrarySources';
 import { LibraryIndex, type OpenReading } from './LibraryIndex';
 import { ReadingBlocks } from './ReadingBlocks';
@@ -7,13 +7,14 @@ import { focusHeading, Unavailable } from './LibraryRoute';
 
 export function LibraryReader({ id }: { id: string }) {
   const page = libraryPageOf(id);
-  if (!page) return <Unavailable/>;
+  const reading = libraryReading(id);
+  if (!page || !reading) return <Unavailable/>;
   return <article>
     <p className="hr-group">{page.group}</p>
     <h3 tabIndex={-1} ref={focusHeading}>{page.title}</h3>
     <p className="hr-summary">{page.summary}</p>
-    <ReadingBlocks sections={readingOf(page)}/>
-    <LibrarySources sources={page.sources}/>
+    <ReadingBlocks sections={reading.sections}/>
+    <LibrarySources sources={page.sources} fold={reading.foldSources}/>
   </article>;
 }
 

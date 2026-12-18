@@ -107,7 +107,7 @@ const view = z.object({ screening: text, label: text, paragraphs: strings }).che
 // US-77 AC32: the question cards the record offers, and where each sits in its topic.
 const placement = z.object({ underRows: strings, amongCards: strings, cardsAbove: integer, last: strings }).check(z.meta({ id: 'QuestionPlacement' }));
 const questionCard = z.object({
-  id: text, label: text, lead: text, intro: word, sections: z.array(section), sources: z.array(source),
+  id: text, label: text, lead: text, intro: word, sections: z.array(section), sources: z.array(source), foldSources: maybe(flag),
 }).check(z.meta({ id: 'QuestionCard' }));
 const questions = z.object({ cards: z.array(questionCard), topics: map(placement) }).check(z.meta({ id: 'QuestionCards' }));
 // The plan has no tag. A failed plan sends only error and planError, and the question cards.

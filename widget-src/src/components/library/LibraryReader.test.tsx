@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { LIBRARY_PAGES, type LibraryBlock } from '@roadmap/health-core/library/index';
 import { libraryReading, pieceBlocks } from '@roadmap/health-core/library/reading';
 import { libraryLabels } from '@roadmap/health-core/library/labels';
+import { ReadingBlocks } from './ReadingBlocks';
 import { LibraryReader } from './LibraryReader';
 import { LibraryRoute } from './LibraryRoute';
 import { LibrarySources } from './LibrarySources';
@@ -70,11 +71,26 @@ it('a missing page still offers Back', async () => {
 it('keeps every label as text and links only HTTPS, without an opener or referrer', () => {
   const allowed = ['https://example.org', 'HtTpS://example.org', ' https://example.org '];
   const urls = ['javascript:alert(0)', 'http://example.org', '/local', 'data:text/plain,x', '//x', 'jav\tascript:', ...allowed];
-  const view = render(<LibrarySources sources={urls.map(url => ({ label: '<b>', url }))}/>);
+  const view = render(<LibrarySources fold sources={urls.map(url => ({ label: '<b>', url }))}/>);
   fireEvent.click(view.container.querySelector('summary')!);
   expect(view.container.querySelector('b')).toBeNull();
   expect(view.container.querySelectorAll('li')).toHaveLength(urls.length);
   const links = view.getAllByRole('link') as HTMLAnchorElement[];
   expect(links.map(a => [a.getAttribute('href'), a.target, a.rel]))
     .toEqual(allowed.map(url => [url, '_blank', 'noopener noreferrer']));
+});
+
+it.each([true, false])('US-77 AC35 follows labelColumn=%s for the same words', labelColumn => {
+  const item = { label: 'A:', text: 'B', whole: 'A: B' };
+  const view = render(<ReadingBlocks sections={[{ heading: 'H', pieces: [
+    { kind: 'list', layout: 'rows', ordered: false, labelColumn, items: [item, item] },
+  ] }]}/>);
+  expect(view.getByRole('list').classList.contains('hr-columns')).toBe(labelColumn);
+  expect(view.getAllByRole('listitem', { name: item.whole })).toHaveLength(2);
+});
+
+it('draws unfolded sources without a disclosure', () => {
+  const view = render(<LibrarySources fold={false} sources={LIBRARY_PAGES[0].sources}/>);
+  expect(view.container.querySelector('details')).toBeNull();
+  expect(view.getAllByRole('link')).toHaveLength(LIBRARY_PAGES[0].sources.length);
 });

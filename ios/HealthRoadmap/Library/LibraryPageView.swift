@@ -72,7 +72,7 @@ struct LibraryReader: View {
                 // The sections belong to this page: another page drawn here starts each drawing's playback afresh.
                 .id(page.id)
                 .padding(.top, 36)
-                if !page.sources.isEmpty { LibrarySources(sources: page.sources, folds: true).padding(.top, 48) }
+                LibrarySources(sources: page.sources, folds: read.reading.folds).padding(.top, 48)
             }
             .frame(maxWidth: measure, alignment: .leading)
             .padding(.horizontal, 20)
@@ -127,11 +127,7 @@ struct ReadingSectionView: View {
                 .accessibilityAddTraits(.isHeader)
             if let figure, leads { FigureStage(figure: figure, playback: playback, send: send).padding(.bottom, 6) }
             ForEach(Array(section.pieces.enumerated()), id: \.offset) { _, piece in
-                if case .list(let lead, true, let items) = piece, let figure, figure.tiesSteps(items.count) {
-                    ListPiece(lead: lead, ordered: true, items: items, marked: playback.markedStep) { send(.tapped(step: $0)) }
-                } else {
-                    ReadingPieceView(piece: piece)
-                }
+                ReadingPieceView(piece: piece, figure: figure, marked: playback.markedStep) { send(.tapped(step: $0)) }
             }
             if let figure, !leads { FigureStage(figure: figure, playback: playback, send: send).padding(.top, 6) }
         }
@@ -175,7 +171,7 @@ struct AboutLibraryLink: View {
             NavigationLink {
                 LibraryPageView(engine: engine, id: link.id)
             } label: {
-                Label("\(LibraryLabels.about) \(link.title)", systemImage: "book.closed")
+                Label(link.displayLabel, systemImage: "book.closed")
             }
         }
     }
@@ -197,7 +193,7 @@ struct MeasureWaistLink: View {
                 Divider().padding(.leading, 16)
                 Button { open(link) } label: {
                     HStack(spacing: 12) {
-                        Label("\(LibraryLabels.about) \(link.title)", systemImage: "book.closed")
+                        Label(link.displayLabel, systemImage: "book.closed")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.primary)
                         Spacer(minLength: 8)

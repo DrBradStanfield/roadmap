@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES } from '../../packages/health-core/src/library';
 import { aboutPageFor, libraryIndexJson, libraryPageJson, libraryReadingJson } from './entry';
 import { libraryReading } from '../../packages/health-core/src/library/reading';
+import { LIBRARY_READING } from './contract-library-reading';
 import { OPTIONAL_DOORS } from './contract-optional-doors';
 import { DOORS } from './contract';
 
@@ -35,7 +36,7 @@ describe('US-77: library doors', () => {
   });
 
   it('an About link names its page by the measure key alone; a measure with no page, or an inherited key, gives null', () => {
-    expect(JSON.parse(aboutPageFor('apob'))).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB' });
+    expect(JSON.parse(aboutPageFor('apob'))).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB', label: 'About Cholesterol and ApoB' });
     for (const [key, id] of Object.entries(ABOUT_PAGE_FOR_METRIC)) expect(JSON.parse(aboutPageFor(key)).id).toBe(id);
     expect(JSON.parse(aboutPageFor('steps'))).toBeNull();
     expect(JSON.parse(aboutPageFor('toString'))).toBeNull();
@@ -46,6 +47,16 @@ describe('US-77: library doors', () => {
     expect(JSON.parse(libraryReadingJson('no-such-page'))).toBeNull();
     expect(OPTIONAL_DOORS.libraryReadingJson.args.map(([name]) => name)).toEqual(['id']);
     expect(OPTIONAL_DOORS.libraryReadingJson.optionalDoor).toBe(true);
+  });
+
+  it('US-77 AC35 accepts readings before and after the optional fields', () => {
+    const list = { kind: 'list', ordered: false, items: [{ label: 'A:', text: ' B' }] };
+    const old = { sections: [{ heading: 'H', pieces: [list] }] };
+    expect(LIBRARY_READING.parse(old)).toEqual(old);
+    for (const page of LIBRARY_PAGES) {
+      const reading = libraryReading(page.id);
+      expect(LIBRARY_READING.parse(reading)).toEqual(reading);
+    }
   });
 
   it('the doors take no record: their contract arguments are an id or a key, or none', () => {

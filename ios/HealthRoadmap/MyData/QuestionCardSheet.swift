@@ -34,7 +34,7 @@ struct QuestionCardSheet: View {
                         ForEach(Array(section.blocks.enumerated()), id: \.offset) { _, block in LibraryBlockView(block: block) }
                     }
                 }
-                LibrarySources(sources: card.sources)
+                LibrarySources(sources: card.sources, folds: card.folds)
             }
             .frame(maxWidth: measure, alignment: .leading)
             .padding(.horizontal, 20)
