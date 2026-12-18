@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { waistHeight } from '../../packages/health-core/src/library/figures/waist-height';
 import { contrastWeight, minimumStroke, palette } from '../../packages/health-core/src/library/figures/palette';
+import { figureLabel, replayLabel } from '../../packages/health-core/src/library/figures/playback';
 import { sample } from '../../packages/health-core/src/library/figures/sample';
 import type { Fraction, Location } from '../../packages/health-core/src/library/figures/scene';
 
@@ -72,4 +73,10 @@ it('US-77 AC36 LibraryFigureTests names and exercises the same playback cases in
   expect(new Set(rows.map(row => row.segments))).toEqual(new Set([3]));
   expect(swift).toContain('P.transition(state, event, segments: 3), expected, why');
   expect(swift).toContain(`XCTAssertEqual(P.transition(${literal(single.state)}, ${literal(single.event)}, segments: ${single.segments}), ${literal(single.expected)})`);
+});
+
+it('US-77 AC36 the figure and Replay carry the same accessible names on both clients', () => {
+  const swift = read('../HealthRoadmap/Library/FigurePlayback.swift');
+  expect(swift).toContain('.accessibilityLabel("' + figureLabel + '")');
+  expect(swift).toContain('.accessibilityLabel("' + replayLabel + '")');
 });
