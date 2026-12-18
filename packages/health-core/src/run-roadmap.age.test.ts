@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { buildChatContextJson } from './chat-context';
 import { runRoadmap } from './run-roadmap';
 
 afterEach(() => { vi.useRealTimers(); });
@@ -9,7 +10,7 @@ const instants = [
 ];
 const ages = [
   ...[0, 17, 17.9, 18, 18.2, 54, '16'].map(age => ({ age, expectedAge: Math.floor(Number(age)) })),
-  ...[-1, -0.1, 130, 'sixteen', NaN, Infinity, null].map(age => ({ age, expectedAge: undefined })),
+  ...[-1, -0.1, 130, 'sixteen', NaN, Infinity].map(age => ({ age, expectedAge: undefined })),
 ];
 const cases = instants.flatMap(instant => [false, true].flatMap(saved =>
   ages.map(row => ({ instant, saved, ...row }))));
@@ -53,4 +54,20 @@ it.each([
   const run = (age: number) => runRoadmap({ heightCm: 178 }, { age }, new Date(instant));
   expect(run(oldest).applied).toEqual(['age']);
   expect(run(oldest + 1).rejected).toEqual([{ field: 'age', reason: 'out of range for this field' }]);
+});
+
+it('an age sent as null was not stated: nothing is applied or refused', () => {
+  vi.useFakeTimers({ now: new Date('2020-07-01T12:00Z'), toFake: ['Date'] });
+  const run = runRoadmap({ heightCm: 178, sex: 'male', birthYear: 1972, birthMonth: 8 }, { age: null }, new Date('2027-01-01T00:30Z'));
+  expect(run.applied).toEqual([]);
+  expect(run.rejected).toEqual([]);
+});
+
+it('a saved birth with no stated age keeps the age the page shows', () => {
+  // 00:30 on 1 March in Auckland: the device's month has turned, the gate's day has not.
+  const now = new Date('2027-02-28T11:30Z');
+  vi.useFakeTimers({ now, toFake: ['Date'] });
+  const base = { heightCm: 178, sex: 'male', birthYear: 1962, birthMonth: 3 };
+  const page = JSON.parse(buildChatContextJson(base)!).profile.age;
+  expect(JSON.parse(runRoadmap(base, {}, now).contextJson!).profile.age).toBe(page);
 });

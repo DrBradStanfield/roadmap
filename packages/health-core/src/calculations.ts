@@ -35,7 +35,7 @@ export function missingPlanInputs(inputs: Partial<HealthInputs>): Array<(typeof 
 /**
  * Main calculation function - takes all inputs and returns all results
  */
-export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: UnitSystem, medications?: MedicationInputs, screenings?: ScreeningInputs, unitOverrides?: Partial<Record<MetricType, UnitSystem>>, now = new Date(), run?: { ageDay: string; statedAge?: boolean }): HealthResults {
+export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: UnitSystem, medications?: MedicationInputs, screenings?: ScreeningInputs, unitOverrides?: Partial<Record<MetricType, UnitSystem>>, now = new Date(), run?: { ageDay?: string; statedAge?: boolean }): HealthResults {
   // The simple measures, the protein target's kidney step among them (plan-measures.ts).
   const results: HealthResults = {
     heightCm: inputs.heightCm,

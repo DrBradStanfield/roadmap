@@ -224,7 +224,7 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   const ageYear = Number(ageDay.slice(0, 4));
   // The age wins when both are usable; a refused age falls back to a stated birth year.
   for (const field of ['age', 'birthYear'] as const) {
-    if (input[field] === undefined || (field === 'birthYear' && input[field] === null)) continue;
+    if (input[field] == null) continue;
     // US-07 AC6: a saved known minor stays one, whatever the message says.
     if (isKnownMinor(profile.birthYear, profile.birthMonth, now)) { reject(field, REASONS.minor); continue; }
     // An age is rounded down (16.5 is 16) and a number sent as text is read, so a usable
@@ -282,7 +282,9 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   }
   // US-07 AC7: a stated creatinine's eGFR uses the age on its day; an undated one was given
   // today's above, so it never falls back to the saved point's day.
-  const contextJson = buildChatContextJson(payload, stated.get('creatinine')?.date, { now, ageDay, statedAge: applied.includes('age') });
+  // Only a stated age is read on the gate's day: a saved birth keeps the age the page shows.
+  const contextJson = buildChatContextJson(payload, stated.get('creatinine')?.date,
+    applied.includes('age') ? { now, ageDay, statedAge: true } : { now });
   const plan = contextJson ? JSON.parse(contextJson) : null;
   // No usable height: the context carries the values but no cards (US-15 AC36);
   // this tool still answers "no plan". A known minor's context has no cards either, and is sent.
@@ -294,7 +296,7 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   const statedAtMinor = stated.has('creatinine') && isKnownMinorOnDay(saved.birthYear, saved.birthMonth, stated.get('creatinine')!.date);
   const lostEgfr = plan.derivedValues?.eGFR === undefined && !plan.profile?.knownMinor && !statedAtMinor
     && (items.some(raw => obj(raw).field === 'creatinine')
-      || JSON.parse(buildChatContextJson(base, undefined, { now, ageDay }) ?? '{}').derivedValues?.eGFR !== undefined);
+      || JSON.parse(buildChatContextJson(base, undefined, { now }) ?? '{}').derivedValues?.eGFR !== undefined);
   if (!lostEgfr) return { contextJson, applied, rejected };
   plan.currentSuggestions = plan.currentSuggestions?.filter((s: { id?: string }) => s.id !== 'protein-target');
   // A creatinine the run used with no age to read it by: the gap is the age, not a refused value.
@@ -358,7 +360,6 @@ function mergedRunInput(inputs: unknown[]): Record<string, unknown> {
     if (Array.isArray(input.values)) merged.values = (merged.values as unknown[]).concat(input.values);
     for (const f of ['sex', 'height', 'heightCm', 'age', 'birthYear']) if (merged[f] === undefined && input[f] != null) merged[f] = input[f];
   }
-  if (merged.age === undefined && inputs.some(raw => obj(raw).age === null)) merged.age = null;
   return merged;
 }
 

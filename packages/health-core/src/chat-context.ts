@@ -326,7 +326,7 @@ export function buildRecordChatContextJson(payload: unknown): string | null {
  * and nothing saved (an empty form). See the header for what reaches it.
  */
 export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string,
-  run?: { now: Date; ageDay: string; statedAge?: boolean }): string | null {
+  run?: { now: Date; ageDay?: string; statedAge?: boolean }): string | null {
   const instant = run?.now ?? new Date();
   const r = recordOf(payload, instant);
   const { inputs, unitSystem, medications, screenings, measurementHistory } = r;
