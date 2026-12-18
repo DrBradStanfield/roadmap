@@ -208,8 +208,8 @@
   padding-left: 0;
   border-left: 0;
 }
-.md-page .md-page-tiles .stat-card-open {
-  flex-basis: 100%;
+.md-page .md-page-tiles .stat-card.stat-card-open {
+  flex: 1 1 100%;
 }
 /* Tile words 13px or more, on one line each (design re-check 2026-11-06). */
 .md-page .md-page-tiles .stat-card > span:not(.stat-value) {
