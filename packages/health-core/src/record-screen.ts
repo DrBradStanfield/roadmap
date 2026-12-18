@@ -11,17 +11,19 @@ import { screeningHistories } from './record-screening-history';
 import { recordTiles } from './record-tiles';
 import type { UnitChoices } from './record-display-units';
 import { knownMinorOf } from './calc-basic';
+import { withAppAlcoholQuestion } from './alcohol-question-words';
 import { placeQuestionCards } from './library/question-cards';
 
 /** A record that cannot be planned: no usable height, as health-core's full plan refuses it too. */
-class PlanError extends Error {
+export class RecordPlanError extends Error {
+  // Keep the prefix in the phone's serialized error and in planJson failures.
   override name = 'PlanError';
 }
 
-/** The record plan for a record (health-core computeRecordPlan, US-77), or a PlanError. */
+/** The record plan for a record (health-core computeRecordPlan, US-77), or a RecordPlanError. */
 export function recordPlanOf(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs): RecordPlan {
   const plan = computeRecordPlan(file, new Date(nowIso), choices, derived);
-  if (!plan) throw new PlanError('This record has no usable height');
+  if (!plan) throw new RecordPlanError('This record has no usable height');
   return plan;
 }
 
@@ -38,20 +40,21 @@ function questionsOf(file: RoadmapFile, nowIso: string, layout: TopicLayout | un
   }
 }
 
-/** The caller supplies its navigation ids, document presentation and optional card overlays.
+/** The caller supplies its navigation ids, document presentation and product selection.
  *  The phone also reports elapsed plan time and a migrated copy of the original record. */
 export interface RecordScreenOptions<Documents> {
   idOf: Parameters<typeof phonePlanRows>[2];
   documentShelf: (file: RoadmapFile) => Documents;
-  decorate?: (suggestions: RecordPlan['suggestions']) => RecordPlan['suggestions'];
-  products?: (sections: PlanSection[], measures: RecordPlan['measures']) => UsPlanSection[] | undefined;
+  /** Session wording for the reduce-alcohol card, when present. */
+  alcoholQuestion?: Parameters<typeof withAppAlcoholQuestion>[1];
+  products: ((sections: readonly PlanSection[], measures: RecordPlan['measures']) => UsPlanSection[] | null) | null;
   startTimer?: () => () => number;
   movedRecord?: () => string | null;
 }
 
 export function buildRecordScreen<Documents>(
   file: RoadmapFile, nowIso: string, choices: UnitChoices,
-  { idOf, documentShelf, decorate, products, startTimer, movedRecord }: RecordScreenOptions<Documents>,
+  { idOf, documentShelf, alcoholQuestion, products, startTimer, movedRecord }: RecordScreenOptions<Documents>,
 ) {
   let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms?: number } | { error: string; planError: boolean };
   // The plan and My data's screening questions read the same inputs, derived once (US-25 AC58).
@@ -66,12 +69,14 @@ export function buildRecordScreen<Documents>(
     } catch {
       // tiles stay empty
     }
-    const sections = planSections(decorate ? decorate(plan.suggestions) : plan.suggestions);
+    const sections = planSections(alcoholQuestion === undefined
+      ? plan.suggestions
+      : withAppAlcoholQuestion(plan.suggestions, alcoholQuestion));
     const usProducts = products?.(sections, plan.measures);
     // Dr Brad's screening views: the same fixed notes on every plan, drawn after their screening's cards (US-77).
-    view = { sections, tiles, usProducts, screeningViews: plan.screeningViews, ms: elapsed?.() };
+    view = { sections, tiles, ...(usProducts && { usProducts }), screeningViews: plan.screeningViews, ...(elapsed && { ms: elapsed() }) };
   } catch (error) {
-    view = { error: String(error), planError: error instanceof PlanError };
+    view = { error: String(error), planError: error instanceof RecordPlanError };
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
   // And each screening's tests, newest first (record-screening-history.ts).

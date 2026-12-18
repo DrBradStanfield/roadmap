@@ -7,9 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { cardsAboveQuestions } from '../src/library/question-cards';
 import { TOPICS } from '../src/plan-sections';
 import { recordGoldenRecords, recordGrid } from '../src/record-plan.fixtures';
-import { buildRecordScreen } from '../src/record-screen';
-import { idOf, readView } from '../../../ios/engine/my-data';
-import { documentShelf } from '../../../ios/engine/documents';
+import { screenCallers } from './record-screen.test-helpers';
 import { parityFixtures } from '../../../ios/engine/fixtures.mjs';
 
 const NOW = '2026-10-21T08:00:00.000Z';
@@ -26,12 +24,12 @@ const records: Array<[string, unknown]> = [
   ...recordGrid(),
 ];
 
-const draw = (json: string) => buildRecordScreen(readView(json, NOW, DEVICE), NOW, {}, { idOf, documentShelf }).plan;
+const callers = screenCallers(NOW, DEVICE);
 
-describe('US-77 AC32: plan.questions agrees with plan.topics in the same screen answer', () => {
+describe.each(callers)('$name US-77 AC32: plan.questions agrees with plan.topics in the same screen answer', ({ draw }) => {
   it.each(records)('%s', (_name, record) => {
     const json = JSON.stringify(record);
-    const shown = draw(json);
+    const { plan: shown } = draw(json);
     const answer = shown.questions!;
     expect(answer, 'every answer carries the question cards').toBeDefined();
     const known = new Set(TOPICS.map(({ topic }) => topic));
@@ -48,9 +46,9 @@ describe('US-77 AC32: plan.questions agrees with plan.topics in the same screen 
   });
 });
 
-it('is not vacuous: on the sample, protein follows the screen\'s alcohol card, with a Weight card above it', () => {
+it.each(callers)('$name: on the sample, protein follows the screen\'s alcohol card, with a Weight card above it', ({ draw }) => {
   const json = JSON.stringify(sample);
-  const shown = draw(json);
+  const { plan: shown } = draw(json);
   const topics = shown.questions!.topics;
   if (!('topics' in shown)) throw new Error('Expected topics');
   const weight = shown.topics!.sections.find(section => section.topic === 'weight')!.cards;
@@ -59,7 +57,8 @@ it('is not vacuous: on the sample, protein follows the screen\'s alcohol card, w
   expect(topics.weight).toMatchObject({ amongCards: ['protein'], cardsAbove: alcohol + 1 });
 });
 
-it('US-77 AC32: a known minor with no height is offered the protein question alone', () => {
-  const shown = draw(JSON.stringify(minorNoHeight));
+it.each(callers)('$name US-77 AC32: a known minor with no height is offered the protein question alone', ({ draw }) => {
+  const { plan: shown } = draw(JSON.stringify(minorNoHeight));
+  expect(shown.questions?.topics.weight?.amongCards).toEqual(['protein']);
   expect(shown.questions?.cards.map(card => card.id)).toEqual(['protein']);
 });

@@ -27,7 +27,8 @@ const PHONE_TILE_PAGES = ['weight', 'waist', 'total_cholesterol'] as const;
 
 type Row = { metric: string; series?: string | null };
 
-/** The plan rows for one screen answer: its My health rows and, while the plan has sections, its tiles. */
+/** The plan rows for one screen answer: its My health rows and, while the plan has sections, its tiles.
+ *  Before sharing the screen, the web adapter must pass the tile page ids and the eGFR id through `idOf`. */
 export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } | null }, tiles: readonly StatTile[], idOf: (subject: ValueSubject) => string): PhonePlanRows {
   const rows = planRows({ tiles, series: { egfr: [], whtr: [] }, egfrCurrent: null, labEgfrHeld: false, totalCholesterolDay: null });
   const labEgfrHeld = data.labTests.some((r) => r.series === 'lab' && r.metric === LAB_EGFR);

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { screenCallers } from './record-screen.test-helpers';
+import { knownMinorOf } from '../src/calc-basic';
+import { appAlcoholQuestion } from '../src/alcohol-question-words';
 import { placeQuestionCards } from '../src/library/question-cards';
-import { withAppAlcoholQuestion } from '../src/alcohol-question-words';
 import { usProductSections } from '../src/us-products';
-import { buildRecordScreen } from '../src/record-screen';
+import { buildRecordScreen, recordPlanOf, RecordPlanError } from '../src/record-screen';
 import { topicSections } from '../src/plan-sections';
 import * as recordPlanModule from '../src/record-plan';
 import { screenJson } from '../../../ios/engine/entry';
@@ -31,10 +33,21 @@ describe('US-79 AC1: the same screen with the phone adapters', () => {
       const isUS = units !== undefined;
       const direct = buildRecordScreen(file, NOW, units ? JSON.parse(units) : {}, {
         idOf, documentShelf,
-        decorate: suggestions => withAppAlcoholQuestion(suggestions, file.profile.alcohol ?? undefined, false),
-        products: (sections, measures) => usProductSections(sections, measures, isUS, 'ios') ?? undefined,
+        alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, false),
+        products: (sections, measures) => usProductSections(sections, measures, isUS, 'ios'),
         movedRecord: () => movedRecord(json, NOW, DEVICE),
       });
+      expect(direct.myData.vitals.length).toBeGreaterThan(0);
+      const questions = knownMinorOf(file.profile, new Date(NOW)) ? ['protein'] : ['weight-sugar', 'protein', 'apob', 'blood-pressure'];
+      expect(direct.plan.questions?.cards.map(card => card.id)).toEqual(questions);
+      if (file.profile.heightCm) {
+        if (!('sections' in direct.plan)) throw new Error('Expected a plan');
+        expect(direct.plan.sections.length).toBeGreaterThan(0);
+      } else {
+        expect(direct.plan).toMatchObject({ planError: true });
+      }
+      expect(direct.plan).not.toHaveProperty('ms');
+      if (!isUS) expect(direct.plan).not.toHaveProperty('usProducts');
       const phone = JSON.parse(screenJson(json, NOW, DEVICE, units, isUS));
       delete phone.plan.ms;
       expect(JSON.stringify(direct)).toBe(JSON.stringify(phone));
@@ -43,15 +56,20 @@ describe('US-79 AC1: the same screen with the phone adapters', () => {
 });
 
 const sample = JSON.stringify(RECORDS.typical);
-const draw = (json: string) => buildRecordScreen(readView(json, NOW, DEVICE), NOW, {}, { idOf, documentShelf });
+const callers = screenCallers(NOW, DEVICE);
 
-describe('buildRecordScreen (US-25 AC2, AC22)', () => {
+it('throws RecordPlanError for a record without a usable height', () => {
+  const file = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
+  expect(() => recordPlanOf(file, NOW, {})).toThrow(RecordPlanError);
+});
+
+describe.each(callers)('$name (US-25 AC2, AC22)', ({ draw }) => {
   it('plans the record once per call', () => {
     draw(sample);
     expect(computeRecordPlan).toHaveBeenCalledTimes(1);
   });
 
-  it('answers a record with no height with My data and a PlanError', () => {
+  it('answers a record with no height with My data and a RecordPlanError', () => {
     const empty = JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
     const screen = draw(empty);
     expect(screen.myData.vitals.length).toBeGreaterThan(0);
@@ -62,7 +80,7 @@ describe('buildRecordScreen (US-25 AC2, AC22)', () => {
     expect(computeRecordPlan).toHaveBeenCalledTimes(1);
   });
 
-  // US-07 AC8: no sex is no longer a PlanError; the plan comes without the parts that need it.
+  // US-07 AC8: no sex is no longer a RecordPlanError; the plan comes without the parts that need it.
   it('plans a record with a height and no sex, without the ideal body weight and protein tiles', () => {
     const record = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
     record.profile.heightCm = 170;
@@ -75,7 +93,7 @@ describe('buildRecordScreen (US-25 AC2, AC22)', () => {
     expect(keys).not.toContain('protein');
   });
 
-  it('keeps My data when the plan throws anything else, and says it was not a PlanError', () => {
+  it('keeps My data when the plan throws anything else, and says it was not a RecordPlanError', () => {
     computeRecordPlan.mockImplementationOnce(() => { throw new Error('broken on purpose'); });
     const screen = draw(sample);
     expect(screen.myData.vitals.length).toBeGreaterThan(0);

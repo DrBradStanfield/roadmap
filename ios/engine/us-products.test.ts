@@ -1,7 +1,7 @@
 // US-61 AC4, AC5, AC7, AC8 on the iPhone: screenJson carries health-core's own US overlay
 // (us-products.ts) beside the plan, for a known adult on a US App Store storefront only:
 // the sections ready to draw. The plain sections stay the web's planSections, product-free.
-import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
+import { appAlcoholQuestion, withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -67,7 +67,7 @@ describe('screenJson usProducts (US-61)', () => {
     const plan = planOf(sample, true);
     // The engine places the products in the record plan's sections (US-77).
     const computed = computeRecordPlan(readRecord(sample, NOW, 'phone'), new Date(NOW))!;
-    const sections = planSections(withAppAlcoholQuestion(computed.suggestions, undefined, false));
+    const sections = planSections(withAppAlcoholQuestion(computed.suggestions, appAlcoholQuestion(undefined, false)));
     expect(plan.usProducts).toEqual(JSON.parse(JSON.stringify(usProductSections(sections, computed.measures, true, 'ios'))));
   });
 
