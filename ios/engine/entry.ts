@@ -35,6 +35,7 @@ import { chatEditsPreview } from './chat-edits';
 import type { UnitChoices } from '../../packages/health-core/src/record-display-units';
 import { readUnitChoices } from './unit-choices';
 import { phoneReminders } from './reminders';
+import { libraryReading } from '../../packages/health-core/src/library/reading';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
 import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
@@ -435,6 +436,13 @@ function originalGone(error: unknown): boolean {
 }
 // The reference library (library.ts, US-77): static pages, the same for every reader; no door takes a record.
 export { aboutPageFor, libraryIndexJson, libraryPageJson } from './library';
+
+/** How a library page reads, as JSON (health-core libraryReading, US-77 AC34): its sections in reading order, the
+ *  words grouped, each drawing and the urgent ground placed; `null` for an id the library does not hold. Optional. */
+export function libraryReadingJson(id: string): string {
+  checkArgs('libraryReadingJson', arguments);
+  return JSON.stringify(libraryReading(id));
+}
 
 // Chat (US-52): app-doors.ts.
 export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson, chatDeleteJson, settledJson } from './app-doors';
