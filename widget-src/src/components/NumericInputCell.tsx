@@ -9,7 +9,7 @@ import { useId } from 'react';
 import type React from 'react';
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
 import { LIMIT_NOT_GRADED, type Comparator } from '@roadmap/health-core/lab-limits';
-import { limitUngraded, savedStatus } from '@roadmap/health-core/row-grade';
+import { type GradeStatus, gradeWords, limitUngraded, savedStatus } from '@roadmap/health-core/row-grade';
 import type { MetricType } from '@roadmap/health-core/units';
 import { describedBy } from '../lib/aria';
 import { useRangeWait } from '../lib/useRangeWait';
@@ -44,6 +44,14 @@ export function insertedText(value: string, onText: (text: string) => void) {
     onDragOver: (e: React.DragEvent<HTMLInputElement>) => e.preventDefault(),
     onDrop: (e: React.DragEvent<HTMLInputElement>) => { e.preventDefault(); insert(e.currentTarget, e.dataTransfer.getData('text')); },
   };
+}
+
+/** A grade mark's words for a screen reader, after a comma ("5.5, high"), placed right after its `.bt-status-tick`:
+ *  the My data rows' words (`gradeWords`), none on target or with no grade (US-62 AC8c). `id` marks the words alone,
+ *  for an input's description. */
+export function GradeWords({ status, metric, id }: { status: GradeStatus; metric?: string; id?: string }) {
+  const words = metric ? gradeWords(status, metric) : null;
+  return words && <span className="hr-sr-only">, <span id={id}>{words}</span></span>;
 }
 
 export interface NumericInputCellProps {
@@ -101,6 +109,7 @@ export function NumericInputCell({
   const errorId = useId();
   const limitId = useId();
   const ungradedId = useId();
+  const gradeId = useId();
   const checked = metric && display ? validateTypedValue(metric, value, display) : null;
   const validationError = validationResult !== undefined ? validationResult
     : value !== '' && !hasNumericSyntax(value) ? NUMERIC_SYNTAX_GUIDANCE
@@ -145,7 +154,7 @@ export function NumericInputCell({
       aria-label={ariaLabel}
       aria-invalid={!!error}
       // The visible error, not a title: a title is captured with the page (US-13 AC10).
-      aria-describedby={describedBy(comparator && limitId, ariaDescribedBy, ungraded && ungradedId, error && errorId)}
+      aria-describedby={describedBy(comparator && limitId, ariaDescribedBy, ungraded && ungradedId, error && errorId, metric && gradeWords(status, metric) && gradeId)}
       autoFocus={autoFocus}
       disabled={disabled}
       className={`${inputClass}${active ? ` ${ACTIVE_CELL}` : ''}${error ? ' bt-input-error' : ''}`}
@@ -165,6 +174,7 @@ export function NumericInputCell({
         {error
           ? <span id={errorId} className="bt-input-error-text">{error}</span>
           : <span className={`bt-status-tick bt-status-${status ?? 'none'}`}/>}
+        <GradeWords status={status} metric={metric} id={gradeId}/>
       </div>
     </div>
   );

@@ -26,7 +26,7 @@ import {
   trendGeometry,
   validateTypedValue,
 } from '../lib/blood-test-cell';
-import { NumericInputCell } from './NumericInputCell';
+import { GradeWords, NumericInputCell } from './NumericInputCell';
 import { DraftDateCell } from './DraftDateCell';
 import type { MoveHeaders } from './MoveTestPanel';
 
@@ -310,6 +310,7 @@ export function ValueCell({
       {message
         ? <span className="bt-input-error-text">{message}</span>
         : <span className={`bt-status-tick bt-status-${status ?? 'none'}`}/>}
+      {!message && <GradeWords status={status} metric={metric}/>}
     </>
   );
 

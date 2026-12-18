@@ -1,10 +1,10 @@
 // The vitals matrix's blood-pressure cell (StartingInfoVitals).
 
 import { useId, useRef } from 'react';
-import type { GradeStatus } from '@roadmap/health-core/row-grade';
+import { type GradeStatus, gradeWords } from '@roadmap/health-core/row-grade';
 import { describedBy } from '../lib/aria';
 import { useBpPair } from '../lib/useBpPair';
-import { ACTIVE_CELL } from './NumericInputCell';
+import { ACTIVE_CELL, GradeWords } from './NumericInputCell';
 
 // ── BP input cell — dual sys/dia input in one column ─────────────────────
 // ONE guarded BP input shared by the draft column (today's reading) AND the
@@ -42,6 +42,9 @@ export function BpInputCell({
   // when it falls to the diastolic line it describes both halves.
   const id = useId();
   const [sysErrorId, diaErrorId] = [`${id}sys`, `${id}dia`];
+  // The pair's grade, while its mark shows; its words describe both halves (US-62 AC8c).
+  const graded = error || waiting ? null : previewStatus;
+  const gradeId = gradeWords(graded, 'blood_pressure') ? `${id}grade` : undefined;
   const diaOwnError = diaError && diaError !== sysError;
   // `bt-cell-value` carries the fixed column width (flex: 0 0 var(--bt-value-w)).
   // The backfill branch was missing it, so an empty BP slot collapsed to its
@@ -64,12 +67,12 @@ export function BpInputCell({
       <div className="bt-vitals-bp-inputs">
         <input className={`bt-input${active ? ` ${ACTIVE_CELL}` : ''}${sysError ? ' bt-input-error' : ''}`}
                inputMode="numeric" pattern="[0-9]*" placeholder="sys" size={1} aria-label="Systolic blood pressure"
-               aria-invalid={!!sysError} aria-describedby={describedBy(sysError && sysErrorId, diaOwnError && diaError === pairError && diaErrorId)}
+               aria-invalid={!!sysError} aria-describedby={describedBy(sysError && sysErrorId, diaOwnError && diaError === pairError && diaErrorId, gradeId)}
                value={sys} onChange={e => handleSysChange(e.target.value)} onBeforeInput={onBeforeInput} onKeyDown={onKey} onBlur={settle}/>
         <span className="bt-vitals-bp-sep">/</span>
         <input ref={diaRef} className={`bt-input${active ? ` ${ACTIVE_CELL}` : ''}${diaError ? ' bt-input-error' : ''}`}
                inputMode="numeric" pattern="[0-9]*" placeholder="dia" size={1} aria-label="Diastolic blood pressure"
-               aria-invalid={!!diaError} aria-describedby={describedBy(diaError && (diaOwnError ? diaErrorId : sysErrorId))}
+               aria-invalid={!!diaError} aria-describedby={describedBy(diaError && (diaOwnError ? diaErrorId : sysErrorId), gradeId)}
                value={dia} onChange={e => handleDiaChange(e.target.value)} onBeforeInput={onBeforeInput} onKeyDown={onKey} onBlur={settle}/>
       </div>
       <div className="bt-cell-foot">
@@ -77,6 +80,7 @@ export function BpInputCell({
         {diaOwnError && <span id={diaErrorId} className="bt-input-error-text">{diaError}</span>}
         {/* No dot graded from a half-typed pair while either half waits (US-03 AC17); the empty tick holds the space. */}
         {!error && <span className={`bt-status-tick bt-status-${waiting ? 'none' : previewStatus ?? 'none'}`}/>}
+        <GradeWords status={graded} metric="blood_pressure" id={gradeId}/>
       </div>
     </div>
   );

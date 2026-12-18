@@ -32,6 +32,7 @@ import { CommitTickButton } from './CommitTickButton';
 import { DraftDateCell } from './DraftDateCell';
 import { LpaChecks } from './LpaChecks';
 import { LpaUnitControl } from './LpaUnitControl';
+import { GradeWords } from './NumericInputCell';
 import type { MoveHeaders } from './MoveTestPanel';
 import { UnitChip } from './UnitChip';
 import { BatchDateCell, Sparkline, ValueCell, useLiveRegion, SAVE_FAILED, saveErrorText } from './MatrixSavedCells';
@@ -459,6 +460,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                   <div className="bt-cell-trend">
                     <Sparkline points={sparkPoints} limits={limits[row.metric]}/>
                     <span className={`bt-status-tick bt-status-${lastStatus ?? 'none'}`}/>
+                    <GradeWords status={lastStatus} metric={row.metric}/>
                   </div>
                 )}
               </div>
