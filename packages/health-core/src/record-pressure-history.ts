@@ -1,7 +1,7 @@
 // Read systolic and diastolic rows back as pairs for the iPhone engine today
 // and the web next (US-25 AC17). Keep earlier readings and corrections in the history.
 import type { FileMeasurement, RoadmapFile } from './roadmap-file';
-import { slotKey } from './record-edits';
+import { slotKey } from './record-edit-rules';
 import { slotKeeps } from './merge-rows';
 import { currentPressure } from './day-readings';
 import { BLOOD_PRESSURE_LABEL } from './mappings';

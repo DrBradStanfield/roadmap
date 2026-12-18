@@ -4,7 +4,7 @@
 // refuses none; nothing the review calls saved or not saved is among them.
 import { describe, it, expect } from 'vitest';
 import { classifyImportValues, type ClassifiedValue, type ImportFile } from './import-review';
-import { bulkAppendValues } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import type { ExtractedValue } from './lab-extraction';
 import type { RoadmapFile } from './roadmap-file';
 import { core, EMPTY, extra, lab, NOW, recordWith } from './import-review.test-helpers';

@@ -3,7 +3,8 @@
 // left as it is. Before, it found the property instead of a factor and stored NaN. Synthetic values.
 import { describe, expect, it } from 'vitest';
 import { canonicalLabRow, canonicalLabValue, resolveLabCatalogEntry } from './lab-catalog';
-import { addLabValue, appendLabValue, bulkAppendValues, correctValue } from './record-edits';
+import { addLabValue, appendLabValue, correctValue } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { migrateFile } from './migrate';
 import { createEmptyFile, type FileLabValue, type RoadmapFile } from './roadmap-file';
 
