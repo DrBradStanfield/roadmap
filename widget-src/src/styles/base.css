@@ -339,23 +339,6 @@
   overflow-anchor: none;
 }
 
-/* A drug name and its dose. The name keeps room for its longest label
-   ("Semaglutide injection (Ozempic/Wegovy)"); a panel too narrow for both
-   puts the dose on its own line instead of cutting either off. */
-.statin-selection-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.statin-selection-row select:first-child {
-  flex: 2 1 22em;
-}
-
-.statin-selection-row select:last-child {
-  flex: 1 1 7em;
-}
-
 /* A screening date with no month picked: "Month and year" reads as a prompt, not an answer. */
 .health-tool .health-field select.month-select:has(> option[value=""]:checked) {
   color: var(--color-text-secondary);

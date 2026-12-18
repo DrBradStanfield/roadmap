@@ -90,10 +90,12 @@ function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; sav
   const choice = row.choices.find(c => c.value === drug);
   const needsDose = status === 'taking' && choice && (choice.doses.length > 0 || row.typedDose);
   const mg = dose.kind === 'typed' ? parseLocalisedNumber(dose.text) : dose.kind === 'listed' ? dose.mg : null;
+  // A fixed list can hold a legacy dose. Validate the other fields with no new dose.
+  const held = needsDose && !row.typedDose && dose.kind === 'typed';
   const answer = needsDose && (dose.kind === 'empty' || mg === undefined) ? null
-    : recordMedicineWrite({ key: row.key, status, drug, dose: needsDose ? mg ?? null : null });
+    : recordMedicineWrite({ key: row.key, status, drug, dose: needsDose && !held ? mg ?? null : null });
   const actions = <button type="button" className="mh-ready-btn" disabled={!answer} onClick={() => {
-    if (answer) { save(answer); send({ kind: 'closed' }); }
+    if (answer) { save(held ? { ...answer, doseValue: row.dose, doseUnit: 'mg' } : answer); send({ kind: 'closed' }); }
   }}>Save</button>;
   return <Dialog title={row.label} opener={opener} send={send} actions={actions}>
     <label className="health-field">Status
@@ -115,6 +117,7 @@ function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; sav
       }}>
         <option disabled value="empty">Add dose</option>
         {choice.doses.map(d => <option key={d} value={d}>{d} mg</option>)}
+        {held && <option disabled value="typed">{row.dose} mg</option>}
         {row.typedDose && <option value="typed">Other</option>}
         <option value="unknown">Not sure</option>
       </select>
@@ -167,15 +170,15 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
   // the section's intro under its card.
   return <>{screenings.map(section => <Fragment key={section.id}><div className="section-card mh-rows-card">
     {section.groups.map(group => {
-      const suggestions = plan.layout?.screenings.find(g => g.group === group.id)?.suggestions;
+      const first = plan.layout?.screenings.find(g => g.group === group.id)?.suggestions[0];
       const recorded = summary(group, screen);
       return <button key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
         onClick={e => send({ kind: 'screening', id: group.id, opener: e.currentTarget })}>
         <span>{group.title || section.title}
           {recorded && <span className="mh-record-summary">{recorded}</span>}
-          {suggestions?.map(s => <span key={s.id} className="md-row-meta">{[
-            s.id.endsWith('-overdue') || s.id.endsWith('-upcoming') ? s.description : s.title, authority(s),
-          ].filter(Boolean).join(' · ')}</span>)}
+          {first && <span className="md-row-meta">{[
+            first.id.endsWith('-overdue') || first.id.endsWith('-upcoming') ? first.description : first.title, authority(first),
+          ].filter(Boolean).join(' · ')}</span>}
         </span>
         {!recorded && <span className="mh-record-add">Add</span>}
       </button>;

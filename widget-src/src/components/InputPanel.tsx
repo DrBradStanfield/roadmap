@@ -17,7 +17,7 @@ import type { FieldUnitToggle, UnitSwitchSource } from '../lib/useBloodDraftUnit
 import { useLeaveField, type PanelOnboarding } from '../hooks/useOnboarding';
 
 import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiScreening, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
-import { type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
+import { type LpaUnit, type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
 import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
 import { formatValue } from '@roadmap/health-core/lab-limits';
@@ -30,7 +30,6 @@ import { monthOptions } from '../lib/month-options';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import { useMoveTest, type MoveTestApi } from './MoveTestPanel';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
-import { useLpaUnit } from '../lib/lpa-unit';
 import { LibraryRoute } from './library/LibraryRoute';
 import { libraryLabels } from '@roadmap/health-core/library/labels';
 import { useValuePage, type RevealCell } from '../lib/useValuePage';
@@ -58,6 +57,7 @@ export interface InputPanelProps {
   onChange: <K extends keyof HealthInputs>(field: K, value: HealthInputs[K] | undefined, unit?: UnitSystem) => void;
   errors: Record<string, string>;
   unitSystem: UnitSystem;
+  lpaUnit: LpaUnit;
   onUnitSwitch: UnitSwitchSource; // this tab's unit switch (useUnits): the blood-test matrix re-reads its typed cells
   unitOverrides: Record<string, UnitSystem>;
   onToggleFieldUnit: FieldUnitToggle;
@@ -123,7 +123,7 @@ export interface InputPanelProps {
 }
 
 export function InputPanel({
-  children, inputs, onChange: updateField, errors: allErrors, unitSystem, onUnitSwitch,
+  children, inputs, onChange: updateField, errors: allErrors, unitSystem, lpaUnit, onUnitSwitch,
   unitOverrides, onToggleFieldUnit, startUnitOf,
   previousMeasurements, bloodTestHistory, vitalsHistory, labValues, onLabValueAdded, onSaveBloodTestBatch,
   onCorrectValue, moveTest,
@@ -163,7 +163,6 @@ export function InputPanel({
   // Rows replace the grids, which stay mounted but hidden: their drafts, the
   // chat's prefill (US-16 AC2) and the save before an upload all keep working.
   // "All results as a table" shows them; so does a chat edit that filled one.
-  const [lpaUnit] = useLpaUnit(unitSystem);
   const rowCtx = useMemo<RowContext>(() => ({
     ...rowGradeContext(grading, planBasis),
     unitOf: m => (m === 'lpa' ? lpaUnit : unitOverrides[METRIC_TO_FIELD[m]] ?? unitSystem),

@@ -23,7 +23,8 @@ vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
 
 import { HealthTool } from './HealthTool';
-import { addPressure } from '../testing/health-tool-harness';
+import { openSettings } from '../testing/settings';
+import { addPressure, showTables } from '../testing/health-tool-harness';
 import { bmiOnRow } from '../testing/plan-on-page';
 import { openRecordSheet } from '../testing/record-sheet';
 
@@ -171,4 +172,119 @@ describe('AC29 medicine rows are independent of measurements', () => {
     expect(view.container.querySelector('dialog, .med-step-hint, #glp1-escalation')).toBeNull();
     expect((openRecordSheet(view, /^GLP-1/).getByLabelText('Dose') as HTMLSelectElement).value).toBe('1');
   });
+});
+
+describe('US-06 AC5 and US-07 AC6, age on the record page', () => {
+  it('born June 1899: the plan sets the year aside, so the Birth row states no age', async () => {
+    const view = await guestWith({ sex: 'male', birthYear: 1899, birthMonth: 6, weight: 80 });
+    await waitFor(() => expect(bmiTile(view.container)).toBe('25.2'));
+    openSettings(view.container);
+    // The year shows as given, as its row or its open field; no age is said anywhere.
+    expect(view.container.querySelector('#about-birth .about-row-value')?.textContent
+      ?? view.container.querySelector<HTMLInputElement>('#birthYear')?.value).toMatch(/1899/);
+    expect(view.container.textContent).not.toContain('(Age');
+  });
+
+  it('born December 1981: the Birth row states the plan\'s age', async () => {
+    const view = await guestWith({ sex: 'male', birthYear: 1981, birthMonth: 12, weight: 80 });
+    await waitFor(() => expect(bmiTile(view.container)).toBe('25.2'));
+    const now = new Date();
+    const age = now.getFullYear() - 1981 - (now.getMonth() + 1 < 12 ? 1 : 0);
+    openSettings(view.container); // About you sits in Settings once the record is complete (US-62 AC24)
+    expect(view.container.querySelector('#about-birth .about-row-value')?.textContent).toBe(`December 1981 (Age ${age})`);
+  });
+
+  it('a birth year the plan sets aside as invalid gives the form no age: no screening or bone density sections', async () => {
+    const view = await guestWith({ sex: 'male', birthYear: 1899, weight: 80, lipids: { ldl: 2 } }); // before the 1900 bound; the blood test opens the whole form
+    await waitFor(() => expect(bmiTile(view.container)).toBe('25.2'));
+    expect(view.container.querySelector('[data-topic="cholesterol"] .mh-record-row')).toBeTruthy();
+    expect(view.container.querySelectorAll('[data-topic="screening"] .mh-record-row')).toHaveLength(0);
+  });
+
+  describe('a known minor: the form shows the values with no adult target, colour or hint', () => {
+    const MINOR: GuestRecord = { sex: 'male', birthYear: new Date().getFullYear() - 15, birthMonth: 1, weight: 80, waist: 100, bp: [150, 95], hba1c: 48, lipids: { ldl: 4 } };
+    const row = (container: HTMLElement, test: (r: Element) => boolean) => Array.from(container.querySelectorAll('.bt-row')).find(test);
+    const vitalsRow = (container: HTMLElement, label: string) => row(container, (r) => r.querySelector('.bt-name-label')?.textContent === label);
+    const colours = (r: Element) => Array.from(r.querySelectorAll('.bt-status-tick')).map((t) => t.className.replace('bt-status-tick ', ''))
+      .filter((c) => c !== 'bt-status-none');
+
+    it('the vitals and blood-test matrices: values, no weight or BP target, no colour, no hint; the waist line stays', async () => {
+      localStorage.setItem('health_roadmap_data', SAVED_WEIGHT_MIRROR); // opens the vitals matrix at mount
+      const view = await guestWith(MINOR);
+      await waitFor(() => expect(vitalsRow(view.container, 'Waist')?.querySelector('.bt-ref-label')?.textContent).toMatch(/^Target: </));
+
+      showTables(view.container); // the saved days are drawn once the table shows (US-62 AC57)
+      const weight = vitalsRow(view.container, 'Weight')!;
+      expect(weight.querySelector('.bt-ref-label')).toBeNull();
+      expect(weight.textContent).toContain('80');
+      expect(colours(weight)).toEqual([]);
+
+      const bp = vitalsRow(view.container, 'Blood pressure')!;
+      expect(bp.querySelector('.bt-ref-label')).toBeNull();
+      expect(bp.textContent).toContain('150');
+      expect(colours(bp)).toEqual([]);
+
+      for (const metric of ['hba1c', 'ldl']) {
+        const lab = await waitFor(() => {
+          const r = view.container.querySelector(`.bt-row[data-metric="${metric}"]`);
+          if (!r?.querySelector('.bt-value-num')) throw new Error(`no ${metric} value on the page`);
+          return r;
+        });
+        expect(lab.querySelector('.bt-ref-label')).toBeNull();
+        expect(colours(lab)).toEqual([]);
+      }
+      // Still editable: correcting a value opens its editor, which previews no colour.
+      fireEvent.click(view.container.querySelector('.bt-row[data-metric="hba1c"] .bt-cell-clickable')!);
+      const hba1cRow = view.container.querySelector('.bt-row[data-metric="hba1c"]')!;
+      await waitFor(() => expect(hba1cRow.querySelector('.bt-cell-correcting input')).not.toBeNull());
+      expect(colours(hba1cRow)).toEqual([]);
+      // The draft column previews no colour either.
+      fireEvent.change(view.container.querySelector('.bt-row[data-metric="ldl"] .bt-cell-draft input')!, { target: { value: '5' } });
+      expect(colours(view.container.querySelector('.bt-row[data-metric="ldl"]')!)).toEqual([]);
+      expect(view.container.textContent).not.toMatch(/Target: <\d+\/80/);
+    });
+
+    it('shows the first-visit pressure reading without an adult target', async () => {
+      const view = await guestWith(MINOR);
+      await waitFor(() => expect(view.container.querySelector('[data-topic="bloodPressure"] .md-row-value')?.textContent).toContain('150/95'));
+      expect(view.container.textContent).not.toMatch(/Target: <\d+\/80/);
+    });
+
+    // The tables use the birth date even when there is no plan.
+    it.each([
+      ['no height', { height: 0 }],
+      ['no sex', { sex: undefined }],
+      ['an invalid height', { height: 260 }],
+    ] as const)('with %s, vitals and labs show no adult hints or colours', async (_, gap) => {
+      const view = await guestWith({ ...MINOR, ...gap });
+      const ldl = await waitFor(() => {
+        showTables(view.container); // the saved days are drawn once the table shows (US-62 AC57)
+        const r = view.container.querySelector('.bt-row[data-metric="ldl"]');
+        if (!r?.querySelector('.bt-value-num')) throw new Error('no LDL value on the page');
+        return r;
+      });
+      const weight = vitalsRow(view.container, 'Weight')!;
+      const bp = vitalsRow(view.container, 'Blood pressure')!;
+      const sugar = view.container.querySelector('.bt-row[data-metric="hba1c"]')!;
+      for (const [reading, value] of [[weight, '80'], [bp, '150'], [ldl, '4'], [sugar, '48']] as const) {
+        expect(reading.querySelector('.bt-value-num')?.textContent).toContain(value);
+        expect(reading.querySelector('.bt-ref-label, .field-hint')).toBeNull();
+        expect(colours(reading)).toEqual([]);
+      }
+      expect(vitalsRow(view.container, 'Waist')?.querySelector('.bt-ref-label')?.textContent)
+        .toBe('height' in gap ? 'Set height to see target' : 'Target: <89 cm');
+    });
+  });
+});
+
+it('US-79 AC29 keeps the held fixed dose when the medicine changes', async () => {
+  const view = await guestWith({ sex: 'male', weight: 80, meds: [['bempedoic_acid', 'bempedoic_acid', 90]] });
+  await view.findByText(/Bempedoic acid 90 mg/);
+  const sheet = openRecordSheet(view, /^Bempedoic/);
+  const dose = sheet.getByLabelText('Dose') as HTMLSelectElement;
+  expect(dose.selectedOptions[0].textContent).toBe('90 mg');
+  expect(dose.selectedOptions[0].disabled).toBe(true);
+  fireEvent.change(sheet.getByLabelText('Medicine'), { target: { value: 'bempedoic_acid_ezetimibe' } });
+  fireEvent.click(sheet.getByText('Save'));
+  await view.findByText('Bempedoic acid with Ezetimibe 90 mg');
 });

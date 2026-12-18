@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// US-79 AC29: exercise the real screening fields and compare each pick with the shared writes.
-import { screeningWrites, screeningForm } from '@roadmap/health-core/input-form';
+// US-79 AC29: exercise the real screening fields and compare each pick with the expected writes.
+import { panelForms } from '../testing/panel-forms';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { readScreening } from '@roadmap/health-core/input-form';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
-import { planForms } from '@roadmap/health-core/plan-forms';
 import { SCREENING_RULES } from '@roadmap/health-core/screening-rules';
 import type { FormSection } from '@roadmap/health-core/input-form';
 import { useState } from 'react';
@@ -25,7 +25,7 @@ type Sex = 'male' | 'female' | undefined;
 const rows = (answers: Answers): ApiScreening[] =>
   Object.entries(answers).filter(([, value]) => value !== '').map(([screeningKey, value], i) => ({ id: `s${i}`, screeningKey, value, updatedAt: '' }));
 
-/** `section`: forms holding this Cancer screening section in place of the one planForms builds. */
+/** `section`: forms holding this Cancer screening section in place of the one the record builds. */
 interface Extra { psa?: number; history?: ApiMeasurement[]; section?: FormSection }
 
 /** Cancer screening drawn through InputPanel's slot, as My health draws it, with HealthTool's forms. */
@@ -33,7 +33,7 @@ function CancerCard({ age, sex, screenings, onScreeningChange, extra = {} }: {
   age: number | undefined; sex: Sex; screenings: ApiScreening[]; onScreeningChange: (key: string, value: string) => void; extra?: Extra;
 }) {
   const planBasis = age === undefined ? null : { screeningAge: age };
-  const built = planForms({ hasLipidInput: false, hasWeightInput: false, medications: {}, screenings: screeningsToInputs(screenings), planBasis, sex, unitFor: () => 'si' });
+  const built = panelForms(age, sex, screenings);
   const forms = extra.section ? { ...built, screenings: [extra.section] } : built;
   const section = forms.screenings.find(s => s.id === 'cancer-screening');
   const props = {
@@ -51,14 +51,41 @@ function CancerCard({ age, sex, screenings, onScreeningChange, extra = {} }: {
   return <InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>;
 }
 
+const interval = { colorectal_followup_interval_years: '' };
+const colon = { colorectal_followup_status: '', colorectal_followup_date: '', ...interval };
+const lung = { lung_last_date: '', lung_result: '', lung_followup_status: '', lung_followup_date: '' };
+const clears: Record<string, Record<string, string>> = {
+  colorectal_method: { colorectal_last_date: '', colorectal_result: '', ...colon },
+  colorectal_result: colon,
+  colorectal_followup_status: { colorectal_followup_date: '', ...interval },
+  breast_frequency: { breast_last_date: '', breast_result: '', breast_followup_status: '', breast_followup_date: '' },
+  breast_result: { breast_followup_status: '', breast_followup_date: '' },
+  breast_followup_status: { breast_followup_date: '' },
+  cervical_method: { cervical_last_date: '', cervical_result: '', cervical_followup_status: '', cervical_followup_date: '' },
+  cervical_result: { cervical_followup_status: '', cervical_followup_date: '' },
+  cervical_followup_status: { cervical_followup_date: '' },
+  lung_smoking_history: { lung_pack_years: '', lung_screening: '', ...lung },
+  lung_screening: lung,
+  lung_result: { lung_followup_status: '', lung_followup_date: '' },
+  lung_followup_status: { lung_followup_date: '' },
+};
+
+function expectedPick(key: string, value: string, answers: Answers) {
+  if (!value || value === 'not_yet_started' || value === 'never_smoked' || value === 'not_organized') return clears[key] ?? {};
+  if (key.endsWith('_result') && value !== 'abnormal') return clears[key];
+  if (key === 'colorectal_method' && answers[key] !== value) return interval;
+  if (key === 'colorectal_followup_status' && (value !== 'completed' || answers[key] !== value)) return interval;
+  return {};
+}
+
 /** The card's HTML and select values, then the picks: each choice's options, a month picker's blank, first and
  *  last, and pack-years typed then cleared. */
 function drawn(age: number | undefined, sex: Sex, answers: Answers, extra?: Extra): string {
-  const writes: string[] = [];
-  const { container } = render(<CancerCard age={age} sex={sex} screenings={rows(answers)} extra={extra} onScreeningChange={(k, v) => writes.push(`${k}=${v}`)}/>);
+  const writes: Array<{ key: string; value: string }> = [];
+  const { container } = render(<CancerCard age={age} sex={sex} screenings={rows(answers)} extra={extra} onScreeningChange={(k, v) => writes.push({ key: k, value: v })}/>);
   const card = container.querySelector('[data-card="cancer-screening"]')!;
   const scr = screeningsToInputs(rows(answers));
-  const fields = screeningForm(age, sex, scr).find(s => s.id === 'cancer-screening')?.groups.flatMap(g => g.fields) ?? [];
+  const fields = panelForms(age, sex, rows(answers)).screenings.find(s => s.id === 'cancer-screening')?.groups.flatMap(g => g.fields) ?? [];
   const selects = fields.filter(field => field.kind === 'month' || field.kind === 'choice');
   expect(card.querySelectorAll('select')).toHaveLength(selects.length);
   let index = 0;
@@ -70,8 +97,16 @@ function drawn(age: number | undefined, sex: Sex, answers: Answers, extra?: Extr
     for (const option of picked) {
       writes.length = 0;
       fireEvent.change(select, { target: { value: option.value } });
-      const expected = option.value === 'recorded-off-list' ? [] : screeningWrites(scr, field.key, option.value);
-      expect(writes).toEqual(expected.map(([key, value]) => `${key}=${value}`));
+      const value = option.value;
+      const key = field.key;
+      const extra = expectedPick(key, value, answers);
+      const expected = Object.entries(extra).filter(([k]) => readScreening(scr, k)).map(([key, value]) => ({ key, value }));
+      // The earlier follow-up in this fixture reopens the chain, including a blank interval.
+      if (key === 'colorectal_result' && value === 'abnormal' && answers.colorectal_followup_date === '2023-01') {
+        expected.push({ key: 'colorectal_followup_status', value: '' }, { key: 'colorectal_followup_date', value: '' },
+          { key: 'colorectal_followup_interval_years', value: '' });
+      }
+      expect(writes, JSON.stringify({ answers, key, value })).toEqual(value === 'recorded-off-list' ? [] : [{ key, value }, ...expected]);
     }
   }
   const packYears = card.querySelector<HTMLInputElement>('#lung-pack-years');
@@ -79,7 +114,7 @@ function drawn(age: number | undefined, sex: Sex, answers: Answers, extra?: Extr
     writes.length = 0;
     const changed = packYears.value !== value;
     fireEvent.change(packYears, { target: { value } });
-    expect(writes).toEqual(changed ? [`lung_pack_years=${value}`] : []);
+    expect(writes).toEqual(changed ? [{ key: 'lung_pack_years', value }] : []);
   }
   cleanup();
   return selects.map(f => f.key).join(' ');
@@ -232,4 +267,21 @@ it('US-30 AC17: draws the groups, notes, questions, words, options and order the
   expect([select.value, [...select.options].map(o => [o.textContent, o.disabled])]).toEqual(['a', [['B', false], ['A', true]]]);
   fireEvent.change(select, { target: { value: 'b' } });
   expect(writes).toEqual(['lung_result=b']);
+});
+
+it.each([
+  ['colorectal-method', 'fit_annual', { colorectal_method: 'fit_annual', colorectal_followup_interval_years: '' }],
+  ['colorectal-result', 'normal', { colorectal_result: 'normal', colorectal_followup_status: '', colorectal_followup_date: '', colorectal_followup_interval_years: '' }],
+  ['breast-result', 'normal', { breast_result: 'normal', breast_followup_status: '', breast_followup_date: '' }],
+  ['cervical-result', 'normal', { cervical_result: 'normal', cervical_followup_status: '', cervical_followup_date: '' }],
+  ['lung-smoking-history', 'never_smoked', { lung_smoking_history: 'never_smoked', lung_pack_years: '', lung_screening: '', lung_last_date: '', lung_result: '', lung_followup_status: '', lung_followup_date: '' }],
+  ['endometrial-bleeding', 'no', { endometrial_abnormal_bleeding: 'no' }],
+  ['prostate-discussion', 'not_yet', { prostate_discussion: 'not_yet' }],
+] as const)('US-79 AC29 writes the exact answers for %s', (id, value, expected) => {
+  const write = vi.fn();
+  const { container } = render(<CancerCard age={55} sex={id.startsWith('prostate') ? 'male' : 'female'} screenings={rows(EVERY)} onScreeningChange={write}/>);
+  const select = container.querySelector<HTMLSelectElement>('#' + id)!;
+  expect([...select.options].map(o => o.value)).toContain(value);
+  fireEvent.change(select, { target: { value } });
+  expect(write.mock.calls).toEqual(Object.entries(expected));
 });

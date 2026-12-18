@@ -1,4 +1,4 @@
-// Bone density's DEXA questions, one section of the form, drawn from its health-core descriptor (planForms'
+// Bone density's DEXA questions, one section of the form, drawn from its health-core descriptor (recordScreeningForms'
 // screeningForm, which the iPhone engine draws too): its title, intro, and its questions in the order, words and
 // options the descriptor holds, which also decides which show (US-30 AC16). This file adds only how each is drawn.
 import { screeningField, type ScreeningDraw } from './form-kit';
@@ -8,7 +8,7 @@ import type { FormSection } from '@roadmap/health-core/input-form';
 
 interface BoneDensityProps extends ScreeningDraw {
   screenings: ApiScreening[];
-  /** The section from HealthTool's forms (health-core planForms). */
+  /** The section from HealthTool's forms (health-core recordScreeningForms). */
   section: FormSection;
 }
 

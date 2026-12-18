@@ -1,7 +1,8 @@
+import { useLpaUnit } from '../lib/lpa-unit';
 import { projectFormInputs } from '@roadmap/health-core/record-draft';
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { gradingOf } from '@roadmap/health-core/row-grade';
-import { validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
+import { birthKept, validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
 import { labEgfrOf } from '@roadmap/health-core/plan';
 import { planInputsFrom } from '@roadmap/health-core/plan-inputs';
 import { planMeasures } from '@roadmap/health-core/plan-measures';
@@ -208,7 +209,13 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const { unreadable, unreadableLine } = useUnreadable();
 
   const now = new Date();
-  const readScreen = (at: Date) => recordScreen(at, metricUnitOverrides ?? {}, { inputs: { ...inputs, unitSystem }, medications, screenings });
+  const [lpaUnit] = useLpaUnit(unitSystem);
+  // Keep an invalid birth date editable without giving screening questions an age.
+  const readScreen = (at: Date) => {
+    const shown = { ...inputs, unitSystem };
+    if (shown.birthYear !== undefined && !birthKept({ birthYear: shown.birthYear }, at)) shown.birthYear = undefined;
+    return recordScreen(at, { ...metricUnitOverrides, lpaUnit }, { inputs: shown, medications, screenings });
+  };
   const screen = readScreen(now);
   const ready = screen && 'sections' in screen.plan ? screen.plan : undefined;
   const tiles = ready?.tiles ?? [];
@@ -218,9 +225,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const planBasis = kept ? { ...planMeasures(kept, now), heightCm: kept.heightCm, screeningAge: screeningAge(kept, now) } : null;
   const validationErrors = planInputs.heightCm && validation.errors
     ? convertValidationErrorsToUnits(getValidationErrors(validation.errors), unitSystem) : null;
-  const series = useMemo(() => loadDerivedSeries({
-    heightCm: inputs.heightCm, sex: inputs.sex, birthYear: inputs.birthYear, birthMonth: inputs.birthMonth,
-  }), [history, labValueHistory, inputs.heightCm, inputs.sex, inputs.birthYear, inputs.birthMonth]);
+  const series = useMemo(() => loadDerivedSeries({ heightCm: inputs.heightCm }), [history, inputs.heightCm]);
   const sex = isSex(inputs.sex) ? inputs.sex : undefined;
   const errors = validationErrors ?? NO_ERRORS; // the field errors, in the commit that made them
 
@@ -346,7 +351,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     inputs,
     onChange: handleInputChange,
     errors: birthRefused ? { ...errors, birthMonth: birthRefused } : errors,
-    unitSystem,
+    unitSystem, lpaUnit,
     onUnitSwitch: onSwitch,
     unitOverrides, startUnitOf,
     onToggleFieldUnit: handleToggleFieldUnit,

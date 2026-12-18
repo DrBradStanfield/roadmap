@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
 import { recordMedicineRows } from '@roadmap/health-core/record-medicine-rows';
-import { sheetTransition, type Sheet } from './RecordSheets';
+import { render } from '@testing-library/react';
+import { Screenings, sheetTransition, type Sheet } from './RecordSheets';
 
 const opener = document.createElement('button');
 const closed: Sheet = { kind: 'closed' };
@@ -23,6 +24,16 @@ it.each([
   [screening, closed, closed],
   [medicine, closed, closed],
   [question, closed, closed],
-] as const)('sheet transition %#', (from, action, expected) => {
+] as const)('US-79 AC29 sheet transition %#', (from, action, expected) => {
   expect(sheetTransition(from, action)).toMatchObject(expected);
+});
+
+it('US-79 AC29 shows only the first plan line on a screening row', () => {
+  type Props = Parameters<typeof Screenings>[0];
+  const screen = { myData: { screeningHistory: {}, screenings: [{ id: 'cancer', groups: [{ id: 'lung', title: 'Lung', fields: [] }] }] } } as unknown as Props['screen'];
+  const suggestions = [{ id: 'first', title: 'First' }, { id: 'second', title: 'Second' }];
+  const plan = { layout: { screenings: [{ group: 'lung', suggestions }] } } as unknown as Props['plan'];
+  const view = render(<Screenings screen={screen} plan={plan} send={() => {}}/>);
+  expect(view.getByRole('button').textContent).toBe('LungFirstAdd');
+  view.unmount();
 });

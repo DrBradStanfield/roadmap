@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
-// US-79 AC29: exercise the real screening fields and compare each pick with the shared writes.
-import { screeningWrites, screeningForm } from '@roadmap/health-core/input-form';
+// US-79 AC29: exercise the real screening fields and compare each pick with the expected writes.
+import { panelForms } from '../testing/panel-forms';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { readScreening } from '@roadmap/health-core/input-form';
 import { screeningsToInputs, type ApiScreening } from '@roadmap/health-core/mappings';
-import { planForms } from '@roadmap/health-core/plan-forms';
 import type { FormSection } from '@roadmap/health-core/input-form';
 import { BoneDensity } from './BoneDensity';
 import { InputPanel } from './InputPanel';
@@ -27,8 +27,7 @@ const rows = (answers: Answers): ApiScreening[] =>
 function BoneDensityCard({ age, sex, screenings, onScreeningChange }: {
   age: number | undefined; sex: 'male' | 'female' | undefined; screenings: ApiScreening[]; onScreeningChange: (key: string, value: string) => void;
 }) {
-  const forms = planForms({ hasLipidInput: false, hasWeightInput: false, medications: {}, screenings: screeningsToInputs(screenings),
-    planBasis: age === undefined ? null : { screeningAge: age }, sex, unitFor: () => 'si' });
+  const forms = panelForms(age, sex, screenings);
   const section = forms.screenings.find(s => s.id === 'bone-density');
   const props = {
     children: (form: FormSlots) => <div data-card="bone-density">{section && form.screening(section)}</div>,
@@ -44,13 +43,27 @@ function BoneDensityCard({ age, sex, screenings, onScreeningChange }: {
   return <InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>;
 }
 
+const followup = { dexa_followup_status: '', dexa_followup_date: '' };
+const clears: Record<string, Record<string, string>> = {
+  dexa_screening: { dexa_last_date: '', dexa_result: '', ...followup },
+  dexa_result: followup,
+  dexa_followup_status: { dexa_followup_date: '' },
+};
+
+function expectedPick(key: string, value: string) {
+  if (key === 'dexa_screening' && value === 'dexa_scan') return {};
+  if (key === 'dexa_result' && value === 'osteoporosis') return {};
+  if (key === 'dexa_followup_status' && value && value !== 'not_organized') return {};
+  return clears[key] ?? {};
+}
+
 /** The card's HTML and select values, then the picks: each choice's options, a month picker's blank, first and last. */
 function drawn(age: number | undefined, sex: 'male' | 'female' | undefined, answers: Answers): string {
-  const writes: string[] = [];
-  const { container } = render(<BoneDensityCard age={age} sex={sex} screenings={rows(answers)} onScreeningChange={(k, v) => writes.push(`${k}=${v}`)}/>);
+  const writes: Array<{ key: string; value: string }> = [];
+  const { container } = render(<BoneDensityCard age={age} sex={sex} screenings={rows(answers)} onScreeningChange={(k, v) => writes.push({ key: k, value: v })}/>);
   const card = container.querySelector('[data-card="bone-density"]')!;
   const scr = screeningsToInputs(rows(answers));
-  const fields = screeningForm(age, sex, scr).find(s => s.id === 'bone-density')?.groups.flatMap(g => g.fields) ?? [];
+  const fields = panelForms(age, sex, rows(answers)).screenings.find(s => s.id === 'bone-density')?.groups.flatMap(g => g.fields) ?? [];
   const selects = fields.filter(field => field.kind === 'month' || field.kind === 'choice');
   expect(card.querySelectorAll('select')).toHaveLength(selects.length);
   let index = 0;
@@ -62,8 +75,11 @@ function drawn(age: number | undefined, sex: 'male' | 'female' | undefined, answ
     for (const option of picked) {
       writes.length = 0;
       fireEvent.change(select, { target: { value: option.value } });
-      const expected = option.value === 'recorded-off-list' ? [] : screeningWrites(scr, field.key, option.value);
-      expect(writes).toEqual(expected.map(([key, value]) => `${key}=${value}`));
+      const value = option.value;
+      const key = field.key;
+      const extra = expectedPick(key, value);
+      const expected = Object.entries(extra).filter(([k]) => readScreening(scr, k)).map(([key, value]) => ({ key, value }));
+      expect(writes, JSON.stringify({ answers, key, value })).toEqual(value === 'recorded-off-list' ? [] : [{ key, value }, ...expected]);
     }
   }
   cleanup();
@@ -149,4 +165,18 @@ it('US-30 AC16: draws the questions, words, options and order the section holds'
   expect(write.mock.calls.map(c => c.slice(1))).toEqual([['dexa_result', 'b']]);
   // A suggestion sits in the group's first question only; here that is the month picker, which places none.
   expect(container.querySelector('[data-in]')).toBeNull();
+});
+
+it.each([
+  ['dexa-screening', 'not_yet_started', { dexa_screening: 'not_yet_started', dexa_last_date: '', dexa_result: '', dexa_followup_status: '', dexa_followup_date: '' }],
+  ['dexa-result', 'normal', { dexa_result: 'normal', dexa_followup_status: '', dexa_followup_date: '' }],
+  ['dexa-followup-status', 'not_organized', { dexa_followup_status: 'not_organized', dexa_followup_date: '' }],
+  ['dexa_followup_date', '2025-03', { dexa_followup_date: '2025-03' }],
+] as const)('US-79 AC29 writes the exact answers for %s', (id, value, expected) => {
+  const write = vi.fn();
+  const { container } = render(<BoneDensityCard age={66} sex="female" screenings={rows(FULL)} onScreeningChange={write}/>);
+  const select = container.querySelector<HTMLSelectElement>('#' + id)!;
+  expect([...select.options].map(o => o.value)).toContain(value);
+  fireEvent.change(select, { target: { value } });
+  expect(write.mock.calls).toEqual(Object.entries(expected));
 });

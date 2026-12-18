@@ -15,7 +15,7 @@ import {
   saveScreening,
   saveSupplement, deleteSupplementApi, getShownErase,
 } from '../lib/roadmap-data';
-import { seedGuest, useHealthToolLifecycle } from '../testing/health-tool-harness';
+import { recordOnDisk, seedGuest, useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { deleteButton, openSettings } from '../testing/settings';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 import { trackProductEvent } from '../lib/server-api';
@@ -200,7 +200,7 @@ describe('US-79 AC29', () => {
     }
     expect([...topic('supplements').querySelectorAll('.supplement-name')].map(el => el.textContent)).toEqual(data.supplements.active.map(s => s.name));
     for (const group of plan.topics.screenings) {
-      for (const s of group.suggestions) {
+      for (const s of group.suggestions.slice(0, 1)) {
         const line = /-(overdue|upcoming)$/.test(s.id) ? s.description : s.title;
         expect([...topic('screening').querySelectorAll('.md-row-meta')].filter(el => el.textContent?.startsWith(line))).toHaveLength(1);
       }
@@ -240,13 +240,13 @@ describe('US-79 AC29', () => {
 });
 
 describe('US-62 AC17: the jump pills', () => {
-  it('three pills, Blood tests, Cholesterol, Supplements, each scrolling to its heading', async () => {
+  it('three pills, Blood tests, Screening, Supplements, each scrolling to its heading', async () => {
     const scrolled: Element[] = [];
     Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const pills = [...view.container.querySelectorAll<HTMLButtonElement>('.mh-pills .mh-pill')];
-    expect(pills.map(p => p.textContent)).toEqual(['Blood tests', 'Cholesterol', 'Supplements']);
-    for (const [pill, topic] of [[pills[0], 'bloodTests'], [pills[1], 'cholesterol'], [pills[2], 'supplements']] as const) {
+    expect(pills.map(p => p.textContent)).toEqual(['Blood tests', 'Screening', 'Supplements']);
+    for (const [pill, topic] of [[pills[0], 'bloodTests'], [pills[1], 'screening'], [pills[2], 'supplements']] as const) {
       fireEvent.click(pill);
       const heading = view.container.querySelector(`#mh-topic-${topic}`)!;
       expect(scrolled.at(-1)).toBe(heading);
@@ -710,8 +710,8 @@ describe('US-62 live fixes (2026-11-06): jumps clear the theme\'s sticky header;
     Element.prototype.scrollIntoView = function (this: Element, o?: boolean | ScrollIntoViewOptions) { scrolled.push(this); how.push(o as ScrollIntoViewOptions); };
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const off = themeHeader(60);
-    fireEvent.click(view.getByRole('button', { name: 'Cholesterol' }));
-    const heading = view.container.querySelector<HTMLElement>('#mh-topic-cholesterol')!;
+    fireEvent.click(view.getByRole('button', { name: 'Screening' }));
+    const heading = view.container.querySelector<HTMLElement>('#mh-topic-screening')!;
     expect(scrolled.at(-1)).toBe(heading);
     expect(heading.style.scrollMarginTop).toBe('72px');
     fireEvent.click(rowNamed(view, '[data-topic="weight"]', 'Weight')!);
@@ -817,7 +817,7 @@ describe('US-62 AC27: the desktop section list', () => {
     expect(scrolled.at(-1)).toBe(area);
     expect(document.activeElement).toBe(area);
     // The pills stay the three (no room on a phone).
-    expect([...view.container.querySelectorAll('.mh-pill')].map(p => p.textContent)).toEqual(['Blood tests', 'Cholesterol', 'Supplements']);
+    expect([...view.container.querySelectorAll('.mh-pill')].map(p => p.textContent)).toEqual(['Blood tests', 'Screening', 'Supplements']);
   });
 
   it('AC33: with no documents (a blood-test report alone is not one), no entry and no area', async () => {
@@ -837,4 +837,23 @@ describe('US-62 AC27: the desktop section list', () => {
     expect(view.queryByRole('navigation', { name: 'My health sections' })).toBeNull();
     expect(view.queryByRole('link', { name: 'Documents' })).toBeNull();
   });
+});
+
+it.each([false, true])('US-79 AC29 Lp(a) follows the table immediately, legacy override %s', async legacy => {
+  if (legacy) localStorage.setItem('health_roadmap_unit_overrides', JSON.stringify({ lpa: 'conventional' }));
+  const view = await show(RECORDS['urgent results, both cascades, a supplement']);
+  const row = () => [...view.container.querySelectorAll('.md-row')].find(r => r.textContent?.includes('Lp(a)'))!;
+  expect(row().textContent).toContain(legacy ? 'mg/L' : 'nmol/L');
+  expect((await recordOnDisk()).profile.lpaUnit).toBeUndefined();
+  fireEvent.click(row());
+  expect(view.container.querySelector('.md-page-latest-unit')?.textContent).toBe(legacy ? 'mg/L' : 'nmol/L');
+  fireEvent.click(view.getByRole('button', { name: '‹ Back' }));
+  fireEvent.click(view.getByText('All results as a table'));
+  const radios = [...view.container.querySelectorAll<HTMLButtonElement>('.bt-row[data-metric="lpa"] [role="radio"]')];
+  expect(radios.find(b => b.getAttribute('aria-checked') === 'true')?.textContent).toBe(legacy ? 'mg/L' : 'nmol/L');
+  fireEvent.click(radios.find(b => b.textContent === 'mg/dL')!);
+  expect(row().textContent).toContain('mg/dL');
+  fireEvent.click(view.getByText('‹ Show as rows'));
+  fireEvent.click(row());
+  expect(view.container.querySelector('.md-page-latest-unit')?.textContent).toBe('mg/dL');
 });

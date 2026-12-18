@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { observeVisibility } from '../lib/observe-visibility';
 import { useIsMobile } from '../lib/useIsMobile';
 
-export interface NavTopic { id: string; title: string }
+interface NavTopic { id: string; title: string }
 
 /** The heading a section is reached by: `mh-topic-<id>`, TopicHeading's id. */
 const headingOf = (id: string) => document.getElementById(`mh-topic-${id}`);

@@ -95,6 +95,9 @@ describe('US-79 AC29 record medicine saves', () => {
   ] as const)('keeps a held %s answer for an unchanged dose and resets only that answer on a new dose', async (key, label, drug, dose, next) => {
     const held = key + '_escalation';
     const view = await pageWith(WEIGHT, [[key, drug, dose], [held, 'not_tolerated'], ['metformin', 'xr_1000']]);
+    const rows = [...view.container.querySelectorAll('.mh-record-row')];
+    expect(rows.some(row => row.textContent?.includes('Statin'))).toBe(true);
+    expect(rows.some(row => /metformin/i.test(row.textContent ?? ''))).toBe(false);
     const before = await rowCounts();
     expect(view.getByRole('button', { name: label }).textContent).toContain(dose + ' mg');
     expect(view.container.querySelector('[id*=escalation]')).toBeNull();

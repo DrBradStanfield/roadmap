@@ -804,7 +804,7 @@ describe('US-02 AC9: a range error waits while the number is still being typed',
 
 // Since US-62 AC24 "low" is Settings: the card leaves the page for the sheet behind the person button.
 describe('US-62 AC31: "Your plan is ready." after the onboarding', () => {
-  const BODY = 'Each section below shows where you stand and one next step to discuss with your doctor. Add more numbers, like blood pressure or blood tests, and the suggestions get more specific.';
+  const BODY = 'Each section below shows your numbers and suggestions to discuss with your doctor. Add blood pressure or blood tests to see more.';
   async function finish(view: RenderResult) {
     await measurements(view);
     fireEvent.click(view.getByRole('radio', { name: 'Male' }));

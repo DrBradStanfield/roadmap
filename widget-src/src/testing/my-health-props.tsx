@@ -25,7 +25,7 @@ export function myHealth(page: Partial<Omit<MyHealthProps, 'form'>> = {}) {
   });
   return {
     children: (form: FormSlots) => (
-      <MyHealth form={form} plan={NO_PLAN} screen={screen} tiles={[]} series={{ whtr: [], egfr: [] }}
+      <MyHealth form={form} plan={NO_PLAN} screen={screen} tiles={[]} series={{ whtr: [] }}
                 settingsOpen={false} onSettingsClose={() => {}} onDelete={() => {}} {...page}/>
     ),
   };

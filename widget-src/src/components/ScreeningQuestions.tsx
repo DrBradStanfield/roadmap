@@ -1,4 +1,4 @@
-// Cancer screening's questions, one section of the form, drawn from its health-core descriptor (planForms'
+// Cancer screening's questions, one section of the form, drawn from its health-core descriptor (recordScreeningForms'
 // screeningForm, which the iPhone engine draws too): its intro, each group's title and notes, and its questions in
 // the order, words and options the descriptor holds, which also decides which show (US-30 AC17). This file adds only
 // how each is drawn, and the PSA row, which it draws by hand.
@@ -23,7 +23,7 @@ interface ScreeningQuestionsProps extends ScreeningDraw {
   onPsaDateChange: (day: string) => void;
   onPsaCommit: (now: boolean) => void;
   bloodTestHistory: ApiMeasurement[];
-  /** The section from HealthTool's forms (health-core planForms). */
+  /** The section from HealthTool's forms (health-core recordScreeningForms). */
   section: FormSection;
 }
 

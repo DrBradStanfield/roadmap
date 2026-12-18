@@ -5,5 +5,5 @@ import { recordRows } from './MyDataRows';
 
 export function displayedRows(file: RoadmapFile, now: string) {
   const screen = buildRecordScreen(file, now, {}, { idOf: subjectKey, documentShelf: () => null, products: null });
-  return recordRows(screen, { whtr: [], egfr: [] }, false);
+  return recordRows(screen, { whtr: [] }, false);
 }

@@ -29,7 +29,7 @@ describe('HealthTool reads the shared screen (AC29)', () => {
     await flushRoadmapStore();
     const view = render(<HealthTool />);
     await waitFor(() => expect(view.container.querySelector('.suggestion-title')).not.toBeNull());
-    expect(calls).toHaveBeenCalledWith(expect.any(Date), {}, expect.objectContaining({
+    expect(calls).toHaveBeenCalledWith(expect.any(Date), { lpaUnit: 'nmol/L' }, expect.objectContaining({
       inputs: expect.objectContaining({ heightCm: 178, unitSystem: 'si' }),
       medications: expect.any(Array), screenings: expect.any(Array),
     }));

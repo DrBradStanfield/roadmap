@@ -42,13 +42,13 @@ import type { FileDocument, FileReminderOptIn, FileSupplement, RoadmapFile } fro
 import { type HealthInputs, isAlcoholAnswer } from '@roadmap/health-core/types';
 import type { LpaUnit } from '@roadmap/health-core/units';
 import { isCoreRow, currentValueRows } from '@roadmap/health-core/blood-tests';
-import { egfrSeries, whtrSeries, type EgfrPoint, type WhtrPoint } from '@roadmap/health-core/plan-series';
+import { whtrSeries, type WhtrPoint } from '@roadmap/health-core/plan-series';
 import { isReadableRow, readableView } from '@roadmap/health-core/readable-rows';
 import { ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
 
 /** The worked-out series My health's rows read (US-62 AC21). */
-export interface DerivedSeries { whtr: WhtrPoint[]; egfr: EgfrPoint[] }
+export interface DerivedSeries { whtr: WhtrPoint[] }
 import type { RecordHost } from '@roadmap/health-core/record-host';
 import { ensureIsoDatetime } from '../lib/recordedAt';
 import { webRecordHost } from './web-record-host';
@@ -208,13 +208,10 @@ export class RoadmapStore {
     return activeOnly(this.view.labValues).filter((row) => !isCoreRow(row)) as ApiLabValue[];
   }
 
-  /** My health's worked-out rows (US-62 AC21), the iPhone's series: each day's
-   *  waist over the current height, and each day's eGFR, lab or calculated. The
-   *  profile is the screen's (`shown`): an answer typed is read before its save lands. */
-  loadDerivedSeries(shown: Partial<Pick<RoadmapFile['profile'], 'heightCm' | 'sex' | 'birthYear' | 'birthMonth'>>, now = new Date()): DerivedSeries {
+  /** Use the height on screen even before its save lands. The record screen supplies eGFR. */
+  loadDerivedSeries(shown: Pick<RoadmapFile['profile'], 'heightCm'>): DerivedSeries {
     const file = { ...this.view, profile: { ...this.view.profile, ...shown } };
-    const rows = currentValueRows(file); // read once for both series
-    return { whtr: whtrSeries(file, rows), egfr: egfrSeries(file, now, rows) };
+    return { whtr: whtrSeries(file) };
   }
 
   /** Non-tombstoned documents — the ONE place the deleted-filter invariant lives. */
@@ -287,7 +284,9 @@ export class RoadmapStore {
 
   saveMedicine(save: RecordMedicationSave, erase: string): boolean {
     if (this.refuses(erase)) return false;
-    return this.session.edit(file => saveRecordMedication(file, save, new Date().toISOString()).file, erase);
+    const { file } = saveRecordMedication(this.file, save, new Date().toISOString());
+    if (file === this.file) return true;
+    return this.session.edit(() => file, erase);
   }
 
   saveMedication(medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null, erase: string): boolean {

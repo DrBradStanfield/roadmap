@@ -100,17 +100,17 @@ export interface MyHealthProps {
 }
 
 /** The phone's jump pills (US-62 AC17): ids only, their words TOPICS'. */
-const PILLS: readonly TopicId[] = ['bloodTests', 'cholesterol', 'supplements'];
+const PILLS: readonly TopicId[] = ['bloodTests', 'screening', 'supplements'];
 const titleOf = (id: TopicId) => TOPICS.find(t => t.topic === id)!.title;
 
 /** App Review 1.4.1 (US-73 AC13), the iPhone's `EducationNote.myHealth`. Words: Brad, 2026-11-15.
  *  Desktop: on the title's row, after it; a phone: under the (hidden) title. */
 const EDUCATION_LINE = 'For education, not medical advice. Always talk to your doctor.';
 
-const RowsCard = memo(function RowsCard({ rows, onOpen, extra }: { rows: Array<RowModel | null>; onOpen: (s: ValueSubject, from?: Element) => void; extra?: ReactNode }) {
+const RowsCard = memo(function RowsCard({ rows, onOpen, extra }: { rows: RowModel[]; onOpen: (s: ValueSubject, from?: Element) => void; extra?: ReactNode }) {
   return (
     <div className="section-card mh-rows-card">
-      <MetricRows rows={rows.filter((r): r is RowModel => r !== null)} onOpen={onOpen}/>
+      <MetricRows rows={rows} onOpen={onOpen}/>
       {extra}
     </div>
   );
@@ -197,7 +197,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
           <div className="section-card section-card--bt mh-rows-card">
             {!form.tableShown && (
               <div className="md-section">
-                <MetricRows rows={rows.filter((r): r is RowModel => r !== null)} onOpen={onOpen}/>
+                <MetricRows rows={rows} onOpen={onOpen}/>
                 {form.bloodCue}
                 {form.addTest && <div className="mh-add-test">{form.addTest}</div>}
                 <div className="md-foot">
@@ -293,7 +293,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
             {/* The PDF box above the pills (Brad 2026-11-09); on desktop, atop the topics. */}
             {plan.pdf}
             <div className="mh-pills no-print">
-              {PILLS.map(id => <button key={id} type="button" className="mh-pill" onClick={() => jump(id)}>{titleOf(id)}</button>)}
+              {PILLS.map(id => <button key={id} type="button" className="mh-pill" onClick={() => jump(id)}>{id === 'screening' ? 'Screening' : titleOf(id)}</button>)}
             </div>
             {topics.map(topicSection)}
             {/* In the topics' column, so the desktop list beside it reaches it (US-62 AC33). */}
@@ -334,8 +334,7 @@ function PlanReadyCard({ onDismiss, settled, titleRef }: { onDismiss: () => void
     <section ref={ref} className="section-card mh-ready" aria-labelledby="mh-ready-title">
       <h3 ref={titleRef} id="mh-ready-title" className="mh-ready-title" tabIndex={-1}>Your plan is ready.</h3>
       <p className="mh-ready-text">
-        Each section below shows where you stand and one next step to discuss with your doctor. Add more numbers,
-        like blood pressure or blood tests, and the suggestions get more specific.
+        Each section below shows your numbers and suggestions to discuss with your doctor. Add blood pressure or blood tests to see more.
       </p>
       <button type="button" className="mh-ready-btn" onClick={onDismiss}>Got it</button>
     </section>

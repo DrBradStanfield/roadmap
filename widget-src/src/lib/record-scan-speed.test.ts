@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Scans of a long record stay single passes: My health's worked-out rows
- * (US-62 AC21, US-73 AC7) read the record's current values once for both
- * series, and the measure count (US-07 AC11) looks a blood pressure's other
+ * (US-62 AC21, US-73 AC7) read the current values once for waist-to-height, and the measure count (US-07 AC11) looks a blood pressure's other
  * half up in one pass, however many rows were added. Each over a ten-year
  * record on a real RoadmapStore; what the caller gets is pinned unchanged.
  */
@@ -11,10 +10,12 @@ import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { createEmptyFile, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { placeMeasurement } from '@roadmap/health-core/record-edits';
 import { bulkAppendValues } from '@roadmap/health-core/record-edits-bulk';
-import { egfrSeries, whtrSeries } from '@roadmap/health-core/plan-series';
+import { RoadmapStore } from '../storage/roadmap-store';
+import { egfrRow } from '@roadmap/health-core/record-derived-rows';
+import { whtrSeries } from '@roadmap/health-core/plan-series';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
-import { countMeasuresAdded, initRoadmapStore, loadDerivedSeries } from './roadmap-data';
+import { countMeasuresAdded, initRoadmapStore, loadDerivedSeries, recordScreen } from './roadmap-data';
 import { trackProductEvent } from './server-api';
 
 vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -71,15 +72,17 @@ beforeEach(() => {
 });
 
 describe('My health\'s worked-out rows over a ten-year record (US-62 AC21, US-73 AC7)', () => {
-  it('read the record\'s current values once for both series, and give the same rows', async () => {
+  it('read the record\'s current values once for waist-to-height and use the screen for eGFR', async () => {
     const file = tenYears();
     await open(file);
     calls.valueRows = 0;
     const series = loadDerivedSeries(PROFILE);
     expect(calls.valueRows).toBe(1);
     expect(series.whtr).toHaveLength(40);
-    expect(series.egfr).toHaveLength(40);
-    expect(series).toEqual({ whtr: whtrSeries(file), egfr: egfrSeries(file) });
+    expect(series).toEqual({ whtr: whtrSeries(file) });
+    const kidney = recordScreen(new Date(NOW), {})?.myData.egfr;
+    expect(kidney?.value).toBeTruthy();
+    expect(kidney).toEqual(egfrRow(file, NOW));
   });
 });
 
@@ -103,4 +106,17 @@ describe('the measure count over a ten-year record (US-07 AC11)', () => {
     countMeasuresAdded([{ ...pair('2027-01-01')[0] }]);
     expect(trackProductEvent).not.toHaveBeenCalled();
   });
+});
+
+it('US-79 AC29 saves a changed medicine once and schedules no write for the same answer', async () => {
+  const adapter = new LocalStorageAdapter();
+  const store = await RoadmapStore.create(adapter);
+  const write = vi.spyOn(adapter, 'write');
+  const answer = { medicationKey: 'statin' as const, drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' };
+  expect(store.saveMedicine(answer, store.eraseIdentity)).toBe(true);
+  await store.flush();
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(store.saveMedicine(answer, store.eraseIdentity)).toBe(true);
+  await store.flush();
+  expect(write).toHaveBeenCalledTimes(1);
 });
