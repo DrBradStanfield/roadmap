@@ -113,10 +113,9 @@ export function pieces(blocks: readonly LibraryBlock[]): ReadingPiece[] {
       i++;
     } else if (block.kind === 'bullets' || block.kind === 'steps') {
       out.push(listPiece(undefined, block));
-    } else if (block.kind === 'paragraph' && runs(block.text).length > 1) {
-      out.push({ kind: 'prose', runs: runs(block.text) });
     } else {
-      out.push(block);
+      const split = block.kind === 'paragraph' ? runs(block.text) : [];
+      out.push(split.length > 1 ? { kind: 'prose', runs: split } : block);
     }
   }
   return out;

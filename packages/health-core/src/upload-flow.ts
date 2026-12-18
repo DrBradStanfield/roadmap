@@ -10,7 +10,7 @@
 import { fileNameLine, MAX_FILE_NAME_LENGTH, zipMemberName, type UnifiedExtractionResult } from './lab-extraction';
 import type { FailDetail, UploadFailure } from './upload-failure';
 import type { NotSavedReason } from './import-review';
-import type { MeasurementRefusal } from './record-edits';
+import type { MeasurementRefusal } from './record-edits-bulk';
 import type { MetricTypeValue } from './validation';
 import { choose, NO_CHOICES, untick, type ChoiceChange, type FileChoices } from './upload-choices';
 import type { Known } from './upload-known';
