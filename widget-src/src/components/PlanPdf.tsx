@@ -257,9 +257,11 @@ function useGuestEmailCapture(printReport: () => Promise<void>, { state, setStat
 }
 
 /** US-44: the funnel page's box. The gate is skipped (Save as PDF sits in the
- *  plan header), so this only enrols check-up reminders, and only if asked. */
+ *  plan header), so this only enrols check-up reminders, and only if asked.
+ *  Its helper line and errors are tied to the field as the PDF box's are (US-44 AC3a). */
 function ReminderSignup({ hook }: { hook: GuestEmailHook }) {
   const { email, setEmail, emailError, setEmailError, state, handleSubmit } = hook;
+  const ids = useId();
 
   if (state === 'reminded') {
     return (
@@ -272,11 +274,13 @@ function ReminderSignup({ hook }: { hook: GuestEmailHook }) {
   return (
     <div className="email-capture no-print">
       <label htmlFor="reminderEmail" className="email-capture-label">{REMINDER_SIGNUP_LABEL}</label>
-      <p className="email-guest-helper">{REMINDER_SIGNUP_HELPER}</p>
+      <p className="email-guest-helper" id={`${ids}-helper`}>{REMINDER_SIGNUP_HELPER}</p>
       <div className="email-capture-row">
         <input
           type="email"
           id="reminderEmail"
+          aria-describedby={emailDescription(ids, emailError)}
+          aria-invalid={!!emailError}
           placeholder="Email"
           value={email}
           readOnly={state === 'sending'}
@@ -293,12 +297,12 @@ function ReminderSignup({ hook }: { hook: GuestEmailHook }) {
           {state === 'sending' ? 'Sending...' : REMINDER_SIGNUP_BUTTON}
         </button>
       </div>
-      {emailError && <span className="email-capture-error">{emailError}</span>}
+      {emailError && <span className="email-capture-error" id={`${ids}-error`} role="alert">{emailError}</span>}
     </div>
   );
 }
 
-/** US-18 AC6a: the email box's helper line, then its error while one shows. */
+/** US-18 AC6a, US-44 AC3a: the email box's helper line, then its error while one shows. */
 function emailDescription(ids: string, error: string): string | undefined {
   return describedBy(`${ids}-helper`, error && `${ids}-error`);
 }
