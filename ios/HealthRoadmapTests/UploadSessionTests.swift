@@ -382,7 +382,7 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         _ = await store.apply(.add(metric: "ldl", value: 2.0, day: "2026-10-01"))
         try await until("the conflict drawn") { page(upload).map(UploadPageTests.unsure)?.first?.replace != nil }
         let row = try XCTUnwrap(page(upload).map(UploadPageTests.unsure)?.first)
-        XCTAssertEqual(row.held, "2 mmol/L")
+        XCTAssertEqual(row.held, "2.0 mmol/L", "the held value as its grid cell reads (US-13 AC3a)")
         XCTAssertNotNil(row.replaces)
 
         guard case .drawn(let before) = upload.model.state else { return XCTFail("no view") }
