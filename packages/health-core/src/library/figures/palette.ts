@@ -1,4 +1,4 @@
-// FigureInk, in light, dark, increased light and increased dark order.
+// Each colour in light, dark, increased light and increased dark order: the web draws light (or increased light), the iPhone all four.
 function ink(light: string, dark: string, strongLight = light, strongDark = dark) {
   return { light, dark, strongLight, strongDark };
 }

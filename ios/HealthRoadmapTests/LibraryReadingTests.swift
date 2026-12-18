@@ -118,7 +118,8 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(waist.sections.first?.figure, .waistMeasuring)
         XCTAssertEqual(waist.sections.first?.figurePlace, .leads)
         guard case .list(_, true, let steps, .steps, _) = waist.sections.first?.pieces.first else { return XCTFail("the measuring steps") }
-        XCTAssertTrue(StagedFigure.waistMeasuring.tiesSteps(steps.count), "each step has its moment in the play")
+        let measuring = try XCTUnwrap(engine.blocking { $0.libraryFigure(.waistMeasuring) }, "the bundled engine serves the scene")
+        XCTAssertTrue(measuring.tiesSteps(steps.count), "each step has its moment in the play")
         XCTAssertEqual(waist.sections.first { $0.heading == "What it is" }?.figure, .waistHeight)
         XCTAssertEqual(try XCTUnwrap(engine.blocking { $0.libraryReading(id: "blood-pressure") }).sections.compactMap(\.figure), [.bloodPressureCuff])
         XCTAssertEqual(try XCTUnwrap(engine.blocking { $0.libraryReading(id: "cholesterol-apob") }).sections.compactMap(\.figure), [.apobParticles])
@@ -136,7 +137,6 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertNil(LibraryReading.read(#"{"sections":[{"heading":"H"}]}"#), "a section without its pieces")
         let read = try XCTUnwrap(LibraryReading.read(#"{"sections":[{"heading":"H","pieces":[{"kind":"note","text":"N"}],"figure":"later","figurePlace":"beside"}]}"#))
         XCTAssertEqual(read.sections.first?.figure, .unknown("later"), "a drawing this build does not know reads, and draws nothing")
-        XCTAssertNil(LibraryFigureKey.unknown("later").staged(nil))
 
         let page = LibraryPage(id: "p", title: "T", summary: "S", group: "G", sections: [
             LibrarySection(heading: "A", blocks: [.paragraph("One."), .bullets(["x: y", "z: w"]), .steps(["1", "2"])]),

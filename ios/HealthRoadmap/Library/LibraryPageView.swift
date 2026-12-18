@@ -115,7 +115,7 @@ struct LibraryReader: View {
 struct ReadingSectionView: View {
     let section: LibraryReadingSection
     /// The section's drawing as this build draws it, or nil: none named, or none it can draw.
-    let figure: StagedFigure?
+    let figure: SceneArt?
     @State private var playback = FigurePlayback.ready
 
     private var leads: Bool { section.figurePlace == .leads }
