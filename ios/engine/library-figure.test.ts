@@ -33,24 +33,20 @@ it('US-77 AC37 every registered scene passes validateScene when the engine loads
   for (const id of scenes.keys()) expect(JSON.parse(libraryFigureJson(id)).scene, id).toEqual(JSON.parse(JSON.stringify(scenes.get(id))));
 });
 
-// Every colour, line weight and the miter limit come from the door's answer. The app's 4 is only for an engine before
-// US-77 AC43, which leaves miterLimit out; it is the format's limit, the one the app always used.
-it('US-77 AC36, AC39, AC43 the iPhone keeps no colour of its own and takes the miter limit from the door', () => {
+// Every colour, line weight and the miter limit come from the door's answer (US-77 AC43). Without the limit the stroke
+// takes the system's default (US-25 AC74): Swift keeps no number of its own.
+it('US-77 AC36, AC39, AC43 the iPhone keeps no colour or miter limit of its own', () => {
   expect(existsSync(new URL('../HealthRoadmap/Library/FigureInk.swift', import.meta.url))).toBe(false);
-  expect(JSON.parse(libraryFigureJson('waistHeight')).miterLimit).toBe(4);
+  expect(JSON.parse(libraryFigureJson('waistHeight')).miterLimit).toBe(miterLimit);
   const swift = read('../HealthRoadmap/Library/SceneDrawing.swift');
-  expect(swift).not.toContain('static let miterLimit');
-  expect(swift).toContain('miterLimit = answer.miterLimit ?? ' + miterLimit);
+  expect(swift).not.toMatch(/miterLimit[^\n]*\?\? \d/);
+  expect(swift).toContain('miterLimit = answer.miterLimit\n');
 });
 
-// The names come with the drawing (US-77 AC43). The app's own words are only for an engine before it, which leaves the
-// names out: they are health-core's, byte for byte, so such an app says what it always said.
-it('US-77 AC36, AC43 the figure and Replay carry the same accessible names on both clients', () => {
+// The names come with the drawing (US-77 AC43). Swift keeps no words of its own: without the engine's names the
+// drawing and Replay are hidden from VoiceOver (US-25 AC74).
+it('US-77 AC36, AC43 the figure and Replay carry health-core\'s accessible names, and Swift none of its own', () => {
   expect(JSON.parse(libraryFigureJson('waistMeasuring'))).toMatchObject({ figureLabel, replayLabel });
-  const stage = read('../HealthRoadmap/Library/FigurePlayback.swift');
-  expect(stage).toContain('.accessibilityLabel(figure.label)');
-  expect(stage).toContain('.accessibilityLabel(figure.replayLabel)');
-  const art = read('../HealthRoadmap/Library/SceneDrawing.swift');
-  expect(art).toContain('label = answer.figureLabel ?? ' + JSON.stringify(figureLabel));
-  expect(art).toContain('replayLabel = answer.replayLabel ?? ' + JSON.stringify(replayLabel));
+  const swift = ['FigurePlayback.swift', 'SceneDrawing.swift', 'LibraryBlocks.swift'].map(f => read('../HealthRoadmap/Library/' + f)).join('\n');
+  for (const words of [figureLabel, replayLabel]) expect(swift).not.toContain(JSON.stringify(words));
 });

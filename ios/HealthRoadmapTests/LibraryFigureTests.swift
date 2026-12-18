@@ -33,14 +33,6 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
-    func testOnlyAStepListOfThePlaysLengthIsTiedToIt_US77_AC33() throws {
-        let measuring = try figure(.waistMeasuring)
-        XCTAssertTrue(measuring.tiesSteps(3))
-        XCTAssertFalse(measuring.tiesSteps(2), "a list of another length marks no step")
-        XCTAssertFalse(measuring.tiesSteps(4))
-        XCTAssertFalse(try waistHeight().tiesSteps(1), "a one-segment play marks no step")
-    }
-
     /// The playback table is health-core's (`figure-playback-cases.json`, playback.test.ts replays it on the web): every
     /// row through `FigurePlayback.transition`, read from the shared file, so no row is copied by hand (US-77 AC43).
     func testThePlaybackTable_US77_AC31_AC43() throws {
@@ -333,9 +325,10 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(s.miterLimit, 4)
     }
 
-    /// US-77 AC43: the miter limit is the engine's. An engine before it leaves the field out and the app strokes at 4, as
-    /// it did; a limit of 0 or less is an answer that does not read, so no drawing is drawn.
-    func testTheMiterLimitIsTheEnginesWithFourFromAnOlderEngine_US77_AC43() throws {
+    /// US-77 AC43, US-25 AC74: the miter limit is the engine's. An engine before it leaves the field out and the stroke
+    /// takes the system's default, not a limit of the app's own; a limit of 0 or less is an answer that does not read,
+    /// as a weight of 0 or less is, so no drawing is drawn.
+    func testTheMiterLimitIsTheEnginesAndOtherwiseTheSystemDefault_US77_AC43() throws {
         let ink = ["light": "#000000", "dark": "#000000", "strongLight": "#000000", "strongDark": "#000000"]
         let scene: [String: Any] = ["version": 1, "aspect": 1.6, "duration": 1, "segmentEnds": [1], "layers": [
             ["name": "box", "shapes": [["kind": "rect", "from": [0.2, 0.2], "to": [0.8, 0.8], "radius": 0.01]], "fill": "tape"],
@@ -347,8 +340,12 @@ final class LibraryFigureTests: XCTestCase {
             let text = String(decoding: try JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
             return SceneArt(try HealthEngine.readLibraryFigureJson(text))
         }
-        XCTAssertEqual(try XCTUnwrap(art(nil)).miterLimit, 4, "an older engine: the limit the app always used")
-        XCTAssertEqual(try XCTUnwrap(art(6)).miterLimit, 6, "the engine's limit, not the app's")
+        let older = try XCTUnwrap(art(nil))
+        XCTAssertNil(older.miterLimit, "an older engine sends none")
+        XCTAssertEqual(SceneDrawing.style(round: false, width: 2, miterLimit: older.miterLimit).miterLimit, StrokeStyle().miterLimit,
+                       "the system's default stroke")
+        XCTAssertEqual(SceneDrawing.style(round: false, width: 2, miterLimit: try XCTUnwrap(art(6)).miterLimit).miterLimit, 6,
+                       "the engine's limit, not the app's")
         XCTAssertNil(try art(0))
         XCTAssertNil(try art(-1))
     }

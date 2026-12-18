@@ -8,11 +8,13 @@ struct SceneArt: Equatable, Sendable {
     let scene: FigureScene
     let contrastWeight: Double
     let minimumStroke: Double
-    /// The format's miter limit for a stroke without round set (health-core palette.ts `miterLimit`, US-77 AC43).
-    let miterLimit: Double
-    /// The drawing's and Replay's accessible names (health-core playback.ts `figureLabel`, `replayLabel`, US-77 AC43).
-    let label: String
-    let replayLabel: String
+    /// The format's miter limit for a stroke without round set (health-core palette.ts `miterLimit`, US-77 AC43); nil
+    /// from an engine before it, and the stroke then takes the system's default (US-25 AC74's neutral path).
+    let miterLimit: Double?
+    /// The drawing's and Replay's accessible names (health-core playback.ts `figureLabel`, `replayLabel`, US-77 AC43);
+    /// nil from an engine before them, and the app then names nothing itself (`spoken`).
+    let label: String?
+    let replayLabel: String?
     private let colours: [String: Shades]
 
     /// A colour in light, dark, increased light and increased dark.
@@ -21,7 +23,7 @@ struct SceneArt: Equatable, Sendable {
     }
 
     init?(_ answer: LibraryFigureArt?) {
-        guard let answer, answer.contrastWeight > 0, answer.minimumStroke >= 0, (answer.miterLimit ?? 1) > 0,
+        guard let answer, answer.contrastWeight > 0, answer.minimumStroke >= 0, answer.miterLimit.map { $0 > 0 } ?? true,
               let data = try? JSONEncoder().encode(answer.scene),
               let scene = try? FigureScene.read(data) else { return nil }
         var colours: [String: Shades] = [:]
@@ -35,11 +37,9 @@ struct SceneArt: Equatable, Sendable {
         self.colours = colours
         contrastWeight = answer.contrastWeight
         minimumStroke = answer.minimumStroke
-        // An engine before US-77 AC43 leaves miterLimit out: the app then uses 4, the format's limit, as it always has.
-        miterLimit = answer.miterLimit ?? 4
-        // An engine before US-77 AC43 leaves the names out: the app then says what it always said.
-        label = answer.figureLabel ?? "Illustration"
-        replayLabel = answer.replayLabel ?? "Replay"
+        miterLimit = answer.miterLimit
+        label = answer.figureLabel
+        replayLabel = answer.replayLabel
     }
 
     /// The named colour for this appearance; clear for a name the palette lacks (never, once read).
@@ -63,7 +63,7 @@ struct SceneArt: Equatable, Sendable {
 /// A scene drawn at progress `t`, 0 to 1: `SceneCommands` resolves each layer, and this paints what it gives by the
 /// format's paint rules (scene.ts), as the web's FigureFrame does: each layer one group under its opacity, its
 /// transform and its own clip, each shape filled then stroked; a round stroke has round caps and joins, any other butt
-/// caps and miter joins at the scene's miter limit; a trim draws that much of the shape; a gradient stop carries its opacity.
+/// caps and miter joins at the scene's miter limit (the system's default without one); a trim draws that much of the shape; a gradient stop carries its opacity.
 struct SceneDrawing: View {
     let art: SceneArt
     let t: Double
@@ -79,9 +79,11 @@ struct SceneDrawing: View {
         .accessibilityHidden(true)
     }
 
-    /// A stroke's style: its width in points, its caps and joins by the paint rules, at the scene's miter limit.
-    static func style(round: Bool, width: CGFloat, miterLimit: CGFloat) -> StrokeStyle {
-        StrokeStyle(lineWidth: width, lineCap: round ? .round : .butt, lineJoin: round ? .round : .miter, miterLimit: miterLimit)
+    /// A stroke's style: its width in points, its caps and joins by the paint rules, at the scene's miter limit, or the
+    /// system's default when the answer sends none.
+    static func style(round: Bool, width: CGFloat, miterLimit: Double?) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: round ? .round : .butt, lineJoin: round ? .round : .miter,
+                    miterLimit: miterLimit.map { CGFloat($0) } ?? StrokeStyle().miterLimit)
     }
 
     /// A resolved path, in the units its elements are in.

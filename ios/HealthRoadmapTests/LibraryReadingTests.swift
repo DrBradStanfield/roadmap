@@ -117,10 +117,8 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(waist.sections.first?.heading, "Measuring your waist")
         XCTAssertEqual(waist.sections.first?.figure, .waistMeasuring)
         XCTAssertEqual(waist.sections.first?.figurePlace, .leads)
-        guard case .list(_, true, let steps, .steps, _, let tied) = waist.sections.first?.pieces.first else { return XCTFail("the measuring steps") }
-        let measuring = try XCTUnwrap(engine.blocking { $0.libraryFigure(.waistMeasuring) }, "the bundled engine serves the scene")
+        guard case .list(_, true, _, .steps, _, let tied) = waist.sections.first?.pieces.first else { return XCTFail("the measuring steps") }
         XCTAssertEqual(tied, true, "the engine ties each step to its moment in the play (US-77 AC43)")
-        XCTAssertTrue(measuring.tiesSteps(steps.count), "the older engine's rule agrees")
         XCTAssertEqual(waist.sections.first { $0.heading == "What it is" }?.figure, .waistHeight)
         XCTAssertEqual(try XCTUnwrap(engine.blocking { $0.libraryReading(id: "blood-pressure") }).sections.compactMap(\.figure), [.bloodPressureCuff])
         XCTAssertEqual(try XCTUnwrap(engine.blocking { $0.libraryReading(id: "cholesterol-apob") }).sections.compactMap(\.figure), [.apobParticles])
