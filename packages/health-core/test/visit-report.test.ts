@@ -36,10 +36,14 @@ it('groups each reading once, puts PSA with blood tests and orders numbered labs
     })]);
   }
   for (const table of tables) {
-    expect(table.groups[0].heading).toBe('');
     expect(table.groups.map(g => g.heading)).not.toContain(table.columns[0]);
   }
-  expect(tables[0].groups[0].rows.map(r => r.label)).toContain('BMI');
+  expect(tables[1].groups[0].heading).toBe('');
+  const groups = tables[0].groups;
+  expect(groups[0].rows.map(r => r.label)).toContain('Weight');
+  expect(groups.slice(0, -1).every(g => g.heading)).toBe(true);
+  expect(groups.at(-1)?.heading).toBe('');
+  expect(groups.at(-1)?.rows.map(r => r.label)).toContain('BMI');
 });
 
 it('keeps derived measures and a single eGFR with its source', () => {
@@ -68,7 +72,7 @@ it('keeps taking, provider status and active supplements only', () => {
   const file = full();
   const { model } = report(file);
   expect(model.sections.slice(0, 3).map(s => s.heading)).toEqual(['Medicines', 'From Health Records', 'Supplements']);
-  expect(model.sections[0].blocks?.[0].lines).toContainEqual({ label: 'Statin', value: 'Taking · Atorvastatin 10 mg' });
+  expect(model.sections[0].blocks?.[0].lines).toContainEqual({ label: 'Statin', parts: ['Taking', 'Atorvastatin 10 mg'] });
   expect(model.sections[1].blocks?.[0].lines[0]).toContain(name);
   expect(model.sections[2].blocks?.[0].lines).toEqual([typed + ' 33 mg']);
   file.supplements[0].status = 'stopped';
@@ -103,7 +107,7 @@ it('prints a current test that outlived its form', () => {
   const file = recordScreeningTest(empty(), { screening: 'colorectal', method: 'fit_annual', date: '2024-03', result: 'normal' }, now);
   const { screen, record } = report(file);
   expect(screen.myData.screenings.flatMap(s => s.groups).some(g => g.id === 'colorectal')).toBe(false);
-  expect(report(file).model.sections[0].blocks?.[0].heading).toBeUndefined();
+  expect(report(file).model.sections[0]).toMatchObject({ heading: 'Screening', blocks: [{ heading: expect.stringMatching(/colorectal/i) }] });
   const test = screen.myData.screeningHistory.colorectal[0];
   expect(record).toContain([test.methodLabel, 'Mar 2024', test.resultLabel].join(' · '));
 });
@@ -129,7 +133,7 @@ it('places complete question pieces before cards by topic and uses the profile a
   expect(model.reading?.questions[0].sections[0].pieces.length).toBeGreaterThan(0);
   const topics = topicSections(screen.plan.sections, { medications: [], screenings: [] });
   expect(model.reading?.general.map(s => s.heading)).toEqual(topics.sections.filter(s => s.topic !== 'screening').map(s => s.title));
-  expect(report(empty()).model.reading?.newPage).toBe(false);
+  expect(model.reading).not.toHaveProperty('newPage');
 });
 
 it('uses the minor fact even without a notice card', () => {
@@ -142,21 +146,16 @@ it('uses the minor fact even without a notice card', () => {
   expect(model.sections.flatMap(s => s.notes ?? [])).toEqual([]);
 });
 
-it('starts Guides on a new page above three populated sections', () => {
-  const file = full();
-  file.measurements = [];
-  file.labValues = [];
-  file.medications = [];
-  const four = report(file).model;
-  expect(four.sections).toHaveLength(4);
-  expect(four.reading?.newPage).toBe(true);
-  file.supplements = [];
-  const three = report(file).model;
-  expect(three.sections).toHaveLength(3);
-  expect(three.reading?.newPage).toBe(false);
+it.each([1970, 2015])('keeps the test under Screening for birth year %i', birthYear => {
+  const file = recordScreeningTest(full(), { screening: 'colorectal', method: 'fit_annual', date: '2026-09', result: 'abnormal' }, now);
+  file.profile.birthYear = birthYear;
+  const section = report(file).model.sections.at(-1);
+  expect(section?.heading).toBe('Screening');
+  expect(section?.blocks?.map(b => b.heading)).not.toContain('Cancer Screening');
+  expect(section?.blocks).toContainEqual(expect.objectContaining({ kind: 'answer', heading: expect.stringMatching(/colorectal/i) }));
 });
 
-it('uses one heading for a single screening card', () => {
+it('keeps a single screening card under Screening', () => {
   const { screen } = report();
   if (!('sections' in screen.plan)) throw Error('No plan');
   const card = screen.plan.sections.flatMap(s => s.cards).find(c => c.category === 'screening')!;
@@ -165,7 +164,7 @@ it('uses one heading for a single screening card', () => {
   ] }], screeningViews: [] };
   const myData = { ...screen.myData, screenings: [], screeningHistory: report(empty()).screen.myData.screeningHistory };
   const model = buildVisitReport({ ...screen, plan, myData }, visitExtras(full(), new Date(now)));
-  expect(model.sections.at(-1)).toMatchObject({ heading: '', cards: [{ title: card.suggestions[0].title }] });
+  expect(model.sections.at(-1)).toMatchObject({ heading: 'Screening', cards: [{ title: card.suggestions[0].title }] });
 });
 
 it('uses the same short month in provider dates', () => {

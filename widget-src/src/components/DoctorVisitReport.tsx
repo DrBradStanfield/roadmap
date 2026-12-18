@@ -38,7 +38,7 @@ function Readings({ table }: { table: NonNullable<Section['table']> }) {
 function Blocks({ blocks }: Pick<Section, 'blocks'>) {
   return <>{blocks?.map(({ heading, lines, kind }, i) => <section key={i} className={kind}>
     {heading && <h3>{heading}</h3>}{lines.map((line, j) => <p key={j}>
-      {typeof line === 'string' ? line : <><span className="label">{line.label}</span> {line.value}</>}
+      {typeof line === 'string' ? line : <><span className="label">{line.label}</span> · {line.parts.join(' · ')}</>}
     </p>)}
   </section>)}</>;
 }
@@ -55,9 +55,9 @@ function Card({ item, Heading }: { item: NonNullable<VisitReport['notice']>; Hea
 
 function Contents({ section }: { section: Section }) {
   return section.table ? <Readings table={section.table}/> : <section>
-    {section.heading && <h2>{section.heading}</h2>}
+    <h2>{section.heading}</h2>
     <Blocks blocks={section.blocks}/>
-    {section.cards?.map((item, i) => <Card key={i} item={item} Heading={section.heading ? 'h3' : 'h2'}/>)}
+    {section.cards?.map((item, i) => <Card key={i} item={item} Heading="h3"/>)}
     <Blocks blocks={section.notes}/>
   </section>;
 }
@@ -69,12 +69,15 @@ export function DoctorVisitReport({ read, disclaimer, children }: {
   const record = read?.(now);
   const { title, date, profile, notice, sections, reading } = buildVisitReport(record?.screen, visitExtras(record?.file, now));
   return <div className="health-results-panel hr-report" hidden>
-    <h1>{title}</h1><p>{date}</p>
-    {profile && <p>{profile}</p>}
-    {disclaimer && <aside className="disclaimer">{disclaimer}</aside>}
+    <header>
+      <h1>{title}</h1><p>{date}</p>
+      {profile && <p>{profile}</p>}
+      {disclaimer && <aside className="disclaimer">{disclaimer}</aside>}
+      {children}
+    </header>
     {notice && <Card item={notice} Heading="h2"/>}
     {sections.map((section, i) => <Contents key={i} section={section}/>)}
-    {reading && <div className={reading.newPage ? 'education new-page' : 'education'}>
+    {reading && <div className="education">
       <h2>{reading.heading}</h2>
       {reading.questions.map(q => <article key={q.heading}>
         <h2>{q.heading}</h2><p>{q.lead}</p>{q.intro && <p>{q.intro}</p>}
@@ -86,6 +89,5 @@ export function DoctorVisitReport({ read, disclaimer, children }: {
         {section.cards.map((item, i) => <Card key={i} item={item} Heading="h4"/>)}
       </section>)}
     </div>}
-    <footer>{children}</footer>
   </div>;
 }

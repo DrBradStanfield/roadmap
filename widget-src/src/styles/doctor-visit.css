@@ -32,14 +32,13 @@ body { margin: 0; }
 .hr-report svg { display: block; width: 100%; height: 13pt; }
 .hr-report a { color: inherit; text-decoration: none; }
 .hr-report a::after { content: " " attr(href); font-size: 9pt; overflow-wrap: anywhere; }
-.hr-report :is(.disclaimer,footer) { font-size: 9pt; }
-.hr-report footer { margin-top: 1em; border-top: 1pt solid; padding-top: .5em; break-inside: avoid; break-before: avoid; }
+.hr-report :is(.disclaimer,.privacy-notice-link) { font-size: 9pt; }
+.hr-report header { break-inside: avoid; }
 .hr-report .label { font-weight: 600; }
-.hr-report .education:not(.new-page) { margin-top: 1.5em; border-top: 2pt solid; }
+.hr-report .education { margin-top: 1.5em; border-top: 2pt solid; }
 @media print {
   .hr-report .answer, .hr-report .entries > p, .hr-report > article { break-inside: avoid; }
   .hr-report article > h4:has(+ ul:last-child) { break-before: avoid; }
   .hr-report article > h4 + ul:last-child:not(:has(li:nth-child(6))) { break-inside: avoid; }
-  .hr-report .education.new-page { break-before: page; }
   .hr-report :is(h1,h2,h3,h4) + p { break-inside: avoid; }
 }

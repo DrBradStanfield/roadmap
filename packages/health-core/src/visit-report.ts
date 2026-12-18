@@ -61,7 +61,7 @@ function profileLine({ profile: p, alcoholAnswers }: Data) {
 type Row = { label: string; value: string; day: string; previous: string | null; trend: number[] | null };
 type Group = { heading: string; rows: Row[] };
 type Table = { columns: string[]; previous: boolean; trend: boolean; groups: Group[] };
-type Lines = { heading?: string; lines: (string | { label: string; value: string })[]; kind?: 'entries' | 'answer' };
+type Lines = { heading?: string; lines: (string | { label: string; parts: string[] })[]; kind?: 'entries' | 'answer' };
 const withUnit = (value: string | null, unit: string) => value && [value, unit].filter(Boolean).join(' ');
 const paperDate = (day: string) => longDate(day) ?? day;
 type Section = { heading: string; table?: Table; blocks?: Lines[]; notes?: Lines[]; cards?: ReturnType<typeof card>[] };
@@ -112,14 +112,14 @@ function readings({ myData: data, plan }: Screen, { mixed }: Extras) {
   const e = data.egfr;
   if (e) derived.push({ label: join([L.egfr, egfrSourceLabels[e.source]]), value: e.value + ' ' + e.unit,
     day: paperDate(e.day), previous: withUnit(e.previous, e.unit), trend: e.trend.length >= 3 ? e.trend : null });
-  if (derived.length) measurements.push({ heading: L.measurements, rows: derived });
+  if (derived.length) measurements.push({ heading: '', rows: derived });
   return [...table(L.measurements, measurements), ...table(TOPICS.find(t => t.topic === 'bloodTests')!.title, blood)];
 }
 
 function medicines(data: Data, provider: Extras['provider']) {
   const sections: Section[] = [];
   const lines = data.medicines.flatMap(m => m.summary
-    ? [{ label: m.label, value: join([m.status === 'taking' && m.summary !== L.taking && L.taking, m.summary]) }] : []);
+    ? [{ label: m.label, parts: m.status === 'taking' && m.summary !== L.taking ? [L.taking, m.summary] : [m.summary] }] : []);
   if (lines.length) sections.push({ heading: L.medicines, blocks: [{ kind: 'entries', lines }] });
   const blocks: Lines[] = [];
   for (const [key, heading] of [['current', L.current], ['past', L.past]] as const) {
@@ -142,11 +142,13 @@ function screeningAnswers(data: Data) {
       const entries = group.fields.flatMap(field => {
         if (field.kind === 'measurement' || !field.value) return [];
         const value = field.kind === 'choice' ? field.options.find(o => o.value === field.value)?.label : field.value;
-        return [{ label: field.label, value: field.kind === 'month' ? paperDate(field.value) : value ?? field.value }];
+        return [{ label: field.label, parts: [field.kind === 'month' ? paperDate(field.value) : value ?? field.value] }];
       });
-      if (entries.length) answers.push({ kind: 'answer', heading: group.title || undefined, lines: [...entries, ...group.notes] });
+      if (entries.length) answers.push({ kind: 'answer', heading: group.title || section.title, lines: [...entries, ...group.notes] });
     }
-    if (answers.length) blocks.push({ heading: section.title, lines: section.intro ? [section.intro] : [] }, ...answers);
+    if (!answers.length) continue;
+    if (section.intro) blocks.push({ lines: [section.intro] });
+    blocks.push(...answers);
   }
   // A test can outlive its form. Never replace open form answers with older saved data.
   for (const id of Object.keys(data.screeningHistory) as ScreeningTestId[]) {
@@ -194,19 +196,15 @@ export function buildVisitReport(screen: Screen | null | undefined, extras: Extr
         heading: join([view.label, ruleOf(view.screening).title || SCREENING_TEXT.boneTitle]), lines: [...view.paragraphs],
       });
     }
-    const count = blocks.length + cards.length + notes.length;
-    if (count) {
-      const lone = count === 1 ? blocks[0] ?? notes[0] : undefined;
-      const heading = count === 1 && cards.length ? '' : lone?.heading ?? libraryLinks['screening-colorectal'].group;
-      if (lone) delete lone.heading;
-      sections.push({ heading, blocks, cards, notes });
+    if (blocks.length || cards.length || notes.length) {
+      sections.push({ heading: libraryLinks['screening-colorectal'].group, blocks, cards, notes });
     }
   }
   return {
     title: 'Your plan to discuss with your doctor', date: L.date + ' ' + longDate(extras.day),
     profile: screen ? profileLine(screen.myData) : '', notice, sections,
     reading: questions.length || general.length ? {
-      heading: libraryLabels.guides, newPage: sections.length > 3, questions, general,
+      heading: libraryLabels.guides, questions, general,
     } : null,
   };
 }
