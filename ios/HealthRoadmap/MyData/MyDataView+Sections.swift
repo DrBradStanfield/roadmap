@@ -92,8 +92,9 @@ extension MyDataView {
     /// Weight & diabetes (Brad, round 2): waist-to-height, weight with its BMI, HbA1c.
     func weightRows(_ page: HealthPage) -> some View {
         Section {
-            // Tour tip 1 (US-57 AC4) on the first row. The ratio's row opens the waist page, where
-            // waist is added or corrected; with no ratio (no waist yet), the waist row itself.
+            // Tour tip 1 (US-57 AC13) on the first row drawn: after onboarding, which asks no waist, the
+            // weight. The ratio's row opens the waist page, where waist is added or corrected; with no
+            // ratio (no waist yet), the waist row itself.
             Group {
                 if let ratio = page.whtr, let waist = page.waist {
                     metric(waist, label: ValueRow(label: ratio.history.label, value: ratio.latest.value, unit: "", day: ratio.latest.day,
@@ -102,13 +103,13 @@ extension MyDataView {
                     metric(waist, column: page.weightColumn)
                 }
             }
-            .tourTip(SnapshotTip())
-            .id(Self.firstRow)
+            .firstRowTip(page.waist != nil)
             if let weight = page.weight {
                 metric(weight, label: ValueRow(label: weight.label, value: weight.latest?.value, unit: weight.unit, day: weight.latest?.day,
                                                target: page.weightTarget, previous: weight.previous, trend: weight.trend ?? [], tint: MetricChart.colors(for: weight.metric)[0], column: page.weightColumn))
+                    .firstRowTip(page.firstWeightRow?.id == weight.id)
             }
-            if let hba1c = page.hba1c { metric(hba1c, column: page.weightColumn) }
+            if let hba1c = page.hba1c { metric(hba1c, column: page.weightColumn).firstRowTip(page.firstWeightRow?.id == hba1c.id) }
         }
         .listSectionSpacing(.compact)
     }
@@ -168,5 +169,12 @@ extension MyDataView {
                 }
             }
         }
+    }
+}
+
+private extension View {
+    /// Tour tip 1's anchor and scroll id (US-57 AC13), on the first row Weight & diabetes draws only.
+    @ViewBuilder func firstRowTip(_ first: Bool) -> some View {
+        if first { tourTip(SnapshotTip()).id(MyDataView.firstRow) } else { self }
     }
 }

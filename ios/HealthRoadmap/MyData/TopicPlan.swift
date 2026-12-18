@@ -122,6 +122,10 @@ struct HealthPage {
     /// Tour tip 2's card (US-57 AC6): the first in Weight & diabetes.
     var firstWeightCard: String? { self[.weight].cards.first?.anchor }
 
+    /// Tour tip 1's row (US-57 AC13): the first Weight & diabetes draws. Onboarding asks no waist,
+    /// so after it this is the weight, at the top of the page.
+    var firstWeightRow: MyData.Row? { waist ?? weight ?? hba1c }
+
     /// The waist-to-height row asks the `whtr` series for its newest two rows and the trend (US-25 AC61).
     /// An engine before it ignores the name and answers with every row, which draws the same row.
     static let whtrSummary = "whtr-summary"
