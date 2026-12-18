@@ -175,10 +175,12 @@
   0%, 100% { -webkit-box-shadow: 0 0 4px 2px rgba(0, 163, 139, 0.18); box-shadow: 0 0 4px 2px rgba(0, 163, 139, 0.18); }
   50% { -webkit-box-shadow: 0 0 6px 3px rgba(0, 163, 139, 0.38); box-shadow: 0 0 6px 3px rgba(0, 163, 139, 0.38); }
 }
-/* US-01 AC2a: reduced motion holds the glow still at its brightest, as the storage button's (standalone.css). */
+/* US-01 AC2a: reduced motion holds the glow still at its brightest, as the storage button's (standalone.css).
+   The doubled class outranks the starting table's `.bt-input.bt-input` reset (timeline-cells.css). */
 @media (prefers-reduced-motion: reduce) {
   .field-attention select,
   .field-attention input,
+  .field-attention .bt-input.bt-input,
   .field-attention .sex-toggle {
     -webkit-animation: none;
     animation: none;
