@@ -35,7 +35,7 @@ const rows: [P, Event, P][] = [
   [showing(1), appeared, showing(1)],
   [playing(1, 0), finished(1, 0, 1), settled],
 ];
-it.each(rows)('US-77 AC35 %j + %j → %j', (state, event, expected) => {
+it.each(rows)('US-77 AC36 %j + %j → %j', (state, event, expected) => {
   expect(transition(state, event)).toEqual(expected);
 });
 

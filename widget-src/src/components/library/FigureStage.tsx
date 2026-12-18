@@ -13,11 +13,10 @@ function media(query: string) {
   }
   return () => useSyncExternalStore(subscribe, matches, () => false);
 }
-const useDark = media('(prefers-color-scheme: dark)');
 const useStrong = media('(prefers-contrast: more)');
 const useReduced = media('(prefers-reduced-motion: reduce)');
 
-function colours(mode: keyof typeof palette.body) {
+function colours(mode: 'light' | 'strongLight') {
   return Object.fromEntries(Object.entries(palette).map(([key, values]) => ['--figure-' + key, values[mode]])) as CSSProperties;
 }
 const colour = (key: Ink) => 'var(--figure-' + key + ')';
@@ -69,8 +68,8 @@ function draw(layer: Layer, t: number, id: string, weight: number) {
 
 export function FigureFrame({ scene, t }: { scene: Scene; t: number }) {
   const id = useId();
-  const dark = useDark(), strong = useStrong();
-  const mode = strong ? (dark ? 'strongDark' : 'strongLight') : (dark ? 'dark' : 'light');
+  const strong = useStrong();
+  const mode = strong ? 'strongLight' : 'light';
   return <svg role="img" aria-label={scene.accessibilityLabel} viewBox={'0 0 ' + scene.aspect + ' 1'}
     style={{ ...colours(mode), aspectRatio: String(scene.aspect) }}>
     <g aria-hidden="true">

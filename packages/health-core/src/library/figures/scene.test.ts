@@ -4,7 +4,7 @@ import { sample } from './sample';
 import { scenes } from './registry';
 import { waistHeight } from './waist-height';
 
-it('US-77 AC35 registers a serializable waist-height scene alone', () => {
+it('US-77 AC36 registers a serializable waist-height scene alone', () => {
   expect([...scenes.keys()]).toEqual(['waistHeight']);
   expect(validateScene(JSON.parse(JSON.stringify(scenes.get('waistHeight'))))).toBe(true);
   expect(waistHeight).toMatchObject({ duration: 3.5, segmentEnds: [1], aspect: 1.6, accessibilityLabel: 'Illustration' });

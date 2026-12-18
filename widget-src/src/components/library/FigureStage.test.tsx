@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { palette } from '@roadmap/health-core/library/figures/palette';
 import { waistHeight as scene } from '@roadmap/health-core/library/figures/waist-height';
 import { FigureFrame, FigureStage } from './FigureStage';
 import { LibraryReader } from './LibraryReader';
@@ -12,7 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('US-77 AC35 draws the first, middle and finished frames', () => {
+it('US-77 AC36 draws the first, middle and finished frames', () => {
   const view = render(<FigureFrame scene={scene} t={0}/>);
   const svg = view.getByRole('img', { name: 'Illustration' });
   expect(svg.getAttribute('viewBox')).toBe('0 0 1.6 1');
@@ -107,12 +108,27 @@ it('waits for visibility, pauses offscreen, settles once, replays and releases t
   expect(disconnect).toHaveBeenCalledTimes(2);
 });
 
-it('shows the last frame immediately under reduced motion with contrast and dark ink', () => {
+it.each(['light', 'strongLight'] as const)('uses the tool’s %s palette on a dark system', mode => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(prefers-color-scheme: dark)' ||
+      (mode === 'strongLight' && query === '(prefers-contrast: more)'),
+    addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+  const view = render(<div className="health-tool"><div className="hr-library">
+    <FigureStage scene={scene}/>
+  </div></div>);
+  const style = getComputedStyle(view.getByRole('img'));
+  for (const [key, values] of Object.entries(palette)) {
+    expect(style.getPropertyValue('--figure-' + key)).toBe(values[mode]);
+  }
+});
+
+it('shows the last frame immediately under reduced motion with increased contrast', () => {
   const { frames } = browser();
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   const view = render(<FigureStage scene={scene}/>);
   const svg = view.getByRole('img');
-  expect(svg.style.getPropertyValue('--figure-edge')).toBe('#B39C8B');
+  expect(svg.style.getPropertyValue('--figure-edge')).toBe(palette.edge.strongLight);
   expect(Number(svg.querySelector('[data-layer="outline"]')?.getAttribute('stroke-width'))).toBeCloseTo(0.0112, 6);
   expect(svg.querySelector('[data-layer="tape"] path')?.getAttribute('d')).toMatch(/^M1.04 0.5L/);
   expect(view.queryByRole('button')).toBeNull();
