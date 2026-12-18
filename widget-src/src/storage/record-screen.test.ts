@@ -171,17 +171,17 @@ it('invalidates when the shop market changes', async () => {
 });
 
 it.each([
-  ['Auckland birth month', 'Pacific/Auckland', '2026-11-01T14:00:00+13:00', 1981, null],
-  ['Auckland screening month', 'Pacific/Auckland', '2026-11-01T14:00:00+13:00', 1981, '2026-11'],
-  ['Auckland minute after a due month begins', 'Pacific/Auckland', '2026-11-01T00:01:00+13:00', 1981, '2025-11'],
-  ['New York 18th birthday month', 'America/New_York', '2026-11-01T01:00:00-04:00', 2008, null],
-] as const)('matches the real instant in the %s', async (_, zone, instant, birthYear, lastTest) => {
+  ['Auckland birth month', 'Pacific/Auckland', '2026-11-01T14:00:00+13:00', 1981, 11, null],
+  ['Auckland screening month', 'Pacific/Auckland', '2026-11-01T14:00:00+13:00', 1981, 11, '2026-11'],
+  ['Auckland minute after a due month begins', 'Pacific/Auckland', '2026-11-01T00:01:00+13:00', 1970, 6, '2025-11'],
+  ['New York 18th birthday month', 'America/New_York', '2026-11-01T01:00:00-04:00', 2008, 11, null],
+] as const)('matches the real instant in the %s', async (_, zone, instant, birthYear, birthMonth, lastTest) => {
   vi.stubEnv('TZ', zone);
   try {
     const at = new Date(instant);
     expect(at.getDate()).toBe(1);
     const file = sample();
-    Object.assign(file.profile, { birthYear, birthMonth: 11 });
+    Object.assign(file.profile, { birthYear, birthMonth });
     if (lastTest) Object.assign(file.screenings, { colorectalMethod: 'fit_annual', colorectalLastDate: lastTest });
     const store = await open(file);
     expect(store.recordScreen(at, {})).toEqual(buildRecordScreen(store.file, at.toISOString(), {}, {
