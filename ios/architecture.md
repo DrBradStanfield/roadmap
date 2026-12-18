@@ -2594,7 +2594,8 @@ app" (Brad 2026-11-23). Pinned by
   (centre and radius), an optional `opacity` on a gradient stop, and an optional `scale` on a layer transform (x and
   y, applied before the turn). On the iPhone the context now takes the layer's matrix, carried into points, as an SVG
   group does, so strokes, clip and gradient scale with the layer on both clients; shapes stay laid out in points,
-  because SwiftUI flattened small corners drawn in frame units. A layer flattened by a scale of 0 draws nothing. Why each: the ApoB particles are lit by a radial gradient and HDL fades to a
+  because SwiftUI flattened small corners drawn in frame units. A layer flattened by a scale of 0 draws nothing. A
+  layer's opacity is set on the context its group is drawn into, so the group composites once, as SVG's does. Why each: the ApoB particles are lit by a radial gradient and HDL fades to a
   translucent edge; the rib shading fades from clear; the ApoB marks pop out from their foot and the waist tape's ring
   widens with the breath and settles snug, which a scale says in one track where moving every point would not.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws

@@ -98,19 +98,20 @@ struct FigureStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let step = playback.shownStep.flatMap { $0 < figure.segmentEnds.count ? $0 : nil }
+        let ends = figure.scene.segmentEnds
+        let step = playback.shownStep.flatMap { $0 < ends.count ? $0 : nil }
         ZStack {
             // The play stays on stage for the stage's whole life, only hidden under a tapped step's moment, so its clock
             // keeps the settled value and a replay animates from there instead of starting at the first segment's end.
-            Clocked(clock: playback.clock(figure.segmentEnds), run: playback.run) { figure.drawing(at: $0) }
+            Clocked(clock: playback.clock(ends), run: playback.run) { SceneDrawing(art: figure, t: $0) }
                 .animation(.easeInOut(duration: 0.3)) { $0.opacity(step == nil ? 1 : 0) }
             if let step {
-                figure.drawing(at: figure.segmentEnds[step])
+                SceneDrawing(art: figure, t: ends[step])
                     .id(step)
                     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
             }
         }
-        .aspectRatio(figure.aspect, contentMode: .fit)
+        .aspectRatio(figure.scene.aspect, contentMode: .fit)
         .frame(maxWidth: .infinity)
         .figureGround(figure)
         .accessibilityElement(children: .ignore)
@@ -147,24 +148,11 @@ private struct Clocked<Drawing: View>: View, Animatable {
     var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
 }
 
-/// A section's drawing as health-core's scene (`libraryFigureJson`, US-77 AC37, AC38): its timing, its frame and its
-/// picture at each moment.
+/// A section's drawing is health-core's scene (`libraryFigureJson`, US-77 AC37, AC38, AC39).
 extension SceneArt {
-    /// How long one play lasts, in seconds.
-    var duration: Double { scene.duration }
-
-    /// Where each segment of the play ends, 0 to 1; a play with more than one marks the steps it goes with.
-    var segmentEnds: [Double] { scene.segmentEnds }
-
-    /// The frame's width for a height of 1.
-    var aspect: CGFloat { scene.aspect }
-
     /// Whether a list of `count` steps goes with the play, one segment each: then the step being drawn is marked and a
     /// tap on a step shows its moment. A list of another length is not tied, so no step marks the wrong moment.
-    func tiesSteps(_ count: Int) -> Bool { segmentEnds.count > 1 && count == segmentEnds.count }
-
-    /// The drawing at progress `t`, 0 to 1.
-    @MainActor func drawing(at t: Double) -> SceneDrawing { SceneDrawing(art: self, t: t) }
+    func tiesSteps(_ count: Int) -> Bool { scene.segmentEnds.count > 1 && count == scene.segmentEnds.count }
 }
 
 extension LibraryRead {

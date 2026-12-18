@@ -16,7 +16,7 @@ final class LibraryFigureTests: XCTestCase {
 
     func testEveryDrawingPlaysThroughItsSegmentsAndSettles_US77_AC33() throws {
         for figure in try [LibraryFigureKey.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles].map(figure) {
-            let ends = figure.segmentEnds
+            let ends = figure.scene.segmentEnds
             XCTAssertEqual(ends.last, 1, "\(figure) ends at its finished frame")
             XCTAssertEqual(ends, ends.sorted(), "\(figure) segments run forward")
             var state = FigurePlayback.transition(.ready, .appeared(reduceMotion: false), segments: ends.count)
@@ -28,8 +28,8 @@ final class LibraryFigureTests: XCTestCase {
             XCTAssertEqual(state, .settled(run: 1), "\(figure) settles after its last segment")
             XCTAssertEqual(FigurePlayback.transition(.ready, .appeared(reduceMotion: true), segments: ends.count), .settled(run: 1),
                            "\(figure): Reduce Motion shows the finished frame at once")
-            XCTAssertGreaterThan(figure.duration, 2)
-            XCTAssertLessThanOrEqual(figure.duration, 5, "\(figure): plays once, briefly")
+            XCTAssertGreaterThan(figure.scene.duration, 2)
+            XCTAssertLessThanOrEqual(figure.scene.duration, 5, "\(figure): plays once, briefly")
         }
     }
 
@@ -82,7 +82,7 @@ final class LibraryFigureTests: XCTestCase {
 
         // The drawing's progress: the opening frame before playing, each segment's end in turn, the finished frame
         // once settled, and a replay starting again from the opening frame.
-        let ends = try figure(.waistMeasuring).segmentEnds
+        let ends = try figure(.waistMeasuring).scene.segmentEnds
         let progress = { (state: P) in P.progress(clock: state.clock(ends), run: state.run) }
         XCTAssertEqual(progress(.ready), 0)
         XCTAssertEqual(progress(.playing(run: 1, segment: 0)), ends[0])
@@ -397,6 +397,15 @@ final class LibraryFigureTests: XCTestCase {
             XCTAssertEqual(named("mark-").filter { ($0.opacity?.at(t) ?? 1) > 0 }.count, 7, "one mark per particle at \(step)%")
             XCTAssertEqual(named("particle-").filter { ($0.opacity?.at(t) ?? 1) > 0 }.count, 9, "each particle once at \(step)%")
         }
+        // A lodging particle, its ring and its mark hand over from the drifting copy to the lodging one at one moment.
+        for t in [0.549999, 0.55, 0.550001] {
+            let shown = { (prefix: String) in named(prefix).filter { ($0.opacity?.at(t) ?? 1) > 0 }.map(\.name) }
+            XCTAssertEqual(shown("particle-").count, 9, "at \(t)")
+            XCTAssertEqual(shown("mark-").count, 7, "at \(t)")
+            for name in ["particle-5", "particle-8", "mark-4", "mark-6"] {
+                XCTAssertEqual(shown(name + "-").count, 1, "\(name) at \(t): never both copies, never neither")
+            }
+        }
         let rings = (0..<7).compactMap { n in scene.layers.first { $0.name == "count-\(n)" }?.opacity }
         XCTAssertEqual(rings.count, 7)
         var peaks = Array(repeating: 0.0, count: 7)
@@ -409,13 +418,40 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertTrue(rings.allSatisfy { $0.at(1) == 0 }, "and the count is over in the finished frame")
     }
 
+    /// The paint rule: a layer is one group under its opacity, so two of its shapes that overlap, or a fill and its
+    /// stroke, composite once (as an SVG group's opacity does), and the overlap is no darker than either shape alone.
+    @MainActor func testALayersOpacityIsAGroups_US77_AC39() throws {
+        let rect = { (x: Double) in ["kind": "rect", "from": [x, 0.2], "to": [x + 0.6, 0.8], "radius": 0.01] as [String: Any] }
+        let scene: [String: Any] = ["version": 1, "aspect": 1.6, "duration": 1, "segmentEnds": [1], "layers": [
+            ["name": "pair", "shapes": [rect(0.2), rect(0.6)], "fill": "tape", "opacity": 0.5],
+        ]]
+        let answer: [String: Any] = ["scene": scene, "palette": ["tape": ["light": "#000000", "dark": "#000000", "strongLight": "#000000", "strongDark": "#000000"],
+                                                              "groundTop": ["light": "#FFFFFF", "dark": "#FFFFFF", "strongLight": "#FFFFFF", "strongDark": "#FFFFFF"],
+                                                              "groundBottom": ["light": "#FFFFFF", "dark": "#FFFFFF", "strongLight": "#FFFFFF", "strongDark": "#FFFFFF"]],
+                                     "contrastWeight": 1.4, "minimumStroke": 1]
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
+        let art = try XCTUnwrap(SceneArt(try HealthEngine.readLibraryFigureJson(text)))
+        let renderer = ImageRenderer(content: SceneDrawing(art: art, t: 1).frame(width: 160, height: 100))
+        renderer.scale = 1
+        let image = try XCTUnwrap(renderer.cgImage)
+        // Read back as premultiplied RGBA so the alpha byte's place is known.
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let drawn = CGContext(data: &bytes, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        drawn?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let alpha = { (x: Double, y: Double) in Int(bytes[(Int(y * 100) * image.width + Int(x * 100)) * 4 + 3]) }
+        let alone = alpha(0.4, 0.5), overlap = alpha(0.7, 0.5)
+        XCTAssertEqual(alone, 128, accuracy: 2, "one shape at half opacity")
+        XCTAssertEqual(overlap, alone, accuracy: 2, "the overlap composites once")
+    }
+
     /// US-77 AC39: the painter draws something of every scene at its finished frame and part-way, light and dark: a
     /// renderer that painted nothing would leave the canvas clear and fail here.
     @MainActor func testThePainterDrawsEveryScene_US77_AC39() throws {
         for key in [LibraryFigureKey.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles] {
             let art = try figure(key)
             for (t, scheme) in [(1.0, ColorScheme.light), (0.5, .dark)] {
-                let renderer = ImageRenderer(content: art.drawing(at: t).frame(width: 160, height: 100).environment(\.colorScheme, scheme))
+                let renderer = ImageRenderer(content: SceneDrawing(art: art, t: t).frame(width: 160, height: 100).environment(\.colorScheme, scheme))
                 renderer.scale = 1
                 let image = try XCTUnwrap(renderer.cgImage, "\(key)")
                 let data = try XCTUnwrap(image.dataProvider?.data as Data?)

@@ -99,6 +99,17 @@ it('US-77 AC33 each ApoB particle carries exactly one mark and HDL none; two ent
   }
 });
 
+it('US-77 AC39 a lodging particle hands over from its drifting copy to its lodging copy at one moment, never both, never neither', () => {
+  for (const t of [0.549999, 0.55, 0.550001]) {
+    const shown = (prefix: string) => apob.layers.filter(l => l.name.startsWith(prefix) && sample(l.opacity ?? 1, t) > 0).map(l => l.name);
+    expect(shown('particle-'), 'at ' + t).toHaveLength(9);
+    expect(shown('mark-'), 'at ' + t).toHaveLength(7);
+    for (const name of ['particle-5', 'particle-8', 'mark-4', 'mark-6']) {
+      expect(shown(name + '-').length, name + ' at ' + t).toBe(1);
+    }
+  }
+});
+
 it('US-77 AC33 the count passes over each mark once, one at a time, and is over in the finished frame', () => {
   const rings = carriers.map((_, n) => layer(apob, 'count-' + n).opacity!);
   const peaks = rings.map(() => 0);
