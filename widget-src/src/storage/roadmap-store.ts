@@ -80,7 +80,8 @@ function activeOnly<T extends { status: string }>(rows: T[]): T[] {
 }
 
 export class RoadmapStore {
-  readonly recordScreen = screenReader(() => this.session, () => this.view);
+  /** Shared read-only result for the local day. */
+  readonly recordScreen = screenReader(() => this.session);
   private constructor(
     /** The open record: its save loop, re-read, erase and erase guard
      *  (health-core record-session.ts, shared with the iPhone app). */

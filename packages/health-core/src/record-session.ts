@@ -53,7 +53,12 @@ export { saveRecordInto } from './record-session-mirror';
  * write, mirror, announce and erase.
  */
 export class RecordSession {
-  /** @internal */ current!: RoadmapFile; // set by open()
+  private working!: RoadmapFile;
+  private version = 0;
+  /** Every replacement (including merge and erase) and every in-place edit invalidates readers. */
+  get recordRevision(): number { return this.version; }
+  /** @internal */ get current(): RoadmapFile { return this.working; }
+  set current(file: RoadmapFile) { this.working = file; this.version++; }
   /** @internal The erase identity, epoch and opt-in of the copy this session's last write landed in, as read back
    *  (the cloud's check, or the device copy's merge). An erase's teardown and the opt-in writer read it (US-11 AC15). */
   landedOptIn: ReturnType<typeof landedOf> | undefined;
@@ -168,8 +173,6 @@ export class RecordSession {
     return this.lastRefresh;
   }
 
-  get recordRevision(): number { return changesOf(this.mode); }
-
   /** What a status line shows of the save (lead A1). */
   get saveStatus(): SaveStatus { return saveStatus(this.mode); }
   /** @internal The mode's name, for the erase; `mode` stays private. */ get saveMode(): SaveState['mode'] { return this.mode.mode; }
@@ -214,6 +217,7 @@ export class RecordSession {
     if (this.refuses(erase)) return false;
     const next = change(this.current);
     if (next) this.current = next;
+    else this.version++;
     this.dispatch({ type: 'edited' });
     return true;
   }

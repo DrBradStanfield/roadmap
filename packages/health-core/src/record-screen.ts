@@ -1,10 +1,15 @@
 import { computeRecordPlan, type RecordPlan } from './record-plan';
 import type { RoadmapFile } from './roadmap-file';
-import { derivePlanInputs, type PlanInputs, type PlanLab } from './plan-inputs';
+import { derivePlanInputs, derivePlanLabs, labEgfrOf, type PlanInputs } from './plan-inputs';
 import { planSections, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
 import type { StatTile } from './stat-tile-about';
 import type { UsPlanSection } from './us-products';
-import { myData } from './record-rows';
+import type { projectRecordDraft, RecordDraft } from './record-draft';
+import { egfrRow } from './record-derived-rows';
+import { recordMedicationForm } from './record-medication-form';
+import { recordMedicineRows } from './record-medicine-rows';
+import { recordScreeningForms } from './record-screening-form';
+import { myData, profileRows } from './record-rows';
 import { phonePlanRows } from './record-plan-rows';
 import { screeningResultQuestions, screeningResults } from './screening-test-sheet';
 import { screeningHistories } from './record-screening-history';
@@ -21,8 +26,8 @@ export class RecordPlanError extends Error {
 }
 
 /** The record plan for a record (health-core computeRecordPlan, US-77), or a RecordPlanError. */
-export function recordPlanOf(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs, labs?: PlanLab[]): RecordPlan {
-  const plan = computeRecordPlan(file, new Date(nowIso), choices, derived, labs);
+export function recordPlanOf(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs): RecordPlan {
+  const plan = computeRecordPlan(file, new Date(nowIso), choices, derived);
   if (!plan) throw new RecordPlanError('This record has no usable height');
   return plan;
 }
@@ -48,30 +53,61 @@ export interface RecordScreenOptions<Documents> {
   /** Session wording for the reduce-alcohol card, when present. */
   alcoholQuestion?: Parameters<typeof withAppAlcoholQuestion>[1];
   products: ((sections: readonly PlanSection[], measures: RecordPlan['measures']) => UsPlanSection[] | null) | null;
-  /** Same record, day and units. A form edit can reuse the saved histories. */
-  prepared?: {
-    profile: RoadmapFile['profile'];
-    derived: PlanInputs;
-    labs: PlanLab[];
-    rows: ReturnType<typeof myData>;
-    screeningHistory: ReturnType<typeof screeningHistories>;
-  };
   startTimer?: () => () => number;
   movedRecord?: () => string | null;
 }
 
-export function buildRecordScreen<Documents>(
+const state = Symbol('record screen');
+type ProjectedDraft = ReturnType<typeof projectRecordDraft>;
+type AssemblyOptions = Omit<RecordScreenOptions<unknown>, 'documentShelf'>;
+
+/** Keep the saved rows and the projection basis together for one record, day and unit selection. */
+export function prepareRecordScreen<Documents>(
   file: RoadmapFile, nowIso: string, choices: UnitChoices,
-  { idOf, documentShelf, alcoholQuestion, products, prepared, startTimer, movedRecord }: RecordScreenOptions<Documents>,
+  { documentShelf, startTimer }: Pick<RecordScreenOptions<Documents>, 'documentShelf' | 'startTimer'>,
 ) {
-  if (prepared) file = { ...file, profile: prepared.profile };
+  choices = { ...choices };
+  const now = new Date(nowIso);
+  const elapsed = startTimer?.();
+  const saved = { ...derivePlanInputs(file, now), labs: derivePlanLabs(file) };
+  const inputMs = elapsed?.() ?? 0;
+  const lab = labEgfrOf(file.labValues);
+  const rows = myData(file, nowIso, choices, saved);
+  const fixed = {
+    documents: documentShelf(file), screeningHistory: screeningHistories(file),
+    screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
+  };
+  return {
+    [state]: { file, nowIso, now, choices, saved, inputMs, rows, fixed },
+    project: (projector: typeof projectRecordDraft, draft: RecordDraft) => projector(file, saved, lab, now, draft),
+  };
+}
+
+type Prepared<Documents> = ReturnType<typeof prepareRecordScreen<Documents>>;
+
+function draftRows<Documents>({ file, nowIso, now, choices, saved, rows }: Prepared<Documents>[typeof state],
+  { profile, derived, medications }: ProjectedDraft) {
+  const shown = { ...file, profile };
+  const base = derived.unitSystem === saved.unitSystem ? rows : myData(shown, nowIso, choices, derived);
+  const sameAgeAndSex = profile.sex === file.profile.sex && profile.birthYear === file.profile.birthYear
+    && profile.birthMonth === file.profile.birthMonth;
+  return {
+    ...base, ...profileRows(shown, nowIso), egfr: sameAgeAndSex ? rows.egfr : egfrRow(shown, nowIso),
+    ...recordScreeningForms(shown, now, derived),
+    ...(medications && { medications: recordMedicationForm(derived.medications), medicines: recordMedicineRows(medications) }),
+  };
+}
+
+export function assembleRecordScreen<Documents>(
+  prepared: Prepared<Documents>, draft: ProjectedDraft | undefined,
+  { idOf, alcoholQuestion, products, startTimer, movedRecord }: AssemblyOptions,
+) {
+  const { file, nowIso, choices, saved, inputMs, fixed } = prepared[state];
+  const derived = draft ? { ...draft.derived, labs: saved.labs } : saved;
   let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms?: number } | { error: string; planError: boolean };
-  // The plan and My data's screening questions read the same inputs, derived once (US-25 AC58).
-  let derived: PlanInputs | undefined;
   try {
     const elapsed = startTimer?.();
-    derived = prepared?.derived ?? derivePlanInputs(file, new Date(nowIso));
-    const plan = recordPlanOf(file, nowIso, choices, derived, prepared?.labs);
+    const plan = recordPlanOf(file, nowIso, choices, derived);
     let tiles: StatTile[] = [];
     try {
       tiles = recordTiles(plan, choices);
@@ -83,16 +119,13 @@ export function buildRecordScreen<Documents>(
       : withAppAlcoholQuestion(plan.suggestions, alcoholQuestion));
     const usProducts = products?.(sections, plan.measures);
     // Dr Brad's screening views: the same fixed notes on every plan, drawn after their screening's cards (US-77).
-    view = { sections, tiles, ...(usProducts && { usProducts }), screeningViews: plan.screeningViews, ...(elapsed && { ms: elapsed() }) };
+    view = { sections, tiles, ...(usProducts && { usProducts }), screeningViews: plan.screeningViews, ...(elapsed && { ms: inputMs + elapsed() }) };
   } catch (error) {
     view = { error: String(error), planError: error instanceof RecordPlanError };
   }
-  // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
-  // And each screening's tests, newest first (record-screening-history.ts).
-  // And the rows My health builds from the plan, by the phone's row ids (record-plan-rows.ts).
-  const rows = prepared?.rows ?? myData(file, nowIso, choices, derived);
+  const rows = draft ? draftRows(prepared[state], draft) : prepared[state].rows;
   const data = {
-    ...rows, documents: documentShelf(file), screeningHistory: prepared?.screeningHistory ?? screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
+    ...rows, ...fixed,
     planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : [], idOf),
   };
   if ('sections' in view) {
@@ -105,6 +138,12 @@ export function buildRecordScreen<Documents>(
   const moved = movedRecord?.();
   const questions = questionsOf(file, nowIso, 'sections' in view ? view.topics : undefined, derived);
   return { myData: data, plan: { ...view, ...(questions && { questions }) }, ...(moved ? { movedRecord: moved } : null) };
+}
+
+export function buildRecordScreen<Documents>(
+  file: RoadmapFile, nowIso: string, choices: UnitChoices, options: RecordScreenOptions<Documents>,
+) {
+  return assembleRecordScreen(prepareRecordScreen(file, nowIso, choices, options), undefined, options);
 }
 
 export type RecordScreen<Documents> = ReturnType<typeof buildRecordScreen<Documents>>;
