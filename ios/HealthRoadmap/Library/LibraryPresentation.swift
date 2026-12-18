@@ -21,6 +21,7 @@ struct LibraryPresentation: Equatable, Sendable {
             leadSection: "Measuring your waist",
             figures: ["Measuring your waist": .waistMeasuring, "What it is": .waistToHeight]
         ),
+        "blood-pressure": LibraryPresentation(figures: ["Measuring at home": .bloodPressureAtHome]),
         "urgent-care": LibraryPresentation(urgent: ["Call your emergency number now"]),
     ]
 
@@ -46,20 +47,28 @@ struct ReadingSection: Equatable, Sendable {
 }
 
 /// A drawing a library section can carry. Each teaches one relationship from the section's own words and reads no record.
-enum LibraryFigure: String, Equatable, Sendable {
+enum LibraryFigure: String, Equatable, Sendable, CaseIterable {
     /// A torso: lower ribs and hip bones, the midpoint, a level tape just above the belly button, a breath out.
     case waistMeasuring
     /// A standing figure, its height bracket split in half, and a waist tape as long as one half.
     case waistToHeight
+    /// A person sitting quietly at a table, an upper-arm cuff wrapping snugly, its monitor lighting up (no number).
+    case bloodPressureAtHome
 
     /// Whether the drawing goes above the section's text (the measuring steps) or below it (the explanation it follows).
-    var leads: Bool { self == .waistMeasuring }
+    var leads: Bool {
+        switch self {
+        case .waistMeasuring, .bloodPressureAtHome: true
+        case .waistToHeight: false
+        }
+    }
 
     /// How long one play lasts, in seconds.
     var duration: Double {
         switch self {
         case .waistMeasuring: 5
         case .waistToHeight: 3.5
+        case .bloodPressureAtHome: 4.5
         }
     }
 
@@ -68,7 +77,7 @@ enum LibraryFigure: String, Equatable, Sendable {
     var segmentEnds: [Double] {
         switch self {
         case .waistMeasuring: [0.30, 0.72, 1]
-        case .waistToHeight: [1]
+        case .waistToHeight, .bloodPressureAtHome: [1]
         }
     }
 

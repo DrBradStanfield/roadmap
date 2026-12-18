@@ -160,6 +160,7 @@ extension LibraryFigure {
         switch self {
         case .waistMeasuring: WaistMeasureDrawing(frame: .at(t))
         case .waistToHeight: WaistHeightDrawing(frame: .at(t))
+        case .bloodPressureAtHome: BloodPressureDrawing(frame: .at(t))
         }
     }
 }

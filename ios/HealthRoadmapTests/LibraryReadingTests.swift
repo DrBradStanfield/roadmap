@@ -39,6 +39,11 @@ final class LibraryReadingTests: XCTestCase {
             }
             XCTAssertEqual(texts(drawn).sorted(), texts(page.sections).sorted(), "\(id): no string dropped, added or changed")
             if presentation == .plain { XCTAssertEqual(drawn, page.sections, "\(id): a page with no presentation keeps its order") }
+            // Every heading the presentation names is still on the live page, so no drawing or ground silently goes.
+            let headings = Set(page.sections.map(\.heading))
+            for named in Set(presentation.figures.keys).union(presentation.urgent).union([presentation.leadSection].compactMap { $0 }) {
+                XCTAssertTrue(headings.contains(named), "\(id): no section \"\(named)\"")
+            }
         }
     }
 
@@ -98,7 +103,7 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(arranged.map(\.figure), [.waistToHeight, nil])
 
         XCTAssertEqual(LibraryPresentation.page("no-such-page"), .plain)
-        XCTAssertEqual(LibraryPresentation.page("blood-pressure"), .plain)
+        XCTAssertEqual(LibraryPresentation.page("kidney-function"), .plain)
         // A steps list of another length is not tied to the drawing, so no step marks the wrong moment.
         XCTAssertNil(LibraryFigure.waistMeasuring.stills(forSteps: 2))
         XCTAssertNil(LibraryFigure.waistMeasuring.stills(forSteps: 4))
