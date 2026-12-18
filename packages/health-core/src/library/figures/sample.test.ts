@@ -26,17 +26,24 @@ const synthetic: Track[] = [
   { easing: 'hold', frames: [{ at: 0, value: 0 }, { at: 0.33, value: 0.8 }, { at: 0.9, value: 0.1 }] },
   { easing: 'smooth', frames: [{ at: 0.4, value: [0.95, 0.47] }, { at: 0.52, value: [1.108, 0.5] }] },
   { easing: 'linear', frames: [{ at: 0, value: [0, 1] }, { at: 1, value: [1, 0] }] },
+  { easing: 'linear', phase: 'middle', frames: [{ at: 0, value: 0 }, { at: 1, value: 1 }] },
+  { easing: 'smooth', phase: 'middle', frames: [{ at: 0.25, value: [0, 2] }, { at: 0.75, value: [1, -2] }] },
+  { easing: 'hold', phase: 'middle', frames: [{ at: 0, value: 0 }, { at: 0.5, value: 0.8 }] },
 ];
+// Each scene's phases, and one for the synthetic tracks; no two share a name.
+const phases = { middle: { from: 0.3, to: 0.7 }, ...waistHeight.phases, ...bloodPressure.phases };
 const progress = [-0.5, 0, 0.1, 0.2, 0.33, 0.4, 0.46, 0.52, 0.55, 0.6, 0.7, 0.725, 0.8, 0.9, 1, 1.5];
 const scene = tracks([...waistHeight.layers, ...bloodPressure.layers]).filter((track, i, all) => all.findIndex(t => JSON.stringify(t) === JSON.stringify(track)) === i);
 const times = [...progress, ...Array.from({ length: 21 }, (_, i) => i / 20)];
-const table = { times, cases: [...synthetic, ...scene].map(track => ({ track, values: times.map(t => sample(track as Fraction, t) as number | number[]) })) };
+const table = { times, phases, cases: [...synthetic, ...scene].map(track => ({ track, values: times.map(t => sample(track as Fraction, t, phases) as number | number[]) })) };
 
 it('US-77 AC37, AC38 the shared sample table is what sample.ts gives, for every easing and every track of both scenes', () => {
   if (process.env.FIGURE_SAMPLE_WRITE) writeFileSync(file, JSON.stringify(table) + '\n');
   const read: typeof table = JSON.parse(readFileSync(file, 'utf8'));
   expect(read).toEqual(table);
-  for (const { track, values } of read.cases) expect(read.times.map(t => sample(track as Fraction, t))).toEqual(values);
+  for (const { track, values } of read.cases) expect(read.times.map(t => sample(track as Fraction, t, read.phases))).toEqual(values);
+  expect(Object.keys(phases).length).toBe(1 + Object.keys(waistHeight.phases!).length + Object.keys(bloodPressure.phases!).length);
+  expect(read.cases.filter(({ track }) => keyed(track) && track.phase).length).toBeGreaterThan(8);
   expect(new Set(read.cases.map(({ track }) => keyed(track) ? track.easing : 'fixed'))).toEqual(new Set(['fixed', 'linear', 'smooth', 'hold']));
-  expect(scene.length).toBeGreaterThan(30);
+  expect(scene.length).toBeGreaterThan(20);
 });

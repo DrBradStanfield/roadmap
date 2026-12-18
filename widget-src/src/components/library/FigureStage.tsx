@@ -2,8 +2,8 @@ import { useLayoutEffect, useId, useMemo, useReducer, useRef, useState, type CSS
 import { palette, contrastWeight, miterLimit, minimumStroke, type Ink } from '@roadmap/health-core/library/figures/palette';
 import { canReplay, figureLabel, progress, replayLabel, transition, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
 import { sample } from '@roadmap/health-core/library/figures/sample';
-import type { Layer, Location, Scene, Segment, Shape } from '@roadmap/health-core/library/figures/scene';
-import { roundedRect } from '@roadmap/health-core/library/figures/corners';
+import type { Layer, Location, Phases, Scene, Segment, Shape } from '@roadmap/health-core/library/figures/scene';
+import { arcCubics } from '@roadmap/health-core/library/figures/arc';
 import { observeVisibility } from '../../lib/observe-visibility';
 import { useMatchMedia } from '../../lib/useIsMobile';
 
@@ -13,43 +13,54 @@ function colours(mode: 'light' | 'strongLight') {
 const light = colours('light'), strongLight = colours('strongLight');
 const colour = (key: Ink) => 'var(--figure-' + key + ')';
 
-function primitive(shape: Shape, t: number, key: number, trimmed = false) {
+// A moment of the play: its progress and the scene's phases, so a track on a phase reads that phase's progress.
+type Moment = { t: number; phases?: Phases };
+
+function primitive(shape: Shape, now: Moment, key: number, trimmed = false) {
   const length = trimmed ? 1 : undefined;
+  const { t, phases } = now;
   switch (shape.kind) {
     case 'ellipse': {
-      const [cx, cy] = sample(shape.center, t);
+      const [cx, cy] = sample(shape.center, t, phases);
       return <ellipse key={key} cx={cx} cy={cy} rx={shape.rx} ry={shape.ry} pathLength={length}/>;
     }
     case 'line': {
-      const [x1, y1] = sample(shape.from, t), [x2, y2] = sample(shape.to, t);
+      const [x1, y1] = sample(shape.from, t, phases), [x2, y2] = sample(shape.to, t, phases);
       return <line key={key} x1={x1} y1={y1} x2={x2} y2={y2} pathLength={length}/>;
     }
-    case 'path': return <path key={key} d={outline(shape, t)} pathLength={length}/>;
+    case 'path': return <path key={key} d={outline(shape, now)} pathLength={length}/>;
     case 'rect': {
-      const corners = roundedRect(sample(shape.from, t), sample(shape.to, t), shape.radius);
-      return corners && <path key={key} d={outline({ ...corners, closed: true }, t)} pathLength={length}/>;
+      const [x0, y0] = sample(shape.from, t, phases), [x1, y1] = sample(shape.to, t, phases);
+      const width = Math.abs(x1 - x0), height = Math.abs(y1 - y0), radius = Math.min(shape.radius, width / 2, height / 2);
+      return width > 0 && height > 0 && <rect key={key} x={Math.min(x0, x1)} y={Math.min(y0, y1)} width={width} height={height}
+        rx={radius} ry={radius} pathLength={length}/>;
     }
   }
 }
 
-function outline(shape: { start: Location; segments: Segment[]; closed: boolean }, t: number) {
-  const point = (p: Location) => sample(p, t).join(' ');
+function outline(shape: { start: Location; segments: Segment[]; closed: boolean }, { t, phases }: Moment) {
+  const point = (p: Location) => sample(p, t, phases).join(' ');
   const parts = shape.segments.map(s => {
     switch (s.kind) {
       case 'line': return 'L' + point(s.to);
       case 'quad': return 'Q' + point(s.control) + ' ' + point(s.to);
       case 'cubic': return 'C' + point(s.first) + ' ' + point(s.second) + ' ' + point(s.to);
+      case 'arc': {
+        const { start, cubics } = arcCubics(sample(s.center, t, phases), s.rx, s.ry, sample(s.from, t, phases), sample(s.to, t, phases));
+        return 'L' + start.join(' ') + cubics.map(c => 'C' + [c.first, c.second, c.to].map(p => p.join(' ')).join(' ')).join('');
+      }
     }
   });
   return 'M' + point(shape.start) + parts.join('') + (shape.closed ? 'Z' : '');
 }
 
-function draw(layer: Layer, t: number, id: string, weight: number, floor: number) {
+function draw(layer: Layer, now: Moment, id: string, weight: number, floor: number) {
   const { name, shapes, fill, stroke, clip, transform } = layer;
+  const { t, phases } = now;
   const gradient = typeof fill === 'object' ? fill : undefined;
-  const trim = sample(stroke?.trim ?? 1, t);
-  const place = transform && 'translate(' + sample(transform.translate, t).join(' ') + ') rotate(' + sample(transform.rotate, t) + ')';
-  return <g key={name} data-layer={name} opacity={sample(layer.opacity ?? 1, t)} transform={place}
+  const trim = sample(stroke?.trim ?? 1, t, phases);
+  const place = transform && 'translate(' + sample(transform.translate, t, phases).join(' ') + ') rotate(' + sample(transform.rotate, t, phases) + ')';
+  return <g key={name} data-layer={name} opacity={sample(layer.opacity ?? 1, t, phases)} transform={place}
     clipPath={clip ? 'url(#' + id + '-clip)' : undefined}
     fill={typeof fill === 'string' ? colour(fill) : gradient ? 'url(#' + id + ')' : 'none'}
     stroke={stroke && trim ? colour(stroke.colour) : 'none'}
@@ -60,8 +71,8 @@ function draw(layer: Layer, t: number, id: string, weight: number, floor: number
       x1={gradient.from[0]} y1={gradient.from[1]} x2={gradient.to[0]} y2={gradient.to[1]}>
       {gradient.stops.map(stop => <stop key={stop.at} offset={stop.at} stopColor={colour(stop.colour)}/>)}
     </linearGradient>}
-    {clip && <clipPath id={id + '-clip'}>{primitive(clip, t, 0)}</clipPath>}
-    {shapes.map((shape, i) => primitive(shape, t, i, trim < 1))}
+    {clip && <clipPath id={id + '-clip'}>{primitive(clip, now, 0)}</clipPath>}
+    {shapes.map((shape, i) => primitive(shape, now, i, trim < 1))}
   </g>;
 }
 
@@ -84,7 +95,7 @@ export function FigureFrame({ scene, t, strong = false }: { scene: Scene; t: num
   const layers = useMemo(() => {
     const floor = width ? minimumStroke * scene.aspect / width : 0;
     return scene.layers.map((layer, i) => {
-      const render = (time: number) => draw(layer, time, id + '-' + i, strong ? contrastWeight : 1, floor);
+      const render = (time: number) => draw(layer, { t: time, phases: scene.phases }, id + '-' + i, strong ? contrastWeight : 1, floor);
       return hasFrames(layer) ? render : render(0);
     });
   }, [scene, id, strong, width]);

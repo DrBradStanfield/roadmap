@@ -18,7 +18,7 @@ struct SceneArt: Equatable, Sendable {
     init?(_ answer: LibraryFigureArt?) {
         guard let answer, answer.contrastWeight > 0, answer.minimumStroke >= 0,
               let data = try? JSONEncoder().encode(answer.scene),
-              let scene = try? JSONDecoder().decode(FigureScene.self, from: data) else { return nil }
+              let scene = try? FigureScene.read(data) else { return nil }
         var colours: [String: Shades] = [:]
         for (name, ink) in answer.palette {
             guard let light = Self.hex(ink.light), let dark = Self.hex(ink.dark),
@@ -86,10 +86,10 @@ struct SceneDrawing: View {
         }
         let toPoints = (place ?? .identity).concatenating(space.transform)
         let paint = { (context: inout GraphicsContext) in
-            if let clip = layer.clip { context.clip(to: path(clip).applying(toPoints)) }
+            if let clip = layer.clip { context.clip(to: Self.path(clip, at: t).applying(toPoints)) }
             let trim = layer.stroke?.trim?.at(t) ?? 1
             for shape in layer.shapes {
-                let outline = path(shape).applying(toPoints)
+                let outline = Self.path(shape, at: t).applying(toPoints)
                 if let fill = layer.fill, !shape.isLine { context.fill(outline, with: shading(fill, toPoints)) }
                 if let stroke = layer.stroke, trim > 0 {
                     let width = space.line(stroke.width, minimum: art.minimumStroke, weight: contrast == .increased ? art.contrastWeight : 1)
@@ -118,9 +118,10 @@ struct SceneDrawing: View {
         }
     }
 
-    private func path(_ shape: FigureScene.Shape) -> Path {
+    /// A shape at progress `t`, in frame units.
+    static func path(_ shape: FigureScene.Shape, at t: Double) -> Path {
         switch shape {
-        case .path(let outline): return path(outline)
+        case .path(let outline): return path(outline, at: t)
         case .ellipse(let center, let rx, let ry):
             let c = center.at(t)
             return Path(ellipseIn: CGRect(x: c.x - rx, y: c.y - ry, width: 2 * rx, height: 2 * ry))
@@ -132,11 +133,13 @@ struct SceneDrawing: View {
         case .rect(let from, let to, let radius):
             let a = from.at(t), b = to.at(t)
             let rect = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
-            return rect.width > 0 && rect.height > 0 ? Path(roundedRect: rect, cornerRadius: radius) : Path()
+            guard rect.width > 0 && rect.height > 0 else { return Path() }
+            return Path(roundedRect: rect, cornerRadius: min(radius, rect.width / 2, rect.height / 2), style: .circular)
         }
     }
 
-    private func path(_ outline: FigureScene.Outline) -> Path {
+    /// A path at progress `t`, in frame units.
+    static func path(_ outline: FigureScene.Outline, at t: Double) -> Path {
         var p = Path()
         p.move(to: outline.start.at(t).cg)
         for segment in outline.segments {
@@ -144,10 +147,30 @@ struct SceneDrawing: View {
             case .line(let to): p.addLine(to: to.at(t).cg)
             case .quad(let control, let to): p.addQuadCurve(to: to.at(t).cg, control: control.at(t).cg)
             case .cubic(let first, let second, let to): p.addCurve(to: to.at(t).cg, control1: first.at(t).cg, control2: second.at(t).cg)
+            case .arc(let center, let rx, let ry, let from, let to):
+                let (start, cubics) = arcCubics(center.at(t), rx, ry, from.at(t), to.at(t))
+                p.addLine(to: start)
+                for (first, second, end) in cubics { p.addCurve(to: end, control1: first, control2: second) }
             }
         }
         if outline.closed { p.closeSubpath() }
         return p
+    }
+
+    /// An arc as cubics by the format's one rule (health-core arc.ts): the sweep cut into the fewest equal pieces of at
+    /// most 90 degrees, at least one, each with handles 4/3 tan(piece / 4) of each radius.
+    static func arcCubics(_ c: FigurePoint, _ rx: Double, _ ry: Double, _ from: Double, _ to: Double)
+        -> (start: CGPoint, cubics: [(CGPoint, CGPoint, CGPoint)]) {
+        let at = { (a: Double) in CGPoint(x: c.x + rx * cos(a), y: c.y + ry * sin(a)) }
+        let pieces = max(1, Int((abs(to - from) / 90).rounded(.up)))
+        let step = (to - from) / Double(pieces) * .pi / 180, handle = 4 / 3 * tan(step / 4)
+        let cubics = (0..<pieces).map { i in
+            let a = from * .pi / 180 + Double(i) * step, b = a + step
+            let p = at(a), q = at(b)
+            return (CGPoint(x: p.x - handle * rx * sin(a), y: p.y + handle * ry * cos(a)),
+                    CGPoint(x: q.x + handle * rx * sin(b), y: q.y - handle * ry * cos(b)), q)
+        }
+        return (at(from * .pi / 180), cubics)
     }
 }
 

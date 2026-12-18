@@ -193,40 +193,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(full.figure(for: section), .scene(try bloodPressure()), "the bundled engine's scene is drawn")
     }
 
-    /// US-77 AC38: a rect's continuous corners are Apple's own, so the web (corners.ts) draws the iPhone's shape. Each
-    /// case in the shared table `figure-corner-cases.json` is drawn with Path(roundedRect:cornerRadius:) and every point
-    /// compared.
-    func testRectCornersMatchTheSharedTable_US77_AC38() throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-corner-cases", withExtension: "json"))
-        let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
-        XCTAssertGreaterThan(cases.count, 15)
-        for row in cases {
-            let f = try XCTUnwrap(row["from"] as? [Double]), t = try XCTUnwrap(row["to"] as? [Double])
-            let rect = CGRect(x: min(f[0], t[0]), y: min(f[1], t[1]), width: abs(t[0] - f[0]), height: abs(t[1] - f[1]))
-            var apple: [CGPoint] = []
-            Path(roundedRect: rect, cornerRadius: try XCTUnwrap(row["radius"] as? Double)).forEach { element in
-                switch element {
-                case .move(let a), .line(let a): apple.append(a)
-                case .curve(let a, let c1, let c2): apple += [c1, c2, a]
-                case .quadCurve, .closeSubpath: break
-                }
-            }
-            let outline = try XCTUnwrap(row["outline"] as? [String: Any])
-            var ours = [try XCTUnwrap(outline["start"] as? [Double])]
-            for segment in try XCTUnwrap(outline["segments"] as? [[String: Any]]) {
-                if segment["kind"] as? String == "cubic" { ours += [segment["first"] as! [Double], segment["second"] as! [Double]] }
-                ours.append(segment["to"] as! [Double])
-            }
-            XCTAssertEqual(apple.count, ours.count, "\(rect)")
-            for (a, b) in zip(apple, ours) {
-                // Apple works the corners in single precision.
-                XCTAssertEqual(a.x, b[0], accuracy: 1e-6 * max(1, rect.width), "\(rect)")
-                XCTAssertEqual(a.y, b[1], accuracy: 1e-6 * max(1, rect.height), "\(rect)")
-            }
-        }
-    }
-
     /// The shared table (`figure-scene-cases.json`, from scene.test.ts): each scene as the door would answer it reads
     /// on the iPhone exactly when it should, for structure and the value guards the reader keeps.
     func testTheSharedSceneTable_US77_AC37() throws {
@@ -235,7 +201,7 @@ final class LibraryFigureTests: XCTestCase {
         let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
         XCTAssertGreaterThan(cases.count, 20)
         for row in cases {
-            let answer: [String: Any] = ["scene": row["scene"]!, "palette": table["palette"]!,
+            let answer: [String: Any] = ["scene": row["scene"]!, "palette": row["palette"] ?? table["palette"]!,
                                          "contrastWeight": row["contrastWeight"] ?? table["contrastWeight"]!,
                                          "minimumStroke": row["minimumStroke"] ?? table["minimumStroke"]!]
             let text = String(decoding: try JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
@@ -262,13 +228,19 @@ final class LibraryFigureTests: XCTestCase {
         let times = table["times"] as! [Double]
         let cases = table["cases"] as! [[String: Any]]
         XCTAssertGreaterThan(cases.count, 30)
+        // Tracks on a phase read their window as a scene's reader hands it over (`FigureScene.read`).
+        let phases = ScenePhases()
+        phases.windows = try JSONDecoder().decode([String: FigurePhase].self,
+                                                  from: JSONSerialization.data(withJSONObject: table["phases"]!))
+        let decoder = JSONDecoder()
+        decoder.userInfo[.scenePhases] = phases
         for (n, row) in cases.enumerated() {
             let track = try JSONSerialization.data(withJSONObject: row["track"]!, options: .fragmentsAllowed)
             let values = row["values"] as! [Any]
-            if let numbers = values as? [Double], let fraction = try? JSONDecoder().decode(Track<Double>.self, from: track) {
+            if let numbers = values as? [Double], let fraction = try? decoder.decode(Track<Double>.self, from: track) {
                 for (t, want) in zip(times, numbers) { XCTAssertEqual(fraction.at(t), want, accuracy: 1e-12, "case \(n) at \(t)") }
             } else {
-                let point = try JSONDecoder().decode(Track<FigurePoint>.self, from: track)
+                let point = try decoder.decode(Track<FigurePoint>.self, from: track)
                 for (t, want) in zip(times, values as! [[Double]]) {
                     XCTAssertEqual(point.at(t).x, want[0], accuracy: 1e-12, "case \(n) at \(t)")
                     XCTAssertEqual(point.at(t).y, want[1], accuracy: 1e-12, "case \(n) at \(t)")
@@ -285,20 +257,7 @@ final class LibraryFigureTests: XCTestCase {
         let cuff = try layer("cuff"), arm = try layer("arm"), body = try layer("body"), hand = try layer("hand")
         guard case .rect(_, let to, _) = cuff.shapes[0], let move = cuff.transform, let settle = body.transform,
               case .path(let upper) = arm.shapes[0], case .path(let fore) = arm.shapes[1] else { return XCTFail("the scene's shapes") }
-        let outline = { (o: FigureScene.Outline) -> Path in
-            var p = Path()
-            let cg = { (point: Track<FigurePoint>) in CGPoint(x: point.at(1).x, y: point.at(1).y) }
-            p.move(to: cg(o.start))
-            for segment in o.segments {
-                switch segment {
-                case .line(let to): p.addLine(to: cg(to))
-                case .quad(let control, let to): p.addQuadCurve(to: cg(to), control: cg(control))
-                case .cubic(let a, let b, let to): p.addCurve(to: cg(to), control1: cg(a), control2: cg(b))
-                }
-            }
-            p.closeSubpath()
-            return p
-        }
+        let outline = { (o: FigureScene.Outline) in SceneDrawing.path(o, at: 1) }
         let end = to.at(1), turn = move.rotate.at(1) * .pi / 180, start = move.translate.at(1)
         let reach = end.x - end.y
         XCTAssertGreaterThan(turn, 0, "the upper arm runs down from the shoulder")
@@ -311,8 +270,8 @@ final class LibraryFigureTests: XCTestCase {
         }
         XCTAssertEqual(settle.translate.at(0).y, -0.03, accuracy: 1e-12, "sitting down at the start")
         XCTAssertEqual(settle.translate.at(0.45).y, 0, "sitting quietly first")
-        XCTAssertEqual(cuff.opacity?.at(0.45), 0, "before the cuff goes on")
-        XCTAssertEqual(cuff.opacity?.at(0.5), 1)
+        XCTAssertEqual(cuff.opacity?.at(0.449), 0, "before the cuff goes on")
+        XCTAssertEqual(cuff.opacity?.at(0.45), 1, "it appears as the cuff's phase begins")
         XCTAssertEqual(hand.transform?.rotate.at(0.45), 360, "the few minutes have passed")
         XCTAssertEqual(try layer("tube").stroke?.trim?.at(0.64), 0, "the tube follows the cuff")
     }
