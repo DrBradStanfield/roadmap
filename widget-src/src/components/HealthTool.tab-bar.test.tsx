@@ -266,6 +266,9 @@ describe('US-20 AC6: the bottom tab bar', () => {
     expect(chatTop()).toBe('17px');
     scrollY = 170; fireEvent.scroll(window); // up to the rows again: shorter, as before the turn
     expect(chatTop()).toBe('97px');
+    // Account's panel reads the variable too (US-62 AC34); the switch's own write is the only one there.
+    fireEvent.click(within(view.getByRole('tablist')).getByRole('tab', { name: 'Account' }));
+    expect(chatTop()).toBe('0px');
   });
 
   it('control: a turn and back with the page at the chat\'s panel keeps the switch\'s size', async () => {
