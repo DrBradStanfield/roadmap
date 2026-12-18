@@ -1,24 +1,7 @@
 import SwiftUI
 
-/// The library's shared parts, kept for the question cards (US-77): a group's heading style, the unavailable view,
-/// the load state, the page route and the presence count Clarity reads.
-
-/// A group's heading, in the app's section style: a symbol in its tint, then the title.
-struct LibraryGroupStyle {
-    let name: String
-
-    init(_ name: String) { self.name = name }
-
-    var title: SectionTitle {
-        switch name {
-        case "Heart and metabolism": SectionTitle(title: name, symbol: "heart.fill", tint: .red)
-        case "Everyday": SectionTitle(title: name, symbol: "leaf.fill", tint: .green)
-        case LibraryIndex.screening: .screening(name)
-        case "Getting care": SectionTitle(title: name, symbol: "cross.case.fill", tint: .teal)
-        default: SectionTitle(title: name, symbol: "book.fill", tint: .gray)
-        }
-    }
-}
+/// The library's shared parts, kept for the question cards (US-77): the unavailable view, the load state and the
+/// presence count Clarity reads.
 
 /// Why a library list or page is not shown: the engine could not give it.
 struct LibraryUnavailable: View {

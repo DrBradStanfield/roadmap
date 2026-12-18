@@ -67,6 +67,7 @@ extension MyDataView {
 
     /// Plan cards in the plan's own card style. A card on screen is the plan shown, which the
     /// review prompt waits for (US-25 AC10); the first Weight & diabetes card carries tour tip 2.
+    /// The missing-waist card has a row under it to the measuring steps.
     @ViewBuilder
     private func cardSection(_ cards: [PlanCard], page: HealthPage, footer: String? = nil) -> some View {
         if !cards.isEmpty {
@@ -81,6 +82,9 @@ extension MyDataView {
                         .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
+                    if card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) {
+                        MeasureWaistLink(engine: engine)
+                    }
                 }
             } footer: {
                 if let footer { Text(footer).accessibilityIdentifier("plan.ownershipLine") }
