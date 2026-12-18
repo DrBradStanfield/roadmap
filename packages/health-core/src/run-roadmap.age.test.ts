@@ -64,8 +64,8 @@ it('an age sent as null was not stated: nothing is applied or refused', () => {
 });
 
 it('a saved birth with no stated age keeps the age the page shows', () => {
-  // 00:30 on 1 March in Auckland: the device's month has turned, the gate's day has not.
-  const now = new Date('2027-02-28T11:30Z');
+  // 06:00 UTC on 1 March: the month has turned in UTC and east of it, the gate's day (UTC-12) has not.
+  const now = new Date('2027-03-01T06:00Z');
   vi.useFakeTimers({ now, toFake: ['Date'] });
   const base = { heightCm: 178, sex: 'male', birthYear: 1962, birthMonth: 3 };
   const page = JSON.parse(buildChatContextJson(base)!).profile.age;
