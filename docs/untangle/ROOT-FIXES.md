@@ -9,7 +9,7 @@ an engine release, so it cannot land on CI alone.
 
 ## Ranked
 
-33 fixes (31 done, 1 blocked, 1 part done), counted 2026-12-17.
+33 fixes (32 done, 1 part done), counted 2026-12-18.
 
 Where each fix stands, last checked 2026-12-12 against `main` at 1db858b6b, each named PR's state (`gh pr view`) and
 the code. Rows R11, R15, R17 and R30 changed state then; R1, R4, R6, R8 and R16 changed what is left. Rows R4, R6, R7,
@@ -42,7 +42,7 @@ part done, open (can start), held (built, PR open with `hold`), blocked (waits o
 | R20 | A save failure is reported once per cause and grant | done | nothing (lead A25 closed: the iPhone sends no error reports) | 2130 | |
 | R23 | Upload ticks and save-all stops from one engine rule | done | closed, superseded by the shared upload engine (U12 keeps a test gap) | 1913, 1972 | |
 | R17 | Phone allow-list from the adapters; one file-kinds rule | done | nothing. M12: a generated table of the calls the phone's cloud adapter sends (`engine-routes-cases.json`, 7 routes, US-25 AC57), and `EngineRoutesTableTests` holds the hand-written `EngineHTTP.routes` equal to it both ways; orchestrator ruling 2026-12-12: the native list stays native, held to the table. M13 done (US-14 AC14) | 2204, 2732, 2736 | |
-| R33 | Security track | blocked | leads C14, C19 | none | the orchestrator |
+| R33 | Security track | done | nothing: the owner ruled on leads C14 and C19 on 2026-12-17; the changes are live (PR 3023, PR 3029) | 3023, 3029 | |
 | R24 | Chat docs load as one state | done | nothing (lead T38's YouTube half, US-15 AC82) | 2124, 2184, 2187, 2210 | |
 | R26 | Hosted MCP import commit gets the permanent-write pause | done | nothing (lead H58) | 2126 | |
 | R18 | A stopped web page names its real cause | done | nothing (leads C30, A12, C29, C32) | 2122, 2154 | |
@@ -65,7 +65,7 @@ Done 13 Dec: R6 (M6, PR 2848), R7 (H113, H130, H200), R8 (H119, H120), R10 (H122
 Closed since the last check: R30 (its web half, PR 2433, merged 2026-12-03) and R17 (M12, PR 2732, by the
 orchestrator's ruling of 2026-12-12).
 
-Not independent today: R1, R3, R19, R33 (blocked above).
+Not independent today: R1, R3, R19 (blocked above).
 
 ### The 25 Nov triage
 
