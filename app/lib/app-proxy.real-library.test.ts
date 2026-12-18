@@ -123,7 +123,8 @@ describe('the real authenticate.public.appProxy (shopify-api 15)', () => {
     expect(new URL(req(q).url).searchParams.get('logged_in_customer_id')).toBe('999');
     expect(verifyAppProxySignature(req(q))).toBe(false);
     expect(getCustomerId(req(q))).toBeNull();
-    expect(await getAuthenticatedUser(req(q))).toBeNull();
+    // The library's 400 comes first now, as for any other repeated Shopify param.
+    await expect(getAuthenticatedUser(req(q))).rejects.toMatchObject({ status: 400 });
   });
 
   it('refuses the prepended-id forgery signed over one copy only (a 400 on 15; 1.2.0 passed it)', async () => {
