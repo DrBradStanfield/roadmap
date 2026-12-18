@@ -14,7 +14,8 @@ import { fileResultsBundle } from './mcp-import-file-results';
 import { prepareImport } from './mcp-import-extract';
 import { runToolOverSync } from './mcp-tools';
 import { dayOf, latestDayOnEarth } from './merge';
-import { bulkAppendValues, placeMeasurement } from './record-edits';
+import { placeMeasurement } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { recordSync } from './roadmap-doc';
 import { createEmptyFile, createMeasurement } from './roadmap-file';
 

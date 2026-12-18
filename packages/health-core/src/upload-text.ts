@@ -10,7 +10,7 @@ import { IMPORT_REVIEW_TEXT, KIND_WORDS, plural } from './import-review';
 import { METRIC_LABELS } from './mappings';
 import { SHORT_MONTHS } from './record-time';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
-import type { MeasurementRefusal } from './record-edits';
+import type { MeasurementRefusal } from './record-edits-bulk';
 import type { FailDetail } from './upload-failure';
 import type { FailReason, RunRefusal } from './upload-flow';
 import type { UploadPlatform, UploadReader } from './upload-rules';

@@ -12,7 +12,9 @@
 import { UNDATED_PREVIOUS, isUrineOrRatioUnit, type AdditionalLabValue, type ExtractedValue, type UnifiedExtractionResult } from './lab-extraction';
 import { labTestLabel } from './lab-catalog';
 import { DAY_NOT_HAPPENED, LAB_DAY_REFUSAL } from './lab-series';
-import { bulkAppendValues, slotIndex, slotKey, validDay, type BulkAppendResult, type BulkRow } from './record-edits';
+import { validDay } from './record-edits';
+import { slotKey } from './record-edit-rules';
+import { slotIndex, bulkAppendValues, type BulkAppendResult, type BulkRow } from './record-edits-bulk';
 import { OTHER_HALF, PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import { dayOf } from './record-time';
 import { bulkRowTarget } from './bulk-row-target';

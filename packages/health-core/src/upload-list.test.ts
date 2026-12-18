@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { core, DAY, EMPTY, extra, NOW } from './import-review.test-helpers';
 import { IMPORT_REVIEW_TEXT, NOT_SAVED_TEXT } from './import-review';
 import { UNDATED_PREVIOUS, type UnifiedExtractionResult } from './lab-extraction';
-import { bulkAppendValues, type BulkRow } from './record-edits';
+import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import type { RoadmapFile } from './roadmap-file';
 import { ENTER_A_NUMBER, NUMERIC_SYNTAX_GUIDANCE } from './cell-input';
 import { NO_CHOICES, type ChoiceChange } from './upload-choices';

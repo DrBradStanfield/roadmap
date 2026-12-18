@@ -7,7 +7,8 @@
  */
 import { UNDATED_PREVIOUS } from './lab-extraction';
 import { classifyImportValues, importRow, isCoreRef, isOfferedRef, offeredValues, PROBE_DAY, reportImportFile, rowSlot, valueDays, type ClassifiedValue, type ImportClassification, type ImportFile } from './import-review';
-import { bulkAppendValues, slotIndex, validDay, type BulkRow } from './record-edits';
+import { validDay } from './record-edits';
+import { slotIndex, bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { transition, uploadFileName, type UploadFile, type UploadState } from './upload-flow';
 import { reviewFlags, type ReviewFlags } from './upload-rules';
