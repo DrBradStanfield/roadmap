@@ -2371,7 +2371,7 @@ keeps only VoiceOver's hint. Plan:
 ### D14 · Dr Brad's products on the US plan: the App Store storefront decides (Brad, 2026-10-31, US-61)
 
 A known adult whose App Store storefront is the US sees, on each mapped supplement card, the
-product that holds it (MicroVitamin+, or Sleep on the sleep card), and under the last
+product that holds it (MicroVitamin+, or Sleep on Melatonin alone, US-07 AC35), and under the last
 Supplements card one line saying Brad owns the company. Everyone else sees the plan as it
 is. Spec: docs/user-stories.md US-61.
 - **Why the storefront.** StoreKit's `Storefront.current` is the App Store country of the

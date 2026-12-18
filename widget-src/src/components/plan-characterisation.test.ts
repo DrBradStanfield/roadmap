@@ -33,8 +33,14 @@ afterAll(() => { vi.useRealTimers(); });
 /** What a person sees from one plan, in parts compared one by one. */
 type Parts = Record<string, unknown>;
 
-const suggestionsOf = (results: HealthResults) => results.suggestions.map((s, order) =>
-  ({ order, id: s.id, priority: s.priority, category: s.category, title: s.title, description: s.description }));
+// The same 13 cards occur in every non-minor plan. Pin their full text and sources once,
+// and keep their IDs in place in each snapshot so moving a card still fails that case.
+const supplements = JSON.parse(readFileSync(join(__dirname, '../../../packages/health-core/src/__fixtures__/supplement-cards.json'), 'utf8'));
+function suggestionsOf(results: HealthResults) {
+  expect(results.suggestions.filter(s => s.category === 'supplements')).toEqual(results.knownMinor ? [] : supplements);
+  return results.suggestions.map((s, order) => s.category === 'supplements' ? s.id :
+    { order, id: s.id, priority: s.priority, category: s.category, title: s.title, description: s.description });
+}
 const basisOf = (b: PlanBasis) => ({ screeningAge: b.screeningAge ?? null, weightMedTrigger: b.weightMedTrigger, lipidMarker: b.lipidMarker });
 
 function parts(kept: SuggestionInputs | null, dropped: string[], results: HealthResults | null, basis: PlanBasis | null,
