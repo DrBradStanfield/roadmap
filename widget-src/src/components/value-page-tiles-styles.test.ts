@@ -39,6 +39,27 @@ describe('US-62 AC29a: an opened tile on a value page takes a whole row', () => 
     });
   }
 
+  // A Limit, pinned as it is: on a phone the hairline keys on a tile's place in the list (`:nth-child(odd)`), not on
+  // which tile is open, so after an open tile takes its row the closed tiles re-pair (the weight page: BMI open puts
+  // the hairline before Ideal Body Weight at its row's start and none between it and Protein; IBW open leaves BMI
+  // alone, half wide). A change here changes those pages and must say so.
+  it('on a phone the closed tiles keep their widths and their place-in-list hairline, whichever tile is open', () => {
+    const HAIRLINE = ['1px solid var(--bt-ink-100)', '12px'];
+    const NONE = ['0', '0'];
+    for (const open of [0, 1, 2]) {
+      const row = nest('health-tool', 'section|md-page', 'stats-grid md-page-tiles');
+      const cards = [0, 1, 2].map(i => row.appendChild(Object.assign(document.createElement('div'), {
+        className: `stat-card stat-card-clickable${i === open ? ' stat-card-open' : ''}`,
+      })));
+      for (const width of [360, 390, 768]) {
+        const seen = cards.map((card, i) => [open, width, i, cascaded(card, 'border-left', width), cascaded(card, 'padding-left', width),
+          ...(i === open ? [] : flexOf(card, width, false))]);
+        expect(seen).toEqual(cards.map((_, i) => [open, width, i, ...(i % 2 ? HAIRLINE : NONE), ...(i === open ? [] : ['50%', '0'])]));
+      }
+      row.remove();
+    }
+  });
+
   it('closed tiles keep theirs: two a row on a phone (50%, no grow), sharing the row on desktop (0, grow 1)', () => {
     const closed = tiles(false);
     for (const width of [360, 390, 768]) expect([width, ...flexOf(closed, width, false)]).toEqual([width, '50%', '0']);
