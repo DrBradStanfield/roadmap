@@ -28,13 +28,13 @@ extension MyDataView {
                               @ViewBuilder after: () -> some View = { EmptyView() }) -> some View {
         let questions = page.questions[topic] ?? HealthPage.Questions()
         let cards = page[topic].cards
-        let split = questions.amongCards.isEmpty ? cards.count : questions.cardsAbove
+        let below = Array(cards.dropFirst(questions.cardsAbove))
         heading(topic)
         rows()
         questionCards(questions.underRows, topic)
-        cardSection(Array(cards.prefix(split)), page: page, footer: split == cards.count ? footer : nil)
+        cardSection(Array(cards.prefix(questions.cardsAbove)), page: page, footer: below.isEmpty ? footer : nil)
         questionCards(questions.amongCards, topic)
-        cardSection(Array(cards.dropFirst(split)), page: page, footer: footer)
+        cardSection(below, page: page, footer: footer)
         after()
         questionCards(questions.last, topic)
     }

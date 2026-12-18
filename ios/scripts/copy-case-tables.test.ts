@@ -1,11 +1,10 @@
 // US-71 AC14: build-engine.mjs copies every shared case table (`*-cases.json`) into the iPhone test bundle's
 // Fixtures folder by one rule, so a new table needs no line in the build script.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { questionCardsResource } from '../../packages/health-core/src/question-cards';
-import { copyCaseTables, writeQuestionCards } from './build-engine.mjs';
+import { copyCaseTables } from './build-engine.mjs';
 
 const repo = join(__dirname, '..', '..');
 const work = mkdtempSync(join(tmpdir(), 'copy-case-tables-test-'));
@@ -51,16 +50,4 @@ describe('copyCaseTables (US-71 AC14)', () => {
       expect(copied).toContain(table);
     }
   });
-});
-
-it('generates the current question cards and catches a stale iPhone resource (US-77 AC12)', () => {
-  const expected = JSON.stringify(questionCardsResource()) + '\n';
-  writeQuestionCards(work);
-  expect(readFileSync(join(work, 'question-cards.json'), 'utf8')).toBe(expected);
-  // A clean checkout has no generated engine resources yet.
-  const engine = join(repo, 'ios/HealthRoadmap/Engine');
-  const resource = join(engine, 'question-cards.json');
-  if (existsSync(resource) || existsSync(join(engine, 'health-engine.js'))) {
-    expect(readFileSync(resource, 'utf8'), 'Run node ios/scripts/build-engine.mjs').toBe(expected);
-  }
 });

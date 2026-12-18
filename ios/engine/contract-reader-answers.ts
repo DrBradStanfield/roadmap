@@ -20,8 +20,8 @@ const block = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('view'), label: text, paragraphs: z.array(text) }),
   z.object({ kind: z.literal('note'), text }),
 ]).check(z.meta({ id: 'LibraryBlock', open: true }));
-const section = z.object({ heading: text, blocks: z.array(block) }).check(z.meta({ id: 'LibrarySection' }));
-const source = z.object({ label: text, url: text }).check(z.meta({ id: 'LibrarySource' }));
+export const section = z.object({ heading: text, blocks: z.array(block) }).check(z.meta({ id: 'LibrarySection' }));
+export const source = z.object({ label: text, url: text }).check(z.meta({ id: 'LibrarySource' }));
 const page = z.object({
   ...summary.shape, group: text, sections: z.array(section), sources: z.array(source),
 }).check(z.meta({ id: 'LibraryPage' }));

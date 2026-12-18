@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 4407f9559a13c77c
+// contractHash: 8c023a6538cf3b15
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -103,6 +103,30 @@ data class MedicationReviewResult(
     val erase: String? = null,
     val problem: MedicationProblem? = null,
     val outcome: MedicationReviewCounts
+)
+
+@Serializable
+data class QuestionCard(
+    val id: String,
+    val label: String,
+    val lead: String,
+    val intro: String? = null,
+    val sections: List<LibrarySection>,
+    val sources: List<LibrarySource>
+)
+
+@Serializable
+data class QuestionCards(
+    val cards: List<QuestionCard>,
+    val topics: Map<String, QuestionPlacement>
+)
+
+@Serializable
+data class QuestionPlacement(
+    val underRows: List<String>,
+    val amongCards: List<String>,
+    val cardsAbove: Long,
+    val last: List<String>
 )
 
 @Serializable(with = UploadEffectSerializer::class)

@@ -176,6 +176,14 @@
       ],
       "returns": "US-78 AC24. Draft (snapshot plus choices) on the same target as medicationImportJson. {ok, record, erase?, outcome: {confirmed}, problem?} or refusal, record-changed for stale choices."
     },
+    "questionCardsJson": {
+      "args": [
+        "recordJson",
+        "nowIso",
+        "deviceId"
+      ],
+      "returns": "US-77 AC32, US-79 AC6, AC7: My health's question cards for the record, health-core placeQuestionCards, as JSON {cards: [{id, label, lead, intro?, sections, sources}], topics: {topic id: {underRows, amongCards, cardsAbove, last}}}: the cards offered (a known minor by birth data, with or without a plan, is offered protein alone) and, per topic, which card ids sit under its value rows, which among its plan cards after the first cardsAbove of the topic's cards as plan.topics lays them out, and which last, after its medicines. The app keeps no copy and no rule. An engine before it has no such door: optionalCall answers nil, and the app shows no question rows."
+    },
     "labResultsRulesJson": {
       "args": [],
       "returns": "Lead M1 (US-72): the lab results rules version, health-core HEALTH_RECORDS_RULES_VERSION, as JSON {version} (a whole number, 4 when added). The app keeps the version its lab results anchor was kept under; a different one clears the anchor, so every result is read again. An engine before it has no such door: optionalCall answers nil, and the app moves nothing: the anchor and the stored version are kept."
