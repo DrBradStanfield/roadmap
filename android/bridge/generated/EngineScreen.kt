@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 4407f9559a13c77c
+// contractHash: a9b5b8826006f723
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -145,6 +145,70 @@ data class LatestValue(
     val day: String
 )
 
+@Serializable(with = LibraryBlockSerializer::class)
+sealed interface LibraryBlock {
+
+    @Serializable
+    @SerialName("paragraph")
+    data class Paragraph(
+        val text: String
+    ) : LibraryBlock
+
+    @Serializable
+    @SerialName("bullets")
+    data class Bullets(
+        val items: List<String>
+    ) : LibraryBlock
+
+    @Serializable
+    @SerialName("steps")
+    data class Steps(
+        val items: List<String>
+    ) : LibraryBlock
+
+    @Serializable
+    @SerialName("view")
+    data class View(
+        val label: String,
+        val paragraphs: List<String>
+    ) : LibraryBlock
+
+    @Serializable
+    @SerialName("note")
+    data class Note(
+        val text: String
+    ) : LibraryBlock
+
+    /** A case this build does not list (a later engine added it), by its tag. */
+    @Serializable
+    data class Unknown(val kind: String) : LibraryBlock
+}
+
+/** LibraryBlock read by its "kind": a tag this build does not list reads as Unknown. */
+object LibraryBlockSerializer : JsonContentPolymorphicSerializer<LibraryBlock>(LibraryBlock::class) {
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<LibraryBlock> =
+        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
+            "paragraph" -> LibraryBlock.Paragraph.serializer()
+            "bullets" -> LibraryBlock.Bullets.serializer()
+            "steps" -> LibraryBlock.Steps.serializer()
+            "view" -> LibraryBlock.View.serializer()
+            "note" -> LibraryBlock.Note.serializer()
+            else -> LibraryBlock.Unknown.serializer()
+        }
+}
+
+@Serializable
+data class LibrarySection(
+    val heading: String,
+    val blocks: List<LibraryBlock>
+)
+
+@Serializable
+data class LibrarySource(
+    val label: String,
+    val url: String
+)
+
 @Serializable
 data class MetricInputRange(
     val min: Double,
@@ -245,6 +309,30 @@ data class PlanSection(
 )
 
 @Serializable
+data class QuestionCard(
+    val id: String,
+    val label: String,
+    val lead: String,
+    val intro: String? = null,
+    val sections: List<LibrarySection>,
+    val sources: List<LibrarySource>
+)
+
+@Serializable
+data class QuestionCards(
+    val cards: List<QuestionCard>,
+    val topics: Map<String, QuestionPlacement>
+)
+
+@Serializable
+data class QuestionPlacement(
+    val underRows: List<String>,
+    val amongCards: List<String>,
+    val cardsAbove: Long,
+    val last: List<String>
+)
+
+@Serializable
 data class RecordMedicineChoice(
     val value: String,
     val label: String,
@@ -305,7 +393,8 @@ data class ScreenPlan(
     val planError: Boolean? = null,
     val usProducts: List<PlanSection>? = null,
     val topics: TopicLayout? = null,
-    val screeningViews: List<ScreeningView>? = null
+    val screeningViews: List<ScreeningView>? = null,
+    val questions: QuestionCards? = null
 )
 
 @Serializable(with = ShelfBlockSerializer::class)

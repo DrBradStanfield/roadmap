@@ -1,9 +1,12 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// The question cards are short static education (Brad 2026-12-09): a lead, 3 to 5 headed sections of short
-/// lines, the medicines in the plan's order, no Metformin, nothing about the reader's own record, sources at the end.
+/// The question cards are short static education (Brad 2026-12-09): a lead, 3 to 5 headed sections of short lines, no
+/// Metformin, nothing about the reader's own record, sources at the end. The text lives once in health-core (US-79 AC6,
+/// pinned word for word by library/question-cards.test.ts); the app reads it in the screen answer's `plan.questions`, from the same call as the plan.
 final class QuestionCardTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_792_585_800) // 2026-10-21T12:30:00Z
+
     private static func lines(_ block: LibraryPage.Block) -> [String] {
         switch block {
         case .paragraph(let text), .note(let text): [text]
@@ -12,17 +15,32 @@ final class QuestionCardTests: XCTestCase {
         }
     }
 
-    private static func steps(_ card: QuestionCard, _ heading: String) -> [String] {
-        card.sections.first { $0.heading == heading }?.blocks.compactMap { if case .steps(let items) = $0 { items } else { nil } }.first ?? []
+    /// The bundled engine's answer for the sample record (a woman of 42), through the screen the app draws.
+    private func answer() throws -> QuestionCards {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
+        let record = try String(contentsOf: url, encoding: .utf8)
+        let drawn = try HealthEngine(bundle: .main).blocking { [now] in try $0.screen(recordJSON: record, now: now, deviceId: "question-test") }
+        return try XCTUnwrap(drawn.questions, "the bundled engine sends plan.questions")
     }
 
-    func testEveryCardIsShortSpecificAndStatic() {
-        XCTAssertEqual(QuestionCard.all.map(\.id), ["weight-sugar", "protein", "apob", "blood-pressure"], "no eGFR or Lp(a) card")
-        for card in QuestionCard.all {
+    /// US-79 AC6, AC7: the screen carries the engine's cards for an adult, each placed in one topic the app knows.
+    func testTheEngineSendsEveryCardForAnAdult_US79_AC6() throws {
+        let answer = try answer()
+        XCTAssertEqual(answer.cards.map(\.id), ["weight-sugar", "protein", "apob", "blood-pressure"], "no eGFR or Lp(a) card")
+        let placed = HealthPage.Questions.placed(answer)
+        XCTAssertEqual(Set(placed.keys), [.weight, .cholesterol, .bloodPressure])
+        let shown = placed.values.flatMap { $0.underRows + $0.amongCards + $0.last }.map(\.id)
+        XCTAssertEqual(shown.sorted(), answer.cards.map(\.id).sorted(), "every card sent sits once")
+    }
+
+    func testEveryCardIsShortSpecificAndStatic() throws {
+        let cards = try answer().cards
+        XCTAssertFalse(cards.isEmpty, "the engine sends cards to check")
+        for card in cards {
             XCTAssertTrue((3...5).contains(card.sections.count), "\(card.id): \(card.sections.count) sections")
             XCTAssertFalse(card.sources.isEmpty, card.id)
             XCTAssertTrue(card.sources.allSatisfy { $0.link != nil }, card.id)
-            let text = [card.lead] + card.sections.flatMap(\.blocks).flatMap(Self.lines)
+            let text = [card.lead] + (card.intro.map { [$0] } ?? []) + card.sections.flatMap(\.blocks).flatMap(Self.lines)
             for line in text {
                 let lower = line.lowercased()
                 for banned in ["metformin", "the plan", "your result", "your hba1c", "you should", "eat less", "move more", "\u{2014}"] {
@@ -36,45 +54,18 @@ final class QuestionCardTests: XCTestCase {
         }
     }
 
-    /// Each topic's grouped card on My health (MyDataView reads `byTopic`): Blood pressure lists its card (Brad
-    /// 2026-12-10), Cholesterol shows ApoB alone, and every card has a topic.
-    func testEachTopicListsItsCards() {
-        XCTAssertEqual(QuestionCard.byTopic[.bloodPressure]?.map(\.id), ["blood-pressure"])
-        XCTAssertEqual(QuestionCard.byTopic[.cholesterol]?.map(\.id), ["apob"])
-        XCTAssertEqual(QuestionCard.byTopic[.weight]?.map(\.id), ["weight-sugar", "protein"])
-        XCTAssertEqual(Set(QuestionCard.byTopic.values.joined().map(\.id)), Set(QuestionCard.all.map(\.id)))
-    }
-
-    func testWeightCardIsFoodExerciseThenTheMedicineOrder() {
-        let card = QuestionCard.weightAndSugar
-        XCTAssertEqual(Array(card.sections.map(\.heading).prefix(3)), ["Food", "Exercise", "Medicines"])
-        let food = card.sections[0].blocks.flatMap(Self.lines).joined(separator: " ")
-        for fact in ["1.2 g per kg of ideal body weight", "25 to 35 g", "whole, unprocessed"] { XCTAssertTrue(food.contains(fact), fact) }
-        let exercise = card.sections[1].blocks.flatMap(Self.lines).joined(separator: " ")
-        for fact in ["150 minutes", "2 to 3 resistance"] { XCTAssertTrue(exercise.contains(fact), fact) }
-        let medicines = Self.steps(card, "Medicines")
-        XCTAssertEqual(medicines.count, 3)
-        XCTAssertTrue(medicines[0].hasPrefix("A GLP-1 medicine"))
-        XCTAssertTrue(medicines[1].contains("switch to Tirzepatide"))
-        XCTAssertTrue(medicines[2].hasPrefix("An SGLT2 inhibitor"))
-    }
-
-    func testApoBCardKeepsTheStatinOrder() {
-        let order = Self.steps(.apoB, "Medicines")
-        XCTAssertEqual(order.count, 4)
-        for (step, start) in zip(order, ["A low-dose statin", "Ezetimibe", "A higher statin dose", "A PCSK9 inhibitor"]) {
-            XCTAssertTrue(step.hasPrefix(start), step)
+    /// US-79 AC7: a screen answer with no question cards (an engine before them) or ones that do not read keeps its
+    /// plan and leaves My health whole, with no question row.
+    func testNoQuestionsOrUnreadableOnesShowNoQuestionRows_US79_AC7() throws {
+        let plan = { (questions: String) in try JSONDecoder().decode(ScreenPlan.self, from: Data(#"{"sections":[],"tiles":[]\#(questions)}"#.utf8)) }
+        for (what, questions) in [("an engine before them", ""), ("not an object", #","questions":"not json""#),
+                                  ("a card without its text", #","questions":{"cards":[{"id":"x"}],"topics":{}}"#)] {
+            let read = try plan(questions)
+            XCTAssertNil(read.questions, what)
+            XCTAssertEqual(read.sections, [], "\(what): the plan still reads")
         }
-        XCTAssertEqual(Self.steps(.apoB, "If a statin is not tolerated").map { String($0.prefix(8)) }, ["A PCSK9 ", "Ezetimib", "Bempedoi"])
-    }
-
-    /// US-07 AC14, US-77: the ApoB card keeps the ruled pregnancy words of the medicine cards, lower case after the
-    /// colon (Brad's approved wording, 10 Dec), and Dr Brad's ApoB aim beside the guideline goals.
-    func testApoBCardKeepsThePregnancyWords_US07_AC14() {
-        let good = QuestionCard.apoB.sections.first { $0.heading == "Good to know" }?.blocks.flatMap(Self.lines) ?? []
-        XCTAssertTrue(good.contains("The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor."))
-        XCTAssertTrue(good.contains("Bempedoic acid: not recommended in pregnancy; talk to your doctor if you are pregnant or planning to be."))
-        XCTAssertTrue(good.contains("Ezetimibe and PCSK9 inhibitors: not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be."))
-        XCTAssertTrue(good.contains("Guideline ApoB goals run from below 90 to below 55 mg/dL, by heart risk. Dr Brad aims for below 50 mg/dL (0.5 g/L)."))
+        let page = HealthPage(data: nil, plan: .needsDetails, layout: nil, whtr: nil, questions: nil)
+        XCTAssertTrue(page.questions.isEmpty)
+        XCTAssertTrue(page[.weight].isEmpty, "the page still builds")
     }
 }
