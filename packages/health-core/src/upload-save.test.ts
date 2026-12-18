@@ -8,7 +8,7 @@ import { core, DAY, EMPTY, extra, NOW } from './import-review.test-helpers';
 import { LAB_ARCHIVE_FLAG, LAB_ARCHIVE_ROWS, labRowsByFile, listedRows, writtenLabRows } from './document-rows';
 import { labArchivePayload, saveDocuments, type DocumentPayload } from './document-save';
 import type { UnifiedExtractionResult } from './lab-extraction';
-import { bulkAppendValues } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import type { FileDocument, RoadmapFile } from './roadmap-file';
 import type { FileChoices } from './upload-choices';
 import type { FileStatus, UploadFile, UploadState } from './upload-flow';

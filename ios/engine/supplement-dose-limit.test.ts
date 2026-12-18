@@ -3,7 +3,8 @@
 // copy of SUPPLEMENT_DOSE_MAX is pinned by TypedNumberTableTests.swift against
 // health-core's typed-number table (US-25 AC33). Synthetic values.
 import { describe, expect, it } from 'vitest';
-import { applyEdit, myData, newRecord } from './my-data';
+import { applyEdit, newRecord } from './my-data';
+import { myData } from '../../packages/health-core/src/record-rows';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
 const NOW = '2026-12-02T08:00:00.000Z';

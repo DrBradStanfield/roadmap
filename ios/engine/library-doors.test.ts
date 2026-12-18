@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES } from '../../packages/health-core/src/library';
-import { aboutPageFor, libraryIndexJson, libraryPageJson } from './entry';
+import { aboutPageFor, libraryIndexJson, libraryPageJson, libraryReadingJson } from './entry';
+import { libraryReading } from '../../packages/health-core/src/library/reading';
+import { OPTIONAL_DOORS } from './contract-optional-doors';
 import { DOORS } from './contract';
 
 describe('US-77: library doors', () => {
@@ -37,6 +39,13 @@ describe('US-77: library doors', () => {
     for (const [key, id] of Object.entries(ABOUT_PAGE_FOR_METRIC)) expect(JSON.parse(aboutPageFor(key)).id).toBe(id);
     expect(JSON.parse(aboutPageFor('steps'))).toBeNull();
     expect(JSON.parse(aboutPageFor('toString'))).toBeNull();
+  });
+
+  it('US-77 AC34: a page reads as health-core groups it; an unknown id is null; the door is optional and takes an id', () => {
+    for (const page of LIBRARY_PAGES) expect(JSON.parse(libraryReadingJson(page.id))).toEqual(JSON.parse(JSON.stringify(libraryReading(page.id))));
+    expect(JSON.parse(libraryReadingJson('no-such-page'))).toBeNull();
+    expect(OPTIONAL_DOORS.libraryReadingJson.args.map(([name]) => name)).toEqual(['id']);
+    expect(OPTIONAL_DOORS.libraryReadingJson.optionalDoor).toBe(true);
   });
 
   it('the doors take no record: their contract arguments are an id or a key, or none', () => {

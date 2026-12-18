@@ -4,7 +4,7 @@
  * (transitionTestEntry), with the state's shown step, busy and Save. `starts`: a new test (startTestEntry) and an edit
  * (editTestEntry). `latestAndPast`: the Latest test and Past tests split, as entry indexes. `lines`: a test's line parts,
  * month raw. `choices`: what the sheet asks for each group the form shows (testChoices). `screeningResults` and
- * `screeningResultQuestions`: the lists the engine sends the iPhone (ios/engine/screening-tests.ts re-exports them).
+ * `screeningResultQuestions`: the lists the engine sends the iPhone (ios/engine/entry.ts reads them).
  * A row named "difference N (...)" is one where the iPhone (RecordScreeningTestView.swift TestEntry, ScreeningRecord,
  * MyData.swift latestAndPast) answers otherwise; its `phone` holds the iPhone's answer, so neither client is picked
  * here. Synthetic answers; the method, result and form words are the form's own.

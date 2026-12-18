@@ -1,7 +1,8 @@
 // US-25 AC25, US-21: the one lab add both apps use (record-edits.ts addLabValue): the web's
 // "+ Add a value" (AddLabTest.tsx) and the iPhone's lab page. Synthetic values.
 import { describe, expect, it } from 'vitest';
-import { addLabValue, appendLabValue, bulkAppendValues, correctValue } from './record-edits';
+import { addLabValue, appendLabValue, correctValue } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { LAB_CATALOG, LAB_PLAUSIBLE_RANGES } from './lab-catalog';
 import { groupLabValues, labUnitRefusalLine } from './lab-series';
 import { createEmptyFile, type FileLabValue, type RoadmapFile } from './roadmap-file';

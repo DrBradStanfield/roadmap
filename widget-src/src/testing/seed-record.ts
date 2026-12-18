@@ -7,7 +7,7 @@ import { buildDocumentRef } from '@roadmap/health-core/document-path';
 import { latestDayOnEarth } from '@roadmap/health-core/merge';
 import { documentRow, type DocumentFields } from '@roadmap/health-core/document-rows';
 import type { Comparator } from '@roadmap/health-core/lab-limits';
-import { bulkAppendValues, type BulkRow } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues, type BulkRow } from '@roadmap/health-core/record-edits-bulk';
 import type { RecordHost } from '@roadmap/health-core/record-host';
 import type { RecordSession } from '@roadmap/health-core/record-session';
 import type { FileDocument, FileLabValue, FileMeasurement } from '@roadmap/health-core/roadmap-file';

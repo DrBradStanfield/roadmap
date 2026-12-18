@@ -3,7 +3,9 @@
  * P5). The harness and the properties' list: upload-view.property.test-helpers.ts.
  */
 import { bulkRowTarget } from './bulk-row-target';
-import { slotKey, slotOfRow, type BulkRow } from './record-edits';
+import { slotOfRow } from './record-edits';
+import { slotKey } from './record-edit-rules';
+import type { BulkRow } from './record-edits-bulk';
 import { mergeFiles } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { initialUpload, transition, type UploadState } from './upload-flow';
