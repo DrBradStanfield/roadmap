@@ -5,7 +5,7 @@ import { trackProductEvent } from '../lib/server-api';
 import { safeGetItem, safeSetItem } from '../lib/storage';
 
 /** US-62 AC31: this browser has pressed "Your plan is ready."'s Got it. A UI flag only, never in the record. */
-const PLAN_READY_SEEN_KEY = 'hr_plan_ready_seen';
+import { PLAN_READY_SEEN_KEY } from '../lib/browser-keys';
 const planReadySeen = (): boolean => safeGetItem(PLAN_READY_SEEN_KEY) === '1';
 
 /**
