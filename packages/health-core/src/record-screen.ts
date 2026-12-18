@@ -1,0 +1,96 @@
+import { computeRecordPlan, type RecordPlan } from './record-plan';
+import type { RoadmapFile } from './roadmap-file';
+import { derivePlanInputs, type PlanInputs } from './plan-inputs';
+import { planSections, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
+import type { StatTile } from './stat-tile-about';
+import type { UsPlanSection } from './us-products';
+import { myData } from './record-rows';
+import { phonePlanRows } from './record-plan-rows';
+import { screeningResultQuestions, screeningResults } from './screening-test-sheet';
+import { screeningHistories } from './record-screening-history';
+import { recordTiles } from './record-tiles';
+import type { UnitChoices } from './record-display-units';
+import { knownMinorOf } from './calc-basic';
+import { placeQuestionCards } from './library/question-cards';
+
+/** A record that cannot be planned: no usable height, as health-core's full plan refuses it too. */
+class PlanError extends Error {
+  override name = 'PlanError';
+}
+
+/** The record plan for a record (health-core computeRecordPlan, US-77), or a PlanError. */
+export function recordPlanOf(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs): RecordPlan {
+  const plan = computeRecordPlan(file, new Date(nowIso), choices, derived);
+  if (!plan) throw new PlanError('This record has no usable height');
+  return plan;
+}
+
+/** The question cards and where each sits: `layout` is the screen's plan.topics, none when the plan or its layout
+ *  could not be made, and then no card sits among plan cards. A known minor is told by the birth data alone, so it
+ *  holds with no plan too. Undefined only when even the birth data cannot be read; the app then shows no question row. */
+function questionsOf(file: RoadmapFile, nowIso: string, layout: TopicLayout | undefined, derived: PlanInputs | undefined) {
+  try {
+    const now = new Date(nowIso);
+    const minor = knownMinorOf((derived ?? derivePlanInputs(file, now)).inputs, now);
+    return placeQuestionCards((topic) => layout?.sections.find((section) => section.topic === topic)?.cards ?? [], minor);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The caller supplies its navigation ids, document presentation and optional card overlays.
+ *  The phone also reports elapsed plan time and a migrated copy of the original record. */
+export interface RecordScreenOptions<Documents> {
+  idOf: Parameters<typeof phonePlanRows>[2];
+  documentShelf: (file: RoadmapFile) => Documents;
+  decorate?: (suggestions: RecordPlan['suggestions']) => RecordPlan['suggestions'];
+  products?: (sections: PlanSection[], measures: RecordPlan['measures']) => UsPlanSection[] | undefined;
+  startTimer?: () => () => number;
+  movedRecord?: () => string | null;
+}
+
+export function buildRecordScreen<Documents>(
+  file: RoadmapFile, nowIso: string, choices: UnitChoices,
+  { idOf, documentShelf, decorate, products, startTimer, movedRecord }: RecordScreenOptions<Documents>,
+) {
+  let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms?: number } | { error: string; planError: boolean };
+  // The plan and My data's screening questions read the same inputs, derived once (US-25 AC58).
+  let derived: PlanInputs | undefined;
+  try {
+    const elapsed = startTimer?.();
+    derived = derivePlanInputs(file, new Date(nowIso));
+    const plan = recordPlanOf(file, nowIso, choices, derived);
+    let tiles: StatTile[] = [];
+    try {
+      tiles = recordTiles(plan, choices);
+    } catch {
+      // tiles stay empty
+    }
+    const sections = planSections(decorate ? decorate(plan.suggestions) : plan.suggestions);
+    const usProducts = products?.(sections, plan.measures);
+    // Dr Brad's screening views: the same fixed notes on every plan, drawn after their screening's cards (US-77).
+    view = { sections, tiles, usProducts, screeningViews: plan.screeningViews, ms: elapsed?.() };
+  } catch (error) {
+    view = { error: String(error), planError: error instanceof PlanError };
+  }
+  // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
+  // And each screening's tests, newest first (record-screening-history.ts).
+  // And the rows My health builds from the plan, by the phone's row ids (record-plan-rows.ts).
+  const rows = myData(file, nowIso, choices, derived);
+  const data = {
+    ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
+    planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : [], idOf),
+  };
+  if ('sections' in view) {
+    try {
+      view.topics = topicSections(view.usProducts ?? view.sections, data);
+    } catch {
+      // no topics: the app draws the sections
+    }
+  }
+  const moved = movedRecord?.();
+  const questions = questionsOf(file, nowIso, 'sections' in view ? view.topics : undefined, derived);
+  return { myData: data, plan: { ...view, ...(questions && { questions }) }, ...(moved ? { movedRecord: moved } : null) };
+}
+
+export type RecordScreen<Documents> = ReturnType<typeof buildRecordScreen<Documents>>;

@@ -144,3 +144,18 @@ const notification = z.object({
 export const REMINDERS = z.object({
   eraseEpoch: integer, upcoming: z.array(item), notifications: z.array(notification), firstSeen: maybe(map(text)),
 }).check(z.meta({ id: 'PhoneReminders' }));
+
+// Current producer vs. the fields a phone reads. Older answers may omit optional fields.
+type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf>;
+type Reader = z.infer<typeof SCREEN>;
+type ReadonlyFields<T> = { readonly [K in keyof T]: ReadonlyFields<T[K]> };
+type Fits<Expected, Actual extends Expected> = Actual;
+// Check the other direction for field names, including optional ones. The reader accepts
+// nulls and older subsets, and the producer's plan has distinct success and failure cases.
+type Keys<T> = T extends unknown ? keyof T : never;
+export type ScreenCompatibility = [
+  Fits<ReadonlyFields<Reader>, Screen>,
+  Fits<keyof Screen, keyof Reader>,
+  Fits<keyof Screen['myData'], keyof Reader['myData']>,
+  Fits<Keys<Screen['plan']>, keyof Reader['plan']>,
+];
