@@ -15,7 +15,7 @@ const END = /[.!?]["'”’)\]]*\s+(?=["'“‘([]?[A-Z0-9])/g;
 /**
  * `text` as its sentences in order, each with the space after it, so they join back to `text` exactly. A stop inside
  * a number ("0.8 mg") or before a small letter never ends one, nor one after an abbreviation. The one splitter for
- * library pages and plan cards (card-summary.ts takes the same rule).
+ * library pages, exported for any other caller.
  */
 export function sentences(text: string): string[] {
   const out: string[] = [];
@@ -73,9 +73,13 @@ export type ReadingPiece =
 
 /** A label is at most this long, in UTF-16 units. */
 export const LABEL_MAX = 40;
-/** Another label inside an item's text ("35 to 39.9: ", "40 or more: "): such an item holds several bands, so its list
- *  reads as a plain list, never as one label over three. */
-const INNER_LABEL = /(?:^|\s)\d[\d.,]*(?:\s*(?:to|-|–)\s*\d[\d.,]*)?(?:\s+or\s+(?:more|less|over|under))?:\s/;
+/** Whether an item's text after its label holds another label: a ": " after a sentence end ("class I. 35 to 39.9: ",
+ *  "borderline. From 4.14 mmol/L: "). Such an item holds several bands, so its list reads as a plain list, never as
+ *  one label over several. */
+const holdsAnotherLabel = (text: string) => {
+  const stop = text.indexOf('. ');
+  return stop >= 0 && text.indexOf(': ', stop) >= 0;
+};
 
 /** The item with its opening label set apart, or undefined when it opens with none a row can show. */
 export function labelled(item: string): ReadingItem | undefined {
@@ -83,7 +87,7 @@ export function labelled(item: string): ReadingItem | undefined {
   if (colon < 1) return undefined;
   const label = item.slice(0, colon + 1);
   const text = item.slice(colon + 1);
-  if (label.length > LABEL_MAX || label.includes('. ') || !text.startsWith(' ') || text.length < 2 || INNER_LABEL.test(text)) return undefined;
+  if (label.length > LABEL_MAX || label.includes('. ') || !text.startsWith(' ') || text.length < 2 || holdsAnotherLabel(text)) return undefined;
   return { label, text };
 }
 

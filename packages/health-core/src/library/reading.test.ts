@@ -66,7 +66,7 @@ describe('US-77 AC34: the presentation matches the live pages', () => {
     ]);
   });
 
-  it('labels rows only in the lists whose every item opens with one band', () => {
+  it('labels rows only in the lists whose every item opens with one band (the LDL and BMI lists stay plain)', () => {
     const rows = LIBRARY_PAGES.flatMap((page) => readingOf(page).flatMap((s) => s.pieces
       .filter((p) => p.kind === 'list' && p.items.every((i) => i.label !== undefined))
       .map(() => `${page.id} · ${s.heading}`)));
@@ -116,7 +116,11 @@ describe('US-77 AC34: the grouping rules', () => {
     expect(labelled('A sentence. Then a colon: here.')).toBeUndefined();
     expect(labelled('Odd:spacing.')).toBeUndefined();
     expect(labelled('30 to 34.9: obesity range, class I. 35 to 39.9: class II. 40 or more: class III.')).toBeUndefined();
-    expect(labelled('Over 65: 40 or more: two bands.')).toBeUndefined();
+    expect(labelled('From 3.36 mmol/L (130 mg/dL): borderline. From 4.14 mmol/L (160 mg/dL): high.')).toBeUndefined();
+    expect(labelled('Under 50: x. 50 or older: y.')).toBeUndefined();
+    expect(labelled('Elevated: 120 to 129 / below 80.')).toEqual({ label: 'Elevated:', text: ' 120 to 129 / below 80.' });
+    expect(pieces([{ kind: 'bullets', items: ['Under 50: x. 50 or older: y.', 'Over 70: z.'] }])[0])
+      .toEqual({ kind: 'list', ordered: false, items: [{ text: 'Under 50: x. 50 or older: y.' }, { text: 'Over 70: z.' }] });
   });
 
   it('keeps the BMI ranges a plain list: one item holds three bands', () => {

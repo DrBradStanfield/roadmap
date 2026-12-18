@@ -182,27 +182,20 @@ struct AboutLibraryLink: View {
 /// The missing-waist card's way to the measuring steps (2026-12-18): a row at the foot of "Measure your waist
 /// circumference", inside the card under a hairline, that opens the waist's own About page, where "Measuring your
 /// waist" comes first. The page and its title are the engine's (`aboutPage(for: "waist")`), so the row says only what
-/// the About link on the waist's page says; when the engine has no page, there is no row. My health pushes the page
-/// (`open`), as it pushes a metric's page.
+/// the About link on the waist's page says. Nothing is drawn until the engine has named the page, and no row when it
+/// has none. My health pushes the page (`open`), as it pushes a metric's page.
 struct MeasureWaistLink: View {
     let engine: HealthEngine
     let open: (LibraryLink) -> Void
-    @State private var link = LibraryLoad<LibraryLink>.loading
+    @State private var link: LibraryLink?
 
     var body: some View {
         Group {
-            if link != .failed {
+            if let link {
                 Divider().padding(.leading, 16)
-                // While the engine is still answering (it answers after My health's own build), a tap waits for the
-                // answer and then opens the page, rather than landing on a dead row (first tap did nothing, 2026-12-18).
-                Button {
-                    Task {
-                        if link == .loading { link = await LibraryLoad(try? engine.aboutPage(for: "waist")) }
-                        if case .loaded(let page) = link { open(page) }
-                    }
-                } label: {
+                Button { open(link) } label: {
                     HStack(spacing: 12) {
-                        Label(link.title.map { "About \($0)" } ?? "About", systemImage: "book.closed")
+                        Label("About \(link.title)", systemImage: "book.closed")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.primary)
                         Spacer(minLength: 8)
@@ -218,14 +211,13 @@ struct MeasureWaistLink: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
+            } else {
+                // Nothing to see, but something on screen, so the task below runs.
+                Color.clear.frame(height: 0).accessibilityHidden(true)
             }
         }
-        .task { if link == .loading { link = await LibraryLoad(try? engine.aboutPage(for: "waist")) } }
+        .task { link = try? await engine.aboutPage(for: "waist") }
     }
-}
-
-private extension LibraryLoad<LibraryLink> {
-    var title: String? { if case .loaded(let link) = self { link.title } else { nil } }
 }
 
 #Preview("Weight and waist") {
