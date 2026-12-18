@@ -2,9 +2,9 @@
 // cholesterolRows and egfrSubject over the screen answer's own rows and tiles, by the phone's row ids
 // (`lab:<series>` for a lab test, else the metric). An optional addition to `myData`: the app draws what it is
 // given, and an absent field draws none of these rows.
-import { LAB_EGFR, TILE_PAGES, egfrSubject, planRows, type ValueSubject } from '../../packages/health-core/src/plan-rows';
-import { cholesterolRows } from '../../packages/health-core/src/plan-topics';
-import type { StatTile } from '../../packages/health-core/src/stat-tiles';
+import { LAB_EGFR, TILE_PAGES, egfrSubject, planRows, type ValueSubject } from './plan-rows';
+import { cholesterolRows } from './plan-topics';
+import type { StatTile } from './stat-tiles';
 
 export interface PhonePlanRows {
   /** The line under weight, the plan's BMI ("BMI 26.3"); null for none. */
@@ -25,12 +25,10 @@ export interface PhonePlanRows {
  *  phone has drawn them. The web shows more (hba1c, creatinine, the lab eGFR, ApoB, LDL, Lp(a)). */
 const PHONE_TILE_PAGES = ['weight', 'waist', 'total_cholesterol'] as const;
 
-const idOf = (subject: ValueSubject) => (subject.kind === 'lab' ? `lab:${subject.seriesKey}` : subject.kind === 'core' ? subject.metric : 'blood_pressure');
-
 type Row = { metric: string; series?: string | null };
 
 /** The plan rows for one screen answer: its My health rows and, while the plan has sections, its tiles. */
-export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } | null }, tiles: readonly StatTile[]): PhonePlanRows {
+export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } | null }, tiles: readonly StatTile[], idOf: (subject: ValueSubject) => string): PhonePlanRows {
   const rows = planRows({ tiles, series: { egfr: [], whtr: [] }, egfrCurrent: null, labEgfrHeld: false, totalCholesterolDay: null });
   const labEgfrHeld = data.labTests.some((r) => r.series === 'lab' && r.metric === LAB_EGFR);
   return {

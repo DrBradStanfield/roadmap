@@ -8,7 +8,7 @@ import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from '../../packag
 import { cellLabel, labRangeMessage } from '../../packages/health-core/src/cell-unit';
 import type { Edit } from './contract';
 import type { EditOutcome } from './my-data';
-import { cellUnitFor, type UnitChoices } from './unit-choices';
+import { cellUnitFor, type UnitChoices } from '../../packages/health-core/src/record-display-units';
 
 /**
  * A lab add (US-25 AC25): health-core's one lab add (`addLabValue`), the web's too. The series' newest

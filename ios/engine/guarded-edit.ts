@@ -6,7 +6,8 @@
 import { isCoreRow } from '../../packages/health-core/src/blood-tests';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEdit, type Edit, type EditOutcome } from './my-data';
-import { lpaUnitOf, readUnitChoices, unitsOf } from './unit-choices';
+import { readUnitChoices } from './unit-choices';
+import { lpaUnitOf, unitsOf } from '../../packages/health-core/src/record-display-units';
 
 export type Refusal = Extract<EditOutcome, { ok: false }>;
 

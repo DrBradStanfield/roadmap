@@ -27,7 +27,7 @@ import { latestActivePerMetric } from '../../packages/health-core/src/measuremen
 import { isVersionMarker } from '../../packages/health-core/src/health-records-import';
 import type { MetricType } from '../../packages/health-core/src/units';
 import { BLOOD_PRESSURE, pressureHistory } from './blood-pressure';
-import { cellUnitFor, type UnitChoices } from './unit-choices';
+import { cellUnitFor, type UnitChoices } from '../../packages/health-core/src/record-display-units';
 import type { EditOutcome } from './my-data';
 import type { FormEdit } from './contract';
 import { cellFromSI, cellLabel, limitCellText, type CellUnit } from '../../packages/health-core/src/cell-unit';
