@@ -190,7 +190,8 @@ export async function readReplies(token: string, topLevelCommentId: string): Pro
 const handleCache = new Map<string, string | null>();
 
 /** Resolve a channel's @handle via channels.list → snippet.customUrl. 1 quota unit,
- *  cached per channel. Returns null on any failure — callers must degrade silently. */
+ *  cached per channel once YouTube answers. Returns null on any failure, not cached, so
+ *  the next call asks again (US-15 AC56a) — callers must degrade silently. */
 export async function resolveHandle(token: string, channelId: string): Promise<string | null> {
   const cached = handleCache.get(channelId);
   if (cached !== undefined) return cached;
@@ -205,20 +206,18 @@ export async function resolveHandle(token: string, channelId: string): Promise<s
     handle = data.items?.[0]?.snippet?.customUrl ?? null;
   } catch (err) {
     Sentry.captureException(err, { tags: { feature: 'youtube-bot', subsystem: 'resolve-handle' } });
+    return null;
   }
   handleCache.set(channelId, handle);
   return handle;
 }
 
-let cachedChannelHandle: string | null | undefined;
-
 /** The channel's @handle (e.g. "@drbradstanfield") — YouTube auto-prefixes it
  *  when a viewer taps Reply on one of our replies, which is the deterministic
- *  "addressed to the bot" signal. Cached for the process lifetime; null when
+ *  "addressed to the bot" signal. Cached as `resolveHandle` caches; null when
  *  the lookup fails (the addressee gate then falls back to original-author-only). */
 export async function getChannelHandle(token: string): Promise<string | null> {
-  if (cachedChannelHandle === undefined) cachedChannelHandle = await resolveHandle(token, CHANNEL_ID!);
-  return cachedChannelHandle;
+  return resolveHandle(token, CHANNEL_ID!);
 }
 
 /**
