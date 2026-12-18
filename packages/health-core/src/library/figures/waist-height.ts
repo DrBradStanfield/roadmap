@@ -74,26 +74,28 @@ export const waistHeight: Scene = {
   layers: [
     { name: 'ground', shapes: [line([0.3, ground], [1.3, ground])], stroke: rule, opacity: 0.4 },
     { name: 'outline', shapes: body, stroke: { colour: 'edge', width: 0.008, round: false } },
-    { name: 'body', shapes: body, fill: { from: [x - 0.25, 0], to: [x + 0.25, 0], stops: [
+    { name: 'body', shapes: body, fill: { kind: 'linear', from: [x - 0.25, 0], to: [x + 0.25, 0], stops: [
       { at: 0.2, colour: 'bodySide' }, { at: 0.4, colour: 'body' },
       { at: 0.6, colour: 'body' }, { at: 0.8, colour: 'bodySide' },
     ] } },
     { name: 'band', shapes: [polygon(start, ...edge, ...waistEdge(0.012).reverse())],
       opacity: smooth([0, 0], [0.15, 1], [riseStart, 1], [riseEnd, 0.5]),
-      fill: { from: [x - 0.1, 0], to: [x + 0.1, 0], stops: [
+      fill: { kind: 'linear', from: [x - 0.1, 0], to: [x + 0.1, 0], stops: [
         { at: 0, colour: 'tapeDark' }, { at: 0.5, colour: 'tapeLight' }, { at: 1, colour: 'tapeDark' },
       ] } },
     { name: 'guide', shapes: [line([x, top], [0.95, top])], stroke: { ...rule, width: 0.003 },
       opacity: smooth([0.12, 0], [0.4, 0.5]) },
     { name: 'bracket', shapes: [path([0.955, top], lines([[0.98, top], [0.98, ground], [0.955, ground]]), false)],
       stroke: { ...rule, trim: smooth([0.12, 0], [0.4, 1]) } },
-    { name: 'half', shapes: [line([0.95, half], smooth<Point>([0.4, [0.95, half]], [0.52, [1.108, half]]))], stroke: rule },
+    // Drawn out by its trim, so it has no stroke at all until it has length.
+    { name: 'half', shapes: [line([0.95, half], [1.108, half])], stroke: { ...rule, trim: smooth([0.4, 0], [0.52, 1]) } },
     { name: 'tape', shapes: [polygon(rise(left), rise(right), [right, ground], [left, ground])],
-      fill: { from: [left, 0], to: [right, 0], stops: [
+      fill: { kind: 'linear', from: [left, 0], to: [right, 0], stops: [
         { at: 0, colour: 'tapeDark' }, { at: 0.5, colour: 'tapeLight' }, { at: 1, colour: 'tape' },
       ] } },
     ...ticks,
+    // The clip cuts the tab at the ground only. It overhangs the tape's sides, so no edge is anti-aliased twice.
     { name: 'tab', shapes: [polygon(rise(left), rise(right), rise(right, 0.012), rise(left, 0.012))],
-      clip: polygon([left, half], [right, half], [right, ground], [left, ground]), fill: 'tab' },
+      clip: polygon([left - 0.01, half], [right + 0.01, half], [right + 0.01, ground], [left - 0.01, ground]), fill: 'tab' },
   ],
 };

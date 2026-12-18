@@ -1,45 +1,31 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { waistHeight } from '../../packages/health-core/src/library/figures/waist-height';
-import { contrastWeight, minimumStroke, palette } from '../../packages/health-core/src/library/figures/palette';
+import { contrastWeight, minimumStroke, miterLimit, palette } from '../../packages/health-core/src/library/figures/palette';
+import { scenes } from '../../packages/health-core/src/library/figures/registry';
 import { figureLabel, replayLabel } from '../../packages/health-core/src/library/figures/playback';
-import { sample } from '../../packages/health-core/src/library/figures/sample';
-import type { Fraction, Location } from '../../packages/health-core/src/library/figures/scene';
+import { validateScene } from '../../packages/health-core/src/library/figures/scene';
+import { libraryFigureJson } from './entry';
+import { sentScenes } from './library';
+import { OPTIONAL_DOORS } from './contract-optional-doors';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const ink = read('../HealthRoadmap/Library/FigureInk.swift');
 
-it('US-77 AC36 waist-height geometry and timing match the native drawing', () => {
-  const swift = read('../HealthRoadmap/Library/WaistHeightFigure.swift');
-  const constants = Object.fromEntries([...swift.matchAll(/static let (\w+) = ([\d.]+)/g)]
-    .map(([, key, value]) => [key, Number(value)]));
-  expect(waistHeight.duration).toBe(constants.duration);
-  expect(waistHeight.segmentEnds).toEqual(JSON.parse(swift.match(/static let segmentEnds = (\[.*?\])/)![1]));
-  expect(waistHeight.aspect).toBe(Number(ink.match(/static let aspect: CGFloat = ([\d.]+)/)?.[1]));
-
-  const layer = (name: string) => waistHeight.layers.find(l => l.name === name)!;
-  const guide = layer('guide').shapes[0], band = layer('band').shapes[0];
-  const split = layer('half').shapes[0], tape = layer('tape').shapes[0];
-  if (guide.kind !== 'line' || band.kind !== 'path' || split.kind !== 'line' || tape.kind !== 'path') {
-    throw new Error('Unexpected waist-height shapes');
+it('US-77 AC37 the iPhone draws waist to height from the shared scene, served by an optional door, with no Swift copy', () => {
+  const answer = JSON.parse(libraryFigureJson('waistHeight'));
+  expect(answer).toEqual(JSON.parse(JSON.stringify({ scene: waistHeight, palette, contrastWeight, minimumStroke })));
+  expect(validateScene(answer.scene)).toBe(true);
+  for (const id of ['waistMeasuring', 'bloodPressureCuff', 'apobParticles', 'later', '__proto__', 'constructor']) {
+    expect(JSON.parse(libraryFigureJson(id)), id).toBeNull();
   }
-  expect(sample(guide.from, 0)).toEqual([constants.figureX, constants.top]);
-  expect(sample(tape.start, 0)).toEqual([constants.tapeX, constants.ground]);
-  expect(sample(tape.segments[0].to, 0)[0]).toBe(constants.tapeX + constants.tapeWidth);
-  expect(sample(band.start, 0)[1] + 0.012).toBeCloseTo(constants.waist, 12);
+  expect(OPTIONAL_DOORS.libraryFigureJson).toMatchObject({ optionalDoor: true, envelope: true });
+  expect(OPTIONAL_DOORS.libraryFigureJson.args.map(([name]) => name)).toEqual(['id']);
+});
 
-  function times(track: Fraction | Location) {
-    if (typeof track === 'number' || Array.isArray(track)) throw new Error('Expected a track');
-    expect(track.easing).toBe('smooth');
-    return track.frames.map(frame => frame.at);
-  }
-  const intervals = Object.fromEntries([...swift.matchAll(/(\w+): ease\(t, ([\d.]+), ([\d.]+)\)/g)]
-    .map(([, key, start, end]) => [key, [Number(start), Number(end)]]));
-  expect(times(layer('band').opacity!)).toEqual([...intervals.band, ...intervals.tape]);
-  expect(times(layer('guide').opacity!)).toEqual(intervals.bracket);
-  expect(times(layer('bracket').stroke!.trim!)).toEqual(intervals.bracket);
-  expect(times(split.to)).toEqual(intervals.split);
-  expect(times(tape.start)).toEqual(intervals.tape);
+it('US-77 AC37 every registered scene passes validateScene when the engine loads, so the door only looks up', () => {
+  expect([...sentScenes.keys()]).toEqual([...scenes.keys()]);
+  for (const id of scenes.keys()) expect(JSON.parse(libraryFigureJson(id)).scene, id).toEqual(JSON.parse(JSON.stringify(scenes.get(id))));
 });
 
 it('US-77 AC36 matches every FigureInk colour and line weight', () => {
@@ -54,7 +40,9 @@ it('US-77 AC36 matches every FigureInk colour and line weight', () => {
       .toEqual(colours(source, mode.startsWith('strong')));
   }
   expect(ink).toContain('weight = strong ? ' + contrastWeight + ' : 1');
-  expect(ink).toContain('max(' + minimumStroke + ', width * scale) * ink.weight');
+  // The Swift drawings' thinnest line and the scene renderer's miter limit, as the format states them.
+  expect(ink).toContain('line(width, minimum: ' + minimumStroke + ', weight: ink.weight)');
+  expect(read('../HealthRoadmap/Library/SceneDrawing.swift')).toContain('static let miterLimit: CGFloat = ' + miterLimit);
 });
 
 it('US-77 AC36 LibraryFigureTests names and exercises the same playback cases in order', () => {

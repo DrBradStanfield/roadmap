@@ -389,7 +389,7 @@ function originalGone(error: unknown): boolean {
   return error instanceof StorageError && (error.status === 404 || error.status === 409 || error.reason === 'not-found');
 }
 // The reference library (library.ts, US-77): static pages, the same for every reader; no door takes a record.
-export { aboutPageFor, libraryIndexJson, libraryPageJson } from './library';
+export { aboutPageFor, libraryFigureJson, libraryIndexJson, libraryPageJson } from './library';
 
 /** How a library page reads, as JSON (health-core libraryReading, US-77 AC34): its sections in reading order, the
  *  words grouped, each drawing and the urgent ground placed; `null` for an id the library does not hold. Optional. */
