@@ -12,7 +12,7 @@ import Foundation
 /// values its own code needs to be safe: keyframe times strictly increasing within 0...1, at least two keyframes, an
 /// aspect within 0.25...4, a duration within 0.1...30, segment ends strictly increasing in (0, 1] and ending at 1, a
 /// stroke width, ellipse, arc and rect radii above 0, each phase inside the play and starting before it ends, a track's
-/// phase one the scene names, a trimmed layer of one shape, and validateScene's array caps. Anything else
+/// phase one the scene names, a trimmed layer of one path or line, and validateScene's array caps. Anything else
 /// fails the read, and the app then draws no drawing; the words stay (US-25 AC74). The shared table
 /// `figure-scene-cases.json` pins this against validateScene.
 struct FigureScene: Decodable, Equatable, Sendable {
@@ -47,7 +47,7 @@ struct FigureScene: Decodable, Equatable, Sendable {
             stroke = try c.decodeIfPresent(Stroke.self, forKey: "stroke")
             clip = try c.decodeIfPresent(Outline.self, forKey: "clip")
             transform = try c.decodeIfPresent(Transform.self, forKey: "transform")
-            try require(stroke?.trim == nil || shapes.count == 1, decoder, "a trimmed layer has one shape")
+            try require(stroke?.trim == nil || (shapes.count == 1 && shapes[0].hasStart), decoder, "a trimmed layer is one path or line")
         }
     }
 
@@ -55,6 +55,14 @@ struct FigureScene: Decodable, Equatable, Sendable {
         case path(Outline)
         case ellipse(center: Track<FigurePoint>, rx: Double, ry: Double)
         case line(from: Track<FigurePoint>, to: Track<FigurePoint>)
+        /// A path or a line: where a trim starts is agreed on every renderer.
+        var hasStart: Bool {
+            switch self {
+            case .path, .line: true
+            case .ellipse, .rect: false
+            }
+        }
+
         /// From one corner to the other, its corners circular with this radius (clamped to half the shorter side).
         case rect(from: Track<FigurePoint>, to: Track<FigurePoint>, radius: Double)
 

@@ -2581,8 +2581,10 @@ app" (Brad 2026-11-23). Pinned by
   reader. Continuous corners were dropped for circular ones (sub-point differences at the ends of limbs); traced
   keyframes for arcs and phases (the answer fell from 49,927 to 8,873 bytes). Each client resolves a layer at a moment
   into draw commands before painting: health-core `resolve.ts` (the web paints it as SVG) and `SceneCommands.swift`
-  (`SceneDrawing` paints it with Canvas); `figure-command-cases.json` pins both, so transform order, gradients under a
-  transform, trim, clips, empty rects and group opacity agree without comparing pixels. Once a build ships, a new need
+  (`SceneDrawing` paints it with Canvas); `figure-command-cases.json` pins the resolved inputs each painter is given
+  (matrix, gradient ends, clip and shape geometry, stroke width, trim, opacity). How each painter applies them, about
+  35 lines per client, is not run by a test. A trim is allowed only on a layer of one path or line: a rect or an
+  ellipse has no start the clients agree on. Once a build ships, a new need
   takes the next version.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no

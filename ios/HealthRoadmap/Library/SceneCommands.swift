@@ -40,6 +40,7 @@ enum SceneCommands {
     /// Every layer of `art` at progress `t`, drawn in `size` points, heavier under Increase Contrast.
     static func commands(_ art: SceneArt, t: Double, size: CGSize, contrast: Double) -> [DrawCommand] {
         let space = FrameSpace(size: size, aspect: art.scene.aspect)
+        guard space.scale > 0 else { return [] } // a layout pass with no size draws nothing
         return art.scene.layers.map { resolve($0, t: t, floor: art.minimumStroke / space.scale, weight: contrast) }
     }
 
@@ -90,11 +91,16 @@ enum SceneCommands {
     }
 
     /// An arc as cubics by the format's one rule (health-core arc.ts): the sweep cut into the fewest equal pieces of at
-    /// most 90 degrees, at least one, each with handles 4/3 tan(piece / 4) of each radius.
+    /// most 90 degrees (the sweep taken to a billionth of a degree), at least one and at most 16, each with handles
+    /// 4/3 tan(piece / 4) of each radius.
     static func arcCubics(_ c: FigurePoint, _ rx: Double, _ ry: Double, _ from: Double, _ to: Double)
         -> (start: CGPoint, cubics: [(CGPoint, CGPoint, CGPoint)]) {
         let at = { (a: Double) in CGPoint(x: c.x + rx * cos(a), y: c.y + ry * sin(a)) }
-        let pieces = max(1, Int((abs(to - from) / 90).rounded(.up)))
+        // The sweep to a billionth of a degree first, as arc.ts does, so a quarter turn that subtraction leaves a hair
+        // over 90 stays one piece. validateScene keeps a sweep within 16 pieces; the cap keeps a reader given anything
+        // else from trapping or allocating without bound.
+        let sweep = (abs(to - from) * 1e9).rounded() / 1e9
+        let pieces = max(1, Int(min(16, (sweep / 90).rounded(.up))))
         let step = (to - from) / Double(pieces) * .pi / 180, handle = 4 / 3 * tan(step / 4)
         let cubics = (0..<pieces).map { i in
             let a = from * .pi / 180 + Double(i) * step, b = a + step

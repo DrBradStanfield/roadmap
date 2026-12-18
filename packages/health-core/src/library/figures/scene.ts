@@ -12,7 +12,8 @@
 // - A layer's clip applies to that layer alone; it does not leak to the next.
 // - Each shape is filled, then stroked, before the next shape.
 // - A stroke with round set has round caps and round joins; otherwise butt caps and miter joins, miter limit 4.
-// - A stroke's trim draws that fraction of the shape from its start, and only a layer of one shape is trimmed.
+// - A stroke's trim draws that fraction of the shape from its start, and only a layer of one path or line is trimmed:
+//   a rect or an ellipse has no start the renderers agree on.
 // - A rect runs from one corner to the other. Its corners are circular, their radius clamped to half its shorter
 //   side, and a rect with no width or height draws nothing.
 // - An arc segment draws a straight line from the current point to its start, then the ellipse's arc from `from` to
@@ -71,8 +72,9 @@ const layer = z.strictObject({
   transform: z.optional(z.strictObject({ translate: location, rotate: degrees })),
 }).check(
   z.refine(l => !!l.stroke || (!!l.fill && l.shapes.every(s => s.kind !== 'line'))),
-  // A trimmed stroke draws one shape, so no renderer must choose between trimming each shape and trimming them as one.
-  z.refine(l => !l.stroke?.trim || l.shapes.length === 1),
+  // A trimmed stroke draws one shape, so no renderer must choose between trimming each shape and trimming them as one,
+  // and that shape is a path or a line, whose start every renderer agrees on.
+  z.refine(l => !l.stroke?.trim || (l.shapes.length === 1 && (l.shapes[0].kind === 'path' || l.shapes[0].kind === 'line'))),
 );
 const window = z.strictObject({ from: unit, to: unit }).check(z.refine(w => w.from < w.to));
 // Every phase a track names, wherever it sits in the scene.

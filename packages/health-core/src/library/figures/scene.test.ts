@@ -68,6 +68,10 @@ const cases: Case[] = [
   { name: 'a keyframe past the end', layer: { opacity: { easing: 'linear', frames: [{ at: 0, value: 0 }, { at: 1.5, value: 1 }] } }, shared: true },
   { name: 'one keyframe', layer: { opacity: { easing: 'linear', frames: [{ at: 0, value: 0 }] } }, shared: true },
   { name: 'an easing no reader knows', layer: { opacity: { easing: 'custom', frames: [{ at: 0, value: 0 }, { at: 1, value: 1 }] } }, shared: true },
+  { name: 'a trimmed path', layer: { shapes: [{ kind: 'path', start: [0, 0], closed: false, segments: [{ kind: 'line', to: [1, 1] }] }],
+    stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
+  { name: 'a trimmed rect', layer: { shapes: [{ kind: 'rect', from: [0, 0], to: [1, 1], radius: 0.1 }], stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
+  { name: 'a trimmed ellipse', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }], stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
   { name: 'a trimmed stroke on two shapes', layer: { shapes: [line, line], stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
   { name: 'a stroke of no width', layer: { stroke: { ...ground.stroke!, width: 0 } }, shared: true },
   { name: 'an ellipse of no width', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0, ry: 0.1 }] }, shared: true },
@@ -96,7 +100,7 @@ const sceneOf = (c: Case) => JSON.parse(JSON.stringify({ ...header, layers: [{ .
 
 it.each(cases)('validateScene: $name', c => {
   const valid = c.name.startsWith('a one-layer') || ['a free-form layer name', 'a trimmed stroke on one shape', 'a linear gradient fill',
-    'a rounded rect', 'a layer transform', 'a square rect rounded to a circle', 'an arc', 'a track on a named phase'].includes(c.name);
+    'a rounded rect', 'a layer transform', 'a square rect rounded to a circle', 'an arc', 'a track on a named phase', 'a trimmed path'].includes(c.name);
   expect(validateScene(sceneOf(c))).toBe(valid);
 });
 
@@ -117,7 +121,7 @@ const table = {
 it('US-77 AC37 the shared scene table is what validateScene decides, for structure and the iPhone guards', () => {
   if (process.env.FIGURE_SCENE_WRITE) writeFileSync(file, JSON.stringify(table) + '\n');
   expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(table);
-  expect(table.cases.filter(c => c.reads).length).toBe(9);
+  expect(table.cases.filter(c => c.reads).length).toBe(10);
   expect(contrastWeight).toBeGreaterThan(0);
   expect(minimumStroke).toBeGreaterThanOrEqual(0);
 });

@@ -239,6 +239,20 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
+    /// US-77 AC38: the arc rule reads the sweep to a billionth of a degree, as arc.ts does (resolve.test.ts holds the
+    /// same angles), caps a sweep at 16 pieces without trapping, and a canvas with no size gets no commands.
+    func testArcPiecesAndAnEmptyCanvas_US77_AC38() throws {
+        let rows: [(Double, Double, Int)] = [(40.0355, 130.0355, 1), (76.01169999999999, 256.0117, 2), (152.0193, 512.0193, 4),
+                                             (0, 90, 1), (0, 90.001, 2), (0, 1e300, 16), (0, -.greatestFiniteMagnitude, 16)]
+        for (from, to, pieces) in rows {
+            XCTAssertEqual(SceneCommands.arcCubics(FigurePoint(x: 0, y: 0), 1, 1, from, to).cubics.count, pieces, "\(from) to \(to)")
+        }
+        let art = try bloodPressure()
+        XCTAssertEqual(SceneCommands.commands(art, t: 1, size: .zero, contrast: 1), [])
+        XCTAssertEqual(SceneCommands.commands(art, t: 1, size: CGSize(width: 343, height: 0), contrast: 1), [])
+        XCTAssertEqual(SceneCommands.commands(art, t: 1, size: CGSize(width: 343, height: 214.375), contrast: 1).count, art.scene.layers.count)
+    }
+
     private enum Token: Equatable { case word(String), number(Double) }
 
     private static func tokens(_ steps: [PathElement]) -> [Token] {
