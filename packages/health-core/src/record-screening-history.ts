@@ -1,3 +1,5 @@
+// Build each screening's test history, newest first, for the iPhone engine
+// today and the web next.
 import { SCREENING_TEST_IDS, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
 import { screeningHistory, type ScreeningHistoryEntry } from './screening-history';
 

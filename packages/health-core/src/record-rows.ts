@@ -1,3 +1,5 @@
+// My health and Settings rows for the iPhone engine today and the web next (US-25 AC5).
+// Show the latest active values in the user's units, with their dates and input ranges.
 import type { RoadmapFile } from './roadmap-file';
 import { latestActivePerMetric } from './measurement-history';
 import { currentValueRows } from './blood-tests';
@@ -147,8 +149,8 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
 
 export const refusesTypedRange = (metric: string): metric is MetricType => metric !== 'psa' && isCellMetric(metric);
 
-/** The words `typedRangeRefusal` refuses a number past each end with, which the phone shows while it
- *  is typed (US-02 AC19); none where it refuses nothing. Height is a profile answer, refused in its own words. */
+/** The phone shows the same words as `typedRangeRefusal` in ios/engine/my-data.ts
+ *  while the user types a number outside the range (US-02 AC19). Height has its own wording. */
 function typedRangeWords(metric: MetricType, unit: CellUnit): { above: string; below: string } | null {
   return metric !== 'height' && refusesTypedRange(metric) ? { above: rangeMessage(metric, unit, 'above'), below: rangeMessage(metric, unit, 'below') } : null;
 }

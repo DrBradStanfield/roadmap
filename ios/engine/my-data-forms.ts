@@ -1,8 +1,5 @@
-// The My data tab's medications, supplements and value history (US-25 AC8, AC9; the record
-// profile, US-77). The medicine questions are health-core's plain record form
-// (record-medication-form.ts); every write is the shared one (record-writes.ts for medicines
-// and screening answers, upsertSupplement) behind the API's own schema. Swift renders what
-// comes out and sends answers back; it decides nothing clinical. Nothing here grades a value.
+// Compute the iPhone plan, check and apply form answers, and assemble lab
+// and metric histories (US-25 AC6, AC8, AC9, US-77).
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { computeRecordPlan, type RecordPlan } from '../../packages/health-core/src/record-plan';

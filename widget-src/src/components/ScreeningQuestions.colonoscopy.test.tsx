@@ -98,7 +98,7 @@ describe('US-07 AC1j: the colonoscopy follow-up time on the web form', () => {
 // US-07 AC1j (Brad 2026-11-12): "The new abnormal result starts the follow-up again." A date write never clears.
 // With a last date later than the follow-up, the form asks the result again (blank, follow-up hidden); choosing
 // Abnormal clears the follow-up status, date and time through screeningWrites, the iPhone's one write path
-// (packages/health-core/src/record-forms.ts). Each date is one select of whole months (US-06 AC16): one choice, one write.
+// (ios/engine/my-data-forms.ts). Each date is one select of whole months (US-06 AC16): one choice, one write.
 describe('US-07 AC1j: a newer last screening asks the result again on the web form', () => {
   const pick = (key: string, value: string) =>
     fireEvent.change(document.querySelector<HTMLSelectElement>(`select#${key}`)!, { target: { value } });

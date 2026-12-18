@@ -1,9 +1,5 @@
-// The iPhone app's My health tab and Settings (US-25 AC4/AC5): record-rows.ts builds their rows. Every write
-// they make is health-core's own function, the one the CLI and the
-// connector use, so the app follows the record's rules without copying them.
-// Values come in and go out in the user's units; the record stores SI. Web
-// twins: the widget's InputPanel.tsx and BloodTestTimeline.tsx, writing through
-// RoadmapStore.
+// Read and create the iPhone record and apply edits from My health and Settings
+// (US-25 AC4/AC5). Writes use the same health-core functions as the CLI and connector.
 import { createEmptyFile, type FileLabValue, type FileMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import type { ReminderHeader } from './contract-reminder-refusal';

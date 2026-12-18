@@ -1,3 +1,5 @@
+// Build the eGFR row and waist-to-height history with their recent trends
+// for the iPhone engine today and the web next (US-62 AC43).
 import type { RoadmapFile } from './roadmap-file';
 import { whtrSeries } from './whtr-series';
 import { egfrSeries } from './plan-series';

@@ -1,7 +1,5 @@
-// Blood pressure as one reading on the phone (US-25 AC17). The record keeps
-// two rows, systolic_bp and diastolic_bp, on the same day, as the web's vitals
-// matrix pairs them (StartingInfoVitals.tsx). This file writes both or
-// neither. record-pressure-history.ts reads them back as pairs.
+// Write blood pressure as one reading on the phone (US-25 AC17).
+// Save both halves on the same day or leave the record unchanged.
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt } from '../../packages/health-core/src/record-edits';
 import { appendPressurePair } from '../../packages/health-core/src/record-edits-pressure';

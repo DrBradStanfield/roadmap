@@ -1,7 +1,5 @@
-// My health's Documents (US-73 AC12, US-14 AC8): the clinic letters and scan
-// results in the record, as the iPhone lists them. Web twin: MyHealth.tsx
-// HealthRecordsSection, with its rules: live rows only, never a lab report's
-// archive row (its values are the record), scan results apart from the rest.
+// Prepare My health document rows and pages for the iPhone (US-73 AC12, US-14 AC8).
+// Each page includes the extracted text, its display blocks and original preview details.
 import { documentBlocks, IPHONE_BLOCK_RULES, type DocumentBlock } from '../../packages/health-core/src/document-blocks';
 import { DOCUMENT_TYPE_LABELS } from '../../packages/health-core/src/document-path';
 import type { DocumentView } from '../../packages/health-core/src/document-save';
