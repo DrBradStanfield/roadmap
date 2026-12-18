@@ -44,8 +44,8 @@
   tag `feature=youtube-bot`) relays upstream Google failures as the exception
   value: OAuth 500s, Cloudflare HTML pages, and (confirmed again 2026-09-08) a
   Data API 503 from `listReplies` in the follow-up pass. Catch topology: the
-  per-thread loops catch and `continue`; token refresh and the top-level list
-  abort the whole tick; a `processFollowUps` throw drops the rest of that pass.
+  per-thread loops catch and `continue`, a `claimComment` throw returns
+  pre-post (12-18); token refresh and the top-level list abort the tick; a `processFollowUps` throw drops the rest of that pass.
   Every direction is no-post and the next tick re-scans, so a single event is
   transient upstream → `wontfix` on sight. Grouping: HTML-page bodies once
   split one cause into two issues; the API paths now truncate to 200-300
@@ -142,7 +142,7 @@
   must be checked against the merge that brings it back (eraseEpoch, LWW,
   marker timing); a guest view for a signed-in user is a fork, not a fallback,
   and our tests proved only the fallback.
-- `[gotcha][supabase]` 2026-09-24, missed 10-15, 10-22..10-24, 10-26, 10-28, 11-09..11-12, 11-22, 11-24 (LEARNINGS read only in part: read it WHOLE) — `SUPABASE_PRODUCT_HEALTH_KEY` is a Bearer
+- `[gotcha][supabase]` 2026-09-24, missed 10-15, 10-22..10-24, 10-26, 10-28, 11-09..11-12, 11-22, 11-24, 12-18 (LEARNINGS read only in part: read it WHOLE) — `SUPABASE_PRODUCT_HEALTH_KEY` is a Bearer
   JWT, not an API key: send `apikey: $SUPABASE_ANON_KEY` (a publishable key)
   + `Authorization: Bearer $SUPABASE_PRODUCT_HEALTH_KEY` (role
   `product_health_ro`, valid to 2027-08-07; the product-health charter has
