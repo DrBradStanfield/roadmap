@@ -690,7 +690,7 @@ Values in mL/kg/min. The table is FRIEND 2022's, unchanged; from 60 the app uses
 | 70–79 | 18 | 20.6 | 25.9 | 15 | 17.2 | 20.8 |
 | 80–89 | 18 | 17.6 | 21.4 | 15 | 15.4 | 18.4 |
 
-Code: the table and Apple's two lines (`APPLE_LOW_FROM_60`) are `packages/health-core/src/vo2max-bands.ts`; the app's engine serves the person's row on My data (`vo2Bands`, ios/engine/my-data.ts, by `calculateAge`), and the app applies its cut-points to a value (`Vo2MaxBands.swift`). Apple Watch estimates VO2 max from submaximal walks, runs and hikes; FRIEND's values come from maximal lab treadmill tests, so the comparison is approximate.
+Code: the table and Apple's two lines (`APPLE_LOW_FROM_60`) are `packages/health-core/src/vo2max-bands.ts`; the app's engine serves the person's row on My data (`vo2Bands`, packages/health-core/src/record-rows.ts, by `calculateAge`), and the app applies its cut-points to a value (`Vo2MaxBands.swift`). Apple Watch estimates VO2 max from submaximal walks, runs and hikes; FRIEND's values come from maximal lab treadmill tests, so the comparison is approximate.
 
 ---
 

@@ -4,7 +4,8 @@
 // leaves it out. Synthetic values. The report's rows are the shared upload's
 // (health-core import-review), as its Save writes them.
 import { describe, expect, it } from 'vitest';
-import { applyEdit, myData, newRecord } from './my-data';
+import { applyEdit, newRecord } from './my-data';
+import { myData } from '../../packages/health-core/src/record-rows';
 import { metricHistory } from './my-data-forms';
 import { historyJson, screenJson } from './entry';
 import { classifyImportValues, reportImportFile, type ImportFile } from '../../packages/health-core/src/import-review';

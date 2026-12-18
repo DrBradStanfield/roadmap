@@ -3,10 +3,11 @@
 // HealthRecordsSection, with its rules: live rows only, never a lab report's
 // archive row (its values are the record), scan results apart from the rest.
 import { documentBlocks, IPHONE_BLOCK_RULES, type DocumentBlock } from '../../packages/health-core/src/document-blocks';
-import { byNewestDocument, DOCUMENT_TYPE_LABELS } from '../../packages/health-core/src/document-path';
-import { documentView, isLabArchiveDocument, type DocumentView } from '../../packages/health-core/src/document-save';
+import { DOCUMENT_TYPE_LABELS } from '../../packages/health-core/src/document-path';
+import type { DocumentView } from '../../packages/health-core/src/document-save';
 import { originalPreview } from '../../packages/health-core/src/file-kinds';
-import type { FileDocument, RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { documentShelf as selectDocuments } from '../../packages/health-core/src/record-documents';
 
 /** One document as its row and its page show it. */
 export interface ShownDocument {
@@ -35,26 +36,7 @@ export interface DocumentShelf {
 }
 
 export function documentShelf(file: RoadmapFile): DocumentShelf {
-  const live = file.documents
-    .filter((d) => !d.deleted && typeof d.id === 'string')
-    .map(complete)
-    .map(documentView)
-    .filter((d) => !isLabArchiveDocument(d))
-    .sort(byNewestDocument);
-  const scan = (d: { documentType: string }) => d.documentType === 'scan_result';
-  return { scans: live.filter(scan).map(shownDocument), others: live.filter((d) => !scan(d)).map(shownDocument) };
-}
-
-/** A legacy row may lack fields the schema now names, or hold one of the wrong type (review
- *  R1): each reads as the web's default, so one old row never breaks the screen or blanks
- *  the list. The stored row is not changed. */
-function complete(d: FileDocument): FileDocument {
-  const text = (value: unknown, otherwise: string) => (typeof value === 'string' ? value : otherwise);
-  return {
-    ...d, title: text(d.title, ''), type: text(d.type, 'other') as FileDocument['type'], date: typeof d.date === 'string' ? d.date : null,
-    extractedText: text(d.extractedText, ''), fileRef: text(d.fileRef, ''), mimeType: text(d.mimeType, ''), addedAt: text(d.addedAt, ''),
-    sourceFileName: typeof d.sourceFileName === 'string' ? d.sourceFileName : null,
-  };
+  return selectDocuments(file, shownDocument);
 }
 
 function shownDocument(d: DocumentView): ShownDocument {
