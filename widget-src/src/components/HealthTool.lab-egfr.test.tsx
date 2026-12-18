@@ -31,10 +31,14 @@ vi.mock('./InputPanel', async (importOriginal) => {
   const { InputPanel: Real } = await importOriginal<typeof import('./InputPanel')>();
   return { InputPanel: (props: Parameters<typeof Real>[0]) => { seen.panel = props; return seen.realPanel ? <Real {...props}/> : null; } };
 });
-vi.mock('./ResultsPanel', async (importOriginal) => {
-  const real = await importOriginal<typeof import('./ResultsPanel')>();
-  // The plan My health draws (US-62 phase 5): what usePlanView is given.
-  return { ...real, usePlanView: (options: Parameters<typeof real.usePlanView>[0]) => { seen.results = options.results; seen.tiles = options.tiles; return real.usePlanView(options); } };
+vi.mock('../hooks/usePlanRows', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../hooks/usePlanRows')>();
+  return { ...real, usePlanRows: (options: Parameters<typeof real.usePlanRows>[0]) => {
+    const rows = real.usePlanRows(options);
+    seen.results = options.results;
+    seen.tiles = rows.tiles;
+    return rows;
+  } };
 });
 
 import { HealthTool } from './HealthTool';

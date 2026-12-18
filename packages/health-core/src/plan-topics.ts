@@ -89,7 +89,7 @@ export const cholesterolRows = (nonHdl: boolean): TopicRow[] =>
   LIPID_ROW_METRICS.flatMap((m) => (m === 'hdl' && nonHdl ? [core(m), { kind: 'nonHdl' } as const] : [core(m)]));
 
 /** Each topic's rows (US-62 AC21). */
-function topicRows(facts: PlanTopicFacts): Partial<Record<TopicId, TopicRow[]>> {
+export function topicRows(facts: PlanTopicFacts): Partial<Record<TopicId, TopicRow[]>> {
   const shows = (row: DerivedRow) => facts.derived[row];
   const egfr: TopicRow[] = shows('egfr') ? [{ kind: 'egfr' }] : [];
   // Which series, not their trends: the day only moves a trend's window.
