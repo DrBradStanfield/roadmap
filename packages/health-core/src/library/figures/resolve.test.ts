@@ -1,8 +1,8 @@
 // US-77 AC38: what each layer paints at a moment, resolved once by the format's rules. The case table
-// (__fixtures__/figure-command-cases.json) is this file's output: both scenes at eight moments, plus Increase Contrast
+// (__fixtures__/figure-command-cases.json) is this file's output: every scene at eight moments, plus Increase Contrast
 // at two, drawn 343 points wide. LibraryFigureTests compares the iPhone's resolver with it and FigureStage.test.tsx
 // what the web draws, so both clients' painters are given the same inputs: matrix, gradient ends, clip and shape
-// geometry, stroke width, trim and opacity. How each painter applies them (about 35 lines per client) is not run by
+// geometry, stroke width, trim and opacity (US-77 AC39 added radial gradients, stop opacity and scale). How each painter applies them (about 35 lines per client) is not run by
 // a test here. Rewrite it only for a deliberate change:
 // FIGURE_COMMAND_WRITE=1 npx vitest run <this file>.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ const table = {
     .map(([t, weight]) => ({ figure, t, weight, commands: scene.layers.map(l => resolve(l, t, scene.phases, minimumStroke / scale, weight)) }))),
 };
 
-it('US-77 AC38 the shared command table is what resolve.ts gives for both scenes', () => {
+it('US-77 AC38, AC39 the shared command table is what resolve.ts gives for every scene', () => {
   if (process.env.FIGURE_COMMAND_WRITE) writeFileSync(file, JSON.stringify(table) + '\n');
   expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(JSON.parse(JSON.stringify(table)));
   const all = table.cases.flatMap(c => c.commands);
@@ -31,6 +31,9 @@ it('US-77 AC38 the shared command table is what resolve.ts gives for both scenes
   expect(all.some(c => c.trim > 0 && c.trim < 1)).toBe(true);
   expect(all.some(c => c.opacity > 0 && c.opacity < 1)).toBe(true);
   expect(all.some(c => c.name === 'bars' && c.shapes.length === 0)).toBe(true);
+  expect(all.some(c => typeof c.fill === 'object' && c.fill.kind === 'radial' && c.fill.stops.some(s => s.opacity !== undefined))).toBe(true);
+  expect(all.some(c => c.matrix && c.matrix[0] !== c.matrix[3])).toBe(true); // scaled across only
+  expect(all.some(c => c.matrix && c.matrix[0] === 0 && c.matrix[3] === 0)).toBe(true); // flattened: draws nothing
   expect(all.some(c => c.shapes.some(s => s.kind === 'path' && s.elements.length > 4 && s.elements[1][0] === 'L'))).toBe(true);
 });
 

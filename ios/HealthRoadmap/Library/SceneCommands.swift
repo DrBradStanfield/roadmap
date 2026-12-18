@@ -25,7 +25,7 @@ struct DrawCommand: Equatable, Sendable {
 
     let name: String
     let opacity: Double
-    /// The layer's transform: turned, then moved.
+    /// The layer's transform: scaled, turned, then moved.
     let matrix: CGAffineTransform?
     let clip: [PathElement]?
     /// A rect with no width or height is left out.
@@ -48,8 +48,9 @@ enum SceneCommands {
     static func resolve(_ layer: FigureScene.Layer, t: Double, floor: Double, weight: Double) -> DrawCommand {
         let trim = layer.stroke?.trim?.at(t) ?? 1
         let matrix = layer.transform.map { move in
-            let by = move.translate.at(t), turn = move.rotate.at(t) * .pi / 180
-            return CGAffineTransform(a: cos(turn), b: sin(turn), c: -sin(turn), d: cos(turn), tx: by.x, ty: by.y)
+            let by = move.translate.at(t), turn = move.rotate.at(t) * .pi / 180, scale = move.scale?.at(t) ?? FigurePoint(x: 1, y: 1)
+            return CGAffineTransform(a: scale.x * cos(turn), b: scale.x * sin(turn), c: -scale.y * sin(turn), d: scale.y * cos(turn),
+                                     tx: by.x, ty: by.y)
         }
         let stroke = layer.stroke.flatMap { s in
             trim > 0 ? DrawCommand.Stroke(colour: s.colour, width: max(floor, s.width) * weight, round: s.round) : nil
@@ -114,4 +115,26 @@ enum SceneCommands {
 
 extension FigurePoint {
     var cg: CGPoint { CGPoint(x: x, y: y) }
+}
+
+/// Frame units to points: a scene is laid out in a box `aspect` wide and 1 tall (y down), scaled to fit the space it is
+/// given and centred in it.
+struct FrameSpace {
+    let scale: CGFloat
+    let origin: CGPoint
+
+    init(size: CGSize, aspect: CGFloat) {
+        scale = min(size.height, size.width / aspect)
+        origin = CGPoint(x: (size.width - scale * aspect) / 2, y: (size.height - scale) / 2)
+    }
+
+    var transform: CGAffineTransform {
+        CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
+    }
+
+    /// Smooth 0-to-1 progress of `t` across `start...end`: 0 before, 1 after, eased between (sample.ts `ease`).
+    static func ease(_ t: Double, _ start: Double, _ end: Double) -> Double {
+        let x = min(max((t - start) / (end - start), 0), 1)
+        return x * x * (3 - 2 * x)
+    }
 }

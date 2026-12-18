@@ -2,8 +2,8 @@ import Foundation
 
 /// A library drawing as data: health-core's figure format, version 1 (packages/health-core/src/library/figures/scene.ts),
 /// served by `libraryFigureJson`. The frame is `aspect` wide and 1 tall, y down. Layers draw in order; each has shapes
-/// (paths of lines, curves and arcs; ellipses; lines; rounded rects), a fill (a colour name or a linear gradient), a
-/// stroke, an opacity, a clip and a transform, and any point, fraction or angle may move over the play as keyframes,
+/// (paths of lines, curves and arcs; ellipses; lines; rounded rects), a fill (a colour name or a linear or radial
+/// gradient), a stroke, an opacity, a clip and a transform, and any point, fraction or angle may move over the play as keyframes,
 /// on the play's progress or on a named phase's eased progress. Read it with `FigureScene.read`, which hands each
 /// track its phase's window.
 ///
@@ -11,7 +11,7 @@ import Foundation
 /// reader checks the structure (the version, every key, kind and easing; `SceneArt` the colour names) and only the
 /// values its own code needs to be safe: keyframe times strictly increasing within 0...1, at least two keyframes, an
 /// aspect within 0.25...4, a duration within 0.1...30, segment ends strictly increasing in (0, 1] and ending at 1, a
-/// stroke width, ellipse, arc and rect radii above 0, each phase inside the play and starting before it ends, a track's
+/// stroke width, ellipse, arc, rect and radial gradient radii above 0, each phase inside the play and starting before it ends, a track's
 /// phase one the scene names, a trimmed layer of one path or line, and validateScene's array caps. Anything else
 /// fails the read, and the app then draws no drawing; the words stay (US-25 AC74). The shared table
 /// `figure-scene-cases.json` pins this against validateScene.
@@ -131,39 +131,64 @@ struct FigureScene: Decodable, Equatable, Sendable {
         }
     }
 
-    /// A solid colour by its palette name, or a gradient (`kind`, only `linear` in version 1) in frame units.
+    /// A solid colour by its palette name, or a linear or radial gradient (`kind`) in frame units.
     enum Fill: Decodable, Equatable, Sendable {
         case colour(String)
         case linear(from: FigurePoint, to: FigurePoint, stops: [Stop])
+        /// From its centre out to its radius, the last stop held beyond.
+        case radial(center: FigurePoint, radius: Double, stops: [Stop])
 
         struct Stop: Decodable, Equatable, Sendable {
             let at: Double
             let colour: String
+            /// 1 when absent.
+            let opacity: Double?
             init(from decoder: Decoder) throws {
-                let c = try strictContainer(decoder, ["at", "colour"])
+                let c = try strictContainer(decoder, ["at", "colour", "opacity"])
                 at = try c.decode(Double.self, forKey: "at")
                 colour = try c.decode(String.self, forKey: "colour")
+                opacity = try c.decodeIfPresent(Double.self, forKey: "opacity")
+            }
+        }
+
+        var stops: [Stop] {
+            switch self {
+            case .colour: []
+            case .linear(_, _, let stops), .radial(_, _, let stops): stops
             }
         }
 
         init(from decoder: Decoder) throws {
             if let name = try? decoder.singleValueContainer().decode(String.self) { self = .colour(name); return }
-            let c = try strictContainer(decoder, ["kind", "from", "to", "stops"])
-            try require(try c.decode(String.self, forKey: "kind") == "linear", decoder, "no such gradient")
-            self = .linear(from: try c.decode(FigurePoint.self, forKey: "from"), to: try c.decode(FigurePoint.self, forKey: "to"),
-                           stops: try capped(c.decode([Stop].self, forKey: "stops"), 128, decoder))
+            let kind = try decoder.container(keyedBy: SceneField.self).decode(String.self, forKey: "kind")
+            switch kind {
+            case "linear":
+                let c = try strictContainer(decoder, ["kind", "from", "to", "stops"])
+                self = .linear(from: try c.decode(FigurePoint.self, forKey: "from"), to: try c.decode(FigurePoint.self, forKey: "to"),
+                               stops: try capped(c.decode([Stop].self, forKey: "stops"), 128, decoder))
+            case "radial":
+                let c = try strictContainer(decoder, ["kind", "center", "radius", "stops"])
+                let radius = try c.decode(Double.self, forKey: "radius")
+                try require(radius > 0, decoder, "a radial gradient has a radius")
+                self = .radial(center: try c.decode(FigurePoint.self, forKey: "center"), radius: radius,
+                               stops: try capped(c.decode([Stop].self, forKey: "stops"), 128, decoder))
+            default: throw unreadable(decoder, "no such gradient")
+            }
         }
     }
 
-    /// Turns a layer by `rotate` degrees (clockwise, y down) about the origin, then moves it by `translate`.
+    /// Scales a layer by `scale` (x and y, 1 when absent) about the origin, turns it by `rotate` degrees (clockwise,
+    /// y down), then moves it by `translate`.
     struct Transform: Decodable, Equatable, Sendable {
         let translate: Track<FigurePoint>
         let rotate: Track<Double>
+        let scale: Track<FigurePoint>?
 
         init(from decoder: Decoder) throws {
-            let c = try strictContainer(decoder, ["translate", "rotate"])
+            let c = try strictContainer(decoder, ["translate", "rotate", "scale"])
             translate = try c.decode(Track<FigurePoint>.self, forKey: "translate")
             rotate = try c.decode(Track<Double>.self, forKey: "rotate")
+            scale = try c.decodeIfPresent(Track<FigurePoint>.self, forKey: "scale")
         }
     }
 
@@ -203,12 +228,8 @@ struct FigureScene: Decodable, Equatable, Sendable {
     var colourNames: Set<String> {
         Set(layers.flatMap { layer -> [String] in
             var names = layer.stroke.map { [$0.colour] } ?? []
-            switch layer.fill {
-            case .colour(let name): names.append(name)
-            case .linear(_, _, let stops): names += stops.map(\.colour)
-            case nil: break
-            }
-            return names
+            if case .colour(let name) = layer.fill { names.append(name) }
+            return names + (layer.fill?.stops.map(\.colour) ?? [])
         })
     }
 }

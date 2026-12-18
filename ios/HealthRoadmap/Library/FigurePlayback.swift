@@ -92,25 +92,26 @@ enum FigurePlayback: Equatable, Sendable {
 /// A library drawing on its ground, as `FigurePlayback` says: the play's progress each frame, or a tapped step's moment.
 /// VoiceOver hears one element, "Illustration": the words beside it say what it shows.
 struct FigureStage: View {
-    let figure: StagedFigure
+    let figure: SceneArt
     let playback: FigurePlayback
     let send: (FigurePlayback.Event) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let step = playback.shownStep.flatMap { $0 < figure.segmentEnds.count ? $0 : nil }
+        let ends = figure.scene.segmentEnds
+        let step = playback.shownStep.flatMap { $0 < ends.count ? $0 : nil }
         ZStack {
             // The play stays on stage for the stage's whole life, only hidden under a tapped step's moment, so its clock
             // keeps the settled value and a replay animates from there instead of starting at the first segment's end.
-            Clocked(clock: playback.clock(figure.segmentEnds), run: playback.run) { figure.drawing(at: $0) }
+            Clocked(clock: playback.clock(ends), run: playback.run) { SceneDrawing(art: figure, t: $0) }
                 .animation(.easeInOut(duration: 0.3)) { $0.opacity(step == nil ? 1 : 0) }
             if let step {
-                figure.drawing(at: figure.segmentEnds[step])
+                SceneDrawing(art: figure, t: ends[step])
                     .id(step)
                     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
             }
         }
-        .aspectRatio(figure.aspect, contentMode: .fit)
+        .aspectRatio(figure.scene.aspect, contentMode: .fit)
         .frame(maxWidth: .infinity)
         .figureGround(figure)
         .accessibilityElement(children: .ignore)
@@ -147,81 +148,27 @@ private struct Clocked<Drawing: View>: View, Animatable {
     var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
 }
 
-/// A section's drawing as this build draws it: health-core's scene (`libraryFigureJson`, US-77 AC37, AC38), or one of
-/// the two drawings still drawn in Swift, each with its timing beside its frame's `at(t)`.
-enum StagedFigure: Equatable, Sendable {
-    case scene(SceneArt)
-    case waistMeasuring, apobParticles
-
-    /// How long one play lasts, in seconds.
-    var duration: Double {
-        switch self {
-        case .scene(let art): art.scene.duration
-        case .waistMeasuring: WaistMeasureFrame.duration
-        case .apobParticles: ApoBFrame.duration
-        }
-    }
-
-    /// Where each segment of the play ends, 0 to 1; a play with more than one marks the steps it goes with.
-    var segmentEnds: [Double] {
-        switch self {
-        case .scene(let art): art.scene.segmentEnds
-        case .waistMeasuring: WaistMeasureFrame.segmentEnds
-        case .apobParticles: ApoBFrame.segmentEnds
-        }
-    }
-
-    /// The frame's width for a height of 1.
-    var aspect: CGFloat { if case .scene(let art) = self { art.scene.aspect } else { FrameSpace.aspect } }
-
+/// A section's drawing is health-core's scene (`libraryFigureJson`, US-77 AC37, AC38, AC39).
+extension SceneArt {
     /// Whether a list of `count` steps goes with the play, one segment each: then the step being drawn is marked and a
     /// tap on a step shows its moment. A list of another length is not tied, so no step marks the wrong moment.
-    func tiesSteps(_ count: Int) -> Bool { segmentEnds.count > 1 && count == segmentEnds.count }
-
-    /// The drawing at progress `t`, 0 to 1.
-    @MainActor @ViewBuilder
-    func drawing(at t: Double) -> some View {
-        switch self {
-        case .scene(let art): SceneDrawing(art: art, t: t)
-        case .waistMeasuring: WaistMeasureDrawing(frame: .at(t))
-        case .apobParticles: ApoBDrawing(frame: .at(t))
-        }
-    }
-}
-
-extension LibraryFigureKey {
-    /// The drawing for this name: its scene when the engine serves one, else the Swift drawing this build has. Per
-    /// US-25 AC74 Swift keeps no copy of a drawing health-core serves: without its scene, waist to height, blood
-    /// pressure (and a name this build does not know) draw nothing, and the words are all still there.
-    func staged(_ art: SceneArt?) -> StagedFigure? {
-        if let art { return .scene(art) }
-        switch self {
-        case .waistMeasuring: return .waistMeasuring
-        case .apobParticles: return .apobParticles
-        case .waistHeight, .bloodPressureCuff, .unknown: return nil
-        }
-    }
+    func tiesSteps(_ count: Int) -> Bool { scene.segmentEnds.count > 1 && count == scene.segmentEnds.count }
 }
 
 extension LibraryRead {
-    /// The drawing a section names, as this build draws it, or nil.
-    func figure(for section: LibraryReadingSection) -> StagedFigure? {
-        section.figure.flatMap { $0.staged(figures[$0]) }
+    /// The drawing a section names, or nil. Per US-25 AC74 Swift keeps no copy of any drawing: without the engine's
+    /// scene (an engine without the door, or a name this build does not know) the section draws nothing, and every
+    /// word is still there.
+    func figure(for section: LibraryReadingSection) -> SceneArt? {
+        section.figure.flatMap { figures[$0] }
     }
 }
 
 extension View {
     /// A drawing's ground: the plan cards' rounded shape, a faint wash of the accent from the top, in the scene's own
-    /// palette for a scene and in `FigureInk` for a Swift drawing.
-    func figureGround(_ figure: StagedFigure) -> some View { modifier(FigureGround(colours: figure.ground)) }
-}
-
-extension StagedFigure {
-    /// The ground's top and bottom colours for an appearance.
-    func ground(_ scheme: ColorScheme, _ contrast: ColorSchemeContrast) -> (top: Color, bottom: Color) {
-        if case .scene(let art) = self { return (art.colour("groundTop", scheme, contrast), art.colour("groundBottom", scheme, contrast)) }
-        let ink = FigureInk(scheme, contrast)
-        return (ink.groundTop, ink.groundBottom)
+    /// palette.
+    func figureGround(_ figure: SceneArt) -> some View {
+        modifier(FigureGround(colours: { (figure.colour("groundTop", $0, $1), figure.colour("groundBottom", $0, $1)) }))
     }
 }
 

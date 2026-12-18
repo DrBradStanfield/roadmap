@@ -2565,9 +2565,8 @@ app" (Brad 2026-11-23). Pinned by
   round-capped and round-joined, others butt-capped and mitered at limit 4, trim only on one shape. `Track.at` samples as
   `sample.ts` does (`figure-sample-cases.json`). Per US-25 AC74 Swift keeps no copy of the drawing: without the answer
   waist to height draws nothing and the page keeps every word. `FigurePlayback` stays the iPhone's playback machine; a
-  scene's progress is its animated clock. The three drawings the format cannot express yet (waist measuring, blood
-  pressure, ApoB) stay in Swift with `FigureInk`, whose colours `library-figure.test.ts` keeps equal to the shared
-  palette; a scene the engine serves for one of them takes its place. One `FigureGround` draws every drawing's ground
+  scene's progress is its animated clock. Since AC39 all four drawings are scenes, and Swift draws none of its own
+  (below). One `FigureGround` draws every drawing's ground
   from a top and bottom colour pair. Exported frames of the Swift drawing and the scene matched to anti-aliasing only.
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
@@ -2586,6 +2585,19 @@ app" (Brad 2026-11-23). Pinned by
   35 lines per client, is not run by a test. A trim is allowed only on a layer of one path or line: a rect or an
   ellipse has no start the clients agree on. Once a build ships, a new need
   takes the next version.
+- **All four drawings as data (US-77 AC39, 2026-12-19):** waist measuring (`library/figures/waist-measure.ts`) and ApoB
+  (`apob.ts`) moved to health-core's scenes too, so every library drawing is one scene that the iPhone draws through
+  `SceneDrawing` and the web through `FigureStage`. `ApoBFigure.swift`, `WaistMeasureFigure.swift` and `FigureInk.swift`
+  are gone, with `StagedFigure` (a section's drawing is now its `SceneArt`) and the Swift path helpers; `FrameSpace`
+  moved to `SceneCommands.swift`. Without the answer no drawing is drawn and the page keeps every word (US-25 AC74).
+  Version 1 grew by three features, each in the schema, the Swift reader and both painters: a `radial` gradient
+  (centre and radius), an optional `opacity` on a gradient stop, and an optional `scale` on a layer transform (x and
+  y, applied before the turn). On the iPhone the context now takes the layer's matrix, carried into points, as an SVG
+  group does, so strokes, clip and gradient scale with the layer on both clients; shapes stay laid out in points,
+  because SwiftUI flattened small corners drawn in frame units. A layer flattened by a scale of 0 draws nothing. A
+  layer's opacity is set on the context its group is drawn into, so the group composites once, as SVG's does. Why each: the ApoB particles are lit by a radial gradient and HDL fades to a
+  translucent edge; the rib shading fades from clear; the ApoB marks pop out from their foot and the waist tape's ring
+  widens with the breath and settles snug, which a scale says in one track where moving every point would not.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.

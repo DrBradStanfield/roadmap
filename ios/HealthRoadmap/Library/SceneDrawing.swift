@@ -46,14 +46,14 @@ struct SceneArt: Equatable, Sendable {
     /// "#RRGGBB" as a colour.
     private static func hex(_ text: String) -> Color? {
         guard text.count == 7, text.first == "#", let value = UInt32(text.dropFirst(), radix: 16) else { return nil }
-        return FigureInk.rgb(value)
+        return Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
 }
 
 /// A scene drawn at progress `t`, 0 to 1: `SceneCommands` resolves each layer, and this paints what it gives by the
 /// format's paint rules (scene.ts), as the web's FigureFrame does: each layer one group under its opacity, its
 /// transform and its own clip, each shape filled then stroked; a round stroke has round caps and joins, any other butt
-/// caps and miter joins at limit 4; a trim draws that much of the shape.
+/// caps and miter joins at limit 4; a trim draws that much of the shape; a gradient stop carries its opacity.
 struct SceneDrawing: View {
     let art: SceneArt
     let t: Double
@@ -65,8 +65,8 @@ struct SceneDrawing: View {
     var body: some View {
         Canvas { context, size in
             let space = FrameSpace(size: size, aspect: art.scene.aspect)
-            let weight = contrast == .increased ? art.contrastWeight : 1
-            for command in SceneCommands.commands(art, t: t, size: size, contrast: weight) { paint(command, in: &context, space) }
+            let weight = contrast == .increased ? art.contrastWeight : 1, toFrame = space.transform.inverted()
+            for command in SceneCommands.commands(art, t: t, size: size, contrast: weight) { paint(command, in: &context, space, toFrame) }
         }
         .accessibilityHidden(true)
     }
@@ -102,14 +102,22 @@ struct SceneDrawing: View {
 
     private func colour(_ name: String) -> Color { art.colour(name, scheme, contrast) }
 
-    private func paint(_ command: DrawCommand, in context: inout GraphicsContext, _ space: FrameSpace) {
-        guard command.opacity > 0 else { return }
-        let toPoints = (command.matrix ?? .identity).concatenating(space.transform)
+    /// Each layer is drawn under its own transform, as an SVG group is, so its strokes, clip and gradient scale with it.
+    /// Its shapes are laid out in points and the context takes the layer's matrix carried into points: curves stay
+    /// smooth at any size (in frame units a small corner would be flattened). A layer flattened by a scale of 0 draws
+    /// nothing.
+    /// The layer's opacity is set on the context its group is drawn into, so the group composites once at that opacity;
+    /// set inside the group it would apply to each shape and stroke, and overlaps would darken.
+    private func paint(_ command: DrawCommand, in context: inout GraphicsContext, _ space: FrameSpace, _ toFrame: CGAffineTransform) {
+        let matrix = command.matrix ?? .identity, points = space.transform
+        guard command.opacity > 0, matrix.a * matrix.d - matrix.b * matrix.c != 0 else { return }
+        let fill = command.fill.map { shading($0, points, space.scale) }
         let draw = { (context: inout GraphicsContext) in
-            if let clip = command.clip { context.clip(to: Self.path(clip).applying(toPoints)) }
+            context.concatenate(toFrame.concatenating(matrix).concatenating(points))
+            if let clip = command.clip { context.clip(to: Self.path(clip).applying(points)) }
             for shape in command.shapes {
-                let outline = Self.path(shape).applying(toPoints)
-                if let fill = command.fill, !shape.isLine { context.fill(outline, with: shading(fill, toPoints)) }
+                let outline = Self.path(shape).applying(points)
+                if let fill, !shape.isLine { context.fill(outline, with: fill) }
                 if let stroke = command.stroke {
                     context.stroke(command.trim < 1 ? outline.trimmedPath(from: 0, to: command.trim) : outline, with: .color(colour(stroke.colour)),
                                    style: Self.style(round: stroke.round, width: stroke.width * space.scale))
@@ -117,22 +125,22 @@ struct SceneDrawing: View {
             }
         }
         if command.opacity < 1 {
-            context.drawLayer { group in
-                group.opacity = command.opacity
-                draw(&group)
-            }
+            var outer = context
+            outer.opacity = command.opacity
+            outer.drawLayer { group in draw(&group) }
         } else {
             var group = context
             draw(&group)
         }
     }
 
-    private func shading(_ fill: FigureScene.Fill, _ toPoints: CGAffineTransform) -> GraphicsContext.Shading {
+    private func shading(_ fill: FigureScene.Fill, _ points: CGAffineTransform, _ scale: CGFloat) -> GraphicsContext.Shading {
+        let gradient = Gradient(stops: fill.stops.map { .init(color: colour($0.colour).opacity($0.opacity ?? 1), location: $0.at) })
         switch fill {
-        case .colour(let name): .color(colour(name))
-        case .linear(let from, let to, let stops):
-            .linearGradient(Gradient(stops: stops.map { .init(color: colour($0.colour), location: $0.at) }),
-                            startPoint: from.cg.applying(toPoints), endPoint: to.cg.applying(toPoints))
+        case .colour(let name): return .color(colour(name))
+        case .linear(let from, let to, _): return .linearGradient(gradient, startPoint: from.cg.applying(points), endPoint: to.cg.applying(points))
+        case .radial(let center, let radius, _):
+            return .radialGradient(gradient, center: center.cg.applying(points), startRadius: 0, endRadius: radius * scale)
         }
     }
 }
