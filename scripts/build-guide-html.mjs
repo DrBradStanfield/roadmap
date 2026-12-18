@@ -81,12 +81,14 @@ body = body.replace(
 // A copy box is a fence the reader is meant to take whole: the setup prompt, a
 // config block, a server address. A guide may hold several, so the button
 // copies its own <pre> rather than one prompt baked into the script.
+// The hint a box carries without the script, and after a copy the browser refused.
+const HAND_COPY = 'Select the whole block below and copy it.';
 let copyBoxes = 0;
 body = body.replace(/^```(?:bootstrap-prompt|copy-box)\n([\s\S]*?)\n```$/gm, (_, text) => {
   copyBoxes += 1;
   return hold(
     noScript
-      ? `<div class="rmg-promptbox"><p class="rmg-hint">Select the whole block below and copy it.</p><pre>${esc(text)}</pre></div>`
+      ? `<div class="rmg-promptbox"><p class="rmg-hint">${HAND_COPY}</p><pre>${esc(text)}</pre></div>`
       : `<div class="rmg-promptbox"><button class="rmg-copy" type="button">Copy</button><pre>${esc(text)}</pre></div>`,
   );
 });
@@ -198,10 +200,18 @@ const script = noScript || !copyBoxes ? '' : `
 document.querySelectorAll('.rmg-copy').forEach(function (el) {
   var pre = el.parentNode.querySelector('pre');
   el.addEventListener('click', function () {
-    if (navigator.clipboard && pre) navigator.clipboard.writeText(pre.textContent);
-    var was = el.textContent;
-    el.textContent = 'Copied';
-    setTimeout(function () { el.textContent = was; }, 1500);
+    el.disabled = true;
+    new Promise(function (done) { done(navigator.clipboard.writeText(pre.textContent)); }).then(function () {
+      el.disabled = false;
+      el.textContent = 'Copied';
+      setTimeout(function () { el.textContent = 'Copy'; }, 1500);
+    }, function () {
+      var hint = document.createElement('p');
+      hint.className = 'rmg-hint';
+      hint.textContent = ${JSON.stringify(HAND_COPY)};
+      el.parentNode.replaceChild(hint, el);
+      getSelection().selectAllChildren(pre);
+    });
   });
 });
 </script>`;
