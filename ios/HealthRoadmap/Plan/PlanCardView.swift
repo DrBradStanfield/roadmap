@@ -6,6 +6,8 @@ struct PlanCardView: View {
     let card: PlanCard
     /// Opens "Do you drink alcohol?" (US-60); only the reduce-alcohol suggestion offers it.
     var askAboutAlcohol: AlcoholQuestion? = nil
+    /// A row at the foot of the card, under a hairline, inside its ground (the missing-waist card's About row).
+    var footer: AnyView? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -20,6 +22,10 @@ struct PlanCardView: View {
                 }
             } else if let suggestion = card.suggestions.first {
                 SuggestionRow(suggestion: suggestion, showsIcon: true, dismiss: dismiss(for: suggestion))
+            }
+            if let footer {
+                Divider().padding(.leading, 16)
+                footer
             }
         }
         .cardGround()

@@ -55,6 +55,8 @@ struct MyDataView: View {
     /// US-56: Apple Health's sleep and fitness metrics, read live; the one whose page is pushed.
     @Environment(LiveHealth.self) private var live: LiveHealth?
     @State var liveDetail: LiveMetric?
+    /// The library page pushed from a plan card's foot (the missing-waist card's About row).
+    @State var libraryPage: LibraryLink?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.analytics) var analytics
     @Environment(\.dismiss) private var dismiss
@@ -78,6 +80,7 @@ struct MyDataView: View {
             .navigationDestination(item: $detail) { row in
                 MetricDetailView(store: store, row: row, saved: saved)
             }
+            .navigationDestination(item: $libraryPage) { LibraryPageView(engine: engine, id: $0.id) }
             .navigationDestination(item: $liveDetail) { metric in
                 if let live { LiveHealthPage(live: live, metric: metric, bands: metric == .vo2Max ? store.myData?.vo2Bands?.value : nil) }
             }

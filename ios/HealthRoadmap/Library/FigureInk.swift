@@ -1,0 +1,84 @@
+import SwiftUI
+
+/// The library drawings' colours, for light and dark mode and Increase Contrast: a warm neutral body with a slightly
+/// darker edge, quiet landmarks, the brand teal-green tape (the accent's own two values, AccentColor.colorset), and a
+/// ground washed faintly with the accent. Fixed values rather than system colours, so a drawing looks the same
+/// wherever it is drawn, and a preview or a still exported from it matches the phone.
+struct FigureInk {
+    let groundTop, groundBottom: Color
+    /// The body: its lit middle, its sides, its edge, and the arms beside it.
+    let body, bodySide, edge, arm: Color
+    /// Rib margin, hip crests, navel.
+    let landmark: Color
+    /// The tape: its face, its lit middle, where it turns round the sides and behind, its ticks and its end tab.
+    let tape, tapeLight, tapeDark, tick, tab: Color
+    /// The soft markers on the landmarks and the halfway guide.
+    let marker: Color
+    /// The height bracket and the ground line.
+    let rule: Color
+    /// Line widths grow by this much under Increase Contrast.
+    let weight: CGFloat
+
+    init(_ scheme: ColorScheme, _ contrast: ColorSchemeContrast) {
+        let strong = contrast == .increased
+        let rgb = Self.rgb
+        weight = strong ? 1.4 : 1
+        if scheme == .dark {
+            groundTop = rgb(0x172620); groundBottom = rgb(0x1C1C1E)
+            body = rgb(0x5E5047); bodySide = rgb(0x4B3F37); edge = rgb(strong ? 0xB39C8B : 0x85715F); arm = rgb(0x3F352E)
+            landmark = rgb(strong ? 0xC9B4A3 : 0x9C8676)
+            tape = rgb(0x33D18F); tapeLight = rgb(0x52D49C); tapeDark = rgb(0x1C7A53); tick = rgb(0x0E2A1D); tab = rgb(0xD1D1D6)
+            marker = rgb(0x33D18F); rule = rgb(strong ? 0xD1D1D6 : 0x8E8E93)
+        } else {
+            groundTop = rgb(0xE6F2EC); groundBottom = rgb(0xF5F6F5)
+            body = rgb(0xF3E7DC); bodySide = rgb(0xE6D3C3); edge = rgb(strong ? 0x8C6E58 : 0xC4A792); arm = rgb(0xDCC5B3)
+            landmark = rgb(strong ? 0x7A5E4A : 0xB0927C)
+            tape = rgb(0x0B7A55); tapeLight = rgb(0x2E9E74); tapeDark = rgb(0x06492F); tick = rgb(0xFFFFFF); tab = rgb(0x3A3A3C)
+            marker = rgb(0x0B7A55); rule = rgb(strong ? 0x3A3A3C : 0x8E8E93)
+        }
+    }
+
+    /// A colour from 0xRRGGBB.
+    static func rgb(_ hex: UInt32) -> Color {
+        Color(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+/// Frame units to points: a drawing is laid out in a box 1.6 wide and 1 tall (y down), scaled to the space it is given.
+struct FrameSpace {
+    let scale: CGFloat
+    let origin: CGPoint
+
+    init(size: CGSize) {
+        scale = min(size.height, size.width / LibraryFigureAspect.value)
+        origin = CGPoint(x: (size.width - scale * LibraryFigureAspect.value) / 2, y: (size.height - scale) / 2)
+    }
+
+    func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: origin.x + x * scale, y: origin.y + y * scale) }
+
+    var transform: CGAffineTransform {
+        CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
+    }
+
+    /// A line width given in frame units, never under a point.
+    func line(_ width: Double, _ ink: FigureInk) -> CGFloat { max(1, width * scale) * ink.weight }
+}
+
+/// The drawings' frame: 1.6 wide for 1 tall, wider than tall as a phone's reading column is.
+enum LibraryFigureAspect {
+    static let value: CGFloat = 1.6
+}
+
+extension Path {
+    /// A smooth curve through `points` (Catmull-Rom as cubic Béziers), added to the path from the first point.
+    mutating func addSmoothCurve(through points: [CGPoint], move: Bool) {
+        guard let first = points.first else { return }
+        if move { self.move(to: first) } else { addLine(to: first) }
+        for i in 0..<(points.count - 1) {
+            let p0 = points[max(i - 1, 0)], p1 = points[i], p2 = points[i + 1], p3 = points[min(i + 2, points.count - 1)]
+            let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6)
+            let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6)
+            addCurve(to: p2, control1: c1, control2: c2)
+        }
+    }
+}

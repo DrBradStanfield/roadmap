@@ -73,7 +73,7 @@ extension MyDataView {
         if !cards.isEmpty {
             Section {
                 ForEach(cards, id: \.anchor) { card in
-                    let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion))
+                    let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion), footer: cardFoot(for: card))
                         .onAppear { planCard(.cardAppeared(card.anchor)) }
                         .onDisappear { planCard(.cardDisappeared(card.anchor)) }
                     // The row's insets and clear ground outermost, over the tip's popover, which hid them: the
@@ -82,15 +82,18 @@ extension MyDataView {
                         .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
-                    if card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) {
-                        MeasureWaistLink(engine: engine)
-                    }
                 }
             } footer: {
                 if let footer { Text(footer).accessibilityIdentifier("plan.ownershipLine") }
             }
             .listSectionSpacing(.compact)
         }
+    }
+
+    /// The missing-waist card's foot: a row to the measuring steps, opened by My health's own page route.
+    private func cardFoot(for card: PlanCard) -> AnyView? {
+        guard card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) else { return nil }
+        return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
     }
 
     /// Weight & diabetes (Brad, round 2): waist-to-height, weight with its BMI, HbA1c.

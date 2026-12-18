@@ -49,65 +49,61 @@ struct LibraryBlockView: View {
     }
 }
 
-/// Steps as a numbered sequence down the page, each number joined to the next by a fine line. With a figure, each
-/// step has its still beside it (under it at the largest text sizes), so every step reads without waiting for a play.
+/// Steps as a numbered sequence down the page, each number joined to the next by a fine line. Beside a drawing that
+/// goes with them, the step the drawing is on is marked (its number filled with the accent), and each step is a button
+/// that shows its moment in the drawing. Every step reads in full without waiting for the drawing.
 struct NumberedSteps: View {
     let items: [String]
-    var figure: LibraryFigure?
-    /// Each step's still, one per item, when `figure` is set.
-    var stills: [Double] = []
+    /// The step marked (0-based), if any.
+    var marked: Int?
+    /// Set when the steps go with a drawing: a tap on step `n` (0-based).
+    var tap: ((Int) -> Void)?
     /// The number's circle grows with the text; the text drops to sit centred on it.
     @ScaledMetric(relativeTo: .body) private var badge = 28.0
     @ScaledMetric(relativeTo: .body) private var textDrop = 3.0
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                let last = index == items.count - 1
-                HStack(alignment: .top, spacing: 14) {
-                    Text("\(index + 1)")
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: badge, height: badge)
-                        .background(Color.accentColor.opacity(Color.statusFill), in: Circle())
-                        .accessibilityLabel("Step \(index + 1)")
-                    content(item, still: index < stills.count ? stills[index] : nil)
-                        .padding(.top, textDrop)
+                if let tap {
+                    Button { tap(index) } label: { row(index, item) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Shows this step in the illustration")
+                        .accessibilityAddTraits(marked == index ? .isSelected : [])
+                } else {
+                    row(index, item)
                 }
-                .padding(.bottom, last ? 0 : 22)
-                // The line from this number down to the next, behind the row so it spans the row's height.
-                .background(alignment: .topLeading) {
-                    if !last {
-                        Rectangle().fill(Color(.separator)).frame(width: 1)
-                            .padding(.top, badge + 6).padding(.bottom, 6)
-                            .offset(x: badge / 2 - 0.5)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .accessibilityElement(children: .combine)
             }
         }
+        .animation(.easeInOut(duration: 0.3), value: marked)
     }
 
-    @ViewBuilder
-    private func content(_ item: String, still: Double?) -> some View {
-        if let figure, let still {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 12) {
-                    Prose(item)
-                    figure.still(still, height: 88)
-                }
-            } else {
-                HStack(alignment: .top, spacing: 14) {
-                    Prose(item).frame(maxWidth: .infinity, alignment: .leading)
-                    figure.still(still, height: 64)
-                }
-            }
-        } else {
+    private func row(_ index: Int, _ item: String) -> some View {
+        let last = index == items.count - 1, on = marked == index
+        return HStack(alignment: .top, spacing: 14) {
+            Text("\(index + 1)")
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(on ? Color.onAccent : Color.accentColor)
+                .frame(width: badge, height: badge)
+                .background(on ? Color.accentColor : Color.accentColor.opacity(Color.statusFill), in: Circle())
+                .accessibilityLabel("Step \(index + 1)")
             Prose(item)
+                .padding(.top, textDrop)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.bottom, last ? 0 : 22)
+        .contentShape(Rectangle())
+        // The line from this number down to the next, behind the row so it spans the row's height.
+        .background(alignment: .topLeading) {
+            if !last {
+                Rectangle().fill(Color(.separator)).frame(width: 1)
+                    .padding(.top, badge + 6).padding(.bottom, 6)
+                    .offset(x: badge / 2 - 0.5)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

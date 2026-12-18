@@ -96,10 +96,12 @@ struct LibraryReader: View {
     }
 }
 
-/// One section: its heading close above its text, a leading drawing above the text and a following one below it,
-/// and steps beside their stills when the section's drawing has one for each.
+/// One section: its heading close above its text, a leading drawing above the text and a following one below it.
+/// The section holds its drawing's playback; when the drawing goes with the section's steps, the step being drawn is
+/// marked, and once the play is over a tap on a step shows that step's moment in the drawing.
 struct ReadingSectionView: View {
     let reading: ReadingSection
+    @State private var playback = FigurePlayback.ready
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -107,42 +109,36 @@ struct ReadingSectionView: View {
                 .font(.title3.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if let figure = reading.figure, figure.leads { figure.player.padding(.bottom, 6) }
+            if let figure = reading.figure, figure.leads { FigureStage(figure: figure, playback: playback, send: send).padding(.bottom, 6) }
             ForEach(Array(reading.section.blocks.enumerated()), id: \.offset) { _, block in
-                if case .steps(let items) = block, let figure = reading.figure, let stills = figure.stills(forSteps: items.count) {
-                    NumberedSteps(items: items, figure: figure, stills: stills)
+                if case .steps(let items) = block, let figure = reading.figure, figure.stills(forSteps: items.count) != nil {
+                    NumberedSteps(items: items, marked: playback.markedStep) { send(.tapped(step: $0)) }
                 } else {
                     LibraryBlockView(block: block)
                 }
             }
-            if let figure = reading.figure, !figure.leads { figure.player.padding(.top, 6) }
-        }
-    }
-}
-
-/// Each drawing's views: the played figure, and a still of it for a step.
-@MainActor
-extension LibraryFigure {
-    @ViewBuilder
-    var player: some View {
-        switch self {
-        case .waistMeasuring: WaistMeasureDrawing.hero()
-        case .waistToHeight: WaistHeightDrawing.diagram()
+            if let figure = reading.figure, !figure.leads { FigureStage(figure: figure, playback: playback, send: send).padding(.top, 6) }
         }
     }
 
-    /// The figure at `t`, small, on the hero's ground; hidden from VoiceOver, since the step beside it says it.
-    func still(_ t: Double, height: CGFloat) -> some View {
-        Group {
-            switch self {
-            case .waistMeasuring: WaistMeasureDrawing(frame: .at(t))
-            case .waistToHeight: WaistHeightDrawing(frame: .at(t))
+    /// Takes the next playback state. A play runs one linear clock segment by segment, each segment's end sending
+    /// the next; Reduce Motion's first frame is the finished one, with nothing moving.
+    private func send(_ event: FigurePlayback.Event) {
+        guard let figure = reading.figure else { return }
+        let ends = figure.segmentEnds
+        let next = FigurePlayback.transition(playback, event, segments: ends.count)
+        guard next != playback else { return }
+        switch next {
+        case .playing(let run, let segment):
+            let length = ends[segment] - (segment == 0 ? 0 : ends[segment - 1])
+            withAnimation(.linear(duration: figure.duration * length)) { playback = next } completion: {
+                send(.finished(run: run, segment: segment))
             }
+        case .settled where playback == .ready:
+            playback = next
+        default:
+            withAnimation(.easeInOut(duration: 0.3)) { playback = next }
         }
-        .frame(width: height * 1.2, height: height)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .accessibilityHidden(true)
     }
 }
 
@@ -166,19 +162,33 @@ struct AboutLibraryLink: View {
     }
 }
 
-/// The missing-waist card's way to the measuring steps (2026-12-18): a row under "Measure your waist circumference"
-/// that opens the waist's own About page, where "Measuring your waist" comes first. The page and its title are the
-/// engine's (`aboutPage(for: "waist")`), so the row says only what the About link on the waist's page says.
+/// The missing-waist card's way to the measuring steps (2026-12-18): a row at the foot of "Measure your waist
+/// circumference", inside the card, that opens the waist's own About page, where "Measuring your waist" comes first.
+/// The page and its title are the engine's (`aboutPage(for: "waist")`), so the row says only what the About link on
+/// the waist's page says. My health pushes the page (`open`), as it pushes a metric's page.
 struct MeasureWaistLink: View {
     let engine: HealthEngine
+    let open: (LibraryLink) -> Void
     @State private var link: LibraryLink?
 
     var body: some View {
-        NavigationLink {
-            if let link { LibraryPageView(engine: engine, id: link.id) }
-        } label: {
-            Label(link.map { "About \($0.title)" } ?? "About", systemImage: "book.closed")
+        Button { if let link { open(link) } } label: {
+            HStack(spacing: 12) {
+                Label(link.map { "About \($0.title)" } ?? "About", systemImage: "book.closed")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(PressableStyle())
         .disabled(link == nil)
         .task { link = try? await engine.aboutPage(for: "waist") }
     }

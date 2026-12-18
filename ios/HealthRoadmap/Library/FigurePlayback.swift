@@ -1,39 +1,58 @@
 import SwiftUI
 
-/// A library drawing's playback, one named state changed only through `transition` (table: FigurePlaybackTableTests).
-/// It plays once when it first appears, settles on its finished frame and offers a quiet replay; under Reduce Motion it
-/// shows the finished frame at once. Nothing loops while a person reads.
+/// A library drawing's playback, one named state changed only through `transition` (table: LibraryReadingTests).
+/// It plays once when it first appears, in segments (one per numbered step it goes with, so the step being drawn can
+/// be marked), settles on its finished frame and offers a quiet replay. Once settled, tapping a step shows that step's
+/// moment; tapping it again returns to the finished frame. Under Reduce Motion it shows the finished frame at once and
+/// a step's tap still switches the picture. Nothing loops while a person reads.
 enum FigurePlayback: Equatable, Sendable {
     /// Not yet seen: the opening frame, waiting to play.
     case ready
-    /// Playing its `run`-th time.
-    case playing(run: Int)
+    /// Playing its `run`-th time, in segment `segment`.
+    case playing(run: Int, segment: Int)
     /// On its finished frame after its `run`-th play (or at once, under Reduce Motion).
     case settled(run: Int)
+    /// After a play, showing the moment of step `step` (0-based), chosen by a tap.
+    case showing(step: Int, run: Int)
 
     enum Event: Equatable, Sendable {
         /// The drawing came on screen.
         case appeared(reduceMotion: Bool)
-        /// The `run`-th play's animation finished.
-        case finished(run: Int)
+        /// The `run`-th play's `segment` finished.
+        case finished(run: Int, segment: Int)
         /// Replay was tapped.
         case replay(reduceMotion: Bool)
+        /// A numbered step was tapped (0-based).
+        case tapped(step: Int)
     }
 
-    static func transition(_ state: FigurePlayback, _ event: Event) -> FigurePlayback {
+    /// The next state, for a drawing whose play has `segments` segments.
+    static func transition(_ state: FigurePlayback, _ event: Event, segments: Int) -> FigurePlayback {
         switch (state, event) {
-        case (.ready, .appeared(let reduceMotion)): reduceMotion ? .settled(run: 1) : .playing(run: 1)
-        case (.playing(let run), .finished(let done)) where run == done: .settled(run: run)
-        case (.settled(let run), .replay(reduceMotion: false)): .playing(run: run + 1)
-        default: state
+        case (.ready, .appeared(let reduceMotion)):
+            reduceMotion ? .settled(run: 1) : .playing(run: 1, segment: 0)
+        case (.playing(let run, let segment), .finished(let done, let finished)) where run == done && segment == finished:
+            segment + 1 < segments ? .playing(run: run, segment: segment + 1) : .settled(run: run)
+        case (.settled(let run), .replay(reduceMotion: false)), (.showing(_, let run), .replay(reduceMotion: false)):
+            .playing(run: run + 1, segment: 0)
+        case (.ready, .tapped(let step)):
+            .showing(step: step, run: 1)
+        case (.settled(let run), .tapped(let step)):
+            .showing(step: step, run: run)
+        case (.showing(let shown, let run), .tapped(let step)):
+            shown == step ? .settled(run: run) : .showing(step: step, run: run)
+        default:
+            state
         }
     }
 
-    /// The play counter the drawing's clock runs to: each play moves it on by one, from the last whole number.
-    var clock: Double {
+    /// Where the drawing's clock runs to: each play moves it on by one from the last whole number, segment by segment
+    /// (`ends`, the progress at each segment's end).
+    func clock(_ ends: [Double]) -> Double {
         switch self {
         case .ready: 0
-        case .playing(let run), .settled(let run): Double(run)
+        case .playing(let run, let segment): Double(run - 1) + ends[min(segment, ends.count - 1)]
+        case .settled(let run), .showing(_, let run): Double(run)
         }
     }
 
@@ -41,65 +60,80 @@ enum FigurePlayback: Equatable, Sendable {
     var run: Int {
         switch self {
         case .ready: 1
-        case .playing(let run), .settled(let run): run
+        case .playing(let run, _), .settled(let run), .showing(_, let run): run
         }
     }
 
-    var settled: Bool { if case .settled = self { true } else { false } }
+    /// The step marked beside the drawing: the one being drawn, or the one tapped.
+    var markedStep: Int? {
+        switch self {
+        case .playing(_, let segment): segment
+        case .showing(let step, _): step
+        case .ready, .settled: nil
+        }
+    }
+
+    /// The step whose moment the drawing shows in place of the play, after a tap.
+    var shownStep: Int? { if case .showing(let step, _) = self { step } else { nil } }
+
+    /// Whether the play is over, so a replay is offered.
+    var canReplay: Bool {
+        switch self {
+        case .settled, .showing: true
+        case .ready, .playing: false
+        }
+    }
 
     /// How far through its play a drawing is, 0 to 1, for a clock part-way to `run`.
     static func progress(clock: Double, run: Int) -> Double {
         min(max(clock - Double(run - 1), 0), 1)
     }
+
+    /// Smooth 0-to-1 progress of `t` across `start...end`: 0 before, 1 after, eased between. A drawing's phases use it.
+    static func ease(_ t: Double, _ start: Double, _ end: Double) -> Double {
+        let x = min(max((t - start) / (end - start), 0), 1)
+        return x * x * (3 - 2 * x)
+    }
 }
 
-/// A library drawing on its soft ground, played by `FigurePlayback`: the drawing gets its progress, 0 to 1, each frame.
+/// A library drawing on its ground, as `FigurePlayback` says: the play's progress each frame, or a tapped step's moment.
 /// VoiceOver hears one element, "Illustration": the words beside it say what it shows.
-struct FigurePlayer<Drawing: View>: View {
-    let duration: Double
-    /// Width over height.
-    let aspect: CGFloat
-    let drawing: (Double) -> Drawing
-    @State private var playback = FigurePlayback.ready
+struct FigureStage: View {
+    let figure: LibraryFigure
+    let playback: FigurePlayback
+    let send: (FigurePlayback.Event) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Clocked(clock: playback.clock, run: playback.run, drawing: drawing)
-            .aspectRatio(aspect, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Illustration")
-            .overlay(alignment: .bottomTrailing) {
-                if playback.settled, !reduceMotion {
-                    Button { send(.replay(reduceMotion: reduceMotion)) } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Replay")
-                    .transition(.opacity)
-                }
+        ZStack {
+            if let step = playback.shownStep, step < figure.segmentEnds.count {
+                figure.drawing(at: figure.segmentEnds[step])
+                    .id(step)
+                    .transition(.opacity.animation(.easeInOut(duration: 0.3)))
+            } else {
+                Clocked(clock: playback.clock(figure.segmentEnds), run: playback.run) { figure.drawing(at: $0) }
+                    .transition(.opacity.animation(.easeInOut(duration: 0.3)))
             }
-            .onAppear { send(.appeared(reduceMotion: reduceMotion)) }
-    }
-
-    private func send(_ event: FigurePlayback.Event) {
-        let next = FigurePlayback.transition(playback, event)
-        guard next != playback else { return }
-        switch next {
-        case .playing(let run):
-            withAnimation(.linear(duration: duration)) { playback = next } completion: { send(.finished(run: run)) }
-        case .settled where playback == .ready:
-            // Reduce Motion: the finished frame at once, nothing moving.
-            playback = next
-        default:
-            // A finished play: only the replay button fades in; the clock is already there.
-            withAnimation(.easeOut(duration: 0.25)) { playback = next }
         }
+        .aspectRatio(LibraryFigureAspect.value, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .figureGround()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Illustration")
+        .overlay(alignment: .bottomTrailing) {
+            if playback.canReplay, !reduceMotion {
+                Button { send(.replay(reduceMotion: reduceMotion)) } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Replay")
+                .transition(.opacity)
+            }
+        }
+        .onAppear { send(.appeared(reduceMotion: reduceMotion)) }
     }
 }
 
@@ -118,10 +152,31 @@ private struct Clocked<Drawing: View>: View, Animatable {
     var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
 }
 
-extension FigurePlayback {
-    /// Smooth 0-to-1 progress of `t` across `start...end`: 0 before, 1 after, eased between. A drawing's phases use it.
-    static func ease(_ t: Double, _ start: Double, _ end: Double) -> Double {
-        let x = min(max((t - start) / (end - start), 0), 1)
-        return x * x * (3 - 2 * x)
+@MainActor
+extension LibraryFigure {
+    /// The drawing at progress `t`, 0 to 1.
+    @ViewBuilder
+    func drawing(at t: Double) -> some View {
+        switch self {
+        case .waistMeasuring: WaistMeasureDrawing(frame: .at(t))
+        case .waistToHeight: WaistHeightDrawing(frame: .at(t))
+        }
+    }
+}
+
+extension View {
+    /// A drawing's ground: the plan cards' rounded shape, a faint wash of the accent from the top.
+    func figureGround() -> some View { modifier(FigureGround()) }
+}
+
+private struct FigureGround: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let ink = FigureInk(scheme, contrast)
+        content
+            .background(LinearGradient(colors: [ink.groundTop, ink.groundBottom], startPoint: .top, endPoint: .bottom))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

@@ -53,18 +53,23 @@ enum LibraryFigure: String, Equatable, Sendable {
     /// How long one play lasts, in seconds.
     var duration: Double {
         switch self {
-        case .waistMeasuring: 4.5
+        case .waistMeasuring: 5
         case .waistToHeight: 3.5
         }
     }
 
-    /// Where each numbered step's still sits in the play (0 to 1), for a steps block of exactly that many steps.
-    /// Any other count draws the steps plainly, so a changed list never pairs a step with the wrong picture.
-    func stills(forSteps count: Int) -> [Double]? {
-        let stills: [Double] = switch self {
-        case .waistMeasuring: [WaistMeasureFrame.landmarksShown, WaistMeasureFrame.tapeOn, 1]
-        case .waistToHeight: []
+    /// Where each segment of the play ends (0 to 1). The measuring play has one segment per step: the landmarks found,
+    /// the tape wrapped at the midpoint, the breath out and the read; each end is that step's moment.
+    var segmentEnds: [Double] {
+        switch self {
+        case .waistMeasuring: [0.30, 0.72, 1]
+        case .waistToHeight: [1]
         }
-        return stills.count == count && count > 0 ? stills : nil
+    }
+
+    /// Each numbered step's moment in the play, for a steps block of exactly as many steps as the play has segments
+    /// for steps. Any other count leaves the steps untied to the drawing, so a changed list never marks the wrong one.
+    func stills(forSteps count: Int) -> [Double]? {
+        self == .waistMeasuring && count == segmentEnds.count ? segmentEnds : nil
     }
 }
