@@ -92,5 +92,5 @@ export const RECORD_PLAN_EXCLUDED_TEXT = [...EXCLUDED_TEXT, 'pitavastatin', 'dul
 export const RECORD_SCREEN_INPUTS = [
   'record-derived-rows.ts', 'record-display-units.ts', 'record-documents.ts',
   'record-forms.ts', 'record-plan-rows.ts', 'record-pressure-history.ts',
-  'record-rows.ts', 'record-screening-history.ts', 'record-tiles.ts',
+  'record-rows.ts', 'record-screen.ts', 'record-screening-history.ts', 'record-tiles.ts',
 ];

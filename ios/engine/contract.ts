@@ -425,6 +425,8 @@ export const DOORS = {
     kind: 'sync',
     envelope: true,
     args: [['recordJson', text], ['nowIso', text], ['deviceId', text], ['unitsJson', maybeText]],
+    // The hashed wording below uses "layout" for planSections. The timer starts before
+    // input derivation and stops after US product selection, before rows and topicSections.
     returns: "{myData: MyData, plan: {sections: [PlanSection], tiles: [StatTile], ms} or {error, planError}} JSON from one read and one record plan (health-core computeRecordPlan, US-77): My data, plain rows with no grade or target, and the plan's layout and plain number tiles (US-25 AC2, AC22), each tile with its required `about` line (US-57 AC5); tiles [] when they cannot be drawn; myData.vo2Bands is the VO2 max bands row {sex, fromAge, toAge, p20, p50, p80} or null (US-56 AC8), where p20 is the Low line: FRIEND's P20, or from age 60 Apple's Low Cardio Fitness alert line, which can exceed p50 (men 80 to 89), so an app that assumes p20 < p50 must not receive it; ms the whole milliseconds from the plan through the tiles and the layout; planError true for a record with no usable height; throws when My data cannot be drawn",
     optionalAt: 1,
     optionalArgs: [['isUS', maybeFlag]],
