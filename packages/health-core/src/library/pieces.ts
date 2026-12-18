@@ -64,7 +64,7 @@ export type ReadingPiece =
   | { readonly kind: 'prose'; readonly runs: readonly string[] }
   /** Bullets or steps, with the short line that introduces them; items carry labels when every one has one. */
   | { readonly kind: 'list'; readonly lead?: string; readonly ordered: boolean; readonly items: readonly ReadingItem[];
-      readonly layout: 'steps' | 'rows' | 'bullets'; readonly labelColumn?: boolean }
+      readonly layout: 'steps' | 'rows' | 'bullets'; readonly labelColumn?: boolean; readonly tiesFigure?: boolean }
   | Extract<LibraryBlock, { kind: 'paragraph' | 'view' | 'note' }>;
 
 /** A label is at most this long, in UTF-16 units. */

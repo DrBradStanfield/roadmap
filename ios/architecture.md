@@ -2562,12 +2562,20 @@ app" (Brad 2026-11-23). Pinned by
   `validateScene` owns every other value, since a scene only arrives from a signed engine that checked it. The shared
   table `figure-scene-cases.json` pins the two readers together. `SceneDrawing.swift` follows the format's paint rules
   (scene.ts): each layer one group under its opacity and its own clip, each shape filled then stroked, round strokes
-  round-capped and round-joined, others butt-capped and mitered at limit 4, trim only on one shape. `Track.at` samples as
+  round-capped and round-joined, others butt-capped and mitered at the answer's `miterLimit` (AC43), trim only on one shape. `Track.at` samples as
   `sample.ts` does (`figure-sample-cases.json`). Per US-25 AC74 Swift keeps no copy of the drawing: without the answer
   waist to height draws nothing and the page keeps every word. `FigurePlayback` stays the iPhone's playback machine; a
   scene's progress is its animated clock. Since AC39 all four drawings are scenes, and Swift draws none of its own
   (below). One `FigureGround` draws every drawing's ground
   from a top and bottom colour pair. Exported frames of the Swift drawing and the scene matched to anti-aliasing only.
+- **The drawing's rules from the engine (US-77 AC43, 2026-12-19):** `libraryFigureJson`'s answer also carries the
+  miter limit and the drawing's and Replay's accessible names (`figureLabel`, `replayLabel`), and `libraryReadingJson`
+  says on each list in a drawing's section whether its steps go with the play (`tiesFigure`, health-core
+  `tiesSteps`); the web reads the same flag. All optional fields, so the bridge id is unchanged. Unlike AC74's
+  neutral path, an engine before AC43 gets the app's old behaviour: 4, "Illustration", "Replay" and `SceneArt.tiesSteps`
+  stay as the fallback, pinned to health-core by `ios/engine/library-figure.test.ts` and `LibraryFigureAnswerTests`.
+  The playback table is health-core's `figure-playback-cases.json`, replayed by `LibraryFigureTests`; the machine
+  itself stays in Swift, since an animation's completion cannot wait on the engine.
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
   `SceneDrawing`, the web through `FigureStage`, and without the answer it draws nothing (US-25 AC74). The format stays

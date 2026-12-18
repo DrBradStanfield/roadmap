@@ -17,7 +17,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 it('US-77 AC37, AC38, AC39 the iPhone draws all four drawings from the shared scenes, served by an optional door, with no Swift copy', () => {
   for (const [id, scene] of [['waistMeasuring', waistMeasure], ['waistHeight', waistHeight], ['bloodPressureCuff', bloodPressure], ['apobParticles', apob]] as const) {
     const answer = JSON.parse(libraryFigureJson(id));
-    expect(answer).toEqual(JSON.parse(JSON.stringify({ scene, palette, contrastWeight, minimumStroke, miterLimit })));
+    expect(answer).toEqual(JSON.parse(JSON.stringify({ scene, palette, contrastWeight, minimumStroke, miterLimit, figureLabel, replayLabel })));
     expect(validateScene(answer.scene)).toBe(true);
   }
   expect(read('../HealthRoadmap/Library/FigurePlayback.swift')).not.toMatch(/BloodPressure|WaistMeasure|ApoB/);
@@ -43,26 +43,14 @@ it('US-77 AC36, AC39, AC43 the iPhone keeps no colour of its own and takes the m
   expect(swift).toContain('miterLimit = answer.miterLimit ?? ' + miterLimit);
 });
 
-it('US-77 AC36 LibraryFigureTests names and exercises the same playback cases in order', () => {
-  const swift = read('../HealthRoadmapTests/LibraryFigureTests.swift');
-  type Case = { kind: string } & Record<string, string | number | boolean>;
-  type Row = { state: Case; event: Case; expected: Case; name: string; segments: number };
-  const rows: Row[] = JSON.parse(read('../../packages/health-core/src/library/figures/playback-cases.json'));
-  function literal({ kind, ...args }: Case) {
-    const fields = Object.entries(args).map(([key, value]) => key + ': ' + value);
-    return '.' + kind + (fields.length ? '(' + fields.join(', ') + ')' : '');
-  }
-  const single = rows.pop()!;
-  const table = swift.split('let rows: [(P, P.Event, P, String)] = [')[1].split(']')[0];
-  expect(table.trim().split('\n').map(line => line.trim())).toEqual(rows.map(row =>
-    `(${literal(row.state)}, ${literal(row.event)}, ${literal(row.expected)}, "${row.name}"),`));
-  expect(new Set(rows.map(row => row.segments))).toEqual(new Set([3]));
-  expect(swift).toContain('P.transition(state, event, segments: 3), expected, why');
-  expect(swift).toContain(`XCTAssertEqual(P.transition(${literal(single.state)}, ${literal(single.event)}, segments: ${single.segments}), ${literal(single.expected)})`);
-});
-
-it('US-77 AC36 the figure and Replay carry the same accessible names on both clients', () => {
-  const swift = read('../HealthRoadmap/Library/FigurePlayback.swift');
-  expect(swift).toContain('.accessibilityLabel("' + figureLabel + '")');
-  expect(swift).toContain('.accessibilityLabel("' + replayLabel + '")');
+// The names come with the drawing (US-77 AC43). The app's own words are only for an engine before it, which leaves the
+// names out: they are health-core's, byte for byte, so such an app says what it always said.
+it('US-77 AC36, AC43 the figure and Replay carry the same accessible names on both clients', () => {
+  expect(JSON.parse(libraryFigureJson('waistMeasuring'))).toMatchObject({ figureLabel, replayLabel });
+  const stage = read('../HealthRoadmap/Library/FigurePlayback.swift');
+  expect(stage).toContain('.accessibilityLabel(figure.label)');
+  expect(stage).toContain('.accessibilityLabel(figure.replayLabel)');
+  const art = read('../HealthRoadmap/Library/SceneDrawing.swift');
+  expect(art).toContain('label = answer.figureLabel ?? ' + JSON.stringify(figureLabel));
+  expect(art).toContain('replayLabel = answer.replayLabel ?? ' + JSON.stringify(replayLabel));
 });

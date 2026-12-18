@@ -41,36 +41,38 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertFalse(try waistHeight().tiesSteps(1), "a one-segment play marks no step")
     }
 
-    func testThePlaybackTable_US77_AC31() throws {
+    /// The playback table is health-core's (`figure-playback-cases.json`, playback.test.ts replays it on the web): every
+    /// row through `FigurePlayback.transition`, read from the shared file, so no row is copied by hand (US-77 AC43).
+    func testThePlaybackTable_US77_AC31_AC43() throws {
         typealias P = FigurePlayback
-        let rows: [(P, P.Event, P, String)] = [
-            (.ready, .appeared(reduceMotion: false), .playing(run: 1, segment: 0), "plays once when it first appears"),
-            (.ready, .appeared(reduceMotion: true), .settled(run: 1), "Reduce Motion: the finished frame at once"),
-            (.playing(run: 1, segment: 1), .appeared(reduceMotion: false), .playing(run: 1, segment: 1), "appearing again does not restart it"),
-            (.settled(run: 1), .appeared(reduceMotion: false), .settled(run: 1), "nor play it again"),
-            (.playing(run: 1, segment: 0), .finished(run: 1, segment: 0), .playing(run: 1, segment: 1), "a segment's end starts the next"),
-            (.playing(run: 1, segment: 1), .finished(run: 1, segment: 1), .playing(run: 1, segment: 2), "step by step"),
-            (.playing(run: 1, segment: 2), .finished(run: 1, segment: 2), .settled(run: 1), "the last segment settles it"),
-            (.playing(run: 2, segment: 0), .finished(run: 1, segment: 2), .playing(run: 2, segment: 0), "an earlier play's end is stale"),
-            (.playing(run: 1, segment: 1), .finished(run: 1, segment: 0), .playing(run: 1, segment: 1), "so is an earlier segment's"),
-            (.ready, .finished(run: 1, segment: 0), .ready, "nothing played, nothing to finish"),
-            (.settled(run: 1), .finished(run: 1, segment: 2), .settled(run: 1), "already settled"),
-            (.settled(run: 1), .replay, .playing(run: 2, segment: 0), "replay plays it again"),
-            (.showing(step: 1, run: 1), .replay, .playing(run: 2, segment: 0), "replay from a step's moment"),
-            (.playing(run: 1, segment: 0), .replay, .playing(run: 1, segment: 0), "no replay mid-play"),
-            (.ready, .replay, .ready, "no replay before the first play"),
-            (.settled(run: 1), .tapped(step: 0), .showing(step: 0, run: 1), "once settled, a step's tap shows its moment"),
-            (.showing(step: 0, run: 1), .tapped(step: 2), .showing(step: 2, run: 1), "another step switches the moment"),
-            (.showing(step: 2, run: 1), .tapped(step: 2), .settled(run: 1), "the same step again returns to the finished frame"),
-            (.playing(run: 1, segment: 1), .tapped(step: 0), .playing(run: 1, segment: 1), "a tap mid-play does not interrupt it"),
-            (.ready, .tapped(step: 1), .ready, "nothing to show before the drawing has appeared"),
-            (.showing(step: 1, run: 1), .appeared(reduceMotion: false), .showing(step: 1, run: 1), "a step's moment is not played over"),
-        ]
-        for (state, event, expected, why) in rows {
-            XCTAssertEqual(P.transition(state, event, segments: 3), expected, why)
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-playback-cases", withExtension: "json"))
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        XCTAssertEqual(rows.count, 22)
+        func int(_ o: [String: Any], _ key: String) throws -> Int { try XCTUnwrap(o[key] as? Int, key) }
+        func state(_ value: Any?) throws -> P {
+            let o = try XCTUnwrap(value as? [String: Any])
+            switch o["kind"] as? String {
+            case "ready": return .ready
+            case "playing": return .playing(run: try int(o, "run"), segment: try int(o, "segment"))
+            case "settled": return .settled(run: try int(o, "run"))
+            case "showing": return .showing(step: try int(o, "step"), run: try int(o, "run"))
+            default: throw CocoaError(.coderReadCorrupt)
+            }
         }
-        // A one-segment drawing (diagram 2) settles at its only segment's end.
-        XCTAssertEqual(P.transition(.playing(run: 1, segment: 0), .finished(run: 1, segment: 0), segments: 1), .settled(run: 1))
+        func event(_ value: Any?) throws -> P.Event {
+            let o = try XCTUnwrap(value as? [String: Any])
+            switch o["kind"] as? String {
+            case "appeared": return .appeared(reduceMotion: try XCTUnwrap(o["reduceMotion"] as? Bool))
+            case "finished": return .finished(run: try int(o, "run"), segment: try int(o, "segment"))
+            case "replay": return .replay
+            case "tapped": return .tapped(step: try int(o, "step"))
+            default: throw CocoaError(.coderReadCorrupt)
+            }
+        }
+        for row in rows {
+            let why = row["name"] as? String ?? ""
+            XCTAssertEqual(P.transition(try state(row["state"]), try event(row["event"]), segments: try int(row, "segments")), try state(row["expected"]), why)
+        }
 
         // The step marked beside the drawing: the one being drawn, then the one tapped; none at rest.
         XCTAssertEqual(P.playing(run: 1, segment: 1).markedStep, 1)

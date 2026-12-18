@@ -83,9 +83,9 @@ struct ReadingPieceView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(runs.enumerated()), id: \.offset) { _, run in Prose(run) }
             }
-        case .list(let lead, let ordered, let items, let layout, let column):
+        case .list(let lead, let ordered, let items, let layout, let column, let tied):
             let list = ReadingList(items, ordered: ordered, layout: layout, labelColumn: column)
-            if list.layout == .steps, let figure, figure.tiesSteps(items.count) {
+            if let figure, figure.ties(list, sent: tied) {
                 ListPiece(lead: lead, list: list, marked: marked, tap: tap)
             } else {
                 ListPiece(lead: lead, list: list)

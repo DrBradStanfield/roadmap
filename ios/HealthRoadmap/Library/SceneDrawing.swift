@@ -10,6 +10,9 @@ struct SceneArt: Equatable, Sendable {
     let minimumStroke: Double
     /// The format's miter limit for a stroke without round set (health-core palette.ts `miterLimit`, US-77 AC43).
     let miterLimit: Double
+    /// The drawing's and Replay's accessible names (health-core playback.ts `figureLabel`, `replayLabel`, US-77 AC43).
+    let label: String
+    let replayLabel: String
     private let colours: [String: Shades]
 
     /// A colour in light, dark, increased light and increased dark.
@@ -34,6 +37,9 @@ struct SceneArt: Equatable, Sendable {
         minimumStroke = answer.minimumStroke
         // An engine before US-77 AC43 leaves miterLimit out: the app then uses 4, the format's limit, as it always has.
         miterLimit = answer.miterLimit ?? 4
+        // An engine before US-77 AC43 leaves the names out: the app then says what it always said.
+        label = answer.figureLabel ?? "Illustration"
+        replayLabel = answer.replayLabel ?? "Replay"
     }
 
     /// The named colour for this appearance; clear for a name the palette lacks (never, once read).

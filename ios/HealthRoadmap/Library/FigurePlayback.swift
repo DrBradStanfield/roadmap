@@ -90,7 +90,7 @@ enum FigurePlayback: Equatable, Sendable {
 }
 
 /// A library drawing on its ground, as `FigurePlayback` says: the play's progress each frame, or a tapped step's moment.
-/// VoiceOver hears one element, "Illustration": the words beside it say what it shows.
+/// VoiceOver hears one element, the engine's name for it ("Illustration"): the words beside it say what it shows.
 struct FigureStage: View {
     let figure: SceneArt
     let playback: FigurePlayback
@@ -115,7 +115,7 @@ struct FigureStage: View {
         .frame(maxWidth: .infinity)
         .figureGround(figure)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Illustration")
+        .accessibilityLabel(figure.label)
         .overlay(alignment: .bottomTrailing) {
             if playback.canReplay, !reduceMotion {
                 Button { send(.replay) } label: {
@@ -125,7 +125,7 @@ struct FigureStage: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Replay")
+                .accessibilityLabel(figure.replayLabel)
                 .transition(.opacity)
             }
         }
@@ -150,8 +150,13 @@ private struct Clocked<Drawing: View>: View, Animatable {
 
 /// A section's drawing is health-core's scene (`libraryFigureJson`, US-77 AC37, AC38, AC39).
 extension SceneArt {
-    /// Whether a list of `count` steps goes with the play, one segment each: then the step being drawn is marked and a
-    /// tap on a step shows its moment. A list of another length is not tied, so no step marks the wrong moment.
+    /// Whether a list goes with the play, one segment each: then the step being drawn is marked and a tap on a step
+    /// shows its moment. The engine says so on each list in a drawing's section (`tiesFigure`, health-core playback.ts
+    /// `tiesSteps`, US-77 AC43). An engine before it leaves the field out, and the app applies the same rule itself.
+    func ties(_ list: ReadingList, sent: Bool?) -> Bool { sent ?? (list.layout == .steps && tiesSteps(list.items.count)) }
+
+    /// The rule for an engine before US-77 AC43: a step list of the play's length, when the play has more than one
+    /// segment. A list of another length is not tied, so no step marks the wrong moment.
     func tiesSteps(_ count: Int) -> Bool { scene.segmentEnds.count > 1 && count == scene.segmentEnds.count }
 }
 
