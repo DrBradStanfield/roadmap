@@ -642,7 +642,7 @@ describe('US-62 AC28: Save as PDF prints the plan as it always has', () => {
     for (const tile of plan.tiles) expect(doc.querySelector('table')?.textContent).toContain(tile.label);
     const articles = [...doc.querySelectorAll('article')];
     for (const item of plan.sections.flatMap(s => s.cards.flatMap(c => c.suggestions))) {
-      const printed = articles.find(a => a.querySelector('h3')?.textContent === item.title);
+      const printed = articles.find(a => a.querySelector(':scope > :is(h2,h3,h4)')?.textContent === item.title);
       expect(printed?.textContent).toContain(item.description);
       if (item.reason) expect(printed?.textContent).toContain(item.reason);
       expect([...printed!.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(item.references?.map(r => r.url) ?? []);

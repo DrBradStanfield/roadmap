@@ -26,15 +26,20 @@ it('groups each reading once, puts PSA with blood tests and orders numbered labs
   const { screen: { myData: data }, tables, rows } = report(file);
   expect(tables).toHaveLength(2);
   expect(data.psa.latest).toBeTruthy();
-  expect(tables[1].groups.at(-1)?.rows.map(r => r.label)).toContain(data.psa.label);
-  expect(rows.slice(-12).map(r => r.label)).toEqual(Array.from({ length: 12 }, (_, i) => 'Test Sample ' + i));
+  expect(tables[1].groups[0].rows.map(r => r.label)).toContain(data.psa.label);
+  expect(tables[1].groups[0].rows.slice(-12).map(r => r.label)).toEqual(Array.from({ length: 12 }, (_, i) => 'Test Sample ' + i));
   for (const r of [...data.vitals, ...data.bloodTests, ...data.labTests, data.psa]) {
     if (!r.latest) continue;
     expect(rows.filter(row => row.label === r.label)).toEqual([expect.objectContaining({
-      value: [r.latest.value, r.unit, r.target].filter(Boolean).join(' '), previous: r.previous, day: r.latest.day,
+      value: [r.latest.value, r.unit, r.target].filter(Boolean).join(' '), previous: r.previous && [r.previous, r.unit].filter(Boolean).join(' '),
+      day: '11 Dec 2026',
     })]);
   }
-  expect(tables[0].groups[0].rows.map(r => r.label)).toContain('Weight');
+  for (const table of tables) {
+    expect(table.groups[0].heading).toBe('');
+    expect(table.groups.map(g => g.heading)).not.toContain(table.columns[0]);
+  }
+  expect(tables[0].groups[0].rows.map(r => r.label)).toContain('BMI');
 });
 
 it('keeps derived measures and a single eGFR with its source', () => {
@@ -49,12 +54,13 @@ it('keeps previous units and only plots three or more points', () => {
   const file = full();
   file.labValues.push({ ...file.labValues.at(-1)!, id: 'before', recordedAt: '2026-12-01', unit: 'mg/L' });
   const { rows, tables } = report(file);
-  expect(rows.at(-1)?.previous).toBe('< 10 mg/L');
+  expect(rows.find(r => r.label === 'Test Sample 0')?.previous).toBe('< 10 mg/L');
   expect(tables.every(t => t.previous && !t.trend)).toBe(true);
   file.measurements.push(createMeasurement({ id: 'w', metricType: 'weight', value: 79, recordedAt: '2026-12-09', createdAt: now }));
   expect(report(file).rows.find(r => r.label === 'Weight')?.trend).toEqual([79, 80, 81]);
   const single = empty();
   single.measurements.push(file.measurements.at(-1)!);
+  expect(report(single).tables[0]).toMatchObject({ previous: false, trend: false });
   expect(report(single).tables[0].columns).toEqual(['Measurements', 'Latest', 'Date']);
 });
 
@@ -62,7 +68,7 @@ it('keeps taking, provider status and active supplements only', () => {
   const file = full();
   const { model } = report(file);
   expect(model.sections.slice(0, 3).map(s => s.heading)).toEqual(['Medicines', 'From Health Records', 'Supplements']);
-  expect(model.sections[0].blocks?.[0].lines.join()).toContain('Taking · Atorvastatin 10 mg');
+  expect(model.sections[0].blocks?.[0].lines).toContainEqual({ label: 'Statin', value: 'Taking · Atorvastatin 10 mg' });
   expect(model.sections[1].blocks?.[0].lines[0]).toContain(name);
   expect(model.sections[2].blocks?.[0].lines).toEqual([typed + ' 33 mg']);
   file.supplements[0].status = 'stopped';
@@ -81,7 +87,7 @@ it('keeps past and withdrawn provider medicines without placeholders', () => {
 it('keeps the open answer, guidelines and fixed notes, with routine dates only after follow-up closes', () => {
   const file = full();
   const { screen, record } = report(file);
-  expect(record).toContain('2026-09');
+  expect(record).toContain('Sep 2026');
   expect(record).toMatch(/Abnormal|Positive/);
   expect(record).not.toContain('Sep 2027');
   if (!('sections' in screen.plan)) throw Error('No plan');
@@ -97,8 +103,9 @@ it('prints a current test that outlived its form', () => {
   const file = recordScreeningTest(empty(), { screening: 'colorectal', method: 'fit_annual', date: '2024-03', result: 'normal' }, now);
   const { screen, record } = report(file);
   expect(screen.myData.screenings.flatMap(s => s.groups).some(g => g.id === 'colorectal')).toBe(false);
+  expect(report(file).model.sections[0].blocks?.[0].heading).toBeUndefined();
   const test = screen.myData.screeningHistory.colorectal[0];
-  expect(record).toContain([test.methodLabel, test.dateLabel, test.resultLabel].join(' · '));
+  expect(record).toContain([test.methodLabel, 'Mar 2024', test.resultLabel].join(' · '));
 });
 
 it('omits adult notes for a known minor and keeps the adults-only card and protein question', () => {
@@ -107,14 +114,15 @@ it('omits adult notes for a known minor and keeps the adults-only card and prote
   const { model, screen, record } = report(file);
   if (!('sections' in screen.plan)) throw Error('No plan');
   expect(model.reading?.questions.map(q => q.heading)).toEqual([QUESTION_CARDS[1].label]);
-  expect(model.reading?.general.flatMap(s => s.cards)).toMatchObject([{ title: screen.plan.sections[0].cards[0].suggestions[0].title }]);
+  expect(model.notice).toMatchObject({ title: screen.plan.sections[0].cards[0].suggestions[0].title });
+  expect(model.reading?.general).toEqual([]);
   for (const v of screen.plan.screeningViews) for (const p of v.paragraphs) expect(record).not.toContain(p);
 });
 
 it('places complete question pieces before cards by topic and uses the profile and preparation dates', () => {
   const { model, screen } = report();
   if (!('sections' in screen.plan)) throw Error('No plan');
-  expect(model.profile).toContain('January 1970 · Height 180 cm');
+  expect(model.profile).toContain('Jan 1970 · Height 180 cm');
   expect(model.date).toBe('Date 14 Dec 2026');
   expect(model.reading?.heading).toBe('Guides');
   expect(model.reading?.questions.map(q => q.heading)).toEqual(QUESTION_CARDS.map(q => q.label));
@@ -122,4 +130,45 @@ it('places complete question pieces before cards by topic and uses the profile a
   const topics = topicSections(screen.plan.sections, { medications: [], screenings: [] });
   expect(model.reading?.general.map(s => s.heading)).toEqual(topics.sections.filter(s => s.topic !== 'screening').map(s => s.title));
   expect(report(empty()).model.reading?.newPage).toBe(false);
+});
+
+it('uses the minor fact even without a notice card', () => {
+  const file = full();
+  const { screen } = report(file);
+  if (!('sections' in screen.plan)) throw Error('No plan');
+  expect(screen.plan.screeningViews.length).toBeGreaterThan(0);
+  const model = buildVisitReport(screen, { ...visitExtras(file, new Date(now)), knownMinor: true });
+  expect(model.notice).toBeUndefined();
+  expect(model.sections.flatMap(s => s.notes ?? [])).toEqual([]);
+});
+
+it('starts Guides on a new page above three populated sections', () => {
+  const file = full();
+  file.measurements = [];
+  file.labValues = [];
+  file.medications = [];
+  const four = report(file).model;
+  expect(four.sections).toHaveLength(4);
+  expect(four.reading?.newPage).toBe(true);
+  file.supplements = [];
+  const three = report(file).model;
+  expect(three.sections).toHaveLength(3);
+  expect(three.reading?.newPage).toBe(false);
+});
+
+it('uses one heading for a single screening card', () => {
+  const { screen } = report();
+  if (!('sections' in screen.plan)) throw Error('No plan');
+  const card = screen.plan.sections.flatMap(s => s.cards).find(c => c.category === 'screening')!;
+  const plan = { ...screen.plan, sections: [{ ...screen.plan.sections[0], cards: [
+    { ...card, suggestions: [card.suggestions[0]] },
+  ] }], screeningViews: [] };
+  const myData = { ...screen.myData, screenings: [], screeningHistory: report(empty()).screen.myData.screeningHistory };
+  const model = buildVisitReport({ ...screen, plan, myData }, visitExtras(full(), new Date(now)));
+  expect(model.sections.at(-1)).toMatchObject({ heading: '', cards: [{ title: card.suggestions[0].title }] });
+});
+
+it('uses the same short month in provider dates', () => {
+  const { record } = report(read(sample('Example', { authoredOn: '2026-09-11' })));
+  expect(record).toContain('11 Sep 2026');
 });

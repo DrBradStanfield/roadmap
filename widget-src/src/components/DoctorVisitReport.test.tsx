@@ -40,6 +40,10 @@ it('inlines the print stylesheet with repeating headers, page numbers and footer
   expect(css).toMatch(/@page\s*{\s*margin: 15mm 14mm;\s*@bottom-right.*counter\(page\).*counter\(pages\)/);
   expect(css).toMatch(/thead\s*{[^}]*display: table-header-group/);
   expect(css).toContain('.education.new-page { break-before: page; }');
+  expect(css).toContain('.label { font-weight: 600; }');
+  expect(css).toMatch(/\.answer, .*\.entries > p, .*break-inside: avoid/);
+  expect(css).toMatch(/h4:has.*break-before: avoid/);
+  expect(css).toMatch(/h4 \+ ul.*break-inside: avoid/);
   expect(css).toMatch(/thead th\s*{[^}]*white-space: nowrap/);
   expect(css).toMatch(/footer\s*{[^}]*break-inside: avoid; break-before: avoid/);
 });
@@ -52,9 +56,9 @@ it('draws the model in order with one header per table and plain results', async
   expect(body.querySelector('td strong, td b, td div, svg')).toBeNull();
   expect(body.querySelector('.education.new-page')).toBeTruthy();
   expect(rows.some(row => row.cells[1].textContent?.includes('Ref'))).toBe(true);
-  const order = ['January 1970', '180 cm', 'Disclaimer', 'Taking', 'Atorvastatin 10 mg',
-    L.provider, name, typed, '33 mg', 'lb', 'Waist-to-height', 'BMI', 'Daily protein', 'Non-HDL', 'Calculated',
-    'Blood tests', '2026-09', libraryLabels.guides, QUESTION_CARDS[0].label, 'Footer'];
+  const order = ['Jan 1970', '180 cm', 'Disclaimer', 'Taking', 'Atorvastatin 10 mg',
+    L.provider, name, typed, '33 mg', 'Waist-to-height', 'BMI', 'Daily protein', 'Non-HDL', 'Calculated', 'lb',
+    'Blood tests', 'Sep 2026', libraryLabels.guides, QUESTION_CARDS[0].label, 'Footer'];
   let last = -1;
   for (const word of order) {
     last = text.indexOf(word, last + 1);
@@ -99,11 +103,16 @@ it('prints the four complete catalogue entries in order including every source l
   });
 });
 
-it('follows minor question placement', async () => {
+it('prints the minor notice once before the first section and keeps the protein question', async () => {
   const file = full();
   file.profile.birthYear = 2015;
   const { body, screen, html } = await print(file);
   if (!('screeningViews' in screen.plan)) throw Error('No plan');
+  const notice = screen.plan.sections[0].cards[0].suggestions[0];
+  const block = body.querySelector('.disclaimer + article');
+  expect(block?.textContent).toContain(notice.description);
+  expect(body.textContent?.split(notice.title)).toHaveLength(2);
+  expect(block?.nextElementSibling).toBe(body.querySelector('section'));
   expect(screen.plan.screeningViews.length).toBeGreaterThanOrEqual(2);
   for (const view of screen.plan.screeningViews) for (const p of view.paragraphs) {
     expect(body.textContent?.includes(p)).toBe(false);
@@ -124,7 +133,7 @@ it('wraps many labs, mixed units and long names with no active markup or private
   network.mockRestore();
   expect(rows.map(r => r.cells[0].textContent).filter(t => t?.startsWith('Test Sample')))
     .toEqual(Array.from({ length: 120 }, (_, i) => 'Test Sample ' + i));
-  expect(rows.at(-1)?.cells[3].textContent).toBe('< 10 µg/L');
+  expect(rows.find(r => r.cells[0].textContent === 'Test Sample 119')?.cells[3].textContent).toBe('< 10 µg/L');
   expect(rows.length).toBeGreaterThan(120);
   for (const word of ['µg/L', 'mg/L', name, typed, 'Ref', '<']) expect(text.includes(word), word).toBe(true);
   expect(body.querySelector('img,script,button,input,select,textarea,summary,details,canvas,figure,.us-product,[class*=grade]')).toBeNull();
@@ -141,4 +150,22 @@ it('prints the lab eGFR once with its source and leaves stopped supplements out'
   const labels = rows.map(row => row.cells[0].textContent);
   expect(labels.filter(label => label?.includes('eGFR'))).toEqual(['eGFR · Lab result']);
   expect(text.includes(typed)).toBe(false);
+});
+
+it('omits unused columns throughout a table', async () => {
+  const file = empty();
+  file.labValues = full().labValues.filter(row => row.id === 'l0');
+  const { body, rows } = await print(file);
+  expect(body.querySelectorAll('col')).toHaveLength(3);
+  expect(body.querySelectorAll('thead th')).toHaveLength(3);
+  expect(body.querySelector('tbody th[scope=rowgroup]')).toBeNull();
+  expect(rows[0].querySelectorAll('td')).toHaveLength(2);
+});
+
+it('styles line labels and nests general topics under Guides', async () => {
+  const { body } = await print();
+  const labels = [...body.querySelectorAll('span.label')].map(s => s.textContent);
+  expect(labels).toEqual(expect.arrayContaining(['Statin', 'Screening method', 'Result']));
+  expect(body.querySelectorAll('.education > section > h2')).toHaveLength(0);
+  expect(body.querySelector('.education > section > h3')).toBeTruthy();
 });

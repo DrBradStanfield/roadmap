@@ -82,7 +82,7 @@ interface PlanViewOptions {
   alcoholQuestion?: AlcoholQuestion;
 }
 
-export function usePlanView<T extends PlanViewOptions>({ results, shownErase, isValid, readReport, forms, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, cardsShown, alcoholQuestion }: T): PlanView {
+export function usePlanView({ results, shownErase, isValid, readReport, forms, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, cardsShown, alcoholQuestion }: PlanViewOptions): PlanView {
   const { print, handlePrint, forget } = usePlanPrint(!!results, hasUnsavedLongitudinal, onSaveLongitudinal);
 
   const capture = useEmailCaptureState();
