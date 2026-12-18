@@ -8,7 +8,7 @@ import { labArchiveFields, LAB_ARCHIVE_FLAG, LAB_ARCHIVE_ROWS, labRowsByFile, wr
 import { documentView, isLabArchiveDocument, labArchivePayload, saveDocuments, type DocumentPayload, type DocumentSaveIO } from './document-save';
 import { createEmptyFile, createLabValue, type FileDocument, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import { mergeFiles, withoutListed } from './merge';
-import { bulkAppendValues } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { migrateFile } from './migrate';
 import { knownAs, knownIndex, legacyMatch, readIsLegacy } from './upload-known';
 

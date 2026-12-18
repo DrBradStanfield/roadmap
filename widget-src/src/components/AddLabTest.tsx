@@ -14,7 +14,7 @@ import { displayLabUnit, LAB_CATALOG, LAB_GROUPS, labNameForUnit, resolveLabCata
 import { labRangeMessage } from '@roadmap/health-core/cell-unit';
 import { localDay } from '@roadmap/health-core/merge';
 import { savedLabText } from '@roadmap/health-core/lab-series';
-import { slotKey } from '@roadmap/health-core/record-edits';
+import { slotKey } from '@roadmap/health-core/record-edit-rules';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { bloodTestKeyOf, coreStored } from '@roadmap/health-core/blood-tests';

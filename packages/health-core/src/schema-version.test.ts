@@ -13,8 +13,9 @@ import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import { mergeFiles } from './merge';
 import { migrateFile, SchemaTooNewError } from './migrate';
 import {
-  appendLabValue, appendMeasurement, bulkAppendValues, correctValue, placeMeasurement,
+  appendLabValue, appendMeasurement, correctValue, placeMeasurement,
 } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { ROADMAP_DOC } from './roadmap-doc';
 import {
   BASE_SCHEMA_VERSION, CORE_ROWS_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION, ERASED_ROWS_SCHEMA_VERSION,

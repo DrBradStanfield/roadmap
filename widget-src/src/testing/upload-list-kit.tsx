@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { DAY, EMPTY, NOW } from '@roadmap/health-core/import-review.test-helpers';
 import type { CellUnit } from '@roadmap/health-core/cell-unit';
 import type { UnifiedExtractionResult } from '@roadmap/health-core/lab-extraction';
-import type { BulkRow } from '@roadmap/health-core/record-edits';
+import type { BulkRow } from '@roadmap/health-core/record-edits-bulk';
 import { NO_CHOICES } from '@roadmap/health-core/upload-choices';
 import type { UploadState } from '@roadmap/health-core/upload-flow';
 import type { MetricType } from '@roadmap/health-core/units';

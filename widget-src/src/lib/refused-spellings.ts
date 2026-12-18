@@ -1,6 +1,6 @@
 // The refused-spelling counter (US-21 AC15), apart from the store so the
 // upload flow can count the labs its review never sent (US-13 AC13).
-import type { LabUnitRefusal } from '@roadmap/health-core/record-edits';
+import type { LabUnitRefusal } from '@roadmap/health-core/record-edits-bulk';
 import { labUnitForEvent } from '@roadmap/health-core/product-events';
 import { labUnitTaken, resolveLabCatalogEntry } from '@roadmap/health-core/lab-catalog';
 import { trackProductEvent } from './server-api';
