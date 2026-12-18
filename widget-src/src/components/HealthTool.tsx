@@ -1,3 +1,4 @@
+import { confirmedInputs } from '@roadmap/health-core/record-draft';
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { gradingOf } from '@roadmap/health-core/row-grade';
 import { getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
@@ -144,10 +145,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // `inputs` for the grid (ChatEdits' hand-over), unconfirmed: it drives
   // neither the plan nor the chat, which is built from the plan's inputs
   // (US-16 AC1, H72).
-  const confirmed = useMemo((): Partial<HealthInputs> => {
-    const { waistCm: _waist, systolicBp: _sys, diastolicBp: _dia, ...rest } = inputs;
-    return rest;
-  }, [inputs]);
+  const confirmed = useMemo(() => confirmedInputs(inputs), [inputs]);
   const effectiveInputs = useMemo(
     () => mergeLongitudinalInputs(confirmed, previousMeasurements),
     [confirmed, previousMeasurements],

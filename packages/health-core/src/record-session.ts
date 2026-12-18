@@ -168,6 +168,8 @@ export class RecordSession {
     return this.lastRefresh;
   }
 
+  get recordRevision(): number { return changesOf(this.mode); }
+
   /** What a status line shows of the save (lead A1). */
   get saveStatus(): SaveStatus { return saveStatus(this.mode); }
   /** @internal The mode's name, for the erase; `mode` stays private. */ get saveMode(): SaveState['mode'] { return this.mode.mode; }

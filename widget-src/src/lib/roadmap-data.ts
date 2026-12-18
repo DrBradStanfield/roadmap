@@ -32,11 +32,11 @@ import type {
   AddMeasurementResult,
   ApiLabValue,
   ApiMedicationHistory,
-  BulkSaveResult,
-  LatestMeasurementsResult,
+  BulkSaveResult, LatestMeasurementsResult,
 } from './api-types';
 
 let store: RoadmapStore | null = null;
+export const recordScreen = (...args: Parameters<RoadmapStore['recordScreen']>) => store?.recordScreen(...args) ?? null;
 
 /** Initialise the data layer with a backend. Call once before rendering the app.
  *  `cloudUnreachable`: the session runs on-device because the cloud the user
