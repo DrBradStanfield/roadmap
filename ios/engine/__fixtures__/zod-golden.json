@@ -7460,6 +7460,46 @@
    "whole:object threw libraryReadingJson: id is not the contract's type"
   ]
  },
+ "checkArgs.libraryFigureJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw libraryFigureJson: id is not the contract's type",
+   "0/0:null threw libraryFigureJson: id is not the contract's type",
+   "0/0:undefined threw libraryFigureJson: id is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw libraryFigureJson: id is not the contract's type",
+   "0/0:minus threw libraryFigureJson: id is not the contract's type",
+   "0/0:half threw libraryFigureJson: id is not the contract's type",
+   "0/0:huge threw libraryFigureJson: id is not the contract's type",
+   "0/0:nan threw libraryFigureJson: id is not the contract's type",
+   "0/0:inf threw libraryFigureJson: id is not the contract's type",
+   "0/0:true threw libraryFigureJson: id is not the contract's type",
+   "0/0:array threw libraryFigureJson: id is not the contract's type",
+   "0/0:object threw libraryFigureJson: id is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "whole:undefined threw libraryFigureJson: id is not the contract's type",
+   "whole:null threw libraryFigureJson: id is not the contract's type",
+   "whole:string threw libraryFigureJson: id is not the contract's type",
+   "whole:number threw libraryFigureJson: id is not the contract's type",
+   "whole:array threw libraryFigureJson: id is not the contract's type",
+   "whole:object threw libraryFigureJson: id is not the contract's type"
+  ]
+ },
  "checkArgs.labResultsRulesJson": {
   "edges": [
    "[\"0/:own-__proto__\",{\"__proto__\":\"abc\"}]",

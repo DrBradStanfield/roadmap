@@ -93,7 +93,8 @@ export const waistHeight: Scene = {
         { at: 0, colour: 'tapeDark' }, { at: 0.5, colour: 'tapeLight' }, { at: 1, colour: 'tape' },
       ] } },
     ...ticks,
+    // The clip cuts the tab at the ground only. It overhangs the tape's sides, so no edge is anti-aliased twice.
     { name: 'tab', shapes: [polygon(rise(left), rise(right), rise(right, 0.012), rise(left, 0.012))],
-      clip: polygon([left, half], [right, half], [right, ground], [left, ground]), fill: 'tab' },
+      clip: polygon([left - 0.01, half], [right + 0.01, half], [right + 0.01, ground], [left - 0.01, ground]), fill: 'tab' },
   ],
 };

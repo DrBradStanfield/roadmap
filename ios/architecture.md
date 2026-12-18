@@ -2549,6 +2549,20 @@ app" (Brad 2026-11-23). Pinned by
   item's label then text as sent, the page title alone, sources open. Each client still decides one thing itself: the
   iPhone stacks every label above its text at an accessibility text size; the web drops the column when its width is
   narrow (a container query in `library.css`).
+- **Library drawings as data (US-77 AC37, 2026-12-18):** waist to height is drawn from health-core's scene
+  (`library/figures/`, format version 1), served with its palette, Increase Contrast weight and thinnest line by the
+  optional door `libraryFigureJson(id)` (null for a figure with no scene; the bridge id is unchanged). Why: one
+  picture, one source; the web draws the same scene (`FigureStage.tsx`), and a later engine can change or add a
+  drawing without an app release. `FigureScene.swift` reads the scene as strictly as `validateScene` (a later
+  version, an unknown field, kind or easing, a colour the palette lacks, a trimmed layer of more than one shape: no
+  scene), and `SceneDrawing.swift` draws it in a Canvas as the web does: layers in order, each one group under its
+  opacity and clip, every shape filled then stroked, a line of no length not drawn. `Track.at` samples as health-core's
+  `sample.ts` does; the shared table `figure-sample-cases.json` pins both. Per US-25 AC74 Swift keeps no copy of the
+  drawing: without the answer waist to height draws nothing and the page keeps every word. `FigurePlayback` stays the
+  iPhone's playback machine; a scene's progress is its animated clock, as for the Swift drawings. The three drawings
+  the format cannot express yet (waist measuring, blood pressure, ApoB) stay in Swift with `FigureInk`, whose colours
+  `library-figure.test.ts` keeps equal to the shared palette; a scene the engine serves for one of them takes its
+  place. Exported frames of the Swift drawing and the scene matched to anti-aliasing only.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.

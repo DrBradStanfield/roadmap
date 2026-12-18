@@ -92,7 +92,7 @@ enum FigurePlayback: Equatable, Sendable {
 /// A library drawing on its ground, as `FigurePlayback` says: the play's progress each frame, or a tapped step's moment.
 /// VoiceOver hears one element, "Illustration": the words beside it say what it shows.
 struct FigureStage: View {
-    let figure: LibraryFigureKey
+    let figure: StagedFigure
     let playback: FigurePlayback
     let send: (FigurePlayback.Event) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -110,9 +110,9 @@ struct FigureStage: View {
                     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
             }
         }
-        .aspectRatio(FrameSpace.aspect, contentMode: .fit)
+        .aspectRatio(figure.aspect, contentMode: .fit)
         .frame(maxWidth: .infinity)
-        .figureGround()
+        .figureGround(figure)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Illustration")
         .overlay(alignment: .bottomTrailing) {
@@ -147,33 +147,34 @@ private struct Clocked<Drawing: View>: View, Animatable {
     var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
 }
 
-/// Each drawing health-core names (`libraryReadingJson`'s figure), as this build draws it: its frames and its timing,
-/// which live beside each frame's `at(t)`. One this build does not know draws nothing; the words are all still there.
-extension LibraryFigureKey {
-    /// Whether this build has a drawing for it.
-    var drawn: Bool { if case .unknown = self { false } else { true } }
+/// A section's drawing as this build draws it: health-core's scene (`libraryFigureJson`, US-77 AC37), or one of the
+/// three drawings still drawn in Swift, each with its timing beside its frame's `at(t)`.
+enum StagedFigure: Equatable, Sendable {
+    case scene(FigureArt)
+    case waistMeasuring, bloodPressureCuff, apobParticles
 
     /// How long one play lasts, in seconds.
     var duration: Double {
         switch self {
+        case .scene(let art): art.scene.duration
         case .waistMeasuring: WaistMeasureFrame.duration
-        case .waistHeight: WaistHeightFrame.duration
         case .bloodPressureCuff: BloodPressureFrame.duration
         case .apobParticles: ApoBFrame.duration
-        case .unknown: 0
         }
     }
 
     /// Where each segment of the play ends, 0 to 1; a play with more than one marks the steps it goes with.
     var segmentEnds: [Double] {
         switch self {
+        case .scene(let art): art.scene.segmentEnds
         case .waistMeasuring: WaistMeasureFrame.segmentEnds
-        case .waistHeight: WaistHeightFrame.segmentEnds
         case .bloodPressureCuff: BloodPressureFrame.segmentEnds
         case .apobParticles: ApoBFrame.segmentEnds
-        case .unknown: [1]
         }
     }
+
+    /// The frame's width for a height of 1.
+    var aspect: CGFloat { if case .scene(let art) = self { art.scene.aspect } else { FrameSpace.aspect } }
 
     /// Whether a list of `count` steps goes with the play, one segment each: then the step being drawn is marked and a
     /// tap on a step shows its moment. A list of another length is not tied, so no step marks the wrong moment.
@@ -183,18 +184,43 @@ extension LibraryFigureKey {
     @MainActor @ViewBuilder
     func drawing(at t: Double) -> some View {
         switch self {
+        case .scene(let art): SceneDrawing(art: art, t: t)
         case .waistMeasuring: WaistMeasureDrawing(frame: .at(t))
-        case .waistHeight: WaistHeightDrawing(frame: .at(t))
         case .bloodPressureCuff: BloodPressureDrawing(frame: .at(t))
         case .apobParticles: ApoBDrawing(frame: .at(t))
-        case .unknown: EmptyView()
         }
     }
 }
 
+extension LibraryFigureKey {
+    /// The drawing for this name: its scene when the engine serves one, else the Swift drawing this build has. Per
+    /// US-25 AC74 Swift keeps no copy of a drawing health-core serves: without its scene, waist to height (and a name
+    /// this build does not know) draws nothing, and the words are all still there.
+    func staged(_ art: FigureArt?) -> StagedFigure? {
+        if let art { return .scene(art) }
+        switch self {
+        case .waistMeasuring: return .waistMeasuring
+        case .bloodPressureCuff: return .bloodPressureCuff
+        case .apobParticles: return .apobParticles
+        case .waistHeight, .unknown: return nil
+        }
+    }
+}
+
+extension LibraryRead {
+    /// The drawing a section names, as this build draws it, or nil.
+    func figure(for section: LibraryReadingSection) -> StagedFigure? {
+        section.figure.flatMap { $0.staged(figures[$0]) }
+    }
+}
+
 extension View {
-    /// A drawing's ground: the plan cards' rounded shape, a faint wash of the accent from the top.
-    func figureGround() -> some View { modifier(FigureGround()) }
+    /// A drawing's ground: the plan cards' rounded shape, a faint wash of the accent from the top, in the scene's own
+    /// palette for a scene and in `FigureInk` for a Swift drawing.
+    @ViewBuilder
+    func figureGround(_ figure: StagedFigure) -> some View {
+        if case .scene(let art) = figure { figureGround(art) } else { modifier(FigureGround()) }
+    }
 }
 
 private struct FigureGround: ViewModifier {

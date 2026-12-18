@@ -24,7 +24,7 @@ struct ScreeningInfoCard: View {
     /// The whole page as it reads, its view replaced by the record's view where the record has one (colorectal and
     /// bone density); elsewhere (lung, prostate) the library's own view stays as written.
     static func card(_ read: LibraryRead, view: ScreeningView?) -> LibraryRead {
-        LibraryRead(page: read.page, reading: read.reading.replacingViews(with: view))
+        LibraryRead(page: read.page, reading: read.reading.replacingViews(with: view), figures: read.figures)
     }
 }
 

@@ -29,6 +29,9 @@ import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices } from './unit-choices';
 import { phoneReminders } from './reminders';
 import { libraryReading } from '../../packages/health-core/src/library/reading';
+import { scenes } from '../../packages/health-core/src/library/figures/registry';
+import { contrastWeight, minimumStroke, palette } from '../../packages/health-core/src/library/figures/palette';
+import { validateScene, type Scene } from '../../packages/health-core/src/library/figures/scene';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
 import { cloudFailure } from './cloud-adapters';
@@ -396,6 +399,14 @@ export { aboutPageFor, libraryIndexJson, libraryPageJson } from './library';
 export function libraryReadingJson(id: string): string {
   checkArgs('libraryReadingJson', arguments);
   return JSON.stringify(libraryReading(id));
+}
+
+/** A library drawing as data (US-77 AC37): health-core's shared scene for the figure id with the colours it names,
+ *  as JSON, or `null` for a figure with no shared scene. Only a scene that passes validateScene is sent. Optional. */
+export function libraryFigureJson(id: string): string {
+  checkArgs('libraryFigureJson', arguments);
+  const scene = (scenes as ReadonlyMap<string, Scene>).get(id);
+  return JSON.stringify(scene && validateScene(scene) ? { scene, palette, contrastWeight, minimumStroke } : null);
 }
 
 // Chat (US-52): app-doors.ts.

@@ -1,6 +1,6 @@
 // Internal figure format, version 1. Nothing outside this repository reads it.
 // Layers draw lines, ellipses and paths with solid or linear fills, strokes and clips.
-// Keyframes move points and change opacity or stroke trim with linear, smooth or hold easing.
+// Keyframes move points and change opacity or stroke trim with linear, smooth or hold easing. A trimmed layer has one shape.
 // Extend it one drawing at a time. Features still missing:
 // Waist measuring needs a ribbon whose front and back runs change each frame.
 // Blood pressure needs arcs or rotation for the dial and hand.
@@ -46,7 +46,11 @@ const layer = z.strictObject({
   name: z.string().check(z.maxLength(80)),
   shapes: z.array(shape).check(z.minLength(1), z.maxLength(256)), opacity: z.optional(fraction),
   fill: z.optional(z.union([colour, gradient])), stroke: z.optional(stroke), clip: z.optional(path),
-}).check(z.refine(l => !!l.stroke || (!!l.fill && l.shapes.every(s => s.kind !== 'line'))));
+}).check(
+  z.refine(l => !!l.stroke || (!!l.fill && l.shapes.every(s => s.kind !== 'line'))),
+  // A trimmed stroke draws one shape, so no renderer must choose between trimming each shape and trimming them as one.
+  z.refine(l => !l.stroke?.trim || l.shapes.length === 1),
+);
 const scene = z.strictObject({
   version: z.literal(1), aspect: z.number().check(z.gte(0.25), z.lte(4)),
   duration: z.number().check(z.gte(0.1), z.lte(30)),
@@ -62,7 +66,7 @@ export type Location = z.infer<typeof location>;
 export type Segment = z.infer<typeof segment>;
 export type Fraction = z.infer<typeof fraction>;
 
-// Spec for the future iPhone renderer and engine. No production caller yet.
+// The engine checks every scene with it before the iPhone door sends one (ios/engine/library.ts).
 export function validateScene(input: unknown): input is Scene {
   return scene.safeParse(input).success;
 }

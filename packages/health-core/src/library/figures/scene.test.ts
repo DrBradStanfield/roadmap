@@ -18,6 +18,7 @@ it.each([
   { shapes: [{ kind: 'line', from: [0, Infinity], to: [0, 0] }] },
   { opacity: { easing: 'linear', frames: [{ at: 1, value: 0 }, { at: 1, value: 1 }] } },
   { opacity: { easing: 'custom', frames: [{ at: 0, value: 0 }, { at: 1, value: 1 }] } },
+  { shapes: [ground.shapes[0], ground.shapes[0]], stroke: { ...ground.stroke!, trim: 0.5 } },
 ])('rejects unsupported layer data %j', change => {
   expect(validateScene({ ...waistHeight, layers: [{ ...ground, ...change }] })).toBe(false);
 });
@@ -48,4 +49,10 @@ it('bounds scene size and timing and accepts unique free-form layer names', () =
   expect(validateScene({ ...waistHeight, layers: [renamed, renamed] })).toBe(false);
   const ellipse = { kind: 'ellipse', center: [0, 0], rx: layer('band').opacity, ry: 1 };
   expect(validateScene({ ...waistHeight, layers: [{ ...ground, shapes: [ellipse] }] })).toBe(false);
+});
+
+it('US-77 AC37 a trimmed stroke draws one shape, and the waist-height scene trims only such layers', () => {
+  const trimmed = { ...ground, stroke: { ...ground.stroke!, trim: 0.5 } };
+  expect(validateScene({ ...waistHeight, layers: [trimmed] })).toBe(true);
+  expect(waistHeight.layers.filter(l => l.stroke?.trim).map(l => [l.name, l.shapes.length])).toEqual([['bracket', 1]]);
 });

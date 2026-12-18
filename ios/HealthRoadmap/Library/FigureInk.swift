@@ -56,9 +56,10 @@ struct FrameSpace {
     let scale: CGFloat
     let origin: CGPoint
 
-    init(size: CGSize) {
-        scale = min(size.height, size.width / Self.aspect)
-        origin = CGPoint(x: (size.width - scale * Self.aspect) / 2, y: (size.height - scale) / 2)
+    /// A frame `aspect` wide (a scene's own, or the Swift drawings' 1.6), centred in `size`.
+    init(size: CGSize, aspect: CGFloat = Self.aspect) {
+        scale = min(size.height, size.width / aspect)
+        origin = CGPoint(x: (size.width - scale * aspect) / 2, y: (size.height - scale) / 2)
     }
 
     func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: origin.x + x * scale, y: origin.y + y * scale) }
