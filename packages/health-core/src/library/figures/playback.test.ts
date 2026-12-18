@@ -8,7 +8,7 @@ const settled = { kind: 'settled', run: 1 } as const;
 const showing = (step: number): P => ({ kind: 'showing', run: 1, step });
 
 type Row = { state: P; event: Event; segments: number; expected: P; name: string };
-const rows: Row[] = JSON.parse(readFileSync(new URL('./playback-cases.json', import.meta.url), 'utf8'));
+const rows: Row[] = JSON.parse(readFileSync(new URL('../../__fixtures__/figure-playback-cases.json', import.meta.url), 'utf8'));
 it.each(rows)('US-77 AC36 $name', ({ state, event, segments, expected }) => {
   expect(transition(state, event, segments)).toEqual(expected);
 });

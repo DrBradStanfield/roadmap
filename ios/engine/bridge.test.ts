@@ -138,7 +138,7 @@ describe('bridge contract (US-25 AC18)', () => {
     },
     libraryFigureJson: { // US-77 AC37
       args: ['id'], call: ['waistHeight'], envelope: true,
-      shape: { scene: { version: 'number', layers: [{ name: 'string' }] }, palette: 'object', contrastWeight: 'number', minimumStroke: 'number' },
+      shape: { scene: { version: 'number', layers: [{ name: 'string' }] }, palette: 'object', contrastWeight: 'number', minimumStroke: 'number', miterLimit: 'number', figureLabel: 'string', replayLabel: 'string' },
     },
     onboardingPlanJson: { // US-54 AC14
       args: ['ask'], envelope: true,
