@@ -186,12 +186,13 @@ export async function readReplies(token: string, topLevelCommentId: string): Pro
   return { replies, more: Boolean(data.nextPageToken) };
 }
 
-/** channelId → "@handle" (null = lookup failed / no handle). Process-lifetime cache. */
+/** channelId → "@handle" (null = YouTube answered with no handle). Process-lifetime cache;
+ *  a failed lookup is not stored (US-15 AC56a). */
 const handleCache = new Map<string, string | null>();
 
 /** Resolve a channel's @handle via channels.list → snippet.customUrl. 1 quota unit,
  *  cached per channel once YouTube answers. Returns null on any failure, not cached, so
- *  the next call asks again (US-15 AC56a) — callers must degrade silently. */
+ *  the next call asks again (US-15 AC56a); callers must degrade silently. */
 export async function resolveHandle(token: string, channelId: string): Promise<string | null> {
   const cached = handleCache.get(channelId);
   if (cached !== undefined) return cached;
