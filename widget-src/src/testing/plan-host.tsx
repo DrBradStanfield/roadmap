@@ -34,7 +34,7 @@ export function PlanHost({ readReport, results, isValid, tiles = [], showEmailCa
 }) {
   // A successful Delete here moves the erase, as useErase does.
   const [erased, setErased] = useState(0);
-  const plan = usePlanView({ readReport, results, shownErase: `${shownErase}:${erased}`, isValid, tiles, forms: NO_FORMS, showEmailCapture, formStage, cardsShown, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal });
+  const plan = usePlanView({ readReport, results, shownErase: `${shownErase}:${erased}`, isValid, forms: NO_FORMS, showEmailCapture, formStage, cardsShown, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal });
   const planned = isValid && !!results;
   return (
     <OpenEvidenceContext.Provider value={plan.evidence}>

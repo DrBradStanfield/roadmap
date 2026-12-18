@@ -184,7 +184,7 @@ describe('US-07 AC16: the printed plan keeps them', () => {
     expect(printed.querySelector('.education a')).toBeTruthy();
     expect(printed.querySelector('button, details, .evidence-toggle')).toBeNull();
     expect(printed.querySelector('footer a')?.getAttribute('href')).toBe('https://drstanfield.com/pages/connector-privacy');
-    expect(printed.querySelector('footer')?.textContent?.includes('Disclaimer:')).toBe(true);
+    expect(printed.querySelector('h1 + p + p + .disclaimer')?.textContent?.includes('Disclaimer:')).toBe(true);
     // The browser returns from print() on cancellation too. Printing again after opening a reason is identical.
     fireEvent.click(view.getAllByRole('button', { name: /Why this suggestion\?/ })[0]);
     const first = html;

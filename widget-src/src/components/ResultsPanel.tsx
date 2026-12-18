@@ -5,7 +5,6 @@
 // The plan has no column of its own since phase 5; InputPanel draws what this builds.
 import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
 import type { HealthResults } from '@roadmap/health-core/types';
-import type { StatTile } from '@roadmap/health-core/stat-tiles';
 import { planSections, topicSections, type TopicId } from '@roadmap/health-core/plan-sections';
 // US-61 AC5: called only under SHOPIFY_SURFACE, so the Pages build drops the module.
 import { usProductSections, type UsPlanSection, type UsProduct } from '@roadmap/health-core/us-products';
@@ -72,7 +71,6 @@ interface PlanViewOptions {
   shownErase: string;
   isValid: boolean;
   readReport?: ReportReader;
-  tiles: StatTile[];
   /** The form's questions, so a medicine or screening suggestion sits on the row that asks it. */
   forms: PlanForms;
   hasUnsavedLongitudinal?: boolean;
@@ -84,7 +82,7 @@ interface PlanViewOptions {
   alcoholQuestion?: AlcoholQuestion;
 }
 
-export function usePlanView({ results, shownErase, isValid, readReport, forms, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, cardsShown, alcoholQuestion }: PlanViewOptions): PlanView {
+export function usePlanView<T extends PlanViewOptions>({ results, shownErase, isValid, readReport, forms, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, cardsShown, alcoholQuestion }: T): PlanView {
   const { print, handlePrint, forget } = usePlanPrint(!!results, hasUnsavedLongitudinal, onSaveLongitudinal);
 
   const capture = useEmailCaptureState();
@@ -159,8 +157,7 @@ export function usePlanView({ results, shownErase, isValid, readReport, forms, h
   const attention = storagePulse({ shopify: SHOPIFY_SURFACE, state: capture.state, gateSkipped: capture.gateSkipped, knownMinor: !!results?.knownMinor, pdfOpened: print.opened });
 
   const report = planned && print.phase === 'drawing' && (
-    <DoctorVisitReport read={readReport}>
-      <div><strong>Disclaimer:</strong> {DISCLAIMER}</div>
+    <DoctorVisitReport read={readReport} disclaimer={<><strong>Disclaimer:</strong> {DISCLAIMER}</>}>
       <PrivacyLink/>
     </DoctorVisitReport>
   );

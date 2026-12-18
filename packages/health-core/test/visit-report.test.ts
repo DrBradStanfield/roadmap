@@ -1,0 +1,125 @@
+import { expect, it } from 'vitest';
+import { buildVisitReport, visitExtras } from '../src/visit-report';
+import { buildRecordScreen } from '../src/record-screen';
+import { empty, now, read, sample } from '../src/medication-provider.fixtures';
+import { full, name, typed } from '../src/visit-report.fixtures';
+import { QUESTION_CARDS } from '../src/library/question-cards';
+import { topicSections } from '../src/plan-sections';
+import { recordScreeningTest } from '../src/screening-history';
+import { createMeasurement } from '../src/roadmap-file';
+import { moveBloodMeasurements } from '../src/blood-tests';
+
+function report(file = full()) {
+  const screen = buildRecordScreen(file, now, {}, {
+    documentShelf: () => [], idOf: s => s.kind === 'lab' ? 'lab:' + s.seriesKey : s.kind, products: null,
+  });
+  const model = buildVisitReport(screen, { ...visitExtras(file, new Date(now)), day: '2026-12-14' });
+  const tables = model.sections.flatMap(s => s.table ? [s.table] : []);
+  const rows = tables.flatMap(t => t.groups.flatMap(g => g.rows));
+  return { screen, model, tables, rows, record: JSON.stringify(model.sections) };
+}
+
+it('groups each reading once, puts PSA with blood tests and orders numbered labs naturally', () => {
+  const file = full(12);
+  file.measurements.push(createMeasurement({ id: 'p', metricType: 'psa', value: 1, recordedAt: '2026-12-11', createdAt: now }));
+  Object.assign(file, moveBloodMeasurements(file.measurements, file.labValues));
+  const { screen: { myData: data }, tables, rows } = report(file);
+  expect(tables).toHaveLength(2);
+  expect(data.psa.latest).toBeTruthy();
+  expect(tables[1].groups.at(-1)?.rows.map(r => r.label)).toContain(data.psa.label);
+  expect(rows.slice(-12).map(r => r.label)).toEqual(Array.from({ length: 12 }, (_, i) => 'Test Sample ' + i));
+  for (const r of [...data.vitals, ...data.bloodTests, ...data.labTests, data.psa]) {
+    if (!r.latest) continue;
+    expect(rows.filter(row => row.label === r.label)).toEqual([expect.objectContaining({
+      value: [r.latest.value, r.unit, r.target].filter(Boolean).join(' '), previous: r.previous, day: r.latest.day,
+    })]);
+  }
+  expect(tables[0].groups[0].rows.map(r => r.label)).toContain('Weight');
+});
+
+it('keeps derived measures and a single eGFR with its source', () => {
+  const file = full();
+  expect(report(file).rows.map(r => r.label)).toEqual(expect.arrayContaining(['BMI', 'eGFR · Calculated']));
+  file.labValues.push({ ...file.labValues.at(-1)!, id: 'e', metricName: 'egfr', value: 80, unit: 'mL/min/1.73m²',
+    comparator: undefined, recordedAt: '2026-12-12' });
+  expect(report(file).rows.filter(r => r.label.includes('eGFR'))).toMatchObject([{ label: 'eGFR · Lab result', value: '80 mL/min/1.73m²' }]);
+});
+
+it('keeps previous units and only plots three or more points', () => {
+  const file = full();
+  file.labValues.push({ ...file.labValues.at(-1)!, id: 'before', recordedAt: '2026-12-01', unit: 'mg/L' });
+  const { rows, tables } = report(file);
+  expect(rows.at(-1)?.previous).toBe('< 10 mg/L');
+  expect(tables.every(t => t.previous && !t.trend)).toBe(true);
+  file.measurements.push(createMeasurement({ id: 'w', metricType: 'weight', value: 79, recordedAt: '2026-12-09', createdAt: now }));
+  expect(report(file).rows.find(r => r.label === 'Weight')?.trend).toEqual([79, 80, 81]);
+  const single = empty();
+  single.measurements.push(file.measurements.at(-1)!);
+  expect(report(single).tables[0].columns).toEqual(['Measurements', 'Latest', 'Date']);
+});
+
+it('keeps taking, provider status and active supplements only', () => {
+  const file = full();
+  const { model } = report(file);
+  expect(model.sections.slice(0, 3).map(s => s.heading)).toEqual(['Medicines', 'From Health Records', 'Supplements']);
+  expect(model.sections[0].blocks?.[0].lines.join()).toContain('Taking · Atorvastatin 10 mg');
+  expect(model.sections[1].blocks?.[0].lines[0]).toContain(name);
+  expect(model.sections[2].blocks?.[0].lines).toEqual([typed + ' 33 mg']);
+  file.supplements[0].status = 'stopped';
+  expect(report(file).model.sections.some(s => s.heading === 'Supplements')).toBe(false);
+});
+
+it('keeps past and withdrawn provider medicines without placeholders', () => {
+  const file = read(sample('Former', { status: 'stopped' }), sample('Removed', { id: 'other', status: 'entered-in-error' }));
+  const { model, record } = report(file);
+  expect(model.sections[0].blocks?.map(b => b.heading)).toEqual(['Past']);
+  for (const word of ['Former', 'Removed', 'Withdrawn']) expect(record).toContain(word);
+  expect(record).not.toContain('Not supplied');
+  expect(record.match(/Withdrawn/g)).toHaveLength(1);
+});
+
+it('keeps the open answer, guidelines and fixed notes, with routine dates only after follow-up closes', () => {
+  const file = full();
+  const { screen, record } = report(file);
+  expect(record).toContain('2026-09');
+  expect(record).toMatch(/Abnormal|Positive/);
+  expect(record).not.toContain('Sep 2027');
+  if (!('sections' in screen.plan)) throw Error('No plan');
+  const names = screen.plan.sections.flatMap(s => s.cards).filter(c => c.category === 'screening')
+    .flatMap(c => c.suggestions.flatMap(s => s.guidelines ?? []));
+  expect(names.length).toBeGreaterThan(0);
+  for (const word of [...names, ...screen.plan.screeningViews.flatMap(v => v.paragraphs)]) expect(record).toContain(word);
+  file.screenings.colorectalResult = 'normal';
+  expect(report(file).record).toContain('Sep 2027');
+});
+
+it('prints a current test that outlived its form', () => {
+  const file = recordScreeningTest(empty(), { screening: 'colorectal', method: 'fit_annual', date: '2024-03', result: 'normal' }, now);
+  const { screen, record } = report(file);
+  expect(screen.myData.screenings.flatMap(s => s.groups).some(g => g.id === 'colorectal')).toBe(false);
+  const test = screen.myData.screeningHistory.colorectal[0];
+  expect(record).toContain([test.methodLabel, test.dateLabel, test.resultLabel].join(' · '));
+});
+
+it('omits adult notes for a known minor and keeps the adults-only card and protein question', () => {
+  const file = full();
+  file.profile.birthYear = 2015;
+  const { model, screen, record } = report(file);
+  if (!('sections' in screen.plan)) throw Error('No plan');
+  expect(model.reading?.questions.map(q => q.heading)).toEqual([QUESTION_CARDS[1].label]);
+  expect(model.reading?.general.flatMap(s => s.cards)).toMatchObject([{ title: screen.plan.sections[0].cards[0].suggestions[0].title }]);
+  for (const v of screen.plan.screeningViews) for (const p of v.paragraphs) expect(record).not.toContain(p);
+});
+
+it('places complete question pieces before cards by topic and uses the profile and preparation dates', () => {
+  const { model, screen } = report();
+  if (!('sections' in screen.plan)) throw Error('No plan');
+  expect(model.profile).toContain('January 1970 · Height 180 cm');
+  expect(model.date).toBe('Date 14 Dec 2026');
+  expect(model.reading?.heading).toBe('Guides');
+  expect(model.reading?.questions.map(q => q.heading)).toEqual(QUESTION_CARDS.map(q => q.label));
+  expect(model.reading?.questions[0].sections[0].pieces.length).toBeGreaterThan(0);
+  const topics = topicSections(screen.plan.sections, { medications: [], screenings: [] });
+  expect(model.reading?.general.map(s => s.heading)).toEqual(topics.sections.filter(s => s.topic !== 'screening').map(s => s.title));
+  expect(report(empty()).model.reading?.newPage).toBe(false);
+});

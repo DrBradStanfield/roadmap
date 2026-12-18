@@ -1,3 +1,8 @@
+@page {
+  margin: 15mm 14mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui, sans-serif; }
+}
+body { margin: 0; }
 .hr-report {
   background: white;
   color: black;
@@ -12,17 +17,24 @@
 .hr-report p { margin: .35em 0; white-space: pre-line; orphans: 3; widows: 3; }
 .hr-report :is(ul,ol) { padding-left: 1.5em; margin: .35em 0; }
 .hr-report li { margin-bottom: .25em; break-inside: avoid; }
-.hr-report table { width: 100%; border-collapse: collapse; font-size: 10pt; table-layout: fixed; }
+.hr-report table { width: 100%; margin: 1em 0 1.6em; border-collapse: collapse; font: 10pt/1.22 system-ui, sans-serif; table-layout: fixed; }
+.hr-report col.latest { width: 29%; }
+.hr-report col.day { width: 66pt; }
+.hr-report col.previous { width: 100pt; }
+.hr-report col.trend { width: 55pt; }
 .hr-report thead { display: table-header-group; break-after: avoid; }
 .hr-report tr { break-inside: avoid; }
-.hr-report :is(td,th) { text-align: left; padding: .4em .25em; border-bottom: .5pt solid; }
-.hr-report th:first-child { width: 26%; }
-.hr-report th:nth-child(2) { width: 23%; }
-.hr-report svg { max-width: 100%; width: 62pt; height: 18pt; }
-.hr-report a { color: inherit; font-size: 10pt; }
-.hr-report a::after { content: " " attr(href); }
-.hr-report footer { margin-top: 2em; border-top: 1pt solid; padding-top: 1em; }
+.hr-report :is(td,th) { text-align: left; padding: 2pt; border-bottom: .4pt solid; }
+.hr-report thead th { white-space: nowrap; border-bottom: 1.2pt solid; }
+.hr-report tbody tr:first-child { break-after: avoid; }
+.hr-report th[scope=rowgroup] { padding-top: 6pt; font-size: 11pt; }
+.hr-report th[scope=row] { font-weight: normal; }
+.hr-report svg { display: block; width: 100%; height: 13pt; }
+.hr-report a { color: inherit; text-decoration: none; }
+.hr-report a::after { content: " " attr(href); font-size: 9pt; overflow-wrap: anywhere; }
+.hr-report :is(.disclaimer,footer) { font-size: 9pt; }
+.hr-report footer { margin-top: 1em; border-top: 1pt solid; padding-top: .5em; break-inside: avoid; break-before: avoid; }
 @media print {
-  .hr-report .education { break-before: page; }
+  .hr-report .education.new-page { break-before: page; }
   .hr-report :is(h1,h2,h3,h4) + p { break-inside: avoid; }
 }

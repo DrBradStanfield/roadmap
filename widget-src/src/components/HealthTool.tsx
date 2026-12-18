@@ -308,10 +308,10 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
   const plan = usePlanView({
     readReport: now => ({
-      screen: recordScreen(now, metricUnitOverrides ?? {}, { inputs, medications, screenings }),
+      screen: recordScreen(now, metricUnitOverrides ?? {}, { inputs: { ...inputs, unitSystem }, medications, screenings }),
       file: readableRecordSync(),
     }),
-    results, shownErase, isValid, tiles, forms, cardsShown: fullForm, // US-07 AC3: MyHealth draws the cards only then
+    results, shownErase, isValid, forms, cardsShown: fullForm, // US-07 AC3: MyHealth draws the cards only then
     hasUnsavedLongitudinal: loaded && LONGITUDINAL_FIELDS.some(f => inputs[f] !== undefined),
     onSaveLongitudinal: handleSaveLongitudinal,
     showEmailCapture: emailCaptureActive,

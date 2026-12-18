@@ -1,0 +1,197 @@
+import type { RecordScreen } from './record-screen';
+import type { MyDataRow } from './record-rows';
+import type { RoadmapFile, ScreeningTestId } from './roadmap-file';
+import type { Suggestion } from './types';
+import { reportLabels as L } from './report-labels';
+import { sexLabel, SUPPLEMENT_TEXT, SCREENING_TEXT } from './input-form';
+import { latestAndPast } from './screening-test-sheet';
+import { ruleOf } from './screening-rules';
+import { medicationList, missing } from './health-records-medications';
+import { TOPICS, topicSections } from './plan-sections';
+import { topicRows } from './plan-topics';
+import { BLOOD_PRESSURE } from './record-pressure-history';
+import { egfrSourceLabels, LAB_EGFR } from './plan-rows';
+import { groupLabValues, savedLabText } from './lab-series';
+import { isCoreRow } from './core-rows';
+import { pieces } from './library/pieces';
+import { libraryLabels } from './library/labels';
+import { libraryLinks } from './library/links';
+import { localDay } from './merge';
+import { longDate } from './upload-text';
+import { monthLabel, MONTHS_FULL } from './month-label';
+
+type Screen = RecordScreen<unknown>;
+type Data = Screen['myData'];
+type Extras = {
+  day: string;
+  provider?: ReturnType<typeof medicationList>;
+  mixed?: Record<string, string>;
+};
+
+// The screen omits previous readings for mixed series. Keep the printed unit with the earlier value.
+export function visitExtras(file: RoadmapFile | null | undefined, now: Date): Extras {
+  const day = localDay(now);
+  if (!file) return { day };
+  const mixed: Record<string, string> = Object.create(null);
+  for (const group of groupLabValues(file.labValues.filter(row => !isCoreRow(row)))) {
+    for (const series of group.series) {
+      const before = series.points.at(-2);
+      if (series.mixedUnits && before) {
+        mixed[series.points.at(-1)!.id] = [savedLabText(before.value, before.comparator),
+          before.unit !== series.unit && before.unit].filter(Boolean).join(' ');
+      }
+    }
+  }
+  return { day, mixed, provider: medicationList(file, now.toISOString()) };
+}
+
+const join = (parts: unknown[]) => parts.filter(Boolean).join(' · ');
+function profileLine({ profile: p, alcoholAnswers }: Data) {
+  const birth = p.birthMonth && p.birthYear ? monthLabel(`${p.birthYear}-${String(p.birthMonth).padStart(2, '0')}`)
+    : p.birthYear ?? (p.birthMonth && MONTHS_FULL[p.birthMonth - 1]?.label);
+  const alcohol = alcoholAnswers.options.find(o => o.value === p.alcohol)?.label;
+  return join([p.sex && L.sex + ' ' + sexLabel(p.sex), birth, p.heightText && L.height + ' ' + p.heightText,
+    alcohol && L.alcohol + ' ' + alcohol]);
+}
+
+type Row = { label: string; value: string; day: string; previous: string | null; trend: number[] | null };
+type Group = { heading: string; rows: Row[] };
+type Table = { columns: string[]; previous: boolean; trend: boolean; groups: Group[] };
+type Lines = { heading?: string; lines: string[] };
+type Section = { heading: string; table?: Table; blocks?: Lines[]; notes?: Lines[]; cards?: ReturnType<typeof card>[] };
+
+function table(heading: string, groups: Group[]): Section[] {
+  if (!groups.length) return [];
+  const previous = groups.some(g => g.rows.some(r => r.previous));
+  const trend = groups.some(g => g.rows.some(r => r.trend));
+  const columns = [heading, L.latest, L.date, ...(previous ? [L.previous] : []), ...(trend ? [L.trend] : [])];
+  return [{ heading, table: { columns, previous, trend, groups } }];
+}
+
+function readings({ myData: data, plan }: Screen, { mixed }: Extras) {
+  const topics = topicRows({ formFull: true, weightAskedWithHeight: false, deviceHealth: false,
+    screeningNote: false, derived: { whtr: false, nonHdl: false, egfr: false }, labValues: [] });
+  const vital = new Set(data.vitals.map(r => r.metric));
+  const remaining = new Map([...data.vitals, ...data.bloodTests, data.psa].map(r => [r.metric, r]));
+  const labs = data.labTests.filter(r => !data.planRows.egfrHides || r.metric !== LAB_EGFR)
+    .sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }));
+  const measurements: Group[] = [];
+  const blood: Group[] = [];
+  const line = (r: MyDataRow): Row[] => r.latest ? [{
+    label: r.label, value: [r.latest.value, r.unit, r.target].filter(Boolean).join(' '), day: r.latest.day,
+    previous: r.previous ?? (r.series === 'lab' ? mixed?.[r.latest.id] : null) ?? null,
+    trend: r.trend.length >= 3 ? r.trend : null,
+  }] : [];
+  for (const { topic, title } of TOPICS) {
+    const rows: MyDataRow[] = [];
+    for (const slot of topics[topic] ?? []) {
+      const metric = slot.kind === 'core' ? slot.metric : slot.kind === 'bp' ? BLOOD_PRESSURE : null;
+      if (!metric) continue;
+      const row = remaining.get(metric);
+      if (row) rows.push(row);
+      remaining.delete(metric);
+    }
+    // PSA is asked on the screening form. Print it once with the remaining blood tests.
+    if (topic === 'bloodTests') rows.push(...remaining.values(), ...labs);
+    const vitals = rows.filter(r => !r.series && vital.has(r.metric)).flatMap(line);
+    const tests = rows.filter(r => r.series || !vital.has(r.metric)).flatMap(line);
+    if (vitals.length) measurements.push({ heading: title, rows: vitals });
+    if (tests.length) blood.push({ heading: title, rows: tests });
+  }
+  const derived: Row[] = ('tiles' in plan ? plan.tiles : []).map(t => ({
+    label: t.label, value: [t.value, t.unit].filter(Boolean).join(' '), day: '', previous: null, trend: null,
+  }));
+  const e = data.egfr;
+  if (e) derived.push({ label: join([L.egfr, egfrSourceLabels[e.source]]), value: e.value + ' ' + e.unit,
+    day: e.day, previous: e.previous, trend: e.trend.length >= 3 ? e.trend : null });
+  if (derived.length) measurements.push({ heading: L.measurements, rows: derived });
+  return [...table(L.measurements, measurements), ...table(TOPICS.find(t => t.topic === 'bloodTests')!.title, blood)];
+}
+
+function medicines(data: Data, provider: Extras['provider']) {
+  const sections: Section[] = [];
+  const lines = data.medicines.flatMap(m => m.summary
+    ? [join([m.label, m.status === 'taking' && m.summary !== L.taking && L.taking, m.summary])] : []);
+  if (lines.length) sections.push({ heading: L.medicines, blocks: [{ lines }] });
+  const blocks: Lines[] = [];
+  for (const [key, heading] of [['current', L.current], ['past', L.past]] as const) {
+    const supplied = provider?.[key].flat().map(m => join([m.displayName, m.directions, m.kind,
+      m.providerStatus, m.date, m.note !== m.providerStatus && m.note].filter(part => part !== missing)));
+    if (supplied?.length) blocks.push({ heading, lines: supplied });
+  }
+  if (blocks.length) sections.push({ heading: L.provider, blocks });
+  const active = data.supplements.active.map(s => [s.name, s.dose, s.unit].filter(v => v != null).join(' '));
+  if (active.length) sections.push({ heading: SUPPLEMENT_TEXT.title, blocks: [{ lines: active }] });
+  return sections;
+}
+
+function screeningAnswers(data: Data) {
+  const blocks: Lines[] = [];
+  const groups = new Set(data.screenings.flatMap(s => s.groups.map(g => g.id)));
+  for (const section of data.screenings) {
+    const answers: Lines[] = [];
+    for (const group of section.groups) {
+      const entries = group.fields.flatMap(field => {
+        if (field.kind === 'measurement' || !field.value) return [];
+        const value = field.kind === 'choice' ? field.options.find(o => o.value === field.value)?.label : field.value;
+        return [field.label + ' ' + (value ?? field.value)];
+      });
+      if (entries.length) answers.push({ heading: group.title || undefined, lines: [...entries, ...group.notes] });
+    }
+    if (answers.length) blocks.push({ heading: section.title, lines: section.intro ? [section.intro] : [] }, ...answers);
+  }
+  // A test can outlive its form. Never replace open form answers with older saved data.
+  for (const id of Object.keys(data.screeningHistory) as ScreeningTestId[]) {
+    const { latest: test } = latestAndPast(data.screeningHistory[id]);
+    if (test && !groups.has(id)) blocks.push({ heading: ruleOf(id).title || SCREENING_TEXT.boneTitle,
+      lines: [join([test.methodLabel, test.dateLabel, test.resultLabel])] });
+  }
+  return blocks;
+}
+
+function card(s: Suggestion) {
+  return { title: s.title, description: s.description, ingredients: s.ingredients ?? [], reason: s.reason,
+    guidelines: join(s.guidelines ?? []), sources: s.references ?? [] };
+}
+
+export function buildVisitReport(screen: Screen | null | undefined, extras: Extras) {
+  const sections: Section[] = [];
+  const general: Section[] = [];
+  const questions = (screen?.plan.questions?.cards ?? []).map(q => ({
+    heading: q.label, lead: q.lead, intro: q.intro, sources: q.sources,
+    sections: q.sections.map(s => ({ heading: s.heading, pieces: pieces(s.blocks) })),
+  }));
+  if (screen) {
+    const { myData, plan } = screen;
+    sections.push(...medicines(myData, extras.provider), ...readings(screen, extras));
+    const blocks = screeningAnswers(myData);
+    const cards: ReturnType<typeof card>[] = [];
+    const notes: Lines[] = [];
+    if ('sections' in plan) {
+      // No interactive rows on paper. Keep their suggestions in the topic, without product overlays.
+      const topics = topicSections(plan.sections, { medications: [], screenings: [] });
+      const minor = topics.sections.some(t => t.cards.some(c => c.suggestions.some(s => s.id === 'adults-only')));
+      for (const topic of topics.sections) {
+        const items = topic.cards.flatMap(c => c.suggestions.map(card));
+        if (topic.topic === 'screening') cards.push(...items);
+        else general.push({ heading: topic.title, cards: items });
+      }
+      // Routine dates and open follow-ups are already resolved by the record plan.
+      if (!minor) for (const view of plan.screeningViews) notes.push({
+        heading: join([view.label, ruleOf(view.screening).title || SCREENING_TEXT.boneTitle]), lines: [...view.paragraphs],
+      });
+    }
+    if (blocks.length || cards.length || notes.length) sections.push({
+      heading: libraryLinks['screening-colorectal'].group, blocks, cards, notes,
+    });
+  }
+  return {
+    title: 'Your plan to discuss with your doctor', date: L.date + ' ' + longDate(extras.day),
+    profile: screen ? profileLine(screen.myData) : '', sections,
+    reading: questions.length || general.length ? {
+      heading: libraryLabels.guides, newPage: sections.length > 0, questions, general,
+    } : null,
+  };
+}
+
+export type VisitReport = ReturnType<typeof buildVisitReport>;

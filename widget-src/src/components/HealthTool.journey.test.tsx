@@ -76,9 +76,13 @@ vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 // Once the onboarding is done the plan's tiles sit on their rows' pages (US-62 AC26):
 // the tiles the plan hands My health are what it read.
 const planSeen = vi.hoisted(() => ({ tiles: [] as Array<{ label: string; value: string; unit: string; key: string }> }));
-vi.mock('./ResultsPanel', async (importOriginal) => {
-  const real = await importOriginal<typeof import('./ResultsPanel')>();
-  return { ...real, usePlanView: (options: Parameters<typeof real.usePlanView>[0]) => { planSeen.tiles = options.tiles; return real.usePlanView(options); } };
+vi.mock('../hooks/usePlanRows', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../hooks/usePlanRows')>();
+  return { ...real, usePlanRows: (options: Parameters<typeof real.usePlanRows>[0]) => {
+    const rows = real.usePlanRows(options);
+    planSeen.tiles = rows.tiles;
+    return rows;
+  } };
 });
 vi.mock('./UploadModal', () => ({
   UploadModal: ({ onStart, onComplete }: { onStart: () => Promise<void>; onComplete: () => Promise<void> }) => {
@@ -283,14 +287,21 @@ function rotatablePhone() {
     await wait(200);
   };
 }
-async function printedLdl(view: RenderResult) {
+async function printedReading(view: RenderResult, label: string) {
   let printed = '';
   vi.stubGlobal('open', () => ({ document: { write: (html: string) => { printed = html; }, close() {} }, print() {} }));
   savePdf(view);
   await waitFor(() => expect(printed).not.toBe(''));
   return [...new DOMParser().parseFromString(printed, 'text/html').querySelectorAll('tbody tr')]
-    .find(row => row.querySelector('th')?.textContent === 'LDL cholesterol')?.querySelector('td')?.textContent;
+    .find(row => row.querySelector('th')?.textContent === label)?.querySelector('td')?.textContent;
 }
+
+it('prints auto-detected conventional weight with no saved unit system', async () => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-PR');
+  const view = await returningGuest();
+  expect((await recordOnDisk()).profile.unitSystem).toBeUndefined();
+  expect(await printedReading(view, 'Weight')).toBe('181 lbs');
+});
 
 beforeEach(() => {
   trackLiveRefresh();
@@ -1640,7 +1651,7 @@ describe('US-03: what the plan and the chat read of a draft', () => {
     await wait(200);
     expect(ldlTile(view.container)).toBe('3.9 mmol/L');
     expect(chat.context?.ldlC).toBe(3.9);
-    expect(await printedLdl(view)).toBe('3.9 mmol/L');
+    expect(await printedReading(view, 'LDL cholesterol')).toBe('3.9 mmol/L');
 
     typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '2.1');
     await wait(200);
