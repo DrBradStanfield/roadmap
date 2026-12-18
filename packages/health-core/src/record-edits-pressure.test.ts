@@ -6,7 +6,8 @@
  * import, and a device import.
  */
 import { describe, it, expect } from 'vitest';
-import { appendMeasurement, bulkAppendValues, correctValue, placeMeasurement } from './record-edits';
+import { appendMeasurement, correctValue, placeMeasurement } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { PRESSURE_ORDER } from './validation';
 import { PRESSURE_NEEDS_BOTH, PRESSURE_ORDER_HALF } from './pressure-halves';
 import { importDeviceSamples } from './device-import';

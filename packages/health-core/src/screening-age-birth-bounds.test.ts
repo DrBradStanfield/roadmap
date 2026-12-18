@@ -1,7 +1,7 @@
 /** US-23 AC6d: a record that already holds a birth year or month outside the plan's bounds (1900 to this year; 1 to 12)
  *  gets one screening age on every reader: the plan's cards, get_plan's `due`, the reminder schedule, the questions and
  *  the upload gate. The questions and the upload gate read the plan's kept inputs, as the web (planBasis.screeningAge)
- *  and the iPhone (my-data-forms.ts) pass them. Synthetic records only. */
+ *  and the iPhone (record-forms.ts) pass them. Synthetic records only. */
 process.env.TZ = 'UTC';
 
 import { describe, expect, it } from 'vitest';

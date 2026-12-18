@@ -18,7 +18,8 @@ import { type ExtractedFile, type ImportPayload, type ImportSurface } from './mc
 import { computePlan } from './plan';
 import { classifyImportValues } from './import-review';
 import { extra, lab } from './import-review.test-helpers';
-import { addLabValue, appendLabValue, bulkAppendValues, sameLabQuantity } from './record-edits';
+import { addLabValue, appendLabValue, sameLabQuantity } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { recordSync } from './roadmap-doc';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
 
