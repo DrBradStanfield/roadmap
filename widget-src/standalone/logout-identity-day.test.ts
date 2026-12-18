@@ -19,7 +19,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('US-09 AC67: log-off clears the cloud id day keys', () => {
-  it('removes every provider day key and leaves other keys alone', async () => {
+  it('US-09 AC83 clears every provider day key and the visitor id', async () => {
     const day = new Date().toISOString().slice(0, 10);
     for (const p of ['google-drive', 'dropbox', 'github']) localStorage.setItem(`hr_cloud_identity_day_${p}`, day);
     localStorage.setItem('health_roadmap_backend', 'dropbox');
@@ -27,6 +27,6 @@ describe('US-09 AC67: log-off clears the cloud id day keys', () => {
     const connect = await import('./connect');
     await connect.logOff('dropbox');
     expect(Object.keys(localStorage).filter((k) => k.startsWith('hr_cloud_identity_day_'))).toEqual([]);
-    expect(localStorage.getItem('hr_vid')).toBe('5f0e3e9a-6c1f-4b1a-9a3e-2d4c8b7a6f5e');
+    expect(localStorage.getItem('hr_vid')).toBeNull();
   });
 });

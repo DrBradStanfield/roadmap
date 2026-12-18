@@ -10,7 +10,7 @@
  */
 import { zipReader } from './zip-reader';
 import { inflateCapped } from '@roadmap/health-core/lab-extraction';
-import { cutText } from './cut-text';
+import { cutText } from '@roadmap/health-core/cut-text';
 
 /** XML inflated across every part read: a ZIP bomb stops here, not in memory. */
 const MAX_XML_BYTES = 4 * 1024 * 1024;
