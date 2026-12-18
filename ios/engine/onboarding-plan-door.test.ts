@@ -27,18 +27,18 @@ describe('onboardingPlanJson (US-54 AC14)', () => {
     expect(answer).toEqual(onboardingSteps(ask));
   });
 
-  // The phone's day decides: the same weight is stale on 26 October (Auckland, already the 26th at 13:00 UTC on the
-  // 25th) and fresh on 25 October (UTC at that moment), so the first page differs.
+  // The phone's day decides: the same Apple Health weight is stale on 26 October (Auckland, already the 26th at 13:00
+  // UTC on the 25th), so it is asked, and fresh on 25 October (UTC at that moment), so it is supplied.
   it('reads the day it is given, never the clock', () => {
-    const ask = (today: string) => JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: '2025-10-25', today, healthAsked: true, onlyMissing: false, skip: ['sex'] });
-    expect(JSON.parse(door(ask('2026-10-26')).value as string).first).toBe('weight');
-    expect(JSON.parse(door(ask('2026-10-25')).value as string).first).toBe('review');
+    const ask = (today: string) => JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: '2025-10-25', today, healthAsked: true, onlyMissing: false, fromHealth: ['sex', 'weight'] });
+    expect(JSON.parse(door(ask('2026-10-26')).value as string)).toMatchObject({ supplied: ['sex'], first: 'weight' });
+    expect(JSON.parse(door(ask('2026-10-25')).value as string)).toMatchObject({ supplied: ['sex', 'weight'], first: 'review' });
   });
 
   it('refuses an ask that does not read, never guessing a plan', () => {
-    for (const bad of ['', '{}', JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: null, today: '26/10/2026', healthAsked: true, onlyMissing: false, skip: [] }),
-      JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: null, today: '2026-10-26', healthAsked: true, onlyMissing: false, skip: ['review'] }),
-      JSON.stringify({ profile: { sex: true, birth: true, height: true, weight: 70 }, hasWeight: true, weightDay: null, today: '2026-10-26', healthAsked: true, onlyMissing: false, skip: [] })]) {
+    for (const bad of ['', '{}', JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: null, today: '26/10/2026', healthAsked: true, onlyMissing: false, fromHealth: [] }),
+      JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: null, today: '2026-10-26', healthAsked: true, onlyMissing: false, fromHealth: ['review'] }),
+      JSON.stringify({ profile: { sex: true, birth: true, height: true, weight: 70 }, hasWeight: true, weightDay: null, today: '2026-10-26', healthAsked: true, onlyMissing: false, fromHealth: [] })]) {
       expect(door(bad).ok, bad).toBe(false);
     }
   });

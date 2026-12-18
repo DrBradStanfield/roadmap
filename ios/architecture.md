@@ -2138,8 +2138,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     the original road-to-heart icon, our own drawing, redrawn as Shapes on 2026-10-25; never an
     SF Symbol, traced or not, US-25 AC10), `Analytics` (Clarity, masked, D9), `Colors` (the app-wide colour helpers)
     and `MessageAlert` (the one-button alert every tab uses).
-  - `Onboarding/`: the new-user flow (D12, US-54). `OnboardingPlan` (the first page and each page's next and
-    previous, health-core's `phone.plan` through the optional door `onboardingPlanJson`, US-54 AC14),
+  - `Onboarding/`: the new-user flow (D12, US-54). `OnboardingPlan` (what Apple Health supplied, the first page and
+    each page's next and previous, health-core's `phone.plan` through the optional door `onboardingPlanJson`, US-54 AC14),
     `OnboardingSteps` (whether the flow is needed, region units, Health's sex and birth month and year), `TypedAnswer` (a typed
     height or weight and its entry-only unit switch), `OnboardingFlow` (the flow's one named
     state, below), `OnboardingView` and `OnboardingPage` (one screen's layout). A new record's region
@@ -2316,18 +2316,20 @@ A new user answers sex, birth month and year, height and weight, one per screen,
   one place, `OnboardingFlow.landing(moved:)`. Any other refusal shows its words and repins. Pin and unpin are effects: begin pins as the first page shows,
   finishing gives the pin back. Lead F3: a save landing after `onDisappear` could unpin twice
   (no live path: the cover closes only through finish).
-- **The plan is health-core's (2026-12-19, US-54 AC14).** The first page and each page's next and previous come
+- **The plan is health-core's (2026-12-19, US-54 AC14).** What Apple Health supplied that still counts (a weight
+  only from the last Gregorian year before the phone's day), the first page and each page's next and previous come
   from health-core's `phone.plan` (`onboarding-steps.ts`) through the optional door `onboardingPlanJson`; Swift's
-  `start`, `first`, `next` and `previous` are deleted. The view sends what it holds (`OnboardingView.planAsk`: each
+  `start`, `first`, `next`, `previous`, `fresh` and `supplied` are deleted, and a stale Health weight is the plan's
+  word (Health gave it, the plan does not supply it). The view sends what it holds (`OnboardingView.planAsk`: each
   answer held or not, the weight and its day, the phone's day as `DayText.iso`, as other doors take a day) and keeps
   the answer as `plan`, data beside the mode, never a mode: begin and a restart await it before the first page
   shows (the cover shows its progress view while starting), a save's landing and Apple Health's connect await the
   next step while the page waits with its save claimed, and Back reads the kept plan as it draws. A changed ask
   plans again (`onChange(of: planAsk)`); an answer is kept only while its ask is still the view's, so a late one
   never replaces a newer one. Neutral path (US-25 AC74): an engine without the door, or an answer that does not
-  read, gives `OnboardingPlan.plain`, every page in order from Apple Health with nothing skipped and no summary,
-  so nothing is left unasked. The bundled engine has the door. Pinned by the shared table's `phone.plan` rows and
-  every start, first, next and previous row, replayed by `OnboardingStepsTableTests` in the bundled engine.
+  read, gives `OnboardingPlan.plain`, every page in order from Apple Health with nothing supplied or skipped, no
+  summary and no weight taken as stale, so nothing is left unasked and an untouched Continue writes nothing. The bundled engine has the door. Pinned by the shared table's `phone.plan` rows and
+  every start, first, next, previous, fresh and supplied row, replayed by `OnboardingStepsTableTests` in the bundled engine.
 - **The cover and the backup offer, one state each (2026-11-13, iPhone survey S9, S16).**
   `Cover` (App/FirstRun.swift) is deciding, welcome, `questions(Run)` (fresh, onlyMissing,
   afterErase) or none, changed only by `Cover.transition` (launched, started, connected,

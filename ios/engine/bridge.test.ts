@@ -142,8 +142,8 @@ describe('bridge contract (US-25 AC18)', () => {
     },
     onboardingPlanJson: { // US-54 AC14
       args: ['ask'], envelope: true,
-      call: [JSON.stringify({ profile: { sex: false, birth: false, height: false }, hasWeight: false, weightDay: null, today: '2026-10-26', healthAsked: false, onlyMissing: false, skip: [] })],
-      shape: { first: 'string', steps: [{ step: 'string', next: 'string?', previous: 'string?' }] },
+      call: [JSON.stringify({ profile: { sex: true, birth: false, height: false }, hasWeight: false, weightDay: null, today: '2026-10-26', healthAsked: false, onlyMissing: false, fromHealth: ['sex'] })],
+      shape: { supplied: ['string'], first: 'string', steps: [{ step: 'string', next: 'string?', previous: 'string?' }] },
     },
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read

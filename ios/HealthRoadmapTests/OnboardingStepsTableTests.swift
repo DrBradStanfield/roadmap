@@ -5,18 +5,18 @@ import XCTest
 /// US-54: the phone answers every `phone.*` row of the table health-core states the rule in
 /// (packages/health-core/src/__fixtures__/onboarding-steps-cases.json, made by onboarding-steps-cases.test.ts from
 /// onboarding-steps.ts and copied here by ios/scripts/build-engine.mjs). The plan's rows (start, first, next,
-/// previous, plan) are asked of the app's bundled engine through `onboardingPlanJson`, as the view asks it (US-54
-/// AC14); the rest of the Swift `OnboardingSteps`. The `web.*` rows are the web's and are not read here. An unknown
+/// previous, fresh, supplied, plan) are asked of the app's bundled engine through `onboardingPlanJson`, as the view
+/// asks it (US-54 AC14); the rest of the Swift `OnboardingSteps`. The `web.*` rows are the web's and are not read here. An unknown
 /// rule or step fails, and so do a phone-row count and a table hash other than the ones checked here,
 /// so a changed table never passes unread; onboarding-steps-cases.test.ts checks the same hash in CI.
 /// The table counts a Gregorian year for a weight's freshness, so the replay pins a Gregorian calendar.
 final class OnboardingStepsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// `phone.*` rows this replay was checked against; a table with more or fewer fails.
-    private let phoneRows = 84
+    private let phoneRows = 85
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "e36075767c601e9a316466cae76578a7ec5e4653c69dd2cc9a99761a675a1a44"
+    static let tableSHA256 = "aa717c4130402ffe12ad8194c315806471722927f9cce0a94f191ae116495af5"
 
     private enum Unknown: Error { case name(String) }
 
@@ -85,20 +85,31 @@ final class OnboardingStepsTableTests: XCTestCase {
         return .init(sex: held["sex"] as? Bool == true, birth: held["birth"] as? Bool == true, height: held["height"] as? Bool == true)
     }
 
-    /// The engine's plan for a row's ask; what a rule's rows leave out takes a value that rule never reads.
-    private func plan(_ ask: Row, onlyMissing: Bool? = nil, hasWeight: Bool? = nil) throws -> OnboardingPlan {
-        let profile = try ask["profile"].map(held) ?? .init(sex: false, birth: false, height: false)
-        let weightDay = day(ask["weightDay"])
+    /// The engine's plan for a row's ask; what a rule's rows leave out takes a value that rule never reads. A row's
+    /// `skip` (what Apple Health supplied) is sent as what Health filled in (`fromHealth`): the engine supplies a
+    /// question only where the record holds it, and a weight only from the last year. `start` and `first` read the
+    /// skip only once sex, birth and height are held, and then only whether it is empty, beside the weight's own
+    /// freshness, so the row's own profile and weight answer the same. `next` and `previous` never read whether a
+    /// skipped question is held, so `holdSkipped` marks each held, and a skipped weight as from the row's day.
+    private func plan(_ ask: Row, onlyMissing: Bool? = nil, hasWeight: Bool? = nil, holdSkipped: Bool = false) throws -> OnboardingPlan {
+        var profile = try ask["profile"].map(held) ?? .init(sex: false, birth: false, height: false)
+        let skip = try ask["skip"].map(steps) ?? [], today = day(ask["today"]) ?? "2026-10-26"
+        var weightDay = day(ask["weightDay"])
+        if holdSkipped {
+            profile = .init(sex: profile.sex || skip.contains(.sex), birth: profile.birth || skip.contains(.birth), height: profile.height || skip.contains(.height))
+            if skip.contains(.weight) { weightDay = today }
+        }
+        let fromHealth = try ask["fromHealth"].map(steps) ?? skip
         return try OnboardingPlanEngine.plan(.init(
             profile: profile, hasWeight: hasWeight ?? (ask["hasWeight"] as? Bool) ?? (weightDay != nil), weightDay: weightDay,
-            today: day(ask["today"]) ?? "2026-10-26", healthAsked: (ask["healthAsked"] as? Bool) ?? true,
-            onlyMissing: try onlyMissing ?? bool(ask, "onlyMissing"), skip: try ask["skip"].map(steps) ?? []))
+            today: today, healthAsked: (ask["healthAsked"] as? Bool) ?? true,
+            onlyMissing: try onlyMissing ?? (ask["onlyMissing"] as? Bool) ?? false, fromHealth: fromHealth))
     }
 
     /// The table's whole plan answer as the flow's plan.
     private func plan(answer value: Any?) throws -> OnboardingPlan {
         let answer = try XCTUnwrap(value as? Row, "a plan")
-        var plan = OnboardingPlan(first: try step(answer["first"]), next: [:], previous: [:])
+        var plan = OnboardingPlan(supplied: try steps(answer["supplied"]), first: try step(answer["first"]), next: [:], previous: [:])
         for row in try XCTUnwrap(answer["steps"] as? [Row], "the plan's steps") {
             let page = try step(row["step"])
             if !(row["next"] is NSNull) { plan.next[page] = try step(row["next"]) }
@@ -117,22 +128,26 @@ final class OnboardingStepsTableTests: XCTestCase {
             return OnboardingSteps.needsFlow(try profile(ask["profile"]), now: try birthDay(ask["profile"]) ?? .now)
         case "phone.erasedSince":
             return OnboardingSteps.erasedSince(try XCTUnwrap(ask["onboardedEpoch"] as? Int), epoch: ask["epoch"] as? Int, profile: try profile(ask["profile"]))
+        // A weight is fresh where the plan supplies Apple Health's weight on a record that holds every answer.
         case "phone.fresh":
-            return OnboardingSteps.fresh(day(ask["weightDay"]), now: try now(ask["today"]), calendar: gregorian)
+            var weight = ask
+            (weight["profile"], weight["fromHealth"]) = (["sex": true, "birth": true, "height": true], ["weight"])
+            return try plan(weight).supplied.contains(.weight)
         // `start` is the plan's first page off a cloud connect; its rows read no weight beyond the day's.
         case "phone.start":
             return try plan(ask, onlyMissing: false).first
         case "phone.first":
             return try plan(ask).first
         case "phone.next":
-            return try plan(ask).next[try step(ask["after"])]
+            return try plan(ask, holdSkipped: true).next[try step(ask["after"])]
         case "phone.previous":
-            return try plan(ask, hasWeight: false).previous[try step(ask["before"])]
+            return try plan(ask, hasWeight: false, holdSkipped: true).previous[try step(ask["before"])]
         case "phone.plan":
-            return try plan(ask) as AnyHashable
+            var asked = try plan(ask)
+            asked.fromHealth = []  // the table's answer holds what the engine sends, not what it was asked
+            return asked as AnyHashable
         case "phone.supplied":
-            return OnboardingSteps.supplied(fromHealth: try steps(ask["fromHealth"]), profile: try profile(ask["profile"]),
-                                            weightDay: day(ask["weightDay"]), now: try now(ask["today"]), calendar: gregorian)
+            return try plan(ask).supplied
         case "phone.birthFault":
             let birth = MyData.Profile(sex: nil, birthYear: try XCTUnwrap(ask["birthYear"] as? Int), birthMonth: ask["birthMonth"] as? Int,
                                        height: nil, heightUnit: "cm", feetInches: nil)

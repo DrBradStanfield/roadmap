@@ -34,7 +34,6 @@ extension OnboardingView {
 
     /// The first page for the record now shown (nil when it cannot be read): begin's, and a restart's.
     private func firstPage() async -> OnboardingFlow.Page? {
-        noteSupplied()
         return await replan().map { .init(step: $0.first) }
     }
 
@@ -43,7 +42,7 @@ extension OnboardingView {
         guard let profile else { return nil }
         return .init(profile: .init(sex: profile.sex != nil, birth: OnboardingSteps.birthKept(profile), height: profile.height != nil),
                      hasWeight: recordWeight != nil, weightDay: weightRow?.latest?.day, today: DayText.iso(.now),
-                     healthAsked: healthAsked, onlyMissing: onlyMissing, skip: supplied)
+                     healthAsked: healthAsked, onlyMissing: onlyMissing, fromHealth: fromHealth)
     }
 
     /// The engine's plan for the record now shown (US-54 AC14), kept for Back unless what it was asked from moved
@@ -141,16 +140,11 @@ extension OnboardingView {
         }
     }
 
-    /// Works `supplied` out again, from the record as it is now (AC3b).
-    func noteSupplied() {
-        supplied = profile.map { OnboardingSteps.supplied(fromHealth: fromHealth, profile: $0, weightDay: weightRow?.latest?.day, now: .now) } ?? []
-    }
-
     /// The summary's lines (AC3b): the record's answers now, so an edit shows; worked out once per draw.
     var summaryLines: [(step: OnboardingStep, text: String, spoken: String)] {
         guard let profile else { return [] }
         let weight = weightRow.flatMap { row in row.latest.map { (value: $0.value, unit: row.unit) } }
-        return OnboardingStep.questions.filter(supplied.contains).map {
+        return OnboardingStep.questions.filter(plan.supplied.contains).map {
             let text = OnboardingSteps.summary($0, profile: profile, weight: weight) ?? ""
             return ($0, text, OnboardingSteps.spoken($0, text: text, profile: profile))
         }
@@ -192,7 +186,6 @@ extension OnboardingView {
 
     /// The step after `step`, from the engine's plan for the record as it is now; nil when there is none.
     private func next(after step: OnboardingStep) async -> OnboardingStep? {
-        noteSupplied()
         return await replan()?.next[step]
     }
 

@@ -1,8 +1,9 @@
 // The onboarding step rule, as each client runs it (US-54 on the iPhone, US-62 AC12-AC13 and US-01 AC1 on the web),
 // stated once here and pinned by __fixtures__/onboarding-steps-cases.json. The iPhone runs `phone.plan` through the
 // engine's optional door onboardingPlanJson (US-54 AC14): its first page and each page's next and previous come from
-// here, and Swift keeps no copy. The iPhone's other rules are still its own, in
-// ios/HealthRoadmap/Onboarding/OnboardingSteps.swift (needsFlow, erasedSince, fresh, supplied, birthFault), and the
+// here, as do what Apple Health supplied and whether a weight is recent enough, and Swift keeps no copy. The
+// iPhone's other rules are still its own, in ios/HealthRoadmap/Onboarding/OnboardingSteps.swift (needsFlow,
+// erasedSince, birthFault), and the
 // table's rows for them pin that Swift. The web's rule is mappings.ts computeFormStage, called as HealthTool.tsx calls
 // it (the inputs, the saved rows), and opensFullForm, as useOnboarding.ts calls it. Where the two differ, the table
 // holds each as its own named case; nothing here picks one.
@@ -43,14 +44,17 @@ export interface WebRecord {
 /** What the iPhone's flow plan reads (US-54 AC14): the record's profile, whether it holds a weight and the newest
  *  weight's day, the phone's day (`today`, its local Gregorian day, as the app passes it to other doors), whether
  *  the Apple Health page was answered, whether only the missing questions are asked (after a cloud connect), and
- *  what Apple Health supplied (`skip`). */
+ *  the questions Apple Health filled in (`fromHealth`). */
 export interface PhonePlanAsk {
   profile: PhoneProfile; hasWeight: boolean; weightDay: string | null; today: string;
-  healthAsked: boolean; onlyMissing: boolean; skip: PhoneQuestion[];
+  healthAsked: boolean; onlyMissing: boolean; fromHealth: PhoneQuestion[];
 }
-/** The flow's plan: the first page, and each page's next and previous (null: none, the flow ends or there is no
- *  Back), every page in PHONE_STEPS order. */
-export interface PhonePlan { first: PhoneStep; steps: { step: PhoneStep; next: PhoneStep | null; previous: PhoneStep | null }[] }
+/** The flow's plan: what Apple Health supplied (`supplied`, not asked and listed on the summary), the first page,
+ *  and each page's next and previous (null: none, the flow ends or there is no Back), every page in PHONE_STEPS order. */
+export interface PhonePlan {
+  supplied: PhoneQuestion[]; first: PhoneStep;
+  steps: { step: PhoneStep; next: PhoneStep | null; previous: PhoneStep | null }[];
+}
 
 /** One question to the rule, named by client and the Swift function (or web reader) it states. Days are the
  *  phone's local calendar days, `YYYY-MM-DD`. */
@@ -78,20 +82,21 @@ export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
     case 'phone.erasedSince': return (ask.epoch ?? 0) > ask.onboardedEpoch && needsFlow(ask.profile);
     case 'phone.fresh': return fresh(ask.weightDay, ask.today);
     case 'phone.start': return start(ask.profile, ask.healthAsked, ask.skip, ask.weightDay, ask.today);
-    case 'phone.first': return first(ask);
+    case 'phone.first': return first(ask, ask.skip);
     case 'phone.next': return next(ask.after, ask.profile, ask.hasWeight, ask.onlyMissing, ask.skip);
     case 'phone.previous': return previous(ask.before, ask.onlyMissing, ask.skip);
-    case 'phone.supplied': {
-      const held: Record<PhoneQuestion, boolean> = { ...ask.profile, birth: birthHeld(ask.profile), weight: fresh(ask.weightDay, ask.today) };
-      return QUESTIONS.filter((q) => ask.fromHealth.includes(q) && held[q]);
-    }
+    case 'phone.supplied': return supplied(ask);
     case 'phone.birthFault': return birthFault(ask.birthYear, ask.birthMonth, ask.today);
-    case 'phone.plan': return {
-      first: first(ask),
-      steps: PHONE_STEPS.map((step) => ({
-        step, next: next(step, ask.profile, ask.hasWeight, ask.onlyMissing, ask.skip), previous: previous(step, ask.onlyMissing, ask.skip),
-      })),
-    };
+    case 'phone.plan': {
+      const skip = supplied(ask);
+      return {
+        supplied: skip,
+        first: first(ask, skip),
+        steps: PHONE_STEPS.map((step) => ({
+          step, next: next(step, ask.profile, ask.hasWeight, ask.onlyMissing, skip), previous: previous(step, ask.onlyMissing, skip),
+        })),
+      };
+    }
     case 'web.step': return WEB_STEPS[webStage(ask) - 1];
     // A new record or a new erase starts from the record's stage (`reached` null); after that the larger one stays.
     case 'web.reached': return WEB_STEPS[Math.max(webStage(ask), ask.reached ? WEB_STEPS.indexOf(ask.reached) + 1 : 0) - 1];
@@ -144,8 +149,15 @@ function start(p: PhoneProfile, healthAsked: boolean, skip: readonly PhoneQuesti
 
 /** The first page for the record as it is: at the start, and again when the record moved under a page (US-54
  *  AC5d). After a cloud connect (AC2) only what is missing, else weight. */
-function first(a: PhonePlanAsk): PhoneStep {
-  return a.onlyMissing ? next('health', a.profile, a.hasWeight, true, []) ?? 'weight' : start(a.profile, a.healthAsked, a.skip, a.weightDay, a.today);
+function first(a: Omit<PhonePlanAsk, 'fromHealth'>, skip: readonly PhoneQuestion[]): PhoneStep {
+  return a.onlyMissing ? next('health', a.profile, a.hasWeight, true, []) ?? 'weight' : start(a.profile, a.healthAsked, skip, a.weightDay, a.today);
+}
+
+/** What Apple Health supplied (US-54 AC3b): the questions it filled in that the record still holds, less a weight
+ *  whose newest day is more than a year before today (guard a), which is asked again. */
+function supplied(a: { fromHealth: readonly PhoneQuestion[]; profile: PhoneProfile; weightDay: string | null; today: string }): PhoneQuestion[] {
+  const held: Record<PhoneQuestion, boolean> = { ...a.profile, birth: birthHeld(a.profile), weight: fresh(a.weightDay, a.today) };
+  return QUESTIONS.filter((q) => a.fromHealth.includes(q) && held[q]);
 }
 
 /** Back: the step before `step`, leaving out what Health supplied (AC3b) and, after a cloud connect, the Apple

@@ -54,24 +54,6 @@ enum OnboardingSteps {
         (epoch ?? 0) > onboardedEpoch && needsFlow(profile)
     }
 
-    /// A weight day within the last year (AC3b, guard a). The year is a Gregorian one whatever calendar the phone
-    /// uses, so every client keeps one cutoff (US-54 AC9, health-core onboarding-steps.ts); `calendar` gives the zone.
-    static func fresh(_ day: String?, now: Date, calendar: Calendar) -> Bool {
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = calendar.timeZone
-        let yearAgo = gregorian.date(byAdding: .year, value: -1, to: now).map { DayText.iso($0, calendar: gregorian) } ?? ""
-        return day.map { $0 >= yearAgo } ?? false
-    }
-
-    /// What Apple Health supplied (AC3b): the steps it filled in that the record still holds,
-    /// less a weight whose newest day is more than a year before today (guard a), which is
-    /// asked again. Worked out from the record each time, so a relaunch keeps it (adversary R2).
-    static func supplied(fromHealth: Set<OnboardingStep>, profile: MyData.Profile, weightDay: String?, now: Date, calendar: Calendar = .current) -> Set<OnboardingStep> {
-        let held: [OnboardingStep: Bool] = [.sex: profile.sex != nil, .birth: birthKept(profile, now: now), .height: profile.height != nil,
-                                            .weight: fresh(weightDay, now: now, calendar: calendar)]
-        return fromHealth.filter { held[$0] == true }
-    }
-
     /// The steps Apple Health filled in, kept as their names only, never a value (adversary R2).
     static func encode(_ steps: Set<OnboardingStep>) -> String { steps.map { String($0.rawValue) }.sorted().joined(separator: ",") }
     static func decode(_ text: String) -> Set<OnboardingStep> {

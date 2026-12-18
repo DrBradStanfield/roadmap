@@ -8,12 +8,13 @@ const day = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/));
 export const ONBOARDING_PLAN_ASK = z.strictObject({
   profile: z.strictObject({ sex: z.boolean(), birth: z.boolean(), height: z.boolean() }),
   hasWeight: z.boolean(), weightDay: z.nullable(day), today: day,
-  healthAsked: z.boolean(), onlyMissing: z.boolean(), skip: z.array(z.enum(QUESTIONS)),
+  healthAsked: z.boolean(), onlyMissing: z.boolean(), fromHealth: z.array(z.enum(QUESTIONS)),
 });
 
 const step = z.enum(PHONE_STEPS).check(z.meta({ id: 'OnboardingPlanPage' }));
 
 export const ONBOARDING_PLAN = z.object({
+  supplied: z.array(step),
   first: step,
   steps: z.array(z.object({ step, next: z.nullable(step), previous: z.nullable(step) }).check(z.meta({ id: 'OnboardingPlanStep' }))),
 }).check(z.meta({ id: 'OnboardingPlanAnswer' }));
