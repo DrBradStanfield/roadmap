@@ -35,7 +35,10 @@ import { bpPairForSave } from '../lib/vitals-cells';
 import { useRangeWait } from '../lib/useRangeWait';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
-import { isLabEgfr, pressureText, subjectKey, tintOf, type RowContext } from './MyDataRows';
+import { aboutPage } from '@roadmap/health-core/library/links';
+import { libraryLabels } from '@roadmap/health-core/library/labels';
+import type { OpenReading } from './library/LibraryIndex';
+import { isLabEgfr, libraryMetric, pressureText, subjectKey, tintOf, type RowContext } from './MyDataRows';
 import { PlanTile } from './PlanCards';
 import { historyLazy } from './history-chunk';
 import type { ApiLabValue } from '../lib/api-types';
@@ -56,6 +59,7 @@ interface ValuePageProps {
   onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>;
   onCorrect?: CorrectFn;
   onLabAdded?: () => void;
+  onRead?: OpenReading;
   onClose: () => void;
   /** Opens another value's page: creatinine's and the lab eGFR's link to each other (US-73 AC7). */
   onOpen: (subject: ValueSubject) => void;
@@ -65,7 +69,7 @@ interface ValuePageProps {
   onWeightAnswered?: () => void;
 }
 
-export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered }: ValuePageProps) {
+export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onCorrect, onLabAdded, onClose, onOpen, onRead, dirtyRef, onWeightAnswered }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   // The page opens at its own top (Back), clear of the theme's sticky header, with its title
@@ -82,6 +86,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
   const lab = subject.kind === 'lab' ? series.find(s => s.seriesKey === subject.seriesKey) : undefined;
   const metric = subject.kind === 'core' ? subject.metric : null;
   const unit = metric ? ctx.unitOf(metric) : 'si';
+  const link = aboutPage(libraryMetric(subject));
   const pageKey = subjectKey(subject);
   const pageTiles = (TILE_PAGES[pageKey] ?? []).flatMap(key => tiles.filter(t => t.key === key));
   // A lab eGFR can always be reached and corrected, whichever eGFR the row shows (US-73 AC7).
@@ -219,6 +224,11 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
       )}
       {metric && readings.length > 0 && <p className="md-page-hint">{pointer} a value to correct it.</p>}
       {subject.kind !== 'lab' && <p className="md-page-hint">To change units, use {unitsHome} or All results as a table.</p>}
+      {onRead && link && <div className="hr-library no-print">
+        <button type="button" className="hr-guide" onClick={e => onRead(link.id, e.currentTarget)}>
+          {libraryLabels.about} {link.title}
+        </button>
+      </div>}
       {messages}
     </section>
   );
