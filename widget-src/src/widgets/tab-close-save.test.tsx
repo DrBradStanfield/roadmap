@@ -28,7 +28,6 @@ const rows = (metric: string) => file().measurements.filter((m) => m.metricType 
 const active = (metric: string) => rows(metric).filter((m) => m.status === 'active').map((m) => m.value);
 const height = () => file().profile?.heightCm ?? null;
 const pressure = () => [active('systolic_bp'), active('diastolic_bp')];
-const TODAY = localDay(new Date());
 const box = (label: RegExp, n = 0) => screen.getAllByLabelText(label, { selector: 'input' })[n] as HTMLInputElement;
 /** Typed as the audit's witness types: an input event on the box (Reading 2's boxes are the second match). */
 const type = (label: RegExp, value: string, n = 0) => fireEvent.input(box(label, n), { target: { value } });
@@ -40,29 +39,24 @@ const depart = (event: Departure) => act(() => {
   document.dispatchEvent(new Event('visibilitychange'));
   delete (document as unknown as { visibilityState?: string }).visibilityState;
 });
+/** An earlier save still on its way: the next write waits until the returned call answers it. */
+const held = () => { let answer = () => {}; const real = data.flushRoadmapStore;
+  vi.spyOn(data, 'flushRoadmapStore').mockImplementationOnce(() => new Promise<void>((r) => { answer = r; }).then(() => real())); return () => answer(); };
+const settled = () => act(async () => { await data.flushRoadmapStore(); await new Promise((r) => setTimeout(r, 0)); });
 
 let release: () => void;
 beforeEach(async () => {
   vi.spyOn(RoadmapStore.prototype, 'startLiveRefresh').mockReturnValue(() => {});
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no HTTP')));
-  localStorage.clear();
-  localStorage.setItem('health_roadmap_unit_system', 'si');
+  localStorage.clear(); localStorage.setItem('health_roadmap_unit_system', 'si');
   await data.initRoadmapStore(new LocalStorageAdapter());
-  await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase());
-  await data.flushRoadmapStore();
+  await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase()); await data.flushRoadmapStore();
   release = afterPageHide(() => {}); // the widgets bundle's own place on the path (standalone/widgets.tsx)
 });
-afterEach(async () => {
-  release();
-  cleanup();
-  vi.restoreAllMocks();
-  await data.flushRoadmapStore();
-  vi.unstubAllGlobals();
-});
+afterEach(async () => { release(); cleanup(); vi.restoreAllMocks(); await data.flushRoadmapStore(); vi.unstubAllGlobals(); });
 type Row = [title: string, typed: Array<[RegExp, string, number?]>, events: Departure[], read: () => unknown, expected: unknown];
 const typeThenDepart = (Widget: typeof WaistToHeightWidget) => async (_title: string, typed: Row[1], events: Row[2], read: Row[3], expected: Row[4]) => {
-  render(<Widget />);
-  for (const [label, value, n] of typed) type(label, value, n);
+  render(<Widget />); for (const [label, value, n] of typed) type(label, value, n);
   for (const event of events) depart(event);
   expect(read()).toEqual(expected);
   await act(() => data.flushRoadmapStore());
@@ -89,7 +83,7 @@ const bpRows: Row[] = [
   ['a reading typed, tab hidden: not saved, as the full app\'s weight box', [[/^Systolic/, '124'], [/^Diastolic/, '78']], ['hidden'], pressure, [[], []]],
   ['a reading typed, tab hidden, then closed: the pair is on the device', [[/^Systolic/, '124'], [/^Diastolic/, '78']], ['hidden', 'pagehide'], pressure, [[124], [78]]],
   ['beforeunload then pagehide: one pair, dated today', [[/^Systolic/, '122'], [/^Diastolic/, '79']], ['beforeunload', 'pagehide'],
-    () => [rows('systolic_bp'), rows('diastolic_bp')].map((r) => r.map((m) => [m.value, m.status, m.recordedAt.slice(0, 10)])), [[[122, 'active', TODAY]], [[79, 'active', TODAY]]]],
+    () => [rows('systolic_bp'), rows('diastolic_bp')].map((r) => r.map((m) => [m.value, m.status, m.recordedAt.slice(0, 10)])), [[[122, 'active', localDay(new Date())]], [[79, 'active', localDay(new Date())]]]],
   ['control: only the top number typed, tab closed: nothing written', [[/^Systolic/, '128']], ['pagehide'], () => [rows('systolic_bp'), rows('diastolic_bp')], [[], []]],
   ['control: a reading upside down (an error), tab closed: nothing written', [[/^Systolic/, '80'], [/^Diastolic/, '120']], ['pagehide'], () => rows('systolic_bp'), []],
 ];
@@ -98,36 +92,36 @@ describe('US-74 AC4a: the waist widget saves a typed entry when the tab closes',
   it.each(waistRows)('%s', typeThenDepart(WaistToHeightWidget));
 
   it('control: nothing typed (the boxes show the record), tab closed: no row is added or re-dated', async () => {
-    await data.addMeasurement('waist', 88, ensureIsoDatetime('2026-01-10'), data.getShownErase());
-    await data.flushRoadmapStore();
+    await data.addMeasurement('waist', 88, ensureIsoDatetime('2026-01-10'), data.getShownErase()); await data.flushRoadmapStore();
     const before = rows('waist');
-    render(<WaistToHeightWidget />);
-    depart('pagehide');
+    render(<WaistToHeightWidget />); depart('pagehide');
     expect([rows('waist'), height()]).toEqual([before, 178]);
   });
 
   it('a waist already saved today, then changed and the tab closed: today\'s row is corrected, one active row', async () => {
     render(<WaistToHeightWidget />);
-    type(/^Waist/, '94');
-    fireEvent.focusIn(document.body); // left: saved as usual
+    type(/^Waist/, '94'); fireEvent.focusIn(document.body); // left: saved as usual
     await act(() => data.flushRoadmapStore());
     expect(active('waist')).toEqual([94]);
-    type(/^Waist/, '95');
-    depart('pagehide');
+    type(/^Waist/, '95'); depart('pagehide');
     expect(active('waist')).toEqual([95]);
   });
 
-  it('a save still on its way (the waist left, its write not answered), then weight typed and the waist changed, tab closed: the weight and the first waist are on the device', async () => {
-    vi.spyOn(data, 'flushRoadmapStore').mockReturnValueOnce(new Promise(() => {}));
+  it.each([['pagehide', true], ['pagehide', false], ['hidden', true]] as const)('a save still on its way (height and waist left, the write not answered), then weight typed, waist and height changed, tab %s: the device holds that save and, on a close, the weight; the page stays (that write answered before the next leave: %s): the newer entries are saved', async (event, answerFirst) => {
+    const answer = held();
     render(<WaistToHeightWidget />);
-    type(/^Waist/, '94');
-    fireEvent.focusIn(document.body); // left: the save stages the waist, then waits on the write
+    type(/^Height/, '180'); type(/^Waist/, '94');
+    fireEvent.focusIn(document.body); // left: the save stages both, then waits on the write
     await act(async () => { await Promise.resolve(); });
-    type(/^Weight/, '82');
-    type(/^Waist/, '95');
-    expect([active('waist'), active('weight')]).toEqual([[], []]); // nothing on the device yet
-    depart('pagehide');
-    expect([active('waist'), active('weight')]).toEqual([[94], [82]]);
+    type(/^Weight/, '82'); type(/^Waist/, '95'); type(/^Height/, '181');
+    expect([height(), active('waist'), active('weight')]).toEqual([178, [], []]); // nothing on the device yet
+    depart(event);
+    expect([height(), active('waist'), active('weight')]).toEqual([180, [94], event === 'hidden' ? [] : [82]]);
+    // The page stays (back-forward cache, iOS leaving the app): what the hide could not save is saved once that write is answered.
+    if (answerFirst) { answer(); await settled(); expect([height(), active('waist')]).toEqual([181, event === 'hidden' ? [94] : [95]]); }
+    fireEvent.focusIn(document.body); if (!answerFirst) { await settled(); answer(); } // the boxes left, then answered
+    await settled(); await settled();
+    expect([box(/^Waist/).value, height(), active('waist'), active('weight')]).toEqual(['95', 181, [95], [82]]);
   });
 });
 
@@ -136,8 +130,7 @@ describe('US-75 AC5a: the blood pressure widget saves typed readings when the ta
 
   it('control: nothing typed (Reading 1 shows the record\'s pair), tab closed: no row is added or re-dated', async () => {
     const at = ensureIsoDatetime('2026-01-10');
-    await data.bulkSaveMeasurements([{ metricType: 'systolic_bp', value: 118, recordedAt: at, source: 'manual' }, { metricType: 'diastolic_bp', value: 76, recordedAt: at, source: 'manual' }], data.getShownErase());
-    await data.flushRoadmapStore();
+    await data.bulkSaveMeasurements([{ metricType: 'systolic_bp', value: 118, recordedAt: at, source: 'manual' }, { metricType: 'diastolic_bp', value: 76, recordedAt: at, source: 'manual' }], data.getShownErase()); await data.flushRoadmapStore();
     const before = rows('systolic_bp');
     render(<BloodPressureWidget />);
     expect(box(/^Systolic/).value).toBe('118');
@@ -147,17 +140,15 @@ describe('US-75 AC5a: the blood pressure widget saves typed readings when the ta
 
   it('a pair already saved today, then changed and the tab closed: today\'s pair is corrected, one active pair', async () => {
     render(<BloodPressureWidget />);
-    type(/^Systolic/, '132'); type(/^Diastolic/, '86');
-    fireEvent.keyDown(box(/^Diastolic/), { key: 'Enter' });
+    type(/^Systolic/, '132'); type(/^Diastolic/, '86'); fireEvent.keyDown(box(/^Diastolic/), { key: 'Enter' });
     await act(() => data.flushRoadmapStore());
-    type(/^Systolic/, '134'); type(/^Diastolic/, '88');
-    depart('pagehide');
+    type(/^Systolic/, '134'); type(/^Diastolic/, '88'); depart('pagehide');
     expect(pressure()).toEqual([[134], [88]]);
   });
 
-  it('control: a save still on its way (Enter, its write not answered), the reading changed, tab closed: the first pair stays, the change is not saved', async () => {
-    vi.spyOn(data, 'flushRoadmapStore').mockReturnValueOnce(new Promise(() => {}));
-    render(<BloodPressureWidget />);
+  it.each([['Enter', true], ['Enter', false], ['the next-step link', true], ['the next-step link', false]] as const)('a save still on its way (Enter, its write not answered), the reading changed, tab closed: the first pair stays; the page stays, then %s (that write answered first: %s): the newer pair is saved', async (how, answerFirst) => {
+    const answer = held(), navigate = vi.fn();
+    render(<BloodPressureWidget nextUrl="/next" nextLabel="Next step" navigate={navigate} />);
     type(/^Systolic/, '128'); type(/^Diastolic/, '82');
     fireEvent.keyDown(box(/^Diastolic/), { key: 'Enter' }); // the save stages the pair, then waits on the write
     await act(async () => { await Promise.resolve(); });
@@ -165,15 +156,17 @@ describe('US-75 AC5a: the blood pressure widget saves typed readings when the ta
     expect(active('systolic_bp')).toEqual([]); // nothing on the device yet
     depart('pagehide');
     expect([rows('systolic_bp'), rows('diastolic_bp')].map((r) => r.map((m) => [m.value, m.status]))).toEqual([[[128, 'active']], [[82, 'active']]]);
+    if (answerFirst) { answer(); await settled(); } // the page stays (back-forward cache, iOS leaving the app)
+    if (how === 'Enter') fireEvent.keyDown(box(/^Diastolic/), { key: 'Enter' }); else fireEvent.click(screen.getByText('Next step'));
+    if (!answerFirst) { await settled(); answer(); } await settled(); await settled();
+    expect([pressure(), navigate.mock.calls.length]).toEqual([[[134], [88]], how === 'Enter' ? 0 : 1]);
   });
 });
 
 it.each([['waist', WaistToHeightWidget, /^Waist/, 'waist'], ['blood pressure', BloodPressureWidget, /^Systolic/, 'systolic_bp']] as const)(
   'control: the %s widget gone from the page, then the tab closed: it stages nothing', (_name, Widget, label, metric) => {
-    const view = render(<Widget />);
-    type(label, '128'); if (metric === 'systolic_bp') type(/^Diastolic/, '82');
-    view.unmount();
-    depart('pagehide');
+    const view = render(<Widget />); type(label, '128'); if (metric === 'systolic_bp') type(/^Diastolic/, '82');
+    view.unmount(); depart('pagehide');
     expect(rows(metric)).toEqual([]);
   });
 
@@ -181,12 +174,10 @@ it.each([['waist', WaistToHeightWidget, /^Waist/, 'waist'], ['blood pressure', B
 describe('the audit reproduction rows, on a cloud record', () => {
   let cloud: MemoryCloud;
   beforeEach(async () => {
-    localStorage.setItem('health_roadmap_backend', 'memory');
-    cloud = new MemoryCloud();
+    localStorage.setItem('health_roadmap_backend', 'memory'); cloud = new MemoryCloud();
     file = () => JSON.parse(cloud.files.get(ROADMAP_FILE_NAME)!.json);
     await data.initRoadmapStore(new MemoryAdapter(cloud));
-    await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase());
-    await data.flushRoadmapStore();
+    await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase()); await data.flushRoadmapStore();
   });
   afterEach(() => { file = () => new LocalStorageAdapter().readSync(ROADMAP_FILE_NAME).body as RoadmapFile; });
 
@@ -196,8 +187,7 @@ describe('the audit reproduction rows, on a cloud record', () => {
     ['height typed, tab closed inside its 500 ms timer: the height is saved', WaistToHeightWidget, [[/^Height/, '180']], false, height, 180],
     ['blood pressure typed, tab closed without leaving the boxes: the pair is saved', BloodPressureWidget, [[/^Systolic/, '128'], [/^Diastolic/, '82']], false, pressure, [[128], [82]]],
   ] as const)('%s', async (_title, Widget, typed, leaveFirst, read, expected) => {
-    render(<Widget />);
-    for (const [label, value] of typed) type(label, value);
+    render(<Widget />); for (const [label, value] of typed) type(label, value);
     if (leaveFirst) { fireEvent.pointerDown(document.body); fireEvent.focusIn(document.body); }
     window.dispatchEvent(new Event('pagehide'));
     await act(() => data.flushRoadmapStore());

@@ -36,7 +36,7 @@ export function useWidgetSave(args: {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   // `atOnce`: run now, not behind the queue, so the store holds its writes before the caller returns (a page hide's write).
-  return (fields, atOnce = false) => {
+  const save = (fields: readonly Field[], atOnce = false): Promise<boolean> => {
     const { boxes: snapshot, system: unit } = now.current;
     const { values, entered } = readBoxes(snapshot, unit);
     const asked = new Set([...fields, ...state.current!.unsaved].filter((f) => entered.has(f) && values[INPUT_OF[f]] !== undefined));
@@ -55,7 +55,9 @@ export function useWidgetSave(args: {
         step({ type: 'failed', chosen, seen: seenAfterFailure(state.current!.seen, values, chosen, outcome.staged) });
         return false;
       }
-      const refused = new Set(outcome.refused);
+      // At once, a field found changed may be an earlier save's own row, its write unanswered: asked again behind it.
+      const again = atOnce ? outcome.changed : [];
+      const refused = new Set([...outcome.refused, ...again]);
       const settled = new Set([...chosen].filter((f) => !refused.has(f)));
       // Each settled box now holds the record's value, with its day, unless it
       // was typed in since this save began: that box is newer than the save (C6, R5).
@@ -76,12 +78,14 @@ export function useWidgetSave(args: {
         pageView.savedCounted = true;
         trackProductEvent('waist_widget_saved');
       }
+      if (again.length > 0) void save(again);
       // A refused entry is not kept (one typed under an older erase among them): the next step stays (US-74 AC4).
       return refused.size === 0 && state.current!.unsaved.size === 0;
     };
     const next = atOnce ? run() : queue.current.then(run);
-    queue.current = next.catch(() => undefined);
+    queue.current = (atOnce ? Promise.all([queue.current, next]) : next).catch(() => undefined);
     return next.catch(() => false);
   };
+  return save;
 }
 

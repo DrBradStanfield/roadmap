@@ -152,14 +152,15 @@ function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.loc
       if (seq <= saves.current.dropped) return false;
       if (stale(saves.current)) saves.current = transition(saves.current, { type: 'reread', seq, day, ids: rowsOn(day) });
       const out = await savePair(pair, day, expectedOn(saves.current, day), erase).catch((): SaveOutcome => ({ kind: 'failed' }));
-      if (out.kind === 'changed') { saves.current = transition(saves.current, { type: 'dropped', seq }); return false; }
+      // At once, a changed pair may be an earlier save's own, its write unanswered: the edit stays for the next save (AC5a).
+      if (out.kind === 'changed') { if (!atOnce) saves.current = transition(saves.current, { type: 'dropped', seq }); return false; }
       if (out.kind === 'failed') { if (out.ids) saves.current = transition(saves.current, { type: 'failed', seq, day, ids: out.ids }); return false; }
       saves.current = transition(saves.current, { type: 'kept', seq, day, ids: out.ids });
       if (!bpPageView.savedCounted) { bpPageView.savedCounted = true; trackProductEvent('bp_widget_saved'); }
       return true;
     };
     const next = atOnce ? run() : queue.current.then(run);
-    queue.current = next.catch(() => false);
+    queue.current = (atOnce ? Promise.all([queue.current, next]) : next).catch(() => false);
     return next.catch(() => false);
   };
   useSaveOnLeave(form, () => { void save(); });
