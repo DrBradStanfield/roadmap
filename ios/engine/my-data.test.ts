@@ -881,7 +881,7 @@ describe('forms (AC8)', () => {
   it('lists supplements: quick-add first, a typed one keyed by the web\'s rule, a stopped one kept', () => {
     let file = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
     expect(myData(file, NOW).supplements.choices.slice(0, 2)).toEqual([
-      { key: 'microvitamin', name: 'Micronutrient base', featured: true, dose: 1, unit: 'serving' },
+      { key: 'microvitamin', name: 'Daily multivitamin-mineral', featured: true, dose: 1, unit: 'serving' },
       { key: 'creatine', name: 'Creatine', featured: true, dose: 5, unit: 'g' },
     ]);
     file = edited(file, { kind: 'customSupplement', name: '  Lion\'s Mane ' });

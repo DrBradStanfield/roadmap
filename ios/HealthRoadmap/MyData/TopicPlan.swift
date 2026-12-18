@@ -77,6 +77,8 @@ struct HealthPage {
     /// Screening suggestions by the group id they sit in, for the groups drawn.
     private(set) var screenings: [String: [Suggestion]] = [:]
     let tiles: PlanTiles
+    /// Each topic's question cards where the engine placed them (`Questions`); none without its answer.
+    let questions: [HealthTopic: Questions]
 
     // Weight & diabetes: waist-to-height (or waist), weight with its BMI, HbA1c.
     private(set) var whtr: DerivedRow?
@@ -127,11 +129,13 @@ struct HealthPage {
     static let whtrSummary = "whtr-summary"
 
     @MainActor init(_ store: RecordStore) {
-        self.init(data: store.myData, plan: store.plan, layout: store.topics, whtr: store.shownChart(for: Self.whtrSummary, series: "whtr")?.history)
+        self.init(data: store.myData, plan: store.plan, layout: store.topics, whtr: store.shownChart(for: Self.whtrSummary, series: "whtr")?.history,
+                  questions: store.questions)
     }
 
-    init(data: MyData?, plan: PlanState?, layout: TopicLayout?, whtr whtrHistory: MetricHistory?) {
+    init(data: MyData?, plan: PlanState?, layout: TopicLayout?, whtr whtrHistory: MetricHistory?, questions: QuestionCards? = nil) {
         tiles = PlanTiles(plan)
+        self.questions = Questions.placed(questions)
         if case .planned(_, let sections) = plan {
             var cards: [HealthTopic: [PlanCard]] = [:]
             if let layout {
@@ -204,6 +208,33 @@ struct HealthPage {
     var drawn: (cards: [Suggestion], rows: [Suggestion]) {
         (HealthTopic.allCases.flatMap { self[$0].cards }.flatMap(\.suggestions),
          screenings.values.flatMap { $0 })
+    }
+}
+
+extension HealthPage {
+    /// A topic's question cards where the engine put them (health-core placeQuestionCards, the screen answer's `plan.questions`,
+    /// US-77 AC32): under its value rows, among its cards after the first `cardsAbove`, or last, after its medicines.
+    struct Questions {
+        private(set) var underRows: [QuestionCard] = []
+        private(set) var amongCards: [QuestionCard] = []
+        private(set) var cardsAbove = 0
+        private(set) var last: [QuestionCard] = []
+
+        /// Each topic's placement with its cards. An answer naming a card it does not send, or a negative count, does
+        /// not read: no topic gets a question row. A topic this build does not know is left out.
+        static func placed(_ answer: QuestionCards?) -> [HealthTopic: Questions] {
+            guard let answer else { return [:] }
+            var placed: [HealthTopic: Questions] = [:]
+            for (key, placement) in answer.topics {
+                let cards = { (ids: [String]) in ids.compactMap { id in answer.cards.first { $0.id == id } } }
+                let ids = [placement.underRows, placement.amongCards, placement.last]
+                guard placement.cardsAbove >= 0, ids.allSatisfy({ cards($0).count == $0.count }) else { return [:] }
+                guard let topic = HealthTopic(rawValue: key) else { continue }
+                placed[topic] = Questions(underRows: cards(placement.underRows), amongCards: cards(placement.amongCards),
+                                          cardsAbove: placement.cardsAbove, last: cards(placement.last))
+            }
+            return placed
+        }
     }
 }
 
