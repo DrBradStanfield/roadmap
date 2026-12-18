@@ -27,7 +27,7 @@ import { phonePlanRows } from '../../packages/health-core/src/record-plan-rows';
 import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
 import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
 import { recordTiles } from '../../packages/health-core/src/record-tiles';
-import { aboutPage, libraryIndex, libraryPageOf } from './library';
+import { questionsOf } from './question-cards';
 import { chatEditsPreview } from './chat-edits';
 import type { UnitChoices } from '../../packages/health-core/src/record-display-units';
 import { readUnitChoices } from './unit-choices';
@@ -179,7 +179,8 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     }
   }
   const moved = movedRecord(recordJson, nowIso, deviceId);
-  return JSON.stringify({ myData: data, plan: view, ...(moved ? { movedRecord: moved } : null) });
+  const questions = questionsOf(file, nowIso, 'sections' in view ? view.topics : undefined, derived);
+  return JSON.stringify({ myData: data, plan: { ...view, ...(questions && { questions }) }, ...(moved ? { movedRecord: moved } : null) });
 }
 
 export { applyEditJson } from './phone-edit';
@@ -433,25 +434,7 @@ function originalGone(error: unknown): boolean {
   return error instanceof StorageError && (error.status === 404 || error.status === 409 || error.reason === 'not-found');
 }
 // The reference library (library.ts, US-77): static pages, the same for every reader; no door takes a record.
-
-/** The library's groups and each page's title and summary, in its fixed order, as JSON. */
-export function libraryIndexJson(): string {
-  checkArgs('libraryIndexJson', arguments);
-  return JSON.stringify(libraryIndex());
-}
-
-/** One library page, whole, as JSON: `null` for an id the library does not hold. */
-export function libraryPageJson(id: string): string {
-  checkArgs('libraryPageJson', arguments);
-  return JSON.stringify(libraryPageOf(id));
-}
-
-/** A measure's "About" page by the measure's key, `{id, title}` or `null`, as JSON: the same for every
- *  reader, whatever the value. */
-export function aboutPageFor(metricKey: string): string {
-  checkArgs('aboutPageFor', arguments);
-  return JSON.stringify(aboutPage(metricKey));
-}
+export { aboutPageFor, libraryIndexJson, libraryPageJson } from './library';
 
 // Chat (US-52): app-doors.ts.
 export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson, chatDeleteJson, settledJson } from './app-doors';

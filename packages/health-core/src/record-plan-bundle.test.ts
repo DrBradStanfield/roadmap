@@ -21,12 +21,12 @@ const ROOT = resolve(SRC, '../../..');
 const HC = 'packages/health-core/src/';
 
 /** Files in the bundle that name a document field, and why that is no read of one: roadmap-file.ts declares the
- *  document's `metadata` and `extractedText`; readable-rows.ts checks only their shape (an object, a string);
+ *  document's `metadata` and `extractedText`.
  *  followup-due.ts uses `screeningType` for a screening rule's id in a comment. The documents array itself is not
- *  sought: merge.ts, mappings.ts and record-edits.ts name it for merging, counting and dating rows, and the
- *  record plan's output test covers what it reads. */
+ *  sought. merge.ts and mappings.ts name it for merging and counting rows. The record plan's output test
+ *  covers what it reads. */
 /** Each with its count of mentions, so a new mention in one of them fails too. */
-const NAMES_A_DOCUMENT_FIELD: Record<string, number> = { 'followup-due.ts': 1, 'readable-rows.ts': 3, 'roadmap-file.ts': 4 };
+const NAMES_A_DOCUMENT_FIELD: Record<string, number> = { 'followup-due.ts': 1, 'roadmap-file.ts': 4 };
 const DOCUMENT_FIELD = /\b(diagnoses|findings|medicationsMentioned|screeningType|pathology|metadata|extractedText)\b/g;
 const mentions = (file: string) => readFileSync(join(SRC, file), 'utf8').match(DOCUMENT_FIELD)?.length ?? 0;
 

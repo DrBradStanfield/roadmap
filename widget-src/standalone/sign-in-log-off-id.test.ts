@@ -7,7 +7,7 @@
  *
  * Real pkce, adapters, connect.ts, boot() and resolveBackend(); fakes only at
  * fetch, Sentry and reload. Each module graph stands in for one page, sharing
- * one window, localStorage and sessionStorage. Synthetic tokens; no network.
+ * one window and localStorage. Each tab owns its pending sign-in. Synthetic tokens; no network.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -133,7 +133,10 @@ const saved = (cloud: Cloud) => [...PROVIDER[cloud].saved, BACKEND_KEY].map((key
 describe.each(['dropbox', 'google-drive'] as const)('US-09 AC45: a %s sign-in across a log-off in another tab', (cloud) => {
   it('a return whose sign-in began before the log-off saves nothing and opens as a guest', async () => {
     await startSignIn(cloud);
-    await other.logOff('local');
+    // US-09 AC82: the tab at the provider keeps its own session until its return.
+    const returningSession = session;
+    session = new Map();
+    try { await other.logOff('local'); } finally { session = returningSession; }
 
     const booted = await returningTab(cloud);
     expect(booted.backend).toBe('local');
