@@ -18,7 +18,7 @@ struct SceneArt: Equatable, Sendable {
     init?(_ answer: LibraryFigureArt?) {
         guard let answer, answer.contrastWeight > 0, answer.minimumStroke >= 0,
               let data = try? JSONEncoder().encode(answer.scene),
-              let scene = try? JSONDecoder().decode(FigureScene.self, from: data) else { return nil }
+              let scene = try? FigureScene.read(data) else { return nil }
         var colours: [String: Shades] = [:]
         for (name, ink) in answer.palette {
             guard let light = Self.hex(ink.light), let dark = Self.hex(ink.dark),
@@ -50,9 +50,10 @@ struct SceneArt: Equatable, Sendable {
     }
 }
 
-/// A scene drawn at progress `t`, 0 to 1, by the format's paint rules (scene.ts), as the web's FigureFrame draws it:
-/// layers in order, each one group under its opacity and its own clip, each shape filled then stroked; a round stroke
-/// has round caps and joins, any other butt caps and miter joins at limit 4; a trim draws that much of the shape.
+/// A scene drawn at progress `t`, 0 to 1: `SceneCommands` resolves each layer, and this paints what it gives by the
+/// format's paint rules (scene.ts), as the web's FigureFrame does: each layer one group under its opacity, its
+/// transform and its own clip, each shape filled then stroked; a round stroke has round caps and joins, any other butt
+/// caps and miter joins at limit 4; a trim draws that much of the shape.
 struct SceneDrawing: View {
     let art: SceneArt
     let t: Double
@@ -64,88 +65,79 @@ struct SceneDrawing: View {
     var body: some View {
         Canvas { context, size in
             let space = FrameSpace(size: size, aspect: art.scene.aspect)
-            for layer in art.scene.layers { draw(layer, in: &context, space) }
+            let weight = contrast == .increased ? art.contrastWeight : 1
+            for command in SceneCommands.commands(art, t: t, size: size, contrast: weight) { paint(command, in: &context, space) }
         }
         .accessibilityHidden(true)
     }
 
     /// A stroke's style: its width in points, its caps and joins by the paint rules.
-    static func style(_ stroke: FigureScene.Stroke, width: CGFloat) -> StrokeStyle {
-        StrokeStyle(lineWidth: width, lineCap: stroke.round ? .round : .butt, lineJoin: stroke.round ? .round : .miter, miterLimit: miterLimit)
+    static func style(round: Bool, width: CGFloat) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: round ? .round : .butt, lineJoin: round ? .round : .miter, miterLimit: miterLimit)
+    }
+
+    /// A resolved path, in the units its elements are in.
+    static func path(_ elements: [PathElement]) -> Path {
+        var p = Path()
+        for element in elements {
+            switch element {
+            case .move(let to): p.move(to: to)
+            case .line(let to): p.addLine(to: to)
+            case .quad(let control, let to): p.addQuadCurve(to: to, control: control)
+            case .curve(let first, let second, let to): p.addCurve(to: to, control1: first, control2: second)
+            case .close: p.closeSubpath()
+            }
+        }
+        return p
+    }
+
+    static func path(_ shape: DrawCommand.Drawn) -> Path {
+        switch shape {
+        case .path(let elements): path(elements)
+        case .ellipse(let c, let rx, let ry): Path(ellipseIn: CGRect(x: c.x - rx, y: c.y - ry, width: 2 * rx, height: 2 * ry))
+        case .line(let from, let to): path([.move(from), .line(to)])
+        case .rect(let rect, let radius): Path(roundedRect: rect, cornerRadius: radius, style: .circular)
+        }
     }
 
     private func colour(_ name: String) -> Color { art.colour(name, scheme, contrast) }
 
-    private func draw(_ layer: FigureScene.Layer, in context: inout GraphicsContext, _ space: FrameSpace) {
-        let opacity = layer.opacity?.at(t) ?? 1
-        guard opacity > 0 else { return }
-        let paint = { (context: inout GraphicsContext) in
-            if let clip = layer.clip { context.clip(to: path(clip).applying(space.transform)) }
-            let trim = layer.stroke?.trim?.at(t) ?? 1
-            for shape in layer.shapes {
-                let outline = path(shape).applying(space.transform)
-                if let fill = layer.fill, !shape.isLine { context.fill(outline, with: shading(fill, space)) }
-                if let stroke = layer.stroke, trim > 0 {
-                    let width = space.line(stroke.width, minimum: art.minimumStroke, weight: contrast == .increased ? art.contrastWeight : 1)
-                    context.stroke(trim < 1 ? outline.trimmedPath(from: 0, to: trim) : outline, with: .color(colour(stroke.colour)),
-                                   style: Self.style(stroke, width: width))
+    private func paint(_ command: DrawCommand, in context: inout GraphicsContext, _ space: FrameSpace) {
+        guard command.opacity > 0 else { return }
+        let toPoints = (command.matrix ?? .identity).concatenating(space.transform)
+        let draw = { (context: inout GraphicsContext) in
+            if let clip = command.clip { context.clip(to: Self.path(clip).applying(toPoints)) }
+            for shape in command.shapes {
+                let outline = Self.path(shape).applying(toPoints)
+                if let fill = command.fill, !shape.isLine { context.fill(outline, with: shading(fill, toPoints)) }
+                if let stroke = command.stroke {
+                    context.stroke(command.trim < 1 ? outline.trimmedPath(from: 0, to: command.trim) : outline, with: .color(colour(stroke.colour)),
+                                   style: Self.style(round: stroke.round, width: stroke.width * space.scale))
                 }
             }
         }
-        if opacity < 1 {
+        if command.opacity < 1 {
             context.drawLayer { group in
-                group.opacity = opacity
-                paint(&group)
+                group.opacity = command.opacity
+                draw(&group)
             }
         } else {
             var group = context
-            paint(&group)
+            draw(&group)
         }
     }
 
-    private func shading(_ fill: FigureScene.Fill, _ space: FrameSpace) -> GraphicsContext.Shading {
+    private func shading(_ fill: FigureScene.Fill, _ toPoints: CGAffineTransform) -> GraphicsContext.Shading {
         switch fill {
         case .colour(let name): .color(colour(name))
         case .linear(let from, let to, let stops):
             .linearGradient(Gradient(stops: stops.map { .init(color: colour($0.colour), location: $0.at) }),
-                            startPoint: space.point(from.x, from.y), endPoint: space.point(to.x, to.y))
+                            startPoint: from.cg.applying(toPoints), endPoint: to.cg.applying(toPoints))
         }
-    }
-
-    private func path(_ shape: FigureScene.Shape) -> Path {
-        switch shape {
-        case .path(let outline): return path(outline)
-        case .ellipse(let center, let rx, let ry):
-            let c = center.at(t)
-            return Path(ellipseIn: CGRect(x: c.x - rx, y: c.y - ry, width: 2 * rx, height: 2 * ry))
-        case .line(let from, let to):
-            var p = Path()
-            p.move(to: from.at(t).cg)
-            p.addLine(to: to.at(t).cg)
-            return p
-        }
-    }
-
-    private func path(_ outline: FigureScene.Outline) -> Path {
-        var p = Path()
-        p.move(to: outline.start.at(t).cg)
-        for segment in outline.segments {
-            switch segment {
-            case .line(let to): p.addLine(to: to.at(t).cg)
-            case .quad(let control, let to): p.addQuadCurve(to: to.at(t).cg, control: control.at(t).cg)
-            case .cubic(let first, let second, let to): p.addCurve(to: to.at(t).cg, control1: first.at(t).cg, control2: second.at(t).cg)
-            }
-        }
-        if outline.closed { p.closeSubpath() }
-        return p
     }
 }
 
-private extension FigureScene.Shape {
+private extension DrawCommand.Drawn {
     /// A line is stroked only: the format gives it no fill.
     var isLine: Bool { if case .line = self { true } else { false } }
-}
-
-private extension FigurePoint {
-    var cg: CGPoint { CGPoint(x: x, y: y) }
 }

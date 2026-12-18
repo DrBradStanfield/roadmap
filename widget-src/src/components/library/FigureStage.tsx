@@ -1,8 +1,8 @@
 import { useLayoutEffect, useId, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { palette, contrastWeight, miterLimit, minimumStroke, type Ink } from '@roadmap/health-core/library/figures/palette';
 import { canReplay, figureLabel, progress, replayLabel, transition, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
-import { sample } from '@roadmap/health-core/library/figures/sample';
-import type { Layer, Location, Scene, Shape } from '@roadmap/health-core/library/figures/scene';
+import { resolve, type Command, type Drawn, type Element } from '@roadmap/health-core/library/figures/resolve';
+import type { Scene } from '@roadmap/health-core/library/figures/scene';
 import { observeVisibility } from '../../lib/observe-visibility';
 import { useMatchMedia } from '../../lib/useIsMobile';
 
@@ -12,48 +12,35 @@ function colours(mode: 'light' | 'strongLight') {
 const light = colours('light'), strongLight = colours('strongLight');
 const colour = (key: Ink) => 'var(--figure-' + key + ')';
 
-function primitive(shape: Shape, t: number, key: number, trimmed = false) {
+const d = (elements: Element[]) => elements.map(([op, ...n]) => op + n.join(' ')).join('');
+
+function primitive(shape: Drawn, key: number, trimmed = false) {
   const length = trimmed ? 1 : undefined;
   switch (shape.kind) {
-    case 'ellipse': {
-      const [cx, cy] = sample(shape.center, t);
-      return <ellipse key={key} cx={cx} cy={cy} rx={shape.rx} ry={shape.ry} pathLength={length}/>;
-    }
-    case 'line': {
-      const [x1, y1] = sample(shape.from, t), [x2, y2] = sample(shape.to, t);
-      return <line key={key} x1={x1} y1={y1} x2={x2} y2={y2} pathLength={length}/>;
-    }
-    case 'path': {
-      const point = (p: Location) => sample(p, t).join(' ');
-      const parts = shape.segments.map(s => {
-        switch (s.kind) {
-          case 'line': return 'L' + point(s.to);
-          case 'quad': return 'Q' + point(s.control) + ' ' + point(s.to);
-          case 'cubic': return 'C' + point(s.first) + ' ' + point(s.second) + ' ' + point(s.to);
-        }
-      });
-      return <path key={key} d={'M' + point(shape.start) + parts.join('') + (shape.closed ? 'Z' : '')} pathLength={length}/>;
-    }
+    case 'ellipse': return <ellipse key={key} cx={shape.center[0]} cy={shape.center[1]} rx={shape.rx} ry={shape.ry} pathLength={length}/>;
+    case 'line': return <line key={key} x1={shape.from[0]} y1={shape.from[1]} x2={shape.to[0]} y2={shape.to[1]} pathLength={length}/>;
+    case 'path': return <path key={key} d={d(shape.elements)} pathLength={length}/>;
+    case 'rect': return <rect key={key} x={shape.origin[0]} y={shape.origin[1]} width={shape.size[0]} height={shape.size[1]}
+      rx={shape.radius} ry={shape.radius} pathLength={length}/>;
   }
 }
 
-function draw(layer: Layer, t: number, id: string, weight: number, floor: number) {
-  const { name, shapes, fill, stroke, clip } = layer;
+// One resolved layer as SVG: a group under its opacity, transform and clip, each shape filled then stroked.
+function draw({ name, opacity, matrix, clip, shapes, fill, stroke, trim }: Command, id: string) {
   const gradient = typeof fill === 'object' ? fill : undefined;
-  const trim = sample(stroke?.trim ?? 1, t);
-  return <g key={name} data-layer={name} opacity={sample(layer.opacity ?? 1, t)}
+  return <g key={name} data-layer={name} opacity={opacity} transform={matrix && 'matrix(' + matrix.join(' ') + ')'}
     clipPath={clip ? 'url(#' + id + '-clip)' : undefined}
     fill={typeof fill === 'string' ? colour(fill) : gradient ? 'url(#' + id + ')' : 'none'}
-    stroke={stroke && trim ? colour(stroke.colour) : 'none'}
-    strokeWidth={stroke && Math.max(floor, stroke.width) * weight} strokeLinecap={stroke?.round ? 'round' : 'butt'}
-    strokeLinejoin={stroke?.round ? 'round' : 'miter'} strokeMiterlimit={stroke && !stroke.round ? miterLimit : undefined}
+    stroke={stroke ? colour(stroke.colour) : 'none'}
+    strokeWidth={stroke?.width} strokeLinecap={stroke && (stroke.round ? 'round' : 'butt')}
+    strokeLinejoin={stroke && (stroke.round ? 'round' : 'miter')} strokeMiterlimit={stroke && !stroke.round ? miterLimit : undefined}
     strokeDasharray={trim < 1 ? trim + ' 1' : undefined}>
     {gradient && <linearGradient id={id} gradientUnits="userSpaceOnUse"
       x1={gradient.from[0]} y1={gradient.from[1]} x2={gradient.to[0]} y2={gradient.to[1]}>
       {gradient.stops.map(stop => <stop key={stop.at} offset={stop.at} stopColor={colour(stop.colour)}/>)}
     </linearGradient>}
-    {clip && <clipPath id={id + '-clip'}>{primitive(clip, t, 0)}</clipPath>}
-    {shapes.map((shape, i) => primitive(shape, t, i, trim < 1))}
+    {clip && <clipPath id={id + '-clip'}><path d={d(clip)}/></clipPath>}
+    {shapes.map((shape, i) => primitive(shape, i, trim < 1))}
   </g>;
 }
 
@@ -76,7 +63,7 @@ export function FigureFrame({ scene, t, strong = false }: { scene: Scene; t: num
   const layers = useMemo(() => {
     const floor = width ? minimumStroke * scene.aspect / width : 0;
     return scene.layers.map((layer, i) => {
-      const render = (time: number) => draw(layer, time, id + '-' + i, strong ? contrastWeight : 1, floor);
+      const render = (time: number) => draw(resolve(layer, time, scene.phases, floor, strong ? contrastWeight : 1), id + '-' + i);
       return hasFrames(layer) ? render : render(0);
     });
   }, [scene, id, strong, width]);

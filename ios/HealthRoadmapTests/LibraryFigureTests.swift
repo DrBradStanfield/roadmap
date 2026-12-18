@@ -1,7 +1,8 @@
+import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC31, AC33, AC37: the library's drawings. Their playback is one state (the table); each plays through its segments
+/// US-77 AC31, AC33, AC37, AC38: the library's drawings. Their playback is one state (the table); each plays through its segments
 /// to its finished frame; the waist tape stays level just above the belly button and the upright tape ends at the
 /// halfway tick; the blood pressure cuff sits on the upper arm, clear of the elbow; every ApoB particle carries
 /// exactly one ApoB mark and HDL none, and the count passes over each mark once.
@@ -11,8 +12,13 @@ final class LibraryFigureTests: XCTestCase {
         try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.waistHeight) }, "the bundled engine serves the scene")
     }
 
+    /// Blood pressure as the bundled engine serves it (US-77 AC38).
+    private func bloodPressure() throws -> SceneArt {
+        try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.bloodPressureCuff) }, "the bundled engine serves the scene")
+    }
+
     func testEveryDrawingPlaysThroughItsSegmentsAndSettles_US77_AC33() throws {
-        let figures: [StagedFigure] = [.scene(try waistHeight()), .waistMeasuring, .bloodPressureCuff, .apobParticles]
+        let figures: [StagedFigure] = [.scene(try waistHeight()), .waistMeasuring, .scene(try bloodPressure()), .apobParticles]
         for figure in figures {
             let ends = figure.segmentEnds
             XCTAssertEqual(ends.last, 1, "\(figure) ends at its finished frame")
@@ -168,6 +174,25 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertNil(LibraryFigureKey.unknown("later").staged(nil))
     }
 
+    /// US-25 AC74, US-77 AC38: blood pressure too. Without the door its page keeps every heading and piece, and
+    /// "Measuring at home" draws nothing; with it, the scene is drawn there.
+    func testWithoutTheDoorBloodPressureDrawsNothingAndEveryWordStays_US77_AC38() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let older = """
+            HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.libraryFigureJson; return o; })(HealthEngine);
+            """
+        let without = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + older, sourceURL: nil)
+        let bare = try XCTUnwrap(without.blocking { $0.libraryRead(id: "blood-pressure") })
+        let full = try XCTUnwrap(try HealthEngine().blocking { $0.libraryRead(id: "blood-pressure") })
+        XCTAssertTrue(bare.figures.isEmpty)
+        XCTAssertEqual(bare.reading.sections.map(\.heading), full.reading.sections.map(\.heading))
+        XCTAssertEqual(bare.reading.sections.map(\.pieces), full.reading.sections.map(\.pieces), "every piece, every word")
+        let section = try XCTUnwrap(bare.reading.sections.first { $0.figure == .bloodPressureCuff })
+        XCTAssertEqual(section.heading, "Measuring at home")
+        XCTAssertNil(bare.figure(for: section), "blood pressure draws nothing")
+        XCTAssertEqual(full.figure(for: section), .scene(try bloodPressure()), "the bundled engine's scene is drawn")
+    }
+
     /// The shared table (`figure-scene-cases.json`, from scene.test.ts): each scene as the door would answer it reads
     /// on the iPhone exactly when it should, for structure and the value guards the reader keeps.
     func testTheSharedSceneTable_US77_AC37() throws {
@@ -176,7 +201,7 @@ final class LibraryFigureTests: XCTestCase {
         let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
         XCTAssertGreaterThan(cases.count, 20)
         for row in cases {
-            let answer: [String: Any] = ["scene": row["scene"]!, "palette": table["palette"]!,
+            let answer: [String: Any] = ["scene": row["scene"]!, "palette": row["palette"] ?? table["palette"]!,
                                          "contrastWeight": row["contrastWeight"] ?? table["contrastWeight"]!,
                                          "minimumStroke": row["minimumStroke"] ?? table["minimumStroke"]!]
             let text = String(decoding: try JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
@@ -185,11 +210,120 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
+    /// US-77 AC38: the iPhone's resolver gives what health-core's resolve.ts gives (`figure-command-cases.json`): both
+    /// scenes at eight moments and under Increase Contrast, each layer's opacity, transform, clip, shapes, fill and
+    /// gradient ends, stroke and trim, 343 points wide.
+    func testTheResolverMatchesTheSharedCommandTable_US77_AC38() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-command-cases", withExtension: "json"))
+        let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let width = try XCTUnwrap(table["width"] as? Double)
+        let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 20)
+        let arts = ["waistHeight": try waistHeight(), "bloodPressureCuff": try bloodPressure()]
+        for row in cases {
+            let art = try XCTUnwrap(arts[row["figure"] as! String]), t = row["t"] as! Double
+            let ours = SceneCommands.commands(art, t: t, size: CGSize(width: width, height: width / art.scene.aspect),
+                                              contrast: row["weight"] as! Double)
+            let theirs = row["commands"] as! [[String: Any]]
+            XCTAssertEqual(ours.count, theirs.count)
+            for (command, expected) in zip(ours, theirs) {
+                let a = Self.tokens(command), b = Self.tokens(expected), why = "\(row["figure"]!) \(command.name) at \(t)"
+                XCTAssertEqual(a.count, b.count, why)
+                for (x, y) in zip(a, b) {
+                    switch (x, y) {
+                    case (.number(let p), .number(let q)): XCTAssertEqual(p, q, accuracy: 1e-6, why)
+                    default: XCTAssertEqual(x, y, why)
+                    }
+                }
+            }
+        }
+    }
+
+    /// US-77 AC38: the arc rule reads the sweep to a billionth of a degree, as arc.ts does (resolve.test.ts holds the
+    /// same angles), caps a sweep at 16 pieces without trapping, and a canvas with no size gets no commands.
+    func testArcPiecesAndAnEmptyCanvas_US77_AC38() throws {
+        let rows: [(Double, Double, Int)] = [(40.0355, 130.0355, 1), (76.01169999999999, 256.0117, 2), (152.0193, 512.0193, 4),
+                                             (0, 90, 1), (0, 90.001, 2), (0, 1e300, 16), (0, -.greatestFiniteMagnitude, 16)]
+        for (from, to, pieces) in rows {
+            XCTAssertEqual(SceneCommands.arcCubics(FigurePoint(x: 0, y: 0), 1, 1, from, to).cubics.count, pieces, "\(from) to \(to)")
+        }
+        let art = try bloodPressure()
+        XCTAssertEqual(SceneCommands.commands(art, t: 1, size: .zero, contrast: 1), [])
+        XCTAssertEqual(SceneCommands.commands(art, t: 1, size: CGSize(width: 343, height: 0), contrast: 1), [])
+        XCTAssertEqual(SceneCommands.commands(art, t: 1, size: CGSize(width: 343, height: 214.375), contrast: 1).count, art.scene.layers.count)
+    }
+
+    private enum Token: Equatable { case word(String), number(Double) }
+
+    private static func tokens(_ steps: [PathElement]) -> [Token] {
+        steps.flatMap { step -> [Token] in
+            switch step {
+            case .move(let p): [.word("M"), .number(p.x), .number(p.y)]
+            case .line(let p): [.word("L"), .number(p.x), .number(p.y)]
+            case .quad(let c, let p): [.word("Q"), .number(c.x), .number(c.y), .number(p.x), .number(p.y)]
+            case .curve(let a, let b, let p): [.word("C")] + [a.x, a.y, b.x, b.y, p.x, p.y].map(Token.number)
+            case .close: [.word("Z")]
+            }
+        }
+    }
+
+    /// A resolved command as words and numbers, in the order resolve.ts writes its JSON.
+    private static func tokens(_ c: DrawCommand) -> [Token] {
+        var out: [Token] = [.word(c.name), .number(c.opacity)]
+        if let m = c.matrix { out += [.word("matrix")] + [m.a, m.b, m.c, m.d, m.tx, m.ty].map(Token.number) }
+        if let clip = c.clip { out += [.word("clip")] + tokens(clip) }
+        for shape in c.shapes {
+            switch shape {
+            case .path(let steps): out += [.word("path")] + tokens(steps)
+            case .ellipse(let p, let rx, let ry): out += [.word("ellipse")] + [p.x, p.y, rx, ry].map(Token.number)
+            case .line(let a, let b): out += [.word("line")] + [a.x, a.y, b.x, b.y].map(Token.number)
+            case .rect(let r, let radius): out += [.word("rect")] + [r.minX, r.minY, r.width, r.height, radius].map(Token.number)
+            }
+        }
+        switch c.fill {
+        case .colour(let name): out.append(.word(name))
+        case .linear(let from, let to, let stops):
+            out += [.word("linear")] + [from.x, from.y, to.x, to.y].map(Token.number) + stops.flatMap { [Token.number($0.at), .word($0.colour)] }
+        case nil: break
+        }
+        if let s = c.stroke { out += [.word("stroke"), .word(s.colour), .number(s.width), .word("\(s.round)")] }
+        return out + [.number(c.trim)]
+    }
+
+    private static func tokens(_ c: [String: Any]) -> [Token] {
+        let numbers = { (value: Any?) in (value as? [Double] ?? []).map(Token.number) }
+        let steps = { (value: Any?) -> [Token] in
+            (value as? [[Any]] ?? []).flatMap { step in [Token.word(step[0] as! String)] + step.dropFirst().map { .number($0 as! Double) } }
+        }
+        var out: [Token] = [.word(c["name"] as! String), .number(c["opacity"] as! Double)]
+        if c["matrix"] != nil { out += [.word("matrix")] + numbers(c["matrix"]) }
+        if c["clip"] != nil { out += [.word("clip")] + steps(c["clip"]) }
+        for shape in c["shapes"] as! [[String: Any]] {
+            let kind = shape["kind"] as! String
+            out.append(.word(kind))
+            switch kind {
+            case "path": out += steps(shape["elements"])
+            case "ellipse": out += numbers(shape["center"]) + [.number(shape["rx"] as! Double), .number(shape["ry"] as! Double)]
+            case "line": out += numbers(shape["from"]) + numbers(shape["to"])
+            default: out += numbers(shape["origin"]) + numbers(shape["size"]) + [.number(shape["radius"] as! Double)]
+            }
+        }
+        if let name = c["fill"] as? String { out.append(.word(name)) }
+        if let g = c["fill"] as? [String: Any] {
+            out += [.word("linear")] + numbers(g["from"]) + numbers(g["to"])
+            out += (g["stops"] as! [[String: Any]]).flatMap { [Token.number($0["at"] as! Double), .word($0["colour"] as! String)] }
+        }
+        if let s = c["stroke"] as? [String: Any] {
+            out += [.word("stroke"), .word(s["colour"] as! String), .number(s["width"] as! Double), .word("\(s["round"] as! Bool)")]
+        }
+        return out + [.number(c["trim"] as! Double)]
+    }
+
     /// The paint rules' strokes: round caps and joins when round is set; otherwise butt caps and miter joins at limit 4.
     func testStrokesJoinByThePaintRules_US77_AC37() throws {
         let strokes = try waistHeight().scene.layers.compactMap(\.stroke)
         let round = try XCTUnwrap(strokes.first { $0.round }), square = try XCTUnwrap(strokes.first { !$0.round })
-        let r = SceneDrawing.style(round, width: 2), s = SceneDrawing.style(square, width: 2)
+        let r = SceneDrawing.style(round: round.round, width: 2), s = SceneDrawing.style(round: square.round, width: 2)
         XCTAssertEqual([r.lineCap, s.lineCap], [.round, .butt])
         XCTAssertEqual([r.lineJoin, s.lineJoin], [.round, .miter])
         XCTAssertEqual(s.miterLimit, 4)
@@ -203,13 +337,19 @@ final class LibraryFigureTests: XCTestCase {
         let times = table["times"] as! [Double]
         let cases = table["cases"] as! [[String: Any]]
         XCTAssertGreaterThan(cases.count, 30)
+        // Tracks on a phase read their window as a scene's reader hands it over (`FigureScene.read`).
+        let phases = ScenePhases()
+        phases.windows = try JSONDecoder().decode([String: FigurePhase].self,
+                                                  from: JSONSerialization.data(withJSONObject: table["phases"]!))
+        let decoder = JSONDecoder()
+        decoder.userInfo[.scenePhases] = phases
         for (n, row) in cases.enumerated() {
             let track = try JSONSerialization.data(withJSONObject: row["track"]!, options: .fragmentsAllowed)
             let values = row["values"] as! [Any]
-            if let numbers = values as? [Double], let fraction = try? JSONDecoder().decode(Track<Double>.self, from: track) {
+            if let numbers = values as? [Double], let fraction = try? decoder.decode(Track<Double>.self, from: track) {
                 for (t, want) in zip(times, numbers) { XCTAssertEqual(fraction.at(t), want, accuracy: 1e-12, "case \(n) at \(t)") }
             } else {
-                let point = try JSONDecoder().decode(Track<FigurePoint>.self, from: track)
+                let point = try decoder.decode(Track<FigurePoint>.self, from: track)
                 for (t, want) in zip(times, values as! [[Double]]) {
                     XCTAssertEqual(point.at(t).x, want[0], accuracy: 1e-12, "case \(n) at \(t)")
                     XCTAssertEqual(point.at(t).y, want[1], accuracy: 1e-12, "case \(n) at \(t)")
@@ -218,16 +358,31 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
-    func testTheCuffWrapsTheUpperArmClearOfTheElbow_US77_AC33() {
-        let g = BloodPressureGeometry.self
-        XCTAssertGreaterThan(g.cuffFrom, 0, "below the shoulder")
-        XCTAssertLessThan(g.cuffTo, 0.8, "clear of the elbow")
-        XCTAssertLessThan(g.shoulder.y, g.elbow.y, "the upper arm runs down from the shoulder")
-        XCTAssertEqual(BloodPressureFrame.at(0), BloodPressureFrame(settle: 0, minutes: 0, cuff: 0, tube: 0, screen: 0))
-        XCTAssertEqual(BloodPressureFrame.at(1), BloodPressureFrame(settle: 1, minutes: 1, cuff: 1, tube: 1, screen: 1))
-        let seated = BloodPressureFrame.at(0.45)
-        XCTAssertEqual(seated.settle, 1, "sitting quietly first")
-        XCTAssertEqual(seated.cuff, 0, "before the cuff goes on")
+    /// The cuff, read from the shared scene: its middle line runs along the upper arm, inside it and clear of the
+    /// forearm and elbow; it goes on only after the person has sat down, and the hand has gone round once by then.
+    func testTheCuffWrapsTheUpperArmClearOfTheElbow_US77_AC33() throws {
+        let scene = try bloodPressure().scene
+        let layer = { (name: String) in try XCTUnwrap(scene.layers.first { $0.name == name }, name) }
+        let cuff = try layer("cuff"), arm = try layer("arm"), body = try layer("body"), hand = try layer("hand")
+        guard case .rect(_, let to, _) = cuff.shapes[0], let move = cuff.transform, let settle = body.transform,
+              case .path(let upper) = arm.shapes[0], case .path(let fore) = arm.shapes[1] else { return XCTFail("the scene's shapes") }
+        let outline = { (o: FigureScene.Outline) in SceneDrawing.path(SceneCommands.elements(o, at: 1)) }
+        let end = to.at(1), turn = move.rotate.at(1) * .pi / 180, start = move.translate.at(1)
+        let reach = end.x - end.y
+        XCTAssertGreaterThan(turn, 0, "the upper arm runs down from the shoulder")
+        XCTAssertLessThan(turn, .pi / 2)
+        for step in 0...20 {
+            let along = reach * Double(step) / 20
+            let point = CGPoint(x: start.x + along * cos(turn), y: start.y + along * sin(turn))
+            XCTAssertTrue(outline(upper).contains(point), "on the upper arm at \(step)")
+            XCTAssertFalse(outline(fore).contains(point), "clear of the elbow at \(step)")
+        }
+        XCTAssertEqual(settle.translate.at(0).y, -0.03, accuracy: 1e-12, "sitting down at the start")
+        XCTAssertEqual(settle.translate.at(0.45).y, 0, "sitting quietly first")
+        XCTAssertEqual(cuff.opacity?.at(0.449), 0, "before the cuff goes on")
+        XCTAssertEqual(cuff.opacity?.at(0.45), 1, "it appears as the cuff's phase begins")
+        XCTAssertEqual(hand.transform?.rotate.at(0.45), 360, "the few minutes have passed")
+        XCTAssertEqual(try layer("tube").stroke?.trim?.at(0.64), 0, "the tube follows the cuff")
     }
 
     func testEachApoBParticleCarriesOneMarkAndEachIsCountedOnce_US77_AC33() {
