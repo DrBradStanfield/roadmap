@@ -24,6 +24,8 @@ it('US-79 AC19: all fifteen pages keep the exact ordered words, layout and folde
   for (const page of LIBRARY_PAGES) {
     const { sections } = libraryReading(page.id)!;
     const view = render(<LibraryReader id={page.id}/>);
+    expect(view.getByRole('heading', { level: 3 }).textContent).toBe(page.title);
+    expect(view.container.querySelector('.hr-group')?.textContent).toBe(page.group);
     const body = sections.map(s => s.heading + s.pieces.flatMap(pieceBlocks).map(words).join('')).join('');
     const sources = page.sources.map(s => s.label).join('');
     const content = view.container.cloneNode(true) as HTMLElement;

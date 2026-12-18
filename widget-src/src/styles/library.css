@@ -22,18 +22,46 @@
   box-shadow: none;
 }
 .health-tool .hr-library h3 {
-  font-size: 27px;
+  font-size: 1.6875rem;
   line-height: 1.2;
   margin: 4px 0 16px;
 }
 .health-tool .hr-library h4 {
-  font-size: 20px;
+  font-size: 1.25rem;
   line-height: 1.3;
   margin: 0 0 12px;
 }
 .health-tool .hr-library :is(section, details) { margin-block: 32px; }
 .health-tool .hr-library p { margin-block: 12px; }
-.health-tool .hr-library .hr-group { color: var(--color-text-secondary); margin-bottom: 4px; }
+.health-tool .hr-library .hr-group {
+  color: var(--color-text-secondary);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-size: .8125em;
+  font-weight: 600;
+}
+.health-tool .hr-library .hr-prose p { margin: 0; }
+.health-tool .hr-library .hr-prose { margin-block: 12px; }
+.health-tool .hr-library .hr-prose p + p { margin-top: var(--spacing-sm); }
+.health-tool .hr-library .hr-note {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: var(--spacing-md);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+  font-size: .9375em;
+  color: var(--color-text-secondary);
+}
+.health-tool .hr-library aside > strong { color: var(--color-brand-text); }
+.health-tool .hr-library .hr-lead {
+  font-size: .875em;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--spacing-sm);
+}
+.health-tool .hr-library .hr-lead + :is(ul, ol) { margin-top: 0; }
 .health-tool .hr-library .hr-summary {
   padding-left: var(--spacing-md);
   border-left: 3px solid var(--color-brand);
@@ -63,23 +91,81 @@
   color: var(--color-text);
   font-weight: 400;
 }
-.health-tool .hr-library :is(ul, ol) { padding-inline-start: 24px; }
+.health-tool .hr-library :is(ul, ol) { padding: 0; list-style: none; }
 .health-tool .hr-library li { margin-block: 10px; }
-.health-tool .hr-library .hr-rows { list-style: none; padding: 0; container-type: inline-size; }
+.health-tool .hr-library .hr-rows { container-type: inline-size; }
 .health-tool .hr-library .hr-rows li { display: grid; gap: 4px 14px; }
 .health-tool .hr-library .hr-rows li + li { border-top: 1px solid var(--color-gray-border); padding-top: 10px; }
-/* Allow for both gutters and the reader's preferred type size. */
-@container (min-width: 20.5em) {
+.health-tool .hr-library .hr-rows strong { font-variant-numeric: tabular-nums; }
+/* Keep 16em for the description after the label and gap. */
+@container (min-width: calc(22.5em + 14px)) {
   .health-tool .hr-library .hr-columns li { grid-template-columns: 6.5em 1fr; align-items: baseline; }
 }
-.health-tool .hr-library ol li { position: relative; padding-left: 8px; }
-.health-tool .hr-library ol li::marker { color: var(--color-brand-text); font-weight: bold; }
-.health-tool .hr-library ol li:not(:last-child)::after {
+.health-tool .hr-library .hr-bullets li {
+  display: grid;
+  grid-template-columns: .375em minmax(0, 1fr);
+  gap: .625em;
+}
+.health-tool .hr-library .hr-bullets li::before {
+  content: "";
+  height: .375em;
+  margin-top: .59em;
+  background: var(--color-brand);
+  border-radius: 50%;
+}
+.health-tool .hr-library .hr-steps { --badge: 1.75em; }
+.health-tool .hr-library .hr-steps li { position: relative; margin: 0; }
+.health-tool .hr-library .hr-steps li:not(:last-child) { padding-bottom: 1em; }
+.health-tool .hr-library .hr-steps li:not(:last-child)::after {
   content: "";
   position: absolute;
-  inset: 26px auto -8px -14px;
-  border-left: 1px solid var(--color-brand);
+  inset-block: calc(var(--badge) + 5px) 5px;
+  inset-inline-start: calc(var(--badge) / 2);
+  border-inline-start: 1px solid var(--color-gray-border);
+  pointer-events: none;
 }
+.health-tool .hr-library .hr-steps li > * {
+  display: grid;
+  grid-template-columns: var(--badge) minmax(0, 1fr);
+  align-items: start;
+  gap: .5em;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.75;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.health-tool .hr-library .hr-steps button { cursor: pointer; }
+.health-tool .hr-library .hr-steps button:focus-visible {
+  outline: 2px solid var(--color-brand-text);
+  outline-offset: 2px;
+}
+.health-tool .hr-library .hr-steps li > *::before {
+  content: counter(list-item);
+  display: grid;
+  place-items: center;
+  width: var(--badge);
+  height: var(--badge);
+  border-radius: 50%;
+  color: var(--color-brand-text);
+  background: color-mix(in srgb, var(--color-brand) 10%, transparent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.health-tool .hr-library .hr-steps [aria-current="step"]::before {
+  background: var(--color-brand-text);
+  color: white;
+}
+.health-tool .hr-library details ul {
+  font-size: .875em;
+  color: var(--color-text-secondary);
+}
+.health-tool .hr-library details li { margin: 0; }
 .health-tool .hr-library :is(aside, .hr-urgent) {
   padding: var(--spacing-lg);
   border-radius: 12px;
@@ -127,6 +213,6 @@
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 20px;
+  font-size: 1.25rem;
   cursor: pointer;
 }

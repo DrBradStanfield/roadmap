@@ -13,7 +13,7 @@ it('US-79 AC19: at 375px the tab supplies both gutters and the reader keeps full
   expect(cascaded(reader, 'font-size', 375)).toBe('max(16px, 1rem)');
   expect(cascaded(reader, 'line-height', 375)).toBe('1.55');
   const title = reader.appendChild(document.createElement('h3'));
-  expect(cascaded(title, 'font-size', 375)).toBe('27px');
+  expect(cascaded(title, 'font-size', 375)).toBe('1.6875rem');
   title.tabIndex = -1;
   title.focus();
   expect(cascaded(title, 'outline', 375)).toBe('none');
@@ -55,4 +55,15 @@ it('US-77 AC36 gives Replay a 44px target and a keyboard focus ring', () => {
   const keyboard = { width: 375, states: focusOn(replay) };
   expect(cascaded(replay, 'outline', keyboard)).toBe('2px solid var(--color-brand-text)');
   expect(cascaded(replay, 'outline-offset', keyboard)).toBe('2px');
+});
+
+it('US-77 AC40 keeps step buttons full width with keyboard focus at phone widths', () => {
+  const list = nest('health-tool', 'hr-library', 'hr-steps');
+  const step = list.appendChild(document.createElement('li')).appendChild(document.createElement('button'));
+  for (const width of [320, 375, 390]) {
+    expect(cascaded(step, 'min-height', width)).toBe('44px');
+    expect(cascaded(step, 'width', width)).toBe('100%');
+    expect(cascaded(step, 'white-space', width)).toBe('normal');
+    expect(cascaded(step, 'outline', { width, states: focusOn(step) })).toBe('2px solid var(--color-brand-text)');
+  }
 });
