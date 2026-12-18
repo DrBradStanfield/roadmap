@@ -239,6 +239,50 @@ describe('US-20 AC6: the bottom tab bar', () => {
     expect(chatTop()).toBe('330px');
   });
 
+  // US-20 AC9a: a turn of the phone across 768px and back, with the chat still showing and no tab switch,
+  // keeps the floor measured at the switch, not the last top read while the page sat higher.
+  it('after a turn to a wide screen and back, the chat card is sized from the switch\'s measurement again', async () => {
+    const view = await renderPhone();
+    const [, chat] = within(view.getByRole('tablist')).getAllByRole('tab');
+    const rect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('hr-tabpanel')) return { top: 250 - scrollY } as DOMRect;
+      return this.classList.contains('chat-embed') ? { top: 267 - scrollY } as DOMRect : rect.call(this);
+    });
+    fireEvent.click(chat);
+    const root = view.container.querySelector<HTMLElement>('.health-tool')!;
+    const chatTop = () => root.style.getPropertyValue('--hr-chat-top');
+    expect(chatTop()).toBe('17px'); // measured at the switch
+
+    scrollY = 170; fireEvent.scroll(window); // scrolled up 80px to the rows above
+    expect(chatTop()).toBe('97px');
+    turn(false); // turned to a wide screen
+    scrollY = 250; // and back down at the chat's panel
+    turn(true); // a phone again, the chat still showing
+    expect(chatTop()).toBe('17px');
+    fireEvent.scroll(window);
+    expect(chatTop()).toBe('17px');
+    scrollY = 600; fireEvent.scroll(window); // down past the panel: still never taller than at the switch
+    expect(chatTop()).toBe('17px');
+    scrollY = 170; fireEvent.scroll(window); // up to the rows again: shorter, as before the turn
+    expect(chatTop()).toBe('97px');
+  });
+
+  it('control: a turn and back with the page at the chat\'s panel keeps the switch\'s size', async () => {
+    const view = await renderPhone();
+    const [, chat] = within(view.getByRole('tablist')).getAllByRole('tab');
+    const rect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('hr-tabpanel')) return { top: 250 - scrollY } as DOMRect;
+      return this.classList.contains('chat-embed') ? { top: 267 - scrollY } as DOMRect : rect.call(this);
+    });
+    fireEvent.click(chat);
+    const root = view.container.querySelector<HTMLElement>('.health-tool')!;
+    turn(false);
+    turn(true);
+    expect(root.style.getPropertyValue('--hr-chat-top')).toBe('17px');
+  });
+
   it('the bar lives inside the widget, sticky, opaque, never fixed', async () => {
     const view = await renderPhone();
     expect(view.getByRole('tablist').closest('.health-tool')).not.toBeNull();
