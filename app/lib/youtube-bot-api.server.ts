@@ -144,15 +144,9 @@ export interface YouTubeReply {
   publishedAt: string;
 }
 
-/** List all replies under a top-level comment (YouTube threads are 2-level:
- *  every reply's parentId is the top-level comment, and reply IDs are
- *  `<threadId>.<suffix>`). Sorted oldest-first. */
-export async function listReplies(token: string, topLevelCommentId: string): Promise<YouTubeReply[]> {
-  return (await readReplies(token, topLevelCommentId)).replies;
-}
-
-/** The first page of replies, and whether Google has more (`more`: the list is not the whole thread).
- *  Throws a YouTubeReadError when unreadable. */
+/** The first page of replies under a top-level comment (YouTube threads are 2-level: every reply's
+ *  parentId is the top-level comment, and reply IDs are `<threadId>.<suffix>`), sorted oldest-first, and
+ *  whether Google has more (`more`: the list is not the whole thread). Throws a YouTubeReadError when unreadable. */
 export async function readReplies(token: string, topLevelCommentId: string): Promise<{ replies: YouTubeReply[]; more: boolean }> {
   const url = new URL('https://www.googleapis.com/youtube/v3/comments');
   url.searchParams.set('parentId', topLevelCommentId);

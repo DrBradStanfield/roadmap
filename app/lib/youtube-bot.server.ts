@@ -48,7 +48,7 @@ import {
 import {
   getAccessToken,
   listRecentThreads,
-  listReplies,
+  readReplies,
   resolveHandle,
   getChannelHandle,
   addressReply,
@@ -275,13 +275,16 @@ async function processFollowUps(
     if (tally.posted + tally.unknown >= budget) break;
     const meta = recent.threadMeta.get(threadId)!;
 
-    let replies: YouTubeReply[];
+    let page: { replies: YouTubeReply[]; more: boolean };
     try {
-      replies = await listReplies(token, threadId);
+      page = await readReplies(token, threadId);
     } catch (err) {
       logTickError(err);
       continue;
     }
+    // Past one page the bot cannot see every reply, so it cannot show the owner has not replied (US-27 AC6a).
+    if (page.more) { gate('more-replies'); continue; }
+    const { replies } = page;
 
     let claims: Map<string, FollowUpClaim>;
     try {
