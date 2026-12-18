@@ -15,7 +15,7 @@ final class MyHealthPresentedTests: XCTestCase {
     private static let creatine = SupplementsView.Row(key: "creatine", name: "Creatine", dose: nil, unit: nil, startedDay: "2026-12-01")
     private static let statin = MyData.MedicineRow(key: "statin", topic: "cholesterol", label: "Statin", status: nil, summary: nil,
                                                    drug: nil, dose: nil, choices: [], typedDose: false)
-    private static let card = QuestionCard.all[0]
+    private static let card = QuestionCard(id: "weight-sugar", label: "A question", lead: "A lead.", sections: [], sources: [])
 
     /// A state as a word, so cells compare without Equatable on the engine's row types.
     private func name(_ state: P) -> String {

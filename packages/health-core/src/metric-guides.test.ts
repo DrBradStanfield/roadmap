@@ -261,10 +261,13 @@ describe('METRIC_GUIDES (US-58)', () => {
     // [161], [162], USPSTF 2025 and BHOF 2022 for bone density, appended 2026-11-28 (US-07 AC22);
     // [163], SURMOUNT-5 for the weight medicines section, appended 2026-11-28 (US-07 AC24);
     // [164]-[166], Endocrine Society 2015, KDIGO 2024 and USPSTF 2022, appended 2026-11-30 (US-07 AC24 to AC27).
-    expect(REF_LIST).toHaveLength(166);
+    // [167]-[176] are the supplement guide sources (US-07 AC35). WHO [111] remains on omega-3.
+    expect(REF_LIST).toHaveLength(176);
+    expect(numberOf('https://www.who.int/publications/i/item/9789240123557')).toBe(111);
+    expect(cited.has(111)).toBe(true);
     expect(numberOf('https://doi.org/10.1056/NEJMoa012512')).toBe(122);
     expect(numberOf('https://doi.org/10.1007/s40279-015-0365-0')).toBe(108);
-    expect(Math.max(...cited)).toBe(166);
+    expect(Math.max(...cited)).toBe(176);
   });
 
   it('AC7: no clinical claim cites an Apple source (Brad\'s decision 2)', () => {
