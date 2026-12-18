@@ -117,8 +117,8 @@ export type ValidatedHealthInputs = z.infer<typeof healthInputSchema>;
  * with try/catch — that would let such a key fall through as "invalid" and be
  * named in excludedFields, breaking the schema-names-only invariant.
  */
-function isInputFieldValid(key: string, value: unknown): boolean {
-  const shape = healthInputSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean } }>;
+function isInputFieldValid(key: string, value: unknown, schema = healthInputSchema): boolean {
+  const shape = schema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean } }>;
   return !Object.prototype.hasOwnProperty.call(shape, key) || shape[key].safeParse(value).success;
 }
 
@@ -157,10 +157,10 @@ export function fieldBounds(field: string): { min: number; max: number } | undef
  * cloud file, a client-supplied chat payload. One bad number must cost its own
  * field, never the whole record.
  */
-export function sanitizeInputs(inputs: Partial<HealthInputs>): Partial<HealthInputs> {
+export function sanitizeInputs(inputs: Partial<HealthInputs>, schema = healthInputSchema): Partial<HealthInputs> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(inputs)) {
-    if (isInputFieldValid(key, value)) result[key] = value;
+    if (isInputFieldValid(key, value, schema)) result[key] = value;
   }
   return result as Partial<HealthInputs>;
 }
@@ -171,9 +171,9 @@ export function sanitizeInputs(inputs: Partial<HealthInputs>): Partial<HealthInp
  * invalid VALUES are not, and never appear here. A field with no value
  * (undefined) is not named: there is nothing the user entered.
  */
-export function excludedInputFields(inputs: Partial<HealthInputs>): string[] {
+export function excludedInputFields(inputs: Partial<HealthInputs>, schema = healthInputSchema): string[] {
   return Object.entries(inputs)
-    .filter(([key, value]) => value !== undefined && !isInputFieldValid(key, value))
+    .filter(([key, value]) => value !== undefined && !isInputFieldValid(key, value, schema))
     .map(([key]) => key);
 }
 
@@ -417,9 +417,10 @@ export function inputRangeFault(field: string, value: unknown): string | null {
 export function validateInputValue(
   field: string,
   value: number | undefined,
+  now?: Date,
 ): number | undefined {
   if (value === undefined) return undefined;
-  const range = IDENTITY_FIELD_RANGES[field];
+  const range = field === 'birthYear' && now ? { min: BIRTH_YEAR_MIN, max: latestYear(now) } : IDENTITY_FIELD_RANGES[field];
   if (!range) return value; // Unknown field — pass through
   return rangeFault(range, value) ? undefined : value;
 }

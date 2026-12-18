@@ -81,7 +81,7 @@ import type { HealthInputs, HealthResults, SuggestionInputs } from './types';
 import { MEDICATION_ANSWERS } from './chat-edits';
 import type { UnitSystem } from './units';
 import {
-  healthInputSchema, inRange, inputsPressureInverted, sanitizeInputs, excludedInputFields,
+  healthInputSchema, healthInputSchemaAt, inRange, inputsPressureInverted, sanitizeInputs, excludedInputFields,
 } from './validation';
 import { MEDICATION_KEYS } from './upsert-schemas';
 import {
@@ -92,7 +92,7 @@ import {
   isDraftPoint, latestFromHistory, newestExactPoint, newestUsablePsa, HISTORY_CAP_PER_METRIC, ISO_DATE,
   type DatedMeasurement, type MeasurementHistoryMap,
 } from './measurement-history';
-import { calculateAge, calculateHealthResults, knownMinorOf, missingPlanInputs } from './calculations';
+import { ageOnDay, calculateAge, calculateHealthResults, isKnownMinor, missingPlanInputs } from './calculations';
 import { nonHdlCholesterol, planMeasures } from './plan-measures';
 import { fields, screeningRows } from './chat-payload';
 import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, limitSIText, withoutLimit, withRowValue, type Comparator, type LimitField } from './lab-limits';
@@ -167,7 +167,8 @@ export const LIMIT_CHAT_RULE =
  * The record both contexts print, sanitized once: the anti-injection boundary
  * in the header. Nothing here runs the plan.
  */
-function recordOf(payload: unknown) {
+function recordOf(payload: unknown, now = new Date()) {
+  const schema = healthInputSchemaAt(now);
   const raw = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
   // Sanitize per field first: one out-of-range number must cost its own field,
   // not collapse the whole context to "no data entered". The snapshot is read
@@ -178,7 +179,7 @@ function recordOf(payload: unknown) {
   // when the bound decides, whatever number the client put there.
   const { limits, outOfRange } = limitsOf(raw.limits);
   const { limits: _sent, ...sent } = raw;
-  let sanitized = sanitizeInputs(sent as Partial<HealthInputs>);
+  let sanitized = sanitizeInputs(sent as Partial<HealthInputs>, schema);
   for (const [field, limit] of Object.entries(limits)) sanitized = withRowValue(sanitized, field as LimitField, limit.bound, limit.comparator);
   // A refused limit leaves its field out entirely: a number sent beside it is no value either.
   for (const field of outOfRange) delete sanitized[field];
@@ -195,22 +196,22 @@ function recordOf(payload: unknown) {
     const { limits } = withoutLimit(withoutLimit(sanitized.limits, 'systolicBp').limits, 'diastolicBp');
     if (limits) sanitized.limits = limits; else delete sanitized.limits;
   }
-  const parsed = healthInputSchema.safeParse(sanitized);
+  const parsed = schema.safeParse(sanitized);
   // US-07 AC6: a known minor's context always says so, plan or not, so no chat
   // grades their values against adult targets.
-  const knownMinor = knownMinorOf(sanitized);
+  const knownMinor = isKnownMinor(sanitized.birthYear, sanitized.birthMonth, now);
 
   const regraded = sanitized.limits;
   const inputs: Partial<HealthInputs> = {
-    ...(parsed.success ? parsed.data : z.partial(healthInputSchema).parse(sanitized)),
+    ...(parsed.success ? parsed.data : z.partial(schema).parse(sanitized)),
     ...(regraded ? { limits: regraded } : {}),
   };
   const excludedFields = [...new Set([
-    ...excludedInputFields(raw as Partial<HealthInputs>), ...outOfRange, ...(pressure ? ['systolicBp', 'diastolicBp'] : []),
+    ...excludedInputFields(raw as Partial<HealthInputs>, schema), ...outOfRange, ...(pressure ? ['systolicBp', 'diastolicBp'] : []),
   ])];
   const unitSystem: UnitSystem = raw.unitSystem === 'conventional' ? 'conventional' : 'si';
   const medicationRowsOnRecord = medicationRows(raw.medications);
-  const screenings = screeningsToInputs(screeningRows(raw.screenings));
+  const screenings = screeningsToInputs(screeningRows(raw.screenings), now);
   // An unlisted drug name must never reach the prompt, so it reads UNLISTED
   // here, and a dose shows only within (0, MAX_DOSE]. The plan
   // (buildChatContextJson) uses the name and dose themselves, which is safe only while no suggestion title
@@ -289,9 +290,10 @@ function contextJson(r: RecordParts, age: number | undefined, derivedValues: Der
 }
 
 /** The age the plan would compute, for a context with no plan (US-15 AC36); none for a known minor with no plan. */
-const ageOf = (r: RecordParts, measured: { age?: number } | null) => measured
+const ageOf = (r: RecordParts, measured: { age?: number } | null, ageDay?: string) => measured
   ? measured.age
-  : r.knownMinor || r.inputs.birthYear === undefined ? undefined : calculateAge(r.inputs.birthYear, r.inputs.birthMonth ?? 1);
+  : r.knownMinor || r.inputs.birthYear === undefined ? undefined
+  : ageDay ? ageOnDay(r.inputs.birthYear, r.inputs.birthMonth, ageDay) : calculateAge(r.inputs.birthYear, r.inputs.birthMonth ?? 1);
 
 /**
  * The live chat's context (web and iPhone, US-15 AC110): the record as saved
@@ -323,8 +325,10 @@ export function buildRecordChatContextJson(payload: unknown): string | null {
  * record plus the plan computed from it. Null when it holds nothing: no plan
  * and nothing saved (an empty form). See the header for what reaches it.
  */
-export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string): string | null {
-  const r = recordOf(payload);
+export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string,
+  run?: { now: Date; ageDay?: string; statedAge?: boolean }): string | null {
+  const instant = run?.now ?? new Date();
+  const r = recordOf(payload, instant);
   const { inputs, unitSystem, medications, screenings, measurementHistory } = r;
   // US-06 AC14: the prostate cards read the newest usable saved PSA, by the plan's own rule; `screenings` stays
   // the answers. A day's points arrive in the plan's order (buildMeasurementHistory), so the later point wins a tie.
@@ -333,7 +337,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
     id: String(i).padStart(4, '0'), metricType: 'psa', value: p.value, recordedAt: p.date, ...comparatorOf(p),
     ...(p.raisedBefore && { raisedBefore: true as const }),
   }));
-  const planScreenings = withPsaMeasurement(screenings, newestUsablePsa(psaPoints, new Date()));
+  const planScreenings = withPsaMeasurement(screenings, newestUsablePsa(psaPoints, instant));
   // US-07 AC11: a left-out pair turns the blood pressure prompt into "check your reading".
   // US-07 AC7: the eGFR's age is the one on the creatinine's day: a stated value's own
   // (runRoadmap passes today for an undated one), else the saved point's.
@@ -342,18 +346,18 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
     ...inputs, ...(r.pressure ? { pressureOrder: true as const } : {}), ...(creatinineDay ? { creatinineDay } : {}),
   } as SuggestionInputs : null;
   const results = planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord), planScreenings)
+    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord), planScreenings, undefined, instant, run)
     : null;
   if (!results && r.empty) return null;
   // US-15 AC31: each card's description, from the plan over the prompt's
   // medications, so no unlisted name or out-of-range dose reaches the prompt.
   const descriptions = new Map(planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medications, planScreenings).suggestions.map(s => [s.id, s.description])
+    ? calculateHealthResults(planInputs, unitSystem, medications, planScreenings, undefined, instant, run).suggestions.map(s => [s.id, s.description])
     : []);
   // As plan.ts: a known minor's raw numbers stay; the adult readings go (US-07 AC6).
   const adult = results?.knownMinor ? undefined : results;
 
-  return contextJson(r, ageOf(r, results), results ? {
+  return contextJson(r, ageOf(r, results, run?.ageDay), results ? {
     bmi: results.bmi,
     bmiCategory: adult?.bmiCategory,
     waistToHeightRatio: results.waistToHeightRatio,
