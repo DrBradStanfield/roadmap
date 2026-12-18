@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: d295d919355b196b
+// contractHash: 7c140568c05d51f7
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -72,7 +72,8 @@ data class LibraryFigureArt(
     val scene: JsonElement,
     val palette: Map<String, FigureInkValues>,
     val contrastWeight: Double,
-    val minimumStroke: Double
+    val minimumStroke: Double,
+    val miterLimit: Double? = null
 )
 
 @Serializable

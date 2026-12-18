@@ -17,7 +17,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 it('US-77 AC37, AC38, AC39 the iPhone draws all four drawings from the shared scenes, served by an optional door, with no Swift copy', () => {
   for (const [id, scene] of [['waistMeasuring', waistMeasure], ['waistHeight', waistHeight], ['bloodPressureCuff', bloodPressure], ['apobParticles', apob]] as const) {
     const answer = JSON.parse(libraryFigureJson(id));
-    expect(answer).toEqual(JSON.parse(JSON.stringify({ scene, palette, contrastWeight, minimumStroke })));
+    expect(answer).toEqual(JSON.parse(JSON.stringify({ scene, palette, contrastWeight, minimumStroke, miterLimit })));
     expect(validateScene(answer.scene)).toBe(true);
   }
   expect(read('../HealthRoadmap/Library/FigurePlayback.swift')).not.toMatch(/BloodPressure|WaistMeasure|ApoB/);
@@ -33,10 +33,14 @@ it('US-77 AC37 every registered scene passes validateScene when the engine loads
   for (const id of scenes.keys()) expect(JSON.parse(libraryFigureJson(id)).scene, id).toEqual(JSON.parse(JSON.stringify(scenes.get(id))));
 });
 
-// The scene renderer's miter limit, as the format states it; every colour and line weight comes from the door's answer.
-it('US-77 AC36, AC39 the iPhone keeps no colour of its own and draws with the format\'s miter limit', () => {
+// Every colour, line weight and the miter limit come from the door's answer. The app's 4 is only for an engine before
+// US-77 AC43, which leaves miterLimit out; it is the format's limit, the one the app always used.
+it('US-77 AC36, AC39, AC43 the iPhone keeps no colour of its own and takes the miter limit from the door', () => {
   expect(existsSync(new URL('../HealthRoadmap/Library/FigureInk.swift', import.meta.url))).toBe(false);
-  expect(read('../HealthRoadmap/Library/SceneDrawing.swift')).toContain('static let miterLimit: CGFloat = ' + miterLimit);
+  expect(JSON.parse(libraryFigureJson('waistHeight')).miterLimit).toBe(4);
+  const swift = read('../HealthRoadmap/Library/SceneDrawing.swift');
+  expect(swift).not.toContain('static let miterLimit');
+  expect(swift).toContain('miterLimit = answer.miterLimit ?? ' + miterLimit);
 });
 
 it('US-77 AC36 LibraryFigureTests names and exercises the same playback cases in order', () => {

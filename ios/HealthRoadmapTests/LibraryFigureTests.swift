@@ -317,14 +317,38 @@ final class LibraryFigureTests: XCTestCase {
         return out + [.number(c["trim"] as! Double)]
     }
 
-    /// The paint rules' strokes: round caps and joins when round is set; otherwise butt caps and miter joins at limit 4.
-    func testStrokesJoinByThePaintRules_US77_AC37() throws {
-        let strokes = try waistHeight().scene.layers.compactMap(\.stroke)
+    /// The paint rules' strokes: round caps and joins when round is set; otherwise butt caps and miter joins at the
+    /// miter limit the engine sends (US-77 AC43).
+    func testStrokesJoinByThePaintRules_US77_AC37_AC43() throws {
+        let art = try waistHeight()
+        let strokes = art.scene.layers.compactMap(\.stroke)
         let round = try XCTUnwrap(strokes.first { $0.round }), square = try XCTUnwrap(strokes.first { !$0.round })
-        let r = SceneDrawing.style(round: round.round, width: 2), s = SceneDrawing.style(round: square.round, width: 2)
+        let r = SceneDrawing.style(round: round.round, width: 2, miterLimit: art.miterLimit)
+        let s = SceneDrawing.style(round: square.round, width: 2, miterLimit: art.miterLimit)
         XCTAssertEqual([r.lineCap, s.lineCap], [.round, .butt])
         XCTAssertEqual([r.lineJoin, s.lineJoin], [.round, .miter])
+        XCTAssertEqual(art.miterLimit, 4, "the bundled engine sends health-core's limit")
         XCTAssertEqual(s.miterLimit, 4)
+    }
+
+    /// US-77 AC43: the miter limit is the engine's. An engine before it leaves the field out and the app strokes at 4, as
+    /// it did; a limit of 0 or less is an answer that does not read, so no drawing is drawn.
+    func testTheMiterLimitIsTheEnginesWithFourFromAnOlderEngine_US77_AC43() throws {
+        let ink = ["light": "#000000", "dark": "#000000", "strongLight": "#000000", "strongDark": "#000000"]
+        let scene: [String: Any] = ["version": 1, "aspect": 1.6, "duration": 1, "segmentEnds": [1], "layers": [
+            ["name": "box", "shapes": [["kind": "rect", "from": [0.2, 0.2], "to": [0.8, 0.8], "radius": 0.01]], "fill": "tape"],
+        ]]
+        func art(_ miterLimit: Double?) throws -> SceneArt? {
+            var answer: [String: Any] = ["scene": scene, "palette": ["tape": ink, "groundTop": ink, "groundBottom": ink],
+                                         "contrastWeight": 1.4, "minimumStroke": 1]
+            if let miterLimit { answer["miterLimit"] = miterLimit }
+            let text = String(decoding: try JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
+            return SceneArt(try HealthEngine.readLibraryFigureJson(text))
+        }
+        XCTAssertEqual(try XCTUnwrap(art(nil)).miterLimit, 4, "an older engine: the limit the app always used")
+        XCTAssertEqual(try XCTUnwrap(art(6)).miterLimit, 6, "the engine's limit, not the app's")
+        XCTAssertNil(try art(0))
+        XCTAssertNil(try art(-1))
     }
 
     /// A keyframed value at progress p is the number health-core's sample.ts gives, for every easing and edge and every
