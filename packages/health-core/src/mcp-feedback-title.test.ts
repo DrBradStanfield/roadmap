@@ -1,6 +1,7 @@
 /**
- * US-32 AC9d: the hosted proposal and both answers name the title as it is
- * filed, after the cap, so a person approves the title that goes public.
+ * US-32 AC9d: when the hosted server files the issue itself, its proposal and
+ * answer name the title as it is filed, after the cap, so a person approves the
+ * title that goes public. With no filer, the proposal and the link keep it whole.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { FeedbackFiler, FeedbackIssue } from './mcp-feedback';
@@ -82,6 +83,21 @@ describe('US-32 AC9d: the title a person approves is the title that is filed', (
     const { reportFeedback } = await feedback(true);
     const link = reportFeedback({ kind: 'bug', title: WITNESS, detail: DETAIL }, NOW);
     if (link.status !== 'ok') throw new Error(link.text);
+    const data = link.data as { title: string; url: string };
+    expect(data.title).toBe(WITNESS);
+    expect(new URL(data.url).searchParams.get('title')).toBe(WITNESS);
+    // Only a proposal from a server that files is cut: a link keeps the whole title even beside a filer.
+    expect(reportFeedback({ kind: 'bug', title: WITNESS, detail: DETAIL }, NOW, false, true)).toMatchObject({ data: { title: WITNESS } });
+  });
+
+  it('a hosted server with no token proposes, then returns the link, both with the whole title', async () => {
+    const { reportFeedback } = await feedback(true);
+    const request = { kind: 'bug' as const, title: WITNESS, detail: DETAIL };
+    const proposal = reportFeedback(request, NOW, true, false);
+    const link = reportFeedback(request, NOW);
+    if (proposal.status !== 'ok' || link.status !== 'ok') throw new Error(`${proposal.text} / ${link.text}`);
+    expect(proposal.text.startsWith(`Would file a PUBLIC GitHub issue (bug): “${WITNESS}”.\n\n`)).toBe(true);
+    expect((proposal.data as { title: string }).title).toBe(WITNESS);
     const data = link.data as { title: string; url: string };
     expect(data.title).toBe(WITNESS);
     expect(new URL(data.url).searchParams.get('title')).toBe(WITNESS);

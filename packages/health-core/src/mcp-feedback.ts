@@ -272,7 +272,7 @@ function prepareFeedback(
   const detail = printable(request.detail).trim();
   // The title as filed: the cap can cut a harmless title into a value ("140 mgx" into "140 mg"), so the guard
   // reads this too (US-32 AC9b). The detail and the URL's title are the full text read above. The cut never halves an
-  // emoji, and the proposal and both answers name this title (US-32 AC9d).
+  // emoji, and a server that files names this title in its proposal and its answer (US-32 AC9d).
   const filedTitle = cutText(title, MAX_NAME_LENGTH - FEEDBACK_TITLE_PREFIX.length);
   const unsafe = unsafeFeedback(`${title}\n${detail}`) ?? unsafeFeedback(filedTitle);
   if (unsafe) return { ok: false, ...unsafe };
@@ -323,20 +323,22 @@ export function reportFeedback(request: z.infer<typeof reportFeedbackInput>, now
         'Shorten the detail and call again.',
     };
   }
-  // A dry run is the hosted proposal (US-36 AC9): what WOULD be filed, never a link to submit.
+  // A dry run is the hosted proposal (US-36 AC9): what WOULD be filed, never a link to submit. Only a server
+  // that files cuts the title; with no filer the confirm call returns the link, whole title (US-32 AC9d).
+  const shown = dryRun && canFile ? prepared.filedTitle : prepared.title;
   const text = dryRun
     // The receipt is the ONE place a human sees the report before it is public,
     // so it shows the prepared text itself — a title alone hides what gets filed.
     ? (REPO_PUBLIC
-      ? `Would file a PUBLIC GitHub issue (${request.kind}): “${prepared.filedTitle}”.`
-      : `Would file “${prepared.filedTitle}” (${request.kind}) as ${HIDDEN_ISSUE}.`) +
+      ? `Would file a PUBLIC GitHub issue (${request.kind}): “${shown}”.`
+      : `Would file “${shown}” (${request.kind}) as ${HIDDEN_ISSUE}.`) +
       `\n\n${prepared.detail}\n\nThat detail is filed as written. Read it to the user before they confirm.`
     : `${url}\n\nShow the user this link. Ask them to read the title and body first — they must contain no ` +
       'health values, no names and no file paths — and to submit it themselves; it needs a GitHub account. ' +
       'Nothing has been sent anywhere.';
   // A proposal carries no link (US-32 AC39): the server files the issue itself on confirm, and a link
   // submitted beside it would file a second one under the user's own GitHub account.
-  return { status: 'ok', text, data: { filed: false, url: dryRun ? '' : url, kind: request.kind, title: dryRun ? prepared.filedTitle : prepared.title } };
+  return { status: 'ok', text, data: { filed: false, url: dryRun ? '' : url, kind: request.kind, title: shown } };
 }
 
 /**
