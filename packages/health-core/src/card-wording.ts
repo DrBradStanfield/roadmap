@@ -8,7 +8,7 @@
 import type { LipidStep } from './medication-cascades';
 import { BMI_THRESHOLDS } from './bmi-thresholds';
 import { bpTargetFor } from './units';
-export { MULTIVITAMIN_VIEW, MULTIVITAMIN_VIEW_US, RETINOID_TEXT, proteinText } from './card-wording-general';
+export { RETINOID_TEXT, proteinText } from './card-wording-general';
 
 // ---------------------------------------------------------------- Lipids (L1, L10, L11)
 
