@@ -1,7 +1,9 @@
-// The onboarding step rule, as each client runs it today (US-54 on the iPhone, US-62 AC12-AC13 and US-01 AC1 on the
-// web), stated once here and pinned by __fixtures__/onboarding-steps-cases.json. A pin only: no client reads this
-// file yet. The iPhone's rule is ios/HealthRoadmap/Onboarding/OnboardingSteps.swift (needsFlow, erasedSince, start,
-// first, fresh, next, previous, supplied); the web's is mappings.ts computeFormStage, called as HealthTool.tsx calls
+// The onboarding step rule, as each client runs it (US-54 on the iPhone, US-62 AC12-AC13 and US-01 AC1 on the web),
+// stated once here and pinned by __fixtures__/onboarding-steps-cases.json. The iPhone runs `phone.plan` through the
+// engine's optional door onboardingPlanJson (US-54 AC14): its first page and each page's next and previous come from
+// here, and Swift keeps no copy. The iPhone's other rules are still its own, in
+// ios/HealthRoadmap/Onboarding/OnboardingSteps.swift (needsFlow, erasedSince, fresh, supplied, birthFault), and the
+// table's rows for them pin that Swift. The web's rule is mappings.ts computeFormStage, called as HealthTool.tsx calls
 // it (the inputs, the saved rows), and opensFullForm, as useOnboarding.ts calls it. Where the two differ, the table
 // holds each as its own named case; nothing here picks one.
 // useOnboarding.ts keeps the web's reached stage, which never goes backward within one erase: `web.reached` states
@@ -38,6 +40,18 @@ export interface WebRecord {
   today: string;
 }
 
+/** What the iPhone's flow plan reads (US-54 AC14): the record's profile, whether it holds a weight and the newest
+ *  weight's day, the phone's day (`today`, its local Gregorian day, as the app passes it to other doors), whether
+ *  the Apple Health page was answered, whether only the missing questions are asked (after a cloud connect), and
+ *  what Apple Health supplied (`skip`). */
+export interface PhonePlanAsk {
+  profile: PhoneProfile; hasWeight: boolean; weightDay: string | null; today: string;
+  healthAsked: boolean; onlyMissing: boolean; skip: PhoneQuestion[];
+}
+/** The flow's plan: the first page, and each page's next and previous (null: none, the flow ends or there is no
+ *  Back), every page in PHONE_STEPS order. */
+export interface PhonePlan { first: PhoneStep; steps: { step: PhoneStep; next: PhoneStep | null; previous: PhoneStep | null }[] }
+
 /** One question to the rule, named by client and the Swift function (or web reader) it states. Days are the
  *  phone's local calendar days, `YYYY-MM-DD`. */
 export type OnboardingAsk =
@@ -50,11 +64,12 @@ export type OnboardingAsk =
   | { rule: 'phone.previous'; before: PhoneStep; onlyMissing: boolean; skip: PhoneQuestion[] }
   | { rule: 'phone.supplied'; fromHealth: PhoneQuestion[]; profile: PhoneProfile; weightDay: string | null; today: string }
   | { rule: 'phone.birthFault'; birthYear: number; birthMonth: number | null; today: string }
+  | ({ rule: 'phone.plan' } & PhonePlanAsk)
   | ({ rule: 'web.step' } & WebRecord)
   | ({ rule: 'web.reached'; reached: WebStep | null } & WebRecord)
   | { rule: 'web.fullForm'; reached: WebStep; holdings: RecordHoldings };
 
-export type OnboardingAnswer = PhoneStep | WebStep | PhoneQuestion[] | boolean | string | null;
+export type OnboardingAnswer = PhoneStep | WebStep | PhoneQuestion[] | PhonePlan | boolean | string | null;
 
 /** The rule's answer to one question: the step, the steps, or yes or no. Pure. */
 export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
@@ -63,16 +78,20 @@ export function onboardingSteps(ask: OnboardingAsk): OnboardingAnswer {
     case 'phone.erasedSince': return (ask.epoch ?? 0) > ask.onboardedEpoch && needsFlow(ask.profile);
     case 'phone.fresh': return fresh(ask.weightDay, ask.today);
     case 'phone.start': return start(ask.profile, ask.healthAsked, ask.skip, ask.weightDay, ask.today);
-    case 'phone.first': return ask.onlyMissing
-      ? next('health', ask.profile, ask.hasWeight, true, []) ?? 'weight'
-      : start(ask.profile, ask.healthAsked, ask.skip, ask.weightDay, ask.today);
+    case 'phone.first': return first(ask);
     case 'phone.next': return next(ask.after, ask.profile, ask.hasWeight, ask.onlyMissing, ask.skip);
-    case 'phone.previous': return [...PHONE_STEPS].reverse().find((s) => before(s, ask.before) && !skipped(ask.skip, s) && !(ask.onlyMissing && s === 'health')) ?? null;
+    case 'phone.previous': return previous(ask.before, ask.onlyMissing, ask.skip);
     case 'phone.supplied': {
       const held: Record<PhoneQuestion, boolean> = { ...ask.profile, birth: birthHeld(ask.profile), weight: fresh(ask.weightDay, ask.today) };
       return QUESTIONS.filter((q) => ask.fromHealth.includes(q) && held[q]);
     }
     case 'phone.birthFault': return birthFault(ask.birthYear, ask.birthMonth, ask.today);
+    case 'phone.plan': return {
+      first: first(ask),
+      steps: PHONE_STEPS.map((step) => ({
+        step, next: next(step, ask.profile, ask.hasWeight, ask.onlyMissing, ask.skip), previous: previous(step, ask.onlyMissing, ask.skip),
+      })),
+    };
     case 'web.step': return WEB_STEPS[webStage(ask) - 1];
     // A new record or a new erase starts from the record's stage (`reached` null); after that the larger one stays.
     case 'web.reached': return WEB_STEPS[Math.max(webStage(ask), ask.reached ? WEB_STEPS.indexOf(ask.reached) + 1 : 0) - 1];
@@ -121,6 +140,18 @@ function start(p: PhoneProfile, healthAsked: boolean, skip: readonly PhoneQuesti
   if (!birthHeld(p)) return 'birth';
   if (!p.height) return 'height';
   return skip.length > 0 && fresh(weightDay, today) ? 'review' : 'weight';
+}
+
+/** The first page for the record as it is: at the start, and again when the record moved under a page (US-54
+ *  AC5d). After a cloud connect (AC2) only what is missing, else weight. */
+function first(a: PhonePlanAsk): PhoneStep {
+  return a.onlyMissing ? next('health', a.profile, a.hasWeight, true, []) ?? 'weight' : start(a.profile, a.healthAsked, a.skip, a.weightDay, a.today);
+}
+
+/** Back: the step before `step`, leaving out what Health supplied (AC3b) and, after a cloud connect, the Apple
+ *  Health page (AC2); null for none. */
+function previous(step: PhoneStep, onlyMissing: boolean, skip: readonly PhoneQuestion[]): PhoneStep | null {
+  return [...PHONE_STEPS].reverse().find((s) => before(s, step) && !skipped(skip, s) && !(onlyMissing && s === 'health')) ?? null;
 }
 
 /** The step after `step`: what Health supplied is not asked, and its summary comes last, only when there is one.

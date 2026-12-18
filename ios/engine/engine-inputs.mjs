@@ -22,6 +22,8 @@ export const IPHONE_INPUTS = {
   /** Reminders: main's schedule less the follow-up and raised-PSA items (US-77 AC17), read by ios/engine/reminders.ts;
    *  record-reminders.ts holds the record's gate. psa-schedule.ts is the routine PSA date's. */
   reminders: ['psa-schedule.ts', 'record-reminders.ts', 'reminder-schedule.ts'],
+  /** Onboarding's plan (US-54 AC14): the step rule the phone runs through onboardingPlanJson. */
+  onboarding: ['onboarding-steps.ts'],
   /** Chat with record access: the payload builder the chat door sends (not chat-context.ts, the server half), the saved conversations, and the chat's proposed edits with their escalation answer lists. */
   chat: [
     'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',

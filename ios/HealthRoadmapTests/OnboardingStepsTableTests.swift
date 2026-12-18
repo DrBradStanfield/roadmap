@@ -2,20 +2,21 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-54: the phone's onboarding steps (`OnboardingSteps`) answer every `phone.*` row of the table
-/// health-core states the rule in (packages/health-core/src/__fixtures__/onboarding-steps-cases.json,
-/// made by onboarding-steps-cases.test.ts from onboarding-steps.ts and copied here by
-/// ios/scripts/build-engine.mjs). The `web.*` rows are the web's and are not read here. An unknown
+/// US-54: the phone answers every `phone.*` row of the table health-core states the rule in
+/// (packages/health-core/src/__fixtures__/onboarding-steps-cases.json, made by onboarding-steps-cases.test.ts from
+/// onboarding-steps.ts and copied here by ios/scripts/build-engine.mjs). The plan's rows (start, first, next,
+/// previous, plan) are asked of the app's bundled engine through `onboardingPlanJson`, as the view asks it (US-54
+/// AC14); the rest of the Swift `OnboardingSteps`. The `web.*` rows are the web's and are not read here. An unknown
 /// rule or step fails, and so do a phone-row count and a table hash other than the ones checked here,
 /// so a changed table never passes unread; onboarding-steps-cases.test.ts checks the same hash in CI.
 /// The table counts a Gregorian year for a weight's freshness, so the replay pins a Gregorian calendar.
 final class OnboardingStepsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// `phone.*` rows this replay was checked against; a table with more or fewer fails.
-    private let phoneRows = 78
+    private let phoneRows = 84
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "06c8fe595aba5cd05eeb5543efc04ad10662cf38204a18a352b5c82edce97a52"
+    static let tableSHA256 = "e36075767c601e9a316466cae76578a7ec5e4653c69dd2cc9a99761a675a1a44"
 
     private enum Unknown: Error { case name(String) }
 
@@ -77,6 +78,34 @@ final class OnboardingStepsTableTests: XCTestCase {
     }
 
     private func day(_ value: Any?) -> String? { value as? String }
+
+    /// A table profile as the plan's ask holds it: each answer held or not (a stated birth is only in needsFlow rows).
+    private func held(_ row: Any?) throws -> OnboardingPlan.Ask.Held {
+        let held = try XCTUnwrap(row as? Row, "a profile")
+        return .init(sex: held["sex"] as? Bool == true, birth: held["birth"] as? Bool == true, height: held["height"] as? Bool == true)
+    }
+
+    /// The engine's plan for a row's ask; what a rule's rows leave out takes a value that rule never reads.
+    private func plan(_ ask: Row, onlyMissing: Bool? = nil, hasWeight: Bool? = nil) throws -> OnboardingPlan {
+        let profile = try ask["profile"].map(held) ?? .init(sex: false, birth: false, height: false)
+        let weightDay = day(ask["weightDay"])
+        return try OnboardingPlanEngine.plan(.init(
+            profile: profile, hasWeight: hasWeight ?? (ask["hasWeight"] as? Bool) ?? (weightDay != nil), weightDay: weightDay,
+            today: day(ask["today"]) ?? "2026-10-26", healthAsked: (ask["healthAsked"] as? Bool) ?? true,
+            onlyMissing: try onlyMissing ?? bool(ask, "onlyMissing"), skip: try ask["skip"].map(steps) ?? []))
+    }
+
+    /// The table's whole plan answer as the flow's plan.
+    private func plan(answer value: Any?) throws -> OnboardingPlan {
+        let answer = try XCTUnwrap(value as? Row, "a plan")
+        var plan = OnboardingPlan(first: try step(answer["first"]), next: [:], previous: [:])
+        for row in try XCTUnwrap(answer["steps"] as? [Row], "the plan's steps") {
+            let page = try step(row["step"])
+            if !(row["next"] is NSNull) { plan.next[page] = try step(row["next"]) }
+            if !(row["previous"] is NSNull) { plan.previous[page] = try step(row["previous"]) }
+        }
+        return plan
+    }
     private func bool(_ ask: Row, _ key: String) throws -> Bool { try XCTUnwrap(ask[key] as? Bool, key) }
 
     /// The Swift's answer to one row's ask, in the table's terms: a step name, a step set, yes or no, or nil.
@@ -90,23 +119,17 @@ final class OnboardingStepsTableTests: XCTestCase {
             return OnboardingSteps.erasedSince(try XCTUnwrap(ask["onboardedEpoch"] as? Int), epoch: ask["epoch"] as? Int, profile: try profile(ask["profile"]))
         case "phone.fresh":
             return OnboardingSteps.fresh(day(ask["weightDay"]), now: try now(ask["today"]), calendar: gregorian)
+        // `start` is the plan's first page off a cloud connect; its rows read no weight beyond the day's.
         case "phone.start":
-            return OnboardingSteps.start(try profile(ask["profile"]), healthAsked: try bool(ask, "healthAsked"), skip: try steps(ask["skip"]),
-                                         weightDay: day(ask["weightDay"]), now: try now(ask["today"]), calendar: gregorian)
+            return try plan(ask, onlyMissing: false).first
         case "phone.first":
-            // `first` reads the phone's own clock through `start`; a row whose answer turns on a weight's age would
-            // need it to take the table's day. None does yet: such a row fails here, to be ported on purpose.
-            let held = try profile(ask["profile"]), onlyMissing = try bool(ask, "onlyMissing"), healthAsked = try bool(ask, "healthAsked")
-            let skip = try steps(ask["skip"])
-            XCTAssertFalse(!onlyMissing && healthAsked && !OnboardingSteps.needsFlow(held) && !skip.isEmpty,
-                           "a phone.first row that reads the clock: \(ask)")
-            return OnboardingSteps.first(held, onlyMissing: onlyMissing, healthAsked: healthAsked, skip: skip,
-                                         weightDay: day(ask["weightDay"]), hasWeight: try bool(ask, "hasWeight"))
+            return try plan(ask).first
         case "phone.next":
-            return OnboardingSteps.next(after: try step(ask["after"]), profile: try profile(ask["profile"]), hasWeight: try bool(ask, "hasWeight"),
-                                        onlyMissing: try bool(ask, "onlyMissing"), skip: try steps(ask["skip"]))
+            return try plan(ask).next[try step(ask["after"])]
         case "phone.previous":
-            return OnboardingSteps.previous(before: try step(ask["before"]), onlyMissing: try bool(ask, "onlyMissing"), skip: try steps(ask["skip"]))
+            return try plan(ask, hasWeight: false).previous[try step(ask["before"])]
+        case "phone.plan":
+            return try plan(ask) as AnyHashable
         case "phone.supplied":
             return OnboardingSteps.supplied(fromHealth: try steps(ask["fromHealth"]), profile: try profile(ask["profile"]),
                                             weightDay: day(ask["weightDay"]), now: try now(ask["today"]), calendar: gregorian)
@@ -126,6 +149,7 @@ final class OnboardingStepsTableTests: XCTestCase {
         case let flag as Bool: return flag
         case let list as [Any]: return try steps(list)
         case let words as String where rule == "phone.birthFault": return words
+        case let answer as Row where rule == "phone.plan": return try plan(answer: answer)
         case let name: return try step(name)
         }
     }

@@ -1,0 +1,83 @@
+import Foundation
+
+/// Where the new-user flow goes (US-54 AC14): the first page, and each page's next and previous. health-core
+/// decides (`onboarding-steps.ts`, `phone.plan`) through the optional door `onboardingPlanJson`; Swift sends what it
+/// holds and keeps no copy of the rule. A step missing from `next` or `previous` has none: the flow ends, or no Back.
+struct OnboardingPlan: Hashable, Sendable {
+    var first: OnboardingStep
+    var next: [OnboardingStep: OnboardingStep]
+    var previous: [OnboardingStep: OnboardingStep]
+
+    /// What the plan is worked out from: whether the record holds each answer, whether it holds a weight and the
+    /// newest weight's day, the phone's day (its local Gregorian day, `DayText.iso`, as the app passes days to the
+    /// engine's other doors), whether Apple Health's page was answered, whether only the missing questions are asked
+    /// (after a cloud connect), and what Apple Health supplied. Names and yes or no only, never a value.
+    struct Ask: Equatable, Encodable, Sendable {
+        struct Held: Hashable, Encodable, Sendable { var sex, birth, height: Bool }
+        var profile: Held
+        var hasWeight: Bool
+        var weightDay: String?
+        var today: String
+        var healthAsked: Bool
+        var onlyMissing: Bool
+        var skip: Set<OnboardingStep>
+
+        private enum Keys: String, CodingKey { case profile, hasWeight, weightDay, today, healthAsked, onlyMissing, skip }
+
+        /// The door's ask: `weightDay` null when there is none, `skip` by step name.
+        func encode(to encoder: Encoder) throws {
+            var json = encoder.container(keyedBy: Keys.self)
+            try json.encode(profile, forKey: .profile)
+            try json.encode(hasWeight, forKey: .hasWeight)
+            try json.encode(weightDay, forKey: .weightDay)
+            try json.encode(today, forKey: .today)
+            try json.encode(healthAsked, forKey: .healthAsked)
+            try json.encode(onlyMissing, forKey: .onlyMissing)
+            try json.encode(skip.sorted().map { "\($0)" }, forKey: .skip)
+        }
+    }
+
+    /// The neutral path (US-25 AC74), for an engine without the door or an answer that does not read: every page in
+    /// order from Apple Health, nothing skipped and no summary. Nothing is left unasked; a held answer shows
+    /// prefilled and its Continue saves nothing. It cannot occur with the bundled engine, which has the door, and
+    /// the app runs no engine older than its bundled one.
+    static let plain: OnboardingPlan = {
+        let pages: [OnboardingStep] = [.health, .sex, .birth, .height, .weight]
+        return OnboardingPlan(first: .health, next: Dictionary(uniqueKeysWithValues: zip(pages, pages.dropFirst())),
+                              previous: Dictionary(uniqueKeysWithValues: zip(pages.dropFirst(), pages)))
+    }()
+}
+
+extension OnboardingPlan {
+    /// The engine's answer as the flow's steps; nil when it names a page twice or leaves one out.
+    init?(_ answer: OnboardingPlanAnswer) {
+        let steps = answer.steps.map(\.step)
+        guard Set(steps).count == steps.count, steps.count == OnboardingStep.allCases.count else { return nil }
+        first = OnboardingStep(answer.first)
+        next = Dictionary(uniqueKeysWithValues: answer.steps.compactMap { s in s.next.map { (OnboardingStep(s.step), OnboardingStep($0)) } })
+        previous = Dictionary(uniqueKeysWithValues: answer.steps.compactMap { s in s.previous.map { (OnboardingStep(s.step), OnboardingStep($0)) } })
+    }
+}
+
+extension OnboardingStep {
+    init(_ page: OnboardingPlanPage) {
+        switch page {
+        case .health: self = .health
+        case .sex: self = .sex
+        case .birth: self = .birth
+        case .height: self = .height
+        case .weight: self = .weight
+        case .review: self = .review
+        }
+    }
+}
+
+extension HealthEngine {
+    /// The onboarding plan for `ask` (US-54 AC14); `OnboardingPlan.plain` from an engine without the door, a throw
+    /// or an answer that does not read.
+    func onboardingPlan(_ ask: OnboardingPlan.Ask) -> OnboardingPlan {
+        guard let json = try? JSONEncoder().encode(ask), let text = try? doorOnboardingPlanJson(ask: String(decoding: json, as: UTF8.self)),
+              let answer = try? Self.readOnboardingPlanJson(text) else { return .plain }
+        return OnboardingPlan(answer) ?? .plain
+    }
+}

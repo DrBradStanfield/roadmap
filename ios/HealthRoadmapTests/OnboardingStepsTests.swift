@@ -26,13 +26,13 @@ final class OnboardingStepsTests: XCTestCase {
         let kept = profile(sex: "female", year: 2026, month: 10, height: "165")
         for record in [early, future, nextYear] {
             XCTAssertTrue(OnboardingSteps.needsFlow(record, now: now), "\(record)")
-            XCTAssertEqual(OnboardingSteps.start(record, healthAsked: true, now: now), .birth, "\(record)")
+            XCTAssertEqual(try OnboardingPlanEngine.plan(record, now: now).first, .birth, "\(record)")
             XCTAssertEqual(OnboardingSteps.supplied(fromHealth: [.birth], profile: record, weightDay: nil, now: now), [], "\(record)")
         }
         XCTAssertEqual(OnboardingSteps.birthFault(early, now: now), "Birth year must be after 1900.")
         XCTAssertEqual(OnboardingSteps.birthFault(future, now: now), "Your birth month cannot be in the future.")
         XCTAssertEqual(OnboardingSteps.birthFault(nextYear, now: now), "Birth year cannot be in the future.", "the engine's words for a later year")
-        XCTAssertEqual(OnboardingSteps.next(after: .sex, profile: early, onlyMissing: true), .birth, "after a connect too")
+        XCTAssertEqual(try OnboardingPlanEngine.plan(early, onlyMissing: true, now: now).next[.sex], .birth, "after a connect too")
         XCTAssertFalse(OnboardingSteps.needsFlow(kept, now: now))
         XCTAssertNil(OnboardingSteps.birthFault(kept, now: now))
         XCTAssertFalse(OnboardingSteps.needsFlow(profile(sex: "female", year: 1900, height: "165"), now: now), "1900 is kept")
@@ -59,34 +59,35 @@ final class OnboardingStepsTests: XCTestCase {
         XCTAssertFalse(OnboardingSteps.erasedSince(0, epoch: 2, profile: profile(sex: "male", year: 1980, height: "180")), "answers already back")
     }
 
-    func testFirstRunStartsAtAppleHealth_AC1() {
-        XCTAssertEqual(OnboardingSteps.start(profile(), healthAsked: false), .health)
+    func testFirstRunStartsAtAppleHealth_AC1() throws {
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile(), healthAsked: false).first, .health)
     }
 
-    func testResumeStartsAtTheFirstUnansweredQuestion_AC7() {
-        XCTAssertEqual(OnboardingSteps.start(profile(), healthAsked: true), .sex)
-        XCTAssertEqual(OnboardingSteps.start(profile(sex: "female"), healthAsked: true), .birth)
-        XCTAssertEqual(OnboardingSteps.start(profile(sex: "female", year: 1980), healthAsked: true), .height)
-        XCTAssertEqual(OnboardingSteps.start(profile(sex: "female", year: 1980, height: "165"), healthAsked: true), .weight)
+    func testResumeStartsAtTheFirstUnansweredQuestion_AC7() throws {
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile()).first, .sex)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile(sex: "female")).first, .birth)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile(sex: "female", year: 1980)).first, .height)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile(sex: "female", year: 1980, height: "165")).first, .weight)
     }
 
-    func testTheFullFlowGoesThroughEveryStep_AC1() {
+    func testTheFullFlowGoesThroughEveryStep_AC1() throws {
+        let plan = try OnboardingPlanEngine.plan(profile())
         var step = OnboardingStep.health
         var seen = [step]
-        while let next = OnboardingSteps.next(after: step, profile: profile(), onlyMissing: false) {
+        while let next = plan.next[step] {
             seen.append(next)
             step = next
         }
         XCTAssertEqual(seen, [.health, .sex, .birth, .height, .weight])
     }
 
-    func testAfterAConnectOnlyMissingQuestionsAreAsked_AC2() {
+    func testAfterAConnectOnlyMissingQuestionsAreAsked_AC2() throws {
         let cloud = profile(sex: "male", height: "180")
-        XCTAssertEqual(OnboardingSteps.next(after: .health, profile: cloud, onlyMissing: true), .birth)
-        XCTAssertEqual(OnboardingSteps.next(after: .birth, profile: cloud, onlyMissing: true), .weight)
-        XCTAssertNil(OnboardingSteps.next(after: .birth, profile: cloud, hasWeight: true, onlyMissing: true), "a weight in the record is not asked again")
-        XCTAssertNil(OnboardingSteps.next(after: .weight, profile: cloud, onlyMissing: true))
-        XCTAssertEqual(OnboardingSteps.next(after: .height, profile: profile(), hasWeight: true, onlyMissing: false), .weight, "a new user is offered weight")
+        XCTAssertEqual(try OnboardingPlanEngine.plan(cloud, onlyMissing: true).next[.health], .birth)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(cloud, onlyMissing: true).next[.birth], .weight)
+        XCTAssertNil(try OnboardingPlanEngine.plan(cloud, hasWeight: true, onlyMissing: true).next[.birth], "a weight in the record is not asked again")
+        XCTAssertNil(try OnboardingPlanEngine.plan(cloud, onlyMissing: true).next[.weight])
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile(), hasWeight: true).next[.height], .weight, "a new user is offered weight")
     }
 
     func testANewRecordTakesThePhonesRegionUnits_AC6() async {
@@ -403,13 +404,14 @@ final class OnboardingStepsTests: XCTestCase {
 
     /// AC3b (Brad 2026-10-26): what Apple Health supplied is not asked again; the summary
     /// comes last, and only when something was supplied.
-    func testHealthsAnswersAreNotAskedAgain_AC3b() {
-        let all: Set<OnboardingStep> = [.sex, .birth, .height, .weight]
-        XCTAssertEqual(OnboardingSteps.next(after: .health, profile: profile(), onlyMissing: false, skip: all), .review, "the sheet, then the summary")
-        XCTAssertNil(OnboardingSteps.next(after: .review, profile: profile(), onlyMissing: false, skip: all), "Continue opens My plan")
+    func testHealthsAnswersAreNotAskedAgain_AC3b() throws {
+        let all = try OnboardingPlanEngine.plan(profile(), skip: [.sex, .birth, .height, .weight])
+        XCTAssertEqual(all.next[.health], .review, "the sheet, then the summary")
+        XCTAssertNil(all.next[.review], "Continue opens My plan")
+        let some = try OnboardingPlanEngine.plan(profile(), skip: [.sex, .height])
         var step = OnboardingStep.health
         var seen = [step]
-        while let next = OnboardingSteps.next(after: step, profile: profile(), onlyMissing: false, skip: [.sex, .height]) {
+        while let next = some.next[step] {
             seen.append(next)
             step = next
         }
@@ -434,7 +436,7 @@ final class OnboardingStepsTests: XCTestCase {
     /// US-54 AC9: the year a weight stays fresh is a Gregorian year whatever calendar the phone is set to, so every
     /// client uses one cutoff. An Islamic year is about eleven days shorter, so a weight a Gregorian year old would
     /// read as stale under it. The phone's calendar still gives the time zone the day is read in.
-    func testTheWeightYearIsGregorianInAnyCalendar_US54_AC9() {
+    func testTheWeightYearIsGregorianInAnyCalendar_US54_AC9() throws {
         let now = Date(timeIntervalSince1970: 1_792_972_800) // 2026-10-26, midnight UTC
         for identifier: Calendar.Identifier in [.islamicUmmAlQura, .hebrew, .persian, .buddhist, .japanese] {
             var phone = Calendar(identifier: identifier)
@@ -442,7 +444,8 @@ final class OnboardingStepsTests: XCTestCase {
             XCTAssertTrue(OnboardingSteps.fresh("2025-10-26", now: now, calendar: phone), "\(identifier): a Gregorian year to the day is fresh")
             XCTAssertFalse(OnboardingSteps.fresh("2025-10-25", now: now, calendar: phone), "\(identifier): a day more is stale")
             let held = profile(sex: "female", year: 1985, month: 3, height: "170")
-            XCTAssertEqual(OnboardingSteps.start(held, healthAsked: true, skip: [.sex], weightDay: "2025-10-26", now: now, calendar: phone), .review, "\(identifier)")
+            XCTAssertEqual(try OnboardingPlanEngine.plan(held, hasWeight: true, weightDay: "2025-10-26", today: DayText.iso(now, calendar: phone), skip: [.sex]).first,
+                           .review, "\(identifier)")
         }
         // The calendar's zone still picks the day: at 1 pm UTC on 25 October 2026 it is already the 26th in Auckland.
         var auckland = Calendar(identifier: .islamicUmmAlQura)
@@ -454,7 +457,7 @@ final class OnboardingStepsTests: XCTestCase {
 
     /// AC3b, adversary R1 and Codex R2: once the stale weight is confirmed (today's row), it is
     /// supplied, so Back from the summary skips it and an untouched Continue writes nothing.
-    func testBackToAConfirmedStaleWeightDoesNotLoop_AC3b() {
+    func testBackToAConfirmedStaleWeightDoesNotLoop_AC3b() throws {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = .gmt
         let now = Date(timeIntervalSince1970: 1_792_972_800) // 2026-10-26
@@ -464,32 +467,30 @@ final class OnboardingStepsTests: XCTestCase {
         XCTAssertFalse(before.contains(.weight), "stale: asked")
         let after = OnboardingSteps.supplied(fromHealth: fromHealth, profile: held, weightDay: "2026-10-26", now: now, calendar: utc)
         XCTAssertTrue(after.contains(.weight), "confirmed today: no longer stale")
-        XCTAssertEqual(OnboardingSteps.next(after: .weight, profile: held, hasWeight: true, onlyMissing: false, skip: after), .review)
-        XCTAssertEqual(OnboardingSteps.previous(before: .review, onlyMissing: false, skip: after), .health, "Back skips the confirmed weight")
+        let plan = try OnboardingPlanEngine.plan(held, hasWeight: true, weightDay: "2026-10-26", skip: after)
+        XCTAssertEqual(plan.next[.weight], .review)
+        XCTAssertEqual(plan.previous[.review], .health, "Back skips the confirmed weight")
     }
 
     /// AC3b, adversary R2: a relaunch keeps both guards. Which steps came from Health is kept
     /// (step names only, no values); what is supplied is worked out again from the record.
-    func testARelaunchKeepsBothGuards_AC3b() {
+    func testARelaunchKeepsBothGuards_AC3b() throws {
         let fromHealth: Set<OnboardingStep> = [.sex, .birth, .height, .weight]
         XCTAssertEqual(OnboardingSteps.decode(OnboardingSteps.encode(fromHealth)), fromHealth)
         XCTAssertEqual(OnboardingSteps.decode(""), [])
         XCTAssertEqual(OnboardingSteps.decode("9,x,1"), [.sex], "unknown entries are dropped")
         let held = profile(sex: "female", year: 1985, month: 3, height: "170")
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = .gmt
-        let now = Date(timeIntervalSince1970: 1_792_972_800) // 2026-10-26
-        XCTAssertEqual(OnboardingSteps.start(held, healthAsked: true, skip: fromHealth, weightDay: "2026-09-01", now: now, calendar: utc), .review,
+        XCTAssertEqual(try OnboardingPlanEngine.plan(held, hasWeight: true, weightDay: "2026-09-01", today: "2026-10-26", skip: fromHealth).first, .review,
                        "everything from Health: the summary again")
-        XCTAssertEqual(OnboardingSteps.start(held, healthAsked: true, skip: [.sex, .birth, .height], weightDay: "2024-01-01", now: now, calendar: utc), .weight,
+        XCTAssertEqual(try OnboardingPlanEngine.plan(held, hasWeight: true, weightDay: "2024-01-01", today: "2026-10-26", skip: [.sex, .birth, .height]).first, .weight,
                        "a stale weight: asked again")
-        XCTAssertEqual(OnboardingSteps.start(profile(sex: "female"), healthAsked: true, skip: [.sex]), .birth)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile(sex: "female"), skip: [.sex]).first, .birth)
     }
 
     /// AC3b, Codex R1 (2026-10-26): sex, birth and height came from Health and the weight was
     /// typed by hand; a relaunch then resumes at the summary, not the weight question again.
     /// A weight more than a year old is still asked.
-    func testARelaunchAfterATypedWeightResumesAtTheSummary_AC3b() {
+    func testARelaunchAfterATypedWeightResumesAtTheSummary_AC3b() throws {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = .gmt
         let now = Date(timeIntervalSince1970: 1_792_972_800) // 2026-10-26
@@ -497,10 +498,10 @@ final class OnboardingStepsTests: XCTestCase {
         let fromHealth: Set<OnboardingStep> = [.sex, .birth, .height]
         let skip = OnboardingSteps.supplied(fromHealth: fromHealth, profile: held, weightDay: "2026-10-26", now: now, calendar: utc)
         XCTAssertFalse(skip.contains(.weight), "typed, not from Health")
-        XCTAssertEqual(OnboardingSteps.start(held, healthAsked: true, skip: skip, weightDay: "2026-10-26", now: now, calendar: utc), .review)
-        XCTAssertEqual(OnboardingSteps.start(held, healthAsked: true, skip: skip, weightDay: "2025-01-01", now: now, calendar: utc), .weight, "stale: asked")
-        XCTAssertEqual(OnboardingSteps.start(held, healthAsked: true, skip: skip, weightDay: nil, now: now, calendar: utc), .weight)
-        XCTAssertEqual(OnboardingSteps.start(held, healthAsked: true, skip: [], weightDay: "2026-10-26", now: now, calendar: utc), .weight, "no Health: no summary")
+        XCTAssertEqual(try OnboardingPlanEngine.plan(held, hasWeight: true, weightDay: "2026-10-26", today: "2026-10-26", skip: skip).first, .review)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(held, hasWeight: true, weightDay: "2025-01-01", today: "2026-10-26", skip: skip).first, .weight, "stale: asked")
+        XCTAssertEqual(try OnboardingPlanEngine.plan(held, today: "2026-10-26", skip: skip).first, .weight)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(held, hasWeight: true, weightDay: "2026-10-26", today: "2026-10-26").first, .weight, "no Health: no summary")
     }
 
     /// AC3b, review E3/A4: Health's sex and birth go in one profile edit, only what the record lacks.
@@ -541,12 +542,12 @@ final class OnboardingStepsTests: XCTestCase {
     }
 
     /// AC3b: Back skips the supplied steps; from the summary it reaches the last question asked.
-    func testBackSkipsWhatHealthSupplied_AC3b() {
-        XCTAssertEqual(OnboardingSteps.previous(before: .review, onlyMissing: false, skip: [.sex, .birth, .height, .weight]), .health)
-        XCTAssertEqual(OnboardingSteps.previous(before: .review, onlyMissing: false, skip: [.sex, .weight]), .height)
-        XCTAssertEqual(OnboardingSteps.previous(before: .height, onlyMissing: false, skip: [.birth]), .sex)
-        XCTAssertEqual(OnboardingSteps.previous(before: .sex, onlyMissing: false, skip: []), .health)
-        XCTAssertNil(OnboardingSteps.previous(before: .sex, onlyMissing: true, skip: []), "no Apple Health page after a cloud connect")
+    func testBackSkipsWhatHealthSupplied_AC3b() throws {
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile(), skip: [.sex, .birth, .height, .weight]).previous[.review], .health)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile(), skip: [.sex, .weight]).previous[.review], .height)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile(), skip: [.birth]).previous[.height], .sex)
+        XCTAssertEqual(try OnboardingPlanEngine.plan(profile()).previous[.sex], .health)
+        XCTAssertNil(try OnboardingPlanEngine.plan(profile(), onlyMissing: true).previous[.sex], "no Apple Health page after a cloud connect")
     }
 
     /// US-02 AC7: a weight's thousands reading is never in range and the decimal one is never

@@ -1621,6 +1621,327 @@
         "today": "2026-12-15"
       },
       "answer": "done"
+    },
+    {
+      "name": "phone: the plan on a first run starts at Apple Health and asks every page in order (US-54 AC1, AC14)",
+      "ask": {
+        "rule": "phone.plan",
+        "hasWeight": false,
+        "weightDay": null,
+        "today": "2026-10-26",
+        "healthAsked": false,
+        "onlyMissing": false,
+        "skip": [],
+        "profile": {
+          "sex": false,
+          "birth": false,
+          "height": false
+        }
+      },
+      "answer": {
+        "first": "health",
+        "steps": [
+          {
+            "step": "health",
+            "next": "sex",
+            "previous": null
+          },
+          {
+            "step": "sex",
+            "next": "birth",
+            "previous": "health"
+          },
+          {
+            "step": "birth",
+            "next": "height",
+            "previous": "sex"
+          },
+          {
+            "step": "height",
+            "next": "weight",
+            "previous": "birth"
+          },
+          {
+            "step": "weight",
+            "next": null,
+            "previous": "height"
+          },
+          {
+            "step": "review",
+            "next": null,
+            "previous": "weight"
+          }
+        ]
+      }
+    },
+    {
+      "name": "phone: the plan on a resumed run starts at the first unanswered question (US-54 AC7, AC14)",
+      "ask": {
+        "rule": "phone.plan",
+        "hasWeight": false,
+        "weightDay": null,
+        "today": "2026-10-26",
+        "healthAsked": true,
+        "onlyMissing": false,
+        "skip": [],
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": false
+        }
+      },
+      "answer": {
+        "first": "birth",
+        "steps": [
+          {
+            "step": "health",
+            "next": "sex",
+            "previous": null
+          },
+          {
+            "step": "sex",
+            "next": "birth",
+            "previous": "health"
+          },
+          {
+            "step": "birth",
+            "next": "height",
+            "previous": "sex"
+          },
+          {
+            "step": "height",
+            "next": "weight",
+            "previous": "birth"
+          },
+          {
+            "step": "weight",
+            "next": null,
+            "previous": "height"
+          },
+          {
+            "step": "review",
+            "next": null,
+            "previous": "weight"
+          }
+        ]
+      }
+    },
+    {
+      "name": "phone: the plan when Apple Health supplied every answer and a fresh weight starts at the summary (US-54 AC3b, AC14)",
+      "ask": {
+        "rule": "phone.plan",
+        "hasWeight": true,
+        "weightDay": "2026-09-01",
+        "today": "2026-10-26",
+        "healthAsked": true,
+        "onlyMissing": false,
+        "skip": [
+          "sex",
+          "birth",
+          "height",
+          "weight"
+        ],
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": {
+        "first": "review",
+        "steps": [
+          {
+            "step": "health",
+            "next": "review",
+            "previous": null
+          },
+          {
+            "step": "sex",
+            "next": "review",
+            "previous": "health"
+          },
+          {
+            "step": "birth",
+            "next": "review",
+            "previous": "health"
+          },
+          {
+            "step": "height",
+            "next": "review",
+            "previous": "health"
+          },
+          {
+            "step": "weight",
+            "next": "review",
+            "previous": "health"
+          },
+          {
+            "step": "review",
+            "next": null,
+            "previous": "health"
+          }
+        ]
+      }
+    },
+    {
+      "name": "phone: the plan after a cloud connect asks only what is missing and has no Apple Health page (US-54 AC2, AC14)",
+      "ask": {
+        "rule": "phone.plan",
+        "hasWeight": false,
+        "weightDay": null,
+        "today": "2026-10-26",
+        "healthAsked": true,
+        "onlyMissing": true,
+        "skip": [],
+        "profile": {
+          "sex": true,
+          "birth": false,
+          "height": true
+        }
+      },
+      "answer": {
+        "first": "birth",
+        "steps": [
+          {
+            "step": "health",
+            "next": "birth",
+            "previous": null
+          },
+          {
+            "step": "sex",
+            "next": "birth",
+            "previous": null
+          },
+          {
+            "step": "birth",
+            "next": "weight",
+            "previous": "sex"
+          },
+          {
+            "step": "height",
+            "next": "weight",
+            "previous": "birth"
+          },
+          {
+            "step": "weight",
+            "next": null,
+            "previous": "height"
+          },
+          {
+            "step": "review",
+            "next": null,
+            "previous": "weight"
+          }
+        ]
+      }
+    },
+    {
+      "name": "phone: the plan at 02:00 on 26 October in Pacific/Auckland reads a weight of 25 October a year back as stale (US-54 AC9, AC14)",
+      "ask": {
+        "rule": "phone.plan",
+        "hasWeight": true,
+        "weightDay": "2025-10-25",
+        "today": "2026-10-26",
+        "healthAsked": true,
+        "onlyMissing": false,
+        "skip": [
+          "sex"
+        ],
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": {
+        "first": "weight",
+        "steps": [
+          {
+            "step": "health",
+            "next": "birth",
+            "previous": null
+          },
+          {
+            "step": "sex",
+            "next": "birth",
+            "previous": "health"
+          },
+          {
+            "step": "birth",
+            "next": "height",
+            "previous": "health"
+          },
+          {
+            "step": "height",
+            "next": "weight",
+            "previous": "birth"
+          },
+          {
+            "step": "weight",
+            "next": "review",
+            "previous": "height"
+          },
+          {
+            "step": "review",
+            "next": null,
+            "previous": "weight"
+          }
+        ]
+      }
+    },
+    {
+      "name": "phone: the plan at the same moment in UTC, still 25 October, reads that weight as fresh (US-54 AC9, AC14)",
+      "ask": {
+        "rule": "phone.plan",
+        "hasWeight": true,
+        "weightDay": "2025-10-25",
+        "today": "2026-10-25",
+        "healthAsked": true,
+        "onlyMissing": false,
+        "skip": [
+          "sex"
+        ],
+        "profile": {
+          "sex": true,
+          "birth": true,
+          "height": true
+        }
+      },
+      "answer": {
+        "first": "review",
+        "steps": [
+          {
+            "step": "health",
+            "next": "birth",
+            "previous": null
+          },
+          {
+            "step": "sex",
+            "next": "birth",
+            "previous": "health"
+          },
+          {
+            "step": "birth",
+            "next": "height",
+            "previous": "health"
+          },
+          {
+            "step": "height",
+            "next": "weight",
+            "previous": "birth"
+          },
+          {
+            "step": "weight",
+            "next": "review",
+            "previous": "height"
+          },
+          {
+            "step": "review",
+            "next": null,
+            "previous": "weight"
+          }
+        ]
+      }
     }
   ]
 }
