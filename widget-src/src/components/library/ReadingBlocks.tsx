@@ -18,7 +18,7 @@ function Section({ section }: { section: ReadingSection }) {
     <h4>{section.heading}</h4>
     {section.figurePlace === 'leads' && figure}
     {section.pieces.map((piece, i) => {
-      const tied = piece.kind === 'list' && piece.tiesFigure;
+      const tied = scene && piece.kind === 'list' && piece.tiesFigure;
       return <Block key={i} piece={piece} controls={tied ? controls : undefined}/>;
     })}
     {section.figurePlace === 'after' && figure}

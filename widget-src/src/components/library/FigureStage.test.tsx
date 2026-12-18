@@ -195,11 +195,19 @@ function SingleFigure() {
 }
 
 // The steps as health-core's answer gives them: tiesFigure says whether they go with the play (US-77 AC43).
-function measuring(count = 3) {
+function measuring(count = 3, sent: boolean | 'omitted' = tiesSteps(waistMeasure.segmentEnds, count)) {
+  const tiesFigure = sent === 'omitted' ? undefined : sent;
   const items = ['First', 'Second', 'Third'].slice(0, count).map(text => ({ text, whole: text }));
   return render(<ReadingBlocks sections={[{ heading: 'Test', figure: 'waistMeasuring', figurePlace: 'leads',
-    pieces: [{ kind: 'list', layout: 'steps', ordered: true, items, tiesFigure: tiesSteps(waistMeasure.segmentEnds, count) }] }]}/>);
+    pieces: [{ kind: 'list', layout: 'steps', ordered: true, items, tiesFigure }] }]}/>);
 }
+
+it.each([false, 'omitted'] as const)('US-77 AC43 the answer decides: three steps sent with tiesFigure %s are plain text', tiesFigure => {
+  browser();
+  const view = measuring(3, tiesFigure);
+  expect(view.getByText('First')).toBeTruthy();
+  expect(view.queryByRole('button', { name: 'First' })).toBeNull();
+});
 
 it('US-77 AC40 marks each playing segment without pressing the step', () => {
   const { visible, advance } = browser();
