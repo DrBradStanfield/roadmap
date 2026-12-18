@@ -62,8 +62,10 @@ const MEDICINE_CLASSES: readonly Spec[] = [
 
 const mg = (dose: number) => `${dose} mg`;
 
+type MedicineFields = Pick<FileMedication, 'medicationKey' | 'drugName' | 'doseValue'>;
+
 /** A class's row from the record's medication rows. A stored value no status names (a legacy 'not_yet') reads "Add". */
-function rowOf(spec: Spec, held: FileMedication | undefined): MedicineRow {
+function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   const base = { key: spec.key, topic: spec.topic, label: spec.label, choices: spec.choices, typedDose: spec.typedDose };
   const value = held?.drugName ?? '';
   const nothing = { ...base, status: null, summary: null, drug: null, dose: null };
@@ -82,7 +84,7 @@ function rowOf(spec: Spec, held: FileMedication | undefined): MedicineRow {
 }
 
 /** Every class row for the record's medication rows, the same classes for every adult. */
-export function recordMedicineRows(medications: readonly FileMedication[]): MedicineRow[] {
+export function recordMedicineRows(medications: readonly MedicineFields[]): MedicineRow[] {
   return MEDICINE_CLASSES.map((spec) => rowOf(spec, medications.find((m) => m.medicationKey === spec.key)));
 }
 

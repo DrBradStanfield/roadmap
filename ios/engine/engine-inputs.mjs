@@ -10,11 +10,11 @@ const HEALTH_CORE = 'packages/health-core/src/';
 
 /** What the iPhone's other doors add, by why. */
 export const IPHONE_INPUTS = {
-  /** The reference library: static pages (US-77). Its screening pages and shapes are the record plan's own inputs
-   *  (the record screening cards take their sources and Dr Brad's view from them), so they are listed there. */
+  /** The full guides use the screening notes and sources already in the record plan. */
   library: [
     'library/care.ts', 'library/catalogue.ts', 'library/everyday.ts', 'library/heart.ts', 'library/index.ts',
     'library/links.ts', 'library/metabolic.ts', 'library/question-cards.ts', 'library/reading.ts',
+    'library/screening-cancer.ts', 'library/screening-more.ts',
     'library/figures/palette.ts', 'library/figures/registry.ts', 'library/figures/scene.ts', 'library/figures/waist-height.ts',
   ],
   /** Reminders: main's schedule less the follow-up and raised-PSA items (US-77 AC17), read by ios/engine/reminders.ts;

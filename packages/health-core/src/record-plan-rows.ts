@@ -28,7 +28,7 @@ const PHONE_TILE_PAGES = ['weight', 'waist', 'total_cholesterol'] as const;
 type Row = { metric: string; series?: string | null };
 
 /** The plan rows for one screen answer: its My health rows and, while the plan has sections, its tiles.
- *  Before sharing the screen, the web adapter must pass the tile page ids and the eGFR id through `idOf`. */
+ *  The caller supplies the page ids, including the lab row hidden by eGFR. */
 export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } | null }, tiles: readonly StatTile[], idOf: (subject: ValueSubject) => string): PhonePlanRows {
   const rows = planRows({ tiles, series: { egfr: [], whtr: [] }, egfrCurrent: null, labEgfrHeld: false, totalCholesterolDay: null });
   const labEgfrHeld = data.labTests.some((r) => r.series === 'lab' && r.metric === LAB_EGFR);
@@ -37,7 +37,7 @@ export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } 
     cholesterol: cholesterolRows(rows.nonHdl !== null).map((r) => (r.kind === 'core' ? r.metric : r.kind)),
     nonHdlOpens: rows.nonHdl && idOf(rows.nonHdl.subject),
     egfrOpens: data.egfr && idOf(egfrSubject(data.egfr.source === 'lab', labEgfrHeld)),
-    egfrHides: data.egfr && `lab:${LAB_EGFR}`,
-    tilePages: Object.fromEntries(PHONE_TILE_PAGES.map((page) => [page, [...TILE_PAGES[page]]])),
+    egfrHides: data.egfr && idOf({ kind: 'lab', seriesKey: LAB_EGFR }),
+    tilePages: Object.fromEntries(PHONE_TILE_PAGES.map((page) => [idOf({ kind: 'core', metric: page }), [...TILE_PAGES[page]]])),
   };
 }
