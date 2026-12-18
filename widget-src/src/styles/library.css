@@ -7,7 +7,9 @@
   overflow-wrap: anywhere;
   color: var(--color-text);
   font-size: max(16px, 1rem);
-  line-height: 1.55;
+  /* The body's leading, named once: the bullet dots and step badges centre on its first line. */
+  --leading: 1.55;
+  line-height: var(--leading);
 }
 .health-tool .hr-library :is(p, li, .hr-guide, summary, a) {
   color: inherit;
@@ -65,9 +67,7 @@
   /* The darker accent ink: the accent text on its tint is under 4.5:1. */
   color: var(--color-brand-text-hover);
 }
-.health-tool .hr-library aside > strong::before {
-  content: "\201C";
-  content: "\201C" / "";
+.health-tool .hr-library aside > strong > span {
   height: 1em;
   font-size: 1.6em;
   line-height: 1;
@@ -134,7 +134,7 @@
 .health-tool .hr-library .hr-bullets li::before {
   content: "";
   height: .375em;
-  margin-top: .59em;
+  margin-top: calc((var(--leading) * 1em - .375em) / 2);
   background: var(--color-brand);
   border-radius: 50%;
 }
@@ -155,27 +155,19 @@
   align-items: start;
   gap: 14px;
   width: 100%;
-  min-height: 0;
   margin: 0;
   /* The first line centred on the badge. */
-  padding: calc((var(--badge) - 1.55em) / 2) 0 0;
+  padding: calc((var(--badge) - var(--leading) * 1em) / 2) 0 0;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: inherit;
   font: inherit;
-  line-height: 1.55;
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* The whole row is the target, at least 44px tall. */
-.health-tool .hr-library .hr-steps button { min-height: 44px; }
 .health-tool .hr-library .hr-steps button { cursor: pointer; }
-.health-tool .hr-library .hr-steps button:focus-visible {
-  outline: 2px solid var(--color-brand-text);
-  outline-offset: 2px;
-}
 /* The ring is the outline alone, never the theme's focus glow beside it. */
 .health-tool .hr-library :is(button, summary, a):focus-visible { box-shadow: none; }
 .health-tool .hr-library .hr-steps li > *::before {
@@ -184,7 +176,7 @@
   place-items: center;
   width: var(--badge);
   height: var(--badge);
-  margin-top: calc((1.55em - var(--badge)) / 2);
+  margin-top: calc((var(--leading) * 1em - var(--badge)) / 2);
   border-radius: 50%;
   color: var(--color-brand-text-hover);
   background: color-mix(in srgb, var(--color-brand) 10%, transparent);

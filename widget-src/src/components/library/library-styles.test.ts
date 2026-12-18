@@ -11,7 +11,8 @@ it('US-79 AC19: at 375px the tab supplies both gutters and the reader keeps full
   expect(cascaded(reader, 'width', 375)).toBe('100%');
   expect(cascaded(reader, 'max-width', 1200)).toBe('42em');
   expect(cascaded(reader, 'font-size', 375)).toBe('max(16px, 1rem)');
-  expect(cascaded(reader, 'line-height', 375)).toBe('1.55');
+  expect(cascaded(reader, 'line-height', 375)).toBe('var(--leading)');
+  expect(cascaded(reader, '--leading', 375)).toBe('1.55');
   const title = reader.appendChild(document.createElement('h3'));
   expect(cascaded(title, 'font-size', 375)).toBe('1.6875em');
   title.tabIndex = -1;

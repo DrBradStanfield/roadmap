@@ -10,7 +10,7 @@ function Block({ piece, controls }: { piece: ReadingPiece; controls?: StepContro
   switch (piece.kind) {
     case 'paragraph': return <p>{piece.text}</p>;
     case 'prose': return <div className="hr-prose">{piece.runs.map((run, i) => <p key={i}>{run}</p>)}</div>;
-    case 'view': return <aside><strong>{piece.label}</strong>
+    case 'view': return <aside><strong><span aria-hidden="true">“</span>{piece.label}</strong>
       {piece.paragraphs.map((text, i) => <p key={i}>{text}</p>)}</aside>;
     case 'note': return <p className="hr-note" role="note"><span aria-hidden="true">ⓘ </span>{piece.text}</p>;
     case 'list': {
@@ -18,7 +18,8 @@ function Block({ piece, controls }: { piece: ReadingPiece; controls?: StepContro
       const rows = piece.layout === 'rows';
       return <>
         {piece.lead && <p className="hr-lead">{piece.lead}</p>}
-        <List className={rows ? (piece.labelColumn ? 'hr-rows hr-columns' : 'hr-rows') : 'hr-' + piece.layout}>
+        {/* Builds hr-bullets, hr-rows (with hr-columns) or hr-steps. */}
+        <List className={'hr-' + piece.layout + (piece.labelColumn ? ' hr-columns' : '')}>
           {piece.items.map(({ label, text, whole }, i) => rows
             ? <li key={i} aria-label={whole}><strong>{label}</strong> <span>{text}</span></li>
             : <li key={i}>{controls
@@ -50,5 +51,5 @@ function Section({ section }: { section: ReadingSection }) {
 }
 
 export function ReadingBlocks({ sections }: { sections: readonly ReadingSection[] }) {
-  return <>{sections.map(section => <Section key={section.heading + ':' + section.figure} section={section}/>)}</>;
+  return <>{sections.map(section => <Section key={section.heading} section={section}/>)}</>;
 }

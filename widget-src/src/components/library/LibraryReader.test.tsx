@@ -44,7 +44,10 @@ it('US-79 AC19: all fifteen pages keep the exact ordered words, layout and folde
             expect(el.querySelector(piece.ordered ? 'ol' : 'ul')).toBeTruthy();
             if (piece.items[0].label) expect(el.querySelector('li strong')).toBeTruthy();
             break;
-          case 'view': expect(el.querySelector('aside strong')?.textContent).toBe(piece.label); break;
+          case 'view':
+            expect(el.querySelector('aside strong span[aria-hidden=true]')?.textContent).toBe('“');
+            expect(el.querySelector('aside strong')?.lastChild?.textContent).toBe(piece.label);
+            break;
           case 'note': expect(el.querySelector('[role=note] span[aria-hidden=true]')?.textContent?.trim()).toBe('ⓘ'); break;
           case 'prose': case 'paragraph':
             for (const text of piece.kind === 'prose' ? piece.runs : [piece.text]) {

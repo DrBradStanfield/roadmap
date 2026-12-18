@@ -362,6 +362,22 @@ it('keeps ticks at one CSS pixel as the column resizes', () => {
   expect(disconnect).toHaveBeenCalledOnce();
 });
 
+it('keeps ticks at one CSS pixel on a window resize where ResizeObserver is missing', () => {
+  let width = 288;
+  vi.stubGlobal('ResizeObserver', undefined);
+  vi.spyOn(SVGSVGElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, width));
+  const removed = vi.spyOn(window, 'removeEventListener');
+  const view = render(<FigureFrame scene={scene} t={1}/>);
+  const tick = view.container.querySelector('[data-layer="tick-1"]')!;
+  const pixels = () => Number(tick.getAttribute('stroke-width')) * width / scene.aspect;
+  expect(pixels()).toBeCloseTo(1);
+  width = 343;
+  act(() => { window.dispatchEvent(new Event('resize')); });
+  expect(pixels()).toBeCloseTo(1);
+  view.unmount();
+  expect(removed).toHaveBeenCalledWith('resize', expect.any(Function));
+});
+
 it('reuses static geometry across progress updates', () => {
   const ground = scene.layers[0];
   const shapes = vi.fn(() => ground.shapes);

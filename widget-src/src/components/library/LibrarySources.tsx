@@ -11,7 +11,7 @@ export function LibrarySources({ sources, fold }: { sources: readonly LibrarySou
   if (sources.length === 0) return null;
   return <details className="hr-sources" open={!fold}>
     <summary>{libraryLabels.sources}</summary>
-    <ul>{sources.map(({ label, url }, i) => <li key={i}>
+    <ul role="list">{sources.map(({ label, url }, i) => <li key={i}>
       {secure(url) ? <a href={url} rel="noopener noreferrer" target="_blank">{label}</a> : label}
     </li>)}</ul>
   </details>;
