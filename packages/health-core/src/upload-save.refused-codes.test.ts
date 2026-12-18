@@ -7,7 +7,7 @@ import { DAY, EMPTY, extra, NOW } from './import-review.test-helpers';
 import type { ExtractedValue, UnifiedExtractionResult } from './lab-extraction';
 import { LAB_CATALOG, labUnitTaken, resolveLabCatalogEntry } from './lab-catalog';
 import { isLabKeyWord, labUnitForEvent, MEASUREMENT_REFUSAL_REASONS } from './product-events';
-import { bulkAppendValues, type BulkAppendResult, type BulkRow } from './record-edits';
+import { bulkAppendValues, type BulkAppendResult, type BulkRow } from './record-edits-bulk';
 import { createMeasurement, type RoadmapFile } from './roadmap-file';
 import { NO_CHOICES } from './upload-choices';
 import type { RefusedCode, UploadState } from './upload-flow';

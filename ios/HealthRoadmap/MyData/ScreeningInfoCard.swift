@@ -7,31 +7,24 @@ struct ScreeningInfoCard: View {
     let engine: HealthEngine
     let screening: String
     let views: [ScreeningView]
-    @State private var load = LibraryLoad<LibraryPage>.loading
+    @State private var load = LibraryLoad<LibraryRead>.loading
 
     var body: some View {
-        load.reading { Self.card($0, view: views.first { $0.screening == screening }) }
+        load.reading()
         .background(Color(.systemBackground))
         .firmTopEdge()
         .navigationBarTitleDisplayMode(.inline)
         .task(id: screening) {
             guard let id = ScreeningInfo.pages[screening] else { load = .failed; return }
-            load = LibraryLoad(try? await engine.libraryPage(id: id))
+            let view = views.first { $0.screening == screening }
+            load = await LibraryLoad(engine.libraryRead(id: id).map { Self.card($0, view: view) })
         }
     }
 
-    /// The whole page, its view block replaced by the record's view where the record has one (colorectal and
+    /// The whole page as it reads, its view replaced by the record's view where the record has one (colorectal and
     /// bone density); elsewhere (lung, prostate) the library's own view stays as written.
-    static func card(_ page: LibraryPage, view: ScreeningView?) -> LibraryPage {
-        let sections = page.sections.compactMap { section -> LibraryPage.Section? in
-            let blocks = section.blocks.compactMap { block -> LibraryPage.Block? in
-                guard case .view = block, let view else { return block }
-                return .view(label: view.label, paragraphs: view.paragraphs)
-            }
-            return blocks.isEmpty ? nil : LibraryPage.Section(heading: section.heading, blocks: blocks)
-        }
-        return LibraryPage(id: page.id, title: page.title, summary: page.summary, group: page.group,
-                           sections: sections, sources: page.sources)
+    static func card(_ read: LibraryRead, view: ScreeningView?) -> LibraryRead {
+        LibraryRead(page: read.page, reading: read.reading.replacingViews(with: view))
     }
 }
 

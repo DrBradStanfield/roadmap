@@ -5,7 +5,9 @@
  * pair rules (US-02 AC8, AC16) act on the reading the person sees.
  */
 import { describe, expect, it } from 'vitest';
-import { correctValue, findActiveInSlot, slotIndex, slotKey } from './record-edits';
+import { correctValue, findActiveInSlot } from './record-edits';
+import { slotKey } from './record-edit-rules';
+import { slotIndex } from './record-edits-bulk';
 import { pressureAppendFault } from './pressure-halves';
 import { currentPressure } from './day-readings';
 import { importDeviceSamples } from './device-import';

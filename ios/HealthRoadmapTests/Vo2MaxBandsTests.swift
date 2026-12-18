@@ -3,7 +3,7 @@ import XCTest
 
 /// US-56 AC8, AC16: the VO2 max fitness bands. The engine serves the person's bands on My data
 /// (`vo2Bands`: health-core vo2max-bands.ts, its table, labels, note, ages and sexes tested in
-/// vo2max-bands.test.ts and ios/engine/vo2-bands.test.ts); the app places a value in the bands it
+/// vo2max-bands.test.ts and packages/health-core/test/vo2-bands.test.ts); the app places a value in the bands it
 /// is sent and draws their words as sent.
 final class Vo2MaxBandsTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))

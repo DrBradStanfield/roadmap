@@ -1,6 +1,6 @@
 // The checks one screening test edit passes before it writes (screening-history.ts): record, correct and retract,
 // each a test the screening offers, in a month the form offers, against a row the file holds. Any client sends these
-// three edits (the iPhone through its engine, ios/engine/screening-tests.ts) and gets the same refusals.
+// three edits (the iPhone through its engine, ios/engine/my-data.ts) and gets the same refusals.
 import { localDay } from './merge';
 import { screeningMonths } from './input-form';
 import { SCREENING_TEST_IDS, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
