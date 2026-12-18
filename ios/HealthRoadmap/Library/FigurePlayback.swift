@@ -161,6 +161,7 @@ extension LibraryFigure {
         case .waistMeasuring: WaistMeasureDrawing(frame: .at(t))
         case .waistToHeight: WaistHeightDrawing(frame: .at(t))
         case .bloodPressureAtHome: BloodPressureDrawing(frame: .at(t))
+        case .apoBParticles: ApoBDrawing(frame: .at(t))
         }
     }
 }

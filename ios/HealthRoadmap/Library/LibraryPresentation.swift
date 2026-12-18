@@ -22,6 +22,7 @@ struct LibraryPresentation: Equatable, Sendable {
             figures: ["Measuring your waist": .waistMeasuring, "What it is": .waistToHeight]
         ),
         "blood-pressure": LibraryPresentation(figures: ["Measuring at home": .bloodPressureAtHome]),
+        "cholesterol-apob": LibraryPresentation(figures: ["What it is": .apoBParticles]),
         "urgent-care": LibraryPresentation(urgent: ["Call your emergency number now"]),
     ]
 
@@ -54,12 +55,14 @@ enum LibraryFigure: String, Equatable, Sendable, CaseIterable {
     case waistToHeight
     /// A person sitting quietly at a table, an upper-arm cuff wrapping snugly, its monitor lighting up (no number).
     case bloodPressureAtHome
+    /// Particles in an artery, each ApoB carrier with one ApoB mark and HDL with none; two enter the wall; each mark counted.
+    case apoBParticles
 
     /// Whether the drawing goes above the section's text (the measuring steps) or below it (the explanation it follows).
     var leads: Bool {
         switch self {
         case .waistMeasuring, .bloodPressureAtHome: true
-        case .waistToHeight: false
+        case .waistToHeight, .apoBParticles: false
         }
     }
 
@@ -69,6 +72,7 @@ enum LibraryFigure: String, Equatable, Sendable, CaseIterable {
         case .waistMeasuring: 5
         case .waistToHeight: 3.5
         case .bloodPressureAtHome: 4.5
+        case .apoBParticles: 5
         }
     }
 
@@ -77,7 +81,7 @@ enum LibraryFigure: String, Equatable, Sendable, CaseIterable {
     var segmentEnds: [Double] {
         switch self {
         case .waistMeasuring: [0.30, 0.72, 1]
-        case .waistToHeight, .bloodPressureAtHome: [1]
+        case .waistToHeight, .bloodPressureAtHome, .apoBParticles: [1]
         }
     }
 

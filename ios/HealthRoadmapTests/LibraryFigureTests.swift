@@ -2,7 +2,8 @@ import XCTest
 @testable import HealthRoadmap
 
 /// US-77 AC33: the library's drawings beyond the waist page. Each plays through its segments to its finished frame;
-/// the blood pressure cuff sits on the upper arm, clear of the elbow.
+/// the blood pressure cuff sits on the upper arm, clear of the elbow; every ApoB particle carries exactly one ApoB mark
+/// and HDL none, and the count passes over each mark once.
 final class LibraryFigureTests: XCTestCase {
     func testEveryDrawingPlaysThroughItsSegmentsAndSettles_US77_AC33() {
         for figure in LibraryFigure.allCases {
@@ -33,5 +34,35 @@ final class LibraryFigureTests: XCTestCase {
         let seated = BloodPressureFrame.at(0.45)
         XCTAssertEqual(seated.settle, 1, "sitting quietly first")
         XCTAssertEqual(seated.cuff, 0, "before the cuff goes on")
+    }
+
+    func testEachApoBParticleCarriesOneMarkAndEachIsCountedOnce_US77_AC33() {
+        let g = ApoBGeometry.self
+        let carriers = g.particles.filter(\.carriesApoB)
+        XCTAssertEqual(carriers.count, 7)
+        XCTAssertEqual(g.particles.count - carriers.count, 2, "two HDL particles, no mark")
+        XCTAssertTrue(g.particles.allSatisfy { $0.lodges == nil || $0.carriesApoB }, "only ApoB particles enter the wall")
+        let settled = ApoBFrame.at(1)
+        for (i, particle) in g.particles.enumerated() {
+            let at = settled.centre(i)
+            if let lodges = particle.lodges {
+                XCTAssertEqual(at, lodges)
+                XCTAssertTrue(g.lowerWall.contains(at.y), "particle \(i) rests in the wall")
+            } else {
+                XCTAssertEqual(at, particle.centre)
+                XCTAssertLessThan(g.upperWall.upperBound + particle.radius, at.y + 1e-9, "particle \(i) stays in the blood")
+                XCTAssertLessThan(at.y + particle.radius, g.lowerWall.lowerBound + 1e-9)
+            }
+        }
+        // The count passes over each mark once, one at a time, and is over in the finished frame.
+        for n in carriers.indices { XCTAssertEqual(settled.counting(n), 0) }
+        var peaks = Array(repeating: 0.0, count: carriers.count)
+        for step in 0...1000 {
+            let frame = ApoBFrame.at(Double(step) / 1000)
+            let lit = carriers.indices.map(frame.counting)
+            XCTAssertLessThanOrEqual(lit.filter { $0 > 0 }.count, 1, "one mark at a time")
+            for n in carriers.indices { peaks[n] = max(peaks[n], lit[n]) }
+        }
+        XCTAssertTrue(peaks.allSatisfy { $0 > 0.9 }, "every mark is counted")
     }
 }
