@@ -13,7 +13,7 @@ import { CORE_SUFFIX, isBloodTestKey, isCoreRow, isFoldRow, labRowSlot, v2FormOf
 import { resolveCoreMetricName } from './lab-extraction-units';
 import { dayOf } from './merge';
 import { rowIsNewer } from './merge-rows';
-import { measurementValueFault } from './record-edits';
+import { measurementValueFault } from './record-edit-rules';
 import { CORE_BLOOD_UNITS, createLabValue, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { type MetricType } from './units';
 import { reportedToCanonical } from './units-reported';

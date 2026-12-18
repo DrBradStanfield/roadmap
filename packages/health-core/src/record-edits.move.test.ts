@@ -214,6 +214,7 @@ describe('US-04 AC5: a clash on the new day', () => {
 
   it('answer "moving": the moved value takes the slot, both old rows flip', () => {
     const result = moved(clashing(), { ldlT: 'moving' });
+    expect(result.rows.map((row) => row.correctsId).sort()).toEqual(['fer1', 'hdl1', 'ldl1', 'psa1']);
     expect(byId(result.file, 'ldlT').status).toBe('entered-in-error');
     expect(byId(result.file, 'ldl1').status).toBe('entered-in-error');
     const child = rows(result.file).find((r) => r.correctsId === 'ldl1')!;
@@ -223,6 +224,7 @@ describe('US-04 AC5: a clash on the new day', () => {
 
   it('answer "held": the value already there stays, the moving row flips with no child', () => {
     const result = moved(clashing(), { ldlT: 'held' });
+    expect(result.rows.map((row) => row.correctsId).sort()).toEqual(['fer1', 'hdl1', 'psa1']);
     expect(byId(result.file, 'ldlT').status).toBe('active');
     expect(byId(result.file, 'ldl1').status).toBe('entered-in-error');
     expect(rows(result.file).some((r) => r.correctsId === 'ldl1')).toBe(false);

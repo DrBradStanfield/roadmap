@@ -87,7 +87,7 @@ export function attachEvidence(suggestions: Suggestion[], evidence: Readonly<Rec
         s.reason = found.reason;
         s.guidelines = found.guidelines;
       }
-      s.references = found.references;
+      s.references = found.cardReferences ?? found.references;
     }
   }
 

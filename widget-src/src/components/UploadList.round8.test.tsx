@@ -6,7 +6,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { core, EMPTY, NOW } from '@roadmap/health-core/import-review.test-helpers';
-import { bulkAppendValues } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues } from '@roadmap/health-core/record-edits-bulk';
 import { input, LDL, labRead, mount, open, row, save, typeInto } from '../testing/upload-list-kit';
 
 afterEach(cleanup);

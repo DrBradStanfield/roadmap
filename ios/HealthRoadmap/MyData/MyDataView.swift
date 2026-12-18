@@ -55,6 +55,8 @@ struct MyDataView: View {
     /// US-56: Apple Health's sleep and fitness metrics, read live; the one whose page is pushed.
     @Environment(LiveHealth.self) private var live: LiveHealth?
     @State var liveDetail: LiveMetric?
+    /// The library page pushed from a plan card's foot (the missing-waist card's About row).
+    @State var libraryPage: LibraryLink?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.analytics) var analytics
     @Environment(\.dismiss) private var dismiss
@@ -78,6 +80,7 @@ struct MyDataView: View {
             .navigationDestination(item: $detail) { row in
                 MetricDetailView(store: store, row: row, saved: saved)
             }
+            .navigationDestination(item: $libraryPage) { LibraryPageView(engine: engine, id: $0.id) }
             .navigationDestination(item: $liveDetail) { metric in
                 if let live { LiveHealthPage(live: live, metric: metric, bands: metric == .vo2Max ? store.myData?.vo2Bands?.value : nil) }
             }
@@ -188,7 +191,6 @@ struct MyDataView: View {
             planNotice
             topicSection(.weight, page, rows: { weightRows(page) }, after: {
                 MedicationsSection(rows: data.medicineRows("weight")) { send(.show(.medicine($0))) }
-                questionCards(.weight)
             })
             liveTopic(.sleep, page)
             liveTopic(.fitness, page, bands: data.vo2Bands?.value.map { [.vo2Max: $0] } ?? [:])
@@ -204,13 +206,10 @@ struct MyDataView: View {
                     }
                     .listSectionSpacing(.compact)
                 }
-            }, after: {
-                questionCards(.bloodPressure)
             })
             topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
                 MedicationsSection(rows: data.medicineRows("cholesterol")) { send(.show(.medicine($0))) }
                 ProviderMedicineSection(page: medicines)
-                questionCards(.cholesterol)
             })
             if page.showsScreening {
                 topicSection(.screening, page, rows: {
@@ -290,9 +289,12 @@ struct MyDataView: View {
         detail = row
     }
 
-    /// A topic's question cards; a tap opens its card's sheet.
-    private func questionCards(_ topic: HealthTopic) -> some View {
-        QuestionCardButton(cards: QuestionCard.byTopic[topic] ?? [], tint: topic.title.tint) { send(.show(.questionCard($0))) }
+    /// Some of a topic's question cards, nothing when there are none; a tap opens its card's sheet.
+    @ViewBuilder
+    func questionCards(_ cards: [QuestionCard], _ topic: HealthTopic) -> some View {
+        if !cards.isEmpty {
+            QuestionCardButton(cards: cards, tint: topic.title.tint) { send(.show(.questionCard($0))) }
+        }
     }
 
     // MARK: Entry

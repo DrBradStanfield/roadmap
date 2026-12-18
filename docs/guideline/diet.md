@@ -245,7 +245,7 @@ However, Brad's position is that while a healthy diet is foundational, specific 
 - **Collagen**: Collagen peptides may improve skin hydration and elasticity (Batool 2026). Trials used 0.5 to 10 g a day (Batool 2026).
 - **Creatine**: evidence supports muscle preservation, cognitive function, and exercise performance — difficult to obtain in adequate amounts from diet alone without high red meat intake.
 
-Brad's approach: diet first, supplements to fill specific evidence-based gaps. See the algorithm's supplement recommendations (`supplement-microvitamin`, `supplement-omega3`, `supplement-sleep`) and products.md for full clinical rationale and ingredient details.
+Brad's approach: diet first, supplements to fill specific evidence-based gaps. See the algorithm's supplement recommendations (`supplement-micronutrient-base` for Daily multivitamin-mineral, `supplement-omega3` for Omega-3, `supplement-sleep` for Melatonin) and products.md for full clinical rationale and ingredient details.
 
 ---
 

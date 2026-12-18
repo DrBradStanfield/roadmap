@@ -21,17 +21,21 @@ import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
 import { editPhoneRecord } from './phone-edit';
 import { moveTestAnswer } from './move-test-door';
-import { movedRecord, idOf, myData, newRecord, readRecord, readView, Refusal } from './my-data';
+import { movedRecord, idOf, newRecord, readRecord, readView, Refusal } from './my-data';
+import { myData } from '../../packages/health-core/src/record-rows';
 import { newerRecord } from './contract-reminder-refusal';
 import { phonePlanRows } from '../../packages/health-core/src/record-plan-rows';
-import { derivedHistory, labHistory, metricHistory } from './my-data-forms';
-import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
+import { labHistory, metricHistory } from './my-data-forms';
+import { derivedHistory } from '../../packages/health-core/src/record-derived-rows';
+import { screeningResultQuestions, screeningResults } from '../../packages/health-core/src/screening-test-sheet';
+import { screeningHistories } from '../../packages/health-core/src/record-screening-history';
 import { recordTiles } from '../../packages/health-core/src/record-tiles';
-import { aboutPage, libraryIndex, libraryPageOf } from './library';
+import { questionsOf } from './question-cards';
 import { chatEditsPreview } from './chat-edits';
 import type { UnitChoices } from '../../packages/health-core/src/record-display-units';
 import { readUnitChoices } from './unit-choices';
 import { phoneReminders } from './reminders';
+import { libraryReading } from '../../packages/health-core/src/library/reading';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
 import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
@@ -45,14 +49,11 @@ import { uploadPlanOf, uploadStart, uploadStep, uploadUsage, uploadViewOf } from
 import { medicationEdit, medicationView } from './medication-doors';
 import { uploadSaveRun, type OriginalReader } from './upload-save-door';
 
-// The web APIs the cloud adapters need, over Swift's natives (shim.ts). Absent
-// in Node, where the parity goldens run the bundle with nothing but ECMAScript.
+// Swift supplies the cloud adapters’ web APIs (shim.ts). Node runs the parity goldens without them.
 declare const __native: Natives | undefined;
 if (typeof __native !== 'undefined') installShim(globalThis as unknown as Record<string, unknown>, __native);
 
-// Over-the-air updates (ios/architecture.md D3, US-25 AC18). The build stamps
-// the version (scripts/build-engine.mjs); the app checks both against the
-// signed manifest before it trusts a downloaded engine.
+// The app checks the build version against the signed manifest (ios/architecture.md D3, US-25 AC18).
 declare const __ENGINE_VERSION__: number | undefined;
 /** This bundle's version, UTC yyyymmddHHMM; 0 when run from source. */
 export const engineVersion: number = typeof __ENGINE_VERSION__ === 'number' ? __ENGINE_VERSION__ : 0;
@@ -111,7 +112,7 @@ export function sectionsJson(planJsonText: string): string {
   return JSON.stringify(planSections(plan.suggestions));
 }
 
-// My health and Settings (my-data.ts). A record from disk is read as the plan's is,
+// My health and Settings (my-data.ts and record-rows.ts). A record from disk is read as the plan's is,
 // migrated, so a record the web wrote in an older shape reads the same.
 
 /** A first-launch record, as JSON. */
@@ -164,7 +165,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     view = { error: String(error), planError: error instanceof PlanError };
   }
   // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
-  // And each screening's tests, newest first (screening-tests.ts).
+  // And each screening's tests, newest first (record-screening-history.ts).
   // And the rows My health builds from the plan, by the phone's row ids (record-plan-rows.ts).
   const rows = myData(file, nowIso, choices, derived);
   const data = {
@@ -179,7 +180,8 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     }
   }
   const moved = movedRecord(recordJson, nowIso, deviceId);
-  return JSON.stringify({ myData: data, plan: view, ...(moved ? { movedRecord: moved } : null) });
+  const questions = questionsOf(file, nowIso, 'sections' in view ? view.topics : undefined, derived);
+  return JSON.stringify({ myData: data, plan: { ...view, ...(questions && { questions }) }, ...(moved ? { movedRecord: moved } : null) });
 }
 
 export { applyEditJson } from './phone-edit';
@@ -433,24 +435,13 @@ function originalGone(error: unknown): boolean {
   return error instanceof StorageError && (error.status === 404 || error.status === 409 || error.reason === 'not-found');
 }
 // The reference library (library.ts, US-77): static pages, the same for every reader; no door takes a record.
+export { aboutPageFor, libraryIndexJson, libraryPageJson } from './library';
 
-/** The library's groups and each page's title and summary, in its fixed order, as JSON. */
-export function libraryIndexJson(): string {
-  checkArgs('libraryIndexJson', arguments);
-  return JSON.stringify(libraryIndex());
-}
-
-/** One library page, whole, as JSON: `null` for an id the library does not hold. */
-export function libraryPageJson(id: string): string {
-  checkArgs('libraryPageJson', arguments);
-  return JSON.stringify(libraryPageOf(id));
-}
-
-/** A measure's "About" page by the measure's key, `{id, title}` or `null`, as JSON: the same for every
- *  reader, whatever the value. */
-export function aboutPageFor(metricKey: string): string {
-  checkArgs('aboutPageFor', arguments);
-  return JSON.stringify(aboutPage(metricKey));
+/** How a library page reads, as JSON (health-core libraryReading, US-77 AC34): its sections in reading order, the
+ *  words grouped, each drawing and the urgent ground placed; `null` for an id the library does not hold. Optional. */
+export function libraryReadingJson(id: string): string {
+  checkArgs('libraryReadingJson', arguments);
+  return JSON.stringify(libraryReading(id));
 }
 
 // Chat (US-52): app-doors.ts.

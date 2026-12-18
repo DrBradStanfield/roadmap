@@ -53,18 +53,18 @@ final class TourTipsTests: XCTestCase {
             "ended": (.finished, []),
             // Next or a tap outside: tip 3 waits for this popover to go.
             "closed 2": (.leaving(.foundation, then: .nextTip), [.logged(.foundation, skipped: false)]),
-            "skipped 2": (.finished, [.logged(.foundation, skipped: true), .tourEnded]),
+            "skipped 2": (.finished, [.logged(.foundation, skipped: true), .toTop, .tourEnded]),
             // Gone without a close (the system took it): counted as closed, the tour moves on.
             "gone 2": (.waiting(.bloodTests), [.logged(.foundation, skipped: false)]),
         ])),
         (.showing(.bloodTests), unchanged(.showing(.bloodTests), except: [
             "ended": (.finished, []),
-            // Done ends the tour and opens nothing.
-            "closed 3": (.finished, [.logged(.bloodTests, skipped: false), .tourEnded]),
+            // Done ends the tour and opens nothing. Every end by a tip takes the page back to its top (AC13).
+            "closed 3": (.finished, [.logged(.bloodTests, skipped: false), .toTop, .tourEnded]),
             // "Add a lab report": the upload opens once the popover has gone.
             "acted 3": (.leaving(.bloodTests, then: .labUpload), [.logged(.bloodTests, skipped: false)]),
-            "skipped 3": (.finished, [.logged(.bloodTests, skipped: true), .tourEnded]),
-            "gone 3": (.finished, [.logged(.bloodTests, skipped: false), .tourEnded]),
+            "skipped 3": (.finished, [.logged(.bloodTests, skipped: true), .toTop, .tourEnded]),
+            "gone 3": (.finished, [.logged(.bloodTests, skipped: false), .toTop, .tourEnded]),
         ])),
         (.leaving(.foundation, then: .nextTip), unchanged(.leaving(.foundation, then: .nextTip), except: [
             "ended": (.finished, []),
@@ -73,7 +73,7 @@ final class TourTipsTests: XCTestCase {
         ])),
         (.leaving(.bloodTests, then: .labUpload), unchanged(.leaving(.bloodTests, then: .labUpload), except: [
             "ended": (.finished, []),
-            "gone 3": (.finished, [.openLabUpload, .tourEnded]),
+            "gone 3": (.finished, [.openLabUpload, .toTop, .tourEnded]),
         ])),
         (.finished, unchanged(.finished, except: [:])),
     ]
@@ -104,7 +104,7 @@ final class TourTipsTests: XCTestCase {
             seen += effects
         }
         XCTAssertEqual(state, .finished)
-        XCTAssertEqual(seen, [.logged(.snapshot, skipped: false), .logged(.foundation, skipped: false), .logged(.bloodTests, skipped: false), .tourEnded])
+        XCTAssertEqual(seen, [.logged(.snapshot, skipped: false), .logged(.foundation, skipped: false), .logged(.bloodTests, skipped: false), .toTop, .tourEnded])
     }
 
     /// AC1: the step kept across launches. A closed tip is kept as passed even while its
@@ -334,6 +334,33 @@ final class TourTipsTests: XCTestCase {
         guide.send(.gone(.bloodTests))
         XCTAssertEqual(opened, 1)
         XCTAssertEqual(guide.state, .finished)
+    }
+
+    /// AC13 (owner 2026-12-18): however a tip ends the tour (Done, a tap outside, Skip tour, the lab
+    /// upload), the list goes back to its top, once; the third own save ending it (R2b) does not move it.
+    @MainActor
+    func testEveryEndByATipTakesTheListToItsTop_AC13() {
+        let ends: [(String, TourStep, [TourState.Event])] = [
+            ("Done", .bloodTests, [.closed(.bloodTests)]),
+            ("gone", .bloodTests, [.gone(.bloodTests)]),
+            ("Skip tour on tip 1", .snapshot, [.skipped(.snapshot)]),
+            ("Skip tour on tip 3", .bloodTests, [.skipped(.bloodTests)]),
+            ("Add a lab report", .bloodTests, [.acted(.bloodTests), .gone(.bloodTests)]),
+        ]
+        for (name, step, events) in ends {
+            let (guide, scrolls, _) = makeGuide(at: step)
+            guide.anchor(step, at: CGRect(x: 20, y: 300, width: 362, height: 60))
+            guide.listShown(true)
+            XCTAssertEqual(guide.state, .showing(step), name)
+            for event in events { guide.send(event) }
+            XCTAssertEqual(guide.state, .finished, name)
+            XCTAssertEqual(scrolls(), [TourTarget.top.id], "\(name): the list goes back to its top")
+        }
+        let (guide, scrolls, _) = makeGuide(at: .bloodTests)
+        guide.anchor(.bloodTests, at: CGRect(x: 20, y: 300, width: 362, height: 60))
+        guide.listShown(true)
+        guide.send(.ended)
+        XCTAssertEqual(scrolls(), [], "a save ending the tour leaves the list where the person is")
     }
 
     /// Onboarding ends over a list already drawn: what it reported before the start counts, so

@@ -8,7 +8,8 @@
  * imports) and a device import.
  */
 import { describe, it, expect } from 'vitest';
-import { appendMeasurement, bulkAppendValues, correctValue, placeMeasurement } from './record-edits';
+import { appendMeasurement, correctValue, placeMeasurement } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { appendPressurePair } from './record-edits-pressure';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import { importDeviceSamples } from './device-import';

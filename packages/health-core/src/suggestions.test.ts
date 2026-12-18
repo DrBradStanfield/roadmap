@@ -14,8 +14,8 @@ import {
 import { toCanonicalValue } from './units';
 import { calculateHealthResults, getBMICategory, getLipidStatus } from './calculations';
 
-/** The supplement sentences that name Dr Brad's own view (US-07 AC27): omega-3 and the multivitamin. */
-const DR_BRAD_SUPPLEMENT_VIEWS = /Dr Brad thinks it is reasonable for adults to consider|Taking one is Dr Brad's view\./g;
+/** Only omega-3 names Dr Brad on a supplement card (US-07 AC35). */
+const DR_BRAD_SUPPLEMENT_VIEWS = /Dr Brad thinks it is reasonable for adults to consider/g;
 
 /** The GLP-1 card's exact text (US-07 AC24, Brad 2026-11-30): by BMI alone, unless the HbA1c is in the diabetes range. */
 function glp1CardFor(bmi: number, reasons: string[]): string {
@@ -2556,20 +2556,18 @@ describe('generateSuggestions', () => {
   });
 
   describe('Supplement suggestions', () => {
-    it('always includes seven generic supplement profiles (US-61 AC1)', () => {
+    it('always includes thirteen generic supplement profiles (US-61 AC1)', () => {
       const { inputs, results } = createTestData();
       const suggestions = generateSuggestions(inputs, results);
 
       const supplements = suggestions.filter(s => s.category === 'supplements');
-      expect(supplements).toHaveLength(7);
+      expect(supplements).toHaveLength(13);
       expect(supplements.map(s => s.id)).toEqual([
-        'supplement-micronutrient-base',
-        'supplement-creatine',
-        'supplement-collagen',
-        'supplement-lutein-zeaxanthin',
-        'supplement-tmg',
-        'supplement-omega3',
-        'supplement-sleep',
+        'supplement-micronutrient-base', 'supplement-vitamin-d3-k2', 'supplement-creatine',
+        'supplement-collagen', 'supplement-hyaluronic-acid', 'supplement-lutein-zeaxanthin',
+        'supplement-lycopene', 'supplement-tmg', 'supplement-taurine',
+        'supplement-omega3', 'supplement-sleep', 'supplement-glycine',
+        'supplement-magnesium',
       ]);
     });
 
@@ -2597,14 +2595,14 @@ describe('generateSuggestions', () => {
       expect(text).not.toContain('drstanfield');
     });
 
-    it('grouped profiles expose ingredient lists', () => {
+    it('only the multivitamin retains a grouped ingredient list', () => {
       const { inputs, results } = createTestData();
       const suggestions = generateSuggestions(inputs, results);
 
       const base = suggestions.find(s => s.id === 'supplement-micronutrient-base');
       const sleep = suggestions.find(s => s.id === 'supplement-sleep');
       expect(base?.ingredients).toContain('Magnesium taurate');
-      expect(sleep?.ingredients).toContain('Low-dose melatonin');
+      expect(sleep?.ingredients).toBeUndefined();
     });
 
     it('supplement suggestions have info priority', () => {
@@ -2640,7 +2638,7 @@ describe('generateSuggestions', () => {
       expect((collagen?.references ?? []).some(r => r.label.includes('Batool')), 'collagen evidence label should name Batool').toBe(true);
     });
 
-    it('supplement suggestions expose DOI references only — no duplicated reason prose', () => {
+    it('supplement suggestions expose study and guideline links only — no duplicated reason prose', () => {
       const { inputs, results } = createTestData();
       const suggestions = generateSuggestions(inputs, results);
 
@@ -3168,40 +3166,25 @@ describe('Evidence attachment', () => {
 
   // US-07 AC1 (amended 2026-10-15, Brad): the exercise card states the guideline
   // as roadmap_text.html does [107]: 150 moderate, or 75 vigorous, or a mix.
-  // US-07 AC1 (amended 2026-10-21, Brad): the multivitamin card cites the COSMOS
-  // meta-analysis (Vyas 2024) for global cognition and episodic memory only, and
-  // states the WHO 2026 dementia guideline's position and that it did not consider
-  // COSMOS; the omega-3 card gives about 1 g a day and the AF caution (Gencer 2021),
-  // as roadmap_text.html does [110]-[112].
-  it('US-07 AC1: multivitamin cites the COSMOS meta-analysis and WHO 2026; omega-3 gives ~1 g/day and the AF caution', () => {
+  it('US-07 AC1: multivitamin cites the COSMOS meta-analysis; omega-3 gives ~1 g/day and the AF caution', () => {
     const { inputs, results } = createTestData({}, { bmi: 22 });
     const suggestions = generateSuggestions(inputs, results, 'si');
 
     const base = suggestions.find(s => s.id === 'supplement-micronutrient-base')!;
-    expect(base.description).toMatch(/meta-analysis of three COSMOS/);
+    expect(base.description).toMatch(/meta-analysis of three cognitive studies within COSMOS/);
     expect(base.description).toContain('global cognition and episodic memory');
     expect(base.description).not.toMatch(/executive/i);
-    expect(base.description).toContain('did not cite the COSMOS trials');
-    // US-07 AC1 (2026-10-21): the card is the only text users see, so it names
-    // every supplement WHO advises against, the deficiency caveat, and that WHO
-    // did not reassess supplements.
-    expect(base.description).toContain('WHO\'s 2026 dementia guideline recommends against vitamin B, vitamin E, omega-3 and multivitamin-mineral supplements');
-    expect(base.description).toContain('without a diagnosed deficiency');
-    expect(base.description).toContain('without reassessing supplements');
-    expect(base.description).toContain('a strong recommendation based on moderate-certainty evidence');
-    expect(base.description).toContain('to reduce the risk of cognitive decline and dementia');
+    expect(base.description).not.toMatch(/WHO|dementia|guideline|Dr Brad/i);
     // Supplement cards show only description + references; the reason feeds the chatbot.
     const baseReason = SUGGESTION_EVIDENCE['supplement-micronutrient-base'].reason;
     expect(baseReason).toContain('global cognition and episodic memory');
     expect(baseReason).toContain('about 2 years less cognitive ageing');
     expect(baseReason).not.toMatch(/executive/i);
-    expect(baseReason).toContain('WHO 2026');
-    expect(baseReason).toContain('did not cite the COSMOS trials');
-    expect(baseReason).toContain('strong recommendation based on moderate-certainty evidence');
-    expect(baseReason).toContain('unexpected harmful effects that outweigh any potential benefits');
+    expect(baseReason).not.toMatch(/WHO|dementia|Dr Brad/);
     const baseUrls = base.references!.map(r => r.url);
-    expect(baseUrls[0]).toBe('https://doi.org/10.1016/j.ajcnut.2023.12.011');
-    expect(baseUrls).toContain('https://www.who.int/publications/i/item/9789240123557');
+    expect(baseUrls[0]).toBe('https://clinicaltrials.gov/study/NCT02422745');
+    expect(baseUrls[1]).toBe('https://doi.org/10.1016/j.ajcnut.2023.12.011');
+    expect(baseUrls).not.toContain('https://www.who.int/publications/i/item/9789240123557');
 
     const omega3 = suggestions.find(s => s.id === 'supplement-omega3')!;
     expect(omega3.description).toContain('reasonable for adults to consider up to 1 g a day of EPA and DHA combined');
@@ -3282,17 +3265,22 @@ describe('Evidence attachment', () => {
     expect(urls).toContain('https://doi.org/10.2903/j.efsa.2024.9100');
   });
 
-  it('US-07 AC1: sleep support hedges melatonin and times it 3 to 4 hours before sleep (Brad 2026-10-26)', () => {
+  it('US-07 AC1: the Melatonin card omits timing while the evidence and page keep it', () => {
     const { inputs, results } = createTestData({}, { bmi: 22 });
     const sleep = generateSuggestions(inputs, results, 'si').find(s => s.id === 'supplement-sleep')!;
-    expect(sleep.description).toContain('melatonin may reduce the time taken to fall asleep and may improve sleep quality');
-
+    expect(sleep.description).toContain('An umbrella review found melatonin shortened the time to fall asleep and lengthened total sleep.');
     const ev = SUGGESTION_EVIDENCE['supplement-sleep'];
-    expect(ev.reason).toContain('may reduce sleep onset latency');
-    expect(ev.reason).not.toContain('effectively reduces');
-    expect(ev.reason).toContain('about 3 hours before bedtime');
-    expect(ev.references.map(r => r.url)).toContain('https://doi.org/10.1111/jpi.12985');
-
+    expect(ev.reason).toBe(sleep.description + ' A 2024 dose-response meta-analysis of 26 trials suggests that taking it about 3 hours before bedtime may work better than taking it 30 minutes before.');
+    expect(sleep.references?.map(r => r.url)).toEqual([
+      'https://doi.org/10.1152/ajpendo.2001.280.1.E11',
+      'https://doi.org/10.1177/00912700022009422',
+      'https://doi.org/10.1210/jcem.86.10.7901',
+      'https://doi.org/10.1016/j.jpsychires.2019.10.022',
+    ]);
+    expect(ev.references).toEqual([
+      ...sleep.references!,
+      expect.objectContaining({ url: 'https://doi.org/10.1111/jpi.12985' }),
+    ]);
     const root = join(dirname(fileURLToPath(import.meta.url)), '../../..');
     const text = readFileSync(join(root, 'roadmap_text.html'), 'utf8');
     expect(text).toContain('Sleep support (3 to 4 hours before you want to fall asleep)');
@@ -3313,8 +3301,8 @@ describe('Evidence attachment', () => {
     const section = html.slice(html.indexOf('<h2 id="supplements">'), html.indexOf('<h3>Supplements/Medications Worth Watching'));
     const watching = html.slice(html.indexOf('<h3>Supplements/Medications Worth Watching'), html.indexOf('<h3>Supplements Not Included Here'));
     // Every supplement card has its entry, under the dose Brad takes.
-    for (const heading of ['Creatine Monohydrate 5g', 'Omega-3 1g', 'Low-dose Multivitamin', 'Lutein 10mg &amp; Zeaxanthin 2mg',
-      'Trimethylglycine 500mg', 'Collagen Peptides 12.5g', 'Hyaluronic Acid 200mg', 'Psyllium Husk 2.5g', 'Sleep support']) {
+    for (const heading of ['Creatine Monohydrate 5g', 'Omega-3 1g', 'Daily multivitamin-mineral', 'Lutein 10mg &amp; Zeaxanthin 2mg',
+      'Trimethylglycine 500mg', 'Collagen Peptides 12.5g', 'Hyaluronic acid', 'Psyllium Husk 2.5g', 'Sleep support']) {
       expect(section, heading).toContain(heading);
     }
     // Fiber is a gap in intake, never a cholesterol or blood pressure claim (the heading is psyllium again: Brad
@@ -3330,10 +3318,10 @@ describe('Evidence attachment', () => {
     expect(section).toContain('Small trials suggest it may improve strength and power.[64-66]');
     expect(section).toContain('promising but not conclusive, and more research is needed. Those trials did not test TMG.[63]');
     expect(section).not.toContain('findings are inconsistent');
-    // Sleep lists the card's three ingredients, each with its trials.
-    expect(section).toContain('low-dose melatonin, glycine and magnesium glycinate');
-    expect(section).toContain('[140, 141]');
-    expect(section).toContain('[143]');
+    // Separate sleep entries, each with its trials.
+    expect(section).toContain('[172, 173, 174, 72]');
+    expect(section).toContain('[140, 141, 142]');
+    expect(section).toContain('[175, 143, 176]');
     // GlyNAC is watched, not suggested.
     expect(section).not.toContain('GlyNAC');
     expect(watching).toContain('GlyNAC');

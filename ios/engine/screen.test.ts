@@ -3,15 +3,18 @@
 // that plan is the record plan (computeRecordPlan), its numbers drawn as plain tiles.
 // A plan that cannot be made never blanks My data.
 import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
+import { placeQuestionCards } from '../../packages/health-core/src/library/question-cards';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as recordPlanModule from '../../packages/health-core/src/record-plan';
 import { planSections, topicSections } from '../../packages/health-core/src/plan-sections';
-import { idOf, myData, newRecord, readRecord } from './my-data';
+import { idOf, newRecord, readRecord } from './my-data';
+import { myData } from '../../packages/health-core/src/record-rows';
 import { screenJson } from './entry';
 import { documentShelf } from './documents';
-import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
+import { screeningResultQuestions, screeningResults } from '../../packages/health-core/src/screening-test-sheet';
+import { screeningHistories } from '../../packages/health-core/src/record-screening-history';
 import { recordTiles } from '../../packages/health-core/src/record-tiles';
 import { phonePlanRows } from '../../packages/health-core/src/record-plan-rows';
 
@@ -78,6 +81,8 @@ describe('screenJson (US-25 AC2, AC22)', () => {
         // US-73 AC3: the same cards by topic, placed against My data's own questions.
         topics: JSON.parse(JSON.stringify(topicSections(sections, data))), ms: expect.any(Number),
         screeningViews: JSON.parse(JSON.stringify(plan.screeningViews)),
+        // US-77 AC32: the question cards, placed against these same topics in this same call.
+        questions: JSON.parse(JSON.stringify(placeQuestionCards((topic) => topicSections(sections, data).sections.find((s) => s.topic === topic)?.cards ?? [], false))),
       },
       // The sample is an old-shape record: the app writes it once, moved (US-66 AC14).
       movedRecord: JSON.stringify(file),
@@ -127,7 +132,8 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     computeRecordPlan.mockImplementationOnce(() => { throw new Error('broken on purpose'); });
     const screen = JSON.parse(screenJson(sample, NOW, 'phone', '{}'));
     expect(screen.myData.vitals.length).toBeGreaterThan(0);
-    expect(screen.plan).toEqual({ error: 'Error: broken on purpose', planError: false });
+    // US-77 AC32: the question cards still come, with no layout to sit among.
+    expect(screen.plan).toEqual({ error: 'Error: broken on purpose', planError: false, questions: placeQuestionCards(() => [], false) });
   });
 
   // US-73 AC3: a layout by topic that throws loses only plan.topics; the app then draws the sections.

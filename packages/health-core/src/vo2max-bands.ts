@@ -8,7 +8,7 @@
  * Each band includes its lower bound. Ages 20 to 89, by the table's decades.
  *
  * The table, the bands, their labels and the note under them (US-56 AC16): the iPhone app's engine
- * serves the person's row on My health (`vo2Bands`, ios/engine/my-data.ts), and the app only places
+ * serves the person's row on My health (`vo2Bands`, record-rows.ts), and the app only places
  * a value in the bands it is sent (Vo2MaxBands.swift).
  */
 

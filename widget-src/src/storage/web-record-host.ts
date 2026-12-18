@@ -5,6 +5,7 @@
  * them; roadmap-store.ts re-exports them for the modules that import them
  * from there.
  */
+import { PENDING_MIRROR_KEY, LIFTED_REVISION_KEY } from '../lib/browser-keys';
 import { ROADMAP_FILE_NAME, type StorageAdapter } from '@roadmap/health-core/adapter';
 import type { RecordFailureOp, RecordHost, RemoteChange } from '@roadmap/health-core/record-host';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
@@ -33,10 +34,10 @@ import { failureTags, recordFailure, storageCauseClass, storageFailureClass } fr
  * save, after create() has merged the on-device copy back in. ONLY the
  * functions below write it — the key is exported for tests alone.
  */
-export const PENDING_MIRROR_KEY = 'health_roadmap_pending_cloud_sync';
+export { PENDING_MIRROR_KEY } from '../lib/browser-keys';
 
 /** The device copy's revision a connect's lift uploaded (DeviceMirror.lifted). */
-export const LIFTED_REVISION_KEY = 'health_roadmap_lifted_revision';
+export { LIFTED_REVISION_KEY } from '../lib/browser-keys';
 
 export { BACKEND_KEY } from '../lib/storage';
 
@@ -212,9 +213,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
     return { ...base, tier: 'device', sync: store, clearNamedFiles: clearLocalNamedFiles, eraseFence: localEraseGeneration, deviceFilesOpen: healthWritesAllowed };
   }
   const device = new LocalStorageAdapter();
-  // Note a log-off from another page from now, not only once the first cloud
-  // read returns: its signal is set and removed at once, so a tab still
-  // loading would miss it (US-09 AC2h). opened() latches on the note.
+  // Observe the cleanup signal throughout the first cloud read (US-09 AC80).
   listenForOtherTabsLogOff();
   // Noted once, never reassigned: the id the adapter's sign-in began under,
   // else the device's id now.

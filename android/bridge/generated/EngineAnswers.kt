@@ -1,13 +1,12 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 4407f9559a13c77c
+// contractHash: c1fbf94b8ecf389c
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
 package com.drstanfield.healthroadmap.bridge
 
-import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -17,11 +16,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 // Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.
 
@@ -175,58 +170,6 @@ data class HistoryMarker(
     val label: String
 )
 
-@Serializable(with = LibraryBlockSerializer::class)
-sealed interface LibraryBlock {
-
-    @Serializable
-    @SerialName("paragraph")
-    data class Paragraph(
-        val text: String
-    ) : LibraryBlock
-
-    @Serializable
-    @SerialName("bullets")
-    data class Bullets(
-        val items: List<String>
-    ) : LibraryBlock
-
-    @Serializable
-    @SerialName("steps")
-    data class Steps(
-        val items: List<String>
-    ) : LibraryBlock
-
-    @Serializable
-    @SerialName("view")
-    data class View(
-        val label: String,
-        val paragraphs: List<String>
-    ) : LibraryBlock
-
-    @Serializable
-    @SerialName("note")
-    data class Note(
-        val text: String
-    ) : LibraryBlock
-
-    /** A case this build does not list (a later engine added it), by its tag. */
-    @Serializable
-    data class Unknown(val kind: String) : LibraryBlock
-}
-
-/** LibraryBlock read by its "kind": a tag this build does not list reads as Unknown. */
-object LibraryBlockSerializer : JsonContentPolymorphicSerializer<LibraryBlock>(LibraryBlock::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<LibraryBlock> =
-        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
-            "paragraph" -> LibraryBlock.Paragraph.serializer()
-            "bullets" -> LibraryBlock.Bullets.serializer()
-            "steps" -> LibraryBlock.Steps.serializer()
-            "view" -> LibraryBlock.View.serializer()
-            "note" -> LibraryBlock.Note.serializer()
-            else -> LibraryBlock.Unknown.serializer()
-        }
-}
-
 @Serializable
 data class LibraryGroup(
     val title: String,
@@ -252,18 +195,6 @@ data class LibraryPage(
     val group: String,
     val sections: List<LibrarySection>,
     val sources: List<LibrarySource>
-)
-
-@Serializable
-data class LibrarySection(
-    val heading: String,
-    val blocks: List<LibraryBlock>
-)
-
-@Serializable
-data class LibrarySource(
-    val label: String,
-    val url: String
 )
 
 @Serializable

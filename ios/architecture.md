@@ -2012,21 +2012,21 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   which `test:all` runs.
 - `engine/reminders.ts`: the phone's reminders, `remindersJson` in `entry.ts`: health-core's
   schedule plus the notification days (D7). Tested by `engine/reminders.test.ts`.
-- `engine/my-data.ts`: what the My health tab and Settings show and every write they make, each one
+- Health-core builds My health in `record-rows.ts`, with questions in `record-forms.ts`,
+  derived values in `record-derived-rows.ts` and screening history in `record-screening-history.ts`.
+  The row and form tests are `record-rows.test.ts` and `record-forms.test.ts`.
+- `engine/my-data.ts`: the record reader and edits for My health and Settings, each one
   health-core's own (`createEmptyFile`, `updateProfile`, `stampProfile`,
   `appendMeasurement`, `correctValue`, `upsertMedication`, `upsertSupplement`), with
   values in the user's units (US-25 AC7). Not yet through `RecordSession.edit` (D4).
 - `engine/lab-adds.ts`: the add sheet's lab adds (`labAdd`, `labAddName`), health-core's
   `addLabValue`, called by `applyEdit` in `my-data.ts`.
-- `engine/blood-pressure.ts`: the `bloodPressure` edit (both halves or neither) and the
-  paired history (D11). Tested by `engine/blood-pressure.test.ts`.
-- `engine/my-data-forms.ts`: the medication, screening and supplement questions
-  (health-core `input-form.ts`) for the plan's age, sex and cascades, their answers
+- `engine/blood-pressure.ts`: the `bloodPressure` edit (both halves or neither) with paired
+  history in health-core `record-pressure-history.ts` (D11). Tested by `engine/blood-pressure.test.ts` and `packages/health-core/test/record-pressure-history.test.ts`.
+- `engine/my-data-forms.ts`: the medication, screening and supplement answers
   (only a shown question, only an offered answer, then the web's writes), and
   `metricHistory` (every row of a metric, entered-in-error included, and its medication
-  `markers`, health-core's `medication-annotations.ts`). Entry door:
-  `historyJson`. Tested in Node by
-  `engine/my-data.test.ts`, which the web's `test:all` runs.
+  `markers`, health-core's `medication-annotations.ts`). The door is `historyJson`. Tests in `engine/my-data.test.ts`.
 - `scripts/build-engine.mjs`: bundles health-core with esbuild (target Safari 17, iOS 17's
   JavaScriptCore) into `HealthRoadmap/Engine/health-engine.js`, and writes the parity
   goldens. Run it before any Xcode build: `node ios/scripts/build-engine.mjs`. Its outputs
@@ -2371,7 +2371,7 @@ keeps only VoiceOver's hint. Plan:
 ### D14 · Dr Brad's products on the US plan: the App Store storefront decides (Brad, 2026-10-31, US-61)
 
 A known adult whose App Store storefront is the US sees, on each mapped supplement card, the
-product that holds it (MicroVitamin+, or Sleep on the sleep card), and under the last
+product that holds it (MicroVitamin+, or Sleep on Melatonin alone, US-07 AC35), and under the last
 Supplements card one line saying Brad owns the company. Everyone else sees the plan as it
 is. Spec: docs/user-stories.md US-61.
 - **Why the storefront.** StoreKit's `Storefront.current` is the App Store country of the
@@ -2494,7 +2494,7 @@ read Apple Health in their own view, so a live refresh never rebuilds the list.
 **Documents at the foot (2026-11-09, US-73 AC12, the web's `HealthRecordsSection`).** The letters
 and scan results the app files are listed after the sections: "Scan results", then "Documents",
 newest first by health-core's `byNewestDocument`, the web's order too (Brad 2026-11-09). The engine
-builds the list (`engine/documents.ts` `documentShelf`, `myData.documents`):
+builds the list (`record-documents.ts` `documentShelf` with the formatter in `engine/documents.ts`, `myData.documents`):
 live rows only, never a lab archive row (health-core `isLabArchiveDocument`), with the web's kind
 labels, now health-core's `DOCUMENT_TYPE_LABELS`. A row pushes `DocumentPage`: the markdown drawn as
 SwiftUI text by `DocumentText` (no web view; links lose their target, since the words come from an
@@ -2531,8 +2531,10 @@ app" (Brad 2026-11-23). Pinned by
   cascades stay where a doctor-facing view belongs. Rules as built: `health_roadmap_algorithm.md` section 14.
 - **Named parts:** `ios/engine/engine-inputs.mjs` lists every health-core file the bundle may read;
   `record-bundle-guard.test.ts` keeps the full plan's parts and words out of it.
-- **Question cards:** static guides opened from question rows (`QuestionCard.swift`), the same words for everyone,
-  with sources. No value picks a card or its text.
+- **Question cards:** static guides opened from question rows, the same words for everyone, with sources. No value
+  picks a card or its text. The text, who is offered which card (a known minor by birth data, plan or not) and where
+  each sits are health-core's (`library/question-cards.ts`, `placeQuestionCards`), carried in the screen answer's
+  optional `plan.questions` from the same call; `HealthPage.Questions` only reads it, and none means no question rows (US-77 AC32).
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.

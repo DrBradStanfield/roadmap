@@ -4,6 +4,7 @@
 import React, { useId, useState, useRef, useReducer } from 'react';
 import { flushSync } from 'react-dom';
 import { getReportHtml, sendGuestReport, getReportEmailCaptured, markReportEmailCaptured, getShownErase } from '../lib/roadmap-data';
+import { SHOPIFY_SURFACE } from '../lib/build-flags';
 import { trackProductEvent } from '../lib/server-api';
 import { EMAIL_REGEX } from '../lib/email';
 import { describedBy } from '../lib/aria';
@@ -67,9 +68,19 @@ export function usePlanPrint(hasPlan: boolean, hasUnsavedLongitudinal?: boolean,
   const [print, send] = useReducer(transition, PRINT_START);
   if (!hasPlan && transition(print, { type: 'planGone' }) !== print) send({ type: 'planGone' });
 
+  // US-79 AC18: claim before calling the tracker. An erase resets the record only,
+  // and the tracker's tab throttle covers a remount or reload.
+  const claimed = useRef(new Set<string>());
+  const trackOnce = (name: 'pdf_email_submitted' | 'pdf_window_opened') => {
+    if (!SHOPIFY_SURFACE || claimed.current.has(name)) return;
+    claimed.current.add(name);
+    trackProductEvent(name);
+  };
+
   const handlePrint = async (at: PdfButton) => {
     const press = { type: 'press', at } as const;
     if (transition(print, press) === print) return;
+    if (at === 'capture') trackOnce('pdf_email_submitted');
     // US-03 AC3: Save as PDF saves what the fields hold, but never waits for it (Brad
     // 2026-11-10): the report copies the page as drawn, and the window must open
     // inside the click or a popup blocker refuses it.
@@ -88,7 +99,8 @@ export function usePlanPrint(hasPlan: boolean, hasUnsavedLongitudinal?: boolean,
       // refused window, so the next press runs; the throw itself still reaches the caller.
       send({ type: 'built', opened });
     }
-    if (!opened) trackProductEvent('pdf_window_blocked');
+    if (opened) trackOnce('pdf_window_opened');
+    else trackProductEvent('pdf_window_blocked');
   };
 
   return { print, handlePrint, forget: () => send({ type: 'forget' }) };

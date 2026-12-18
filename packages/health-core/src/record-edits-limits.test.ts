@@ -4,7 +4,8 @@
  * gets one.
  */
 import { describe, expect, it } from 'vitest';
-import { bulkAppendValues, correctValue, moveBloodTest, sameLabQuantity } from './record-edits';
+import { correctValue, moveBloodTest, sameLabQuantity } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { createEmptyFile, type FileLabValue, type FileMeasurement } from './roadmap-file';
 import { deviceWrites } from './device-export';
 import { readableView } from './readable-rows';

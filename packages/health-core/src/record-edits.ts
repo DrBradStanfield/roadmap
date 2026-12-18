@@ -30,39 +30,26 @@
  * screening op — those are last-write-wins current state, which a second
  * writer can only edit safely with the lamport discipline this does not take on.
  */
-import { canonicalLabRow, canonicalLabValue, correctionOffScale, type CountFault, displayLabUnit, foldName, labCountFault, type LabCatalogEntry, LAB_PLAUSIBLE_RANGES,
-  labPlausibleBound, labNameForUnit, labSlotKey, looseFold, labUnitRefusal, normalizeLabUnit, resolveLabCatalogEntry, type StoredLabRow } from './lab-catalog';
-import { bloodTestKeyOf, coreStored, createCoreRow, isActive, isBloodTestKey, isCoreRow, labRowSlot } from './blood-tests';
-import { bulkRowTarget, outcomeLog, type BulkRowOutcome } from './bulk-row-target';
-import { METRIC_TO_FIELD } from './mappings';
+import { canonicalLabRow, correctionOffScale, displayLabUnit, foldName, labNameForUnit, labSlotKey, looseFold, labUnitRefusal, resolveLabCatalogEntry } from './lab-catalog';
+import { bulkAppendValues, labPlausibleFault, toStoredLab, type LabUnitRefusal } from './record-edits-bulk';
+import { bloodTestKeyOf, coreStored, createCoreRow, isActive, isBloodTestKey, isCoreRow } from './blood-tests';
 import { resolveCoreMetricName } from './lab-extraction-units';
-import { dayOf, latestDayOnEarth, latestStamp, localDay, rootIdOf } from './merge';
+import { dayOf, latestDayOnEarth } from './merge';
 import { slotKeeps } from './merge-rows';
-import { canWriteDay, isCalendarDay, isClinicalDay } from './measurement-history';
-import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, recordSchemaVersion, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
+import { CORE_BLOOD_UNITS, createLabValue, createMeasurement, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { UNIT_DEFS, type MetricType } from './units';
 import { canonicalToReported, reportedToCanonical } from './units-reported';
-import { comparatorOf, type Comparator } from './lab-limits';
-import { formatLabValue, LAB_DAY_REFUSAL, labNumberText, labUnitRefusalLine, savedLabText } from './lab-series';
-import { asText, withEffectiveComparator } from './readable-rows';
-import { healthInputSchema, type MeasurementSource, METRIC_TYPES } from './validation';
-import { OTHER_HALF, pressureAppendFault, pressureDayFaults, pressureFault } from './pressure-halves';
-import type { MEASUREMENT_REFUSAL_REASONS } from './product-events';
+import { comparatorOf } from './lab-limits';
+import { formatLabValue, LAB_DAY_REFUSAL, labUnitRefusalLine, savedLabText } from './lab-series';
+import { asText } from './readable-rows';
+import { type MeasurementSource, METRIC_TYPES } from './validation';
+import { pressureAppendFault, pressureFault } from './pressure-halves';
+import { coreUnitRefusal, slotKey, type SlotKind, measurementValueFault, newId, reject, resolveRecordedAt, sameLabQuantity, sameValue, slotOfRow, stampUpdatedAt,
+  type EditContext, type EditRejection } from './record-edit-rules';
 
-/**
- * What the writer's clock means. `now` stamps the row; `latestDay` is the
- * latest calendar day this writer will accept as not-future, and defaults to
- * the writer's own LOCAL day: a screen's today (the widget, the iPhone engine,
- * US-03 AC18). A writer with no screen (the agent tools, the CLI, the hosted
- * server) passes `latestDayOnEarth(now)`, so it does not refuse the day an
- * Auckland user is living in (US-31 AC6/AC11).
- */
-export interface EditContext {
-  /** ISO 8601 write clock — stamped on the row AND on `meta.updatedAt`. */
-  now: string;
-  /** `YYYY-MM-DD`. Omit for the strict local-day check. */
-  latestDay?: string;
-}
+export { measurementValueFault, newId, resolveRecordedAt, sameLabQuantity, sameValue, slotOfRow, stampUpdatedAt, type EditContext, type EditRejection };
+export type { LabQuantity } from './record-edit-rules';
+export { moveBloodTest, planBloodTestMove, type MoveKeep, type MovePlan, type MoveRejection } from './record-edits-move';
 
 export interface AppendMeasurementRequest extends EditContext {
   /** One of METRIC_TYPES. */
@@ -124,30 +111,6 @@ export interface CorrectValueRequest extends EditContext {
   source?: MeasurementSource;
 }
 
-export type EditRejectionReason =
-  | 'unknown-metric'
-  | 'core-metric'
-  | 'invalid-value'
-  | 'unknown-unit'
-  | 'out-of-range'
-  | 'invalid-date'
-  | 'future-date'
-  | 'slot-occupied'
-  | 'not-found'
-  | 'not-active'
-  | 'value-changed';
-
-/** A refused write. The caller decides what to do — nothing was changed. */
-export interface EditRejection {
-  ok: false;
-  reason: EditRejectionReason;
-  message: string;
-  /** The active row holding the slot, on `slot-occupied`. */
-  existing?: FileMeasurement | FileLabValue;
-  /** The end of its plausible range a lab value passed (US-21 AC26). */
-  bound?: 'above' | 'below';
-}
-
 export interface EditSuccess<TRow> {
   ok: true;
   /** A new file. The one passed in is untouched. */
@@ -156,41 +119,6 @@ export interface EditSuccess<TRow> {
 }
 
 export type EditResult<TRow> = EditSuccess<TRow> | EditRejection;
-
-/** A refusal; the move passes its own reasons too (`MoveRejection`). */
-function reject<R extends string = EditRejectionReason>(reason: R, message: string, existing?: FileMeasurement | FileLabValue): Omit<EditRejection, 'reason'> & { reason: R } {
-  return { ok: false, reason, message, ...(existing ? { existing } : null) };
-}
-
-/** Float noise from a unit conversion is not a mismatch; a wrong number is. */
-export function sameValue(a: number, b: number): boolean {
-  return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
-}
-
-/** Rule 5 — a fresh UUID per row, always. Shared with state-edits.ts. */
-export function newId(): string {
-  return crypto.randomUUID();
-}
-
-/**
- * Rule 9 — a clinical date that exists and has not happened yet, reduced to
- * the calendar day the slot is keyed on (the same shape a lab import writes).
- * How far "yet" reaches is the caller's to state: `EditContext.latestDay`.
- * Storing the day, not the caller's string, is what makes what is echoed back
- * and what lands on disk the same thing: `2026-02-30` rolls forward to March
- * in `Date`, and `'2026-08-14 <script>…'` would otherwise be stored whole.
- */
-export function resolveRecordedAt(recordedAt: string | undefined, ctx: EditContext): string | EditRejection {
-  const when = recordedAt ?? localDay(ctx.now);
-  const day = dayOf(when);
-  if (!/^\d{4}-\d{2}-\d{2}([T ]|$)/.test(when) || !isCalendarDay(day)) {
-    return reject('invalid-date', `"${when}" is not a date`);
-  }
-  if (day > (ctx.latestDay ?? localDay(ctx.now))) {
-    return reject('future-date', `${day} has not happened yet`);
-  }
-  return day;
-}
 
 /** Rule 9 as a day or null: absent or refused is null (the review's column date, US-13 AC8). */
 export function validDay(day: string | null | undefined, ctx: EditContext): string | null {
@@ -210,41 +138,6 @@ function toCanonicalUnit(metricType: string, value: number, unit: string | undef
   if (unit === undefined || !def) return value;
   const reported = reportedToCanonical(metricType as MetricType, value, unit);
   return reported ? reported.valueSI : coreUnitRefusal(metricType as MetricType, unit);
-}
-
-/** A core metric's unit refusal: what it is measured in, and the spelling that is not. */
-function coreUnitRefusal(metric: MetricType, unit: string): EditRejection {
-  const def = UNIT_DEFS[metric];
-  return reject('unknown-unit', `${metric} is measured in ${def.label.si} or ${def.label.conventional}, not "${unit}"`);
-}
-
-/**
- * Rule 8 for a lab value: the row a catalogued test is STORED in, or the
- * refusal. The write doors — `appendLabValue`, `bulkAppendValues`, the lab
- * branch of `correctValue` and the Health Records import — all come here, because a second opinion
- * about a factor is a wrong lab result. So does the plausible range (US-21 AC26): a number past it
- * is refused on every door, `fault: 'implausible'` with the end it passed.
- *
- * A test the catalogue does not know is returned untouched: there is no SI
- * definition to convert it to, and refusing it would throw the value away.
- */
-export function toStoredLab(
-  entry: LabCatalogEntry | undefined, value: number, unit: string,
-  referenceLow?: number | null, referenceHigh?: number | null,
-): StoredLabRow | (EditRejection & { fault?: CountFault }) {
-  const bounds = { referenceLow: referenceLow ?? null, referenceHigh: referenceHigh ?? null };
-  if (!entry) return { value, unit, ...bounds };
-  const canonical = canonicalLabRow(entry, { value, unit, ...bounds });
-  if (!canonical) {
-    // The refusal, in the shape a core metric's already takes: what it is
-    // stored in, what spellings reach it, and the one that did not; or, for a
-    // count per µL, what was wrong with the number (US-21 AC15).
-    const fault = labCountFault(entry, { value, unit, ...bounds });
-    return { ...reject('unknown-unit', labUnitRefusal(entry, unit, fault)), ...(fault ? { fault } : null) };
-  }
-  const implausible = labPlausibleFault(entry, value, unit);
-  if (implausible) return { ...reject('invalid-value', implausible.message), fault: 'implausible', bound: implausible.bound };
-  return canonical.stored;
 }
 
 /** Rule 8 — SI canonical, inside the range the app itself accepts. The
@@ -267,16 +160,6 @@ function toStoredCore(
   return checkMeasurementValue(metric, stored.value) ?? stored;
 }
 
-/** Rule 8's refusal without the number, for a bulk refusal (US-35 AC17) and a device import (device-import.ts). */
-export function measurementValueFault(metricType: string, value: number): EditRejection | null {
-  if (!Number.isFinite(value)) return reject('invalid-value', 'A value must be a finite number');
-  const shape = healthInputSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean; error?: { issues: Array<{ message: string }> } } }>;
-  const field = METRIC_TO_FIELD[metricType];
-  const parsed = shape[field].safeParse(value);
-  if (parsed.success) return null;
-  return reject('out-of-range', parsed.error?.issues[0]?.message ?? 'Value out of range');
-}
-
 /**
  * The file with this row appended and `meta.updatedAt` moved to the write
  * clock — rule 6. Forward ONLY, like `mergeFiles` (merge.ts): `meta.updatedAt`
@@ -289,52 +172,6 @@ function withRow(file: RoadmapFile, key: 'measurements' | 'labValues', rows: Arr
 }
 
 /**
- * Rule 6 on its own, for a write that is not a row: `meta.updatedAt` moved to
- * the write clock, FORWARD only. `update_profile` (mcp-tools.ts) writes the
- * profile object rather than an array, and `migrate.ts` rewinds mutable
- * `updatedAt` stamps newer than the file's last-write anchor. A profile write
- * that skipped it would lose the merge it just won.
- */
-export function stampUpdatedAt(file: RoadmapFile, now: string): RoadmapFile {
-  const updatedAt = latestStamp(file.meta.updatedAt, now);
-  // Every edit passes here, so the first core row lifts the copy to 3 before any save (US-66 AC15).
-  const schemaVersion = recordSchemaVersion(file);
-  return updatedAt === file.meta.updatedAt && schemaVersion === file.schemaVersion
-    ? file : { ...file, schemaVersion, meta: { ...file.meta, updatedAt } };
-}
-
-export type SlotKind = 'measurement' | 'lab';
-
-/**
- * Rule 3's slot, spelled once: a vital on a calendar day (`m:`), a core blood
- * test on one (`core:`, the merge's own key, US-66 AC1), or a lab catalogue
- * key on one (`lab:`), so "Gamma GT" and `ggt` are one slot. A blood test
- * asked as a measurement is its core slot. Every writer that asks "is this
- * slot taken" builds this key.
- */
-export function slotKey(kind: SlotKind, metric: string, recordedAt: string): string {
-  const slot = kind === 'lab' ? labRowSlot({ metricName: metric }) : isBloodTestKey(metric) ? `core:${metric}` : `m:${metric}`;
-  return `${slot}@${dayOf(recordedAt)}`;
-}
-
-/** A row's slot without its day. A blood test left in `measurements` (unreadable, US-66 AC2) keeps `m:`, apart from the core rows. */
-function slotBase(row: FileMeasurement | FileLabValue): string {
-  return 'metricType' in row ? `m:${row.metricType}` : labRowSlot(row);
-}
-
-export function slotOfRow(row: FileMeasurement | FileLabValue, day = dayOf(row.recordedAt ?? '')): string {
-  return `${slotBase(row)}@${day}`;
-}
-
-/** Every active row (a legacy row with no status is active) by its slot — one pass, for a writer with many rows to place.
- *  A slot holding two is the row merge keeps (`slotKeeps`, US-07 AC30). */
-export function slotIndex(file: RoadmapFile): Map<string, FileMeasurement | FileLabValue> {
-  const index = new Map<string, FileMeasurement | FileLabValue>();
-  for (const row of [...file.measurements, ...file.labValues]) if (isActive(row)) index.set(slotOfRow(row), slotKeeps(index.get(slotOfRow(row)), row));
-  return index;
-}
-
-/**
  * The active row holding one slot, or none. The two appends refuse on it,
  * `bulkAppendValues` skips on it, and `import_documents` slots its candidates
  * against it.
@@ -342,30 +179,6 @@ export function slotIndex(file: RoadmapFile): Map<string, FileMeasurement | File
 export function findActiveInSlot(file: RoadmapFile, kind: SlotKind, metric: string, day: string): FileMeasurement | FileLabValue | undefined {
   const key = slotKey(kind, metric, day);
   return [...file.measurements, ...file.labValues].filter((row) => isActive(row) && slotOfRow(row) === key).reduce<FileMeasurement | FileLabValue | undefined>(slotKeeps, undefined);
-}
-
-/** One lab reading: the name it was filed or printed under, the number, and its unit. */
-export type LabQuantity = { name: string; value: number; unit: string; comparator?: Comparator };
-
-/**
- * Is a held lab row the same result as an offered one (US-35 AC6)? The record
- * holds a catalogued test in its SI unit (rule 8); a report prints its own. So
- * 50 nmol/L held and 50 ng/mL offered are different results. Each side converts
- * by its own name (BUN keeps its factor into the urea slot), and a unit the
- * catalogue refuses is never the same. An uncatalogued test compares its number
- * and unit as written, spelling folded. The website review table and the
- * connector both ask this, so they cannot disagree about "already recorded".
- */
-export function sameLabQuantity(held: LabQuantity, offered: LabQuantity): boolean {
-  const canonical = (q: LabQuantity) => {
-    const entry = resolveLabCatalogEntry(labNameForUnit(q.name, q.unit)); // a count's name in % is its share (US-21 AC28)
-    return entry ? canonicalLabValue(entry, q.value, q.unit) : { value: q.value, unit: normalizeLabUnit(q.unit) };
-  };
-  const a = canonical(held);
-  const b = canonical(offered);
-  // Case matters: "G/L" is a cell count, "g/L" a mass. A limit and an exact
-  // value of one number are two results (US-12 AC20).
-  return a !== null && b !== null && a.unit === b.unit && sameValue(a.value, b.value) && held.comparator === offered.comparator;
 }
 
 /**
@@ -476,21 +289,6 @@ export type AddLabValueResult =
 
 /** Blood pressure's own names, loosely folded: no lab test, though no one core metric either. */
 export const BLOOD_PRESSURE_NAMES = new Set(['blood pressure', 'bp', 'blood pressure systolic', 'blood pressure diastolic', 'bp systolic', 'bp diastolic']);
-
-/** Why a value of a catalogued test is refused (US-21 AC26), or null inside its bounds, with
- *  none, or in a unit it does not take: a value past its plausible range, in the stored SI unit, is
- *  a slip of the number or unit. Names the number as given, what it converted to, and the end it
- *  passed, each as the matrix prints it, thousands separated. The words a person who typed it
- *  reads, without the closing full stop (a refusal's own, as every `EditRejection` message). */
-function labPlausibleFault(entry: LabCatalogEntry, typed: number, unit: string): { message: string; bound: 'above' | 'below' } | null {
-  const fault = labPlausibleBound(entry, typed, unit);
-  if (!fault) return null;
-  const converted = canonicalLabValue(entry, typed, unit)!;
-  const range = LAB_PLAUSIBLE_RANGES[entry.key];
-  const typedUnit = normalizeLabUnit(unit);
-  const conversion = typedUnit.toLowerCase() === entry.unit.toLowerCase() ? '' : `${labNumberText(typed)} ${typedUnit} is ${labNumberText(converted.value)} ${entry.unit}. `;
-  return { message: `${conversion}${entry.label} ${fault} ${labNumberText(fault === 'below' ? range.min : range.max)} ${entry.unit} is almost certainly a typing or unit mistake: check the number and its unit`, bound: fault };
-}
 
 /**
  * The one lab add, the web's "+ Add a value" (AddLabTest.tsx) and the iPhone's lab page (US-25
@@ -654,320 +452,4 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
   };
   const rows = file.labValues.map((l) => (l.id === id ? { ...l, status: 'entered-in-error' as const } : l));
   return { ok: true, file: withRow(file, 'labValues', [...rows, row], now), row };
-}
-
-// ---------------------------------------------------------------------------
-// A blood test moved to the day it was drawn (US-04 AC5)
-// ---------------------------------------------------------------------------
-
-type ClinicalRow = FileMeasurement | FileLabValue;
-
-/** A moving row and the active row already on the new day in its slot. */
-export interface MoveClash { moving: ClinicalRow; held: ClinicalRow }
-
-/** One answer per clash, keyed by the held row's id. */
-export type MoveKeep = Record<string, 'moving' | 'held'>;
-
-/** What a move would do, for the page to show before anything is written. */
-export interface MovePlan {
-  /** `YYYY-MM-DD`. */
-  to: string;
-  /** Every active blood test row on `from`: core metrics (PSA too) and lab values. Never a vital. */
-  rows: ClinicalRow[];
-  /** A different value already on `to`: the person answers each one. */
-  clashes: MoveClash[];
-  /** The same quantity already on `to`: asked nothing; the moving row flips and the held one stays. */
-  matches: MoveClash[];
-  /** An uploaded document is dated `from`. It keeps its own date. */
-  documentDated: boolean;
-}
-
-export interface MoveBloodTestRequest extends EditContext {
-  from: string;
-  to: string;
-  /** The ids of the plan's `rows`, as the page showed them. */
-  expectedIds: string[];
-  keep: MoveKeep;
-  source?: MeasurementSource;
-}
-
-/** A refused move: a write's refusal, or one of the move's own. Kept apart
- *  from `EditRejectionReason`, the agents' refusal words, since no agent moves
- *  a test. `existing` is one of the two rows on `duplicate-slot`. */
-export type MoveRejection = Omit<EditRejection, 'reason'> & { reason: EditRejectionReason | 'same-day' | 'empty-day' | 'duplicate-slot' };
-
-export type MoveResult = { ok: true; file: RoadmapFile; rows: ClinicalRow[] } | MoveRejection;
-
-/** A clinical row with the comparator this build reads in it (`effectiveComparator`). */
-const effective = <R extends ClinicalRow>(file: RoadmapFile, row: R): R =>
-  withEffectiveComparator<ClinicalRow>('metricType' in row ? file.measurements : file.labValues, row) as R;
-/** Every blood test is a lab row (US-66 AC1); a measurement is a vital. */
-const isBloodTestRow = (row: ClinicalRow) => !('metricType' in row);
-const metricOf = (row: ClinicalRow) => ('metricType' in row ? row.metricType : row.metricName);
-
-/** Every active row on `day` that `pick` takes, measurements then lab values. */
-function activeOn(file: RoadmapFile, day: string, pick: (row: ClinicalRow) => boolean = () => true): ClinicalRow[] {
-  const lists: ClinicalRow[][] = [file.measurements, file.labValues];
-  return lists.flatMap((list) => list.filter((row) => isActive(row) && dayOf(row.recordedAt ?? '') === day && pick(row)));
-}
-
-/**
- * Plan a move of the blood test on `from` to `to`. The day is checked as any
- * write's is (rule 9). A day holding two active values for one test that
- * moves, on either side, is refused: the person corrects one first, so a
- * move never carries a broken slot onto another day.
- */
-export function planBloodTestMove(file: RoadmapFile, from: string, to: string, ctx: EditContext): MovePlan | MoveRejection {
-  const day = resolveRecordedAt(to, ctx);
-  if (typeof day !== 'string') return day;
-  if (day === from) return reject('same-day', `The test is already on ${from}`);
-  const fromSlots = new Map<string, ClinicalRow>();
-  // Each row as this build reads it (US-12 AC20): an older build's stray comparator is not moved on.
-  for (const row of activeOn(file, from, isBloodTestRow).map((r) => effective(file, r))) {
-    const slot = slotOfRow(row);
-    const twin = fromSlots.get(slot);
-    if (twin) return reject('duplicate-slot', `${metricOf(row)} has two values on ${from}; correct one first`, twin);
-    fromSlots.set(slot, row);
-  }
-  const rows = [...fromSlots.values()];
-  if (rows.length === 0) return reject('empty-day', `No blood test value is saved on ${from}`);
-
-  const toSlots = new Map<string, ClinicalRow[]>();
-  for (const row of activeOn(file, day).map((r) => effective(file, r))) {
-    const slot = slotOfRow(row);
-    toSlots.set(slot, [...(toSlots.get(slot) ?? []), row]);
-  }
-  const clashes: MoveClash[] = [];
-  const matches: MoveClash[] = [];
-  for (const moving of rows) {
-    const holders = toSlots.get(slotOfRow(moving, day)) ?? [];
-    if (holders.length > 1) return reject('duplicate-slot', `${metricOf(moving)} has two values on ${day}; correct one first`, holders[0]);
-    const held = holders[0];
-    if (!held) continue;
-    const same = 'metricType' in moving
-      ? sameValue(moving.value, held.value) && moving.comparator === held.comparator
-      : !('metricType' in held) && sameLabQuantity(
-        { name: moving.metricName, value: moving.value, unit: moving.unit, comparator: moving.comparator },
-        { name: held.metricName, value: held.value, unit: held.unit, comparator: held.comparator });
-    (same ? matches : clashes).push({ moving, held });
-  }
-  const documentDated = file.documents.some((d) => !d.deleted && d.date === from);
-  return { to: day, rows, clashes, matches, documentDated };
-}
-
-/**
- * Move a whole blood test, as one edit, to the day it was really drawn
- * (US-04 AC5). The one correction that changes the day: each active blood
- * test row on `from` flips to `entered-in-error`, and a row on `to` carries
- * its value, unit, reference range and `correctsId`. Its `recordedAt` keeps
- * the old row's form (a bare day, or a datetime). Vitals stay; so does an
- * uploaded document's date.
- *
- * A clash on `to` is the person's answer: `moving` flips the held row too,
- * `held` keeps it and flips the moving row with no child. The same quantity
- * already there asks nothing and is kept, as `held` is.
- *
- * Refused as `value-changed`, writing nothing, unless the active rows on
- * `from` are exactly `expectedIds` and `keep` answers exactly the clashes: a
- * value added, corrected or moved on another device since the page showed the
- * plan, or a day emptied or doubled since, stops the whole move, so nothing
- * half-moves.
- */
-export function moveBloodTest(file: RoadmapFile, request: MoveBloodTestRequest): MoveResult {
-  const sameIds = (a: string[], b: string[]) => [...a].sort().join('\n') === [...b].sort().join('\n');
-  const changed = () => reject('value-changed', `The test on ${request.from} changed since it was shown; read the record again`);
-  if (!sameIds(activeOn(file, request.from, isBloodTestRow).map((r) => r.id), request.expectedIds)) return changed();
-  const plan = planBloodTestMove(file, request.from, request.to, request);
-  if (!('rows' in plan)) return plan;
-  if (!sameIds(plan.clashes.map((c) => c.held.id), Object.keys(request.keep))) return changed();
-
-  const { now } = request;
-  const source = request.source ?? 'manual_correction';
-  const flip = new Set<string>();
-  const added: ClinicalRow[] = [];
-  const clashOf = new Map([...plan.clashes, ...plan.matches].map((c) => [c.moving.id, c]));
-  for (const row of plan.rows) {
-    flip.add(row.id);
-    const clash = clashOf.get(row.id);
-    if (clash && request.keep[clash.held.id] !== 'moving') continue; // `held`, or the same quantity
-    if (clash) flip.add(clash.held.id);
-    const recordedAt = plan.to + row.recordedAt.slice(10);
-    // The moved copy keeps its original's root id, so an erase that listed
-    // the original takes it too, on a copy that had not seen the erase (AC5a).
-    const id = `${rootIdOf(row.id)}#mv-${newId().slice(0, 8)}`;
-    added.push('metricType' in row
-      ? createMeasurement({ id, metricType: row.metricType, value: row.value, recordedAt, createdAt: now, source, correctsId: row.id, ...comparatorOf(row) })
-      : { ...row, id, recordedAt, createdAt: now, source, status: 'active', correctsId: row.id });
-  }
-  const flipped = <T extends ClinicalRow>(r: T): T => (flip.has(r.id) ? { ...r, status: 'entered-in-error' } : r);
-  const next = stampUpdatedAt({
-    ...file,
-    measurements: [...file.measurements.map(flipped), ...added.filter((r): r is FileMeasurement => 'metricType' in r)],
-    labValues: [...file.labValues.map(flipped), ...added.filter((r): r is FileLabValue => !('metricType' in r))],
-  }, now);
-  return { ok: true, file: next, rows: added };
-}
-
-// ---------------------------------------------------------------------------
-// A reviewed batch, written at once
-// ---------------------------------------------------------------------------
-
-/**
- * One reviewed row on its way into the record. `correctsId` is set when the
- * reviewer chose "Replace" on a slot another writer already holds — it turns
- * the write into a FHIR correction instead of a skip. Core values are already
- * SI canonical, but still validated here. The date is the day the reviewer
- * confirmed. A lab row still carries the unit
- * the report PRINTED — the conversion to SI happens here, at the write, so
- * there is one conversion site and the review table shows what the lab said.
- */
-export type BulkRow =
-  | { kind: 'measurement'; metricType: string; value: number; recordedAt: string; source: MeasurementSource; correctsId?: string; comparator?: Comparator }
-  | {
-      kind: 'lab'; metricName: string; value: number; unit: string; referenceLow?: number | null; referenceHigh?: number | null;
-      recordedAt: string; source: MeasurementSource; correctsId?: string; comparator?: Comparator;
-    };
-
-/** One lab row the record would not store because the catalogue does not know
- *  that unit spelling for that test (US-21 phase 3): the key and the printed
- *  unit, never the value — that is what refusing the row protected. A number
- *  past its plausible range (`implausible`, US-21 AC26) is named only in
- *  `message`, the assistant's copy; the person's line names the bound. */
-export interface LabUnitRefusal {
-  key: string;
-  unit: string;
-  message: string;
-  /** Set when the test takes the spelling and the NUMBER was refused (US-21 AC15, AC26). */
-  fault?: CountFault;
-  /** For `implausible`: the end of the plausible range it passed, named without the value (US-21 AC26). */
-  bound?: 'above' | 'below';
-}
-
-export interface MeasurementRefusal {
-  /** Zero-based index in the submitted batch. */
-  index: number;
-  metricType: string;
-  reason: (typeof MEASUREMENT_REFUSAL_REASONS)[number];
-  message: string;
-  /** For `out-of-range`: which end of the accepted range it missed, so the
-   *  refusal can name that end without the value (US-35 AC17). Absent for a
-   *  blood pressure the wrong way up, whose message is `PRESSURE_ORDER` (US-02 AC8). */
-  bound?: 'above' | 'below';
-}
-
-export interface BulkAppendResult {
-  file: RoadmapFile;
-  saved: Array<FileMeasurement | FileLabValue>;
-  /** Rows that found their slot taken, or named a `correctsId` that was no longer the slot's active row. */
-  skippedDuplicates: number;
-  /**
-   * Lab rows refused because the catalogue does not know that unit spelling
-   * for that test, or, under a spelling it takes, for the number (`fault`,
-   * US-21 AC15). The caller SHOWS these — a silently dropped value is the
-   * failure this whole change exists to prevent — and counts one
-   * `lab_unit_refused` event per spelling refusal only.
-   */
-  refused: LabUnitRefusal[];
-  /** Invalid core rows, distinct from occupied slots and lab-unit refusals. */
-  measurementRefusals: MeasurementRefusal[];
-  futureRows: ReadonlySet<number>; // Indices of rows refused for their day.
-  outcomes: BulkRowOutcome[]; // each submitted row's outcome, by its index (US-13 AC13)
-}
-
-/**
- * The website's bulk save and the connector's import commit, as one rule
- * (US-35 AC8): a row naming `correctsId` supersedes that row only if it is
- * STILL the active row in the same slot — a stale id (superseded on another
- * device since review) is skipped, never appended, because two active rows in
- * one slot must not exist; a row without one is skipped if the slot is taken,
- * including by an earlier row of this batch. Rows are appended on their own
- * `recordedAt`; a correction keeps the old row's date, as `correctValue` does.
- */
-export function bulkAppendValues(file: RoadmapFile, rows: BulkRow[], now: string): BulkAppendResult {
-  // US-29 AC4a: the reader drops such a row, so the save's readback would miss it and every later save fail.
-  if (!rows.every((r) => isClinicalDay(r.recordedAt))) throw new Error('bulkAppendValues: every recordedAt must start with a real calendar day (YYYY-MM-DD)');
-  // Each array copied once; rows are pushed and flipped in place after — O(rows + N).
-  const measurements = [...file.measurements];
-  const labValues = [...file.labValues];
-  const saved: Array<FileMeasurement | FileLabValue> = [];
-  let skippedDuplicates = 0;
-  const futureRows = new Set<number>();
-  const held = slotIndex(file);
-  const taken = new Set(held.keys());
-  // One index per list: a `correctsId` of the other kind must miss, not land on that list's row at the same position.
-  const atMeasurement = new Map(measurements.map((m, i) => [m.id, i]));
-  const atLab = new Map(labValues.map((l, i) => [l.id, i]));
-
-  const refused: BulkAppendResult['refused'] = [];
-  const measurementRefusals: MeasurementRefusal[] = [];
-  const pressure = pressureDayFaults(rows, (metric, day) => held.get(slotKey('measurement', metric, day)), (metric, value) => !measurementValueFault(metric, value));
-  const { outcomes, settle } = outcomeLog(() => ({ saved: saved.length, skipped: skippedDuplicates }));
-
-  for (const [index, input] of rows.entries()) {
-    // A lab row is CONVERTED before its slot is touched: a refused row must
-    // not flip the active row it was going to replace.
-    let makeRow: (recordedAt: string, correctsId: string | null) => FileMeasurement | FileLabValue;
-    if (index > 0) settle();
-    if (!input.correctsId && !canWriteDay(dayOf(input.recordedAt), now)) { futureRows.add(index); continue; } // a correction keeps its day (US-03 AC18)
-    const { named, asLab, metric, slot: slotKind } = bulkRowTarget(input); // Brad D5 (US-66 AC6)
-    if (input.kind === 'lab' && asLab) {
-      const entry = resolveLabCatalogEntry(metric);
-      const stored = toStoredLab(entry, input.value, input.unit, input.referenceLow, input.referenceHigh);
-      if ('ok' in stored) {
-        refused.push({ key: entry?.key ?? foldName(metric), unit: input.unit, message: stored.message, ...(stored.fault ? { fault: stored.fault } : null), ...(stored.bound ? { bound: stored.bound } : null) });
-        continue;
-      }
-      makeRow = (recordedAt, correctsId) => createLabValue({
-        id: newId(), metricName: metric, ...stored,
-        recordedAt, createdAt: now, source: input.source, correctsId, ...comparatorOf(input),
-      });
-    } else {
-      const core = input.kind === 'lab' ? coreStored(named!, input.value, input.unit, input.referenceLow, input.referenceHigh) : null;
-      if (input.kind === 'lab' && !core) {
-        refused.push({ key: metric, unit: input.unit, message: coreUnitRefusal(named!, input.unit).message });
-        continue;
-      }
-      const value = core?.value ?? input.value;
-      if (!(METRIC_TYPES as readonly string[]).includes(metric)) {
-        measurementRefusals.push({ index, metricType: metric, reason: 'unknown-metric', message: 'Unknown core metric' });
-        continue;
-      }
-      const invalid = measurementValueFault(metric, value);
-      if (invalid) {
-        measurementRefusals.push(Number.isFinite(value)
-          ? { index, metricType: metric, reason: 'out-of-range', message: invalid.message, bound: value > UNIT_DEFS[metric as MetricType].validationRange.si.max ? 'above' : 'below' }
-          : { index, metricType: metric, reason: 'invalid-value', message: invalid.message });
-        continue;
-      }
-      const pair = OTHER_HALF.has(metric) ? pressure.get(dayOf(input.recordedAt)) : undefined;
-      if (pair) {
-        measurementRefusals.push({ index, metricType: metric, reason: pair.reason, message: pair.message });
-        continue;
-      }
-      makeRow = (recordedAt, correctsId) => (isBloodTestKey(metric)
-        ? createCoreRow({ id: newId(), metric, value, ...(core ? { referenceLow: core.referenceLow, referenceHigh: core.referenceHigh } : null), recordedAt, createdAt: now, source: input.source, correctsId, ...comparatorOf(input) })
-        : createMeasurement({ id: newId(), metricType: metric, value, recordedAt, createdAt: now, source: input.source, correctsId, ...comparatorOf(input) }));
-    }
-    const slot = slotKey(slotKind, metric, input.recordedAt);
-    const inLabs = asLab || isBloodTestKey(metric);
-    const list: Array<FileMeasurement | FileLabValue> = inLabs ? labValues : measurements;
-    if (input.correctsId) {
-      const index = (inLabs ? atLab : atMeasurement).get(input.correctsId);
-      const old = index === undefined ? undefined : list[index];
-      if (!old || !isActive(old) || slotOfRow(old) !== slot) { skippedDuplicates++; continue; }
-      list[index!] = { ...old, status: 'entered-in-error' };
-      const row = makeRow(old.recordedAt, old.id);
-      list.push(row);
-      saved.push(row);
-      continue;
-    }
-    if (taken.has(slot)) { skippedDuplicates++; continue; }
-    taken.add(slot);
-    const row = makeRow(input.recordedAt, null);
-    list.push(row);
-    saved.push(row);
-  }
-  if (rows.length) settle();
-  const next = saved.length ? stampUpdatedAt({ ...file, measurements, labValues }, now) : file;
-  return { file: next, saved, skippedDuplicates, refused, measurementRefusals, futureRows, outcomes };
 }

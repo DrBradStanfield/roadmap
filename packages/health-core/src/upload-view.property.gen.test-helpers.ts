@@ -3,7 +3,8 @@
  * draws the same sequence only while that order holds). The harness: upload-view.property.test-helpers.ts.
  */
 import { UNDATED_PREVIOUS, type AdditionalLabValue, type ExtractedValue, type UnifiedExtractionResult } from './lab-extraction';
-import { bulkAppendValues, validDay, type BulkRow } from './record-edits';
+import { validDay } from './record-edits';
+import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import { knownAs, knownIndex } from './upload-known';
 import { reportedToCanonical } from './units-reported';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';

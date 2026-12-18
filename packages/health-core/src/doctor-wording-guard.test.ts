@@ -3,6 +3,7 @@
 // step), its "why" reasons, the stat tiles, the medication form, the medicine guides and the US supplement
 // overlay, and fails if an instruction-style title, an imperative, a condition label or a retired
 // sentence comes back.
+import { SUPPLEMENT_GUIDE } from './card-wording-general';
 import { describe, expect, it } from 'vitest';
 import { calculateHealthResults } from './calculations';
 import { statTiles } from './stat-tiles';
@@ -142,8 +143,8 @@ describe('US-07 AC17: doctor-discussion wording guard', () => {
     expect(shown.lpaCards.some((d) => d.includes('Statin: not tolerated'))).toBe(true);
   });
 
-  it('every supplement card ends with its doctor line, the US overlay too', () => {
-    expect(shown.supplements.filter((d) => !d.endsWith(SUPPLEMENT_LINE))).toEqual([]);
+  it('omits the repeated closing sentence from every supplement, including US variants (AC35)', () => {
+    expect(shown.supplements.some(description => description.includes(SUPPLEMENT_LINE))).toBe(false);
   });
 
   // US-07 AC32: the line goes when every medicine the checklist names is taken.
@@ -234,8 +235,8 @@ describe('US-07 AC19: medicine names start with a capital', () => {
     ]) expect(joined).toContain(phrase);
   });
 
-  it('no shown text carries "(listed first)" or a medicine name in lower case', () => {
+  it('only the guide’s D3/K2 warning uses lower-case warfarin, and no text carries "(listed first)"', () => {
     expect(all.filter((t) => t.includes('(listed first)'))).toEqual([]);
-    expect([...new Set(all.filter((t) => LOWER_CASE_NAME.test(t)))]).toEqual([]);
+    expect([...new Set(all.filter((t) => LOWER_CASE_NAME.test(t)))]).toEqual([SUPPLEMENT_GUIDE.VITAMIN_D3_K2]);
   });
 });

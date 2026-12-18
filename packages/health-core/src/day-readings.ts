@@ -1,5 +1,5 @@
 // A value's days as My data's rows and value pages read them (US-62 AC8, AC45), one copy for the
-// web (MyDataRows.tsx, ValuePage.tsx) and the iPhone engine (ios/engine/my-data.ts): one active
+// web (MyDataRows.tsx, ValuePage.tsx) and the iPhone engine (record-rows.ts): one active
 // value per day, newest first, and a blood pressure as the days both halves were read. The input
 // is what both stores hand their rows: `currentValueRows`, the web's as `valueView` rows.
 // The plan reads its blood pressure here too (`planCurrentRows`, US-07 AC30), so no reader differs.
