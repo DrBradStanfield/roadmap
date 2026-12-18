@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// One library page for reading (US-77): its group, title and summary, then each section with its heading
-/// and blocks (paragraphs, bullets, numbered steps, Dr Brad's view, a note), then its sources as links. The
-/// text is the data's, drawn as given. A comfortable measure on wide screens, Dynamic Type throughout, a
-/// heading trait on every heading for VoiceOver.
+/// One library page for reading (US-77), drawn by the reading template (`LibraryReader`): its group, title and
+/// summary, then each section with its heading and blocks (paragraphs, bullets, numbered steps, Dr Brad's view, a
+/// note), then its sources. The text is the data's, drawn as given. A comfortable measure on wide screens, Dynamic
+/// Type throughout, a heading trait on every heading for VoiceOver.
 struct LibraryPageView: View {
     let engine: HealthEngine
     let id: String
-    @State private var load = LibraryLoad<LibraryPage>.loading
+    @State private var load = LibraryLoad<LibraryRead>.loading
     @Environment(LibraryPresence.self) private var presence: LibraryPresence?
     @Environment(\.analytics) private var analytics
 
@@ -16,7 +16,7 @@ struct LibraryPageView: View {
         .background(Color(.systemBackground))
         .navigationTitle(load.title)
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: id) { load = LibraryLoad(try? await engine.libraryPage(id: id)) }
+        .task(id: id) { load = await LibraryLoad(engine.libraryRead(id: id)) }
         // US-77's usage signal: that a page was opened, never which.
         .onAppear {
             presence?.pagesOpen += 1
@@ -26,41 +26,51 @@ struct LibraryPageView: View {
     }
 }
 
-extension LibraryLoad<LibraryPage> {
+extension LibraryLoad<LibraryRead> {
     /// The bar's title once the page is read.
-    var title: String { if case .loaded(let page) = self { page.title } else { "" } }
+    var title: String { if case .loaded(let read) = self { read.page.title } else { "" } }
 
-    /// The load drawn: a spinner, the page unavailable, or the page, as `shown` gives it, to read.
-    func reading(_ shown: (LibraryPage) -> LibraryPage = { $0 }) -> some View {
+    /// The load drawn: a spinner, the page unavailable, or the page to read.
+    func reading() -> some View {
         Group {
             switch self {
             case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed: LibraryUnavailable()
-            case .loaded(let page): LibraryReader(page: shown(page))
+            case .loaded(let read): LibraryReader(read: read)
             }
         }
     }
 }
 
-/// The page's text, laid out for reading.
+extension HealthEngine {
+    /// A page and how it reads: health-core's reading, or the page's plain blocks without one. Nil for no page.
+    func libraryRead(id: String) -> LibraryRead? {
+        guard let page = try? libraryPage(id: id) else { return nil }
+        return LibraryRead(page: page, reading: libraryReading(id: id) ?? .plain(page))
+    }
+}
+
+/// The reading template every library page gets: a quiet group label, the title, the summary as the takeaway, then
+/// each section as health-core reads it (`LibraryReading`), with generous space between, and the sources folded at
+/// the end. The words are the page's, whole.
 struct LibraryReader: View {
-    let page: LibraryPage
+    let read: LibraryRead
+    private var page: LibraryPage { read.page }
     /// The widest line of text: about 70 characters of body text, so a line is easy to follow on an iPad.
     @ScaledMetric(relativeTo: .body) private var measure = 620.0
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 0) {
                 header
-                ForEach(Array(page.sections.enumerated()), id: \.offset) { _, section in
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text(section.heading)
-                            .font(.title3.weight(.semibold))
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(Array(section.blocks.enumerated()), id: \.offset) { _, block in LibraryBlockView(block: block) }
+                // Lazy, so a drawing further down plays when it comes on screen, not while the page opens.
+                LazyVStack(alignment: .leading, spacing: 44) {
+                    ForEach(Array(read.reading.sections.enumerated()), id: \.offset) { _, section in
+                        ReadingSectionView(section: section)
                     }
                 }
-                if !page.sources.isEmpty { LibrarySources(sources: page.sources) }
+                .padding(.top, 36)
+                if !page.sources.isEmpty { LibrarySources(sources: page.sources, folds: true).padding(.top, 48) }
             }
             .frame(maxWidth: measure, alignment: .leading)
             .padding(.horizontal, 20)
@@ -71,128 +81,81 @@ struct LibraryReader: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LibraryGroupStyle(page.group).title
-                .font(.subheadline.weight(.medium))
+        VStack(alignment: .leading, spacing: 0) {
+            // The group, small and quiet: where the page sits in the library, not what it says.
+            Text(page.group)
+                .font(.footnote.weight(.semibold))
+                .textCase(.uppercase)
+                .tracking(0.8)
                 .foregroundStyle(.secondary)
+                .padding(.bottom, 6)
             Text(page.title)
                 .font(.largeTitle.weight(.bold))
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 16)
+            // The summary as the takeaway: full contrast, a fine accent rule beside it.
             Text(page.summary)
                 .font(.title3)
-                .foregroundStyle(.secondary)
                 .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) { Capsule().fill(Color.accentColor).frame(width: 3).accessibilityHidden(true) }
         }
     }
 }
 
-/// One block of a section.
-struct LibraryBlockView: View {
-    let block: LibraryPage.Block
-    /// A step's number sits in a circle that grows with the text.
-    @ScaledMetric(relativeTo: .body) private var stepSize = 26.0
+/// One section: its heading close above its text, a leading drawing above the text and a following one below it.
+/// The section holds its drawing's playback; when the drawing goes with the section's steps, the step being drawn is
+/// marked, and once the play is over a tap on a step shows that step's moment in the drawing.
+struct ReadingSectionView: View {
+    let section: LibraryReadingSection
+    @State private var playback = FigurePlayback.ready
+
+    private var figure: LibraryFigureKey? { section.figure.flatMap { $0.drawn ? $0 : nil } }
+    private var leads: Bool { section.figurePlace == .leads }
+    private var urgent: Bool { section.urgent == true }
 
     var body: some View {
-        switch block {
-        case .paragraph(let text):
-            Prose(text)
-        case .bullets(let items):
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Circle().fill(Color.accentColor).frame(width: 6, height: 6)
-                            .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 4 }
-                            .accessibilityHidden(true)
-                        Prose(item)
-                    }
-                }
-            }
-        case .steps(let items):
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("\(index + 1)")
-                            .font(.subheadline.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(Color.accentColor)
-                            .frame(minWidth: stepSize, minHeight: stepSize)
-                            .background(Color.accentColor.opacity(Color.statusFill), in: Circle())
-                            .accessibilityLabel("Step \(index + 1)")
-                        Prose(item)
-                    }
-                }
-            }
-        case .view(let label, let paragraphs):
-            VStack(alignment: .leading, spacing: 10) {
-                Label(label, systemImage: "quote.opening")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, text in Prose(text) }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(alignment: .leading) {
-                UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 14, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.6))
-                    .frame(width: 4)
-            }
-            .accessibilityElement(children: .contain)
-        case .note(let text):
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(text).font(.callout).foregroundStyle(.secondary).lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-    }
-}
-
-/// Body text for reading: the body style, a little extra leading, never cut short.
-private struct Prose: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text).font(.body).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// The page's sources, each a link that opens in Safari; a source with no https address shows as text.
-struct LibrarySources: View {
-    let sources: [LibraryPage.Source]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Divider().padding(.bottom, 16)
-            Text("Sources").font(.headline).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
-            // Each source a full-width row at least 44 pt tall, so a tap lands on the one meant.
-            ForEach(sources, id: \.self) { source in
-                if let url = source.link {
-                    Link(destination: url) { row(source.label, symbol: "arrow.up.right.square") }
-                        .accessibilityHint("Opens in Safari")
+        VStack(alignment: .leading, spacing: 16) {
+            Text(section.heading)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(urgent ? Color.status("urgent") : Color.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let figure, leads { FigureStage(figure: figure, playback: playback, send: send).padding(.bottom, 6) }
+            ForEach(Array(section.pieces.enumerated()), id: \.offset) { _, piece in
+                if case .list(let lead, true, let items) = piece, let figure, figure.tiesSteps(items.count) {
+                    ListPiece(lead: lead, ordered: true, items: items, marked: playback.markedStep) { send(.tapped(step: $0)) }
                 } else {
-                    row(source.label, symbol: nil).foregroundStyle(.secondary)
+                    ReadingPieceView(piece: piece)
                 }
             }
+            if let figure, !leads { FigureStage(figure: figure, playback: playback, send: send).padding(.top, 6) }
         }
+        // An urgent section (call your emergency number) stands on a soft ground of the urgent tone, so it is found first.
+        .padding(urgent ? 18 : 0)
+        .background { if urgent { RoundedRectangle.cardShape.fill(Color.status("urgent").opacity(0.08)) } }
     }
 
-    /// One source's row: the link symbol (a blank of its width for a plain source, so labels line up), then the label.
-    private func row(_ label: String, symbol: String?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: symbol ?? "arrow.up.right.square").opacity(symbol == nil ? 0 : 1).accessibilityHidden(true)
-            Text(label).multilineTextAlignment(.leading)
+    /// Takes the next playback state. A play runs one linear clock segment by segment, each segment's end sending
+    /// the next; Reduce Motion's first frame is the finished one, with nothing moving.
+    private func send(_ event: FigurePlayback.Event) {
+        guard let figure else { return }
+        let ends = figure.segmentEnds
+        let next = FigurePlayback.transition(playback, event, segments: ends.count)
+        guard next != playback else { return }
+        switch next {
+        case .playing(let run, let segment):
+            let length = ends[segment] - (segment == 0 ? 0 : ends[segment - 1])
+            withAnimation(.linear(duration: figure.duration * length)) { playback = next } completion: {
+                send(.finished(run: run, segment: segment))
+            }
+        case .settled where playback == .ready:
+            playback = next
+        default:
+            withAnimation(.easeInOut(duration: 0.3)) { playback = next }
         }
-        .font(.footnote)
-        // The same padding on every row, so one- and two-line sources keep one rhythm.
-        .padding(.vertical, 11)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
     }
 }
 
@@ -214,4 +177,68 @@ struct AboutLibraryLink: View {
             }
         }
     }
+}
+
+/// The missing-waist card's way to the measuring steps (2026-12-18): a row at the foot of "Measure your waist
+/// circumference", inside the card under a hairline, that opens the waist's own About page, where "Measuring your
+/// waist" comes first. The page and its title are the engine's (`aboutPage(for: "waist")`), so the row says only what
+/// the About link on the waist's page says. Nothing is drawn until the engine has named the page, and no row when it
+/// has none. My health pushes the page (`open`), as it pushes a metric's page.
+struct MeasureWaistLink: View {
+    let engine: HealthEngine
+    let open: (LibraryLink) -> Void
+    @State private var link: LibraryLink?
+
+    var body: some View {
+        Group {
+            if let link {
+                Divider().padding(.leading, 16)
+                Button { open(link) } label: {
+                    HStack(spacing: 12) {
+                        Label("About \(link.title)", systemImage: "book.closed")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    // The whole row, edge to edge and 48 pt tall, is the one hit target.
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+            } else {
+                // Nothing to see, but something on screen, so the task below runs.
+                Color.clear.frame(height: 0).accessibilityHidden(true)
+            }
+        }
+        .task { link = try? await engine.aboutPage(for: "waist") }
+    }
+}
+
+#Preview("Weight and waist") {
+    NavigationStack { LibraryPageView(engine: try! HealthEngine(), id: "weight-waist") }
+}
+
+#Preview("Dark") {
+    NavigationStack { LibraryPageView(engine: try! HealthEngine(), id: "weight-waist") }
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Largest text") {
+    NavigationStack { LibraryPageView(engine: try! HealthEngine(), id: "weight-waist") }
+        .dynamicTypeSize(.accessibility5)
+}
+
+#Preview("Reduce Motion") {
+    NavigationStack { LibraryPageView(engine: try! HealthEngine(), id: "weight-waist") }
+        .environment(\._accessibilityReduceMotion, true)
+}
+
+#Preview("A page with no drawing") {
+    NavigationStack { LibraryPageView(engine: try! HealthEngine(), id: "blood-pressure") }
 }
