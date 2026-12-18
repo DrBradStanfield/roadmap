@@ -3,6 +3,7 @@
 import * as z from '../../packages/health-core/src/zod';
 import { text, flag, number } from './contract-wire';
 import { maybe } from './contract-upload-view';
+import { section, source } from './contract-library';
 
 const map = <T extends z.ZodMiniType>(type: T) => z.record(text, type);
 const strings = z.array(text);
@@ -103,10 +104,16 @@ const tile = z.object({
   status: maybe(z.object({ label: text }).check(z.meta({ id: 'TileStatus' }))), about: text,
 }).check(z.meta({ id: 'StatTile' }));
 const view = z.object({ screening: text, label: text, paragraphs: strings }).check(z.meta({ id: 'ScreeningView' }));
-// The plan has no tag. A failed plan sends only error and planError.
+// US-77 AC32: the question cards the record offers, and where each sits in its topic.
+const placement = z.object({ underRows: strings, amongCards: strings, cardsAbove: integer, last: strings }).check(z.meta({ id: 'QuestionPlacement' }));
+const questionCard = z.object({
+  id: text, label: text, lead: text, intro: word, sections: z.array(section), sources: z.array(source),
+}).check(z.meta({ id: 'QuestionCard' }));
+const questions = z.object({ cards: z.array(questionCard), topics: map(placement) }).check(z.meta({ id: 'QuestionCards' }));
+// The plan has no tag. A failed plan sends only error and planError, and the question cards.
 const plan = z.object({
   sections: maybe(sections), tiles: maybe(z.array(tile)), error: word, planError: maybe(flag),
-  usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)),
+  usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)), questions: maybe(questions),
 }).check(z.meta({ id: 'ScreenPlan' }));
 export const SCREEN = z.object({ myData: data, plan, movedRecord: word }).check(z.meta({ id: 'ScreenAnswer' }));
 
