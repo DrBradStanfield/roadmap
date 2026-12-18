@@ -98,13 +98,15 @@ struct FigureStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let step = playback.shownStep.flatMap { $0 < figure.segmentEnds.count ? $0 : nil }
         ZStack {
-            if let step = playback.shownStep, step < figure.segmentEnds.count {
+            // The play stays on stage for the stage's whole life, only hidden under a tapped step's moment, so its clock
+            // keeps the settled value and a replay animates from there instead of starting at the first segment's end.
+            Clocked(clock: playback.clock(figure.segmentEnds), run: playback.run) { figure.drawing(at: $0) }
+                .animation(.easeInOut(duration: 0.3)) { $0.opacity(step == nil ? 1 : 0) }
+            if let step {
                 figure.drawing(at: figure.segmentEnds[step])
                     .id(step)
-                    .transition(.opacity.animation(.easeInOut(duration: 0.3)))
-            } else {
-                Clocked(clock: playback.clock(figure.segmentEnds), run: playback.run) { figure.drawing(at: $0) }
                     .transition(.opacity.animation(.easeInOut(duration: 0.3)))
             }
         }

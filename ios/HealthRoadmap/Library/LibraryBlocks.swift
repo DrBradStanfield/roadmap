@@ -2,41 +2,12 @@ import SwiftUI
 
 /// The reading template's blocks, shared by library pages and question cards (US-77): paragraphs, bullets with
 /// hanging indents, numbered steps joined by a fine line, Dr Brad's view on a tinted ground, a note with an
-/// information symbol, and the sources. Each draws the data's text as given, whole, never cut short.
+/// information symbol, and the sources. Each draws the data's text as given, whole, never cut short. A block is
+/// drawn as its piece, so `ReadingPieceView` is the one place each kind is drawn.
 struct LibraryBlockView: View {
     let block: LibraryPage.Block
 
-    var body: some View {
-        switch block {
-        case .paragraph(let text):
-            Prose(text)
-        case .bullets(let items):
-            ListPiece(lead: nil, ordered: false, items: items.map { LibraryReadingItem(label: nil, text: $0) })
-        case .steps(let items):
-            ListPiece(lead: nil, ordered: true, items: items.map { LibraryReadingItem(label: nil, text: $0) })
-        case .view(let label, let paragraphs):
-            VStack(alignment: .leading, spacing: 10) {
-                Label(label, systemImage: "quote.opening")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, text in Prose(text) }
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .accessibilityElement(children: .contain)
-        case .note(let text):
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(text).font(.callout).foregroundStyle(.secondary).lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-    }
+    var body: some View { ReadingPieceView(piece: .init(block: block)) }
 }
 
 /// Steps as a numbered sequence down the page, each number joined to the next by a fine line. Beside a drawing that
@@ -112,11 +83,28 @@ struct ReadingPieceView: View {
         case .list(let lead, let ordered, let items):
             ListPiece(lead: lead, ordered: ordered, items: items)
         case .paragraph(let text):
-            LibraryBlockView(block: .paragraph(text))
+            Prose(text)
         case .view(let label, let paragraphs):
-            LibraryBlockView(block: .view(label: label, paragraphs: paragraphs))
+            VStack(alignment: .leading, spacing: 10) {
+                Label(label, systemImage: "quote.opening")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, text in Prose(text) }
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .contain)
         case .note(let text):
-            LibraryBlockView(block: .note(text))
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
+                Text(text).font(.callout).foregroundStyle(.secondary).lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 }
