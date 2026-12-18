@@ -86,6 +86,7 @@ final class TourGuide {
         case .bringIntoView(let step): if let target = sight.targets[step] { scroll?(target) }
         case .logged(let step, let skipped): if let event = Analytics.Event.tip(step, skipped: skipped) { analytics?.event(event) }
         case .openLabUpload: openLabUpload?()
+        case .toTop: scroll?(.top)
         case .tourEnded: ended?()
         }
     }

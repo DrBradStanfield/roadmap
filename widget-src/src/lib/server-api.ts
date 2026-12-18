@@ -3,7 +3,8 @@ import { type GUIDE_PLACEMENTS, type LPA_CHECK_ANSWERS, type ProductEventName, t
 import type { LpaUnit, MetricType } from '@roadmap/health-core/units';
 import type { MeasurementRefusal } from '@roadmap/health-core/record-edits';
 import type { UsProduct } from '@roadmap/health-core/us-products';
-import { safeGetItem, safeRemoveItem, safeSetItem } from './storage';
+import { VISITOR_ID_KEY, EVENT_PREFIX } from './browser-keys';
+import { healthWritesAllowed, loggedOffSinceLoad, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
 import { SHOPIFY_SURFACE } from './build-flags';
 import { Sentry } from './sentry';
 import { randomId } from './random-id';
@@ -78,13 +79,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function getVisitorId(): string {
   if (cachedVisitorId) return cachedVisitorId;
-  const KEY = 'hr_vid';
-  const stored = safeGetItem(KEY);
+  const stored = safeGetItem(VISITOR_ID_KEY);
   if (stored && UUID.test(stored)) { cachedVisitorId = stored; return stored; }
-  if (stored) safeRemoveItem(KEY);
+  if (stored && healthWritesAllowed()) safeRemoveItem(VISITOR_ID_KEY);
   const id = randomId();
   // The server takes only a UUID: randomId's last-resort id serves this page alone.
-  if (UUID.test(id)) safeSetItem(KEY, id);
+  if (healthWritesAllowed() && UUID.test(id)) safeSetItem(VISITOR_ID_KEY, id);
   cachedVisitorId = id;
   return id;
 }
@@ -157,7 +157,7 @@ export function trackProductEvent(
    *  out-of-range refusal, which the row may not carry (US-35 AC17). */
   localDetail?: string,
 ): void {
-  if (!SHOPIFY_SURFACE) return;
+  if (!SHOPIFY_SURFACE || loggedOffSinceLoad()) return;
   if (!(PER_ACTION_EVENT_NAMES as readonly string[]).includes(eventName)) {
     try {
       // Counted per (test, spelling), and a refused value per (metric, word):
@@ -174,7 +174,7 @@ export function trackProductEvent(
         : metadata?.placement ? `_${metadata.placement}`
         // Per provider, so a tab that tries Dropbox then Drive counts both (US-09 AC22).
         : eventName.startsWith('cloud_connect_') && metadata?.provider ? `_${metadata.provider}` : '';
-      const sentKey = `hr_pe_${eventName}${detail}`;
+      const sentKey = `${EVENT_PREFIX}${eventName}${detail}`;
       if (sessionStorage.getItem(sentKey)) return;
       sessionStorage.setItem(sentKey, '1');
     } catch { /* sessionStorage unavailable — still send once */ }

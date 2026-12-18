@@ -570,31 +570,8 @@
         }
       ]
     },
-    {
-      "id": "supplement-micronutrient-base",
-      "category": "supplements",
-      "priority": "info",
-      "title": "Micronutrient base",
-      "description": "A COSMOS trial sub-study (2023) found that a daily multivitamin improved cognitive function in older adults — evidence that broad micronutrient support may benefit brain health alongside filling common dietary gaps.",
-      "ingredients": [
-        "Methylated B-complex",
-        "Vitamin D3 with K2",
-        "Magnesium taurate",
-        "Trace minerals in glycinate form",
-        "Lutein and zeaxanthin",
-        "TMG (trimethylglycine)",
-        "Lycopene"
-      ],
-      "link": null,
-      "reason": null,
-      "guidelines": [],
-      "references": [
-        {
-          "label": "Baker 2023 – Multivitamin & cognitive function: COSMOS trial (Alzheimers Dement)",
-          "url": "https://doi.org/10.1002/alz.12767"
-        }
-      ]
-    },
+    {"id": "supplement-micronutrient-base", "category": "supplements", "priority": "info", "title": "Daily multivitamin-mineral", "description": "COSMOS randomized 21,442 US adults (women aged 65 and over, men aged 60 and over) to a daily multivitamin-mineral supplement or a placebo. A 2024 meta-analysis of three cognitive studies within COSMOS (5,203 people) found the daily multivitamin improved global cognition and episodic memory compared with placebo. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.", "ingredients": ["Methylated B-complex", "Vitamin D3 with K2", "Magnesium taurate", "Trace minerals in glycinate form", "Lutein and zeaxanthin", "TMG (trimethylglycine)", "Lycopene"], "link": null, "reason": null, "guidelines": [], "references": [{"label": "COSMOS, NCT02422745", "url": "https://clinicaltrials.gov/study/NCT02422745"}, {"label": "Vyas et al., Am J Clin Nutr 2024", "url": "https://doi.org/10.1016/j.ajcnut.2023.12.011"}, {"label": "Theuwissen 2013 – Low-dose vitamin K2 (MK-7) and oral anticoagulant stability (J Thromb Haemost)", "url": "https://doi.org/10.1111/jth.12203"}, {"label": "USPSTF 2022 – Vitamin, mineral and multivitamin supplementation: recommendation statement", "url": "https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication"}]},
+    {"id": "supplement-vitamin-d3-k2", "category": "supplements", "priority": "info", "title": "Vitamin D3 and vitamin K2", "description": "Vitamin D3 supports calcium absorption in the gut and plays a role in bone mineralization. Vitamin K2 activates osteocalcin, a protein that binds calcium in bone. MK-7 is the long-chain menaquinone form with the longest half-life of the K2 forms studied. A meta-analysis of 8 randomized controlled trials found combined vitamin K and D supplementation was associated with improved bone mineral density and reduced undercarboxylated osteocalcin. Vitamin K2 can affect blood clotting, so anyone taking a blood thinner such as warfarin should speak to their doctor first.", "ingredients": [], "link": null, "reason": null, "guidelines": [], "references": [{"label": "Kuang et al., Food Funct 2020", "url": "https://doi.org/10.1039/c9fo03063h"}, {"label": "Theuwissen 2013 – Low-dose vitamin K2 (MK-7) and oral anticoagulant stability (J Thromb Haemost)", "url": "https://doi.org/10.1111/jth.12203"}]},
     {
       "id": "supplement-creatine",
       "category": "supplements",
@@ -633,6 +610,11 @@
         }
       ]
     },
+    {"id": "supplement-hyaluronic-acid", "category": "supplements", "priority": "info", "title": "Hyaluronic acid", "description": "Hyaluronic acid taken by mouth has been tested for skin in double-blind trials. In a trial of 60 women, those taking 200 mg a day for 28 days saw skin hydration rise by 10.6% and wrinkle depth fall by 18.8% from baseline. Both changes were greater than with placebo. In a 12-week trial in 150 adults, 120 mg a day improved skin hydration and elasticity.", "ingredients": [], "link": null, "reason": null, "guidelines": [], "references": [{"label": "Michelotti et al., Eur J Dermatol 2021", "url": "https://doi.org/10.1684/ejd.2021.4176"}, {"label": "Dolečková et al., Sci Rep 2025", "url": "https://doi.org/10.1038/s41598-025-32758-5"}]},
+    {"id": "supplement-lutein-zeaxanthin", "category": "supplements", "priority": "info", "title": "Lutein and zeaxanthin", "description": "Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene's lung cancer signal in former smokers.", "ingredients": [], "link": null, "reason": null, "guidelines": [], "references": [{"label": "Wilson 2021 – Lutein/zeaxanthin intake & macular pigment optical density: meta-analysis (Adv Nutr)", "url": "https://doi.org/10.1093/advances/nmab071"}, {"label": "AREDS 2001 – Vitamins C and E, beta-carotene and zinc for age-related macular degeneration: AREDS Report 8 (Arch Ophthalmol)", "url": "https://doi.org/10.1001/archopht.119.10.1417"}, {"label": "AREDS2 2013 – Lutein + zeaxanthin and omega-3 fatty acids for age-related macular degeneration (JAMA)", "url": "https://doi.org/10.1001/jama.2013.4997"}, {"label": "AREDS2 Report 28, 2022 – Long-term outcomes of lutein/zeaxanthin vs beta-carotene, including lung cancer (JAMA Ophthalmol)", "url": "https://doi.org/10.1001/jamaophthalmol.2022.1640"}]},
+    {"id": "supplement-lycopene", "category": "supplements", "priority": "info", "title": "Lycopene", "description": "Lycopene is the red carotenoid in tomatoes. A 2017 meta-analysis of tomato and lycopene trials found lycopene supplements lowered systolic blood pressure by about 5.7 mmHg on average.", "ingredients": [], "link": null, "reason": null, "guidelines": [], "references": [{"label": "Cheng et al., Atherosclerosis 2017", "url": "https://doi.org/10.1016/j.atherosclerosis.2017.01.009"}]},
+    {"id": "supplement-tmg", "category": "supplements", "priority": "info", "title": "TMG (trimethylglycine)", "description": "TMG lowers blood homocysteine, according to a meta-analysis of randomized trials. Small trials suggest it may improve strength and power.", "ingredients": [], "link": null, "reason": null, "guidelines": [], "references": [{"label": "McRae 2013 – Betaine supplementation decreases plasma homocysteine: meta-analysis (J Chiropr Med)", "url": "https://doi.org/10.1016/j.jcm.2012.11.001"}, {"label": "Lee 2010 – Betaine supplementation and strength and power performance (J Int Soc Sports Nutr)", "url": "https://doi.org/10.1186/1550-2783-7-27"}, {"label": "Pryor 2012 – Betaine supplementation and cycling sprint performance (J Int Soc Sports Nutr)", "url": "https://doi.org/10.1186/1550-2783-9-12"}, {"label": "Nobari 2021 – Chronic betaine supplementation in young soccer players: RCT (J Int Soc Sports Nutr)", "url": "https://doi.org/10.1186/s12970-021-00464-y"}]},
+    {"id": "supplement-taurine", "category": "supplements", "priority": "info", "title": "Taurine", "description": "Taurine is an amino acid found in high amounts in heart muscle, skeletal muscle and the brain. A 2025 meta-analysis of 34 randomized trials found taurine supplements lowered fasting blood glucose, total and LDL cholesterol, blood pressure and C-reactive protein, a marker of inflammation. The researchers found larger effects at doses of 1.5 to 3 g a day.", "ingredients": [], "link": null, "reason": null, "guidelines": [], "references": [{"label": "Nie et al., Nutr Rev 2025", "url": "https://doi.org/10.1093/nutrit/nuaf220"}]},
     {
       "id": "supplement-omega3",
       "category": "supplements",
@@ -658,27 +640,9 @@
         }
       ]
     },
-    {
-      "id": "supplement-sleep",
-      "category": "supplements",
-      "priority": "info",
-      "title": "Sleep support",
-      "description": "An umbrella review of meta-analyses found melatonin reduces the time taken to fall asleep and improves sleep quality, with a good safety profile — useful as part of a good sleep-hygiene routine.",
-      "ingredients": [
-        "Low-dose melatonin",
-        "Glycine",
-        "Magnesium glycinate"
-      ],
-      "link": null,
-      "reason": null,
-      "guidelines": [],
-      "references": [
-        {
-          "label": "Low 2020 – Melatonin efficacy for insomnia (J Psychiatr Res)",
-          "url": "https://doi.org/10.1016/j.jpsychires.2019.10.022"
-        }
-      ]
-    },
+    {"id": "supplement-sleep", "category": "supplements", "priority": "info", "title": "Melatonin", "description": "The body makes roughly 20 to 40 micrograms of melatonin a night. In a study of 2 mg and 4 mg tablets, only about 15% of an oral dose reached the bloodstream. In adults over 50, 0.3 mg raised night-time melatonin to normal levels, while 3 mg kept it raised into the daylight hours and lowered body temperature. An umbrella review found melatonin shortened the time to fall asleep and lengthened total sleep. Rules on buying melatonin differ by country: it is prescription-only in the UK and a scheduled medicine in Australia.", "ingredients": [], "link": null, "reason": null, "guidelines": [], "references": [{"label": "Fourtillan et al., 2001", "url": "https://doi.org/10.1152/ajpendo.2001.280.1.E11"}, {"label": "DeMuro et al., 2000", "url": "https://doi.org/10.1177/00912700022009422"}, {"label": "Zhdanova et al., 2001", "url": "https://doi.org/10.1210/jcem.86.10.7901"}, {"label": "Low et al., J Psychiatr Res 2020", "url": "https://doi.org/10.1016/j.jpsychires.2019.10.022"}]},
+    {"id": "supplement-glycine", "category": "supplements", "priority": "info", "title": "Glycine", "description": "Three small trials gave 3 g of glycine before bed: people rated their sleep better, fell asleep faster and felt less tired the next day. In one, overnight recordings showed people reached slow-wave sleep sooner. No trial reported fewer night-time wake-ups.", "ingredients": [], "link": null, "reason": null, "guidelines": [], "references": [{"label": "Inagawa et al., 2006", "url": "https://doi.org/10.1111/j.1479-8425.2006.00193.x"}, {"label": "Yamadera et al., 2007", "url": "https://doi.org/10.1111/j.1479-8425.2007.00262.x"}, {"label": "Bannai et al., 2012", "url": "https://doi.org/10.3389/fneur.2012.00061"}]},
+    {"id": "supplement-magnesium", "category": "supplements", "priority": "info", "title": "Magnesium", "description": "Magnesium is needed to convert vitamin D into its active hormone form, calcitriol. A 2021 review pooled two small trials that gave 500 to 729 mg a day of magnesium as magnesium oxide: people fell asleep about 17 minutes sooner than with placebo, and the evidence was rated low to very low quality. A 2025 trial in 155 adults with poor sleep gave 250 mg a day as magnesium bisglycinate: a sleep-difficulty questionnaire improved slightly more than with placebo, while a single sleep-quality rating did not differ.", "ingredients": [], "link": null, "reason": null, "guidelines": [], "references": [{"label": "Mah & Pitre, BMC Complement Med Ther 2021", "url": "https://doi.org/10.1186/s12906-021-03297-z"}, {"label": "Schuster et al., Nat Sci Sleep 2025", "url": "https://doi.org/10.2147/NSS.S524348"}, {"label": "Uwitonze & Razzaque, J Am Osteopath Assoc 2018", "url": "https://pubmed.ncbi.nlm.nih.gov/29480918/"}]},
     {
       "id": "skin-moisturizer",
       "category": "skin",

@@ -4,6 +4,7 @@
  * Works same-tab (separate React roots, in one bundle or two) and cross-tab (same origin).
  */
 
+import { loggedOffSinceLoad, logOffIdAtLoad } from './storage';
 import type { Key } from '@roadmap/health-core/chat-turn';
 import type { ChatConversation, ChatMessage } from './chat-api';
 
@@ -57,13 +58,14 @@ function getChannel(): BroadcastChannel | null {
 export function postSync(msg: SyncMessage): void {
   const ch = getChannel();
   if (!ch) return;
-  ch.postMessage(msg);
+  const data = logOffIdAtLoad === null ? msg : { ...msg, generation: logOffIdAtLoad };
+  ch.postMessage(data);
   // A channel never delivers to its own sender, and the store-wide bubble and the
   // embedded panel share this module (one chat bundle, US-15 AC97). So this page's
   // other chats get a copy too, a task later as the channel delivers; each ignores
   // its own instanceId. They get the sender's own object, so a receiver never
   // mutates a message. Nothing is handed on once the page has gone (pagehide).
-  const event = new MessageEvent('message', { data: msg });
+  const event = new MessageEvent('message', { data });
   setTimeout(() => {
     if (channel !== ch) return;
     for (const listener of [...listeners]) listener(event);
@@ -73,7 +75,9 @@ export function postSync(msg: SyncMessage): void {
 export function subscribeSync(handler: (msg: SyncMessage) => void): () => void {
   const ch = getChannel();
   if (!ch) return () => {};
-  const listener = (e: MessageEvent) => handler(e.data as SyncMessage);
+  const listener = ({ data }: MessageEvent<SyncMessage & { generation?: string }>) => {
+    if ((data?.generation ?? null) === logOffIdAtLoad && !loggedOffSinceLoad()) handler(data);
+  };
   listeners.add(listener);
   ch.addEventListener('message', listener);
   return () => { listeners.delete(listener); channel?.removeEventListener('message', listener); };

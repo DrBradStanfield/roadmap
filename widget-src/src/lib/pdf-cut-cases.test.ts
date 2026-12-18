@@ -1,5 +1,5 @@
 import { it } from 'vitest';
-import { cutText } from './cut-text';
+import { cutText } from '@roadmap/health-core/cut-text';
 import { checkTable } from './case-table.test-helpers';
 
 it('US-12 AC38 keeps text within the remaining page budget', async () => {
