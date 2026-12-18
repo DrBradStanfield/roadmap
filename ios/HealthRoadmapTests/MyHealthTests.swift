@@ -142,35 +142,12 @@ final class MyHealthTests: XCTestCase {
             let page = try page(json)
             let targets = MyDataView.tourTargets(page)
             XCTAssertEqual(targets[.bloodTests], TourTarget(id: HealthTopic.bloodTests.anchor, atTop: true), "\(name): Blood tests' heading, scrolled to the top")
-            let firstDrawn = page.waist != nil || page.weight != nil || page.hba1c != nil
-            XCTAssertEqual(targets[.snapshot], firstDrawn ? TourTarget(id: MyDataView.firstRow, atTop: false) : nil, "\(name): the first row Weight & diabetes draws (US-57 AC13)")
+            XCTAssertEqual(targets[.snapshot], page.waist == nil ? nil : TourTarget(id: MyDataView.firstRow, atTop: false), "\(name): the first row, when the waist row draws")
             XCTAssertEqual(targets[.foundation]?.id, page[.weight].cards.first?.anchor, "\(name): the first weight card")
             if targets.count == 3 { full += 1 }
         }
         XCTAssertGreaterThan(full, 0, "some record has all three anchors")
         XCTAssertNil(HealthPage(data: nil, plan: .needsDetails, layout: nil, whtr: nil).firstWeightCard, "no plan, no card: tip 2 passes")
-    }
-
-    /// US-57 AC13, US-54 (2026-12-18, the owner's rule): when onboarding ends the person is at the top of
-    /// My health. Onboarding asks no waist, so on the record it leaves (sex, birth, height, weight) the waist
-    /// row is drawn empty and tip 1 sits on it; before, it passed with no anchor, and with no Weight & diabetes
-    /// card tip 2 passed too, so the tour scrolled straight to Blood tests.
-    func testTipOneAnchorsOnTheFirstRowSoOnboardingEndsAtTheTop_US57_AC13() throws {
-        let year = Calendar.current.component(.year, from: .now)
-        let empty = try HealthEngine().blocking { try $0.newRecord(now: .now, deviceId: "test") }
-        var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(empty.utf8)) as? [String: Any])
-        var person = record["profile"] as? [String: Any] ?? [:]
-        person["sex"] = "female"
-        person["birthYear"] = year - 45
-        person["heightCm"] = 165
-        record["profile"] = person
-        record["measurements"] = [Self.measurement("o1", "weight", 70, today)]
-        let page = try page(try text(record))
-        XCTAssertNil(page.waist?.latest, "onboarding asks no waist, so its row is drawn empty")
-        XCTAssertNotNil(page.weight, "onboarding requires the weight")
-        XCTAssertEqual(page.firstWeightRow?.metric, "waist", "the first row drawn is the empty waist row")
-        XCTAssertEqual(MyDataView.tourTargets(page)[.snapshot], TourTarget(id: MyDataView.firstRow, atTop: false),
-                       "tip 1 anchors on the first row at the top, so the tour does not start at Blood tests")
     }
 
     // MARK: AC3

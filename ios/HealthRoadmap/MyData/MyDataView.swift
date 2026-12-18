@@ -251,14 +251,14 @@ struct MyDataView: View {
     // presented the tour reads from the window (`TourGuide.presenting`); this list only makes a closing
     // sheet here a moment to look again, as the window reports no change (review R2).
 
-    /// The scroll id of Weight & diabetes' first row drawn, tour tip 1's anchor (US-57 AC13).
+    /// The scroll id of Weight & diabetes' first row, tour tip 1's anchor.
     static let firstRow = "tour.firstRow"
 
-    /// Each tip's anchor this page draws, by scroll id: the first row drawn, the first Weight &
+    /// Each tip's anchor this page draws, by scroll id: the first row, the first Weight &
     /// diabetes card, the Blood tests heading. A step with none passes (review R4).
     static func tourTargets(_ page: HealthPage) -> [TourStep: TourTarget] {
         var targets: [TourStep: TourTarget] = [.bloodTests: TourTarget(id: HealthTopic.bloodTests.anchor, atTop: true)]
-        if page.firstWeightRow != nil { targets[.snapshot] = TourTarget(id: firstRow, atTop: false) }
+        if page.waist != nil { targets[.snapshot] = TourTarget(id: firstRow, atTop: false) }
         if let card = page.firstWeightCard { targets[.foundation] = TourTarget(id: card, atTop: false) }
         return targets
     }
