@@ -16,12 +16,18 @@ import type { HealthInputs } from './types';
 const NOW = new Date('2026-10-31T12:00:00Z');
 const SUPPLEMENT_IDS = [
   'supplement-micronutrient-base',
+  'supplement-vitamin-d3-k2',
   'supplement-creatine',
   'supplement-collagen',
+  'supplement-hyaluronic-acid',
   'supplement-lutein-zeaxanthin',
+  'supplement-lycopene',
   'supplement-tmg',
+  'supplement-taurine',
   'supplement-omega3',
   'supplement-sleep',
+  'supplement-glycine',
+  'supplement-magnesium',
 ];
 
 function plan(inputs: HealthInputs, unitSystem: 'si' | 'conventional' = 'si') {
@@ -38,9 +44,8 @@ const minor: HealthInputs = { sex: 'female', heightCm: 160, weightKg: 55, birthY
 const noAge: HealthInputs = { sex: 'male', heightCm: 178, weightKg: 80 };
 const PRODUCT_TEXT = /microvitamin|sleep by|drstanfield|dr brad/i;
 const PRODUCT_NAMES = /microvitamin|sleep by|drstanfield/i;
-/** US-07 AC27 (Brad 2026-11-28, 2026-11-30): the omega-3 and multivitamin sentences label Dr Brad's own view; no
- *  other supplement line names him, and the US product card names no one. */
-const DR_BRAD_VIEWS = /Dr Brad thinks it is reasonable for adults to consider|Taking one is Dr Brad's view\./g;
+/** Only omega-3 names Dr Brad on a supplement card (US-07 AC35). */
+const DR_BRAD_VIEWS = /Dr Brad thinks it is reasonable for adults to consider/g;
 
 describe('US-61 AC1: the two new supplement cards, in every market', () => {
   it('US-61 AC1: an adult gets lutein and zeaxanthin and TMG, beside the other supplement cards, with the final text', () => {
@@ -48,7 +53,7 @@ describe('US-61 AC1: the two new supplement cards, in every market', () => {
     expect(suggestions.filter((s) => s.category === 'supplements').map((s) => s.id)).toEqual(SUPPLEMENT_IDS);
     const lutein = suggestions.find((s) => s.id === 'supplement-lutein-zeaxanthin')!;
     expect(lutein).toMatchObject({ category: 'supplements', priority: 'info', title: 'Lutein and zeaxanthin' });
-    expect(lutein.description).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene\'s lung cancer signal in former smokers. Whether it suits you is worth discussing with your doctor or pharmacist.');
+    expect(lutein.description).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene\'s lung cancer signal in former smokers.');
     expect(lutein.references!.map((r) => r.url)).toEqual([
       'https://doi.org/10.1093/advances/nmab071',
       'https://doi.org/10.1001/archopht.119.10.1417',
@@ -57,7 +62,7 @@ describe('US-61 AC1: the two new supplement cards, in every market', () => {
     ]);
     const tmg = suggestions.find((s) => s.id === 'supplement-tmg')!;
     expect(tmg).toMatchObject({ category: 'supplements', priority: 'info', title: 'TMG (trimethylglycine)' });
-    expect(tmg.description).toBe('TMG lowers blood homocysteine, according to a meta-analysis of randomized trials. Small trials suggest it may improve strength and power. Whether it suits you is worth discussing with your doctor or pharmacist.');
+    expect(tmg.description).toBe('TMG lowers blood homocysteine, according to a meta-analysis of randomized trials. Small trials suggest it may improve strength and power.');
     expect(tmg.references!.map((r) => r.label.split(' ')[0])).toEqual(['McRae', 'Lee', 'Pryor', 'Nobari']);
     expect(tmg.references!.at(-1)!.url).toBe('https://doi.org/10.1186/s12970-021-00464-y');
   });
@@ -87,18 +92,16 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
       expect(suggestions.map((s) => s.description)).not.toContain(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']);
       const supplements = suggestions.filter((s) => s.category === 'supplements');
       expect(supplements.map((s) => `${s.title} ${s.description} ${JSON.stringify(s.references)}`).join(' ').replace(DR_BRAD_VIEWS, '')).not.toMatch(PRODUCT_TEXT);
-      // The base card keeps the WHO sentences: the variant is the overlay's alone.
-      expect(supplements.find((s) => s.id === 'supplement-micronutrient-base')!.description).toContain('WHO');
+      expect(supplements.find((s) => s.id === 'supplement-micronutrient-base')!.description).not.toMatch(/WHO|Dr Brad|guideline/);
     }
   });
 
-  // No runRoadmap or chat-context test here: the chat context (runRoadmap's
-  // contextJson) never holds supplement text, so a check on it proves nothing.
+  // supplement-guide.test.ts also checks the chat context and both get_plan representations.
   it('US-61 AC3: get_plan and the CLI (renderJson of computePlan) carry the generic supplement cards, with no product name and no US text', () => {
     const file = createEmptyFile({ deviceId: 'dev_us', now: '2026-10-01T00:00:00Z' });
     file.profile = { sex: 'male', heightCm: 178, birthYear: 1970, unitSystem: 'conventional', updatedAt: '2026-10-01T00:00:00Z', lamport: 1 };
     const json = renderJson(computePlan(file, NOW));
-    for (const id of Object.keys(US_PRODUCT_LINES)) expect(json).toContain(`"${id}"`);
+    for (const id of SUPPLEMENT_IDS) expect(json).toContain(`"${id}"`);
     // Product names only: the colorectal cards name Dr Brad's own screening advice (US-07 AC1h, Brad 2026-11-12).
     expect(json).not.toMatch(PRODUCT_NAMES);
     for (const text of Object.values(US_SUPPLEMENT_DESCRIPTIONS)) expect(json).not.toContain(text + '"');
@@ -121,18 +124,11 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
   });
 
   it('US-61 AC3: each variant is its card\'s text minus what it drops, with no product name', () => {
-    const { suggestions } = plan(adult);
-    const card = (id: string) => suggestions.find((s) => s.id === id)!;
-    const base = US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base']!;
-    expect(base).not.toMatch(/WHO|dementia/);
-    expect(base).toContain('COSMOS');
-    expect(base).toContain('Warfarin');
-    // The US card says "This suggestion is not from a guideline." in place of the general card's Dr Brad line (US-07 AC27).
-    expect(card('supplement-micronutrient-base').description.startsWith(base.split(' This suggestion is not from a guideline.')[0])).toBe(true);
-    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']!).toBe('One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training. Whether it suits you is worth discussing with your doctor or pharmacist.');
-    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lutein-zeaxanthin']!).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density. Whether it suits you is worth discussing with your doctor or pharmacist.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS).not.toHaveProperty('supplement-micronutrient-base');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']!).toBe('One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lutein-zeaxanthin']!).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density.');
     expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(PRODUCT_TEXT);
-    expect(US_SUPPLEMENT_REFERENCES['supplement-micronutrient-base']!.map((r) => r.label)).not.toContainEqual(expect.stringMatching(/WHO/));
+    expect(US_SUPPLEMENT_REFERENCES).not.toHaveProperty('supplement-micronutrient-base');
     expect(US_SUPPLEMENT_REFERENCES['supplement-creatine']!.map((r) => r.label.split(' ')[0])).toEqual(['Kreider']);
     expect(US_SUPPLEMENT_REFERENCES['supplement-lutein-zeaxanthin']!.map((r) => r.label)).not.toContainEqual(expect.stringMatching(/AREDS|macular degeneration/i));
     expect(Object.keys(US_SUPPLEMENT_REFERENCES).sort()).toEqual(Object.keys(US_SUPPLEMENT_DESCRIPTIONS).sort());
@@ -174,12 +170,13 @@ describe('US-61 AC4-AC7: usProductSections', () => {
     expect(a.ownershipLine).toBe('Brad Stanfield founded and owns the company that sells MicroVitamin+ and Sleep.');
   });
 
-  it('US-61 AC2/AC4: the three variant cards carry their US text and references; the others keep their own', () => {
+  it('US-61 AC2/AC4: only creatine and lutein swap text and references', () => {
     const { sections, overlaid } = overlayFor(adult);
     const own = sections.flatMap((section) => section.cards.flatMap((c) => c.suggestions));
     const shown = overlaid!.flatMap((section) => section.cards.flatMap((c) => c.suggestions));
     const swapped = shown.filter((s, i) => s.description !== own[i].description).map((s) => s.id);
-    expect(swapped).toEqual(['supplement-micronutrient-base', 'supplement-creatine', 'supplement-lutein-zeaxanthin']);
+    expect(swapped).toEqual(['supplement-creatine', 'supplement-lutein-zeaxanthin']);
+    expect(shown.filter((s, i) => s.references !== own[i].references).map(s => s.id)).toEqual(swapped);
     for (const id of swapped as (keyof typeof US_SUPPLEMENT_DESCRIPTIONS)[]) {
       const s = shown.find((x) => x.id === id)!;
       expect(s.description).toBe(US_SUPPLEMENT_DESCRIPTIONS[id]);

@@ -255,8 +255,8 @@ export const SUPPLEMENT_OPTIONS: SupplementOption[] = [
   // Featured — generic, evidence-based profiles (no product names/links).
   // NOTE: keys are kept stable to avoid orphaning previously-tracked data in
   // users' local-first RoadmapFiles. Only the display labels changed:
-  //   microvitamin -> Micronutrient base, sleep -> Sleep support.
-  { key: 'microvitamin', name: 'Micronutrient base', category: 'featured', defaultDose: 1, defaultUnit: 'serving' },
+  //   sleep still tracks a serving of the blend, separate from the three plan cards.
+  { key: 'microvitamin', name: 'Daily multivitamin-mineral', category: 'featured', defaultDose: 1, defaultUnit: 'serving' },
   { key: 'creatine', name: 'Creatine', category: 'featured', defaultDose: 5, defaultUnit: 'g' },
   { key: 'collagen', name: 'Collagen peptides', category: 'featured', defaultDose: 10, defaultUnit: 'g' },
   { key: 'omega3', name: 'Omega-3 (EPA/DHA)', category: 'featured', defaultUnit: 'mg' },

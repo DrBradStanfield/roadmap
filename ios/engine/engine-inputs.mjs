@@ -14,7 +14,7 @@ export const IPHONE_INPUTS = {
    *  (the record screening cards take their sources and Dr Brad's view from them), so they are listed there. */
   library: [
     'library/care.ts', 'library/everyday.ts', 'library/heart.ts', 'library/index.ts',
-    'library/metabolic.ts',
+    'library/metabolic.ts', 'library/question-cards.ts',
   ],
   /** Reminders: main's schedule less the follow-up and raised-PSA items (US-77 AC17), read by ios/engine/reminders.ts;
    *  record-reminders.ts holds the record's gate. psa-schedule.ts is the routine PSA date's. */
@@ -46,6 +46,8 @@ export const IPHONE_INPUTS = {
   ],
   /** My health's rows, edits and forms: the record writes, the plain medicine form, profile and value edits, Apple Health and Health Records, units and typed numbers, the plain tiles, the plan layout and the rows built from the plan, the US product overlay, reminder words. */
   myHealth: [
+    'bulk-row-target.ts', 'lab-series.ts', 'pressure-halves.ts', 'printed-range.ts',
+    'readable-rows.ts', 'record-edits-move.ts', 'record-edits.ts',
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
     'device-import.ts', 'health-records-fhir.ts', 'health-records-import.ts', 'history-change.ts',
     'chart-days.ts', 'health-records-medication-fhir.ts', 'health-records-medications.ts', 'medication-digest.ts',

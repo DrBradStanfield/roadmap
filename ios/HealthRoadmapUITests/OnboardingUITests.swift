@@ -453,10 +453,38 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["Skip tour"].tap()
         XCTAssertTrue(bloodTests.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Add medical records"].waitForExistence(timeout: 2), "Skip opens nothing")
+        XCTAssertTrue(atTheTop(app), "Skip on tip 3 leaves the page at its top, the waist row on screen (US-57 AC13)")
         app.tabBars.buttons["Chat"].tap()
         app.tabBars.buttons["My health"].tap()
         XCTAssertTrue(scrollTo(app.staticTexts["Blood tests"].firstMatch, in: app))
         XCTAssertFalse(bloodTests.waitForExistence(timeout: 3), "tip 3 never shows again")
+    }
+
+    /// US-57 AC13 (owner 2026-12-18): Done on tip 3, which scrolled down to Blood tests, leaves
+    /// the person at the top of My health, its first row (Waist) on screen and tappable.
+    @MainActor
+    func testDoneOnTheLastTipLeavesThePageAtItsTop_US57_AC13() throws {
+        let app = launch(tips: true)
+        try answerUpToWeight(app)
+        answerWeight(app)
+        XCTAssertTrue(app.staticTexts[Self.tourLines[0]].waitForExistence(timeout: 10), "tip 1 shows")
+        tapNext(app)
+        XCTAssertTrue(app.staticTexts[Self.tourLines[1]].waitForExistence(timeout: 10), "tip 2 shows")
+        tapNext(app)
+        let bloodTests = app.staticTexts[Self.tourLines[2]]
+        XCTAssertTrue(bloodTests.waitForExistence(timeout: 10), "tip 3 shows")
+        XCTAssertFalse(atTheTop(app, timeout: 1), "tip 3 scrolled the page down to Blood tests")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(bloodTests.waitForNonExistence(timeout: 5), "Done ends the tour")
+        snap(app, "tour done")
+        XCTAssertTrue(atTheTop(app), "Done leaves the page at its top, the waist row on screen; Blood tests heading on screen: \(bloodTestsHeadingOnScreen(app))")
+    }
+
+    /// My health is at its top: the first row, Waist, is on screen and tappable, with no popover over it.
+    @MainActor
+    private func atTheTop(_ app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+        let waist = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Waist'")).firstMatch
+        return waist.waitForExistence(timeout: timeout) && atRest(waist, in: app, timeout: timeout)
     }
 
     /// At the largest accessibility text size a tip scrolls rather than clips, and its

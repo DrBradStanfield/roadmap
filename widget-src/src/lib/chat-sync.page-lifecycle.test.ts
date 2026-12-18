@@ -147,3 +147,18 @@ describe('US-15 AC57: the text in this tab\'s chat box reaches other tabs', () =
     expect(other.heard.at(-1)).toMatchObject({ instanceId: 'this-tab', type: 'input', payload: { text: 'hel' } });
   });
 });
+
+it('US-09 AC80 delivers only the current generation across tabs', async () => {
+  const key = 'health_roadmap_log_off_id';
+  onTestFinished(() => { localStorage.removeItem(key); });
+  localStorage.setItem(key, 'first');
+  const first = await freshSync();
+  localStorage.setItem(key, 'second');
+  const current = await freshSync();
+  const heard: unknown[] = [];
+  current.subscribeSync(m => heard.push(m.instanceId));
+  first.postSync(fromOther);
+  (await freshSync()).postSync(fromHere);
+  await settle();
+  expect(heard).toEqual(['this-tab']);
+});

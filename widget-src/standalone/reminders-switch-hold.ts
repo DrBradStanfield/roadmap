@@ -1,3 +1,4 @@
+import { SWITCH_HOLD_KEY as KEY } from '../src/lib/browser-keys';
 import { safeGetItem, safeRemoveItem, safeSetItem } from '../src/lib/storage';
 
 // US-17 AC12. The hold runs from this page's cancel until the new enrolment lands.
@@ -35,7 +36,6 @@ export function switchHoldTransition(state: SwitchHold, event: SwitchHoldEvent):
   }
 }
 
-const KEY = 'hr_reminders_switch_cancelled';
 let hold: SwitchHold = { kind: 'idle' };
 
 // A match is a snapshot for one comparison. Another tab can replace the
