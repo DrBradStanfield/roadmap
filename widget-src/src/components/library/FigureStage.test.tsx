@@ -35,6 +35,9 @@ it('US-77 AC36 draws the first, middle and finished frames', () => {
   expect(layer('band').getAttribute('opacity')).toBe('1');
   expect(layer('bracket').getAttribute('stroke')).toBe('var(--figure-rule)');
   expect(layer('half').querySelector('line')?.getAttribute('y1')).toBe('0.5');
+  // US-77 AC37: round strokes join round; the others butt and miter at limit 4, as the iPhone draws them.
+  expect(['stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit'].map(a => layer('outline').getAttribute(a))).toEqual(['butt', 'miter', '4']);
+  expect(['stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit'].map(a => layer('bracket').getAttribute(a))).toEqual(['round', 'round', null]);
   expect(layer('tape').querySelector('path')?.getAttribute('d')).toMatch(/^M1.04 0.94L/);
   for (const t of [0.9, 1]) {
     view.rerender(<FigureFrame scene={scene} t={t}/>);

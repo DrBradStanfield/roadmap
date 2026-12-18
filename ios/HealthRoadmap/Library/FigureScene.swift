@@ -3,8 +3,15 @@ import Foundation
 /// A library drawing as data: health-core's figure format, version 1 (packages/health-core/src/library/figures/scene.ts),
 /// served by `libraryFigureJson`. The frame is `aspect` wide and 1 tall, y down. Layers draw in order; each has shapes
 /// (paths, ellipses, lines), a fill (a colour name or a linear gradient), a stroke, an opacity and a clip, and any point
-/// or fraction may move over the play as keyframes. The reader is as strict as the format: a version, a field, a kind
-/// or an easing this build does not know fails the read, and the app then draws no drawing (US-25 AC74).
+/// or fraction may move over the play as keyframes.
+///
+/// The engine's `validateScene` owns the values: a scene only ever arrives from a signed engine that checked it. This
+/// reader checks the structure (the version, every key, kind and easing; `SceneArt` the colour names) and only the
+/// values its own code needs to be safe: keyframe times strictly increasing within 0...1, at least two keyframes, an
+/// aspect within 0.25...4, a duration within 0.1...30, segment ends strictly increasing in (0, 1] and ending at 1, a
+/// stroke width and ellipse radii above 0, a trimmed layer of one shape, and validateScene's array caps. Anything else
+/// fails the read, and the app then draws no drawing; the words stay (US-25 AC74). The shared table
+/// `figure-scene-cases.json` pins this against validateScene.
 struct FigureScene: Decodable, Equatable, Sendable {
     let aspect: Double
     /// One play's length, in seconds, and where each of its segments ends, 0 to 1.
@@ -23,13 +30,12 @@ struct FigureScene: Decodable, Equatable, Sendable {
         init(from decoder: Decoder) throws {
             let c = try strictContainer(decoder, ["name", "shapes", "opacity", "fill", "stroke", "clip"])
             name = try c.decode(String.self, forKey: "name")
-            shapes = try c.decode([Shape].self, forKey: "shapes")
+            shapes = try capped(c.decode([Shape].self, forKey: "shapes"), 256, decoder)
             opacity = try c.decodeIfPresent(Track<Double>.self, forKey: "opacity")
             fill = try c.decodeIfPresent(Fill.self, forKey: "fill")
             stroke = try c.decodeIfPresent(Stroke.self, forKey: "stroke")
             clip = try c.decodeIfPresent(Outline.self, forKey: "clip")
-            // A trimmed stroke draws one shape (scene.ts), so trimming each shape and trimming them as one agree.
-            if stroke?.trim != nil, shapes.count != 1 { throw unreadable(decoder, "a trimmed layer has one shape") }
+            try require(stroke?.trim == nil || shapes.count == 1, decoder, "a trimmed layer has one shape")
         }
     }
 
@@ -39,12 +45,13 @@ struct FigureScene: Decodable, Equatable, Sendable {
         case line(from: Track<FigurePoint>, to: Track<FigurePoint>)
 
         init(from decoder: Decoder) throws {
-            switch try decoder.container(keyedBy: FigureKey.self).decode(String.self, forKey: "kind") {
+            switch try decoder.container(keyedBy: SceneField.self).decode(String.self, forKey: "kind") {
             case "path": self = .path(try Outline(from: decoder))
             case "ellipse":
                 let c = try strictContainer(decoder, ["kind", "center", "rx", "ry"])
-                self = .ellipse(center: try c.decode(Track<FigurePoint>.self, forKey: "center"),
-                                rx: try c.decode(Double.self, forKey: "rx"), ry: try c.decode(Double.self, forKey: "ry"))
+                let rx = try c.decode(Double.self, forKey: "rx"), ry = try c.decode(Double.self, forKey: "ry")
+                try require(rx > 0 && ry > 0, decoder, "an ellipse has width and height")
+                self = .ellipse(center: try c.decode(Track<FigurePoint>.self, forKey: "center"), rx: rx, ry: ry)
             case "line":
                 let c = try strictContainer(decoder, ["kind", "from", "to"])
                 self = .line(from: try c.decode(Track<FigurePoint>.self, forKey: "from"), to: try c.decode(Track<FigurePoint>.self, forKey: "to"))
@@ -61,9 +68,9 @@ struct FigureScene: Decodable, Equatable, Sendable {
 
         init(from decoder: Decoder) throws {
             let c = try strictContainer(decoder, ["kind", "start", "segments", "closed"])
-            guard try c.decode(String.self, forKey: "kind") == "path" else { throw unreadable(decoder, "not a path") }
+            try require(try c.decode(String.self, forKey: "kind") == "path", decoder, "not a path")
             start = try c.decode(Track<FigurePoint>.self, forKey: "start")
-            segments = try c.decode([Segment].self, forKey: "segments")
+            segments = try capped(c.decode([Segment].self, forKey: "segments"), 512, decoder)
             closed = try c.decode(Bool.self, forKey: "closed")
         }
     }
@@ -74,8 +81,8 @@ struct FigureScene: Decodable, Equatable, Sendable {
         case cubic(first: Track<FigurePoint>, second: Track<FigurePoint>, to: Track<FigurePoint>)
 
         init(from decoder: Decoder) throws {
-            let point = { (c: KeyedDecodingContainer<FigureKey>, key: String) in try c.decode(Track<FigurePoint>.self, forKey: FigureKey(key)) }
-            switch try decoder.container(keyedBy: FigureKey.self).decode(String.self, forKey: "kind") {
+            let point = { (c: KeyedDecodingContainer<SceneField>, key: String) in try c.decode(Track<FigurePoint>.self, forKey: SceneField(key)) }
+            switch try decoder.container(keyedBy: SceneField.self).decode(String.self, forKey: "kind") {
             case "line": self = .line(to: try point(try strictContainer(decoder, ["kind", "to"]), "to"))
             case "quad":
                 let c = try strictContainer(decoder, ["kind", "control", "to"])
@@ -88,10 +95,10 @@ struct FigureScene: Decodable, Equatable, Sendable {
         }
     }
 
-    /// A solid colour by its palette name, or a linear gradient in frame units.
+    /// A solid colour by its palette name, or a gradient (`kind`, only `linear` in version 1) in frame units.
     enum Fill: Decodable, Equatable, Sendable {
         case colour(String)
-        case gradient(from: FigurePoint, to: FigurePoint, stops: [Stop])
+        case linear(from: FigurePoint, to: FigurePoint, stops: [Stop])
 
         struct Stop: Decodable, Equatable, Sendable {
             let at: Double
@@ -105,9 +112,10 @@ struct FigureScene: Decodable, Equatable, Sendable {
 
         init(from decoder: Decoder) throws {
             if let name = try? decoder.singleValueContainer().decode(String.self) { self = .colour(name); return }
-            let c = try strictContainer(decoder, ["from", "to", "stops"])
-            self = .gradient(from: try c.decode(FigurePoint.self, forKey: "from"), to: try c.decode(FigurePoint.self, forKey: "to"),
-                             stops: try c.decode([Stop].self, forKey: "stops"))
+            let c = try strictContainer(decoder, ["kind", "from", "to", "stops"])
+            try require(try c.decode(String.self, forKey: "kind") == "linear", decoder, "no such gradient")
+            self = .linear(from: try c.decode(FigurePoint.self, forKey: "from"), to: try c.decode(FigurePoint.self, forKey: "to"),
+                           stops: try capped(c.decode([Stop].self, forKey: "stops"), 128, decoder))
         }
     }
 
@@ -115,7 +123,7 @@ struct FigureScene: Decodable, Equatable, Sendable {
         let colour: String
         let width: Double
         let round: Bool
-        /// How much of each shape is drawn, from its start.
+        /// How much of the shape is drawn, from its start.
         let trim: Track<Double>?
 
         init(from decoder: Decoder) throws {
@@ -124,17 +132,19 @@ struct FigureScene: Decodable, Equatable, Sendable {
             width = try c.decode(Double.self, forKey: "width")
             round = try c.decode(Bool.self, forKey: "round")
             trim = try c.decodeIfPresent(Track<Double>.self, forKey: "trim")
+            try require(width > 0, decoder, "a stroke has width")
         }
     }
 
     init(from decoder: Decoder) throws {
         let c = try strictContainer(decoder, ["version", "aspect", "duration", "segmentEnds", "layers"])
-        guard try c.decode(Double.self, forKey: "version") == 1 else { throw unreadable(decoder, "a later version") }
+        try require(try c.decode(Double.self, forKey: "version") == 1, decoder, "a later version")
         aspect = try c.decode(Double.self, forKey: "aspect")
         duration = try c.decode(Double.self, forKey: "duration")
-        segmentEnds = try c.decode([Double].self, forKey: "segmentEnds")
-        layers = try c.decode([Layer].self, forKey: "layers")
-        guard aspect > 0, duration > 0, segmentEnds.last == 1 else { throw unreadable(decoder, "no frame or play") }
+        segmentEnds = try capped(c.decode([Double].self, forKey: "segmentEnds"), 32, decoder)
+        layers = try capped(c.decode([Layer].self, forKey: "layers"), 256, decoder)
+        try require((0.25...4).contains(aspect) && (0.1...30).contains(duration), decoder, "a frame and a play")
+        try require(segmentEnds.last == 1 && increasing(segmentEnds, after: 0), decoder, "segments end in order at 1")
     }
 
     /// Every colour name the scene draws with.
@@ -143,7 +153,7 @@ struct FigureScene: Decodable, Equatable, Sendable {
             var names = layer.stroke.map { [$0.colour] } ?? []
             switch layer.fill {
             case .colour(let name): names.append(name)
-            case .gradient(_, _, let stops): names += stops.map(\.colour)
+            case .linear(_, _, let stops): names += stops.map(\.colour)
             case nil: break
             }
             return names
@@ -161,7 +171,7 @@ struct FigurePoint: Decodable, Equatable, Sendable {
         var c = try decoder.unkeyedContainer()
         x = try c.decode(Double.self)
         y = try c.decode(Double.self)
-        guard c.isAtEnd else { throw unreadable(decoder, "a point has two numbers") }
+        try require(c.isAtEnd, decoder, "a point has two numbers")
     }
 }
 
@@ -200,8 +210,10 @@ enum Track<Value: Mixable>: Decodable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         if let value = try? decoder.singleValueContainer().decode(Value.self) { self = .fixed(value); return }
         let c = try strictContainer(decoder, ["easing", "frames"])
-        let frames = try c.decode([Frame].self, forKey: "frames")
-        guard frames.count >= 2 else { throw unreadable(decoder, "a track has two frames") }
+        let frames = try capped(c.decode([Frame].self, forKey: "frames"), 128, decoder)
+        // Strictly increasing times within 0...1: no keyframe pair divides by zero.
+        try require(frames.count >= 2 && frames.last!.at <= 1 && increasing(frames.map(\.at), after: -1) && frames[0].at >= 0,
+                    decoder, "keyframes in order within the play")
         self = .keyed(easing: try c.decode(Easing.self, forKey: "easing"), frames: frames)
     }
 
@@ -220,8 +232,8 @@ enum Track<Value: Mixable>: Decodable, Equatable, Sendable {
     }
 }
 
-/// A key by its name, so each reader lists the keys it knows.
-struct FigureKey: CodingKey, ExpressibleByStringLiteral {
+/// A key by its name, so each reader lists the fields it knows.
+struct SceneField: CodingKey, ExpressibleByStringLiteral {
     let stringValue: String
     var intValue: Int? { nil }
     init(_ name: String) { stringValue = name }
@@ -230,11 +242,26 @@ struct FigureKey: CodingKey, ExpressibleByStringLiteral {
     init?(intValue: Int) { nil }
 }
 
-/// An object's keys, refused when it holds one the reader does not list: the format is strict on both sides.
-private func strictContainer(_ decoder: Decoder, _ known: Set<String>) throws -> KeyedDecodingContainer<FigureKey> {
-    let c = try decoder.container(keyedBy: FigureKey.self)
+/// An object's fields, refused when it holds one the reader does not list.
+private func strictContainer(_ decoder: Decoder, _ known: Set<String>) throws -> KeyedDecodingContainer<SceneField> {
+    let c = try decoder.container(keyedBy: SceneField.self)
     if let extra = c.allKeys.first(where: { !known.contains($0.stringValue) }) { throw unreadable(decoder, "no field \(extra.stringValue)") }
     return c
+}
+
+/// Each value strictly above the one before it, the first above `after`.
+private func increasing(_ values: [Double], after: Double) -> Bool {
+    zip([after] + values, values).allSatisfy { $0 < $1 }
+}
+
+/// validateScene's array caps.
+private func capped<T>(_ items: [T], _ cap: Int, _ decoder: Decoder) throws -> [T] {
+    try require(items.count <= cap, decoder, "more than \(cap)")
+    return items
+}
+
+private func require(_ ok: Bool, _ decoder: Decoder, _ why: String) throws {
+    if !ok { throw unreadable(decoder, why) }
 }
 
 private func unreadable(_ decoder: Decoder, _ why: String) -> DecodingError {

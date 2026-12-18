@@ -150,7 +150,7 @@ private struct Clocked<Drawing: View>: View, Animatable {
 /// A section's drawing as this build draws it: health-core's scene (`libraryFigureJson`, US-77 AC37), or one of the
 /// three drawings still drawn in Swift, each with its timing beside its frame's `at(t)`.
 enum StagedFigure: Equatable, Sendable {
-    case scene(FigureArt)
+    case scene(SceneArt)
     case waistMeasuring, bloodPressureCuff, apobParticles
 
     /// How long one play lasts, in seconds.
@@ -196,7 +196,7 @@ extension LibraryFigureKey {
     /// The drawing for this name: its scene when the engine serves one, else the Swift drawing this build has. Per
     /// US-25 AC74 Swift keeps no copy of a drawing health-core serves: without its scene, waist to height (and a name
     /// this build does not know) draws nothing, and the words are all still there.
-    func staged(_ art: FigureArt?) -> StagedFigure? {
+    func staged(_ art: SceneArt?) -> StagedFigure? {
         if let art { return .scene(art) }
         switch self {
         case .waistMeasuring: return .waistMeasuring
@@ -217,20 +217,28 @@ extension LibraryRead {
 extension View {
     /// A drawing's ground: the plan cards' rounded shape, a faint wash of the accent from the top, in the scene's own
     /// palette for a scene and in `FigureInk` for a Swift drawing.
-    @ViewBuilder
-    func figureGround(_ figure: StagedFigure) -> some View {
-        if case .scene(let art) = figure { figureGround(art) } else { modifier(FigureGround()) }
+    func figureGround(_ figure: StagedFigure) -> some View { modifier(FigureGround(colours: figure.ground)) }
+}
+
+extension StagedFigure {
+    /// The ground's top and bottom colours for an appearance.
+    func ground(_ scheme: ColorScheme, _ contrast: ColorSchemeContrast) -> (top: Color, bottom: Color) {
+        if case .scene(let art) = self { return (art.colour("groundTop", scheme, contrast), art.colour("groundBottom", scheme, contrast)) }
+        let ink = FigureInk(scheme, contrast)
+        return (ink.groundTop, ink.groundBottom)
     }
 }
 
+/// A drawing's ground, its top and bottom colours read for the appearance.
 private struct FigureGround: ViewModifier {
+    let colours: (ColorScheme, ColorSchemeContrast) -> (top: Color, bottom: Color)
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        let ink = FigureInk(scheme, contrast)
+        let (top, bottom) = colours(scheme, contrast)
         content
-            .background(LinearGradient(colors: [ink.groundTop, ink.groundBottom], startPoint: .top, endPoint: .bottom))
+            .background(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
             .clipShape(RoundedRectangle.cardShape)
     }
 }

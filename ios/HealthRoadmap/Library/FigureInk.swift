@@ -68,8 +68,11 @@ struct FrameSpace {
         CGAffineTransform(translationX: origin.x, y: origin.y).scaledBy(x: scale, y: scale)
     }
 
-    /// A line width given in frame units, never under a point.
-    func line(_ width: Double, _ ink: FigureInk) -> CGFloat { max(1, width * scale) * ink.weight }
+    /// A line width given in frame units, never under `minimum` points, times `weight` (heavier under Increase Contrast).
+    func line(_ width: Double, minimum: Double, weight: CGFloat) -> CGFloat { max(minimum, width * scale) * weight }
+
+    /// A Swift drawing's line width: never under a point, in `ink`'s weight.
+    func line(_ width: Double, _ ink: FigureInk) -> CGFloat { line(width, minimum: 1, weight: ink.weight) }
 
     /// Smooth 0-to-1 progress of `t` across `start...end`: 0 before, 1 after, eased between. A drawing's phases use it.
     static func ease(_ t: Double, _ start: Double, _ end: Double) -> Double {

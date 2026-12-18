@@ -1,6 +1,15 @@
-// Internal figure format, version 1. Nothing outside this repository reads it.
-// Layers draw lines, ellipses and paths with solid or linear fills, strokes and clips.
-// Keyframes move points and change opacity or stroke trim with linear, smooth or hold easing. A trimmed layer has one shape.
+// Figure format, version 1: the web draws it, and released iPhone builds read it from the engine.
+// Released iPhone builds read this format strictly. A scene that uses anything a shipped build does not know (a new
+// field, kind, easing or version) draws nothing on that build, and its words stay. So existing scenes stay inside what
+// shipped builds read; a scene needing something new carries the next version number.
+// Layers draw lines, ellipses and paths with solid or linear gradient fills, strokes and clips.
+// Keyframes move points and change opacity or stroke trim with linear, smooth or hold easing.
+// Paint rules, the same on every renderer:
+// - Layers paint in order. A layer is one group under its opacity: overlapping shapes in it do not darken each other.
+// - A layer's clip applies to that layer alone; it does not leak to the next.
+// - Each shape is filled, then stroked, before the next shape.
+// - A stroke with round set has round caps and round joins; otherwise butt caps and miter joins, miter limit 4.
+// - A stroke's trim draws that fraction of the shape from its start, and only a layer of one shape is trimmed.
 // Extend it one drawing at a time. Features still missing:
 // Waist measuring needs a ribbon whose front and back runs change each frame.
 // Blood pressure needs arcs or rotation for the dial and hand.
@@ -37,7 +46,7 @@ const shape = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('line'), from: location, to: location }),
 ]);
 const gradient = z.strictObject({
-  from: point, to: point, stops: z.array(z.strictObject({ at: unit, colour })).check(z.minLength(2), z.maxLength(128), z.refine(ordered)),
+  kind: z.literal('linear'), from: point, to: point, stops: z.array(z.strictObject({ at: unit, colour })).check(z.minLength(2), z.maxLength(128), z.refine(ordered)),
 });
 const stroke = z.strictObject({
   colour, width: positive, round: z.boolean(), trim: z.optional(fraction),
@@ -66,7 +75,7 @@ export type Location = z.infer<typeof location>;
 export type Segment = z.infer<typeof segment>;
 export type Fraction = z.infer<typeof fraction>;
 
-// The engine checks every scene with it before the iPhone door sends one (ios/engine/library.ts).
+// The engine checks every registered scene once, when it loads, and its door sends only those (ios/engine/library.ts).
 export function validateScene(input: unknown): input is Scene {
   return scene.safeParse(input).success;
 }

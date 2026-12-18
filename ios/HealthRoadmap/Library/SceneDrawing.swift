@@ -2,8 +2,9 @@ import SwiftUI
 
 /// A drawing health-core serves as data (`libraryFigureJson`, US-77 AC37): its scene and the colours the scene names,
 /// in light, dark and Increase Contrast, with the line weight and the thinnest line. Nil when the answer does not read,
-/// or names a colour the palette lacks: the app then draws no drawing, and every word stays.
-struct FigureArt: Equatable, Sendable {
+/// names a colour the palette lacks, or sends a weight of 0 or less or a negative thinnest line: the app then draws no
+/// drawing, and every word stays.
+struct SceneArt: Equatable, Sendable {
     let scene: FigureScene
     let contrastWeight: Double
     let minimumStroke: Double
@@ -15,7 +16,8 @@ struct FigureArt: Equatable, Sendable {
     }
 
     init?(_ answer: LibraryFigureArt?) {
-        guard let answer, let data = try? JSONEncoder().encode(answer.scene),
+        guard let answer, answer.contrastWeight > 0, answer.minimumStroke >= 0,
+              let data = try? JSONEncoder().encode(answer.scene),
               let scene = try? JSONDecoder().decode(FigureScene.self, from: data) else { return nil }
         var colours: [String: Shades] = [:]
         for (name, ink) in answer.palette {
@@ -48,12 +50,14 @@ struct FigureArt: Equatable, Sendable {
     }
 }
 
-/// A scene drawn at progress `t`, 0 to 1, layer by layer in its order, the way the web's FigureFrame draws it: each
-/// layer as one group (its opacity over the whole group), clipped by its clip, every shape filled then stroked; a line
-/// with no length draws nothing; a stroke's trim draws that much of each shape from its start.
+/// A scene drawn at progress `t`, 0 to 1, by the format's paint rules (scene.ts), as the web's FigureFrame draws it:
+/// layers in order, each one group under its opacity and its own clip, each shape filled then stroked; a round stroke
+/// has round caps and joins, any other butt caps and miter joins at limit 4; a trim draws that much of the shape.
 struct SceneDrawing: View {
-    let art: FigureArt
+    let art: SceneArt
     let t: Double
+    /// The format's miter limit for a stroke without round set (health-core palette.ts `miterLimit`).
+    static let miterLimit: CGFloat = 4
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -65,6 +69,11 @@ struct SceneDrawing: View {
         .accessibilityHidden(true)
     }
 
+    /// A stroke's style: its width in points, its caps and joins by the paint rules.
+    static func style(_ stroke: FigureScene.Stroke, width: CGFloat) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: stroke.round ? .round : .butt, lineJoin: stroke.round ? .round : .miter, miterLimit: miterLimit)
+    }
+
     private func colour(_ name: String) -> Color { art.colour(name, scheme, contrast) }
 
     private func draw(_ layer: FigureScene.Layer, in context: inout GraphicsContext, _ space: FrameSpace) {
@@ -74,20 +83,19 @@ struct SceneDrawing: View {
             if let clip = layer.clip { context.clip(to: path(clip).applying(space.transform)) }
             let trim = layer.stroke?.trim?.at(t) ?? 1
             for shape in layer.shapes {
-                guard let outline = path(shape)?.applying(space.transform) else { continue }
+                let outline = path(shape).applying(space.transform)
                 if let fill = layer.fill, !shape.isLine { context.fill(outline, with: shading(fill, space)) }
                 if let stroke = layer.stroke, trim > 0 {
-                    let weight = contrast == .increased ? art.contrastWeight : 1
-                    let width = max(art.minimumStroke, stroke.width * space.scale) * weight
+                    let width = space.line(stroke.width, minimum: art.minimumStroke, weight: contrast == .increased ? art.contrastWeight : 1)
                     context.stroke(trim < 1 ? outline.trimmedPath(from: 0, to: trim) : outline, with: .color(colour(stroke.colour)),
-                                   style: StrokeStyle(lineWidth: width, lineCap: stroke.round ? .round : .butt))
+                                   style: Self.style(stroke, width: width))
                 }
             }
         }
         if opacity < 1 {
-            context.drawLayer { layerContext in
-                layerContext.opacity = opacity
-                paint(&layerContext)
+            context.drawLayer { group in
+                group.opacity = opacity
+                paint(&group)
             }
         } else {
             var group = context
@@ -98,24 +106,22 @@ struct SceneDrawing: View {
     private func shading(_ fill: FigureScene.Fill, _ space: FrameSpace) -> GraphicsContext.Shading {
         switch fill {
         case .colour(let name): .color(colour(name))
-        case .gradient(let from, let to, let stops):
+        case .linear(let from, let to, let stops):
             .linearGradient(Gradient(stops: stops.map { .init(color: colour($0.colour), location: $0.at) }),
                             startPoint: space.point(from.x, from.y), endPoint: space.point(to.x, to.y))
         }
     }
 
-    private func path(_ shape: FigureScene.Shape) -> Path? {
+    private func path(_ shape: FigureScene.Shape) -> Path {
         switch shape {
         case .path(let outline): return path(outline)
         case .ellipse(let center, let rx, let ry):
             let c = center.at(t)
             return Path(ellipseIn: CGRect(x: c.x - rx, y: c.y - ry, width: 2 * rx, height: 2 * ry))
         case .line(let from, let to):
-            let a = from.at(t), b = to.at(t)
-            guard a != b else { return nil }
             var p = Path()
-            p.move(to: a.cg)
-            p.addLine(to: b.cg)
+            p.move(to: from.at(t).cg)
+            p.addLine(to: to.at(t).cg)
             return p
         }
     }
@@ -142,22 +148,4 @@ private extension FigureScene.Shape {
 
 private extension FigurePoint {
     var cg: CGPoint { CGPoint(x: x, y: y) }
-}
-
-extension View {
-    /// A scene's ground: the plan cards' rounded shape, its palette's faint wash of the accent from the top.
-    func figureGround(_ art: FigureArt) -> some View { modifier(SceneGround(art: art)) }
-}
-
-private struct SceneGround: ViewModifier {
-    let art: FigureArt
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    func body(content: Content) -> some View {
-        content
-            .background(LinearGradient(colors: [art.colour("groundTop", scheme, contrast), art.colour("groundBottom", scheme, contrast)],
-                                       startPoint: .top, endPoint: .bottom))
-            .clipShape(RoundedRectangle.cardShape)
-    }
 }

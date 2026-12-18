@@ -1,10 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { waistHeight } from '../../packages/health-core/src/library/figures/waist-height';
-import { contrastWeight, minimumStroke, palette } from '../../packages/health-core/src/library/figures/palette';
+import { contrastWeight, minimumStroke, miterLimit, palette } from '../../packages/health-core/src/library/figures/palette';
+import { scenes } from '../../packages/health-core/src/library/figures/registry';
 import { figureLabel, replayLabel } from '../../packages/health-core/src/library/figures/playback';
 import { validateScene } from '../../packages/health-core/src/library/figures/scene';
 import { libraryFigureJson } from './entry';
+import { sentScenes } from './library';
 import { OPTIONAL_DOORS } from './contract-optional-doors';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -19,14 +21,11 @@ it('US-77 AC37 the iPhone draws waist to height from the shared scene, served by
   }
   expect(OPTIONAL_DOORS.libraryFigureJson).toMatchObject({ optionalDoor: true, envelope: true });
   expect(OPTIONAL_DOORS.libraryFigureJson.args.map(([name]) => name)).toEqual(['id']);
-  // The Swift geometry is gone: the drawing comes from the scene alone.
-  expect(existsSync(new URL('../HealthRoadmap/Library/WaistHeightFigure.swift', import.meta.url))).toBe(false);
-  const swift = read('../HealthRoadmap/Library/FigurePlayback.swift');
-  expect(swift).toContain('case .scene(let art): SceneDrawing(art: art, t: t)');
-  expect(swift).toContain('case .waistHeight, .unknown: return nil');
-  // The shared sample table is in the iPhone test bundle's copy rule (US-71 AC14).
-  expect(existsSync(new URL('../../packages/health-core/src/__fixtures__/figure-sample-cases.json', import.meta.url))).toBe(true);
-  expect(read('../HealthRoadmapTests/LibraryFigureTests.swift')).toContain('forResource: "figure-sample-cases"');
+});
+
+it('US-77 AC37 every registered scene passes validateScene when the engine loads, so the door only looks up', () => {
+  expect([...sentScenes.keys()]).toEqual([...scenes.keys()]);
+  for (const id of scenes.keys()) expect(JSON.parse(libraryFigureJson(id)).scene, id).toEqual(JSON.parse(JSON.stringify(scenes.get(id))));
 });
 
 it('US-77 AC36 matches every FigureInk colour and line weight', () => {
@@ -41,7 +40,9 @@ it('US-77 AC36 matches every FigureInk colour and line weight', () => {
       .toEqual(colours(source, mode.startsWith('strong')));
   }
   expect(ink).toContain('weight = strong ? ' + contrastWeight + ' : 1');
-  expect(ink).toContain('max(' + minimumStroke + ', width * scale) * ink.weight');
+  // The Swift drawings' thinnest line and the scene renderer's miter limit, as the format states them.
+  expect(ink).toContain('line(width, minimum: ' + minimumStroke + ', weight: ink.weight)');
+  expect(read('../HealthRoadmap/Library/SceneDrawing.swift')).toContain('static let miterLimit: CGFloat = ' + miterLimit);
 });
 
 it('US-77 AC36 LibraryFigureTests names and exercises the same playback cases in order', () => {

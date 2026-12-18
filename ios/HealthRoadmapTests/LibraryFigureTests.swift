@@ -7,7 +7,7 @@ import XCTest
 /// exactly one ApoB mark and HDL none, and the count passes over each mark once.
 final class LibraryFigureTests: XCTestCase {
     /// Waist to height as the bundled engine serves it (US-77 AC37).
-    private func waistHeight() throws -> FigureArt {
+    private func waistHeight() throws -> SceneArt {
         try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.waistHeight) }, "the bundled engine serves the scene")
     }
 
@@ -131,7 +131,7 @@ final class LibraryFigureTests: XCTestCase {
         let layer = { (name: String) in try XCTUnwrap(scene.layers.first { $0.name == name }, name) }
         guard case .line(let groundFrom, _) = try layer("ground").shapes[0],
               case .ellipse(let head, _, let headRy) = try layer("outline").shapes[0],
-              case .line(_, let tick) = try layer("half").shapes[0],
+              case .line(_, let tick) = try layer("half").shapes[0], let split = try layer("half").stroke?.trim,
               case .path(let tape) = try layer("tape").shapes[0] else { return XCTFail("the scene's shapes") }
         let ground = groundFrom.at(0).y, top = head.at(0).y - headRy
         XCTAssertEqual(tape.start.at(0).y, ground, "on the ground before the play")
@@ -139,56 +139,60 @@ final class LibraryFigureTests: XCTestCase {
             let t = Double(step) / 100
             XCTAssertEqual(tape.start.at(t).y, (top + ground) / 2, accuracy: 1e-9, "up by 0.9 and holding, at \(step)%")
             XCTAssertEqual(tape.start.at(t).y, tick.at(t).y, "its top on the halfway tick, at \(step)%")
+            XCTAssertEqual(split.at(t), 1, "the tick drawn all the way across, at \(step)%")
             XCTAssertEqual(ground - tape.start.at(t).y, (ground - top) / 2, accuracy: 1e-9, "half the figure's height")
         }
         XCTAssertGreaterThan(tape.start.at(0.7).y, tape.start.at(0.9).y, "still rising before 0.9")
     }
 
-    /// US-25 AC74: Swift keeps no copy of the drawing. Without the door's answer waist to height draws nothing, and the
-    /// page keeps every word; a name this build does not know draws nothing too. The three Swift drawings stay.
-    func testWithoutTheSceneWaistToHeightDrawsNothingAndEveryWordStays_US77_AC37() throws {
-        let engine = try HealthEngine()
-        let read = try XCTUnwrap(engine.blocking { $0.libraryRead(id: "weight-waist") })
-        let section = try XCTUnwrap(read.reading.sections.first { $0.figure == .waistHeight })
-        let art = try waistHeight()
-        XCTAssertEqual(read.figure(for: section), .scene(art), "the bundled engine's scene is drawn")
-        let bare = LibraryRead(page: read.page, reading: read.reading)
-        XCTAssertNil(bare.figure(for: section), "no answer: no drawing")
-        XCTAssertEqual(bare.reading, read.reading, "and the same sections, pieces and words")
-        XCTAssertNil(LibraryFigureKey.waistHeight.staged(nil))
+    /// US-25 AC74: Swift keeps no copy of the drawing. An engine without the door gives the page with every heading and
+    /// piece the bundled engine gives, and waist to height draws nothing; the drawings still in Swift still draw.
+    func testWithoutTheDoorWaistToHeightDrawsNothingAndEveryWordStays_US77_AC37() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let older = """
+            HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.libraryFigureJson; return o; })(HealthEngine);
+            """
+        let without = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + older, sourceURL: nil)
+        let bundled = try HealthEngine()
+        let bare = try XCTUnwrap(without.blocking { $0.libraryRead(id: "weight-waist") })
+        let full = try XCTUnwrap(bundled.blocking { $0.libraryRead(id: "weight-waist") })
+        XCTAssertTrue(bare.figures.isEmpty, "no door, no drawing as data")
+        XCTAssertEqual(bare.reading.sections.map(\.heading), full.reading.sections.map(\.heading))
+        XCTAssertEqual(bare.reading.sections.map(\.pieces), full.reading.sections.map(\.pieces), "every piece, every word")
+        XCTAssertEqual(bare.page.sections.map(\.heading).sorted(), bare.reading.sections.map(\.heading).sorted(), "every heading of the page, the reading in its own order")
+        let section = try XCTUnwrap(bare.reading.sections.first { $0.figure == .waistHeight })
+        XCTAssertNil(bare.figure(for: section), "waist to height draws nothing")
+        XCTAssertNotNil(full.figure(for: section), "the bundled engine's scene is drawn")
+        let measuring = try XCTUnwrap(bare.reading.sections.first { $0.figure == .waistMeasuring })
+        XCTAssertEqual(bare.figure(for: measuring), .waistMeasuring, "a Swift drawing still draws")
         XCTAssertNil(LibraryFigureKey.unknown("later").staged(nil))
-        XCTAssertEqual(LibraryFigureKey.waistMeasuring.staged(nil), .waistMeasuring)
-        XCTAssertNil(engine.blocking { $0.libraryFigure(.waistMeasuring) }, "no shared scene for it yet")
-        XCTAssertNil(FigureArt(nil), "an engine before the door")
     }
 
-    /// The renderer is as strict as validateScene: a later version, a field, kind or easing it does not know, a colour
-    /// the palette lacks, or a trimmed layer of two shapes, and it reads no scene (so draws nothing).
-    func testASceneThisBuildCannotReadDrawsNothing_US77_AC37() throws {
-        let engine = try HealthEngine()
-        let text = try XCTUnwrap(engine.blocking { try $0.doorLibraryFigureJson(id: "waistHeight") })
-        let art = { (change: (inout [String: Any]) -> Void) throws -> FigureArt? in
-            var answer = try JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
-            change(&answer)
-            let data = try JSONSerialization.data(withJSONObject: answer)
-            return FigureArt(try HealthEngine.readLibraryFigureJson(String(decoding: data, as: UTF8.self)))
+    /// The shared table (`figure-scene-cases.json`, from scene.test.ts): each scene as the door would answer it reads
+    /// on the iPhone exactly when it should, for structure and the value guards the reader keeps.
+    func testTheSharedSceneTable_US77_AC37() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-scene-cases", withExtension: "json"))
+        let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
+        XCTAssertGreaterThan(cases.count, 20)
+        for row in cases {
+            let answer: [String: Any] = ["scene": row["scene"]!, "palette": table["palette"]!,
+                                         "contrastWeight": row["contrastWeight"] ?? table["contrastWeight"]!,
+                                         "minimumStroke": row["minimumStroke"] ?? table["minimumStroke"]!]
+            let text = String(decoding: try JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
+            let art = SceneArt((try? HealthEngine.readLibraryFigureJson(text)) ?? nil)
+            XCTAssertEqual(art != nil, row["reads"] as? Bool, row["name"] as? String ?? "")
         }
-        func layers(_ answer: inout [String: Any], _ edit: (inout [[String: Any]]) -> Void) {
-            var scene = answer["scene"] as! [String: Any]
-            var list = scene["layers"] as! [[String: Any]]
-            edit(&list)
-            scene["layers"] = list
-            answer["scene"] = scene
-        }
-        XCTAssertNotNil(try art { _ in }, "the bundled answer reads")
-        XCTAssertNil(try art { var s = $0["scene"] as! [String: Any]; s["version"] = 2; $0["scene"] = s })
-        XCTAssertNil(try art { layers(&$0) { $0[0]["dash"] = 1 } }, "a field it does not know")
-        XCTAssertNil(try art { layers(&$0) { $0[0]["shapes"] = [["kind": "arc", "center": [0, 0]]] } }, "a kind it does not know")
-        XCTAssertNil(try art { layers(&$0) { $0[0]["opacity"] = ["easing": "bounce", "frames": [["at": 0, "value": 0], ["at": 1, "value": 1]]] } })
-        XCTAssertNil(try art { layers(&$0) { $0[0]["stroke"] = ["colour": "nowhere", "width": 0.01, "round": true] } }, "a colour the palette lacks")
-        XCTAssertNil(try art { layers(&$0) { $0[0]["stroke"] = ["colour": "rule", "width": 0.01, "round": true, "trim": 0.5]
-            $0[0]["shapes"] = [$0[0]["shapes"] as! [Any], $0[0]["shapes"] as! [Any]].flatMap { $0 } } }, "a trimmed layer of two shapes")
-        XCTAssertNil(try art { var p = $0["palette"] as! [String: Any]; p["rule"] = ["light": "grey", "dark": "#000000", "strongLight": "#000000", "strongDark": "#000000"]; $0["palette"] = p })
+    }
+
+    /// The paint rules' strokes: round caps and joins when round is set; otherwise butt caps and miter joins at limit 4.
+    func testStrokesJoinByThePaintRules_US77_AC37() throws {
+        let strokes = try waistHeight().scene.layers.compactMap(\.stroke)
+        let round = try XCTUnwrap(strokes.first { $0.round }), square = try XCTUnwrap(strokes.first { !$0.round })
+        let r = SceneDrawing.style(round, width: 2), s = SceneDrawing.style(square, width: 2)
+        XCTAssertEqual([r.lineCap, s.lineCap], [.round, .butt])
+        XCTAssertEqual([r.lineJoin, s.lineJoin], [.round, .miter])
+        XCTAssertEqual(s.miterLimit, 4)
     }
 
     /// A keyframed value at progress p is the number health-core's sample.ts gives, for every easing and edge and every
