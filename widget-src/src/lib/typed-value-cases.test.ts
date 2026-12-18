@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { myData, newRecord } from '../../../ios/engine/my-data';
+import { newRecord } from '../../../ios/engine/my-data';
+import { myData } from '../../../packages/health-core/src/record-rows';
 import { readTypedValue, validateTypedValue } from './blood-test-cell';
 import { checkTable } from './case-table.test-helpers';
 

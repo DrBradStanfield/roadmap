@@ -3,7 +3,7 @@
 // when certain, with its note, on the web's phone rows; the iPhone's record rows grade nothing (US-77). One synthetic
 // person goes to the web's rows (rendered, their context built as HealthTool builds it:
 // calculateHealthResults and knownMinorOf on the inputs) and, as a record, to the engine the
-// iPhone runs (ios/engine/my-data.ts).
+// iPhone runs (packages/health-core/src/record-rows.ts).
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { LIMIT_NOT_GRADED, type Comparator } from '@roadmap/health-core/lab-limits';
@@ -12,7 +12,8 @@ import { BLOOD_TEST_METRICS, METRIC_TO_FIELD, type ApiMeasurement } from '@roadm
 import type { MetricType } from '@roadmap/health-core/units';
 import type { SuggestionInputs } from '@roadmap/health-core/types';
 import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
-import { applyEdit, myData, newRecord } from '../../../ios/engine/my-data';
+import { applyEdit, newRecord } from '../../../ios/engine/my-data';
+import { myData } from '../../../packages/health-core/src/record-rows';
 import { currentValueRows } from '../../../packages/health-core/src/blood-tests';
 import { MetricRows, coreRow, pressureRow, type RowContext } from './MyDataRows';
 

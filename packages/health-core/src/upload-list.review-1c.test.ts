@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { core, DAY, EMPTY, NOW } from './import-review.test-helpers';
 import type { UnifiedExtractionResult } from './lab-extraction';
-import { bulkAppendValues, type BulkRow } from './record-edits';
+import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import type { RoadmapFile } from './roadmap-file';
 import { NO_CHOICES, type ChoiceChange } from './upload-choices';
 import { transition, type UploadState } from './upload-flow';

@@ -72,7 +72,8 @@ of truth for acceptance criteria and the schemas live in
    apps.
 7. The original design shared the slot and save helpers in `record-edits.ts`
    between the website and connector (`slotKey`, `slotIndex`, `findActiveInSlot`
-   and `bulkAppendValues`). The connector compared displayed strings for
+   and `bulkAppendValues`). Today `slotKey` lives in `record-edit-rules.ts`, and
+   `slotIndex` and the bulk save live in `record-edits-bulk.ts`. The connector compared displayed strings for
    core values. Since 2026-12-17, both use `sameReading` in `review-slots.ts`
    to compare core values by stored number and comparator. Both use
    `sameLabQuantity` to compare labs by value, unit and comparator.

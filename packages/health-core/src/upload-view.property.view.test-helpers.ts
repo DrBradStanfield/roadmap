@@ -2,7 +2,7 @@
  * The list-view property's checks on each view: P1-P4, P6, P7, B and the list's L checks. The harness and the properties'
  * list: upload-view.property.test-helpers.ts.
  */
-import type { BulkRow } from './record-edits';
+import type { BulkRow } from './record-edits-bulk';
 import type { MetricType } from './units';
 import { reportedToCanonical } from './units-reported';
 import type { RoadmapFile } from './roadmap-file';
