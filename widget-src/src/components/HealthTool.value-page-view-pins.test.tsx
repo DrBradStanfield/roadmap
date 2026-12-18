@@ -236,7 +236,7 @@ describe('US-79 AC20–22: My health reading paths', () => {
     const input = within(page(view)!).getByLabelText(/Value/) as HTMLInputElement;
     fireEvent.change(input, { target: { value: '2.2' } });
     const link = aboutPage('ldl')!;
-    const about = within(page(view)!).getByText(libraryLabels.about + ' ' + link.title);
+    const about = within(page(view)!).getByText(link.label);
     doubleClick(about);
     await waitFor(() => expect(document.activeElement?.textContent).toBe(link.title));
     expect(input.closest('[hidden]')).toBeTruthy();

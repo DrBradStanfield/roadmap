@@ -3,12 +3,12 @@
 // Its door list is bridge-contract.json; bridge.test.ts holds the two together.
 // bundle.ts is what the app loads: these doors, those the contract marks `envelope`
 // answering the failure envelope (I-10). The engine's tests call them here, plain.
+import { appAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { mergeFiles } from '../../packages/health-core/src/merge';
-import { computeRecordPlan, type RecordPlan } from '../../packages/health-core/src/record-plan';
+import { buildRecordScreen, recordPlanOf } from '../../packages/health-core/src/record-screen';
+import type { RecordPlan } from '../../packages/health-core/src/record-plan';
 import { CURRENT_SCHEMA_VERSION, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { derivePlanInputs, type PlanInputs } from '../../packages/health-core/src/plan-inputs';
-import { planSections, topicSections, type PlanSection, type TopicLayout } from '../../packages/health-core/src/plan-sections';
-import type { StatTile } from '../../packages/health-core/src/stat-tile-about';
+import { planSections } from '../../packages/health-core/src/plan-sections';
 import { parseLocalisedNumber } from '../../packages/health-core/src/parseNumber';
 import { fromCanonicalValue, toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from '../../packages/health-core/src/units';
 import { cmToFeetInches, formatDisplayValue } from '../../packages/health-core/src/units-display';
@@ -18,27 +18,19 @@ import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src
 import { HEALTH_RECORDS_RULES_VERSION } from '../../packages/health-core/src/health-records-import';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
-import { usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
+import { usProductSections } from '../../packages/health-core/src/us-products';
 import { editPhoneRecord } from './phone-edit';
 import { moveTestAnswer } from './move-test-door';
 import { movedRecord, idOf, newRecord, readRecord, readView, Refusal } from './my-data';
-import { myData } from '../../packages/health-core/src/record-rows';
 import { newerRecord } from './contract-reminder-refusal';
-import { phonePlanRows } from '../../packages/health-core/src/record-plan-rows';
 import { labHistory, metricHistory } from './my-data-forms';
 import { derivedHistory } from '../../packages/health-core/src/record-derived-rows';
-import { screeningResultQuestions, screeningResults } from '../../packages/health-core/src/screening-test-sheet';
-import { screeningHistories } from '../../packages/health-core/src/record-screening-history';
-import { recordTiles } from '../../packages/health-core/src/record-tiles';
-import { questionsOf } from './question-cards';
 import { chatEditsPreview } from './chat-edits';
-import type { UnitChoices } from '../../packages/health-core/src/record-display-units';
 import { readUnitChoices } from './unit-choices';
 import { phoneReminders } from './reminders';
 import { libraryReading } from '../../packages/health-core/src/library/reading';
 import { installShim, type Natives } from './shim';
 import { eraseHeld, NOT_OPEN, open } from './cloud';
-import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { cloudFailure } from './cloud-adapters';
 import { CloudFailure } from './failure';
 import { StorageError } from '../../packages/health-core/src/adapter';
@@ -53,7 +45,8 @@ import { uploadSaveRun, type OriginalReader } from './upload-save-door';
 declare const __native: Natives | undefined;
 if (typeof __native !== 'undefined') installShim(globalThis as unknown as Record<string, unknown>, __native);
 
-// The app checks the build version against the signed manifest (ios/architecture.md D3, US-25 AC18).
+// scripts/build-engine.mjs stamps the engine version. The app checks the version and
+// record schema against the signed manifest before trusting a download (D3, US-25 AC18).
 declare const __ENGINE_VERSION__: number | undefined;
 /** This bundle's version, UTC yyyymmddHHMM; 0 when run from source. */
 export const engineVersion: number = typeof __ENGINE_VERSION__ === 'number' ? __ENGINE_VERSION__ : 0;
@@ -85,19 +78,7 @@ export function fileNamesJson(filesJson: string): string {
   return JSON.stringify(files.map((f) => uploadFileName('zip' in f ? { zip: f.zip, name: f.path } : { name: f.name })));
 }
 
-/** A record that cannot be planned: no usable height, as health-core's full plan refuses it too. */
-class PlanError extends Error {
-  override name = 'PlanError';
-}
-
-/** The record plan for a record (health-core computeRecordPlan, US-77), or a PlanError. */
-function recordPlanOf(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs): RecordPlan {
-  const plan = computeRecordPlan(file, new Date(nowIso), choices, derived);
-  if (!plan) throw new PlanError('This record has no usable height');
-  return plan;
-}
-
-/** The record plan for a record, as JSON. `nowIso` is passed in so tests can pin it. `unitsJson`,
+/** The record plan for the app's self-test and parity goldens. Tests pin `nowIso`. `unitsJson`,
  *  here and on the doors below: the phone's per-test units (unit-choices.ts); an app older
  *  than them sends nothing, and every metric shows in the record's units. */
 export function planJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string): string {
@@ -105,7 +86,7 @@ export function planJson(recordJson: string, nowIso: string, deviceId: string, u
   return JSON.stringify(recordPlanOf(readView(recordJson, nowIso, deviceId), nowIso, readUnitChoices(unitsJson)));
 }
 
-/** A record plan's on-screen layout, as JSON: the web's results panel uses the same function. */
+/** The parity goldens read this layout as JSON. The web's results panel uses the same function. */
 export function sectionsJson(planJsonText: string): string {
   checkArgs('sectionsJson', arguments);
   const plan = JSON.parse(planJsonText) as RecordPlan;
@@ -121,12 +102,13 @@ export function newRecordJson(nowIso: string, deviceId: string, locale: string, 
   return JSON.stringify(newRecord(nowIso, deviceId, locale, timeZone));
 }
 
-/** What the app shows for a record, as JSON: `{myData, plan}`, from one read and one
+/** RecordStore and the app's self-test read `{myData, plan}`, from one read and one
  *  record plan (health-core computeRecordPlan, US-77), so My health's rows and its plan always
  *  show the same record (US-25 AC2). `plan` is `{sections, tiles, ms}`: the layout sectionsJson
  *  gives and the record plan's plain numbers as tiles (record-tiles.ts), in the phone's per-test
- *  units, and the milliseconds from the plan through the tiles and the layout (D2's plan budget;
- *  whole ms, the engine's only clock). A tile that cannot be drawn never blanks the plan
+ *  units. D2's plan budget (ms) runs from input derivation through the tiles, planSections
+ *  and US product selection, before My health rows and topicSections. The clock gives whole ms.
+ *  A tile that cannot be drawn never blanks the plan
  *  (adversary R7): no tiles instead. A record that cannot be planned gives `{error, planError}`,
  *  `planError` true when it has no usable height, and never blanks My health. My health's rows that cannot be drawn throw the whole call.
  *  `isUS`: the App Store storefront is the US (US-61). `plan.usProducts` is then the sections
@@ -142,46 +124,18 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
-  let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms: number } | { error: string; planError: boolean };
-  // The plan and My data's screening questions read the same inputs, derived once (US-25 AC58).
-  let derived: PlanInputs | undefined;
-  try {
-    const start = Date.now();
-    derived = derivePlanInputs(file, new Date(nowIso));
-    const plan = recordPlanOf(file, nowIso, choices, derived);
-    let tiles: StatTile[] = [];
-    try {
-      tiles = recordTiles(plan, choices);
-    } catch {
-      // tiles stay empty
-    }
-    // The alcohol card's Dismiss question rides on it, as on main; its words say every device only while a cloud
-    // record is open here (US-60 AC7).
-    const sections = planSections(withAppAlcoholQuestion(plan.suggestions, file.profile.alcohol ?? undefined, open !== null));
-    const usProducts = usProductSections(sections, plan.measures, isUS === true, 'ios') ?? undefined;
-    // Dr Brad's screening views: the same fixed notes on every plan, drawn after their screening's cards (US-77).
-    view = { sections, tiles, usProducts, screeningViews: plan.screeningViews, ms: Date.now() - start };
-  } catch (error) {
-    view = { error: String(error), planError: error instanceof PlanError };
-  }
-  // The letters and scan results at My health's foot ride on myData (US-73 AC12, documents.ts).
-  // And each screening's tests, newest first (record-screening-history.ts).
-  // And the rows My health builds from the plan, by the phone's row ids (record-plan-rows.ts).
-  const rows = myData(file, nowIso, choices, derived);
-  const data = {
-    ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
-    planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : [], idOf),
-  };
-  if ('sections' in view) {
-    try {
-      view.topics = topicSections(view.usProducts ?? view.sections, data);
-    } catch {
-      // no topics: the app draws the sections
-    }
-  }
-  const moved = movedRecord(recordJson, nowIso, deviceId);
-  const questions = questionsOf(file, nowIso, 'sections' in view ? view.topics : undefined, derived);
-  return JSON.stringify({ myData: data, plan: { ...view, ...(questions && { questions }) }, ...(moved ? { movedRecord: moved } : null) });
+  return JSON.stringify(buildRecordScreen(file, nowIso, choices, {
+    idOf, documentShelf,
+    // The alcohol card carries its Dismiss question. It mentions every device only
+    // while a cloud record is open here (US-60 AC7).
+    alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null),
+    products: (sections, measures) => usProductSections(sections, measures, isUS === true, 'ios'),
+    startTimer: () => {
+      const start = Date.now();
+      return () => Date.now() - start;
+    },
+    movedRecord: () => movedRecord(recordJson, nowIso, deviceId),
+  }));
 }
 
 export { applyEditJson } from './phone-edit';

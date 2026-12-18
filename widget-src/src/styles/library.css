@@ -65,7 +65,13 @@
 }
 .health-tool .hr-library :is(ul, ol) { padding-inline-start: 24px; }
 .health-tool .hr-library li { margin-block: 10px; }
-.health-tool .hr-library li strong { display: block; }
+.health-tool .hr-library .hr-rows { list-style: none; padding: 0; container-type: inline-size; }
+.health-tool .hr-library .hr-rows li { display: grid; gap: 4px 14px; }
+.health-tool .hr-library .hr-rows li + li { border-top: 1px solid var(--color-gray-border); padding-top: 10px; }
+/* Allow for both gutters and the reader's preferred type size. */
+@container (min-width: 20.5em) {
+  .health-tool .hr-library .hr-columns li { grid-template-columns: 6.5em 1fr; align-items: baseline; }
+}
 .health-tool .hr-library ol li { position: relative; padding-left: 8px; }
 .health-tool .hr-library ol li::marker { color: var(--color-brand-text); font-weight: bold; }
 .health-tool .hr-library ol li:not(:last-child)::after {

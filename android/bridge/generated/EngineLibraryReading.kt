@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: c1fbf94b8ecf389c
+// contractHash: 82dfdda4b92d9fb6
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -40,14 +40,27 @@ value class LibraryFigurePlace(val value: String) {
 }
 
 @Serializable
+@JvmInline
+value class LibraryListLayout(val value: String) {
+    companion object {
+        val STEPS = LibraryListLayout("steps")
+        val ROWS = LibraryListLayout("rows")
+        val BULLETS = LibraryListLayout("bullets")
+        val KNOWN: List<LibraryListLayout> = listOf(STEPS, ROWS, BULLETS)
+    }
+}
+
+@Serializable
 data class LibraryReading(
-    val sections: List<LibraryReadingSection>
+    val sections: List<LibraryReadingSection>,
+    val foldSources: Boolean? = null
 )
 
 @Serializable
 data class LibraryReadingItem(
     val label: String? = null,
-    val text: String
+    val text: String,
+    val whole: String? = null
 )
 
 @Serializable
@@ -65,7 +78,9 @@ sealed interface LibraryReadingPiece {
     data class List(
         val lead: String? = null,
         val ordered: Boolean,
-        val items: List<LibraryReadingItem>
+        val items: List<LibraryReadingItem>,
+        val layout: LibraryListLayout? = null,
+        val labelColumn: Boolean? = null
     ) : LibraryReadingPiece
 
     @Serializable

@@ -299,7 +299,7 @@ it('the synthetic records send every declared field at least once', async () => 
 it('aboutPageFor gives the measure’s link or null', () => {
   const links = rows.map(({ aboutPageFor }) => readerAnswers.aboutPageFor.parse(JSON.parse(aboutPageFor)));
   expect(links[0]).toBeNull();
-  expect(links[1]).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB' });
+  expect(links[1]).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB', label: 'About Cholesterol and ApoB' });
 });
 
 it('screenJson keeps My health when the plan needs details', () => {

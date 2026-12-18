@@ -39,8 +39,10 @@ export const ABOUT_PAGE_FOR_METRIC: Readonly<Record<string, LibraryPageId>> = {
   lung: 'screening-lung', prostate: 'screening-prostate', dexa: 'screening-bone-density',
 };
 
-/** A measure's "About" page: its id and title, or null when the measure has none. */
-export function aboutPage(metricKey: string): { id: LibraryPageId; title: string } | null {
+/** A measure's "About" page: its id, title and label, or null when the measure has none. */
+export function aboutPage(metricKey: string): { id: LibraryPageId; title: string; label: string } | null {
   const id = Object.prototype.hasOwnProperty.call(ABOUT_PAGE_FOR_METRIC, metricKey) ? ABOUT_PAGE_FOR_METRIC[metricKey] : undefined;
-  return id ? { id, title: libraryLinks[id].title } : null;
+  if (!id) return null;
+  const { title } = libraryLinks[id];
+  return { id, title, label: `About ${title}` };
 }
