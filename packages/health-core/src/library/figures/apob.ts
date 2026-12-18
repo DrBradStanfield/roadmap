@@ -1,4 +1,4 @@
-import { across, appears, ellipse, fine, finePoint, lines, path, polygon } from './author';
+import { across, appears, degrees, ellipse, fine, finePoint, lines, path, polygon } from './author';
 import type { Fraction, Gradient, Layer, Location, Phases, Point, Scene } from './scene';
 
 // "What it is" on the cholesterol page, drawn: particles of different sizes drift along an artery; each one that
@@ -49,7 +49,7 @@ const lowerLining = path([left, lowerWall[0]], [
 
 // The ApoB mark: a small tab standing on the particle's upper right, turned to face out from its centre.
 const markAngle = -0.9;
-const markTurn = fine((markAngle + Math.PI / 2) * 180 / Math.PI);
+const markTurn = degrees(markAngle + Math.PI / 2);
 
 const edge = (colour: 'edge' | 'objectEdge') => ({ colour, width: 0.004, round: true });
 // Lit from the upper left: a radial gradient from a little above and left of the centre.

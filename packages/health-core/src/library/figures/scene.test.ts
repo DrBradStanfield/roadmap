@@ -37,6 +37,7 @@ const cases: Case[] = [
     scale: { easing: 'smooth', frames: [{ at: 0, value: [0, 0] }, { at: 1, value: [1.2, 1] }] } } }, shared: true },
   { name: 'a scale of three numbers', layer: { transform: { translate: [0, 0], rotate: 0, scale: [1, 1, 1] } }, shared: true },
   { name: 'a negative scale', layer: { transform: { translate: [0, 0], rotate: 0, scale: [-1, 1] } }, shared: false },
+  { name: 'a scale over 4', layer: { transform: { translate: [0, 0], rotate: 0, scale: [5, 1] } }, shared: false },
   { name: 'a transform without its turn', layer: { transform: { translate: [0, 0] } }, shared: true },
   { name: 'a turn as text', layer: { transform: { translate: [0, 0], rotate: '90deg' } }, shared: true },
   { name: 'a square rect rounded to a circle', layer: { shapes: [{ kind: 'rect', from: [0.2, 0.2], to: [0.4, 0.4], radius: 0.1 }] }, shared: true },
@@ -68,6 +69,8 @@ const cases: Case[] = [
     fill: { kind: 'radial', center: [1, 0.5], radius: 0, stops: [{ at: 0, colour: 'tape' }, { at: 1, colour: 'tape' }] } }, shared: true },
   { name: 'a stop opacity as text', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
     fill: { kind: 'linear', from: [0, 0], to: [1, 0], stops: [{ at: 0, colour: 'tape', opacity: 'half' }, { at: 1, colour: 'tape' }] } }, shared: true },
+  { name: 'a negative stop opacity', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
+    fill: { kind: 'linear', from: [0, 0], to: [1, 0], stops: [{ at: 0, colour: 'tape', opacity: -0.1 }, { at: 1, colour: 'tape' }] } }, shared: false },
   { name: 'a stop opacity over 1', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }],
     fill: { kind: 'linear', from: [0, 0], to: [1, 0], stops: [{ at: 0, colour: 'tape', opacity: 2 }, { at: 1, colour: 'tape' }] } }, shared: false },
   { name: 'a colour that is not a name', layer: { fill: '#fff' }, shared: true },
@@ -159,7 +162,7 @@ it.each([
 });
 
 it('US-77 AC37 every line has length, so no renderer needs a rule for a line of none', () => {
-  for (const { phases, layers } of [waistHeight, bloodPressure]) {
+  for (const { phases, layers } of scenes.values()) {
     for (const shape of layers.flatMap(l => l.shapes)) {
       if (shape.kind !== 'line') continue;
       for (let i = 0; i <= 100; i++) expect(sample(shape.from, i / 100, phases)).not.toEqual(sample(shape.to, i / 100, phases));

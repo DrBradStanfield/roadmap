@@ -1,4 +1,4 @@
-import { band, ellipse, fine, finePoint, lines, path, smooth } from './author';
+import { band, degrees, ellipse, fine, finePoint, lines, path, smooth } from './author';
 import { ease } from './sample';
 import type { Fraction, Layer, Location, Phases, Point, Scene, Segment, Shape } from './scene';
 
@@ -80,14 +80,15 @@ function run(start: number, from: number, to: number) {
 }
 const right = run(90, 0, 0.25), back = run(0, 0.25, 0.75), left = run(-180, 0.75, 1);
 
-// Ticks along the top edge of the front, closer together where the tape turns away round the sides, every fifth long;
-// each run's ticks show only where that run has reached.
+// Ticks along the top edge of the front every 4 degrees, closer together where the tape turns away round the sides,
+// every fifth (each 20 degrees) long, none within about 22 degrees of a side; each run's ticks show only where that
+// run has reached. `from` and `to` are angles on the ring, `from` the larger.
+const tickStep = 4;
 function ticks(from: number, to: number): Shape[] {
   const out: Shape[] = [];
-  for (let k = from; k >= to; k--) {
-    const a = k * 4;
+  for (let a = from; a >= to; a -= tickStep) {
     if (Math.abs(Math.cos(a * Math.PI / 180)) >= 0.93) continue;
-    out.push({ kind: 'line', from: onRing(a, -h), to: onRing(a, -h + (k % 5 === 0 ? 0.02 : 0.011)) });
+    out.push({ kind: 'line', from: onRing(a, -h), to: onRing(a, -h + (a % (5 * tickStep) === 0 ? 0.02 : 0.011)) });
   }
   return out;
 }
@@ -95,11 +96,19 @@ const tick = { colour: 'tick', width: 0.0028, round: false } as const;
 
 // The tape's end tab, where its travelling end is while that end faces the viewer (until it is close to the side),
 // and at the front centre once it is round.
-const facing = Math.asin(0.12) * 180 / Math.PI;
+// The tab's path is sampled every 3 degrees of the tape's travel while it shows, and at the two moments it hides and
+// shows again.
+const facing = degrees(Math.asin(0.12));
 const hidden = fine((90 - facing) / 360), shownAgain = fine((450 - (180 - facing)) / 360);
-const tabAt = (p: number) => ({ at: fine(p), value: finePoint([centre + ring0 * Math.cos((90 - 360 * p) * Math.PI / 180),
-  midpoint + tapeBow * Math.sin((90 - 360 * p) * Math.PI / 180)]) });
-const tabPath = [...Array.from({ length: 28 }, (_, k) => k / 120), hidden, shownAgain, ...Array.from({ length: 28 }, (_, k) => (93 + k) / 120)];
+const tabAt = (p: number) => {
+  const [x, y] = onRing(90 - 360 * p);
+  return { at: fine(p), value: finePoint([centre + x, midpoint + y]) };
+};
+const tabStep = 3 / 360;
+const tabPath = [
+  ...Array.from({ length: Math.ceil(hidden / tabStep) }, (_, k) => k * tabStep), hidden, shownAgain,
+  ...Array.from({ length: Math.ceil((1 - shownAgain) / tabStep) }, (_, k) => 1 - k * tabStep).reverse(),
+];
 const tabTop = fine(-h - 0.009), tabBottom = fine(h + 0.009);
 
 const marker = (x: number, y: number): Point => finePoint([centre + x, y]);
@@ -159,8 +168,8 @@ export const waistMeasure: Scene = {
       fill: { kind: 'linear', from: [fine(-ring0), 0], to: [fine(ring0), 0], stops: [
         { at: 0, colour: 'tapeDark' }, { at: 0.16, colour: 'tape' }, { at: 0.5, colour: 'tapeLight' },
         { at: 0.84, colour: 'tape' }, { at: 1, colour: 'tapeDark' }] } },
-    { name: 'tape-ticks', shapes: ticks(22, 0), clip: right, transform: ring, stroke: tick, opacity: 0.8 },
-    { name: 'tape-ticks-left', shapes: ticks(-46, -67), clip: left, transform: ring, stroke: tick, opacity: 0.8 },
+    { name: 'tape-ticks', shapes: ticks(88, 0), clip: right, transform: ring, stroke: tick, opacity: 0.8 },
+    { name: 'tape-ticks-left', shapes: ticks(-184, -268), clip: left, transform: ring, stroke: tick, opacity: 0.8 },
     // The tape's end tab, lifting with the breath.
     { name: 'tab', fill: 'tab',
       opacity: { easing: 'hold', phase: 'tape', frames: [{ at: 0, value: 0 }, { at: 1e-6, value: 1 }, { at: hidden, value: 0 }, { at: shownAgain, value: 1 }] },

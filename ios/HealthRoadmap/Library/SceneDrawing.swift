@@ -65,8 +65,8 @@ struct SceneDrawing: View {
     var body: some View {
         Canvas { context, size in
             let space = FrameSpace(size: size, aspect: art.scene.aspect)
-            let weight = contrast == .increased ? art.contrastWeight : 1
-            for command in SceneCommands.commands(art, t: t, size: size, contrast: weight) { paint(command, in: &context, space) }
+            let weight = contrast == .increased ? art.contrastWeight : 1, toFrame = space.transform.inverted()
+            for command in SceneCommands.commands(art, t: t, size: size, contrast: weight) { paint(command, in: &context, space, toFrame) }
         }
         .accessibilityHidden(true)
     }
@@ -106,15 +106,18 @@ struct SceneDrawing: View {
     /// Its shapes are laid out in points and the context takes the layer's matrix carried into points: curves stay
     /// smooth at any size (in frame units a small corner would be flattened). A layer flattened by a scale of 0 draws
     /// nothing.
-    private func paint(_ command: DrawCommand, in context: inout GraphicsContext, _ space: FrameSpace) {
+    /// The layer's opacity is set on the context its group is drawn into, so the group composites once at that opacity;
+    /// set inside the group it would apply to each shape and stroke, and overlaps would darken.
+    private func paint(_ command: DrawCommand, in context: inout GraphicsContext, _ space: FrameSpace, _ toFrame: CGAffineTransform) {
         let matrix = command.matrix ?? .identity, points = space.transform
         guard command.opacity > 0, matrix.a * matrix.d - matrix.b * matrix.c != 0 else { return }
+        let fill = command.fill.map { shading($0, points, space.scale) }
         let draw = { (context: inout GraphicsContext) in
-            context.concatenate(points.inverted().concatenating(matrix).concatenating(points))
+            context.concatenate(toFrame.concatenating(matrix).concatenating(points))
             if let clip = command.clip { context.clip(to: Self.path(clip).applying(points)) }
             for shape in command.shapes {
                 let outline = Self.path(shape).applying(points)
-                if let fill = command.fill, !shape.isLine { context.fill(outline, with: shading(fill, points, space.scale)) }
+                if let fill, !shape.isLine { context.fill(outline, with: fill) }
                 if let stroke = command.stroke {
                     context.stroke(command.trim < 1 ? outline.trimmedPath(from: 0, to: command.trim) : outline, with: .color(colour(stroke.colour)),
                                    style: Self.style(round: stroke.round, width: stroke.width * space.scale))
@@ -122,10 +125,9 @@ struct SceneDrawing: View {
             }
         }
         if command.opacity < 1 {
-            context.drawLayer { group in
-                group.opacity = command.opacity
-                draw(&group)
-            }
+            var outer = context
+            outer.opacity = command.opacity
+            outer.drawLayer { group in draw(&group) }
         } else {
             var group = context
             draw(&group)
