@@ -23,7 +23,7 @@ export type MetricTypeValue = typeof METRIC_TYPES[number];
 /** This year in the zone furthest ahead (UTC+14), as `birthInFuture` judges the
  *  month. Read at each check, so a tab or server left running across New Year
  *  takes the new year. */
-const latestYear = () => Number(latestDayOnEarth(new Date()).slice(0, 4));
+const latestYear = (now: string | Date = new Date()) => Number(latestDayOnEarth(now).slice(0, 4));
 const notFutureYear = (year: number) => year <= latestYear();
 /** The earliest birth year taken; the iPhone's picker copy is pinned by __fixtures__/shared-constants.json (US-25 AC42). */
 export const BIRTH_YEAR_MIN = 1900;
@@ -43,6 +43,11 @@ const measure = (metric: MetricType, name: string) => {
   return z.number().check(floor, z.lte(max, `${name} must be at most ${shown(max)} ${unit}`));
 };
 
+const birthYearField = (check: (year: number) => boolean) => z.optional(z.number().check(
+  z.gte(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`),
+  z.refine(check, 'Birth year cannot be in the future'),
+));
+
 /**
  * Schema for validating health inputs.
  *
@@ -61,10 +66,7 @@ export const healthInputSchema = z.object({
   waistCm: z.optional(measure('waist', 'Waist')),
 
   // Optional birth info
-  birthYear: z.optional(z.number().check(
-    z.gte(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`),
-    z.refine(notFutureYear, 'Birth year cannot be in the future'),
-  )),
+  birthYear: birthYearField(notFutureYear),
   birthMonth: z.optional(z.number().check(z.gte(1, 'Month must be between 1 and 12'), z.lte(12, 'Month must be between 1 and 12'))),
 
   // Blood test values — SI canonical units
@@ -86,6 +88,18 @@ export const healthInputSchema = z.object({
   // US-60: the profile's alcohol answer. Absent: not answered.
   alcohol: z.optional(z.enum(ALCOHOL_ANSWERS)),
 });
+
+// Keep the exported schema live for direct parses. Reuse one schema for calls
+// with a supplied clock so we don't rebuild the whole object on every keystroke.
+let cached: { year: number; schema: typeof healthInputSchema } | undefined;
+function healthInputSchemaAt(now: string | Date) {
+  const year = latestYear(now);
+  if (cached?.year !== year) {
+    const birthYear = birthYearField((value) => value <= year);
+    cached = { year, schema: z.object({ ...healthInputSchema.shape, birthYear }) };
+  }
+  return cached.schema;
+}
 
 /**
  * Type inferred from the schema
@@ -209,7 +223,7 @@ export function birthInFuture(year: number, month: number, now: string | Date): 
  */
 export function birthKept(inputs: Pick<Partial<HealthInputs>, 'birthYear' | 'birthMonth'>, now: string | Date = new Date()): boolean {
   const { birthYear, birthMonth } = inputs;
-  if (birthYear === undefined || !isInputFieldValid('birthYear', birthYear)) return false;
+  if (birthYear === undefined || !healthInputSchemaAt(now).shape.birthYear.safeParse(birthYear).success) return false;
   if (birthMonth === undefined) return true;
   return isInputFieldValid('birthMonth', birthMonth) && !birthInFuture(birthYear, birthMonth, now);
 }
@@ -225,7 +239,8 @@ export function validateHealthInputs(data: unknown, now: string | Date = new Dat
   data?: ValidatedHealthInputs;
   errors?: z.$ZodError;
 } {
-  const result = healthInputSchema.safeParse(data, { error: zod3Message });
+  const schema = healthInputSchemaAt(now);
+  const result = schema.safeParse(data, { error: zod3Message });
   const inputs = (data ?? {}) as Partial<HealthInputs>;
   const pair = inputsPressureInverted(inputs)
     ? (['systolicBp', 'diastolicBp'] as const).map((field) => ({ code: 'custom' as const, path: [field], message: PRESSURE_ORDER, input: data }))
@@ -233,8 +248,8 @@ export function validateHealthInputs(data: unknown, now: string | Date = new Dat
   // As with the pair, a half the schema refuses is no half.
   const { birthYear, birthMonth } = inputs;
   const birth = birthYear !== undefined && birthMonth !== undefined
-    && isInputFieldValid('birthYear', birthYear) && isInputFieldValid('birthMonth', birthMonth)
-    && !birthKept(inputs, now)
+    && schema.shape.birthYear.safeParse(birthYear).success && isInputFieldValid('birthMonth', birthMonth)
+    && birthInFuture(birthYear, birthMonth, now)
     ? [{ code: 'custom' as const, path: ['birthMonth'], message: BIRTH_IN_FUTURE, input: data }]
     : [];
 

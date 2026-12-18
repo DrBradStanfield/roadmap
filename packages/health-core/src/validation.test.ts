@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { IMPORT_LIMITS } from './import-hints';
-import { convertValidationErrorsToUnits, getValidationErrors, validateHealthInputs, birthInFuture, birthRefusedMessage, healthInputSchema, METRIC_TYPES, labImportPageSchema, medicationSchema, screeningSchema, profileUpdateSchema, measurementSchema, validateInputValue, isBirthYearClearlyInvalid, sanitizeInputs, excludedInputFields } from './validation';
+import { convertValidationErrorsToUnits, getValidationErrors, validateHealthInputs, birthKept, birthInFuture, birthRefusedMessage, healthInputSchema, METRIC_TYPES, labImportPageSchema, medicationSchema, screeningSchema, profileUpdateSchema, measurementSchema, validateInputValue, isBirthYearClearlyInvalid, sanitizeInputs, excludedInputFields } from './validation';
 import { UNIT_DEFS } from './units';
 import { METRIC_TO_FIELD } from './mappings';
 
@@ -605,6 +605,22 @@ describe('US-54 AC5b — the birth year maximum is this year when checked, not w
     expect(profileUpdateSchema.shape.birthYear.safeParse(2027).success).toBe(true);
     expect(validateInputValue('birthYear', 2027)).toBe(2027);
     expect(healthInputSchema.shape.birthYear.safeParse(2028).error?.issues[0]?.message).toBe('Birth year cannot be in the future');
+  });
+
+  it('checks both birth fields at the supplied UTC+14 boundary even when the wall clock disagrees', () => {
+    const before = '2026-12-31T09:59:59Z';
+    const after = '2026-12-31T10:00:00Z';
+    const inputs = { heightCm: 178, birthYear: 2027, birthMonth: 1 };
+    vi.useFakeTimers({ now: new Date(after), toFake: ['Date'] });
+    expect(birthKept({ birthYear: 2027 }, before)).toBe(false);
+    expect(birthKept(inputs, before)).toBe(false);
+    expect(getValidationErrors(validateHealthInputs(inputs, before).errors!)).toEqual({ birthYear: 'Birth year cannot be in the future' });
+
+    vi.setSystemTime(new Date(before));
+    expect(birthKept({ birthYear: 2027 }, after)).toBe(true);
+    expect(birthKept(inputs, after)).toBe(true);
+    expect(validateHealthInputs(inputs, after).success).toBe(true);
+    expect(getValidationErrors(validateHealthInputs({ ...inputs, birthMonth: 2 }, after).errors!)).toEqual({ birthMonth: 'Your birth month cannot be in the future.' });
   });
 
   it('the year turns when the month rule does: in the zone furthest ahead (UTC+14)', () => {
