@@ -38,13 +38,27 @@ export async function startWidgets(doc: Document = document): Promise<void> {
   page[STARTED] = true;
   const mounts = blocks.map(({ el, Widget }) => ({ el, Widget, root: createRoot(el) }));
   for (const { root } of mounts) root.render(<p className="hr-widget-loading" role="status">Loading…</p>);
+  let stopped = false;
   try {
     // The failure is said in these blocks below, never in the full app's root (review C10).
-    await boot(resolveBackend, initRoadmapStore, (error) => { throw error; });
+    await boot(resolveBackend, initRoadmapStore, (error) => { throw error; }, {
+      hide() {
+        stopped = true;
+        for (const { el } of mounts) el.style.setProperty('display', 'none', 'important');
+      },
+      loggedOff() {
+        // Reveal each block only once React has replaced the previous record.
+        for (const { el, root } of mounts) {
+          root.render(<p role="status" ref={node => { if (node) el.style.removeProperty('display'); }}>You logged off in another tab.</p>);
+        }
+      },
+    });
   } catch (error) {
+    if (stopped) return;
     for (const { root } of mounts) root.render(failure(error));
     return;
   }
+  if (stopped) return;
   // Persist before the tab goes away, as the full app does.
   registerPageDeparture(() => {});
   for (const { el, root, Widget } of mounts) {

@@ -212,9 +212,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
     return { ...base, tier: 'device', sync: store, clearNamedFiles: clearLocalNamedFiles, eraseFence: localEraseGeneration, deviceFilesOpen: healthWritesAllowed };
   }
   const device = new LocalStorageAdapter();
-  // Note a log-off from another page from now, not only once the first cloud
-  // read returns: its signal is set and removed at once, so a tab still
-  // loading would miss it (US-09 AC2h). opened() latches on the note.
+  // Observe the cleanup signal throughout the first cloud read (US-09 AC80).
   listenForOtherTabsLogOff();
   // Noted once, never reassigned: the id the adapter's sign-in began under,
   // else the device's id now.

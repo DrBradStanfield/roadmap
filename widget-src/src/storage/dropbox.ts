@@ -33,7 +33,7 @@ export const TOKEN_KEY = 'health_roadmap_dropbox_tokens';
  *  when a revoked sign-in forgets the tokens, so a reload shows the reconnect panel, not the guest pitch.
  *  A sign-in entry (AC45): removed by disconnect, log-off and the load sweep; an erase keeps it. */
 export const CONFIG_KEY = 'health_roadmap_dropbox';
-const PKCE_KEY = 'health_roadmap_dropbox_pkce';
+import { DROPBOX_PKCE_KEY as PKCE_KEY } from '../lib/browser-keys';
 
 const AUTHORIZE_URL = 'https://www.dropbox.com/oauth2/authorize';
 const TOKEN_URL = DROPBOX_TOKEN_URL;

@@ -9,7 +9,7 @@
  * be evicted by the browser. The cloud file is the durable store; this is a cache.
  */
 import {
-  chosenRecord, DOC_KEY_PREFIX, healthWritesAllowed, newLogOffId, noteLogOffHeard, removeByPrefix, safeGetItem, safeRemoveItem, safeSetItem, stopLocalHealthWrites, storageFull,
+  logOffId, logOffIdAtLoad, chosenRecord, DOC_KEY_PREFIX, healthWritesAllowed, newLogOffId, noteLogOffHeard, removeByPrefix, safeGetItem, safeRemoveItem, safeSetItem, stopLocalHealthWrites, storageFull,
 } from '../lib/storage';
 import { ConflictError, ROADMAP_FILE_NAME, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { WritesStoppedError } from '../lib/error-diagnostics';
@@ -17,44 +17,35 @@ import { documentUrl, shownErase } from '../lib/stamped-storage';
 
 // The roadmap file keeps its ORIGINAL keys (existing users' device data lives
 // under them); other named files (chat-history.json, …) get namespaced keys.
-const FILE_KEY = 'health_roadmap_file_v2';
+export const FILE_KEY = 'health_roadmap_file_v2';
 /** Namespaced key prefix for the non-record files (chat-history.json, …), and
  *  their version keys. The record file's own keys never carry the colon, so a
  *  sweep of this prefix leaves health-roadmap.json alone — which is what an
  *  erase needs in local mode, where the file must survive to carry eraseEpoch. */
 export const NAMED_FILE_PREFIX = 'health_roadmap_file_v2:';
 
-// Page-lifetime barrier: logout navigates away. Never reopen it in this page;
-// an async save may still hold pre-logout health data. It holds every named
-// file written through this adapter. Every other cloud-mode tab on this device
-// latches too (US-09 AC2c): a content-free key set and removed at once reaches them as `storage` events,
-// leaving no residue.
-const LOG_OFF_SIGNAL_KEY = 'health_roadmap_log_off_signal';
-// The health-write state itself is in lib/storage, shared with the mirror and the drafts.
+export const LOG_OFF_SIGNAL_KEY = 'health_roadmap_log_off_signal';
+export function logOffRefused(): StorageError {
+  return new StorageError('Something went wrong — please retry.', undefined, undefined, undefined, undefined, 'refused');
+}
 export function stopRoadmapLocalWrites(): void {
+  if (!safeSetItem(LOG_OFF_SIGNAL_KEY, '1') || safeGetItem(LOG_OFF_SIGNAL_KEY) !== '1') {
+    throw logOffRefused();
+  }
   stopLocalHealthWrites();
-  signalLogOff();
-}
-/** Tell the other tabs. A full localStorage drops the write silently, so
- *  log-off sends it again once the device wipe has freed space (Codex R1). */
-export function signalLogOff(): void {
-  // Log-off calls this twice, so the id changes twice: the second write is the
-  // retry for a full disk, and a sign-in begun between the two is refused by design.
   newLogOffId();
-  safeSetItem(LOG_OFF_SIGNAL_KEY, '1');
-  safeRemoveItem(LOG_OFF_SIGNAL_KEY);
 }
-function onLogOffSignal(event: Event): void {
-  if ((event as StorageEvent).key === LOG_OFF_SIGNAL_KEY) noteLogOffHeard();
+/** Retire sign-ins begun during cleanup before releasing the other tabs. */
+export function signalLogOff(): boolean {
+  if (!newLogOffId() || logOffId() === logOffIdAtLoad) return false;
+  try {
+    localStorage.removeItem(LOG_OFF_SIGNAL_KEY);
+    return localStorage.getItem(LOG_OFF_SIGNAL_KEY) === null;
+  } catch { return false; }
 }
-/** The page is starting (standalone main(), before its first await) or a
- *  cloud host was just built, and its first read may still be running. The
- *  log-off signal is set and removed at once, so listen now, for the page's
- *  life. The health-write state holds one heard while loading, and a log-off
- *  heard while loading stops the page wherever it opens (US-09 AC2h). The OAuth return
- *  builds two cloud hosts in a row (the lift, then the store), and every way
- *  back to a cloud from a fallback page reloads the page. Re-adding the same
- *  listener is a no-op. */
+function onLogOffSignal(event: StorageEvent): void {
+  if (event.key === LOG_OFF_SIGNAL_KEY) noteLogOffHeard();
+}
 export function listenForOtherTabsLogOff(): void {
   if (typeof window !== 'undefined') window.addEventListener('storage', onLogOffSignal);
 }

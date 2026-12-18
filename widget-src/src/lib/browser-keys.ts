@@ -1,0 +1,11 @@
+export const PLAN_READY_SEEN_KEY = 'hr_plan_ready_seen';
+export const UNIT_OVERRIDES_KEY = 'health_roadmap_unit_overrides';
+export const STORAGE_CTA_SEEN_KEY = 'hr_storage_cta_seen';
+export const AUTO_ENROL_BLOCKED_KEY = 'hr_reminders_autoenrol_blocked';
+export const ENROL_NOTICE_KEY = 'hr_reminders_notice';
+export const BYOK_KEY = 'hr_anthropic_key';
+export const DROPBOX_PKCE_KEY = 'health_roadmap_dropbox_pkce';
+export const GUEST_SESSION_KEY = 'health_roadmap_guest_session';
+export const OWED_KEY = 'hr_reminders_cancel_owed';
+export const VISITOR_ID_KEY = 'hr_vid';
+export const EVENT_PREFIX = 'hr_pe_';

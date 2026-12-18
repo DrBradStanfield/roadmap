@@ -20,62 +20,19 @@ export const MIRROR_KEY = 'health_roadmap_data';
 /** Fired on this page by every write to the mirror. Another tab's write
  *  arrives as a `storage` event for MIRROR_KEY instead. */
 export const MIRROR_CHANGED_EVENT = 'hr:inputs-changed';
-const UNIT_PREF_KEY = 'health_roadmap_unit_system';
+export const AUTH_KEY = 'health_roadmap_authenticated';
+export const UNIT_PREF_KEY = 'health_roadmap_unit_system';
 
-/** Where this page may write health data on the device (US-09 AC2c, AC2e,
- *  AC2h). 'loading': no record has opened yet; it may write only while this
- *  device's log-off id is the one the page loaded with, and it holds another
- *  tab's log-off heard meanwhile until it knows which kind of page it is. A
- *  page that never opens a record (the chat embed, the blog bubble) stays
- *  'loading' for life. 'device': a guest, whose device copy is its only store,
- *  so it always may. 'fallback': a page on its device copy while this browser
- *  has chosen `backend`, a cloud; the copy is a queue for that cloud, so it
- *  takes the cloud rule. 'cloud': a cloud record opened here, so it may write
- *  only while the id is the one it loaded with. 'stopped': its own log-off, or
- *  another tab's heard on a page that is not a guest, or found as a changed id
- *  when the page opens on the device. Never back: log-off navigates away. It
- *  lives in this module, which every device writer imports, so all of them
- *  check the same state. */
-export type HealthWrites =
-  | { mode: 'loading'; logOffHeard: boolean }
-  | { mode: 'device' }
-  | { mode: 'fallback'; backend: string }
-  | { mode: 'cloud'; storeId: string }
-  | { mode: 'stopped' };
-/** deviceOpened's `sameSignIn`: the log-off id is still the one the page loaded
- *  with; `chosen`: the store this browser has chosen ('local': none, a guest). */
-export type HealthWritesEvent =
-  | { type: 'deviceOpened'; sameSignIn: boolean; chosen: string }
-  | { type: 'cloudOpened'; storeId: string }
-  | { type: 'logOffHeard' }
-  | { type: 'stop' };
-export function healthWritesTransition(state: HealthWrites, event: HealthWritesEvent): HealthWrites {
-  if (state.mode === 'stopped' || event.type === 'stop') return { mode: 'stopped' };
-  if (event.type === 'logOffHeard') {
-    if (state.mode === 'loading') return { mode: 'loading', logOffHeard: true };
-    // A guest's copy is its only store, so a heard log-off never stops it.
-    return state.mode === 'device' ? state : { mode: 'stopped' };
-  }
-  if (event.type === 'cloudOpened') return state.mode === 'loading' && state.logOffHeard ? { mode: 'stopped' } : { mode: 'cloud', storeId: event.storeId };
-  // A second host on the same page (the chat history's) changes nothing.
-  if (state.mode === 'device' || state.mode === 'fallback') return state;
-  // A heard log-off, or a changed id, which proves one: the device copy may
-  // be a new sign-in's mirror, so the page stops. Otherwise the device store
-  // decides.
-  if (state.mode === 'loading' && state.logOffHeard) return { mode: 'stopped' };
-  // No caller reaches cloud + deviceOpened today: the fallback follows a cloud
-  // host only when init throws, and nothing after mirror.opened() does: the
-  // rest of RecordSession.open catches, RoadmapStore.create does not await
-  // writeMovedRecord, and initRoadmapStore's later steps raise no storage failure.
-  if (!event.sameSignIn) return { mode: 'stopped' };
-  return event.chosen === 'local' ? { mode: 'device' } : { mode: 'fallback', backend: event.chosen };
-}
+import { healthWritesTransition, type HealthWrites, type HealthWritesEvent } from './health-writes';
+export { healthWritesTransition, type HealthWrites, type HealthWritesEvent } from './health-writes';
+
 let healthWrites: HealthWrites = { mode: 'loading', logOffHeard: false };
 const stopListeners = new Set<() => void>();
-const dispatchHealthWrites = (event: HealthWritesEvent) => {
+export const dispatchHealthWrites = (event: HealthWritesEvent) => {
   const was = healthWrites;
   healthWrites = healthWritesTransition(was, event);
   if (was.mode !== 'stopped' && healthWrites.mode === 'stopped') stopListeners.forEach((onStop) => onStop());
+  return was === healthWrites ? undefined : healthWrites;
 };
 export function stopLocalHealthWrites(): void {
   dispatchHealthWrites({ type: 'stop' });
@@ -106,7 +63,6 @@ export function onHealthWritesChange(onChange: () => void): () => void {
 /** The one check every on-device health writer makes.
  *  The single rule for on-device health writes; callers import it, never copy it. */
 export function healthWritesAllowed(): boolean {
-  if (healthWrites.mode === 'device') return true;
   return healthWrites.mode !== 'stopped' && logOffId() === logOffIdAtLoad;
 }
 /** The backend this browser uses, as the standalone picker remembers it
@@ -122,7 +78,7 @@ function chosenStore(): string {
  *  it erases or clears that data (US-11 AC6): a fallback page's store is the device, so it clears nothing while
  *  a cloud is chosen. Read live; callers import it, never copy it. */
 export function ownsOffFileData(storeId: string): boolean {
-  return healthWritesAllowed() && logOffId() === logOffIdAtLoad && chosenStore() === storeId;
+  return healthWritesAllowed() && chosenStore() === storeId;
 }
 /** Which record this browser has chosen, as an off-file entry names it: the store and the log-off id of its sign-in
  *  (US-11 AC6). A switch of store, or a log-off, names another record. */
@@ -255,7 +211,7 @@ export function clearLocalStorage(): void {
   tabSnapshot = null;
   try {
     localStorage.removeItem(MIRROR_KEY);
-    localStorage.removeItem('health_roadmap_authenticated');
+    localStorage.removeItem(AUTH_KEY);
     // An embed on this page mutes after an erase (US-11).
     window.dispatchEvent(new Event(MIRROR_CHANGED_EVENT));
   } catch (error) {
@@ -386,14 +342,14 @@ export function setJson(key: string, value: unknown): void {
 // never an account or email. A cloud sign-in carries the id it began under and
 // counts only while that id is current (US-09 AC45). It sits outside every
 // prefix a log-off or an erase wipes, so neither can set it back to an old id.
-const LOG_OFF_ID_KEY = 'health_roadmap_log_off_id';
+export const LOG_OFF_ID_KEY = 'health_roadmap_log_off_id';
 /** The id a sign-in began under: null before this device's first log-off. */
 export type LogOffId = string | null;
 export function logOffId(): LogOffId {
   return safeGetItem(LOG_OFF_ID_KEY);
 }
 /** Read once at load; a page restored from the back-forward cache keeps it and is refused. Do not re-read it on pageshow (US-09 AC2c). */
-const logOffIdAtLoad: LogOffId = logOffId();
+export const logOffIdAtLoad: LogOffId = logOffId();
 /** A synchronous claim, not a mode: set before log-off's first await and never
  *  cleared (the page reloads), so a sign-in finishing during log-off's awaits
  *  is refused even when a full localStorage dropped the new id. It is not
@@ -405,9 +361,10 @@ export function ownLogOffHasBegun(): boolean {
   return ownLogOffBegun;
 }
 /** At log-off, before any await. */
-export function newLogOffId(): void {
+export function newLogOffId(): boolean {
   ownLogOffBegun = true;
-  safeSetItem(LOG_OFF_ID_KEY, randomId());
+  const id = randomId();
+  return safeSetItem(LOG_OFF_ID_KEY, id) && logOffId() === id;
 }
 
 /** Save a cloud sign-in entry with `gen` inside it, in one write, or the

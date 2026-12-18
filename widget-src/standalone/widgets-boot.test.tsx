@@ -54,3 +54,50 @@ describe('single-topic widget entry over the real boot (US-74)', () => {
     expect(start).toHaveBeenCalledTimes(2);
   });
 });
+
+it.each(['open', 'interrupted'] as const)('US-09 AC80 protects the host form on an %s widget page', async mode => {
+  vi.resetModules();
+  localStorage.clear();
+  const signal = 'health_roadmap_log_off_signal';
+  const reload = vi.fn();
+  vi.stubGlobal('location', { ...location, reload });
+  try {
+    const { startWidgets } = await import('./widgets');
+    const { healthWritesAllowed } = await import('../src/lib/storage');
+    const { initRoadmapStore } = await import('../src/lib/roadmap-data');
+    vi.mocked(initRoadmapStore).mockResolvedValueOnce(undefined);
+    document.body.innerHTML = '<form><input></form><div class="hr-widget" data-widget="waist-to-height"></div>';
+    const input = document.querySelector('input')!;
+    input.value = 'draft';
+    const block = document.querySelector<HTMLElement>('.hr-widget')!;
+    localStorage.setItem('theme', 'keep');
+    if (mode === 'open') {
+      await act(async () => { await startWidgets(); });
+      expect(block.style.display).toBe('');
+      localStorage.setItem(signal, '1');
+      window.dispatchEvent(new StorageEvent('storage', { key: signal }));
+      expect(block.style.display).toBe('none');
+      expect(document.body.style.display).toBe('');
+      expect(healthWritesAllowed()).toBe(false);
+      localStorage.setItem('health_roadmap_log_off_id', 'next');
+      localStorage.removeItem(signal);
+      await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: signal })); });
+    } else {
+      localStorage.setItem(signal, '1');
+      await act(async () => {
+        void startWidgets();
+        expect(block.style.display).toBe('none');
+        await vi.waitFor(() => expect(localStorage.getItem(signal)).toBeNull());
+      });
+    }
+    expect(block.style.display).toBe('');
+    expect(block.textContent).toBe('You logged off in another tab.');
+    expect(document.body.style.display).toBe('');
+    expect(document.querySelector('input')?.value).toBe('draft');
+    expect(localStorage.getItem('theme')).toBe('keep');
+    expect(reload).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  }
+});

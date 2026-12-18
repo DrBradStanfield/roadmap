@@ -1,3 +1,4 @@
+import { CLOUD_STOPPED, WRITES_STOPPED } from './stopped-words';
 /**
  * Sync status control (rendered inside the plan panel). Shows where the data
  * lives and opens the BackendPickerModal to choose/switch — switching copies
@@ -37,7 +38,7 @@ import { useIsMobile } from '../src/lib/useIsMobile';
 import { FULL, LOCAL_SAVE_EVENT, localSaveRefused } from '../src/storage/local-storage-adapter';
 
 /** US-09 AC19: the picker was opened once in this browser (a side key, never the record). */
-const STORAGE_CTA_SEEN_KEY = 'hr_storage_cta_seen';
+import { STORAGE_CTA_SEEN_KEY } from '../src/lib/browser-keys';
 /** The same, for this page's life, in case storage throws. */
 let storageCtaSeen = false;
 
@@ -92,13 +93,8 @@ function useLocalSaveRefused(backend: Backend): boolean {
   return refused;
 }
 
-/** US-09 AC2i (lead C31): said while a device page's writes have stopped after another page's log-off.
- *  A page whose own log-off has begun reloads at once. */
-const WRITES_STOPPED = 'This page has stopped saving. Reload it to carry on.';
-/** US-09 AC2i (lead C32; words Brad 2026-11-26): a cloud page's stop refuses only its device mirror, and
- *  its saves reach its cloud while its sign-in holds, so it is said once a save fails. No reload is asked:
- *  a reload opens this browser logged off, and the unsaved changes on this page are gone. */
-const CLOUD_STOPPED = 'This browser was logged off in another tab. Your latest changes show here but are not saved.';
+// LocalSaveAlert (StorageBar and app.tsx) reads the id on first render. A change during
+// boot can reach that render before watchLogOff receives the queued storage event and hides the body.
 const writesStoppedHere = (): boolean => !healthWritesAllowed() && !ownLogOffHasBegun();
 
 /** What the save alert says: one state, read from the page (US-01 AC5, US-09 AC2i). */

@@ -5,8 +5,8 @@
  * log-off; entries saved before the device's first log-off still sign in, and
  * a page load removes those saved under any other id.
  *
- * Each tab is its own module graph. They share one window, one localStorage
- * and one sessionStorage; `storage` events reach the window only when a test
+ * Each tab is its own module graph. They share one window and localStorage. Each tab owns its
+ * pending sign-in. `storage` events reach the window only when a test
  * delivers them, as a browser delivers another tab's changes some time after
  * they land. Real adapters, connect.ts, boot() and resolveBackend(); fakes only
  * at fetch, Sentry, product events and reload. Synthetic tokens; no network.
@@ -163,7 +163,10 @@ const hearLogOff = () => window.dispatchEvent(Object.assign(new Event('storage')
 /** Another tab logs off: its own module graph. */
 async function logOffElsewhere(backend: 'local' | 'google-drive' | 'dropbox' = 'local') {
   vi.resetModules();
-  await (await import('./connect')).logOff(backend);
+  // US-09 AC82: the tab at the provider keeps its own session until its return.
+  const returningSession = session;
+  session = new Map();
+  try { await (await import('./connect')).logOff(backend); } finally { session = returningSession; }
 }
 
 /** A tab presses connect for `cloud` and leaves for the provider. */

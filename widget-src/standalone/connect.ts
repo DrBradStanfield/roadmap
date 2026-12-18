@@ -20,17 +20,19 @@ import {
 } from '../src/storage';
 import { beginRoadmapLogOff } from '../src/storage/roadmap-store';
 import { currentSignIn, lostSignIn, type LostSignIn, type SignIn } from '../src/storage/sign-in-state';
-import { BACKEND_KEY, LIFTED_REVISION_KEY, webRecordHost } from '../src/storage/web-record-host';
+import { BACKEND_KEY, PENDING_MIRROR_KEY, LIFTED_REVISION_KEY, webRecordHost } from '../src/storage/web-record-host';
 import { clearGuestSessionToken } from '../src/lib/chat-request';
-import { getChatGate } from '../src/lib/chat-api'; // byok-chat on Pages; null on Shopify
 import { clearAutoEnrolBlock } from './reminders';
 import { forgetOwedCancels } from './reminders-post';
 import { didNotConnect, signInRefused, switchStopCause, switchStopMessage } from './switch-stop';
 import { PROVIDERS, SIGN_IN_KEYS, providerOf, type CloudBackend } from './providers';
-import { carryEntries, clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
+import { AUTH_KEY, UNIT_PREF_KEY, MIRROR_KEY, carryEntries, clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
 import { CLEARED_ERASE_KEY } from '../src/lib/cleared-erase';
 import { failureTags, recordFailure } from '../src/lib/error-diagnostics';
-import { deviceRecordStored, FULL } from '../src/storage/local-storage-adapter';
+import { DEVICE_ID_KEY } from '../src/storage/device-id';
+import { VISITOR_ID_KEY, UNIT_OVERRIDES_KEY, PLAN_READY_SEEN_KEY, STORAGE_CTA_SEEN_KEY, AUTO_ENROL_BLOCKED_KEY, BYOK_KEY, GUEST_SESSION_KEY, OWED_KEY } from '../src/lib/browser-keys';
+import { clearLogOffSession } from '../src/lib/log-off-session';
+import { deviceRecordStored, logOffRefused, FILE_KEY, NAMED_FILE_PREFIX, FULL } from '../src/storage/local-storage-adapter';
 import { trackProductEvent } from '../src/lib/server-api';
 import { copyRecordToDevice, currentSaveStatus, flushRoadmapStore, getBackendKind } from '../src/lib/roadmap-data';
 import { Sentry } from '../src/lib/sentry';
@@ -268,6 +270,20 @@ export async function resolveRemembered(): Promise<ResolvedBackend> {
   return { adapter: new LocalStorageAdapter(), backend: 'local' };
 }
 
+const RESET_KEYS = [
+  DEVICE_ID_KEY, VISITOR_ID_KEY, UNIT_PREF_KEY, UNIT_OVERRIDES_KEY, PLAN_READY_SEEN_KEY,
+  STORAGE_CTA_SEEN_KEY, AUTO_ENROL_BLOCKED_KEY, BYOK_KEY,
+];
+
+function browserCleared(): boolean {
+  const keys = [...SIGN_IN_KEYS, ...RESET_KEYS, FILE_KEY, FILE_KEY + '_rev', BACKEND_KEY, MIRROR_KEY,
+    CLEARED_ERASE_KEY, PENDING_MIRROR_KEY, LIFTED_REVISION_KEY, AUTH_KEY, GUEST_SESSION_KEY, OWED_KEY];
+  try {
+    return keys.every(key => localStorage.getItem(key) === null)
+      && !Object.keys(localStorage).some(key => key.startsWith(NAMED_FILE_PREFIX) || key.startsWith(IDENTITY_DAY_KEY));
+  } catch { return false; }
+}
+
 /**
  * Log off this device: sign out of the active cloud and wipe the on-device
  * copy so the next person on a SHARED computer sees nothing. This NEVER deletes
@@ -291,7 +307,7 @@ export async function resolveRemembered(): Promise<ResolvedBackend> {
  * local data, so the widget returns to the connect/onboarding screen. The
  * reload also discards all in-memory store state.
  */
-export async function logOff(backend: Backend): Promise<void> {
+export async function logOff(backend: Backend, onCleared: () => void = () => location.reload()): Promise<void> {
   // Close the local-write barrier BEFORE any await: disconnect, an in-flight
   // failed save, and the navigation lifecycle can all race the device wipe.
   beginRoadmapLogOff();
@@ -315,20 +331,19 @@ export async function logOff(backend: Backend): Promise<void> {
     console.warn('Device wipe during log-off failed');
     Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'log-off-device', backend: 'local' } });
   }
-  // Also clear the legacy v1 health blob + the authenticated flag (the shared
-  // HealthTool source still writes these), so a shared device leaks nothing.
+  // Reset the shared HealthTool mirror and its authentication flag.
   clearLocalStorage();
-  clearOffFileHealthData();
+  const cleared = clearOffFileHealthData();
   safeRemoveItem(CLEARED_ERASE_KEY); // the erase kept for the storefront mirror (US-11 AC6)
   removeByPrefix(IDENTITY_DAY_KEY); // a sign-in after this log-off is measured the same day (US-09 AC67)
-  // The chat's guest session, a connect's lift record and the Anthropic key (US-09 AC68).
+  // The chat's guest session and a connect's lift record (US-09 AC68).
   clearGuestSessionToken();
-  getChatGate()?.clearKey();
   safeRemoveItem(LIFTED_REVISION_KEY);
   forgetBackend();
-  // Again, now the wipe has freed space for it (Codex re-check R1).
-  signalLogOff();
-  location.reload();
+  for (const key of RESET_KEYS) safeRemoveItem(key);
+  const sessionCleared = clearLogOffSession();
+  if (!cleared || !sessionCleared || !browserCleared() || !signalLogOff()) throw logOffRefused();
+  onCleared();
 }
 
 /**
