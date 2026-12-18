@@ -10,6 +10,7 @@ import type { Command } from '@roadmap/health-core/library/figures/resolve';
 import type { LibraryFigure } from '@roadmap/health-core/library/reading';
 import { apob } from '@roadmap/health-core/library/figures/apob';
 import { waistMeasure } from '@roadmap/health-core/library/figures/waist-measure';
+import { tiesSteps } from '@roadmap/health-core/library/figures/playback';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FigureFrame } from './FigureStage';
@@ -193,10 +194,11 @@ function SingleFigure() {
   return <ReadingBlocks sections={[{ heading: 'Test', figure: 'waistHeight', figurePlace: 'leads', pieces: [] }]}/>;
 }
 
+// The steps as health-core's answer gives them: tiesFigure says whether they go with the play (US-77 AC43).
 function measuring(count = 3) {
   const items = ['First', 'Second', 'Third'].slice(0, count).map(text => ({ text, whole: text }));
   return render(<ReadingBlocks sections={[{ heading: 'Test', figure: 'waistMeasuring', figurePlace: 'leads',
-    pieces: [{ kind: 'list', layout: 'steps', ordered: true, items }] }]}/>);
+    pieces: [{ kind: 'list', layout: 'steps', ordered: true, items, tiesFigure: tiesSteps(waistMeasure.segmentEnds, count) }] }]}/>);
 }
 
 it('US-77 AC40 marks each playing segment without pressing the step', () => {
