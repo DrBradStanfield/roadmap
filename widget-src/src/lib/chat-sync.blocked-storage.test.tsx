@@ -105,3 +105,61 @@ describe('US-09 AC16a: the chat runs without cross-tab sync where the browser re
     expect(() => sync.postSync({ instanceId: 'a', type: 'thread-new', payload: {}, ts: 0 })).not.toThrow();
   });
 });
+
+/** A message from the other chat on this page (the bubble's, say), as it posts it. */
+const fromBubble = { instanceId: 'bubble', type: 'thread-new', payload: {}, ts: 1 } as const;
+const aTaskLater = () => new Promise((r) => setTimeout(r, 0));
+const pageTransition = (type: 'pagehide' | 'pageshow', persisted: boolean) =>
+  window.dispatchEvent(Object.assign(new Event(type), { persisted }));
+
+// US-09 AC16b: a refused channel gives up cross-tab sync only; the bubble and the embedded panel
+// (one chat-sync module, US-15 AC97) still get each other's copies on this page.
+describe.each([
+  ['refuses a BroadcastChannel (Firefox, storage blocked)', BlockedChannel],
+  ['has no BroadcastChannel at all', undefined],
+])('US-09 AC16b: where the browser %s, the chats on this page still mirror each other', (_name, Channel) => {
+  afterEach(() => { pageTransition('pagehide', false); });
+
+  it('a message one chat posts reaches every chat on the page, a task later, and not before', async () => {
+    vi.stubGlobal('BroadcastChannel', Channel);
+    const { sync } = await freshModules();
+    const bubble: unknown[] = [];
+    const panel: unknown[] = [];
+    sync.subscribeSync((m) => bubble.push(m));
+    sync.subscribeSync((m) => panel.push(m));
+    sync.postSync(fromBubble);
+    expect(panel).toEqual([]);
+    await aTaskLater();
+    expect(panel).toEqual([fromBubble]);
+    expect(bubble).toEqual([fromBubble]); // the sender ignores its own instanceId
+  });
+
+  it('a chat that unsubscribed hears nothing more; the one that stays still hears', async () => {
+    vi.stubGlobal('BroadcastChannel', Channel);
+    const { sync } = await freshModules();
+    const left: unknown[] = [];
+    const stays: unknown[] = [];
+    sync.subscribeSync((m) => stays.push(m));
+    sync.subscribeSync((m) => left.push(m))();
+    sync.postSync(fromBubble);
+    await aTaskLater();
+    expect(left).toEqual([]);
+    expect(stays).toEqual([fromBubble]);
+  });
+
+  it('a post made just before the page goes reaches no chat, and a post after it is shown again does', async () => {
+    vi.stubGlobal('BroadcastChannel', Channel);
+    const { sync } = await freshModules();
+    const heard: unknown[] = [];
+    sync.subscribeSync((m) => heard.push(m));
+    sync.postSync(fromBubble);
+    pageTransition('pagehide', true);
+    await aTaskLater();
+    expect(heard).toEqual([]);
+    pageTransition('pageshow', true);
+    const again = { ...fromBubble, ts: 2 };
+    sync.postSync(again);
+    await aTaskLater();
+    expect(heard).toEqual([again]);
+  });
+});
