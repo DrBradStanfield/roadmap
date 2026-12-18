@@ -1,12 +1,12 @@
+import { projectFormInputs } from '@roadmap/health-core/record-draft';
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { gradingOf } from '@roadmap/health-core/row-grade';
 import { getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
-import { withLabEgfr, labEgfrOf } from '@roadmap/health-core/plan';
+import { labEgfrOf } from '@roadmap/health-core/plan';
 import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
 import type { AlcoholAnswer, HealthInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
-import { LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, computeFormStage, weightStepOpen } from '@roadmap/health-core/mappings';
-import { localDay, dayOf } from '@roadmap/health-core/merge';
+import { LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, screeningsToInputs, computeFormStage, weightStepOpen } from '@roadmap/health-core/mappings';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
 import type { LatestMeasurementsResult } from '../lib/api-types';
@@ -144,28 +144,10 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   // `inputs` for the grid (ChatEdits' hand-over), unconfirmed: it drives
   // neither the plan nor the chat, which is built from the plan's inputs
   // (US-16 AC1, H72).
-  const confirmed = useMemo((): Partial<HealthInputs> => {
-    const { waistCm: _waist, systolicBp: _sys, diastolicBp: _dia, ...rest } = inputs;
-    return rest;
-  }, [inputs]);
-  const effectiveInputs = useMemo(
-    () => mergeLongitudinalInputs(confirmed, previousMeasurements),
-    [confirmed, previousMeasurements],
-  );
-
-  // The day of the value the plan reads for a field: one typed with no day
-  // counts as today's (null); else the saved row's.
-  const inputDay = useCallback((field: keyof HealthInputs, metric: string) => {
-    const saved = previousMeasurements.find((m) => m.metricType === metric);
-    return confirmed[field] !== undefined || !saved ? null : dayOf(saved.recordedAt);
-  }, [confirmed, previousMeasurements]);
-
-  // What the plan and the chat read: the inputs with the lab's printed eGFR
-  // when it is newer than the creatinine or from its day (US-07 AC7).
   const labEgfr = useMemo(() => labEgfrOf(labValueHistory), [labValueHistory]);
-  const planInputs = useMemo(
-    () => withLabEgfr(effectiveInputs, inputDay('creatinine', 'creatinine'), labEgfr, localDay(new Date())),
-    [inputDay, effectiveInputs, labEgfr],
+  const { effectiveInputs, planInputs } = useMemo(
+    () => projectFormInputs(inputs, previousMeasurements, labEgfr, new Date()),
+    [inputs, previousMeasurements, labEgfr],
   );
 
   // The form is the onboarding (US-62 AC13): the first answer the record
