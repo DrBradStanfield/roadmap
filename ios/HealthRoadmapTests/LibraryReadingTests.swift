@@ -45,58 +45,54 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertFalse(ReadingList.literal(.rows, column: true, []).labelColumn(at: .accessibility1), "an accessibility size stacks each label")
     }
 
-    /// US-77 AC35: an engine from before AC35 sends none of the fields, and keeps the space after each label in the
-    /// text. The app draws what it drew before: rows when more than one item and all labelled, a label column when no
-    /// label is longer than 12 characters, the space dropped in a row, the item whole for VoiceOver, "About <title>",
-    /// pages folding their sources and question cards showing them open.
-    func testAnOlderAnswerDrawsWhatTheAppDrewBefore_US77_AC35() throws {
-        let short = try list(#"{"kind":"list","ordered":false,"items":[{"label":"A:","text":" B"},{"label":"C:","text":" D"}]}"#)
-        XCTAssertEqual(short, ReadingList.literal(.rows, column: true, [("A:", "B", "A: B"), ("C:", "D", "C: D")]))
-        let long = try list(#"{"kind":"list","ordered":false,"items":[{"label":"Twelve chars:","text":" B"},{"label":"C:","text":" D"}]}"#)
-        XCTAssertEqual(long.layout, .rows)
-        XCTAssertFalse(long.labelColumn, "a 13-character label: every label stacks")
-        let twelve = try list(#"{"kind":"list","ordered":false,"items":[{"label":"Twelve char:","text":" B"},{"label":"C:","text":" D"}]}"#)
-        XCTAssertTrue(twelve.labelColumn, "12 characters still share the column")
-        XCTAssertFalse(twelve.labelColumn(at: .accessibility3), "an accessibility size stacks each label")
-        let one = try list(#"{"kind":"list","ordered":false,"items":[{"label":"A:","text":" B"}]}"#)
-        XCTAssertEqual(one, ReadingList.literal(.bullets, column: false, [("A:", "B", "A: B")]), "one item: a bullet, whole")
-        let mixed = try list(#"{"kind":"list","ordered":false,"items":[{"label":"A:","text":" B"},{"text":"C"}]}"#)
-        XCTAssertEqual(mixed.layout, .bullets)
-        XCTAssertEqual(mixed.items.map(\.whole), ["A: B", "C"])
+    /// US-77 AC35, US-25 AC74: an answer without health-core's fields, or with a layout this build does not know, takes
+    /// the neutral path and keeps no copy of the rule: the list's own order (steps or bullets), no label column, each
+    /// item's words as sent (label then text, nothing trimmed), the page's title alone for an About link, and sources
+    /// open unless health-core says to fold them.
+    func testAnAnswerWithoutTheFieldsTakesTheNeutralPath_US77_AC35() throws {
+        let labelled = try list(#"{"kind":"list","ordered":false,"items":[{"label":"A:","text":" B"},{"label":"C:","text":" D"}]}"#)
+        XCTAssertEqual(labelled, ReadingList.literal(.bullets, column: false, [("A:", " B", "A: B"), ("C:", " D", "C: D")]), "every item labelled, still bullets, words as sent")
         let steps = try list(#"{"kind":"list","ordered":true,"items":[{"text":" One"},{"text":"Two"}]}"#)
-        XCTAssertEqual(steps, ReadingList.literal(.steps, column: false, [(nil, " One", " One"), (nil, "Two", "Two")]), "no label: words untouched")
-        XCTAssertEqual(LibraryLink(id: "a", title: "A").displayLabel, "About A")
-        XCTAssertTrue(LibraryReading(sections: [], foldSources: nil).folds, "a page folds its sources")
-        XCTAssertTrue(LibraryReading.plain(LibraryPage(id: "p", title: "T", summary: "S", group: "G", sections: [], sources: [])).folds)
-        XCTAssertFalse(QuestionCard(id: "a", label: "A", lead: "B", sections: [], sources: []).folds, "a question card shows them open")
+        XCTAssertEqual(steps, ReadingList.literal(.steps, column: false, [(nil, " One", " One"), (nil, "Two", "Two")]))
+        let later = try list(#"{"kind":"list","ordered":false,"layout":"table","labelColumn":true,"items":[{"label":"A:","text":"B","whole":"A: B"}]}"#)
+        XCTAssertEqual(later.layout, .bullets, "a layout this build does not know: the list's own order")
+        XCTAssertTrue(later.labelColumn, "a sent column is kept; only rows draw it")
+        let laterSteps = try list(#"{"kind":"list","ordered":true,"layout":"table","items":[{"text":"One","whole":"One"}]}"#)
+        XCTAssertEqual(laterSteps.layout, .steps)
+        XCTAssertEqual(LibraryLink(id: "a", title: "A").displayLabel, "A", "no label: the page's title alone")
+        XCTAssertFalse(LibraryReading(sections: [], foldSources: nil).folds, "sources open unless health-core folds them")
+        XCTAssertFalse(LibraryReading.plain(LibraryPage(id: "p", title: "T", summary: "S", group: "G", sections: [], sources: [])).folds)
+        XCTAssertFalse(QuestionCard(id: "a", label: "A", lead: "B", sections: [], sources: []).folds)
     }
 
-    /// US-77 AC35: the rule moved to health-core, it did not change. For every page the bundled engine reads, each list
-    /// drawn from health-core's fields equals the list this app drew from the same words before AC35.
-    func testEveryPageDrawsAsTheAppsOwnRuleDrewIt_US77_AC35() throws {
+    /// US-77 AC35: for every page the bundled engine reads, every list carries a layout and every item a whole, and the
+    /// app draws those values unchanged. Whether they are right is health-core's job (library/reading.test.ts).
+    func testEveryPageIsDrawnAsTheEngineSendsIt_US77_AC35() throws {
         let engine = try HealthEngine()
         let ids = try engine.blocking { try $0.libraryIndex() }.groups.flatMap(\.pages).map(\.id)
         XCTAssertEqual(ids.count, 15)
         var lists = 0, rows = 0
         for id in ids {
             let reading = try XCTUnwrap(engine.blocking { $0.libraryReading(id: id) }, id)
-            XCTAssertEqual(reading.foldSources, OlderEngine.pageFoldsSources, id)
+            XCTAssertEqual(reading.foldSources, true, "\(id): health-core folds a page's sources")
+            XCTAssertTrue(reading.folds, id)
             for piece in reading.sections.flatMap(\.pieces) {
                 guard case .list(_, let ordered, let items, let layout, let column) = piece else { continue }
-                XCTAssertNotNil(layout, "\(id): health-core sends the layout")
-                XCTAssertTrue(items.allSatisfy { $0.whole != nil }, "\(id): health-core sends each whole")
-                // The same item as an engine before AC35 sent it: the label, then the rest of the words unchanged.
-                let older = items.map { item in
-                    LibraryReadingItem(label: item.label, text: String((item.whole ?? "").dropFirst(item.label?.count ?? 0)), whole: nil)
+                let sentLayout = try XCTUnwrap(layout, "\(id): health-core sends the layout")
+                XCTAssertTrue(LibraryListLayout.allCases.contains(sentLayout), "\(id): a layout this build knows")
+                let drawn = ReadingList(items, ordered: ordered, layout: layout, labelColumn: column)
+                XCTAssertEqual(drawn.layout, sentLayout, id)
+                XCTAssertEqual(drawn.labelColumn, column ?? false, id)
+                for (sent, item) in zip(items, drawn.items) {
+                    let whole = try XCTUnwrap(sent.whole, "\(id): health-core sends each whole")
+                    XCTAssertEqual(item, ReadingList.Item(label: sent.label, text: sent.text, whole: whole), id)
                 }
-                let sent = ReadingList(items, ordered: ordered, layout: layout, labelColumn: column)
-                XCTAssertEqual(sent, ReadingList(older, ordered: ordered, layout: nil, labelColumn: nil), "\(id): \(items.map { $0.whole ?? "" })")
                 lists += 1
-                if sent.layout == .rows { rows += 1 }
+                if drawn.layout == .rows { rows += 1 }
             }
         }
         XCTAssertGreaterThan(lists, 0)
-        XCTAssertGreaterThan(rows, 0, "some page reads as labelled rows, so the column rule is exercised")
+        XCTAssertGreaterThan(rows, 0, "some page reads as labelled rows")
     }
 
     func testEveryPageReadsThroughTheEngineWithEveryWord_US77_AC34() throws {

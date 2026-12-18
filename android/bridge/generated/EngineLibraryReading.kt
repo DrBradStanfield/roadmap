@@ -1,7 +1,8 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: bcccff3bb2a995c3
+// contractHash: 82dfdda4b92d9fb6
+
 @file:OptIn(ExperimentalSerializationApi::class)
 
 package com.drstanfield.healthroadmap.bridge
@@ -39,10 +40,14 @@ value class LibraryFigurePlace(val value: String) {
 }
 
 @Serializable
-enum class LibraryListLayout {
-    @SerialName("steps") STEPS,
-    @SerialName("rows") ROWS,
-    @SerialName("bullets") BULLETS
+@JvmInline
+value class LibraryListLayout(val value: String) {
+    companion object {
+        val STEPS = LibraryListLayout("steps")
+        val ROWS = LibraryListLayout("rows")
+        val BULLETS = LibraryListLayout("bullets")
+        val KNOWN: List<LibraryListLayout> = listOf(STEPS, ROWS, BULLETS)
+    }
 }
 
 @Serializable

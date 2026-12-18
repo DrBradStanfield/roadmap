@@ -112,7 +112,7 @@
     "LibraryGroup": {"type":"object","fields":[{"name":"title","type":"string"},{"name":"pages","type":"array","items":{"type":"ref","ref":"LibrarySummary"}}]},
     "LibraryIndex": {"type":"object","fields":[{"name":"groups","type":"array","items":{"type":"ref","ref":"LibraryGroup"}}]},
     "LibraryLink": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"label","type":"string","optional":true,"nullable":true}]},
-    "LibraryListLayout": {"type":"enum","values":["steps","rows","bullets"]},
+    "LibraryListLayout": {"type":"enum","values":["steps","rows","bullets"],"open":true},
     "LibraryPage": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"summary","type":"string"},{"name":"group","type":"string"},{"name":"sections","type":"array","items":{"type":"ref","ref":"LibrarySection"}},{"name":"sources","type":"array","items":{"type":"ref","ref":"LibrarySource"}}]},
     "LibraryReading": {"type":"object","fields":[{"name":"sections","type":"array","items":{"type":"ref","ref":"LibraryReadingSection"}},{"name":"foldSources","type":"bool","optional":true,"nullable":true}]},
     "LibraryReadingItem": {"type":"object","fields":[{"name":"label","type":"string","optional":true},{"name":"text","type":"string"},{"name":"whole","type":"string","optional":true,"nullable":true}]},

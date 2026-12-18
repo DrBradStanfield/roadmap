@@ -89,8 +89,6 @@ it.each([true, false])('US-77 AC35 follows labelColumn=%s for the same words', l
   expect(view.getAllByRole('listitem', { name: item.whole })).toHaveLength(2);
 });
 
-it('draws unfolded sources without a disclosure', () => {
-  const view = render(<LibrarySources fold={false} sources={LIBRARY_PAGES[0].sources}/>);
-  expect(view.container.querySelector('details')).toBeNull();
-  expect(view.getAllByRole('link')).toHaveLength(LIBRARY_PAGES[0].sources.length);
+it('draws nothing for a page without sources', () => {
+  expect(render(<LibrarySources fold sources={[]}/>).container.innerHTML).toBe('');
 });

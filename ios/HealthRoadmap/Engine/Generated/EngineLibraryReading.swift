@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: bcccff3bb2a995c3
+// contractHash: 82dfdda4b92d9fb6
 
 import Foundation
 
@@ -68,10 +68,36 @@ enum LibraryFigurePlace: Codable, Hashable, Sendable {
     }
 }
 
-enum LibraryListLayout: String, Codable, CaseIterable, Sendable {
-    case steps = "steps"
-    case rows = "rows"
-    case bullets = "bullets"
+enum LibraryListLayout: Codable, Hashable, Sendable {
+    case steps
+    case rows
+    case bullets
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [LibraryListLayout] = [.steps, .rows, .bullets]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .steps: return "steps"
+        case .rows: return "rows"
+        case .bullets: return "bullets"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
 }
 
 struct LibraryReading: Codable, Equatable, Hashable, Sendable {

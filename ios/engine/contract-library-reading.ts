@@ -1,6 +1,7 @@
 // US-77 AC34: libraryReadingJson's answer, how a library page reads (health-core library/reading.ts). Closed piece
 // kinds: an app that meets one it does not know cannot read the answer and draws the page's plain blocks, so no word
-// is ever dropped. The drawing names and places are open: one this build does not know draws no drawing.
+// is ever dropped. The drawing names and places are open: one this build does not know draws no drawing. The list
+// layout is open too: one this build does not know reads as the list's own order (US-25 AC74).
 import * as z from '../../packages/health-core/src/zod';
 import { maybe } from './contract-upload-view';
 import { flag, text } from './contract-wire';
@@ -10,7 +11,7 @@ import type { FigurePlace, LibraryFigure } from '../../packages/health-core/src/
 const FIGURES = { waistMeasuring: true, waistHeight: true, bloodPressureCuff: true, apobParticles: true } satisfies Record<LibraryFigure, true>;
 const PLACES = { leads: true, after: true } satisfies Record<FigurePlace, true>;
 
-const layout = z.enum(['steps', 'rows', 'bullets']).check(z.meta({ id: 'LibraryListLayout' }));
+const layout = z.enum(['steps', 'rows', 'bullets']).check(z.meta({ id: 'LibraryListLayout', open: true }));
 const item = z.object({ label: z.optional(text), text, whole: maybe(text) }).check(z.meta({ id: 'LibraryReadingItem' }));
 const piece = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('prose'), runs: z.array(text) }),

@@ -6,10 +6,13 @@ function secure(url: string) {
   catch { return false; }
 }
 
+// A page passes health-core's `foldSources`; a question sheet, when the web has one, will pass its card's own.
 export function LibrarySources({ sources, fold }: { sources: readonly LibrarySource[]; fold: boolean }) {
-  const items = <ul>{sources.map(({ label, url }, i) => <li key={i}>
-    {secure(url) ? <a href={url} rel="noopener noreferrer" target="_blank">{label}</a> : label}
-  </li>)}</ul>;
-  return fold ? <details><summary>{libraryLabels.sources}</summary>{items}</details>
-    : <section><h4>{libraryLabels.sources}</h4>{items}</section>;
+  if (sources.length === 0) return null;
+  return <details open={!fold}>
+    <summary>{libraryLabels.sources}</summary>
+    <ul>{sources.map(({ label, url }, i) => <li key={i}>
+      {secure(url) ? <a href={url} rel="noopener noreferrer" target="_blank">{label}</a> : label}
+    </li>)}</ul>
+  </details>;
 }

@@ -139,7 +139,7 @@ struct ListPiece: View {
                 NumberedSteps(items: list.items.map(\.whole), marked: marked, tap: tap)
             case .rows:
                 rows
-            case .bullets:
+            case .bullets, .unknown: // `ReadingList` never keeps an unknown layout: it reads as bullets or steps.
                 ForEach(Array(list.items.enumerated()), id: \.offset) { _, item in
                     // The dot hangs in its own column; wrapped lines return under the text, not under the dot.
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -193,7 +193,7 @@ struct Prose: View {
 }
 
 /// The page's sources, each a link that opens in Safari; a source with no https address shows as text. On a library
-/// page they fold under a quiet "Sources" button at the end; a question card shows them open.
+/// page they fold under a quiet "Sources" button at the end, when health-core says to fold them; otherwise they show open.
 struct LibrarySources: View {
     let sources: [LibraryPage.Source]
     let folds: Bool
