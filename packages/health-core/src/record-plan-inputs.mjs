@@ -3,8 +3,8 @@
 // Data only, no imports: plain Node (ios/scripts/build-engine.mjs) and vitest both read it, and nothing bundles it.
 
 /** Every health-core file the record plan's bundle may read, sorted. record-screening.ts builds the screening cards
- *  from the screening table (screening-rules.ts), the month label (colonoscopy-schedule.ts) and the library's
- *  screening pages (their sources and Dr Brad's view). Some screening files also come by import, not by use:
+ *  from the screening table (screening-rules.ts), the month label (colonoscopy-schedule.ts) and the shared
+ *  screening notes and sources (library/screening-shared.ts). Some screening files also come by import, not by use:
  *  mappings.ts re-exports screening-inputs.ts, which reads colonoscopy-schedule.ts and through it followup-due.ts;
  *  validation.ts re-exports upsert-schemas.ts. Their result-driven strings stay in the bundle, so no text check can
  *  see them: the output tests hold that no card is driven by a result value and no medicine card, and no id outside
