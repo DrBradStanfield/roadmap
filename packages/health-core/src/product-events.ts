@@ -86,6 +86,10 @@ export const PRODUCT_EVENT_NAMES = [
   // in the browser that holds the plan. Name only; the recovery happens under
   // another visitor id, so this counts intent, never success.
   'email_landing_link_copied',
+  // US-79: the PDF gate accepted a valid email or the print window opened.
+  // Names only. Never send the address or any health value.
+  'pdf_email_submitted',
+  'pdf_window_opened',
   // US-18 AC6: the browser refused the save-as-PDF window (window.open gave
   // null, as mail and social apps' own browsers often do). Name only.
   'pdf_window_blocked',

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createDebouncedSave } from './useDebouncedSave';
+import { createDebouncedSave, transition } from './useDebouncedSave';
 
 // Auto-save on click-away relied on a debounce that (a) batched
 // rapid blur→blur sequences (e.g. systolic → diastolic on BP), (b) let an
@@ -118,5 +118,67 @@ describe('createDebouncedSave', () => {
     d.flush();
     expect(fn).not.toHaveBeenCalled();
     expect(d.take()).toBeNull();
+  });
+
+  it.each(['flush', 'expiry', 'commit'] as const)('%s leaves a save scheduled by its callback waiting', (event) => {
+    const d = createDebouncedSave(500);
+    const next = vi.fn();
+    const save = vi.fn(() => {
+      expect(d.take()).toBeNull();
+      d.schedule(next);
+    });
+    d.schedule(save);
+    if (event === 'expiry') vi.advanceTimersByTime(500);
+    else if (event === 'commit') d.commit(save);
+    else d.flush();
+    expect(save).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(499);
+    expect(next).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a superseded expiry even when the same callback is scheduled again', () => {
+    const d = createDebouncedSave(500);
+    const save = vi.fn();
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    d.schedule(save);
+    const expire = timers.mock.calls[0][0];
+    timers.mockRestore();
+    d.schedule(save);
+    if (typeof expire !== 'function') throw new Error('Expected a timer callback');
+    expire();
+    expect(save).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(500);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('US-06 AC15 save queue transitions', () => {
+  const empty = { phase: 'empty' } as const;
+  const pending = vi.fn();
+  const cancel = vi.fn();
+  const waiting = { phase: 'waiting', fn: pending, generation: cancel } as const;
+  const replacement = { phase: 'waiting', fn: vi.fn(), generation: vi.fn() } as const;
+  const schedule = { type: 'schedule', fn: replacement.fn, generation: replacement.generation } as const;
+  const commit = { type: 'commit', fn: vi.fn() } as const;
+  const expiry = { type: 'expiry', generation: cancel } as const;
+
+  it.each([
+    [empty, schedule, { state: replacement }],
+    [empty, commit, { state: empty, run: commit.fn }],
+    [empty, expiry, { state: empty }],
+    [empty, { type: 'flush' }, { state: empty }],
+    [empty, { type: 'cancel' }, { state: empty }],
+    [empty, { type: 'take' }, { state: empty }],
+    [waiting, schedule, { state: replacement, cancel }],
+    [waiting, commit, { state: empty, cancel, run: commit.fn }],
+    [waiting, expiry, { state: empty, cancel, run: pending }],
+    [waiting, { type: 'expiry', generation: replacement.generation }, { state: waiting }],
+    [waiting, { type: 'flush' }, { state: empty, cancel, run: pending }],
+    [waiting, { type: 'cancel' }, { state: empty, cancel }],
+    [waiting, { type: 'take' }, { state: empty, cancel, take: pending }],
+  ] as const)('%#. %o + %o', (state, event, expected) => {
+    expect(transition(state, event)).toEqual(expected);
   });
 });

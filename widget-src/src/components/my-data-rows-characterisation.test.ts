@@ -14,7 +14,7 @@ import { myData } from '../../../ios/engine/my-data';
 import { derivePlanInputs } from '../../../packages/health-core/src/plan';
 import { gradingOf, rowGradeContext } from '../../../packages/health-core/src/row-grade';
 import { computePlan } from '../../../packages/health-core/src/plan';
-import { cellUnitFor } from '../../../ios/engine/unit-choices';
+import { cellUnitFor } from '../../../packages/health-core/src/record-display-units';
 import { valueView } from '../storage/store-value-saves';
 import { rowModels, type RowModel } from './MyDataRows';
 import type { ApiLabValue } from '../lib/api-types';
