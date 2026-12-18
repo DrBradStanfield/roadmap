@@ -272,18 +272,17 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
     expect(SUGGESTION_EVIDENCE['skin-retinoid'].reason).toMatch(/^Retinoids \(vitamin A derivatives\) are a well-studied topical treatment for skin ageing\./);
   });
 
-  it('K3, K4: omega-3 names Dr Brad, for adults; the multivitamin card labels his view, the US card names no one', () => {
+  it('K3, K4: only omega-3 names Dr Brad and both markets keep the same multivitamin advice', () => {
     const results = calculateHealthResults({ heightCm: 175, sex: 'male', birthYear: 1986 }, 'si', undefined, undefined, undefined, NOW);
     const cards = results.suggestions;
     expect(card(cards, 'supplement-omega3').description).toContain('Dr Brad thinks it is reasonable for adults to consider up to 1 g a day');
     const general = card(cards, 'supplement-micronutrient-base');
-    expect(general.description)
-      .toMatch(/ Guidelines do not recommend a daily multivitamin for everyone\. Taking one is Dr Brad's view\. Whether it suits you is worth discussing with your doctor or pharmacist\.$/);
+    expect(general.description).toMatch(/compared with placebo\. If you take Warfarin /);
+    expect(general.description).not.toMatch(/guideline|Dr Brad/i);
     expect(general.references!.map((r) => r.url)).toContain(USPSTF_2022);
-    // The card the US overlay draws: the guideline line comes before the vitamin K2 sentence.
     const us = usProductSections(planSections(cards), results, true, 'web')!
       .flatMap((s) => s.cards).flatMap((c) => c.suggestions).find((s) => s.id === 'supplement-micronutrient-base')!;
-    expect(us.description).toMatch(/dietary gaps\. This suggestion is not from a guideline\. If you take Warfarin /);
+    expect(us.description).toBe(general.description);
     expect(us.description).not.toContain('Dr Brad');
     expect(us.references!.map((r) => r.url)).toContain(USPSTF_2022);
     expect(us.references!.map((r) => r.label).join(' ')).not.toMatch(/cancer|cardiovascular|heart/i);
