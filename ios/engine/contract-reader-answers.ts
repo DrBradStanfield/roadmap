@@ -8,20 +8,12 @@ import type { ChatFileMessage } from '../../packages/health-core/src/chat-histor
 import type { DoorName, EVENTS } from './contract';
 import { flag, number, text } from './contract-wire';
 import { sections } from './contract-required-answers';
+import { section, source } from './contract-library';
 import { maybe } from './contract-upload-view';
 import type { EraseReason } from '../../packages/health-core/src/record-session';
 
 const summary = z.object({ id: text, title: text, summary: text }).check(z.meta({ id: 'LibrarySummary' }));
 const group = z.object({ title: text, pages: z.array(summary) }).check(z.meta({ id: 'LibraryGroup' }));
-const block = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('paragraph'), text }),
-  z.object({ kind: z.literal('bullets'), items: z.array(text) }),
-  z.object({ kind: z.literal('steps'), items: z.array(text) }),
-  z.object({ kind: z.literal('view'), label: text, paragraphs: z.array(text) }),
-  z.object({ kind: z.literal('note'), text }),
-]).check(z.meta({ id: 'LibraryBlock', open: true }));
-const section = z.object({ heading: text, blocks: z.array(block) }).check(z.meta({ id: 'LibrarySection' }));
-const source = z.object({ label: text, url: text }).check(z.meta({ id: 'LibrarySource' }));
 const page = z.object({
   ...summary.shape, group: text, sections: z.array(section), sources: z.array(source),
 }).check(z.meta({ id: 'LibraryPage' }));

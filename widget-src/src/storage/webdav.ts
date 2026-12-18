@@ -17,13 +17,14 @@
  *     writes degrade to last-write-wins — see the implementation build log.
  * iOS note: WebDAV is the only self-host path on iOS (no File System Access API).
  */
+import { WEBDAV_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
 import { answerOutcome, ConflictError, StorageError, fetchOrFail, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS } from '@roadmap/health-core/transfer-deadline';
 import { getSignIn, logOffId, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../lib/storage';
 import { encodeStoragePath, legacyDocumentUrl } from './storage-path';
 import { bytesToBase64 } from '../lib/base64';
 
-export const CONFIG_KEY = 'health_roadmap_selfhost';
+export { WEBDAV_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
 
 export interface WebDavConfig {
   /** Base WebDAV directory URL the app confines itself to (trailing slash optional). */

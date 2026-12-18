@@ -40,9 +40,11 @@ vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../src/lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 
 const providers: Exclude<Backend, 'local'>[] = ['dropbox', 'google-drive', 'github', 'self-host'];
-const retained = {
+const reset = {
   health_roadmap_device_id: 'synthetic-device',
   health_roadmap_unit_system: 'si',
+};
+const retained = {
   some_other_app_key: 'keep-unrelated',
   health_roadmap_unrelated_preference: 'keep-preference',
 };
@@ -82,7 +84,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   vi.stubGlobal('location', { reload: vi.fn() });
   vi.stubGlobal('fetch', vi.fn(() => { throw new Error('Network forbidden in synthetic log-off test'); }));
-  for (const [key, value] of Object.entries(retained)) localStorage.setItem(key, value);
+  for (const [key, value] of Object.entries({ ...reset, ...retained })) localStorage.setItem(key, value);
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -103,7 +105,7 @@ async function seed(backend: Backend) {
 
 // Existing log-off contract (connect.test.ts): clear the device, not the cloud.
 describe('shared-device cloud log-off clears off-file health data', () => {
-  it.each(providers)('%s log-off removes both draft keys before reload without touching cloud data or preferences', async backend => {
+  it.each(providers)('US-09 AC2d AC83 AC84 %s clears drafts, device id and units and preserves unrelated preferences and cloud data', async backend => {
     const device = await seed(backend);
     // An independent in-memory remote file, available only through transport spies.
     const remote = createEmptyFile({ deviceId: 'synthetic-cloud', now: '2026-01-01T00:00:00.000Z' });
@@ -124,7 +126,7 @@ describe('shared-device cloud log-off clears off-file health data', () => {
     expect(localStorage.getItem(LPA_CHECK_KEPT_KEY)).toBeNull();
     expect(await device.read(ROADMAP_FILE_NAME)).toEqual({ body: null, version: null });
     expect(await device.read('chat-history.json')).toEqual({ body: null, version: null });
-    for (const key of [DOC_KEY_PREFIX + 'synthetic-scan', MIRROR_KEY, 'health_roadmap_authenticated', BACKEND_KEY]) {
+    for (const key of [...Object.keys(reset), DOC_KEY_PREFIX + 'synthetic-scan', MIRROR_KEY, 'health_roadmap_authenticated', BACKEND_KEY]) {
       expect(localStorage.getItem(key), key).toBeNull();
     }
     for (const [key, value] of Object.entries(retained)) expect(localStorage.getItem(key), key).toBe(value);

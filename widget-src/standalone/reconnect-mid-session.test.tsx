@@ -487,17 +487,22 @@ describe('US-09 AC48 (lead A3, Codex R1): every exit from a clean session keeps 
     expect(document.querySelector('.hr-sync-error')?.textContent).toBe('Could not save on this device (local storage may be full).'); // the existing device-save words
   });
 
-  it('google-drive: after another tab logs off, "Use this browser only" finishes: nothing to copy, no record on the device, no report (re-check F1)', async () => {
+  it('US-09 AC80 google-drive: another tab logs off during reconnect and keeps the cloud record', async () => {
     await revokeCleanSession('google-drive');
     const cloudBefore = JSON.stringify(driveFiles);
-    // Another tab logs this browser off: its new log-off id, then its signal.
+    const signal = 'health_roadmap_log_off_signal';
+    localStorage.setItem(signal, '1');
     localStorage.setItem('health_roadmap_log_off_id', 'id-after');
-    window.dispatchEvent(new StorageEvent('storage', { key: 'health_roadmap_log_off_signal' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: signal }));
+    expect(document.body.style.display).toBe('none');
+    expect(reload).not.toHaveBeenCalled();
     const { healthWritesAllowed } = await import('../src/lib/storage');
     expect(healthWritesAllowed()).toBe(false);
     const { Sentry } = await import('../src/lib/sentry');
     vi.mocked(Sentry.captureException).mockClear();
-    fireEvent.click(button('Use this browser only')!);
+    localStorage.removeItem(BACKEND_KEY);
+    localStorage.removeItem(signal);
+    window.dispatchEvent(new StorageEvent('storage', { key: signal }));
     await until(() => reload.mock.calls.length > 0, 'the reload');
     expect(localStorage.getItem(BACKEND_KEY)).toBeNull();
     expect(localStorage.getItem('health_roadmap_file_v2')).toBeNull(); // no record written after the log-off
