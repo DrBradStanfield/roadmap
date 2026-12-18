@@ -128,7 +128,8 @@ actor HealthEngine {
     func screen(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> Drawn {
         let answer = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units, isUS: storefrontIsUS)
         return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord,
-                     screeningViews: answer.plan.screeningViews ?? [])
+                     screeningViews: answer.plan.screeningViews ?? [],
+                     questions: QuestionCards.read(try? doorQuestionCardsJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId)))
     }
 
     /// One record as the screens show it: My health's rows and the plan, from the same engine call.
@@ -144,6 +145,9 @@ actor HealthEngine {
         /// Dr Brad's screening views (US-77, `plan.screeningViews`): the same fixed notes for every record; none
         /// from an engine before them.
         var screeningViews: [ScreeningView] = []
+        /// My health's question cards and where each sits (`questionCardsJson`, US-77 AC32); nil from an engine
+        /// before the door or an answer that does not read, and then no question row shows.
+        var questions: QuestionCards?
     }
 
     /// The plan for a record, as the engine's JSON.
