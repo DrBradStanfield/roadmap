@@ -8,6 +8,8 @@
 import { libraryPage } from './index';
 import type { LibraryPage, LibraryPageId } from './types';
 import { pieces, type ReadingPiece } from './pieces';
+import { scenes } from './figures/registry';
+import { tiesSteps } from './figures/playback';
 export * from './pieces';
 
 /** A drawing a section can carry; each client draws its own. */
@@ -56,13 +58,20 @@ export function readingOf(page: LibraryPage): ReadingSection[] {
   if (at > 0) sections.unshift(...sections.splice(at, 1));
   return sections.map((section) => {
     const drawn = shown?.figures && Object.prototype.hasOwnProperty.call(shown.figures, section.heading) ? shown.figures[section.heading] : undefined;
+    const scene = drawn && scenes.get(drawn.figure);
     return {
       heading: section.heading,
-      pieces: pieces(section.blocks),
+      pieces: scene ? tied(pieces(section.blocks), scene.segmentEnds) : pieces(section.blocks),
       ...(drawn ? { figure: drawn.figure, figurePlace: drawn.place } : {}),
       ...(shown?.urgent?.includes(section.heading) ? { urgent: true as const } : {}),
     };
   });
+}
+
+/** In a section with a drawing, each list says whether its steps go with the play, one segment each (playback.ts
+ *  `tiesSteps`, US-77 AC43): then a client marks the step being drawn and a tap on a step shows its moment. */
+function tied(list: readonly ReadingPiece[], segmentEnds: readonly number[]): ReadingPiece[] {
+  return list.map((piece) => piece.kind === 'list' ? { ...piece, tiesFigure: piece.layout === 'steps' && tiesSteps(segmentEnds, piece.items.length) } : piece);
 }
 
 /** The library page `id` as it reads, or null for an id the library does not hold. */

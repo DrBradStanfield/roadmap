@@ -1,5 +1,5 @@
 import { useReducer } from 'react';
-import { markedStep, tiesSteps, transition, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
+import { markedStep, transition, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
 import type { ReadingSection } from '@roadmap/health-core/library/reading';
 import { scenes } from '@roadmap/health-core/library/figures/registry';
 import { FigureStage } from './FigureStage';
@@ -18,7 +18,7 @@ function Section({ section }: { section: ReadingSection }) {
     <h4>{section.heading}</h4>
     {section.figurePlace === 'leads' && figure}
     {section.pieces.map((piece, i) => {
-      const tied = scene && piece.kind === 'list' && piece.layout === 'steps' && tiesSteps(scene.segmentEnds, piece.items.length);
+      const tied = scene && piece.kind === 'list' && piece.tiesFigure;
       return <Block key={i} piece={piece} controls={tied ? controls : undefined}/>;
     })}
     {section.figurePlace === 'after' && figure}

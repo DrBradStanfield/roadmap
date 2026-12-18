@@ -1,13 +1,20 @@
 import SwiftUI
 
 /// A drawing health-core serves as data (`libraryFigureJson`, US-77 AC37): its scene and the colours the scene names,
-/// in light, dark and Increase Contrast, with the line weight and the thinnest line. Nil when the answer does not read,
-/// names a colour the palette lacks, or sends a weight of 0 or less or a negative thinnest line: the app then draws no
-/// drawing, and every word stays.
+/// in light, dark and Increase Contrast, with the line weight, the thinnest line and the miter limit. Nil when the answer
+/// does not read, names a colour the palette lacks, or sends a weight of 0 or less, a negative thinnest line or a miter
+/// limit of 0 or less: the app then draws no drawing, and every word stays.
 struct SceneArt: Equatable, Sendable {
     let scene: FigureScene
     let contrastWeight: Double
     let minimumStroke: Double
+    /// The format's miter limit for a stroke without round set (health-core palette.ts `miterLimit`, US-77 AC43); nil
+    /// from an engine before it, and the stroke then takes the system's default (US-25 AC74's neutral path).
+    let miterLimit: Double?
+    /// The drawing's and Replay's accessible names (health-core playback.ts `figureLabel`, `replayLabel`, US-77 AC43);
+    /// nil from an engine before them, and the app then names nothing itself (`spoken`).
+    let label: String?
+    let replayLabel: String?
     private let colours: [String: Shades]
 
     /// A colour in light, dark, increased light and increased dark.
@@ -16,7 +23,7 @@ struct SceneArt: Equatable, Sendable {
     }
 
     init?(_ answer: LibraryFigureArt?) {
-        guard let answer, answer.contrastWeight > 0, answer.minimumStroke >= 0,
+        guard let answer, answer.contrastWeight > 0, answer.minimumStroke >= 0, answer.miterLimit.map { $0 > 0 } ?? true,
               let data = try? JSONEncoder().encode(answer.scene),
               let scene = try? FigureScene.read(data) else { return nil }
         var colours: [String: Shades] = [:]
@@ -30,6 +37,9 @@ struct SceneArt: Equatable, Sendable {
         self.colours = colours
         contrastWeight = answer.contrastWeight
         minimumStroke = answer.minimumStroke
+        miterLimit = answer.miterLimit
+        label = answer.figureLabel
+        replayLabel = answer.replayLabel
     }
 
     /// The named colour for this appearance; clear for a name the palette lacks (never, once read).
@@ -53,12 +63,10 @@ struct SceneArt: Equatable, Sendable {
 /// A scene drawn at progress `t`, 0 to 1: `SceneCommands` resolves each layer, and this paints what it gives by the
 /// format's paint rules (scene.ts), as the web's FigureFrame does: each layer one group under its opacity, its
 /// transform and its own clip, each shape filled then stroked; a round stroke has round caps and joins, any other butt
-/// caps and miter joins at limit 4; a trim draws that much of the shape; a gradient stop carries its opacity.
+/// caps and miter joins at the scene's miter limit (the system's default without one); a trim draws that much of the shape; a gradient stop carries its opacity.
 struct SceneDrawing: View {
     let art: SceneArt
     let t: Double
-    /// The format's miter limit for a stroke without round set (health-core palette.ts `miterLimit`).
-    static let miterLimit: CGFloat = 4
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -71,9 +79,11 @@ struct SceneDrawing: View {
         .accessibilityHidden(true)
     }
 
-    /// A stroke's style: its width in points, its caps and joins by the paint rules.
-    static func style(round: Bool, width: CGFloat) -> StrokeStyle {
-        StrokeStyle(lineWidth: width, lineCap: round ? .round : .butt, lineJoin: round ? .round : .miter, miterLimit: miterLimit)
+    /// A stroke's style: its width in points, its caps and joins by the paint rules, at the scene's miter limit, or the
+    /// system's default when the answer sends none.
+    static func style(round: Bool, width: CGFloat, miterLimit: Double?) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: round ? .round : .butt, lineJoin: round ? .round : .miter,
+                    miterLimit: miterLimit.map { CGFloat($0) } ?? StrokeStyle().miterLimit)
     }
 
     /// A resolved path, in the units its elements are in.
@@ -120,7 +130,7 @@ struct SceneDrawing: View {
                 if let fill, !shape.isLine { context.fill(outline, with: fill) }
                 if let stroke = command.stroke {
                     context.stroke(command.trim < 1 ? outline.trimmedPath(from: 0, to: command.trim) : outline, with: .color(colour(stroke.colour)),
-                                   style: Self.style(round: stroke.round, width: stroke.width * space.scale))
+                                   style: Self.style(round: stroke.round, width: stroke.width * space.scale, miterLimit: art.miterLimit))
                 }
             }
         }
