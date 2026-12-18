@@ -12,6 +12,7 @@ import { UPLOAD_SAVE_PLAN } from './contract-upload-save-plan';
 import { UPLOAD_USAGE } from './contract-upload-usage';
 import { UPLOAD_SAVE } from './contract-upload-save';
 import { LIBRARY_READING } from './contract-library-reading';
+import { LIBRARY_FIGURE } from './contract-library-figure';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -167,7 +168,15 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['id', text]],
     result: LIBRARY_READING,
-    returns: "US-77 AC34: how the library page id reads, health-core libraryReading, as JSON {sections: [{heading, pieces, figure?, figurePlace?, urgent?}]} in reading order, or null for an id the library does not hold. Each piece is prose {runs} (a long paragraph as runs of whole sentences, each with its space, joining back to it exactly), list {lead?, ordered, items: [{label?, text}]} (bullets or steps, the line that introduces them, label + text each item exactly), or a paragraph, view or note block as libraryPageJson gives it. figure names the section's drawing (waistMeasuring, waistHeight, bloodPressureCuff, apobParticles), figurePlace leads or after its words; urgent marks a section to act on at once. Presentation only: the words are the page's, whole and in order. An engine before it has no such door: optionalCall answers nil, and the app draws the page's plain blocks.",
+    returns: "US-77 AC34: how the library page id reads, health-core libraryReading, as JSON {sections: [{heading, pieces, figure?, figurePlace?, urgent?}], foldSources?} in reading order, or null for an id the library does not hold. Each piece is prose {runs} (a long paragraph as runs of whole sentences, each with its space, joining back to it exactly), list {lead?, ordered, items: [{label?, text, whole?}], layout?, labelColumn?} (steps, rows or bullets, with an optional lead. AC35 sends whole exactly and removes one separator space from labelled text. Earlier answers keep that space in text), or a paragraph, view or note block as libraryPageJson gives it. figure names the section's drawing (waistMeasuring, waistHeight, bloodPressureCuff, apobParticles), figurePlace leads or after its words; urgent marks a section to act on at once. Presentation only: the words are the page's, whole and in order. An engine before it has no such door: optionalCall answers nil, and the app draws the page's plain blocks.",
+  },
+  libraryFigureJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['id', text]],
+    result: LIBRARY_FIGURE,
+    returns: "US-77 AC37: a library drawing as data, health-core's shared scene for the figure id (libraryReadingJson's figure), as JSON {scene, palette, contrastWeight, minimumStroke}, or null for a figure with no shared scene. scene is the internal figure format, version 1 (health-core library/figures/scene.ts), checked before it is sent; palette maps each colour name the scene uses to its light, dark, strongLight and strongDark hex; line widths are multiplied by contrastWeight under Increase Contrast and never drawn under minimumStroke points. An engine before it has no such door: optionalCall answers nil, and the app draws no drawing for that figure; every word of the page stays.",
   },
   labResultsRulesJson: {
     kind: 'sync',

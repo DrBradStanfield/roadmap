@@ -72,7 +72,7 @@ finish() { # $1 = worktree path, $2 = 1 to unlock a locked worktree; prints one 
     case "/$f" in */.claude/*) skipped+=("$f"); continue;; esac
     case "$f" in extensions/health-tool-widget/assets/*)
       case "${f#extensions/health-tool-widget/assets/}" in
-        health-plan-v2.js|health-plan-v2.css|health-plan-v2-HistoryPanel.js|health-plan-v2-UploadModal.js|\
+        health-plan-v2.js|health-plan-v2.css|health-plan-v2-HistoryPanel.js|health-plan-v2-LibraryReader.js|health-plan-v2-UploadModal.js|\
         health-plan-v2-jszip.js|health-plan-v2-pdf-extract.js|health-site-chat-chat-bundle.js|\
         health-site-chat.js|health-site-chat.css|health-widgets.js|health-widgets.css) continue;;
       esac

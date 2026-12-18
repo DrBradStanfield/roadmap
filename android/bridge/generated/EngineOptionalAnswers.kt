@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: c1fbf94b8ecf389c
+// contractHash: d295d919355b196b
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -52,11 +52,27 @@ value class EraseHeldAnswer(val value: String) {
 }
 
 @Serializable
+data class FigureInkValues(
+    val light: String,
+    val dark: String,
+    val strongLight: String,
+    val strongDark: String
+)
+
+@Serializable
 data class LabSearchMatch(
     val name: String,
     val key: String,
     val kind: String,
     val units: List<String>
+)
+
+@Serializable
+data class LibraryFigureArt(
+    val scene: JsonElement,
+    val palette: Map<String, FigureInkValues>,
+    val contrastWeight: Double,
+    val minimumStroke: Double
 )
 
 @Serializable

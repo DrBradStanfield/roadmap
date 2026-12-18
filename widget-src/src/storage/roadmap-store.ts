@@ -29,6 +29,7 @@ import { LiveRefresh } from '@roadmap/health-core/live-refresh';
 import { RecordSession, saveRecordInto, type EraseResult, type EraseSteps } from '@roadmap/health-core/record-session';
 import { documentView, writtenLabRows } from '@roadmap/health-core/document-save';
 import { setReminderRow, setScreening, type ReminderRowFields, stampProfile, upsertMedication, upsertSupplement } from '@roadmap/health-core/state-edits';
+import { screenReader } from './record-screen';
 import { medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { computeReminderSchedule, type ReminderScheduleItem } from '@roadmap/health-core/reminder-schedule';
 import { diffInputsToMeasurements, measurementsToInputs, PREFILL_FIELDS, type ApiMeasurement, type ApiMedication } from '@roadmap/health-core/mappings';
@@ -79,6 +80,8 @@ function activeOnly<T extends { status: string }>(rows: T[]): T[] {
 }
 
 export class RoadmapStore {
+  /** Shared read-only result for the local day. */
+  readonly recordScreen = screenReader(() => this.session);
   private constructor(
     /** The open record: its save loop, re-read, erase and erase guard
      *  (health-core record-session.ts, shared with the iPhone app). */

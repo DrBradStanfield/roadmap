@@ -7,9 +7,8 @@
 // suggestions-screening.ts (record-plan-bundle.test.ts holds that).
 import { monthLabel, nextColonoscopyDue, onColonoscopySchedule } from './colonoscopy-schedule';
 import { getPostFollowupDueDate, getScreeningNextDueDate } from './followup-due';
-import { COLORECTAL_PAGE } from './library/screening-cancer';
-import { BONE_DENSITY_PAGE, LUNG_PAGE, PROSTATE_PAGE } from './library/screening-more';
-import { VIEW_LABEL, type LibraryPage } from './library/types';
+import { ACS, WOLF_2018, COLORECTAL_NOTE, WOLF_2023, ACS_PROSTATE, USPSTF_2025, USPSTF_SCREENING, LEBOFF_2022, BONE_DENSITY_NOTE } from './library/screening-shared';
+import { VIEW_LABEL } from './library/types';
 import {
   COLORECTAL_GUIDELINE_FROM, SCREENING_REFS, inAges, opensFollowup, ruleOf, screeningAge,
   type Ages, type CardText, type ScreeningId,
@@ -23,15 +22,6 @@ export interface Authority {
   readonly statement: string;
   readonly references: readonly SuggestionReference[];
 }
-
-/** A source of a library page, by the start of its label (the URL lives once, on the page). */
-function sourceOf(page: LibraryPage, label: string): SuggestionReference {
-  const found = page.sources.find((s) => s.label.startsWith(label));
-  if (!found) throw new Error(`record-screening: no source "${label}" on ${page.id}`);
-  return { label: found.label, url: found.url };
-}
-
-const ACS = sourceOf(COLORECTAL_PAGE, 'American Cancer Society – Screening Guidelines');
 
 /**
  * One screening as the record plan reads it. `ages` and `sex` are the authority's; `methods` are the recorded
@@ -51,7 +41,7 @@ export interface RecordScreeningRow {
 export const RECORD_SCREENING_ROWS: readonly RecordScreeningRow[] = [
   {
     id: 'colorectal', ages: [COLORECTAL_GUIDELINE_FROM, 75], methods: ['fit_annual', 'colonoscopy_10yr'],
-    authority: { name: 'American Cancer Society', tag: 'ACS 2018', references: [ACS, sourceOf(COLORECTAL_PAGE, 'Wolf 2018')],
+    authority: { name: 'American Cancer Society', tag: 'ACS 2018', references: [ACS, WOLF_2018],
       statement: 'The American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. It lists a stool test (FIT) every year and a colonoscopy every 10 years, among other tests, as equal options.' },
   },
   {
@@ -66,12 +56,12 @@ export const RECORD_SCREENING_ROWS: readonly RecordScreeningRow[] = [
   },
   {
     id: 'lung', ages: [50, 80], methods: ['annual_ldct'], smokers: true,
-    authority: { name: 'American Cancer Society', tag: 'ACS 2023', references: [ACS, sourceOf(LUNG_PAGE, 'Wolf 2023')],
+    authority: { name: 'American Cancer Society', tag: 'ACS 2023', references: [ACS, WOLF_2023],
       statement: 'The American Cancer Society (2023) recommends annual low-dose CT screening for adults aged 50–80 who smoke or used to smoke and have a smoking history of 20 pack-years or more, however long ago they quit.' },
   },
   {
     id: 'prostate', sex: 'male', ages: [45, 69], methods: [],
-    authority: { name: 'American Cancer Society', tag: 'ACS 2026', references: [ACS, sourceOf(PROSTATE_PAGE, 'American Cancer Society – Recommendations for Prostate')],
+    authority: { name: 'American Cancer Society', tag: 'ACS 2026', references: [ACS, ACS_PROSTATE],
       statement: 'The American Cancer Society (November 2026) recommends screening from 50 to 69 for men at average risk, and from 45 to 69 for Black men and men with a close relative (father, brother or son) who has had prostate cancer. The tool does not ask about these risks, so its suggestions do not depend on them.' },
   },
   {
@@ -82,9 +72,9 @@ export const RECORD_SCREENING_ROWS: readonly RecordScreeningRow[] = [
   {
     id: 'dexa', ages: { female: [65], male: [70] }, methods: [],
     authority: {
-      female: { name: 'US Preventive Services Task Force', tag: 'USPSTF 2025', references: [sourceOf(BONE_DENSITY_PAGE, 'USPSTF 2025'), sourceOf(BONE_DENSITY_PAGE, 'USPSTF – Osteoporosis')],
+      female: { name: 'US Preventive Services Task Force', tag: 'USPSTF 2025', references: [USPSTF_2025, USPSTF_SCREENING],
         statement: 'The USPSTF (2025) recommends screening women 65 and older, and postmenopausal women under 65 at increased risk.' },
-      male: { name: 'Bone Health and Osteoporosis Foundation', tag: 'BHOF 2022', references: [sourceOf(BONE_DENSITY_PAGE, 'LeBoff 2022')],
+      male: { name: 'Bone Health and Osteoporosis Foundation', tag: 'BHOF 2022', references: [LEBOFF_2022],
         statement: 'The Bone Health and Osteoporosis Foundation (2022) recommends testing men 70 and older, and men aged 50 to 69 with risk factors.' },
     },
   },
@@ -99,16 +89,10 @@ export const COLORECTAL_AUTHORITY_START: CardText = {
 /** Dr Brad's view where his rule differs: the library page's own view, without its result-driven intervals. */
 export interface ScreeningView { readonly screening: 'colorectal' | 'dexa'; readonly label: typeof VIEW_LABEL; readonly paragraphs: readonly string[] }
 
-function viewOf(page: LibraryPage, count: number): readonly string[] {
-  const block = page.sections.flatMap((s) => s.blocks).find((b) => b.kind === 'view');
-  if (block?.kind !== 'view') throw new Error(`record-screening: no view on ${page.id}`);
-  return block.paragraphs.slice(0, count);
-}
-
 /** The same for every user, on every record plan: never chosen by age, sex or any value. */
 export const RECORD_SCREENING_VIEWS: readonly ScreeningView[] = [
-  { screening: 'colorectal', label: VIEW_LABEL, paragraphs: viewOf(COLORECTAL_PAGE, 2) },
-  { screening: 'dexa', label: VIEW_LABEL, paragraphs: viewOf(BONE_DENSITY_PAGE, 1) },
+  { screening: 'colorectal', label: VIEW_LABEL, paragraphs: COLORECTAL_NOTE },
+  { screening: 'dexa', label: VIEW_LABEL, paragraphs: BONE_DENSITY_NOTE },
 ];
 
 /** A record screening card: a plan card that names its authority. */

@@ -145,3 +145,11 @@ it('My health: a card body, its Urgent label, the banner, a nav dot and the alco
   expect(clicks[0]).toMatch(/div#mh-card-\d+\.mh-card > /);
   expect(clicks[2]).toMatch(/ > button$/);
 });
+
+it('US-79 AC22: drops library interactions even when the target is deep inside a section', () => {
+  const root = document.createElement('article');
+  root.className = 'hr-library';
+  const target = root.appendChild(document.createElement('summary'));
+  expect(scrubBreadcrumb({ category: 'ui.click' }, { event: { target } })).toBeNull();
+  expect(scrubBreadcrumb({ category: 'ui.click', message: 'div.hr-library > button' })).toBeNull();
+});

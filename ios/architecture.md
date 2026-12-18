@@ -164,7 +164,7 @@ launch time: there, pre-main alone is 1.4 to 3 s (docs/reference.md gotcha).
 - **A lab report's summary and its import are one step.** The shared upload's Save (`saveUpload`, one engine door) writes and counts in the same step, on the phone against the record of that turn and in the cloud against the session's working copy, so a value another device brought in is never counted as saved. Swift keeps no copy of the session's record. (Builds 12 and 13 did this through `cloudLabImport`; build 14's Swift no longer calls it, 2026-11-21. The door, with `labReviewJson` and `labSaveSummaryJson`, left the engine and the contract 2026-12-04, US-52 AC20, which moved the bridge id.)
 - **The cloud stamp.** The engine queue stamps every cloud record it hands to Swift (open, edit, erase and document save as their Promise resolves, each notify as it is sent). An edit's answer can arrive after news of a re-read made before it, so the screen keeps the record with the higher stamp.
 - Sheets claim their save in the button action (`SheetSave`), hold Save and Cancel, refuse swipe-down while saving and dismiss only on a save; pickers that save at once wait while their edit lands, so a quick change back is never lost. **One named save state (2026-11-11, US-25 AC21e, iPhone survey S5).** `SheetSave.State` is editing (with the engine's words), saving, finding the day's rows, asking to replace, declined (the question dismissed), or done, changed only by the pure `SheetSave.transition`; `SheetSaveTests` holds the table of every state and event. `tapped` is the synchronous claim (US-25 AC21d): it moves editing to saving in the tap's own turn, so no flag sits beside it. `busy` (saving or finding rows) holds Save, Cancel and swipe-down. Blood pressure reads the day's rows after a refusal names one, still held, and asks only when it finds them: rows it cannot read show the engine's words, so a replace never names no rows. A value sheet holds the named row at once; its Lp(a) unit choice is a saving step too, so a Save then does nothing. `done` is terminal; a save whose screen stays open (`landed` with `closes: false`, "Taking again") goes back to editing. A replace dialog is bound with `presenting:` the held rows, so "Replace it" sends `confirmed(held)` carrying them; it is taken only from asking, or from `declined(held)` when the dismissal landed first, and only for those same rows; a `declined` after it meets saving and is ignored, so no order drops the tap. `declined(held)` looks like editing to the person (Save live, no words, no dialog: the dialog presents only for asking); an edit or a Day change (`wordsStale`), a unit choice or a Save leaves it as from editing, so a late "Replace it" after the person changed the value, unit or day is ignored (owner's ruling N1, 2026-11-12). Each view's landing choice (`closes`, `asks`) is a static the table test reads. Every sheet holds the state: BloodPressureSheet, ValueEntrySheet, SupplementsSection's "Taking again", and (second S5 PR, 2026-11-12) the month wheel (`MonthPickerSheet`), FeetInchesSheet, SupplementSheet and AddSupplementSheet, which never ask (`NoHeld`) and save through `SheetSave.submit`. `SheetSave.run`, the `Bool` binding they used, and its `close` are gone. PlanView asks the engine nothing: it draws the plan the store keeps (below).
-- **One engine call draws both screens (2026-10-25, US-25 AC2; Brad: "one engine call that answers both My data and the plan").** Measured in the simulator with a temporary counter (removed): one edit on My data ran `applyEditJson` (a medication or screening answer plans inside it, in `applyFormEdit`; a value plans nothing), then `myDataJson`, whose medication and screening questions plan the record (`basisOf`, 1 computePlan), then `remindersJson` (none); opening My plan then ran `planViewJson`, a second computePlan of the same record and units, and every return to the tab ran it again, with no edit between. The door `screenJson` now reads the record once, plans it once and answers `{myData, plan}`: the plan half is `{sections, tiles, ms}`, or `{error, planError}` when the record cannot be planned, so a plan that throws never blanks My data and a tile that cannot be drawn never blanks the plan. My data that cannot be drawn still throws the whole call, on purpose: the store then shows the record's problem on both tabs (adversary R3), never a plan of a record My data cannot show. `ms` is the engine's own time from computePlan through the tiles and the layout (`planSections`), in whole milliseconds (JavaScriptCore has no finer clock), so the plan screen's "Worked out on this iPhone in N ms" is D2's plan budget, not My data's. `RecordStore` keeps one `drawn` from that call, set together with the record (`display`); `myData` and `plan` read it, so the two always show the same record revision. PlanView draws `store.plan` and never calls the engine. **Every return redraws (Codex R1):** the plan reads the time (ages, screening due dates, minor status), so `redraw` draws the same record again, in line (`chain`), each time the app becomes active, and at `.NSCalendarDayChanged` while active; between returns the tabs share the plan drawn. Not on a new calendar day only: health-core's minor-to-adult switch falls at midday UTC on the 1st of the birth month (`isKnownMinor` judges the date at UTC-12), so a calendar-day check missed it (RecordStoreTests `testAReturnWithinOneLocalDayCrossesTheMiddayUTCSwitchToAdult`). A draw takes about a millisecond. The trial confirms in `display`, from the same stored plan, so it needs no engine call either. After: one edit is `applyEditJson` then `screenJson` (one computePlan; a form answer's `applyFormEdit` plans once more inside `applyEditJson`), and the Plan tab adds none (RecordStoreTests `testOneEditDrawsMyDataAndThePlanInOneEngineCall`, engine `screen.test.ts`). `myDataJson`, `planViewJson`, `HealthEngine.planSections` and `EngineTrial.planned` went with it; the bridge id moved (D3), so a downloaded engine built before it is refused at its manifest check and the bundled engine runs. What still plans on its own: `historyJson` (a metric page and a value sheet, for the plan's `excluded` rows) and the self-test's `planJson`.
+- **One engine call draws both screens (2026-10-25, US-25 AC2; Brad: "one engine call that answers both My data and the plan").** Measured in the simulator with a temporary counter (removed): one edit on My data ran `applyEditJson` (a medication or screening answer plans inside it, in `applyFormEdit`; a value plans nothing), then `myDataJson`, whose medication and screening questions plan the record (`basisOf`, 1 computePlan), then `remindersJson` (none); opening My plan then ran `planViewJson`, a second computePlan of the same record and units, and every return to the tab ran it again, with no edit between. The door `screenJson` reads the record once and calls health-core’s `buildRecordScreen`, which plans it once and answers `{myData, plan}`: the plan half is `{sections, tiles, ms}`, or `{error, planError}` when the record cannot be planned, so a plan that throws never blanks My data and a tile that cannot be drawn never blanks the plan. My data that cannot be drawn still throws the whole call, on purpose: the store then shows the record's problem on both tabs (adversary R3), never a plan of a record My data cannot show. `ms` is the engine's own time from input derivation through the tiles, `planSections` and US product selection, before My health rows and `topicSections`, in whole milliseconds (JavaScriptCore has no finer clock), so the plan screen's "Worked out on this iPhone in N ms" is D2's plan budget, not My data's. `RecordStore` keeps one `drawn` from that call, set together with the record (`display`); `myData` and `plan` read it, so the two always show the same record revision. PlanView draws `store.plan` and never calls the engine. **Every return redraws (Codex R1):** the plan reads the time (ages, screening due dates, minor status), so `redraw` draws the same record again, in line (`chain`), each time the app becomes active, and at `.NSCalendarDayChanged` while active; between returns the tabs share the plan drawn. Not on a new calendar day only: health-core's minor-to-adult switch falls at midday UTC on the 1st of the birth month (`isKnownMinor` judges the date at UTC-12), so a calendar-day check missed it (RecordStoreTests `testAReturnWithinOneLocalDayCrossesTheMiddayUTCSwitchToAdult`). A draw takes about a millisecond. The trial confirms in `display`, from the same stored plan, so it needs no engine call either. After: one edit is `applyEditJson` then `screenJson` (one computePlan; a form answer's `applyFormEdit` plans once more inside `applyEditJson`), and the Plan tab adds none (RecordStoreTests `testOneEditDrawsMyDataAndThePlanInOneEngineCall`, engine `screen.test.ts`). `myDataJson`, `planViewJson`, `HealthEngine.planSections` and `EngineTrial.planned` went with it; the bridge id moved (D3), so a downloaded engine built before it is refused at its manifest check and the bundled engine runs. What still plans on its own: `historyJson` (a metric page and a value sheet, for the plan's `excluded` rows) and the self-test's `planJson`.
 - **The engine checks a phone edit's units (2026-12-13, lead I-1, US-25 AC11g, AC17e).** `RecordStore.applyInTurn` keeps the app's own checks first: the pin (`shows(seen)`: the cloud erase, the eraseEpoch, the phone's erase count, the sync switch), the hold and the record's problem; only the store knows those. `applyOnPhone` then calls the `phoneEdit` door with the units, Lp(a) unit and eraseEpoch the sheet showed, so the phone file and the cloud session run one set of units checks (guarded-edit.ts). An over-the-air engine never runs older than the bundled one (the anti-rollback rule below), and the engine built from this tree has the door. The only way to an engine without it is an archive whose bundled engine was not rebuilt (no build phase runs `build-engine.mjs`; see the stale-bundle note under reminders and `launch-checklist.md`). On such a build every edit to the phone's file is refused with the generic engine failure (`callFailed`) and nothing is written. The app's own units checks (`RecordFile.swift` `checkUnits`, `RecordStore.dependsOnUnits`) went on 2026-12-13. `PhoneEditTests` holds the door to one table and shows an engine with the door deleted saves nothing.
 - `blocking` is a test-target extension (`EngineTestDoors.swift`), so app code cannot call it at all: the compiler is the rule. It runs its body on the engine's queue through a cast of the isolated closure (not `assumeIsolated`, whose dispatch-queue check needs iOS 18's `checkIsolated`; the app supports iOS 17) with `queue.async`, the waiting thread held on a semaphore, so the body never runs on the main thread. `enqueue` is the app's one copy of the cast.
 - **Stages 3 and 4 (2026-10-23): nothing in the app waits on the engine.** `blocking` lives in the test target, so the app cannot call it; and wherever JavaScript runs (`callValue`, `settle`, `evaluate`), a DEBUG precondition checks it is on the engine's queue and not on the main queue, the real rule: no JavaScript on main. App code awaits an engine door or `perform` (a body run on the engine's actor). What moved:
@@ -2002,7 +2002,10 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   the Plan tab's sections and tiles from one read and one plan, with US-61's product blocks, D14; the self-test calls it too,
   so it proves what both screens draw), `planJson` and `sectionsJson` (the parity goldens; the
   self-test also checks `planJson`), and `newRecordJson`, `applyEditJson`, `numberJson`. Every door reads the record through health-core's `ROADMAP_DOC.migrate`
-  (shape check, then migration), as the web, CLI and connector do.
+  (shape check, then migration), as the web, CLI and connector do. Health-core's `record-screen.ts`
+  builds the rows, plan, topics and questions. The door supplies row ids, document formatting,
+  alcohol wording, storefront products, timing and migration reporting. `packages/health-core/test/record-screen.test.ts`
+  compares both answers on the records pinned in `engine/screen-golden.test.ts`.
 - `engine/shim.ts`: fetch, timers and friends over Swift's natives (D2). `engine/cloud.ts`:
   the phone's `RecordHost` and the cloud doors Swift calls (`cloudOpen`, `cloudEdit`,
   `documentSave`, `cloudErase`, `cloudVisible`, `cloudHidden`,
@@ -2023,7 +2026,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   `addLabValue`, called by `applyEdit` in `my-data.ts`.
 - `engine/blood-pressure.ts`: the `bloodPressure` edit (both halves or neither) with paired
   history in health-core `record-pressure-history.ts` (D11). Tested by `engine/blood-pressure.test.ts` and `packages/health-core/test/record-pressure-history.test.ts`.
-- `engine/my-data-forms.ts`: the medication, screening and supplement answers
+- `packages/health-core/src/record-forms.ts` builds the medication, screening and supplement
+  forms. `engine/my-data-forms.ts` calls `formsAndBasis` to check and save answers
   (only a shown question, only an offered answer, then the web's writes), and
   `metricHistory` (every row of a metric, entered-in-error included, and its medication
   `markers`, health-core's `medication-annotations.ts`). The door is `historyJson`. Tests in `engine/my-data.test.ts`.
@@ -2203,19 +2207,20 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     `HealthSyncMemory` the anchors; `AppleHealthSection` the row in My data.
   - `AppleHealthMetrics/`: US-56's live heart, sleep and fitness metrics, read from HealthKit
     and never in the record; only the cards' last readings are kept, on the phone (D6, US-56 AC2).
-  - `Plan/`: the plan screen, drawn from the plan the store keeps with My data (`screenJson`).
-    `Plan.swift` is the slice of the engine's JSON the app reads, evidence included. The layout (sections, card order, grouped cards) is not
-    Swift: it is health-core's `planSections` (packages/health-core/src/plan-sections.ts),
-    which the web's results panel calls too. `PlanView.swift` and `PlanCardView.swift`
-    draw it. `SummaryTiles.swift` draws the tiles above it (US-25 AC22), the web's Quick
-    Stats, from the engine's `screenJson` (one plan gives both, US-25 AC22). The tile rules (which tiles, their order, words,
-    units, statuses and evidence) live once, in health-core's `statTiles`
-    (packages/health-core/src/stat-tiles.ts), which the web's results panel calls too;
-    `screenJson` in `engine/entry.ts` only passes the phone's units. Swift picks only the
+  - `Plan/`: `Plan.swift` is the slice of the engine's JSON the app reads, evidence included.
+    Health-core's `planSections` (packages/health-core/src/plan-sections.ts) sets the sections,
+    card order and groups for both the phone and the web's results panel. One plan gives
+    `screenJson` both sections and tiles (US-25 AC22). Health-core's `record-screen.ts` calls
+    `recordTiles` in `record-tiles.ts` with the phone's unit choices. My health shows the plain
+    numbers on rows and value pages (US-77 AC7). The web's Quick Stats keep their tile rules
+    (order, words, units, statuses and evidence) in `packages/health-core/src/stat-tiles.ts`.
+    `PlanCardView.swift` draws the cards with the priority badge. `StatusCapsule` still
+    follows the rules set for the earlier Plan tab's summary tiles. Swift picks only the
     status capsule's colour: names are plain text, no symbol (Brad 2026-10-23). The capsule
     carries the web's status colours, normal in the brand teal-green (Brad 2026-10-30):
     `Color.status` in `App/Colors.swift`, one map shared with the plan's priority badge,
-    the shades fixed per mode so each word passes WCAG AA on its capsule. Each card
+    the shades fixed per mode so each word passes WCAG AA on its capsule.
+    In the earlier Plan tab each card
     rises in once, the first time any of it scrolls into view (`RiseIn`, iOS 18's
     `onScrollVisibilityChange`; on iOS 17 cards are simply there). A section-wide transition
     tied to scroll position faded a section out while it was being read, once an opened card
@@ -2535,6 +2540,64 @@ app" (Brad 2026-11-23). Pinned by
   picks a card or its text. The text, who is offered which card (a known minor by birth data, plan or not) and where
   each sits are health-core's (`library/question-cards.ts`, `placeQuestionCards`), carried in the screen answer's
   optional `plan.questions` from the same call; `HealthPage.Questions` only reads it, and none means no question rows (US-77 AC32).
+- **Library pages (US-77 AC34, AC35):** health-core's `libraryReadingJson` decides how a page reads: sections, word
+  groups, drawings, the urgent ground, and (AC35) each list's layout (steps, rows or bullets), whether rows share a label
+  column, each item's `whole` and its text with the label's space trimmed, the About link's `label`, and `foldSources`
+  (pages fold, question cards show them open). Swift (`LibraryReading.swift` `ReadingList`) draws these as sent and
+  keeps no copy of the rule. A field left out, or a layout this build does not know (`LibraryListLayout` is an open
+  enum), takes the neutral path (US-25 AC74): steps or bullets by the list's `ordered` flag, no label column, the
+  item's label then text as sent, the page title alone, sources open. Each client still decides one thing itself: the
+  iPhone stacks every label above its text at an accessibility text size; the web drops the column when its width is
+  narrow (a container query in `library.css`).
+- **Library drawings as data (US-77 AC37, 2026-12-18):** waist to height is drawn from health-core's scene
+  (`library/figures/`, format version 1), served with its palette, Increase Contrast weight and thinnest line by the
+  optional door `libraryFigureJson(id)` (null for a figure with no scene; the bridge id is unchanged). The engine checks
+  every registered scene with `validateScene` once when it loads; the door only looks up. Why: one picture, one source;
+  the web draws the same scene (`FigureStage.tsx`). Released iPhone builds read this format strictly. A scene that uses
+  anything a shipped build does not know (a new field, kind, easing or version) draws nothing on that build, and its
+  words stay. So existing scenes stay inside what shipped builds read; a scene needing something new carries the next
+  version number. `FigureScene.swift` checks structure (version, keys, kinds, easings; `SceneArt` the colour names) and
+  only the values its own code needs to be safe (keyframe times strictly increasing within 0...1, two keyframes or
+  more, aspect, duration, segment ends, stroke width and radii above 0, a trimmed layer of one shape, the array caps);
+  `validateScene` owns every other value, since a scene only arrives from a signed engine that checked it. The shared
+  table `figure-scene-cases.json` pins the two readers together. `SceneDrawing.swift` follows the format's paint rules
+  (scene.ts): each layer one group under its opacity and its own clip, each shape filled then stroked, round strokes
+  round-capped and round-joined, others butt-capped and mitered at limit 4, trim only on one shape. `Track.at` samples as
+  `sample.ts` does (`figure-sample-cases.json`). Per US-25 AC74 Swift keeps no copy of the drawing: without the answer
+  waist to height draws nothing and the page keeps every word. `FigurePlayback` stays the iPhone's playback machine; a
+  scene's progress is its animated clock. Since AC39 all four drawings are scenes, and Swift draws none of its own
+  (below). One `FigureGround` draws every drawing's ground
+  from a top and bottom colour pair. Exported frames of the Swift drawing and the scene matched to anti-aliasing only.
+- **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
+  (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
+  `SceneDrawing`, the web through `FigureStage`, and without the answer it draws nothing (US-25 AC74). The format stays
+  version 1 and gained four features, because no build holding `FigureScene.swift` has shipped: a `rect` shape with
+  circular corners (radius clamped to half the shorter side; the iPhone draws Path(roundedRect:style: .circular), the
+  web a native rect), a layer `transform` (turn about the origin, then move; shapes, clip and gradient alike), an
+  elliptical `arc` path segment, drawn as cubics by one rule on both clients (`arc.ts`, `SceneCommands.arcCubics`), and
+  named `phases`, so a track runs on a phase's eased progress (`Track.at` takes its window as `FigureScene.read` reads
+  the scene). Why: the simplest format that draws every part exactly, before it locks at the first build that ships the
+  reader. Continuous corners were dropped for circular ones (sub-point differences at the ends of limbs); traced
+  keyframes for arcs and phases (the answer fell from 49,927 to 8,873 bytes). Each client resolves a layer at a moment
+  into draw commands before painting: health-core `resolve.ts` (the web paints it as SVG) and `SceneCommands.swift`
+  (`SceneDrawing` paints it with Canvas); `figure-command-cases.json` pins the resolved inputs each painter is given
+  (matrix, gradient ends, clip and shape geometry, stroke width, trim, opacity). How each painter applies them, about
+  35 lines per client, is not run by a test. A trim is allowed only on a layer of one path or line: a rect or an
+  ellipse has no start the clients agree on. Once a build ships, a new need
+  takes the next version.
+- **All four drawings as data (US-77 AC39, 2026-12-19):** waist measuring (`library/figures/waist-measure.ts`) and ApoB
+  (`apob.ts`) moved to health-core's scenes too, so every library drawing is one scene that the iPhone draws through
+  `SceneDrawing` and the web through `FigureStage`. `ApoBFigure.swift`, `WaistMeasureFigure.swift` and `FigureInk.swift`
+  are gone, with `StagedFigure` (a section's drawing is now its `SceneArt`) and the Swift path helpers; `FrameSpace`
+  moved to `SceneCommands.swift`. Without the answer no drawing is drawn and the page keeps every word (US-25 AC74).
+  Version 1 grew by three features, each in the schema, the Swift reader and both painters: a `radial` gradient
+  (centre and radius), an optional `opacity` on a gradient stop, and an optional `scale` on a layer transform (x and
+  y, applied before the turn). On the iPhone the context now takes the layer's matrix, carried into points, as an SVG
+  group does, so strokes, clip and gradient scale with the layer on both clients; shapes stay laid out in points,
+  because SwiftUI flattened small corners drawn in frame units. A layer flattened by a scale of 0 draws nothing. A
+  layer's opacity is set on the context its group is drawn into, so the group composites once, as SVG's does. Why each: the ApoB particles are lit by a radial gradient and HDL fades to a
+  translucent edge; the rib shading fades from clear; the ApoB marks pop out from their foot and the waist tape's ring
+  widens with the breath and settles snug, which a scale says in one track where moving every point would not.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.

@@ -21,7 +21,7 @@ final class RequiredAnswersTests: XCTestCase {
     }
 
     private func captures() throws -> [Capture] {
-        let data = try fixture("required-answers", hash: "bb0f83b8f1c889ee144c6a0a2d1da1eb5360f0e924bc1c0ffa38e78b58ae9371")
+        let data = try fixture("required-answers", hash: "face8f7d23113d272f61853eb25823f7f501aa7e9fdcae462258124b966498cf")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows
@@ -105,7 +105,7 @@ final class RequiredAnswersTests: XCTestCase {
     func testAboutPageFor() throws {
         let links = try captures().map { try read(LibraryLink?.self, $0.aboutPageFor) }
         XCTAssertNil(links[0])
-        XCTAssertEqual(links[1], LibraryLink(id: "cholesterol-apob", title: "Cholesterol and ApoB"))
+        XCTAssertEqual(links[1], LibraryLink(id: "cholesterol-apob", title: "Cholesterol and ApoB", label: "About Cholesterol and ApoB"))
     }
 
     func testScreen() throws {

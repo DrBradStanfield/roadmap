@@ -52,6 +52,7 @@ const CALLS: Record<string, unknown[]> = {
   fileNamesJson: [JSON.stringify([{ name: 'a.pdf' }, { zip: 'b.zip', path: 'c/d.pdf' }])],
   labSearchJson: ['ferr'],
   libraryReadingJson: ['weight-waist'],
+  libraryFigureJson: ['waistHeight'],
   moveTestJson: [JSON.stringify({ kind: 'eligible', record: SAMPLE, deviceId: 'phone', now: NOW, choicesJson: '{}', units: 'si', lpaUnit: 'nmol/L' })],
   bpSysAdvance: ['120', ''],
   uploadVerdictsJson: [JSON.stringify({ files: [{ name: 'a.pdf', bytes: 1 }] })],

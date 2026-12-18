@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { appAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { applyEdit, newRecord } from './my-data';
+import { buildRecordScreen } from '../../packages/health-core/src/record-screen';
+import { documentShelf } from './documents';
+import { applyEdit, newRecord, readView, idOf } from './my-data';
 import { screenJson } from './entry';
 import { type Engine, FakeDropbox, phone, recordWith } from './cloud.test-helpers';
 
@@ -55,6 +57,12 @@ describe('screenJson: the alcohol question\'s words (US-60 AC7)', () => {
     expect(message()).toMatchObject({ message: phoneOnly });
     await engine.cloudOpen('dropbox', 'ios-1', false, false);
     expect(message()).toMatchObject({ message: 'Your answer is kept in your record, so your plan follows it on every device. You can change it in Settings, under About you.' });
+    const direct = buildRecordScreen(readView(record(), NOW, 'phone'), NOW, {}, {
+      idOf, documentShelf, products: null, alcoholQuestion: appAlcoholQuestion(undefined, true),
+    });
+    if (!('sections' in direct.plan)) throw new Error('Expected a plan');
+    const alcohol = shown(direct.plan.sections.flatMap(section => section.cards)).find(s => s.id === 'reduce-alcohol');
+    expect(alcohol?.alcoholQuestion).toEqual(message());
     await engine.cloudClose(false);
     expect(message()).toMatchObject({ message: phoneOnly });
   });

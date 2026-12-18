@@ -107,7 +107,7 @@ const view = z.object({ screening: text, label: text, paragraphs: strings }).che
 // US-77 AC32: the question cards the record offers, and where each sits in its topic.
 const placement = z.object({ underRows: strings, amongCards: strings, cardsAbove: integer, last: strings }).check(z.meta({ id: 'QuestionPlacement' }));
 const questionCard = z.object({
-  id: text, label: text, lead: text, intro: word, sections: z.array(section), sources: z.array(source),
+  id: text, label: text, lead: text, intro: word, sections: z.array(section), sources: z.array(source), foldSources: maybe(flag),
 }).check(z.meta({ id: 'QuestionCard' }));
 const questions = z.object({ cards: z.array(questionCard), topics: map(placement) }).check(z.meta({ id: 'QuestionCards' }));
 // The plan has no tag. A failed plan sends only error and planError, and the question cards.
@@ -144,3 +144,24 @@ const notification = z.object({
 export const REMINDERS = z.object({
   eraseEpoch: integer, upcoming: z.array(item), notifications: z.array(notification), firstSeen: maybe(map(text)),
 }).check(z.meta({ id: 'PhoneReminders' }));
+
+// The builder's answer must be assignable to the reader's type. Field names must match
+// in both directions at the top level, in myData and across both plan cases, including
+// optional fields except those explicitly allowed below. The pins and required answers
+// check deeper field sets. The types do not require exact keys at those levels.
+type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf>;
+type Reader = z.infer<typeof SCREEN>;
+type ReadonlyFields<T> = { readonly [K in keyof T]: ReadonlyFields<T[K]> };
+type Fits<Expected, Actual extends Expected> = Actual;
+// The phone reports elapsed plan time, which the required-answer schema omits.
+type ProducerOnlyPlanFields = 'ms';
+type Keys<T> = T extends unknown ? keyof T : never;
+export type ScreenCompatibility = [
+  Fits<ReadonlyFields<Reader>, Screen>,
+  Fits<keyof Screen, keyof Reader>,
+  Fits<keyof Screen['myData'], keyof Reader['myData']>,
+  Fits<Keys<Screen['plan']>, keyof Reader['plan']>,
+  Fits<keyof Reader, keyof Screen>,
+  Fits<keyof Reader['myData'], keyof Screen['myData']>,
+  Fits<keyof Reader['plan'] | ProducerOnlyPlanFields, Keys<Screen['plan']>>,
+];

@@ -88,16 +88,35 @@ export interface MyData {
   alcoholAnswers: { unanswered: string; options: ReadonlyArray<{ value: AlcoholAnswer; label: string }> };
 }
 
+export function profileRows(file: RoadmapFile, now: string) {
+  const system = unitsOf(file);
+  const { sex, birthYear, birthMonth, heightCm } = file.profile;
+  return {
+    profile: {
+      sex: sex ?? null,
+      birthYear: birthYear ?? null,
+      birthMonth: birthMonth ?? null,
+      // A cleared height is a stamped null (US-10 AC9): no height, like an absent one.
+      height: heightCm == null ? null : formatDisplayValue('height', heightCm, system),
+      heightUnit: getDisplayLabel('height', system),
+      feetInches: heightCm == null || system !== 'conventional' ? null : cmToFeetInches(heightCm),
+      heightText: heightCm == null ? null : formatHeightDisplay(heightCm, system),
+      alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
+    },
+    vo2Bands: sex && birthYear !== undefined ? vo2MaxBandsFor(sex, calculateAge(birthYear, birthMonth ?? 1, new Date(now))) : null,
+  };
+}
+
 /** My health's rows and forms for `file` at `now`, in the phone's units. */
 export function myData(file: RoadmapFile, now = new Date().toISOString(), choices: UnitChoices = {}, derived?: PlanInputs): MyData & FormsView {
   const system = unitsOf(file);
+  const { profile, vo2Bands } = profileRows(file, now);
   const values = currentValueRows(file);
   const current = new Map(latestActivePerMetric(values).map((row) => [row.metricType, row]));
   const days = dayReadings(values);
   // As Apple Health, the recent days' exact values (US-25 AC17f), in the user's units; a limit is no point (US-12 AC20).
   const trendOf = (metric: string) => trendReadings(days.get(metric) ?? [], new Date(now), true)
     .map((reading) => cellFromSI(metric as MetricType, reading.value, cellUnitFor(file, metric, choices)));
-  const { sex, birthYear, birthMonth, heightCm } = file.profile;
   const row = (metric: string): MyDataRow => {
     const latest = current.get(metric);
     const shown = cellUnitFor(file, metric, choices);
@@ -121,24 +140,14 @@ export function myData(file: RoadmapFile, now = new Date().toISOString(), choice
     lpaUnit: lpaUnitOf(file),
     eraseEpoch: file.meta.eraseEpoch ?? 0,
     unreadableNote: unreadableNote(readableView(file).count),
-    profile: {
-      sex: sex ?? null,
-      birthYear: birthYear ?? null,
-      birthMonth: birthMonth ?? null,
-      // A cleared height is a stamped null (US-10 AC9): no height, like an absent one.
-      height: heightCm == null ? null : formatDisplayValue('height', heightCm, system),
-      heightUnit: getDisplayLabel('height', system),
-      feetInches: heightCm == null || system !== 'conventional' ? null : cmToFeetInches(heightCm),
-      heightText: heightCm == null ? null : formatHeightDisplay(heightCm, system),
-      alcohol: isAlcoholAnswer(file.profile.alcohol) ? file.profile.alcohol : null,
-    },
+    profile,
     // Blood pressure is one row, as the web's shows it: the newest complete reading (US-07 AC30).
     vitals: [...VITAL_METRICS.filter((metric) => metric !== 'systolic_bp' && metric !== 'diastolic_bp').map(row), pressureRow(file, now)],
     // PSA is asked for under prostate screening on the web, not with the blood tests.
     bloodTests: BLOOD_TEST_METRICS.filter((metric) => metric !== 'psa').map(row),
     psa: row('psa'),
     labTests: labTestRows(file, now),
-    vo2Bands: sex && birthYear !== undefined ? vo2MaxBandsFor(sex, calculateAge(birthYear, birthMonth ?? 1, new Date(now))) : null,
+    vo2Bands,
     inputRanges: Object.fromEntries((Object.keys(UNIT_DEFS) as MetricType[]).map((metric) => [metric, Object.fromEntries(
       [...(['si', 'conventional'] as const), ...(metric === 'lpa' ? LPA_UNITS : [])].map((unit) => [unit, { ...cellRange(metric, unit), ...typedRangeWords(metric, unit) }]),
     )])),

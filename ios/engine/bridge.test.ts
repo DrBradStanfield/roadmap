@@ -29,11 +29,12 @@ const optional = JSON.parse(readFileSync(join(__dirname, 'bridge-optional.json')
 const optionalArgs = (name: string) => optional.doors[name]?.optionalArgs ?? [];
 const arity = (name: string) => (optional.optionalDoors[name]?.args.length ?? contract.doors[name].args.length + optionalArgs(name).length);
 
-/** A door's parameter names, in order, read from entry.ts's signature. */
+/** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
+ *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = readFileSync(join(__dirname, 'entry.ts'), 'utf8');
+  const source = ['entry.ts', 'library.ts'].map((file) => readFileSync(join(__dirname, file), 'utf8')).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts or library.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 
@@ -134,6 +135,10 @@ describe('bridge contract (US-25 AC18)', () => {
     libraryReadingJson: { // US-77 AC34
       args: ['id'], call: ['weight-waist'], envelope: true,
       shape: { sections: [{ heading: 'string', pieces: [{ kind: 'string' }] }] },
+    },
+    libraryFigureJson: { // US-77 AC37
+      args: ['id'], call: ['waistHeight'], envelope: true,
+      shape: { scene: { version: 'number', layers: [{ name: 'string' }] }, palette: 'object', contrastWeight: 'number', minimumStroke: 'number' },
     },
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read

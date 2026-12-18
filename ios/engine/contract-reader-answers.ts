@@ -73,7 +73,7 @@ export const readerAnswers = {
   chatRecordExchangeJson: z.object({ value: text, saved: maybe(flag) }).check(z.meta({ id: 'ChatRecorded', wire: 'whole' })),
   libraryIndexJson: z.object({ groups: z.array(group) }).check(z.meta({ id: 'LibraryIndex' })),
   libraryPageJson: z.nullable(page),
-  aboutPageFor: z.nullable(z.object({ id: text, title: text }).check(z.meta({ id: 'LibraryLink' }))),
+  aboutPageFor: z.nullable(z.object({ id: text, title: text, label: maybe(text) }).check(z.meta({ id: 'LibraryLink' }))),
   cloudRefresh: word('CloudRefreshAnswer', cloudWords.cloudRefresh),
   cloudFlush: word('CloudFlushAnswer', cloudWords.cloudFlush),
   cloudClose: word('CloudCloseAnswer', cloudWords.cloudClose, { none: 'notOpen' }),

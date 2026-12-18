@@ -3,37 +3,10 @@
 // library data as they are, in its fixed order, and a measure's "About" page is looked up by
 // the measure's key alone, whatever its value.
 import { checkArgs } from './contract';
-import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES, libraryPage, type LibraryGroup, type LibraryPageId } from '../../packages/health-core/src/library';
-
-export interface LibraryIndex {
-  groups: Array<{
-    title: LibraryGroup;
-    pages: Array<{ id: LibraryPageId; title: string; summary: string }>;
-  }>;
-}
-
-/** Every page by group, in the library's order: groups as LIBRARY_GROUPS lists them, pages as LIBRARY_PAGES does. */
-export function libraryIndex(): LibraryIndex {
-  return {
-    groups: LIBRARY_GROUPS.map((title) => ({
-      title,
-      pages: LIBRARY_PAGES.filter((page) => page.group === title)
-        .map(({ id, title: pageTitle, summary }) => ({ id, title: pageTitle, summary })),
-    })),
-  };
-}
-
-/** The page with `id`, whole; null for an id the library does not hold. */
-export function libraryPageOf(id: string) {
-  return libraryPage(id) ?? null;
-}
-
-/** A measure's "About" page: its id and title, or null when the measure has none. */
-export function aboutPage(metricKey: string): { id: LibraryPageId; title: string } | null {
-  const id = Object.prototype.hasOwnProperty.call(ABOUT_PAGE_FOR_METRIC, metricKey) ? ABOUT_PAGE_FOR_METRIC[metricKey] : undefined;
-  const page = id ? libraryPage(id) : undefined;
-  return page ? { id: page.id, title: page.title } : null;
-}
+import { libraryIndex, libraryPageOf, aboutPage } from '../../packages/health-core/src/library/catalogue';
+import { scenes } from '../../packages/health-core/src/library/figures/registry';
+import { contrastWeight, minimumStroke, palette } from '../../packages/health-core/src/library/figures/palette';
+import { validateScene } from '../../packages/health-core/src/library/figures/scene';
 
 // The doors (entry.ts re-exports them).
 
@@ -54,4 +27,15 @@ export function libraryPageJson(id: string): string {
 export function aboutPageFor(metricKey: string): string {
   checkArgs('aboutPageFor', arguments);
   return JSON.stringify(aboutPage(metricKey));
+}
+
+/** The registered scenes that pass validateScene, checked once when the engine loads: the door sends only these. */
+export const sentScenes: ReadonlyMap<string, unknown> = new Map([...scenes].filter(([, scene]) => validateScene(scene)));
+
+/** A library drawing as data (US-77 AC37): health-core's shared scene for the figure id with the colours it names,
+ *  as JSON, or `null` for a figure with no shared scene. Optional. */
+export function libraryFigureJson(id: string): string {
+  checkArgs('libraryFigureJson', arguments);
+  const scene = sentScenes.get(id);
+  return JSON.stringify(scene ? { scene, palette, contrastWeight, minimumStroke } : null);
 }
