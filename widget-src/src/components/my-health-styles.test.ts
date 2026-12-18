@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cascaded, nest } from '../testing/css-cascade';
+import { STYLES, cascaded, nest } from '../testing/css-cascade';
 import { STYLES_TEXT } from '../testing/styles-text';
 
 const PHONE = 390;
@@ -191,6 +191,33 @@ describe('US-62 AC55: the PDF email box\'s button is a 44px target on any theme'
   it('Get My Health Plan holds 44px itself, whatever a theme does to the email box beside it', () => {
     for (const width of [PHONE, DESKTOP]) {
       expect(cascaded(nest('email-capture-row', 'btn-primary'), 'min-height', width)).toBe('44px');
+    }
+  });
+});
+
+describe('US-62 AC20a: the info button\'s "i" is 12px semibold, line height 1', () => {
+  // The tree PlanCards.tsx's RowSuggestion draws.
+  const glyph = () => nest('health-tool', 'mh-row-suggestion', 'mh-row-suggestion-line', 'button|mh-info-btn', 'span|');
+
+  it('every declaration on the glyph is one a browser keeps (Chrome and jsdom drop "font: 600 12px/1 inherit")', () => {
+    const el = glyph();
+    const rules = STYLES.filter(rule => rule.selectors.some(sel => !sel.includes('::') && el.matches(sel)));
+    expect(rules.map(rule => rule.selectors.join(', '))).toContain('.mh-info-btn > span');
+    for (const rule of rules) {
+      for (const decl of rule.body.split(';').map(d => d.trim()).filter(Boolean)) {
+        const [name, value] = [decl.slice(0, decl.indexOf(':')).trim(), decl.slice(decl.indexOf(':') + 1).trim()];
+        const style = document.createElement('i').style;
+        style.setProperty(name, value);
+        expect([decl, style.getPropertyValue(name) !== '']).toEqual([decl, true]);
+      }
+    }
+  });
+
+  it('12px, weight 600, line height 1 on a phone and on desktop', () => {
+    for (const width of [PHONE, DESKTOP]) {
+      expect(cascaded(glyph(), 'font-size', width)).toBe('12px');
+      expect(cascaded(glyph(), 'font-weight', width)).toBe('600');
+      expect(cascaded(glyph(), 'line-height', width)).toBe('1');
     }
   });
 });
