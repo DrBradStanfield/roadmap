@@ -41,5 +41,5 @@ body { margin: 0; }
   .hr-report .answer, .hr-report .entries > p, .hr-report > article { break-inside: avoid; }
   .hr-report article > h4:has(+ ul:last-child) { break-before: avoid; }
   .hr-report article > h4 + ul:last-child:not(:has(li:nth-child(6))) { break-inside: avoid; }
-  .hr-report :is(h1,h2,h3,h4) + p { break-inside: avoid; }
+  .hr-report :is(h1,h2,h3,h4) + :is(p, .hr-prose > p:first-child) { break-inside: avoid; }
 }
