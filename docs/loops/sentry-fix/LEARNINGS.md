@@ -40,7 +40,7 @@
   `statsPeriod` shapes only `stats` (''/24h/14d): rank by summing buckets,
   test newness by `lastSeen` vs the ledger. Corrected 11-03: `/issues/<id>/events/`
   pages (`full=true`: 10 a page; 11-27): follow Link rel=next to the end, not just `latest`.
-- `[noise][server]` 2026-08-12 — youtube-bot `logTickError` (handled=yes,
+- `[noise][server]` 2026-08-12, again 12-18 (Supabase 525) — youtube-bot `logTickError` (handled=yes,
   tag `feature=youtube-bot`) relays upstream Google failures as the exception
   value: OAuth 500s, Cloudflare HTML pages, and (confirmed again 2026-09-08) a
   Data API 503 from `listReplies` in the follow-up pass. Catch topology: the
