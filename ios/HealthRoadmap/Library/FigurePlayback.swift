@@ -147,18 +147,17 @@ private struct Clocked<Drawing: View>: View, Animatable {
     var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
 }
 
-/// A section's drawing as this build draws it: health-core's scene (`libraryFigureJson`, US-77 AC37), or one of the
-/// three drawings still drawn in Swift, each with its timing beside its frame's `at(t)`.
+/// A section's drawing as this build draws it: health-core's scene (`libraryFigureJson`, US-77 AC37, AC38), or one of
+/// the two drawings still drawn in Swift, each with its timing beside its frame's `at(t)`.
 enum StagedFigure: Equatable, Sendable {
     case scene(SceneArt)
-    case waistMeasuring, bloodPressureCuff, apobParticles
+    case waistMeasuring, apobParticles
 
     /// How long one play lasts, in seconds.
     var duration: Double {
         switch self {
         case .scene(let art): art.scene.duration
         case .waistMeasuring: WaistMeasureFrame.duration
-        case .bloodPressureCuff: BloodPressureFrame.duration
         case .apobParticles: ApoBFrame.duration
         }
     }
@@ -168,7 +167,6 @@ enum StagedFigure: Equatable, Sendable {
         switch self {
         case .scene(let art): art.scene.segmentEnds
         case .waistMeasuring: WaistMeasureFrame.segmentEnds
-        case .bloodPressureCuff: BloodPressureFrame.segmentEnds
         case .apobParticles: ApoBFrame.segmentEnds
         }
     }
@@ -186,7 +184,6 @@ enum StagedFigure: Equatable, Sendable {
         switch self {
         case .scene(let art): SceneDrawing(art: art, t: t)
         case .waistMeasuring: WaistMeasureDrawing(frame: .at(t))
-        case .bloodPressureCuff: BloodPressureDrawing(frame: .at(t))
         case .apobParticles: ApoBDrawing(frame: .at(t))
         }
     }
@@ -194,15 +191,14 @@ enum StagedFigure: Equatable, Sendable {
 
 extension LibraryFigureKey {
     /// The drawing for this name: its scene when the engine serves one, else the Swift drawing this build has. Per
-    /// US-25 AC74 Swift keeps no copy of a drawing health-core serves: without its scene, waist to height (and a name
-    /// this build does not know) draws nothing, and the words are all still there.
+    /// US-25 AC74 Swift keeps no copy of a drawing health-core serves: without its scene, waist to height, blood
+    /// pressure (and a name this build does not know) draw nothing, and the words are all still there.
     func staged(_ art: SceneArt?) -> StagedFigure? {
         if let art { return .scene(art) }
         switch self {
         case .waistMeasuring: return .waistMeasuring
-        case .bloodPressureCuff: return .bloodPressureCuff
         case .apobParticles: return .apobParticles
-        case .waistHeight, .unknown: return nil
+        case .waistHeight, .bloodPressureCuff, .unknown: return nil
         }
     }
 }
