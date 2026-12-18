@@ -72,6 +72,7 @@ const RECORD_READERS = [
   'MyData/RecordStore+Chat.swift',
   'MyData/RecordStore+Documents.swift',
   'MyData/RecordStore+Mark.swift',
+  'MyData/RecordStore+MoveTest.swift', // US-04 AC11: reads and moves only after `hold == .readable`
   'MyData/RecordStore+Readable.swift',
   'MyData/RecordStore+Source.swift',
   'MyData/RecordStore+Units.swift',

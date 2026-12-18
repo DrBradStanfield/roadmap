@@ -43,8 +43,8 @@ extension RecordStore {
         }
     }
 
-    /// Cloud saves arrive stamped on the engine queue. A later redraw must win.
-    private func showSavedRecord(_ next: String, erase: String, order: Int?) async {
+    /// Cloud saves arrive stamped on the engine queue. A later redraw must win. A moved test lands here too.
+    func showSavedRecord(_ next: String, erase: String, order: Int?) async {
         if next != recordJSON {
             await draw(next, order: order, as: .cloudEdited(erase: erase), holdUndrawn: true)
             onEdit?()

@@ -292,13 +292,29 @@ private struct TrailingIcon: LabelStyle {
 }
 
 /// Apple Health's Show All Data: every value, newest first. Tapping an active one opens its correction.
-private struct AllDataView: View {
+/// The date of an active blood test result the engine offers to move is a control of its own,
+/// "Change this test's date", that moves the whole test to another day (US-04 AC11, MoveTestSheet).
+struct AllDataView: View {  // internal for MoveTestShots
     let store: RecordStore
     let row: MyData.Row
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     @State private var editing: MetricDetailView.Editing?
     /// The row VoiceOver is on; set to the corrected row when a correction's sheet closes (H413).
     @AccessibilityFocusState private var focused: String?
+    /// The rows the engine offers to move, for the revision they were read at; nil hides the action.
+    @State private var movable: RecordStore.MoveEligible?
+    /// The test whose move sheet is open, and how a move that closed it ended.
+    @State private var moving: MovingTest?
+    @State private var moveFinished: MoveTestSheet.Finished?
+    /// The web's words for a move that found the test changed, shown once its sheet has closed.
+    @State private var moveNotice: String?
+
+    struct MovingTest: Identifiable {
+        let id: String
+        let day: String
+        let title: String
+        let seen: RecordStore.Screen
+    }
 
     var body: some View {
         // The rows last read; a tap waits until they are read for the record as it is now
@@ -308,22 +324,31 @@ private struct AllDataView: View {
             if let history = store.shownChart(for: row.metric, series: row.series)?.history {
                 Section {
                     ForEach(history.rows) { value in
-                        Group {
-                            if value.isActive {
-                                Button { editing = .correct(value, MetricDetailView.live(row, in: store) ?? row, store.screen) } label: {
+                        let open = { editing = .correct(value, MetricDetailView.live(row, in: store) ?? row, store.screen) }
+                        if let title = Self.moveTitle(value, in: movable, revision: store.revision) {
+                            // The date moves the whole test; the value stays the correction (US-04 AC11).
+                            HistoryRow(row: value, unit: history.unit, excluded: history.excluded,
+                                       move: .init(title: title) { moving = MovingTest(id: value.id, day: value.day, title: title, seen: store.screen) },
+                                       correct: open, focus: $focused)
+                                .disabled(store.unitSwitches > 0 || !current)
+                        } else {
+                            Group {
+                                if value.isActive {
+                                    Button(action: open) {
+                                        HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
+                                    }
+                                    .tint(.primary)
+                                    .disabled(store.unitSwitches > 0 || !current)
+                                    .accessibilityHint("Opens a correction")
+                                } else {
                                     HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
                                 }
-                                .tint(.primary)
-                                .disabled(store.unitSwitches > 0 || !current)
-                                .accessibilityHint("Opens a correction")
-                            } else {
-                                HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
                             }
+                            .accessibilityFocused($focused, equals: value.id)
                         }
-                        .accessibilityFocused($focused, equals: value.id)
                     }
                 } footer: {
-                    Text("Tap a value to correct it. The old value stays in your record, struck through and kept as a mistake.")
+                    Text(Self.footer(history.rows, movable: movable, revision: store.revision))
                 }
             }
         }
@@ -331,11 +356,51 @@ private struct AllDataView: View {
         .navigationTitle("All Recorded Data")
         .navigationBarTitleDisplayMode(.inline)
         // Joins the page beneath's read of the same revision: one engine call.
-        .task(id: store.revision) { _ = await store.chart(for: row.metric, series: row.series) }
+        .task(id: store.revision) {
+            _ = await store.chart(for: row.metric, series: row.series)
+            movable = await store.moveEligible()
+        }
         .editingSheet($editing, store: store, saved: saved) { closed in
             guard case .correct(let value, _, _) = closed else { return }
             // Joins the read the save started: the corrected row is in it.
             Task { focused = MetricDetailView.focusAfterCorrection(of: value, in: await store.chart(for: row.metric, series: row.series)?.history) }
+        }
+        // A move saves, so its close also asks for a due backup offer (S65).
+        .sheet(item: $moving, closeAsksOffer: true) { test in
+            MoveTestSheet(store: store, day: test.day, title: test.title, seen: test.seen) { moveFinished = $0 }
+                .onDisappear(perform: landMove)
+        }
+        .refusalAlert($moveNotice)
+    }
+
+    /// The date control's words when the engine offers to move this active row, for the record as it is
+    /// now; nil draws a plain date.
+    static func moveTitle(_ value: MetricHistory.Row, in movable: RecordStore.MoveEligible?, revision: Int) -> String? {
+        guard value.isActive, let movable, movable.revision == revision, movable.ids.contains(value.id) else { return nil }
+        return movable.title
+    }
+
+    /// The list's footer; it says what a date does only when one can move (owner-approved words, US-04 AC11).
+    static func footer(_ rows: [MetricHistory.Row], movable: RecordStore.MoveEligible?, revision: Int) -> String {
+        let correct = "Tap a value to correct it. The old value stays in your record, struck through and kept as a mistake."
+        guard rows.contains(where: { moveTitle($0, in: movable, revision: revision) != nil }) else { return correct }
+        return correct + " Tap a date to move the whole blood test to another day."
+    }
+
+    /// Once the move sheet has gone: VoiceOver on the result now on the new day and the web's
+    /// "Moved to …" said, or the web's words for a test that changed underneath.
+    private func landMove() {
+        guard let finished = moveFinished else { return }
+        moveFinished = nil
+        switch finished {
+        case .moved(let day, let words):
+            // Joins the read the move started: the moved row is in it.
+            Task {
+                focused = MoveTestSheet.focusAfterMove(to: day, in: await store.chart(for: row.metric, series: row.series)?.history)
+                AccessibilityNotification.Announcement(words).post()
+            }
+        case .changed(let message):
+            moveNotice = message
         }
     }
 }
@@ -386,48 +451,5 @@ private struct EditingSheet: View {
             .lpaUnits(store, shown) { reopen(.correct(value, shown, seen.showing(lpaUnit: $0))) }
             .reads(in: store.inputRange(for: shown, in: store.lpaUnit(for: shown) == nil ? nil : unit))
         }
-    }
-}
-
-/// A value and its day; an entered-in-error value is struck through and says so.
-private struct HistoryRow: View {
-    let row: MetricHistory.Row
-    let unit: String
-    /// The plan set the current value aside.
-    let excluded: Bool
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    var body: some View {
-        LabelValue.layout(textSize).callAsFunction {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(DayText.short(row.day))
-                if !row.isActive {
-                    Text("Kept as a mistake").font(.caption).foregroundStyle(.secondary)
-                } else if row.current && excluded {
-                    Text("Not used: outside the range the app accepts").font(.caption).foregroundStyle(.orange)
-                } else if row.current {
-                    Text("Shown on My health").font(.caption).foregroundStyle(.tint)
-                } else if row.correction {
-                    Text("Corrected").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline) {
-                Text(row.value)
-                    .font(.body.weight(row.isActive ? .semibold : .regular))
-                    .monospacedDigit()
-                    .strikethrough(!row.isActive)
-                    .foregroundStyle(row.isActive ? .primary : .secondary)
-                Text(shownUnit).font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(row.isActive ? "\(row.value) \(shownUnit), \(DayText.short(row.day))" : "Kept as a mistake: \(row.value) \(shownUnit), \(DayText.short(row.day))")
-    }
-
-    /// The row's own unit in a lab series reported in more than one, else the page's.
-    private var shownUnit: String {
-        row.unit ?? unit
     }
 }
