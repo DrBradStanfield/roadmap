@@ -35,7 +35,7 @@ final class QuestionCardTests: XCTestCase {
             XCTAssertTrue((3...5).contains(card.sections.count), "\(card.id): \(card.sections.count) sections")
             XCTAssertFalse(card.sources.isEmpty, card.id)
             XCTAssertTrue(card.sources.allSatisfy { $0.link != nil }, card.id)
-            let text = [card.lead] + card.sections.flatMap(\.blocks).flatMap(Self.lines)
+            let text = [card.lead] + (card.intro.map { [$0] } ?? []) + card.sections.flatMap(\.blocks).flatMap(Self.lines)
             for line in text {
                 let lower = line.lowercased()
                 for banned in ["metformin", "the plan", "your result", "your hba1c", "you should", "eat less", "move more", "\u{2014}"] {
@@ -69,7 +69,7 @@ final class QuestionCardTests: XCTestCase {
         XCTAssertNil(QuestionCatalogue.read(Data("not json".utf8)))
         XCTAssertNil(QuestionCatalogue.read(Data(#"{"cards":[{"id":"x"}],"topics":{"adult":{},"minor":{}}}"#.utf8)))
         let page = HealthPage(data: nil, plan: .needsDetails, layout: nil, whtr: nil, questions: nil)
-        XCTAssertTrue(HealthTopic.allCases.allSatisfy { page.questions[$0] ?? [] == [] })
+        XCTAssertTrue(page.questions.isEmpty, "no copy: no topic has a question row")
         // An offer naming a card the copy lacks leaves that one out and keeps the rest.
         let partial = try XCTUnwrap(QuestionCatalogue.read(Data(#"{"cards":[],"topics":{"adult":{"weight":["gone"]},"minor":{}}}"#.utf8)))
         XCTAssertEqual(partial.cards(for: .weight, knownMinor: false), [])

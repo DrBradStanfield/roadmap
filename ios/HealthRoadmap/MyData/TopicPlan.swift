@@ -77,8 +77,8 @@ struct HealthPage {
     /// Screening suggestions by the group id they sit in, for the groups drawn.
     private(set) var screenings: [String: [Suggestion]] = [:]
     let tiles: PlanTiles
-    /// Each topic's question cards, as the bundled catalogue offers them (US-79 AC7); none without it.
-    private(set) var questions: [HealthTopic: [QuestionCard]] = [:]
+    /// Each topic's question cards, as the bundled catalogue offers them (US-79 AC7), placed (`Questions`); none without it.
+    private(set) var questions: [HealthTopic: Questions] = [:]
 
     // Weight & diabetes: waist-to-height (or waist), weight with its BMI, HbA1c.
     private(set) var whtr: DerivedRow?
@@ -134,12 +134,6 @@ struct HealthPage {
 
     init(data: MyData?, plan: PlanState?, layout: TopicLayout?, whtr whtrHistory: MetricHistory?, questions catalogue: QuestionCatalogue? = .bundled) {
         tiles = PlanTiles(plan)
-        if let catalogue {
-            // A known minor is not offered the cards that discuss medicines; an unknown age is offered every card.
-            var minor = false
-            if case .planned(_, let sections) = plan { minor = sections.contains { $0.cards.contains { $0.suggestions.contains { $0.id == Suggestion.adultsOnly } } } }
-            for topic in HealthTopic.allCases { questions[topic] = catalogue.cards(for: topic, knownMinor: minor) }
-        }
         if case .planned(_, let sections) = plan {
             var cards: [HealthTopic: [PlanCard]] = [:]
             if let layout {
@@ -160,6 +154,12 @@ struct HealthPage {
                 let groups = data.screeningNote == nil ? Set(data.screenings.flatMap(\.groups).filter { !$0.fields.isEmpty }.map(\.id)) : []
                 for placed in layout.screenings { if let group = placed.group, groups.contains(group) { screenings[group, default: []] += placed.suggestions } }
             }
+        }
+        if let catalogue {
+            // A known minor is not offered the cards that discuss medicines; an unknown age is offered every card.
+            var minor = false
+            if case .planned(_, let sections) = plan { minor = sections.contains { $0.cards.contains { $0.suggestions.contains { $0.id == Suggestion.adultsOnly } } } }
+            for topic in HealthTopic.allCases { questions[topic] = Questions(catalogue.cards(for: topic, knownMinor: minor), among: self[topic].cards) }
         }
         guard let data else { return }
         let reading = { (row: MyData.Row) -> Reading in (row.latest?.value, row.previous, row.unit, nil) }
@@ -212,6 +212,33 @@ struct HealthPage {
     var drawn: (cards: [Suggestion], rows: [Suggestion]) {
         (HealthTopic.allCases.flatMap { self[$0].cards }.flatMap(\.suggestions),
          screenings.values.flatMap { $0 })
+    }
+}
+
+extension HealthPage {
+    /// Where a topic's question cards sit, decided here alone (US-77 AC31, the owner's ruling 2026-12-18). The engine's
+    /// topic layout orders the plan cards but could carry these only through a bridge change, so the app places them.
+    struct Questions: Equatable {
+        /// Directly under the topic's value rows: waist-to-height, under HbA1c or the last row Weight draws.
+        private(set) var underRows: [QuestionCard] = []
+        /// After the first `cardsAbove` of the topic's cards: protein, below the alcohol card, else below the
+        /// nutrition cards, and so above Medications.
+        private(set) var amongCards: [QuestionCard] = []
+        private(set) var cardsAbove = 0
+        /// After everything else in the topic, its medicines included.
+        private(set) var last: [QuestionCard] = []
+
+        init(_ offered: [QuestionCard] = [], among cards: [PlanCard] = []) {
+            for card in offered {
+                switch card.id {
+                case "weight-sugar": underRows.append(card)
+                case "protein": amongCards.append(card)
+                default: last.append(card)
+                }
+            }
+            let alcohol = cards.lastIndex { $0.suggestions.contains { $0.id == Suggestion.reduceAlcohol } }
+            cardsAbove = (alcohol ?? cards.lastIndex { $0.category == "nutrition" }).map { $0 + 1 } ?? cards.count
+        }
     }
 }
 

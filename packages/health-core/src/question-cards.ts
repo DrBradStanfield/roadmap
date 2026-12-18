@@ -1,4 +1,5 @@
 import type { LibraryBlock, LibrarySource } from './library/types';
+import { STAT_TILE_ABOUT } from './stat-tile-about';
 
 export type QuestionBlock = Extract<LibraryBlock, { kind: 'paragraph' | 'bullets' | 'steps' | 'note' }>;
 
@@ -7,6 +8,8 @@ export interface QuestionCard {
   readonly topic: 'weight' | 'cholesterol' | 'bloodPressure';
   readonly label: string;
   readonly lead: string;
+  /** A paragraph between the lead and the first section. */
+  readonly intro?: string;
   readonly sections: readonly {
     readonly heading: string;
     readonly blocks: readonly QuestionBlock[];
@@ -36,8 +39,10 @@ export const QUESTION_CARDS: readonly QuestionCard[] = [
   {
     id: 'weight-sugar',
     topic: 'weight',
-    label: "How do I lower my weight and blood sugar?",
-    lead: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
+    // The owner's ruling, 2026-12-18: the ratio's approved line leads; the write-up follows unchanged, its former lead first.
+    label: "What is waist-to-height ratio?",
+    lead: STAT_TILE_ABOUT.whtr,
+    intro: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
     sections: [
       {
         heading: "Food",

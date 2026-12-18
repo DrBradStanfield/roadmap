@@ -2531,8 +2531,10 @@ app" (Brad 2026-11-23). Pinned by
   cascades stay where a doctor-facing view belongs. Rules as built: `health_roadmap_algorithm.md` section 14.
 - **Named parts:** `ios/engine/engine-inputs.mjs` lists every health-core file the bundle may read;
   `record-bundle-guard.test.ts` keeps the full plan's parts and words out of it.
-- **Question cards:** static guides opened from question rows (`QuestionCard.swift`), the same words for everyone,
-  with sources. No value picks a card or its text.
+- **Question cards:** static guides opened from question rows, the same words for everyone, with sources. No value
+  picks a card or its text. The text and each topic's offer live in health-core `question-cards.ts`; the app decodes
+  the copy build-engine.mjs bundles (`QuestionCard.swift`) and shows no question row without it. `HealthPage.Questions`
+  alone places them (US-77 AC31).
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.

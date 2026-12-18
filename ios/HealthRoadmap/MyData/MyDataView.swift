@@ -188,7 +188,6 @@ struct MyDataView: View {
             planNotice
             topicSection(.weight, page, rows: { weightRows(page) }, after: {
                 MedicationsSection(rows: data.medicineRows("weight")) { send(.show(.medicine($0))) }
-                questionCards(.weight, page)
             })
             liveTopic(.sleep, page)
             liveTopic(.fitness, page, bands: data.vo2Bands?.value.map { [.vo2Max: $0] } ?? [:])
@@ -204,13 +203,10 @@ struct MyDataView: View {
                     }
                     .listSectionSpacing(.compact)
                 }
-            }, after: {
-                questionCards(.bloodPressure, page)
             })
             topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
                 MedicationsSection(rows: data.medicineRows("cholesterol")) { send(.show(.medicine($0))) }
                 ProviderMedicineSection(page: medicines)
-                questionCards(.cholesterol, page)
             })
             if page.showsScreening {
                 topicSection(.screening, page, rows: {
@@ -290,10 +286,10 @@ struct MyDataView: View {
         detail = row
     }
 
-    /// A topic's question cards, none when it offers none; a tap opens its card's sheet.
+    /// Some of a topic's question cards, nothing when there are none; a tap opens its card's sheet.
     @ViewBuilder
-    private func questionCards(_ topic: HealthTopic, _ page: HealthPage) -> some View {
-        if let cards = page.questions[topic], !cards.isEmpty {
+    func questionCards(_ cards: [QuestionCard], _ topic: HealthTopic) -> some View {
+        if !cards.isEmpty {
             QuestionCardButton(cards: cards, tint: topic.title.tint) { send(.show(.questionCard($0))) }
         }
     }

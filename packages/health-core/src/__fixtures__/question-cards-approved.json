@@ -1,8 +1,9 @@
 [
   {
     "id": "weight-sugar",
-    "label": "How do I lower my weight and blood sugar?",
-    "lead": "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
+    "label": "What is waist-to-height ratio?",
+    "lead": "Your waist measurement divided by your height. It shows how much weight you carry around your middle, which BMI cannot show.",
+    "intro": "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
     "sections": [
       {
         "heading": "Food",

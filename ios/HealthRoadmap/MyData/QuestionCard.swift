@@ -13,6 +13,8 @@ struct QuestionCard: Identifiable, Equatable, Sendable, Decodable {
     let label: String
     /// One line under the title.
     let lead: String
+    /// A paragraph between the lead and the first section, when the card has one.
+    var intro: String?
     /// A few short sections, each a small heading over bullets or numbered steps.
     let sections: [Section]
     let sources: [Source]
