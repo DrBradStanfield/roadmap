@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /**
- * US-12 AC4b: while the upload window shows, Tab and Shift+Tab stay inside it. Tab on its last control goes round
- * to its first (Close), Shift+Tab on its first control or on its title goes round to its last; in between the
- * browser moves the focus as usual. jsdom moves no focus on Tab, so each row presses the key on a control and reads
- * whether the page's default move was stopped and where the focus went. Synthetic: no file is read.
+ * US-12 AC4b: while the upload window shows, Tab and Shift+Tab stay inside it. An empty stop just after the window
+ * sends the focus to its first control (Close), and one just before it to its last; in between, and anywhere else,
+ * the browser moves the focus as usual. jsdom moves no focus on Tab, so each row focuses a stop as a browser's Tab
+ * past an end does, and reads where the focus goes (the Playwright probe in the fix folder presses real keys in
+ * Chromium and WebKit). Synthetic: no file is read.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
@@ -43,9 +44,12 @@ function openWindow() {
   expect(document.activeElement).toBe(title());
 }
 
-/** Presses Tab (or Shift+Tab) on `on`, which holds the focus; true when the page's own move was stopped. */
-function tab(on: HTMLElement, shift = false): boolean {
-  on.focus();
+/** The stop just before the window and the one just after it (none while it is hidden). */
+const before = () => document.querySelector('.upload-modal')!.previousElementSibling as HTMLElement | null;
+const after = () => document.querySelector('.upload-modal')!.nextElementSibling as HTMLElement | null;
+
+/** Presses Tab (or Shift+Tab) on what holds the focus; true when the page's own move was stopped. */
+function pressTab(on: Element, shift = false): boolean {
   return !fireEvent.keyDown(on, { key: 'Tab', shiftKey: shift });
 }
 
@@ -53,21 +57,24 @@ beforeEach(() => { vi.mocked(getDocumentArchiveMode).mockReturnValue('cloud'); }
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); delete uploadStub.api; });
 
 describe('US-12 AC4b: Tab stays inside the upload window', () => {
-  it('Tab on the last control, the drop zone, goes round to Close, not to the page behind (the hidden file input is skipped)', () => {
+  it('the window has an empty Tab stop just before it and just after it', () => {
     openWindow();
-    expect(tab(dropZone())).toBe(true);
+    for (const end of [before()!, after()!]) {
+      expect(end.tabIndex).toBe(0);
+      expect(end.textContent).toBe('');
+      expect(end.parentElement).toBe(document.querySelector('.upload-modal')!.parentElement);
+    }
+  });
+
+  it('the stop after the window (Tab past its last control, the drop zone) sends the focus to Close', () => {
+    openWindow();
+    after()!.focus();
     expect(document.activeElement).toBe(close());
   });
 
-  it('Shift+Tab on Close, the first control, goes round to the drop zone', () => {
+  it('the stop before the window (Shift+Tab past Close, or from the title) sends the focus to the drop zone, its last control (the hidden file input after it is skipped)', () => {
     openWindow();
-    expect(tab(close(), true)).toBe(true);
-    expect(document.activeElement).toBe(dropZone());
-  });
-
-  it('Shift+Tab on the title, where the focus starts, goes to the last control', () => {
-    openWindow();
-    expect(tab(title(), true)).toBe(true);
+    before()!.focus();
     expect(document.activeElement).toBe(dropZone());
   });
 
@@ -75,50 +82,34 @@ describe('US-12 AC4b: Tab stays inside the upload window', () => {
     ['Tab on Close', () => close(), false],
     ['Shift+Tab on the drop zone', () => dropZone(), true],
     ['Tab on the title', () => title(), false],
-  ])('%s, inside the window, is left to the browser', (_, on, shift) => {
+    ['Tab on the page body (a button that removed itself, or a click on text)', () => document.body, false],
+    ['Shift+Tab on the page body', () => document.body, true],
+    ['Tab on a page control', () => button('Somewhere else'), false],
+  ])('%s is left to the browser', (_, on, shift) => {
     openWindow();
-    expect(tab(on(), shift)).toBe(false);
-    expect(document.activeElement).toBe(on()); // jsdom does not move it; a browser moves it to the next control inside
+    const el = on();
+    el.focus();
+    if (el === document.body) (document.activeElement as HTMLElement).blur();
+    expect(pressTab(el, shift)).toBe(false);
+    expect(document.activeElement).toBe(el); // jsdom does not move it
   });
 
-  it('the connect-first panel: Tab on its last button goes round to Close', () => {
+  it('the connect-first panel: the stop after the window goes to Close, the one before it to "Continue without keeping the files ›"', () => {
     vi.mocked(getDocumentArchiveMode).mockReturnValue('device-only');
     openWindow();
-    expect(tab(button('Continue without keeping the files ›'))).toBe(true);
+    after()!.focus();
     expect(document.activeElement).toBe(close());
+    before()!.focus();
+    expect(document.activeElement).toBe(button('Continue without keeping the files ›'));
   });
 
-  it.each([
-    ['Tab goes to Close', false, () => close()],
-    ['Shift+Tab goes to the last control', true, () => dropZone()],
-  ])('a button that removed itself left the focus on the page: %s', (_, shift, to) => {
-    vi.mocked(getDocumentArchiveMode).mockReturnValue('device-only');
-    openWindow();
-    const skip = button('Continue without keeping the files ›');
-    skip.focus();
-    fireEvent.click(skip); // the panel leaves, and its button with it
-    expect(document.activeElement).toBe(document.body);
-    expect(fireEvent.keyDown(document.body, { key: 'Tab', shiftKey: shift })).toBe(false);
-    expect(document.activeElement).toBe(to());
-  });
-
-  it.each([false, true])('a focus outside the window (shift %s) is left alone: on the page, or in a dialog opened over it', (shift) => {
-    openWindow();
-    const over = document.body.appendChild(document.createElement('button')); // after the window, as a dialog opened over it is
-    for (const el of [button('Somewhere else'), over]) {
-      expect(tab(el, shift)).toBe(false);
-      expect(document.activeElement).toBe(el);
-    }
-    over.remove();
-  });
-
-  it('a hidden window keeps nothing, and opened again it keeps Tab again', () => {
+  it('a hidden window has no stops at its ends, and opened again it has them again', () => {
     openWindow();
     fireEvent.click(close());
-    expect(tab(button('Upload lab results'))).toBe(false);
-    expect(tab(button('Somewhere else'), true)).toBe(false);
+    expect(before()).toBeNull();
+    expect(after()).toBeNull();
     fireEvent.click(button('Upload lab results'));
-    expect(tab(dropZone())).toBe(true);
+    after()!.focus();
     expect(document.activeElement).toBe(close());
   });
 
@@ -128,14 +119,13 @@ describe('US-12 AC4b: Tab stays inside the upload window', () => {
     // jsdom has no checkVisibility and applies no stylesheet; this one says the drop zone is not shown.
     Object.defineProperty(Element.prototype, 'checkVisibility', { configurable: true, value(this: Element) { return this !== zone; } });
     try {
-      expect(tab(close())).toBe(true); // Close is now the last control shown
-      expect(document.activeElement).toBe(close());
+      before()!.focus();
+      expect(document.activeElement).toBe(close()); // Close is now the last control shown
     } finally {
       delete (Element.prototype as { checkVisibility?: unknown }).checkVisibility;
     }
   });
 });
-
 describe('US-12 AC4b: the review screen', () => {
   const extraction = { result: { classification: 'lab_report', document: null, reportDate: '2024-06-01', values: [{ metric: 'ldl', valueSI: 3.9, displayValue: 3.9, displayUnit: 'mmol/L', confidence: 'high' }], additionalValues: [] } };
   async function review() {
@@ -148,25 +138,25 @@ describe('US-12 AC4b: the review screen', () => {
   }
   const cancel = () => document.querySelector<HTMLButtonElement>('.upload-list-actions .review-cancel-btn')!;
 
-  it('Tab on the review\'s Cancel, its last control, goes round to Close; Shift+Tab on Close comes back to it', async () => {
+  it('the review: the stop after the window goes to Close, the one before it to the review\'s Cancel, its last control', async () => {
     await review();
-    expect(tab(cancel())).toBe(true);
+    after()!.focus();
     expect(document.activeElement).toBe(close());
-    expect(tab(close(), true)).toBe(true);
+    before()!.focus();
     expect(document.activeElement).toBe(cancel());
   });
 
-  it('while it saves, Save and Cancel are disabled: Shift+Tab on Close goes to the last control that is not', async () => {
+  it('while it saves, Save and Cancel are disabled: the stop before the window goes to the last control that is not', async () => {
     vi.mocked(saveUpload).mockReturnValue(new Promise(() => {}) as never); // the save is still running
     await review();
     fireEvent.click(button(/^Save /));
     await vi.waitFor(() => expect(cancel().disabled).toBe(true));
-    expect(tab(close(), true)).toBe(true);
+    before()!.focus();
     const last = document.activeElement as HTMLElement;
     expect(last).not.toBe(close());
     expect((last as HTMLButtonElement).disabled ?? false).toBe(false);
     expect(document.querySelector('.upload-modal')!.contains(last)).toBe(true);
-    expect(tab(last)).toBe(true);
+    after()!.focus();
     expect(document.activeElement).toBe(close());
   });
 });

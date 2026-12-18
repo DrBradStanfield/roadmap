@@ -71,10 +71,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
 
   useEffect(() => {
     if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
-      else if (e.key === 'Tab') keepTabInWindow(dialogRef.current!, e);
-    };
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') handleClose(); };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
   }, [handleClose, open]);
@@ -91,6 +88,9 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
     {!open && phase !== 'picking' && <FloatingUploadIndicator progress={progress} phase={phase} onClick={onOpen} buttonRef={indicatorRef} />}
     {createPortal((
     <div className="upload-modal-backdrop" data-clarity-mask="true" style={!open ? { display: 'none' } : undefined} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
+      {/* US-12 AC4b: an empty stop at each end of the window, which Tab reaches in WebKit too (it skips buttons by
+          default): the one after the window sends the focus to its first control, the one before it to its last. */}
+      {open && <span tabIndex={0} onFocus={() => focusEnd(dialogRef.current!, 'last')} />}
       <div ref={dialogRef} className={`upload-modal${isMobile ? ' upload-modal--mobile' : ''}`} role="dialog" aria-modal={open} aria-labelledby={titleId}>
         <div className="upload-modal-header">
           <h3 id={titleId} ref={titleRef} tabIndex={-1}>Upload Health Records</h3>
@@ -175,30 +175,18 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
           )}
         </div>
       </div>
+      {open && <span tabIndex={0} onFocus={() => focusEnd(dialogRef.current!, 'first')} />}
     </div>
   ), document.body)}
   </>;
 }
 
-/** The window's controls Tab reaches, in page order: not disabled, and shown (a `display: none` one is not, nor one
- *  the browser's `checkVisibility` says is hidden). */
-function tabStops(dialog: HTMLElement): HTMLElement[] {
-  return [...dialog.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')]
+/** US-12 AC4b: the window's first or last control that can take the focus (not disabled, and shown: not
+ *  `display: none`, and not hidden by the browser's `checkVisibility`). */
+function focusEnd(dialog: HTMLElement, end: 'first' | 'last'): void {
+  const stops = [...dialog.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')]
     .filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && getComputedStyle(el).display !== 'none' && el.checkVisibility?.() !== false);
-}
-
-/** US-12 AC4b: Tab on the window's last control goes round to its first, and Shift+Tab on its first (or on the title
- *  before it) to its last; a focus the page body holds goes in too. In between, the browser moves it. A focus
- *  outside the window, such as a dialog opened over it, keeps its own Tab. */
-function keepTabInWindow(dialog: HTMLElement, e: KeyboardEvent): void {
-  const now = document.activeElement ?? document.body;
-  if (now !== document.body && !dialog.contains(now)) return;
-  const stops = tabStops(dialog);
-  const edge = e.shiftKey ? stops[0] : stops[stops.length - 1];
-  const past = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
-  if (now !== document.body && now !== edge && !(edge.compareDocumentPosition(now) & past)) return;
-  e.preventDefault();
-  (e.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
+  stops[end === 'first' ? 0 : stops.length - 1].focus();
 }
 
 /** US-12 AC4a: opening the window moves the focus to its title. Hiding or removing it gives
