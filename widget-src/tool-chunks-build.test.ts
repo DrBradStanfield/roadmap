@@ -23,7 +23,7 @@ const literal = (code: string, file: string) => code.split(`import("./${file}")`
 
 function checkLibrary(entry: Rollup.OutputChunk, reader: Rollup.OutputChunk) {
   expect(has(entry, 'library/links.ts')).toBe(true);
-  for (const path of ['library/FigureStage.tsx', ...['registry', 'waist-height', 'sample', 'palette', 'playback'].map(name => 'library/figures/' + name + '.ts')]) {
+  for (const path of ['library/ReadingBlocks.tsx', 'library/FigureStage.tsx', ...['registry', 'waist-height', 'waist-measure', 'blood-pressure', 'apob', 'author', 'arc', 'resolve', 'sample', 'palette', 'playback'].map(name => 'library/figures/' + name + '.ts')]) {
     expect(has(entry, path), path).toBe(false);
     expect(has(reader, path), path).toBe(true);
   }

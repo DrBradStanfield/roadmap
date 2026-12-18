@@ -179,7 +179,10 @@ describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
 
   // US-07 AC1k (Brad 2026-11-12, D9): from 86 with no sex no cancer group applies, so no questions; at 85 colorectal's still does.
   // Since US-62 AC41 the section holds the note instead. The LDL opens the whole form with no sex recorded (opensFullForm), as a returning record does.
-  it('an 86-year-old with no sex recorded has the note and no screening questions, and an 85-year-old has questions', async () => {
+  it('an 86-year-old with no sex recorded has the note and no screening questions, and an 85-year-old has questions', async ({ onTestFinished }) => {
+    // Screening uses UTC months, while the form reads local dates.
+    vi.useFakeTimers({ now: new Date(`${DAY}T12:00:00Z`), toFake: ['Date'] });
+    onTestFinished(() => { vi.useRealTimers(); });
     const at = (age: number) => show(() => seedGuest({ heightCm: 170, birthYear: new Date().getFullYear() - age, birthMonth: 1, unitSystem: 'si' }, [['weight', 70], ['ldl', 2.8]], [], DAY));
     const old = await at(86);
     expect(topics(old).length).toBeGreaterThan(0); // the plan is drawn

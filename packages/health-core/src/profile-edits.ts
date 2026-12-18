@@ -17,7 +17,7 @@ import { oneLine } from './one-line';
 import { readableView } from './readable-rows';
 import type { RoadmapFile, RoadmapProfile } from './roadmap-file';
 import { stampProfile } from './state-edits';
-import { BIRTH_IN_FUTURE, birthInFuture, healthInputSchema } from './validation';
+import { BIRTH_IN_FUTURE, birthInFuture, healthInputSchemaAt } from './validation';
 import { zod3Message } from './zod-message';
 import type * as z from './zod';
 
@@ -37,9 +37,11 @@ function profileFault(
   request: Partial<Record<(typeof PROFILE_FIELDS)[number], unknown>>,
   now: string,
 ): { field: (typeof PROFILE_FIELDS)[number]; message: string; reason: 'invalid-value' | 'out-of-range' } | undefined {
+  // The birth year is judged on the day given, as the month is below.
+  const { shape } = healthInputSchemaAt(now);
   for (const field of PROFILE_FIELDS) {
     if (request[field] === undefined) continue;
-    const parsed = healthInputSchema.shape[field].safeParse(request[field], { error: zod3Message });
+    const parsed = shape[field].safeParse(request[field], { error: zod3Message });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const reason = issue?.code === 'invalid_type' || issue?.code === 'invalid_value' ? 'invalid-value' : 'out-of-range';

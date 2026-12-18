@@ -82,7 +82,7 @@ export function DoctorVisitReport({ read, disclaimer, children }: {
       <h2>{reading.heading}</h2>
       {reading.questions.map(q => <article key={q.heading}>
         <h3>{q.heading}</h3><p>{q.lead}</p>{q.intro && <p>{q.intro}</p>}
-        <ReadingText print sections={q.sections}/>
+        <ReadingText sections={q.sections}/>
         <LibrarySources print sources={q.sources} fold={false}/>
       </article>)}
       {reading.general.map(section => <section key={section.heading}>
