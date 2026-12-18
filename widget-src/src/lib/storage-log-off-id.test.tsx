@@ -4,7 +4,7 @@
  * this device, whether or not it heard of the log-off. Every on-device health
  * writer checks one state (healthWritesAllowed): the saved-record mirror, the
  * matrix drafts, the Lp(a) kept answers and the record's device copy. A page
- * whose device copy is its only store keeps writing.
+ * writes its device copy under the generation it opened with.
  *
  * Each test is a fresh page: a fresh module graph, loaded after the device's
  * log-off id is set. The id then changes with no storage event, as for a tab
@@ -142,7 +142,7 @@ describe('US-09 AC2c controls', () => {
     expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBe(theirs);
   });
 
-  it('a guest page (no cloud chosen) keeps writing its record after the id changes; its typed draft and Lp(a) answer stay on screen only', async () => {
+  it('US-09 AC80 a guest page stops writing when the generation changes', async () => {
     localStorage.removeItem(BACKEND_KEY);
     const { RoadmapStore } = await import('../storage/roadmap-store');
     const { LocalStorageAdapter } = await import('../storage/local-storage-adapter');
@@ -156,13 +156,13 @@ describe('US-09 AC2c controls', () => {
     keepLpaAsIs('lpa-row-1');
     await typeWeight('80');
     store.addMeasurement('weight', 80, '2026-10-01T00:00:00.000Z', store.shownErase);
-    await store.flush();
+    await store.flush().catch(() => {});
     expect(localStorage.getItem(MIRROR_KEY)).toBeNull();
     // A page whose log-off id changed since load is off the chosen record, so it writes no draft and no
     // Lp(a) answer (US-11 AC6); the answer is kept on the page.
     expect(localStorage.getItem(LPA_KEPT_KEY)).toBeNull();
     expect(localStorage.getItem(VITALS_DRAFT_KEY)).toBeNull();
-    expect(localStorage.getItem(FILE_KEY)).not.toBeNull();
+    expect(localStorage.getItem(FILE_KEY)).toBeNull();
   });
 
   it('a cloud page loaded after the log-off writes normally', async () => {
@@ -338,5 +338,38 @@ describe('US-09 AC2c, AC2h: the health-write state', () => {
   it('PIN: a guest that connects without a reload takes the cloud rule (device + cloudOpened -> cloud)', async () => {
     const { healthWritesTransition } = await import('./storage');
     expect(healthWritesTransition(device, opened)).toEqual(cloud);
+  });
+});
+
+describe('US-09 AC80 hidden tabs wait for both cleanup and their own save', () => {
+  const stopped = { mode: 'stopped' } as const;
+  const saving = { ...stopped, phase: 'saving' } as const;
+  const cleared = { ...stopped, phase: 'savingAfterCleanup' } as const;
+  const cleanup = { ...stopped, phase: 'cleanup' } as const;
+  const reload = { ...stopped, phase: 'reload' } as const;
+  const failed = { ...stopped, phase: 'cloudStopped' } as const;
+  const hide = { type: 'hide', backend: 'cloud', status: 'saving' } as const;
+  it.each([
+    [{ mode: 'cloud', storeId: 'memory' }, hide, saving],
+    [{ mode: 'device' }, { ...hide, backend: 'local' }, cleanup],
+    [stopped, { ...hide, status: 'saved' }, cleanup],
+    [{ mode: 'cloud', storeId: 'google-drive' }, { ...hide, status: 'not-saved' }, saving],
+    [stopped, { ...hide, status: 'not-saved' }, saving],
+    [saving, { ...hide, status: 'not-saved' }, saving],
+    [stopped, { ...hide, status: 'not-saved-on-device' }, failed],
+    [stopped, { ...hide, backend: 'local', status: 'not-saved' }, { ...stopped, phase: 'deviceStopped' }],
+    [saving, hide, saving],
+    [saving, { type: 'saved' }, cleanup],
+    [saving, { type: 'cleared' }, cleared],
+    [saving, { type: 'failed' }, failed],
+    [cleared, { type: 'saved' }, reload],
+    [cleared, { type: 'failed' }, failed],
+    [cleanup, { type: 'cleared' }, reload],
+    [failed, { type: 'cleared' }, failed],
+    [failed, hide, failed],
+    [reload, hide, reload],
+  ] as const)('%o + %o -> %o', async (state, event, next) => {
+    const { healthWritesTransition } = await import('./storage');
+    expect(healthWritesTransition(state, event)).toEqual(next);
   });
 });

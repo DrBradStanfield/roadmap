@@ -38,7 +38,7 @@ import type { ChatDelta, ChatGate, ChatListResult, ChatMessage, ChatSent, ReplyM
 // API key (this device only)
 // ---------------------------------------------------------------------------
 
-const KEY_STORAGE = 'hr_anthropic_key';
+import { BYOK_KEY as KEY_STORAGE } from './browser-keys';
 
 export function getAnthropicKey(): string | null {
   return safeGetItem(KEY_STORAGE);

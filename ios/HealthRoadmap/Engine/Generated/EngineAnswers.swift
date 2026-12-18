@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 4407f9559a13c77c
+// contractHash: a9b5b8826006f723
 
 import Foundation
 
@@ -249,36 +249,6 @@ struct HistoryMarker: Decodable, Equatable, Sendable {
     let label: String
 }
 
-enum LibraryBlock: Decodable, Equatable, Hashable, Sendable {
-    case paragraph(String)
-    case bullets([String])
-    case steps([String])
-    case view(label: String, paragraphs: [String])
-    case note(String)
-
-    private enum Key: String, CodingKey {
-        case kind, text, items, label, paragraphs
-    }
-
-    init(from decoder: Decoder) throws {
-        let json = try decoder.container(keyedBy: Key.self)
-        switch try json.decode(String.self, forKey: .kind) {
-        case "paragraph":
-            self = try .paragraph(json.decode(String.self, forKey: .text))
-        case "bullets":
-            self = try .bullets(json.decode([String].self, forKey: .items))
-        case "steps":
-            self = try .steps(json.decode([String].self, forKey: .items))
-        case "view":
-            self = try .view(label: json.decode(String.self, forKey: .label), paragraphs: json.decode([String].self, forKey: .paragraphs))
-        case "note":
-            self = try .note(json.decode(String.self, forKey: .text))
-        default:
-            throw DecodingError.dataCorruptedError(forKey: .kind, in: json, debugDescription: "unknown block kind")
-        }
-    }
-}
-
 struct LibraryGroup: Decodable, Equatable, Sendable {
     let title: String
     let pages: [LibrarySummary]
@@ -300,16 +270,6 @@ struct LibraryPage: Decodable, Equatable, Sendable {
     let group: String
     let sections: [LibrarySection]
     let sources: [LibrarySource]
-}
-
-struct LibrarySection: Equatable, Sendable {
-    let heading: String
-    let blocks: [LibraryBlock]
-}
-
-struct LibrarySource: Decodable, Hashable, Sendable {
-    let label: String
-    let url: String
 }
 
 struct LibrarySummary: Decodable, Hashable, Sendable {

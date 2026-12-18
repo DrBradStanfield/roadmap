@@ -24,7 +24,7 @@ export const US_PRODUCTS: Readonly<Record<UsProduct, { name: string; url: string
   sleep: { name: 'Sleep', url: 'https://microvitamin.com/products/sleep' },
 };
 
-/** Card id → its product and line (Brad's final text, 2026-10-31). Fiber and omega-3 get none. */
+/** Card id → its product and line (Brad's final text, 2026-10-31). Only these six IDs get blocks. The Sleep product stays on Melatonin. */
 export const US_PRODUCT_LINES: Readonly<Record<UsProductCardId, { product: UsProduct; line: string }>> = {
   'supplement-micronutrient-base': {
     product: 'microvitamin_plus',
@@ -72,6 +72,7 @@ function isProductCard(id: string): id is UsProductCardId {
 function withProduct(s: Suggestion, medium: UsProductMedium): UsSuggestion {
   if (!isProductCard(s.id)) return s;
   const { product, line } = US_PRODUCT_LINES[s.id];
+  // Use a shorter description where needed to keep disease outcomes away from named products.
   const description = US_SUPPLEMENT_DESCRIPTIONS[s.id];
   return {
     ...s,

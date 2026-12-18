@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A question card, open (`QuestionCard`): the question as its title, a one-line lead, then each short section
+/// A question card, open (`QuestionCard`): the question as its title, a one-line lead, any opening paragraph, then each short section
 /// under a small heading, its bullets or steps drawn by the library's own block views, then the sources. Static
 /// text, the same for every reader. A comfortable measure on wide screens, Dynamic Type throughout, a heading trait
 /// on every heading. While Clarity can see it, the screen is named "Library", as a library page is (US-77).
@@ -25,6 +25,7 @@ struct QuestionCardSheet: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if let intro = card.intro { LibraryBlockView(block: .paragraph(intro)) }
                 ForEach(card.sections, id: \.heading) { section in
                     VStack(alignment: .leading, spacing: 12) {
                         Text(section.heading)
