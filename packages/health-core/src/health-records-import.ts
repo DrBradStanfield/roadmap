@@ -48,7 +48,8 @@ import { isClinicalDay, ISO_DATE } from './measurement-history';
 import { comparatorOf, isComparator, type Comparator } from './lab-limits';
 import { dayOf, latestDayOnEarth } from './merge';
 import { coreStored, createCoreRow, isActive, isBloodTestKey, labRowSlot } from './blood-tests';
-import { measurementValueFault, newId, sameValue, slotOfRow, stampUpdatedAt, toStoredLab } from './record-edits';
+import { measurementValueFault, newId, sameValue, slotOfRow, stampUpdatedAt } from './record-edits';
+import { toStoredLab } from './record-edits-bulk';
 import { createLabValue, type FileLabValue, type RoadmapFile } from './roadmap-file';
 import { recordResults, type Observation, type quantity } from './health-records-fhir';
 

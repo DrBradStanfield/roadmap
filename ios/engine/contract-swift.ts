@@ -18,6 +18,7 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineAnswers.swift': answerFile('answers'),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
+    'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading'),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
   };
 }
@@ -96,7 +97,7 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'answers' | 'optional' | 'moveTest';
+export type Group = 'contract' | 'screen' | 'answers' | 'optional' | 'moveTest' | 'libraryReading';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
@@ -104,9 +105,11 @@ export function typeGroup(schema: Schema) {
   const screen = reached(['ScreenAnswer'], schema.types);
   const optional = optionalOnly(schema);
   const move = reached(['MoveTestAnswer'], schema.types);
+  // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
+  const library = reached(['LibraryReading'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
-    if (optional.has(name)) return move.has(name) ? 'moveTest' : 'optional';
+    if (optional.has(name)) return move.has(name) ? 'moveTest' : library.has(name) ? 'libraryReading' : 'optional';
     return screen.has(name) ? 'screen' : 'answers';
   };
 }

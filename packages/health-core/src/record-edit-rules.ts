@@ -1,10 +1,11 @@
-import { labRowSlot } from './core-rows';
+import { isBloodTestKey, labRowSlot } from './core-rows';
 import { canonicalLabValue, labNameForUnit, normalizeLabUnit, resolveLabCatalogEntry } from './lab-catalog';
 import type { Comparator } from './lab-limits';
 import { METRIC_TO_FIELD } from './mappings';
 import { isCalendarDay } from './measurement-history';
 import { dayOf, latestStamp, localDay } from './merge';
 import { recordSchemaVersion, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
+import { UNIT_DEFS, type MetricType } from './units';
 import { healthInputSchema } from './validation';
 
 /**
@@ -137,6 +138,26 @@ export function sameLabQuantity(held: LabQuantity, offered: LabQuantity): boolea
   // Case matters: "G/L" is a cell count, "g/L" a mass. A limit and an exact
   // value of one number are two results (US-12 AC20).
   return a !== null && b !== null && a.unit === b.unit && sameValue(a.value, b.value) && held.comparator === offered.comparator;
+}
+
+/** A core metric's unit refusal: what it is measured in, and the spelling that is not. */
+export function coreUnitRefusal(metric: MetricType, unit: string): EditRejection {
+  const def = UNIT_DEFS[metric];
+  return reject('unknown-unit', `${metric} is measured in ${def.label.si} or ${def.label.conventional}, not "${unit}"`);
+}
+
+export type SlotKind = 'measurement' | 'lab';
+
+/**
+ * Rule 3's slot, spelled once: a vital on a calendar day (`m:`), a core blood
+ * test on one (`core:`, the merge's own key, US-66 AC1), or a lab catalogue
+ * key on one (`lab:`), so "Gamma GT" and `ggt` are one slot. A blood test
+ * asked as a measurement is its core slot. Every writer that asks "is this
+ * slot taken" builds this key.
+ */
+export function slotKey(kind: SlotKind, metric: string, recordedAt: string): string {
+  const slot = kind === 'lab' ? labRowSlot({ metricName: metric }) : isBloodTestKey(metric) ? `core:${metric}` : `m:${metric}`;
+  return `${slot}@${dayOf(recordedAt)}`;
 }
 
 export { reject };

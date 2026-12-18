@@ -2,7 +2,7 @@
 
 Brad, 2026-10-23: "the only difference is that we want to use the user's openAI or claude or gemini etc rather than ours to do the processing. otherwise, share as much as possible and de-dup."
 
-v2 after the plan reviews (fresh Opus adversary R1-R10, Codex R1-R3, 2026-10-23). v3 after the re-check (adversary N1-N5; Codex: no findings): the row-shape step is dropped, since `BulkRow` (`record-edits.ts`) already is the one row shape and a function wrapping an object literal would add a layer, not remove duplication. v1's single "answer to rows" function is dropped: MCP turns an answer into rows across two tool calls with a parked pending file between them, and the website's review edits values and replaces held days on purpose. Sharing those would change what OpenAI's reviewers see or change the website's behaviour.
+v2 after the plan reviews (fresh Opus adversary R1-R10, Codex R1-R3, 2026-10-23). v3 after the re-check (adversary N1-N5; Codex: no findings): the row-shape step is dropped, since `BulkRow` (`record-edits-bulk.ts`) already is the one row shape and a function wrapping an object literal would add a layer, not remove duplication. v1's single "answer to rows" function is dropped: MCP turns an answer into rows across two tool calls with a parked pending file between them, and the website's review edits values and replaces held days on purpose. Sharing those would change what OpenAI's reviewers see or change the website's behaviour.
 
 ## Where things stand
 

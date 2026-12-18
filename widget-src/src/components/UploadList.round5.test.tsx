@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest';
 import { core, EMPTY, NOW } from '@roadmap/health-core/import-review.test-helpers';
 import { NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
-import { bulkAppendValues } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues } from '@roadmap/health-core/record-edits-bulk';
 import { longDate, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import { controlAt } from './UploadList';
 import { blur, input, LDL, labRead, letterRead, mount, open, openAll, row, save, showAll, typeInto } from '../testing/upload-list-kit';

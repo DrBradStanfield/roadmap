@@ -7,7 +7,8 @@
  * takes both rows through `bulkAppendValues`, whose batch rule sees them land
  * together.
  */
-import { appendMeasurement, type AppendMeasurementRequest, bulkAppendValues, type EditRejection, resolveRecordedAt } from './record-edits';
+import { appendMeasurement, type AppendMeasurementRequest, type EditRejection, resolveRecordedAt } from './record-edits';
+import { bulkAppendValues } from './record-edits-bulk';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
 import { PRESSURE_ORDER, pressureInverted } from './validation';

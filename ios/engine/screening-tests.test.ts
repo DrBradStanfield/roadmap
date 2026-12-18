@@ -3,8 +3,7 @@
 // myData.screeningHistory in screenJson. Synthetic records only.
 import { describe, expect, it } from 'vitest';
 import type { Edit } from './contract';
-import { screeningResultQuestions, screeningResults } from './screening-tests';
-import { screeningResultQuestions as sheetQuestions, screeningResults as sheetResults } from '../../packages/health-core/src/screening-test-sheet';
+import { screeningResultQuestions, screeningResults } from '../../packages/health-core/src/screening-test-sheet';
 import { ruleOf } from '../../packages/health-core/src/screening-rules';
 import { SCREENING_TEST_IDS, createEmptyFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEditJson, newRecordJson, screenJson } from './entry';
@@ -121,9 +120,7 @@ describe('screeningResults: each screening\'s result answers, for the add sheet'
   });
 
   // US-77 AC26: the lists moved to health-core (screening-test-sheet.ts), the web sheet's own; the engine sends the same.
-  it('re-exports health-core\'s lists, whose values are as before the move', () => {
-    expect(screeningResults).toBe(sheetResults);
-    expect(screeningResultQuestions).toBe(sheetQuestions);
+  it('keeps the result lists in their original order', () => {
     const cancer = [{ value: 'normal', label: 'Normal' }, { value: 'abnormal', label: 'Abnormal' }, { value: 'awaiting', label: 'Awaiting results' }];
     expect(screeningResults()).toEqual({
       colorectal: cancer, breast: cancer, cervical: cancer, lung: cancer, prostate: [],

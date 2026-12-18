@@ -4,7 +4,9 @@
  */
 import { UNDATED_PREVIOUS, type UnifiedExtractionResult } from './lab-extraction';
 import { bulkRowTarget } from './bulk-row-target';
-import { bulkAppendValues, slotKey, slotOfRow, validDay, type BulkRow } from './record-edits';
+import { slotOfRow, validDay } from './record-edits';
+import { slotKey } from './record-edit-rules';
+import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import { createEmptyFile, createMeasurement, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { ChoiceChange, FileChoices } from './upload-choices';

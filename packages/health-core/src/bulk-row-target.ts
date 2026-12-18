@@ -7,7 +7,7 @@ import { bloodTestKeyOf } from './blood-tests';
 import { labNameForUnit } from './lab-catalog-shares';
 import type { MetricType } from './units';
 
-/** The parts of a `BulkRow` this reads (a type, so no import cycle with record-edits). */
+/** The parts of a `BulkRow` this reads (a type, so no import cycle with record-edits-bulk). */
 type TargetedRow =
   | { kind: 'measurement'; metricType: string; source: string }
   | { kind: 'lab'; metricName: string; unit: string; source: string };

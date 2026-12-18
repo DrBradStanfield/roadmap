@@ -74,12 +74,13 @@ extension MyDataView {
 
     /// Plan cards in the plan's own card style. A card on screen is the plan shown, which the
     /// review prompt waits for (US-25 AC10); the first Weight & diabetes card carries tour tip 2.
+    /// The missing-waist card has a row under it to the measuring steps.
     @ViewBuilder
     private func cardSection(_ cards: [PlanCard], page: HealthPage, footer: String? = nil) -> some View {
         if !cards.isEmpty {
             Section {
                 ForEach(cards, id: \.anchor) { card in
-                    let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion))
+                    let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion), footer: cardFoot(for: card))
                         .onAppear { planCard(.cardAppeared(card.anchor)) }
                         .onDisappear { planCard(.cardDisappeared(card.anchor)) }
                     // The row's insets and clear ground outermost, over the tip's popover, which hid them: the
@@ -94,6 +95,12 @@ extension MyDataView {
             }
             .listSectionSpacing(.compact)
         }
+    }
+
+    /// The missing-waist card's foot: a row to the measuring steps, opened by My health's own page route.
+    private func cardFoot(for card: PlanCard) -> AnyView? {
+        guard card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) else { return nil }
+        return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
     }
 
     /// Weight & diabetes (Brad, round 2): waist-to-height, weight with its BMI, HbA1c.

@@ -8,7 +8,7 @@ extension Vo2MaxBand {
 }
 
 /// The person's VO2 max bands (US-56 AC8, display only, AC1), served by the engine on My health
-/// (`vo2Bands`, ios/engine/my-data.ts) for their sex and age today: the bands with room, low to
+/// (`vo2Bands`, packages/health-core/src/record-rows.ts) for their sex and age today: the bands with room, low to
 /// high, and the note under the legend. Only the bands come out of the engine: a VO2 max never
 /// goes in. An engine before AC16 sends no bands, so the row reads as none and no bands show.
 extension Vo2MaxBands {
