@@ -71,6 +71,7 @@ const cases: Case[] = [
   { name: 'a trimmed path', layer: { shapes: [{ kind: 'path', start: [0, 0], closed: false, segments: [{ kind: 'line', to: [1, 1] }] }],
     stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
   { name: 'a trimmed rect', layer: { shapes: [{ kind: 'rect', from: [0, 0], to: [1, 1], radius: 0.1 }], stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
+  { name: 'a rect trimmed to nothing', layer: { shapes: [{ kind: 'rect', from: [0, 0], to: [1, 1], radius: 0.1 }], stroke: { ...ground.stroke!, trim: 0 } }, shared: true },
   { name: 'a trimmed ellipse', layer: { shapes: [{ kind: 'ellipse', center: [1, 0.5], rx: 0.1, ry: 0.1 }], stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
   { name: 'a trimmed stroke on two shapes', layer: { shapes: [line, line], stroke: { ...ground.stroke!, trim: 0.5 } }, shared: true },
   { name: 'a stroke of no width', layer: { stroke: { ...ground.stroke!, width: 0 } }, shared: true },

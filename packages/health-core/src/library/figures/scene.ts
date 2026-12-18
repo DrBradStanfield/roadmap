@@ -18,7 +18,8 @@
 //   side, and a rect with no width or height draws nothing.
 // - An arc segment draws a straight line from the current point to its start, then the ellipse's arc from `from` to
 //   `to`, parametric angles in degrees (clockwise, y down), as cubics by one rule (arc.ts): the sweep cut into the
-//   fewest equal pieces of at most 90 degrees, at least one, each with handles 4/3 tan(piece / 4) of each radius.
+//   fewest equal pieces of at most 90 degrees (the sweep taken to a billionth of a degree), at least one and at most 16,
+//   each with handles 4/3 tan(piece / 4) of each radius.
 // - A layer's transform turns its shapes, clip and gradient by `rotate` degrees (clockwise, y down) about the
 //   origin, then moves them by `translate`.
 // Extend it one drawing at a time. Features still missing:
@@ -74,7 +75,7 @@ const layer = z.strictObject({
   z.refine(l => !!l.stroke || (!!l.fill && l.shapes.every(s => s.kind !== 'line'))),
   // A trimmed stroke draws one shape, so no renderer must choose between trimming each shape and trimming them as one,
   // and that shape is a path or a line, whose start every renderer agrees on.
-  z.refine(l => !l.stroke?.trim || (l.shapes.length === 1 && (l.shapes[0].kind === 'path' || l.shapes[0].kind === 'line'))),
+  z.refine(l => l.stroke?.trim === undefined || (l.shapes.length === 1 && (l.shapes[0].kind === 'path' || l.shapes[0].kind === 'line'))),
 );
 const window = z.strictObject({ from: unit, to: unit }).check(z.refine(w => w.from < w.to));
 // Every phase a track names, wherever it sits in the scene.
