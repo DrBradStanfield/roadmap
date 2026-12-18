@@ -12,6 +12,7 @@ it('US-09 AC85 registers browser storage keys and prefixes for log-off', () => {
   const root = resolve(import.meta.dirname, '../..');
   const files = ts.sys.readDirectory(root, ['.ts', '.tsx', '.js', '.jsx'],
     ['node_modules', '**/*.test.*', '**/*.spec.*'], ['src/**/*', 'standalone/**/*', 'shopify-dev/**/*']);
+  expect(files.length, 'the scan found the widget source').toBeGreaterThan(50);
   const program = ts.createProgram(files, { allowJs: true, noLib: true, types: [], noResolve: true, jsx: ts.JsxEmit.ReactJSX });
   const checker = program.getTypeChecker();
   const unknown: string[] = [];
