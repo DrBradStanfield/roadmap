@@ -1,5 +1,6 @@
 /** Local-first health records and client-side reports, on every widget surface. */
-import type { AddLabValueRequest, AddLabValueResult, MeasurementRefusal, MoveKeep, MoveRejection, MovePlan } from '@roadmap/health-core/record-edits';
+import type { AddLabValueRequest, AddLabValueResult, MoveKeep, MoveRejection, MovePlan } from '@roadmap/health-core/record-edits';
+import type { MeasurementRefusal } from '@roadmap/health-core/record-edits-bulk';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { dayOf } from '@roadmap/health-core/merge';
 import type { EraseChatStep } from '@roadmap/health-core/erase-outcome';
@@ -34,7 +35,6 @@ import type {
   BulkSaveResult,
   LatestMeasurementsResult,
 } from './api-types';
-
 
 let store: RoadmapStore | null = null;
 

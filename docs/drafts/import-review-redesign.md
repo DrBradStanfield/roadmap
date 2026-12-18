@@ -41,7 +41,7 @@ client already holds. No new server or AI call.
 | A question (the model's, a guessed unit, creatinine above 500) | `question`, built in `resolveLabValues` (:430) | yes | unsure |
 | Unit guessed from the number | `unitGuessed` (:50, :446) | yes | unsure |
 | Core value outside its input range | `healthInputSchema`; web blocks Save (US-13 AC5) | yes | unsure (a hidden row must never block Save) |
-| A different value already in the record, same test and day | web `ExistingCell` (review-matrix.ts:71); iPhone only after Save (`skippedDuplicates`, record-edits.ts:988) | web only | unsure |
+| A different value already in the record, same test and day | web `ExistingCell` (review-matrix.ts:71); iPhone only after Save (`skippedDuplicates`, record-edits-bulk.ts) | web only | unsure |
 | The same value already in the record | web `context` cell; iPhone skip | yes | already saved (counted) |
 | Lab unit the test does not take, a count fault, past plausible range | `canonicalLabRow`, `labCountFault`, `labPlausibleBound` (lab-catalog.ts:599, 567, 365) | yes; iPhone only after Save | not saved |
 | Creatinine with no blood unit | `refusedValues` (lab-extraction.ts:827) | yes | not saved |

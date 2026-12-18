@@ -106,7 +106,7 @@ const file = strict({
 const pick = { platform, reader, run: count, files: z.array(file), started: text, firstRead: maybeText };
 const notSavedReason = z.enum(NOT_SAVED_REASONS);
 const reviewed = z.optional(z.array(strict({ file: text, ref: text, lab: z.boolean() })));
-/** Every key a lab refusal can name (record-edits.ts bulkAppendValues): a catalogue entry's, or a core blood test's. */
+/** Every key a lab refusal can name (record-edits-bulk.ts bulkAppendValues): a catalogue entry's, or a core blood test's. */
 export const REFUSED_CODE_KEYS: ReadonlySet<string> = new Set<string>([...LAB_CATALOG.map((e) => e.key), ...METRIC_TYPES]);
 const outcome = strict({
   values: count, documents: count, archived: count, unstored: z.optional(count), skippedValues: z.optional(count), skippedLabValues: z.optional(count), screenings: z.optional(count),

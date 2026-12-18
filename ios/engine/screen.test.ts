@@ -9,10 +9,12 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as recordPlanModule from '../../packages/health-core/src/record-plan';
 import { planSections, topicSections } from '../../packages/health-core/src/plan-sections';
-import { idOf, myData, newRecord, readRecord } from './my-data';
+import { idOf, newRecord, readRecord } from './my-data';
+import { myData } from '../../packages/health-core/src/record-rows';
 import { screenJson } from './entry';
 import { documentShelf } from './documents';
-import { screeningHistories, screeningResultQuestions, screeningResults } from './screening-tests';
+import { screeningResultQuestions, screeningResults } from '../../packages/health-core/src/screening-test-sheet';
+import { screeningHistories } from '../../packages/health-core/src/record-screening-history';
 import { recordTiles } from '../../packages/health-core/src/record-tiles';
 import { phonePlanRows } from '../../packages/health-core/src/record-plan-rows';
 

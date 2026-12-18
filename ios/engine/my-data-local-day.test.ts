@@ -9,7 +9,8 @@
 process.env.TZ = 'Pacific/Auckland';
 
 import { describe, expect, it } from 'vitest';
-import { applyEdit, myData, newRecord } from './my-data';
+import { applyEdit, newRecord } from './my-data';
+import { myData } from '../../packages/health-core/src/record-rows';
 import { metricHistory } from './my-data-forms';
 import { historyJson } from './entry';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';

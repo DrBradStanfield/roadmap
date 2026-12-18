@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { DAY, EMPTY, extra, NOW } from './import-review.test-helpers';
 import { documentRow, documentView, isLabArchiveDocument, labArchiveFields, listedRows } from './document-rows';
 import type { UnifiedExtractionResult } from './lab-extraction';
-import { bulkAppendValues, type BulkRow } from './record-edits';
+import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
 import type { RoadmapFile } from './roadmap-file';
 import { NO_CHOICES, type FileChoices } from './upload-choices';
 import type { UploadFile, UploadState } from './upload-flow';

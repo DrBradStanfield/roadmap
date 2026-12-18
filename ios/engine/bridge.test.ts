@@ -131,6 +131,10 @@ describe('bridge contract (US-25 AC18)', () => {
       shape: { ok: 'boolean', record: 'string', outcome: { confirmed: 'number' } },
     },
     labResultsRulesJson: { args: [], call: [], shape: { version: 'number' }, envelope: true }, // lead M1, US-72
+    libraryReadingJson: { // US-77 AC34
+      args: ['id'], call: ['weight-waist'], envelope: true,
+      shape: { sections: [{ heading: 'string', pieces: [{ kind: 'string' }] }] },
+    },
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read
     cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'], envelope: true }, // S50b: 'none' with no cloud open

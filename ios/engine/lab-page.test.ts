@@ -4,7 +4,8 @@
 // FHIR rules: append-only, a correction names the row it replaces and flips it to
 // entered-in-error, one active row per test and day. Synthetic values.
 import { describe, expect, it } from 'vitest';
-import { applyEdit, myData, newRecord } from './my-data';
+import { applyEdit, newRecord } from './my-data';
+import { myData } from '../../packages/health-core/src/record-rows';
 import { applyEditJson, historyJson } from './entry';
 import { answered } from './bundle.test-helpers';
 import { labHistory } from './my-data-forms';

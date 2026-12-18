@@ -11,6 +11,7 @@ import { UPLOAD_VERDICTS } from './contract-upload-verdicts';
 import { UPLOAD_SAVE_PLAN } from './contract-upload-save-plan';
 import { UPLOAD_USAGE } from './contract-upload-usage';
 import { UPLOAD_SAVE } from './contract-upload-save';
+import { LIBRARY_READING } from './contract-library-reading';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -159,6 +160,14 @@ export const OPTIONAL_DOORS = {
       outcome: z.object({ confirmed: z.int() }).check(z.meta({ id: 'MedicationReviewCounts' })),
     }).check(z.meta({ id: 'MedicationReviewResult' })),
     returns: 'US-78 AC24. Draft (snapshot plus choices) on the same target as medicationImportJson. {ok, record, erase?, outcome: {confirmed}, problem?} or refusal, record-changed for stale choices.',
+  },
+  libraryReadingJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['id', text]],
+    result: LIBRARY_READING,
+    returns: "US-77 AC34: how the library page id reads, health-core libraryReading, as JSON {sections: [{heading, pieces, figure?, figurePlace?, urgent?}]} in reading order, or null for an id the library does not hold. Each piece is prose {runs} (a long paragraph as runs of whole sentences, each with its space, joining back to it exactly), list {lead?, ordered, items: [{label?, text}]} (bullets or steps, the line that introduces them, label + text each item exactly), or a paragraph, view or note block as libraryPageJson gives it. figure names the section's drawing (waistMeasuring, waistHeight, bloodPressureCuff, apobParticles), figurePlace leads or after its words; urgent marks a section to act on at once. Presentation only: the words are the page's, whole and in order. An engine before it has no such door: optionalCall answers nil, and the app draws the page's plain blocks.",
   },
   labResultsRulesJson: {
     kind: 'sync',
