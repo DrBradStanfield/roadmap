@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { core, DAY, EMPTY, extra } from '@roadmap/health-core/import-review.test-helpers';
 import { IMPORT_REVIEW_TEXT } from '@roadmap/health-core/import-review';
 import { NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
-import { bulkAppendValues } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues } from '@roadmap/health-core/record-edits-bulk';
 import { UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import { controlAt } from './UploadList';
 import { blur, input, LDL, labRead, letterRead, mount, open, openAll, row, save, typeInto } from '../testing/upload-list-kit';

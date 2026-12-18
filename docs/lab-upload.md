@@ -321,7 +321,7 @@ Thin wrapper around the Anthropic API using direct `fetch` (no SDK). `extractOrC
 
 Current file-by-file inventory: docs/reference.md. The upload feature spans
 `app/routes/api.lab-import-v2.ts`, `app/lib/anthropic.server.ts`,
-`packages/health-core/src/{lab-extraction,document-path,record-edits,import-hints}.ts`,
+`packages/health-core/src/{lab-extraction,document-path,record-edits,record-edits-bulk,import-hints}.ts`,
 `widget-src/src/lib/{pdf-extract,docx-extract,zip-extract,image-resize,upload-api,byok-upload,archive-payloads,upload-pipeline,review-matrix,review-dates}.ts`,
 `widget-src/src/components/{UploadModal,UploadNotices,ReviewTable,ReviewMatrix}.tsx`, and
 `widget-src/src/storage/roadmap-store.ts`. Connector: `app/lib/mcp-import.server.ts` + `packages/health-core/src/mcp-tools.ts`.
@@ -479,7 +479,7 @@ Rules worth not overturning:
 
 Tests: `ReviewTable.conflict.test.ts` (the conflict cell),
 `roadmap-store-upload-conflict.test.ts` (the correction the store writes),
-`record-edits.test.ts` (`bulkAppendValues`), `ReviewTable.archive.test.tsx` +
+`record-edits-bulk.test.ts` (`bulkAppendValues`), `ReviewTable.archive.test.tsx` +
 `archive-payloads.test.ts` + `roadmap-store-data-safety.test.ts` (the Original path).
 
 ---

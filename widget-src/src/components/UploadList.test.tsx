@@ -8,7 +8,7 @@ import { core, DAY, EMPTY, NOW } from '@roadmap/health-core/import-review.test-h
 import { NOT_SAVED_TEXT } from '@roadmap/health-core/import-review';
 import { ENTER_A_NUMBER, NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
 import type { UnifiedExtractionResult } from '@roadmap/health-core/lab-extraction';
-import { bulkAppendValues, type BulkRow } from '@roadmap/health-core/record-edits';
+import { bulkAppendValues, type BulkRow } from '@roadmap/health-core/record-edits-bulk';
 import { NO_CHOICES } from '@roadmap/health-core/upload-choices';
 import type { UploadState } from '@roadmap/health-core/upload-flow';
 import { FIX_ERRORS_TEXT, REVIEW_CELL_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';

@@ -16,6 +16,10 @@ extension Suggestion: Identifiable {
 
     /// The one suggestion with a Dismiss button, which asks "Do you drink alcohol?" (US-60).
     static let reduceAlcohol = "reduce-alcohol"
+
+    /// "Measure your waist circumference", shown while no waist-to-height ratio can be worked out; a row under it
+    /// opens the measuring steps (`MeasureWaistLink`).
+    static let measureWaist = "measure-waist"
 }
 
 /// The plan for one record, as the engine's `screenJson` gave it with My health's rows (US-25 AC2).

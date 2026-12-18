@@ -1,7 +1,8 @@
 // The iPhone engine answers with the web's words where the two clients said different things
 // (Brad's ruling 2026-12-04): what each door answers, for the app to show as it is.
 import { describe, expect, it } from 'vitest';
-import { applyEdit, myData, newRecord } from './my-data';
+import { applyEdit, newRecord } from './my-data';
+import { myData } from '../../packages/health-core/src/record-rows';
 import { chatEditsJson, screenJson } from './entry';
 import type { ChatEditsPreview } from './chat-edits';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
