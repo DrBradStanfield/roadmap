@@ -20,19 +20,18 @@ import {
 } from '../src/storage';
 import { beginRoadmapLogOff } from '../src/storage/roadmap-store';
 import { currentSignIn, lostSignIn, type LostSignIn, type SignIn } from '../src/storage/sign-in-state';
-import { BACKEND_KEY, PENDING_MIRROR_KEY, LIFTED_REVISION_KEY, webRecordHost } from '../src/storage/web-record-host';
+import { BACKEND_KEY, LIFTED_REVISION_KEY, webRecordHost } from '../src/storage/web-record-host';
 import { clearGuestSessionToken } from '../src/lib/chat-request';
 import { clearAutoEnrolBlock } from './reminders';
 import { forgetOwedCancels } from './reminders-post';
 import { didNotConnect, signInRefused, switchStopCause, switchStopMessage } from './switch-stop';
 import { PROVIDERS, SIGN_IN_KEYS, providerOf, type CloudBackend } from './providers';
-import { AUTH_KEY, UNIT_PREF_KEY, MIRROR_KEY, carryEntries, clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
+import { carryEntries, clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
 import { CLEARED_ERASE_KEY } from '../src/lib/cleared-erase';
 import { failureTags, recordFailure } from '../src/lib/error-diagnostics';
-import { DEVICE_ID_KEY } from '../src/storage/device-id';
-import { VISITOR_ID_KEY, UNIT_OVERRIDES_KEY, PLAN_READY_SEEN_KEY, STORAGE_CTA_SEEN_KEY, AUTO_ENROL_BLOCKED_KEY, BYOK_KEY, GUEST_SESSION_KEY, OWED_KEY } from '../src/lib/browser-keys';
+import { browserKeys, RESET_KEYS } from '../src/lib/browser-keys';
 import { clearLogOffSession } from '../src/lib/log-off-session';
-import { deviceRecordStored, logOffRefused, FILE_KEY, NAMED_FILE_PREFIX, FULL } from '../src/storage/local-storage-adapter';
+import { deviceRecordStored, logOffRefused, FULL } from '../src/storage/local-storage-adapter';
 import { trackProductEvent } from '../src/lib/server-api';
 import { copyRecordToDevice, currentSaveStatus, flushRoadmapStore, getBackendKind } from '../src/lib/roadmap-data';
 import { Sentry } from '../src/lib/sentry';
@@ -270,17 +269,11 @@ export async function resolveRemembered(): Promise<ResolvedBackend> {
   return { adapter: new LocalStorageAdapter(), backend: 'local' };
 }
 
-const RESET_KEYS = [
-  DEVICE_ID_KEY, VISITOR_ID_KEY, UNIT_PREF_KEY, UNIT_OVERRIDES_KEY, PLAN_READY_SEEN_KEY,
-  STORAGE_CTA_SEEN_KEY, AUTO_ENROL_BLOCKED_KEY, BYOK_KEY,
-];
-
 function browserCleared(): boolean {
-  const keys = [...SIGN_IN_KEYS, ...RESET_KEYS, FILE_KEY, FILE_KEY + '_rev', BACKEND_KEY, MIRROR_KEY,
-    CLEARED_ERASE_KEY, PENDING_MIRROR_KEY, LIFTED_REVISION_KEY, AUTH_KEY, GUEST_SESSION_KEY, OWED_KEY];
+  const { clear, clearPrefixes } = browserKeys.local;
   try {
-    return keys.every(key => localStorage.getItem(key) === null)
-      && !Object.keys(localStorage).some(key => key.startsWith(NAMED_FILE_PREFIX) || key.startsWith(IDENTITY_DAY_KEY));
+    return clear.every(key => localStorage.getItem(key) === null)
+      && !Object.keys(localStorage).some(key => clearPrefixes.some(prefix => key.startsWith(prefix)));
   } catch { return false; }
 }
 

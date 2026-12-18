@@ -4,7 +4,7 @@
  * Works same-tab (separate React roots, in one bundle or two) and cross-tab (same origin).
  */
 
-import { logOffId, logOffIdAtLoad } from './storage';
+import { loggedOffSinceLoad, logOffIdAtLoad } from './storage';
 import type { Key } from '@roadmap/health-core/chat-turn';
 import type { ChatConversation, ChatMessage } from './chat-api';
 
@@ -76,7 +76,7 @@ export function subscribeSync(handler: (msg: SyncMessage) => void): () => void {
   const ch = getChannel();
   if (!ch) return () => {};
   const listener = ({ data }: MessageEvent<SyncMessage & { generation?: string }>) => {
-    if ((data?.generation ?? null) === logOffIdAtLoad && logOffId() === logOffIdAtLoad) handler(data);
+    if ((data?.generation ?? null) === logOffIdAtLoad && !loggedOffSinceLoad()) handler(data);
   };
   listeners.add(listener);
   ch.addEventListener('message', listener);

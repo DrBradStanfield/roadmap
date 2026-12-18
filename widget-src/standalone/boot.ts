@@ -25,8 +25,7 @@ export async function boot(
   if (safeGetItem(LOG_OFF_SIGNAL_KEY) !== null) {
     widgets?.hide();
     try {
-      if (widgets) await logOff('local', widgets.loggedOff);
-      else await logOff('local');
+      await logOff('local', widgets?.loggedOff);
     } catch (error) { return onLoadFailure(error); }
     return new Promise<never>(() => {}); // Navigation or the logged-off widget owns this page.
   }

@@ -28,7 +28,6 @@ export function watchLogOff(widgets?: WidgetLogOff): void {
         break;
       case 'reload':
         if (widgets) return;
-        stopWatching();
         location.reload();
         break;
       case 'deviceStopped':
@@ -44,7 +43,7 @@ export function watchLogOff(widgets?: WidgetLogOff): void {
 
   function check(event: StorageEvent | PageTransitionEvent): void {
     if ('key' in event ? event.key !== LOG_OFF_SIGNAL_KEY && event.key !== LOG_OFF_ID_KEY : !event.persisted) return;
-    if (ownLogOffHasBegun() || typeof document === 'undefined' || !document.body) return;
+    if (ownLogOffHasBegun() || !document.body) return;
     const signal = safeGetItem(LOG_OFF_SIGNAL_KEY);
     if (signal === null && logOffId() === logOffIdAtLoad) return;
     if (widgets) widgets.hide();

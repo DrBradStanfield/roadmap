@@ -15,9 +15,9 @@ export interface GoogleDriveConfig {
   exchangeUrl: string;
 }
 
-export const CONFIG_KEY = 'health_roadmap_gdrive';
-export const TOKENS_KEY = 'health_roadmap_gdrive_tokens';
-export const PKCE_KEY = 'health_roadmap_gdrive_pkce';
+export { DRIVE_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
+export { DRIVE_TOKENS_KEY as TOKENS_KEY } from '../lib/browser-keys';
+export { DRIVE_PKCE_KEY as PKCE_KEY } from '../lib/browser-keys';
 export const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 
 /** Presence of this object IS the "connected" flag. */

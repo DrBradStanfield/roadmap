@@ -101,3 +101,24 @@ it.each(['open', 'interrupted'] as const)('US-09 AC80 protects the host form on 
     localStorage.clear();
   }
 });
+
+it('US-09 AC86 shows retry in each block when resumed log-off is refused', async () => {
+  vi.resetModules();
+  vi.doUnmock('./load-failure');
+  const { startWidgets } = await import('./widgets');
+  localStorage.setItem('health_roadmap_log_off_signal', '1');
+  const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {});
+  try {
+    document.body.innerHTML = '<div class="hr-widget" data-widget="waist-to-height"></div>'.repeat(2);
+    await act(async () => { await startWidgets(); });
+    for (const block of document.querySelectorAll<HTMLElement>('.hr-widget')) {
+      expect(block.style.display).toBe('');
+      const alert = block.querySelector('[role="alert"]');
+      expect(alert?.textContent).toContain('Something went wrong — please retry.');
+      expect(alert?.textContent).toContain('Reload the page to try again.');
+    }
+  } finally {
+    remove.mockRestore();
+    localStorage.clear();
+  }
+});

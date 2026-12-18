@@ -18,6 +18,8 @@ import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { WIDGET_BLOCK_SELECTOR, resolveNextLabel, resolveNextUrl, resolveWidgetTopic } from '../src/lib/host-page';
 import { initRoadmapStore } from '../src/lib/roadmap-data';
 import { widgetFor } from '../src/widgets/router';
+import { pageHidden } from '../src/lib/storage';
+import { LOGGED_OFF_ELSEWHERE } from './stopped-words';
 import { boot } from './boot';
 import { LoadFailurePanel } from './load-failure';
 import { registerPageDeparture } from './page-departure';
@@ -38,27 +40,28 @@ export async function startWidgets(doc: Document = document): Promise<void> {
   page[STARTED] = true;
   const mounts = blocks.map(({ el, Widget }) => ({ el, Widget, root: createRoot(el) }));
   for (const { root } of mounts) root.render(<p className="hr-widget-loading" role="status">Loading…</p>);
-  let stopped = false;
   try {
     // The failure is said in these blocks below, never in the full app's root (review C10).
     await boot(resolveBackend, initRoadmapStore, (error) => { throw error; }, {
       hide() {
-        stopped = true;
         for (const { el } of mounts) el.style.setProperty('display', 'none', 'important');
       },
       loggedOff() {
         // Reveal each block only once React has replaced the previous record.
         for (const { el, root } of mounts) {
-          root.render(<p role="status" ref={node => { if (node) el.style.removeProperty('display'); }}>You logged off in another tab.</p>);
+          root.render(<p role="status" ref={node => { if (node) el.style.removeProperty('display'); }}>{LOGGED_OFF_ELSEWHERE}</p>);
         }
       },
     });
   } catch (error) {
-    if (stopped) return;
-    for (const { root } of mounts) root.render(failure(error));
+    if (pageHidden()) return;
+    for (const { el, root } of mounts) {
+      el.style.removeProperty('display');
+      root.render(failure(error));
+    }
     return;
   }
-  if (stopped) return;
+  if (pageHidden()) return;
   // Persist before the tab goes away, as the full app does.
   registerPageDeparture(() => {});
   for (const { el, root, Widget } of mounts) {

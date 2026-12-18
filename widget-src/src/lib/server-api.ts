@@ -4,7 +4,7 @@ import type { LpaUnit, MetricType } from '@roadmap/health-core/units';
 import type { MeasurementRefusal } from '@roadmap/health-core/record-edits';
 import type { UsProduct } from '@roadmap/health-core/us-products';
 import { VISITOR_ID_KEY, EVENT_PREFIX } from './browser-keys';
-import { healthWritesAllowed, logOffId, logOffIdAtLoad, ownLogOffHasBegun, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
+import { healthWritesAllowed, loggedOffSinceLoad, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
 import { SHOPIFY_SURFACE } from './build-flags';
 import { Sentry } from './sentry';
 import { randomId } from './random-id';
@@ -157,7 +157,7 @@ export function trackProductEvent(
    *  out-of-range refusal, which the row may not carry (US-35 AC17). */
   localDetail?: string,
 ): void {
-  if (!SHOPIFY_SURFACE || ownLogOffHasBegun() || logOffId() !== logOffIdAtLoad) return;
+  if (!SHOPIFY_SURFACE || loggedOffSinceLoad()) return;
   if (!(PER_ACTION_EVENT_NAMES as readonly string[]).includes(eventName)) {
     try {
       // Counted per (test, spelling), and a refused value per (metric, word):

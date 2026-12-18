@@ -35,10 +35,10 @@ import { remindersSupported } from './reminders';
 import { openBackendPicker, openSignin, OPEN_PICKER_EVENT, PLAN_STORAGE_CTA, StorageSentence } from '../src/lib/storage-notice';
 import { healthWritesAllowed, onHealthWritesChange, ownLogOffHasBegun, safeGetItem, safeSetItem } from '../src/lib/storage';
 import { useIsMobile } from '../src/lib/useIsMobile';
+import { STORAGE_CTA_SEEN_KEY } from '../src/lib/browser-keys';
 import { FULL, LOCAL_SAVE_EVENT, localSaveRefused } from '../src/storage/local-storage-adapter';
 
 /** US-09 AC19: the picker was opened once in this browser (a side key, never the record). */
-import { STORAGE_CTA_SEEN_KEY } from '../src/lib/browser-keys';
 /** The same, for this page's life, in case storage throws. */
 let storageCtaSeen = false;
 

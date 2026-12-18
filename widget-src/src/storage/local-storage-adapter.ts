@@ -8,6 +8,7 @@
  * Caveat (surfaced to the user elsewhere): localStorage is device-only and can
  * be evicted by the browser. The cloud file is the durable store; this is a cache.
  */
+import { fileKey, versionKey, NAMED_FILE_PREFIX, LOG_OFF_SIGNAL_KEY, LOCAL_ERASE_GENERATION_KEY } from '../lib/browser-keys';
 import {
   logOffId, logOffIdAtLoad, chosenRecord, DOC_KEY_PREFIX, healthWritesAllowed, newLogOffId, noteLogOffHeard, removeByPrefix, safeGetItem, safeRemoveItem, safeSetItem, stopLocalHealthWrites, storageFull,
 } from '../lib/storage';
@@ -15,16 +16,7 @@ import { ConflictError, ROADMAP_FILE_NAME, StorageError, type ReadResult, type S
 import { WritesStoppedError } from '../lib/error-diagnostics';
 import { documentUrl, shownErase } from '../lib/stamped-storage';
 
-// The roadmap file keeps its ORIGINAL keys (existing users' device data lives
-// under them); other named files (chat-history.json, …) get namespaced keys.
-export const FILE_KEY = 'health_roadmap_file_v2';
-/** Namespaced key prefix for the non-record files (chat-history.json, …), and
- *  their version keys. The record file's own keys never carry the colon, so a
- *  sweep of this prefix leaves health-roadmap.json alone — which is what an
- *  erase needs in local mode, where the file must survive to carry eraseEpoch. */
-export const NAMED_FILE_PREFIX = 'health_roadmap_file_v2:';
-
-export const LOG_OFF_SIGNAL_KEY = 'health_roadmap_log_off_signal';
+export { versionKey, NAMED_FILE_PREFIX, LOG_OFF_SIGNAL_KEY };
 export function logOffRefused(): StorageError {
   return new StorageError('Something went wrong — please retry.', undefined, undefined, undefined, undefined, 'refused');
 }
@@ -55,7 +47,6 @@ export function roadmapLocalWritesStopped(): boolean {
 
 // Content-free invalidation only: no message ids, text, health values or times.
 // Keep it outside the wiped prefixes so a later log-off cannot reset the fence.
-const LOCAL_ERASE_GENERATION_KEY = 'health_roadmap_local_erase_generation';
 export function localEraseGeneration(): string | null {
   return safeGetItem(LOCAL_ERASE_GENERATION_KEY);
 }
@@ -70,13 +61,6 @@ export function clearLocalNamedFiles(): void {
     // report completed cleanup if invalidation could not be stored.
     throw new StorageError('Could not complete on-device history cleanup.', undefined, error, undefined, fullReason(error), 'refused');
   }
-}
-
-function fileKey(fileName: string): string {
-  return fileName === ROADMAP_FILE_NAME ? FILE_KEY : NAMED_FILE_PREFIX + fileName;
-}
-function versionKey(fileName: string): string {
-  return `${fileKey(fileName)}_rev`;
 }
 
 function readFrom(fileName: string, getItem: (key: string) => string | null): ReadResult {
@@ -241,7 +225,7 @@ function fullReason(error: unknown): 'storage-full' | undefined {
 
 /** This browser stores a copy of the record (US-09 AC49); unreadable storage stores none. */
 export function deviceRecordStored(): boolean {
-  return safeGetItem(FILE_KEY) !== null;
+  return safeGetItem(fileKey(ROADMAP_FILE_NAME)) !== null;
 }
 
 /** US-01 AC5: the last write of the record on this device was refused and

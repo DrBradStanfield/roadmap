@@ -1,3 +1,4 @@
+import { MIRROR_KEY, AUTH_KEY, UNIT_PREF_KEY, BACKEND_KEY, DOC_KEY_PREFIX, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, LOG_OFF_ID_KEY } from './browser-keys';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { type ApiMeasurement, type ApiMedication, type ApiScreening, mergeLongitudinalInputs, PREFILL_FIELDS } from '@roadmap/health-core/mappings';
 import { type ChatContextPayload, chatContextOf } from '@roadmap/health-core/chat-context';
@@ -16,17 +17,20 @@ import { adoptEntry, clearEntry, restampEntry, type EntryKind } from './stamped-
 /** The mirror: HealthTool's copy of the saved record, which the chatbot embed
  *  and the blog bubble read (US-15 AC10). It holds what is saved, never a
  *  value typed into the form and not yet saved. */
-export const MIRROR_KEY = 'health_roadmap_data';
+export { MIRROR_KEY } from './browser-keys';
 /** Fired on this page by every write to the mirror. Another tab's write
  *  arrives as a `storage` event for MIRROR_KEY instead. */
 export const MIRROR_CHANGED_EVENT = 'hr:inputs-changed';
-export const AUTH_KEY = 'health_roadmap_authenticated';
-export const UNIT_PREF_KEY = 'health_roadmap_unit_system';
+export { AUTH_KEY } from './browser-keys';
+export { UNIT_PREF_KEY } from './browser-keys';
 
 import { healthWritesTransition, type HealthWrites, type HealthWritesEvent } from './health-writes';
 export { healthWritesTransition, type HealthWrites, type HealthWritesEvent } from './health-writes';
 
 let healthWrites: HealthWrites = { mode: 'loading', logOffHeard: false };
+export function pageHidden(): boolean {
+  return healthWrites.mode === 'stopped' && healthWrites.phase !== undefined;
+}
 const stopListeners = new Set<() => void>();
 export const dispatchHealthWrites = (event: HealthWritesEvent) => {
   const was = healthWrites;
@@ -67,7 +71,7 @@ export function healthWritesAllowed(): boolean {
 }
 /** The backend this browser uses, as the standalone picker remembers it
  *  (standalone/connect.ts); absent on the device tier. */
-export const BACKEND_KEY = 'health_roadmap_backend';
+export { BACKEND_KEY } from './browser-keys';
 /** The store this browser has chosen: a cloud's id, or 'local' (none: the device record). */
 function chosenStore(): string {
   return safeGetItem(BACKEND_KEY) ?? 'local';
@@ -224,15 +228,15 @@ export function clearLocalStorage(): void {
 // tokens, the remembered backend, the device id and the consent flags with it,
 // logging the user out and resetting decisions they already made.
 /** Uploaded document blobs (LocalStorageAdapter writes them under this). */
-export const DOC_KEY_PREFIX = 'health_roadmap_doc_v2:';
+export { DOC_KEY_PREFIX } from './browser-keys';
 /** The blood-test matrix's typed-but-unsaved values (BloodTestTimeline). */
-export const BT_TIMELINE_DRAFT_KEY = 'health_roadmap_bt_timeline_draft';
+export { BT_TIMELINE_DRAFT_KEY } from './browser-keys';
 /** The vitals matrix's typed-but-unsaved values (StartingInfoVitals). */
-export const VITALS_DRAFT_KEY = 'health_roadmap_vitals_draft';
+export { VITALS_DRAFT_KEY } from './browser-keys';
 /** The Lp(a) rows the user kept as saved when asked (US-05 AC3, lpa-unit.ts). */
-export const LPA_CHECK_KEPT_KEY = 'health_roadmap_lpa_check_kept';
+export { LPA_CHECK_KEPT_KEY } from './browser-keys';
 /** US-09 AC67: followed by the provider; holds the UTC day of the last cloud id count. Log-off removes them. */
-export const IDENTITY_DAY_KEY = 'hr_cloud_identity_day_';
+export { IDENTITY_DAY_KEY } from './browser-keys';
 
 /** Visit both drafts, kept answers and all originals. A failed read or listing fails the clear (US-11 AC6). */
 function visitEntries(visit: (key: string, kind: EntryKind) => boolean): boolean {
@@ -342,7 +346,7 @@ export function setJson(key: string, value: unknown): void {
 // never an account or email. A cloud sign-in carries the id it began under and
 // counts only while that id is current (US-09 AC45). It sits outside every
 // prefix a log-off or an erase wipes, so neither can set it back to an old id.
-export const LOG_OFF_ID_KEY = 'health_roadmap_log_off_id';
+export { LOG_OFF_ID_KEY } from './browser-keys';
 /** The id a sign-in began under: null before this device's first log-off. */
 export type LogOffId = string | null;
 export function logOffId(): LogOffId {
@@ -359,6 +363,9 @@ export const logOffIdAtLoad: LogOffId = logOffId();
 let ownLogOffBegun = false;
 export function ownLogOffHasBegun(): boolean {
   return ownLogOffBegun;
+}
+export function loggedOffSinceLoad(): boolean {
+  return ownLogOffHasBegun() || logOffId() !== logOffIdAtLoad;
 }
 /** At log-off, before any await. */
 export function newLogOffId(): boolean {

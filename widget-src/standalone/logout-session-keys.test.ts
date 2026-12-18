@@ -96,3 +96,16 @@ it('US-09 AC86 a fresh boot completes an interrupted cleanup before opening a re
   expect(localStorage.getItem('health_roadmap_file_v2')).toBeNull();
   expect(localStorage.getItem('health_roadmap_log_off_signal')).toBeNull();
 });
+
+it('US-09 AC85 keeps the generations and reminder switch marker at log-off', async () => {
+  const { local, session } = (await import('../src/lib/browser-keys')).browserKeys;
+  for (const key of [...local.clear, local.clearLast, ...Object.keys(local.keep)]) localStorage.setItem(key, 'sample');
+  for (const key of session.clear) sessionStorage.setItem(key, 'sample');
+  for (const prefix of local.clearPrefixes) localStorage.setItem(prefix + 'sample', 'sample');
+  for (const prefix of session.clearPrefixes) sessionStorage.setItem(prefix + 'sample', 'sample');
+  await (await import('./connect')).logOff('local');
+  expect(Object.keys(sessionStorage)).toEqual([]);
+  expect(Object.keys(localStorage).sort()).toEqual([
+    'health_roadmap_local_erase_generation', 'health_roadmap_log_off_id', 'hr_reminders_switch_cancelled',
+  ]);
+});

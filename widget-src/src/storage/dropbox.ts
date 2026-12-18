@@ -17,6 +17,7 @@
  *
  * Brad supplies the app key (client id) via DropboxConfig; there is no secret.
  */
+import { DROPBOX_TOKEN_KEY as TOKEN_KEY, DROPBOX_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
 import { dropboxDownload, dropboxListFolder, dropboxRead, dropboxUploadDocument, dropboxWrite, DROPBOX_TOKEN_URL } from '@roadmap/health-core/dropbox-rest';
 import { answerOutcome, fetchOrFail, ROADMAP_FILE_NAME, sleepUntilAborted, catchUpAfterFailure, StorageError, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
@@ -28,11 +29,11 @@ import { classifyTokenReply, type TokenReplyWord } from '@roadmap/health-core/cl
 import { ready, transition } from './watch-retry';
 import { isSignedOut, signInEnded } from './sign-in-state';
 
-export const TOKEN_KEY = 'health_roadmap_dropbox_tokens';
+export { DROPBOX_TOKEN_KEY as TOKEN_KEY } from '../lib/browser-keys';
 /** Dropbox was chosen and signed in to, as Drive's config says it (US-09 AC48): an empty object, kept
  *  when a revoked sign-in forgets the tokens, so a reload shows the reconnect panel, not the guest pitch.
  *  A sign-in entry (AC45): removed by disconnect, log-off and the load sweep; an erase keeps it. */
-export const CONFIG_KEY = 'health_roadmap_dropbox';
+export { DROPBOX_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
 import { DROPBOX_PKCE_KEY as PKCE_KEY } from '../lib/browser-keys';
 
 const AUTHORIZE_URL = 'https://www.dropbox.com/oauth2/authorize';

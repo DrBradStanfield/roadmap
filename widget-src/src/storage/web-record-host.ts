@@ -5,6 +5,7 @@
  * them; roadmap-store.ts re-exports them for the modules that import them
  * from there.
  */
+import { PENDING_MIRROR_KEY, LIFTED_REVISION_KEY } from '../lib/browser-keys';
 import { ROADMAP_FILE_NAME, type StorageAdapter } from '@roadmap/health-core/adapter';
 import type { RecordFailureOp, RecordHost, RemoteChange } from '@roadmap/health-core/record-host';
 import type { SaveStatus } from '@roadmap/health-core/save-state';
@@ -33,10 +34,10 @@ import { failureTags, recordFailure, storageCauseClass, storageFailureClass } fr
  * save, after create() has merged the on-device copy back in. ONLY the
  * functions below write it — the key is exported for tests alone.
  */
-export const PENDING_MIRROR_KEY = 'health_roadmap_pending_cloud_sync';
+export { PENDING_MIRROR_KEY } from '../lib/browser-keys';
 
 /** The device copy's revision a connect's lift uploaded (DeviceMirror.lifted). */
-export const LIFTED_REVISION_KEY = 'health_roadmap_lifted_revision';
+export { LIFTED_REVISION_KEY } from '../lib/browser-keys';
 
 export { BACKEND_KEY } from '../lib/storage';
 

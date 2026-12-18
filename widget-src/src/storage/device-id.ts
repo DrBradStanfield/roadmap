@@ -5,9 +5,10 @@
  * localStorage is wiped, a new device id is minted; that's fine (merge stays
  * correct, it's only a tie-break).
  */
+import { DEVICE_ID_KEY } from '../lib/browser-keys';
 import { healthWritesAllowed, safeGetItem, safeSetItem } from '../lib/storage';
 
-export const DEVICE_ID_KEY = 'health_roadmap_device_id';
+export { DEVICE_ID_KEY } from '../lib/browser-keys';
 
 export function getDeviceId(): string {
   const existing = safeGetItem(DEVICE_ID_KEY);
