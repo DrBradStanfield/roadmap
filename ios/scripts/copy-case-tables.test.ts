@@ -43,6 +43,7 @@ describe('copyCaseTables (US-71 AC14)', () => {
       'erase-machine-cases.json',
       'figure-playback-cases.json',
       'figure-sample-cases.json',
+      'library-source-link-cases.json',
       'medication-review-cases.json',
       'medicine-sheet-cases.json',
       'onboarding-steps-cases.json',

@@ -49,6 +49,23 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertNil(try decode("tel:123").link)
     }
 
+    /// US-77 AC43: the iPhone links exactly the sources health-core's rule links (`library/source-link.ts`), row by row
+    /// from the shared table, and every source the engine serves on every page is a link.
+    func testSourceLinksFollowHealthCoresTable_US77_AC43() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "library-source-link-cases", withExtension: "json"))
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        XCTAssertGreaterThan(rows.count, 10)
+        for row in rows {
+            let address = try XCTUnwrap(row["url"] as? String), link = try XCTUnwrap(row["link"] as? Bool)
+            XCTAssertEqual(LibraryPage.Source(label: "A", url: address).link != nil, link, row["name"] as? String ?? address)
+        }
+        let engine = try HealthEngine()
+        let ids = try engine.blocking { try $0.libraryIndex() }.groups.flatMap(\.pages).map(\.id)
+        let sources = try ids.flatMap { id in try XCTUnwrap(try engine.blocking { try $0.libraryPage(id: id) }, id).sources }
+        XCTAssertGreaterThan(sources.count, 50)
+        for source in sources { XCTAssertNotNil(source.link, source.url) }
+    }
+
     func testAnAboutLinkDependsOnTheMeasureAlone_US77() throws {
         let engine = try HealthEngine()
         XCTAssertEqual(try engine.blocking { try $0.aboutPage(for: "ldl") }?.id, "cholesterol-apob")
