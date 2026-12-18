@@ -196,6 +196,13 @@ describe('US-74 AC4: the save merges into the record through RoadmapStore', () =
     expect(recordMeasured().waistCm).toBe(95);
   });
 
+  it('US-74 AC4a, US-75 AC8: a height and a waist asked under an earlier erase: the save fails and the record keeps neither', async () => {
+    await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase());
+    const outcome = await saveMeasured({ heightCm: 180, waistCm: 88 }, entries('height', 'waist'), seenNow(), 'si', 'earlier');
+    expect(outcome).toEqual({ kind: 'failed', staged: { saved: [], inserted: [] } });
+    expect([recordMeasured().heightCm, recordMeasured().waistCm]).toEqual([178, undefined]);
+  });
+
   it('review A4: a row or height the person did not see writes nothing, and is reported as changed', async () => {
     await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase());
     const seen = seenNow();

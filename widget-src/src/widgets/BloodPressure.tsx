@@ -13,6 +13,7 @@ import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
 import { useBpPair } from '../lib/useBpPair';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
+import { useOnPageHide } from '../lib/page-hide';
 import { averageOf, bpPageView, expectedOn, readReading, recordPair, resultFor, rowsOn, savePair, savesFrom, stale, transition, type Ids, type Result, type SaveOutcome, type Saves, type Typed } from './blood-pressure';
 import { counts, entryFrom, transition as entryTransition } from './bp-entry';
 import { safeHref } from './body-measures';
@@ -137,8 +138,9 @@ function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.loc
   const key = pairs.map((p) => `${p.sys}/${p.dia}`).join(' ');
   const result = useMemo(() => (pairs.length > 0 ? resultFor(pairs) : null), [key]); // `pairs` is new each render; `key` is its value
 
-  /** Save the readings as typed now. Resolves true when nothing valid is waiting or the store kept it (AC5, AC6). */
-  const save = (): Promise<boolean> => {
+  /** Save the readings as typed now. Resolves true when nothing valid is waiting or the store kept it (AC5, AC6).
+   *  `atOnce`: run now, not behind the queue, so the store holds the pair before this returns (AC5a). */
+  const save = (atOnce = false): Promise<boolean> => {
     const s = saves.current;
     if (s.edits <= s.kept || pairs.length === 0) return queue.current.then(() => true, () => true);
     // A complete reading held back by another reading's error: blocked, so the next step stays (Codex 1876b R7).
@@ -156,11 +158,14 @@ function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.loc
       if (!bpPageView.savedCounted) { bpPageView.savedCounted = true; trackProductEvent('bp_widget_saved'); }
       return true;
     };
-    const next = queue.current.then(run);
+    const next = atOnce ? run() : queue.current.then(run);
     queue.current = next.catch(() => false);
     return next.catch(() => false);
   };
   useSaveOnLeave(form, () => { void save(); });
+  // A closing tab fires no leave: the readings are staged before the page-hide write, on a close only, as the full
+  // app's weight box (US-75 AC5a).
+  useOnPageHide((closing) => { if (closing) void save(true); });
   // The next step leaves only once a valid typed reading is kept (as US-74 review R6); otherwise it stays, silently.
   const follow = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();

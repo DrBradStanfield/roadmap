@@ -24,7 +24,7 @@ export function useWidgetSave(args: {
   now: MutableRefObject<{ boxes: Boxes; system: UnitSystem }>;
   setBoxes: Dispatch<SetStateAction<Boxes>>;
   setDays: Dispatch<SetStateAction<Days>>;
-}): (fields: readonly Field[]) => Promise<boolean> {
+}): (fields: readonly Field[], atOnce?: boolean) => Promise<boolean> {
   const { now, setBoxes, setDays } = args;
   // The erase this tree was mounted under: every save it asks, queued or not, writes under it or not at all (US-75 AC8).
   const erase = useTreeErase();
@@ -35,7 +35,8 @@ export function useWidgetSave(args: {
   // Saves run one after another: the queue's tail, as useLongitudinalSave's savesRef, not a mode.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  return (fields) => {
+  // `atOnce`: run now, not behind the queue, so the store holds its writes before the caller returns (a page hide's write).
+  return (fields, atOnce = false) => {
     const { boxes: snapshot, system: unit } = now.current;
     const { values, entered } = readBoxes(snapshot, unit);
     const asked = new Set([...fields, ...state.current!.unsaved].filter((f) => entered.has(f) && values[INPUT_OF[f]] !== undefined));
@@ -78,7 +79,7 @@ export function useWidgetSave(args: {
       // A refused entry is not kept (one typed under an older erase among them): the next step stays (US-74 AC4).
       return refused.size === 0 && state.current!.unsaved.size === 0;
     };
-    const next = queue.current.then(run);
+    const next = atOnce ? run() : queue.current.then(run);
     queue.current = next.catch(() => undefined);
     return next.catch(() => false);
   };
