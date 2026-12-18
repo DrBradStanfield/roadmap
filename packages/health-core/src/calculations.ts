@@ -35,12 +35,12 @@ export function missingPlanInputs(inputs: Partial<HealthInputs>): Array<(typeof 
 /**
  * Main calculation function - takes all inputs and returns all results
  */
-export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: UnitSystem, medications?: MedicationInputs, screenings?: ScreeningInputs, unitOverrides?: Partial<Record<MetricType, UnitSystem>>, now = new Date()): HealthResults {
+export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: UnitSystem, medications?: MedicationInputs, screenings?: ScreeningInputs, unitOverrides?: Partial<Record<MetricType, UnitSystem>>, now = new Date(), run?: { ageDay: string; statedAge?: boolean }): HealthResults {
   // The simple measures, the protein target's kidney step among them (plan-measures.ts).
   const results: HealthResults = {
     heightCm: inputs.heightCm,
     ...(inputs.limits && Object.keys(inputs.limits).length ? { limits: inputs.limits } : {}),
-    ...planMeasures(inputs, now),
+    ...planMeasures(inputs, now, run?.ageDay),
     suggestions: [],
   };
 
@@ -70,7 +70,9 @@ export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: Un
   }
 
   // Generate personalized suggestions based on all inputs and results
-  results.suggestions = generateSuggestions(inputs, results, unitSystem, medications, screenings, unitOverrides, now);
+  // For a synthetic birth, screeningAge must read the computed age too. Keep due dates on the real instant.
+  const forSuggestions = run?.statedAge ? { ...inputs, birthYear: undefined } : inputs;
+  results.suggestions = generateSuggestions(forSuggestions, results, unitSystem, medications, screenings, unitOverrides, now);
 
   return results;
 }

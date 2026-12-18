@@ -2,18 +2,21 @@
 // age, the adults-only gate and the eGFR. Lifted from calculateHealthResults (calculations.ts), which builds its
 // results on them, so the record plan (record-plan.ts) reads the same numbers without the suggestion engine.
 import type { Comparator } from './lab-limits';
-import { calculateAge, calculateBMI, calculateIBW, knownMinorOf } from './calc-basic';
+import { ageOnDay, isKnownMinor, calculateAge, calculateBMI, calculateIBW, knownMinorOf } from './calc-basic';
 import { egfrResult, getProteinRate } from './kidney';
 import type { HealthResults, SuggestionInputs } from './types';
 import { waistToHeightRatio } from './units';
 
 export type PlanMeasures = Pick<HealthResults, 'idealBodyWeight' | 'proteinTarget' | 'bmi' | 'waistToHeightRatio' | 'age' | 'knownMinor' | 'eGFR' | 'eGFRFromLab'>;
 
-export function planMeasures(inputs: SuggestionInputs, now: Date): PlanMeasures {
+export function planMeasures(inputs: SuggestionInputs, now: Date, ageDay?: string): PlanMeasures {
   // Ideal body weight and protein target need sex: no female or male default (US-07 AC8)
   const ibw = inputs.sex ? calculateIBW(inputs.heightCm, inputs.sex) : undefined;
   // Age if birth year is provided (default to January if month not set)
-  const age = inputs.birthYear ? calculateAge(inputs.birthYear, inputs.birthMonth ?? 1, now) : undefined;
+  const age = !inputs.birthYear ? undefined : ageDay ? ageOnDay(inputs.birthYear, inputs.birthMonth, ageDay)
+    : calculateAge(inputs.birthYear, inputs.birthMonth ?? 1, now);
+  // Chat supplies a calendar day and birth fields already checked against its instant.
+  const minor = ageDay ? isKnownMinor(inputs.birthYear, inputs.birthMonth, now) : knownMinorOf(inputs, now);
   // US-07 AC7: the lab's printed eGFR or ours (kidney.ts egfrResult).
   const egfr = egfrResult(inputs, age, now);
   return {
@@ -22,7 +25,7 @@ export function planMeasures(inputs: SuggestionInputs, now: Date): PlanMeasures 
     ...(inputs.weightKg ? { bmi: Math.round(calculateBMI(inputs.weightKg, inputs.heightCm) * 10) / 10 } : {}),
     ...(inputs.waistCm ? { waistToHeightRatio: waistToHeightRatio(inputs.waistCm, inputs.heightCm) } : {}),
     ...(age !== undefined ? { age } : {}),
-    ...(knownMinorOf(inputs, now) ? { knownMinor: true as const } : {}),
+    ...(minor ? { knownMinor: true as const } : {}),
     ...egfr,
   };
 }
