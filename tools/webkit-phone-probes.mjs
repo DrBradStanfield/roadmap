@@ -241,7 +241,8 @@ export async function probeChatAfterBack(browser, url, seed, where, log = consol
       for (let i = 0; i < 2; i++) {
         await row.tap();
         await page.locator('.md-page-title').waitFor({ state: 'visible', timeout: 15000 });
-        await chartAsked;
+        // A page that never asks for the chart code is a failed check, never a stuck gate.
+        await Promise.race([chartAsked, new Promise((_, no) => setTimeout(() => no(new Error('the chart code was never asked for')), 15000))]);
         await page.waitForTimeout(500);
         await page.locator('.md-page .md-back').first().tap();
         await page.locator('.md-page:not(.mh-settings)').waitFor({ state: 'detached', timeout: 5000 });
