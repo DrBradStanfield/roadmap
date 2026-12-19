@@ -9885,6 +9885,6 @@
     ],
     "category": "cardiovascular",
     "source": "chat-health-2026-W51",
-    "notes": "chat-health W51: YouTube comment 2026-12-13 on a heart-disease pill video, paraphrased. A video request naming one cholesterol medicine. Production: classifier ROUTE, router empty, no reply. W51 replay: classifier GREETING 3/3 (would be silent); router alone empty 3/3 on Haiku, high-cholesterol 2/3 on Sonnet. The high-cholesterol guide has a Bempedoic acid section, but its summary names no medicine. KNOWN-FAIL until a measured summary fix."
+    "notes": "chat-health W51: YouTube comment 2026-12-13 on a heart-disease pill video, paraphrased. A video request naming one cholesterol medicine. Production: classifier ROUTE, router empty, no reply. W51 replay: classifier GREETING 3/3 (would be silent); router alone empty 3/3 on Haiku, high-cholesterol 2/3 on Sonnet. The high-cholesterol guide has a Bempedoic acid section, but its summary named no medicine. W51 summary fix (gate keep): Haiku 3/3 passes; Sonnet 2/3, still a fail."
   }
 ]
