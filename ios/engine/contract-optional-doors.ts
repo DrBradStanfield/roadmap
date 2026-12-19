@@ -13,6 +13,7 @@ import { UPLOAD_USAGE } from './contract-upload-usage';
 import { UPLOAD_SAVE } from './contract-upload-save';
 import { LIBRARY_READING } from './contract-library-reading';
 import { LIBRARY_FIGURE } from './contract-library-figure';
+import { libraryLink } from './contract-library';
 import { ONBOARDING_PLAN } from './contract-onboarding-plan';
 import { SUPPLEMENT_DOSE_SAVE } from './contract-supplement-dose';
 
@@ -179,6 +180,14 @@ export const OPTIONAL_DOORS = {
     args: [['id', text]],
     result: LIBRARY_FIGURE,
     returns: "US-77 AC37: a library drawing as data, health-core's shared scene for the figure id (libraryReadingJson's figure), as JSON {scene, palette, contrastWeight, minimumStroke, miterLimit?, figureLabel?, replayLabel?}, or null for a figure with no shared scene. scene is the internal figure format, version 1 (health-core library/figures/scene.ts), checked before it is sent; palette maps each colour name the scene uses to its light, dark, strongLight and strongDark hex; line widths are multiplied by contrastWeight under Increase Contrast and never drawn under minimumStroke points. miterLimit (optional, US-77 AC43) is the miter limit for a stroke without round set; an engine before it leaves it out and the app uses the system default (US-25 AC74). figureLabel and replayLabel (optional, AC43) are the drawing's and Replay's accessible names; an engine before them leaves them out and the app hides the element from accessibility, with no words of its own. An engine before it has no such door: optionalCall answers nil, and the app draws no drawing for that figure; every word of the page stays.",
+  },
+  guideLinkFor: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['place', text], ['key', text]],
+    result: z.nullable(libraryLink),
+    returns: "US-77 AC44: the guide linked at a place, health-core guideLink, as JSON {id, title, label} or null when the place links none. place is value (key: the metric key a value's page shows), question (key: the question card id) or record (key: export, beside the record's export). The label is the words to draw. An engine before it has no such door: optionalCall answers nil, and the app draws no link there.",
   },
   labResultsRulesJson: {
     kind: 'sync',

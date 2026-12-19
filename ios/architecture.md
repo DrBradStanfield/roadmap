@@ -2595,6 +2595,14 @@ app" (Brad 2026-11-23). Pinned by
   hidden from VoiceOver (`spoken`), no step marked. Swift holds no 4, no "Illustration" or "Replay", no tie rule.
   The playback table is health-core's `figure-playback-cases.json`, replayed by `LibraryFigureTests`; the machine
   itself stays in Swift, since an animation's completion cannot wait on the engine.
+- **Guides in context, no Guides list (US-77 AC44, 2026-12-20, owner ruling):** every library page opens from a link
+  where it belongs, never from a list. A measure's page links its About page (`aboutPageFor`); the three pages no
+  measure owns come from health-core `guideLink(place, key)` through the optional door `guideLinkFor`: protein at the
+  foot of its question card ("Read the full guide"), urgent care on blood pressure's page, questions to ask your doctor
+  beside Export my record in Settings (the iPhone has no doctor-visit summary). Swift names only the place it draws
+  (`GuidePlace`); which guide, and its words, are health-core's. An engine without the door links none (US-25 AC74).
+  The library's optional door methods are generated into `EngineLibraryReading.swift`, so `EngineDoors.swift` stays
+  under the size cap. Bridge id unchanged.
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
   `SceneDrawing`, the web through `FigureStage`, and without the answer it draws nothing (US-25 AC74). The format stays

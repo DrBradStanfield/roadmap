@@ -23,4 +23,4 @@ export function libraryPageOf(id: string) {
   return libraryPage(id) ?? null;
 }
 
-export { aboutPage } from './links';
+export { aboutPage, guideLink } from './links';
