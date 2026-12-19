@@ -16,6 +16,8 @@ struct ScreeningSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// The test steps pushed: a new test, or an edit of the latest.
     @State private var route: TestRoute?
+    /// The screening's library page, as the engine names it; none, no question row.
+    @State private var guide: LibraryLink?
 
     private enum TestRoute: Hashable {
         case new
@@ -101,17 +103,18 @@ struct ScreeningSheet: View {
                     }
                 }
             }
-            if let question = ScreeningInfo.question(screening.id) {
+            if let link = ScreeningInfo.link(screening.id, about: guide) {
                 Section {
                     NavigationLink {
-                        ScreeningInfoCard(engine: store.engine, screening: screening.id, views: store.screeningViews)
+                        ScreeningInfoCard(engine: store.engine, screening: screening.id, page: link.page, views: store.screeningViews)
                     } label: {
-                        QuestionRowLabel(text: question, tint: HealthTopic.screening.title.tint, chevron: false)
+                        QuestionRowLabel(text: link.question, tint: HealthTopic.screening.title.tint, chevron: false)
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .task(id: screening.id) { guide = try? await store.engine.aboutPage(for: screening.id) }
         .navigationTitle(screening.title)
     }
 

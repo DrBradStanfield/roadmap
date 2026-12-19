@@ -296,7 +296,7 @@
   text-decoration: underline;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .sex-height-row {
     gap: 20px;
   }

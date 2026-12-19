@@ -133,15 +133,15 @@ export function seal(typ: BlobType, payload: unknown, audience: SealAudience): s
 export function unseal<T>(typ: BlobType, token: string, audience: SealAudience, nowMs = Date.now()): T | null {
   const [headerPart, bodyPart, ...rest] = token.split('.');
   if (!headerPart || !bodyPart || rest.length > 0) return null;
-  let header: SealHeader;
+  let header: SealHeader | null;
   let aad: Buffer;
   try {
     aad = Buffer.from(headerPart, 'base64url');
-    header = JSON.parse(aad.toString('utf8')) as SealHeader;
+    header = JSON.parse(aad.toString('utf8')) as SealHeader | null;
   } catch {
     return null;
   }
-  if (header.t !== typ) return null;
+  if (header?.t !== typ) return null;
   if (header.c !== hash(audience.clientId) || header.r !== hash(audience.resource)) return null;
   const key = sealKeys().find((candidate) => fingerprint(candidate) === header.k);
   if (!key) return null;

@@ -137,7 +137,10 @@ describe('the golden write switch', () => {
 });
 
 describe('zod build change: the parse boundary behaves as before (golden from the classic build)', () => {
+  afterEach(() => { vi.useRealTimers(); });
   it('every target accepts, refuses and returns exactly what the golden holds', async () => {
+    // buildChatContextJson computes age at the system date.
+    vi.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), toFake: ['Date'] });
     await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets);
   }, 120_000);
 });

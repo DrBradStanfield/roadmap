@@ -22,11 +22,11 @@ import type { HealthInputs } from './types';
 import { toCanonicalValue, type MetricType, type UnitSystem } from './units';
 import { reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
 import { FIELD_TO_METRIC } from './mappings';
-import { fieldBounds, inRange, PRESSURE_ORDER, pressureInverted, sanitizeInputs } from './validation';
+import { BIRTH_YEAR_MIN, healthInputSchemaAt, fieldBounds, inRange, PRESSURE_ORDER, pressureInverted, sanitizeInputs } from './validation';
 import { ISO_DATE, isDraftPoint } from './measurement-history';
 import { latestDayOnEarth } from './merge';
 import { resolveRecordedAt } from './record-edits';
-import { isKnownMinorOnDay, knownMinorOf } from './calculations';
+import { birthInBounds, isKnownMinor, isKnownMinorOnDay, minorGateDate } from './calc-basic';
 import { buildChatContextJson, creatinineDayOf } from './chat-context';
 import { formToolStub } from './chat-tools';
 import { dropLimits } from './lab-limits';
@@ -218,16 +218,22 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   } else if (input.heightCm != null) reject('heightCm', REASONS.shape);
   const applied = Object.keys(overlay);
   const birth: Record<string, unknown> = {};
+  const schema = healthInputSchemaAt(now);
+  const profile = birthInBounds(base, now);
+  const ageDay = minorGateDate(now).toISOString().slice(0, 10);
+  const ageYear = Number(ageDay.slice(0, 4));
   // The age wins when both are usable; a refused age falls back to a stated birth year.
   for (const field of ['age', 'birthYear'] as const) {
     if (input[field] == null) continue;
     // US-07 AC6: a saved known minor stays one, whatever the message says.
-    if (knownMinorOf(base)) { reject(field, REASONS.minor); continue; }
+    if (isKnownMinor(profile.birthYear, profile.birthMonth, now)) { reject(field, REASONS.minor); continue; }
     // An age is rounded down (16.5 is 16) and a number sent as text is read, so a usable
     // age is never refused: a refused one keeps the saved age, or leaves none (US-07 AC6).
     const value = numeric(input[field]);
-    const birthYear = field === 'age' ? now.getFullYear() - Math.floor(value) : value;
-    if (!Number.isInteger(birthYear) || !inRange('birthYear', birthYear)) { reject(field, REASONS.range); continue; }
+    const age = Math.floor(value);
+    if (field === 'age' && !(value >= 0 && age <= ageYear - BIRTH_YEAR_MIN)) { reject(field, REASONS.range); continue; }
+    const birthYear = field === 'age' ? ageYear - age : value;
+    if (!Number.isInteger(birthYear) || !schema.shape.birthYear.safeParse(birthYear).success) { reject(field, REASONS.range); continue; }
     // An age sets January: the plan's age (calculateAge) is the stated one all year, and the minor gate is age < 18.
     // A different stated birth year makes the saved month meaningless; with no month the gate stays conservative.
     if (field === 'age') Object.assign(birth, { birthYear, birthMonth: 1 });
@@ -249,7 +255,7 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   // today (not yet reached) reads as today's; UNKNOWN_DAY (a refused creatinine) stays later than every day.
   const saved = sanitizeInputs({
     creatinine: payload.creatinine, birthYear: payload.birthYear, birthMonth: payload.birthMonth, sex: payload.sex,
-  } as Partial<HealthInputs>);
+  } as Partial<HealthInputs>, schema);
   const inUseDay = saved.creatinine !== undefined && saved.birthYear !== undefined && saved.sex !== undefined
     ? creatinineDayOf(saved.creatinine, base.measurementHistory) : undefined;
   const dayInUse = stated.get('creatinine')?.date ?? blocked.get('creatinine') ?? inUseDay;
@@ -276,7 +282,9 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   }
   // US-07 AC7: a stated creatinine's eGFR uses the age on its day; an undated one was given
   // today's above, so it never falls back to the saved point's day.
-  const contextJson = buildChatContextJson(payload, stated.get('creatinine')?.date);
+  // Only a stated age is read on the gate's day: a saved birth keeps the age the page shows.
+  const contextJson = buildChatContextJson(payload, stated.get('creatinine')?.date,
+    applied.includes('age') ? { now, ageDay, statedAge: true } : { now });
   const plan = contextJson ? JSON.parse(contextJson) : null;
   // No usable height: the context carries the values but no cards (US-15 AC36);
   // this tool still answers "no plan". A known minor's context has no cards either, and is sent.
@@ -288,7 +296,7 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
   const statedAtMinor = stated.has('creatinine') && isKnownMinorOnDay(saved.birthYear, saved.birthMonth, stated.get('creatinine')!.date);
   const lostEgfr = plan.derivedValues?.eGFR === undefined && !plan.profile?.knownMinor && !statedAtMinor
     && (items.some(raw => obj(raw).field === 'creatinine')
-      || JSON.parse(buildChatContextJson(base) ?? '{}').derivedValues?.eGFR !== undefined);
+      || JSON.parse(buildChatContextJson(base, undefined, { now }) ?? '{}').derivedValues?.eGFR !== undefined);
   if (!lostEgfr) return { contextJson, applied, rejected };
   plan.currentSuggestions = plan.currentSuggestions?.filter((s: { id?: string }) => s.id !== 'protein-target');
   // A creatinine the run used with no age to read it by: the gap is the age, not a refused value.

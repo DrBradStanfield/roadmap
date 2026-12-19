@@ -41,7 +41,7 @@ function slots(fullForm: boolean): FormSlots {
 }
 
 function Page({ forms, suggestions, fullForm }: { forms: PlanForms; suggestions: Suggestion[]; fullForm: boolean }) {
-  const plan = usePlanView({ results: { suggestions, knownMinor: false, age: 20 } as unknown as HealthResults, shownErase: '', isValid: true, tiles: [], forms, cardsShown: fullForm });
+  const plan = usePlanView({ results: { suggestions, knownMinor: false, age: 20 } as unknown as HealthResults, shownErase: '', isValid: true, forms, cardsShown: fullForm });
   return (
     <OpenEvidenceContext.Provider value={plan.evidence}>
       <MyHealth form={slots(fullForm)} plan={plan} tiles={[]} series={{ whtr: [], egfr: [] }} egfrCurrent={null}

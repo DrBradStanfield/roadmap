@@ -1,9 +1,10 @@
 /**
  * US-06 AC26, AC27 (a supplement's dose box) and AC1a, AC29, AC31 (a typed supplement's name): the rules as one table,
  * generated from supplement-sheet.ts, never written by hand. `doses`: what Save does with the dose box's text over the
- * stored dose (supplementDoseSave). `names`: the name a typed search adds (typedSupplementName) and whether Add shows for
- * it (canAddTypedSupplement, comparing by supplementNameKey). A row named "difference N (...)" is one where the iPhone's
- * sheet (SupplementSheet.doseSave, AddSupplementSheet.typedName, .nameKey, .canAdd) answers otherwise; its `phone` holds
+ * stored dose (supplementDoseSave; `shown`, where a row gives it, the text the box was filled with). `names`: the name a
+ * typed search adds (typedSupplementName) and whether Add shows for it (canAddTypedSupplement, comparing by
+ * supplementNameKey). A row named "difference N (...)" is one where the iPhone's sheet (its dose through the engine's
+ * supplementDoseSaveJson, AddSupplementSheet.typedName, .nameKey, .canAdd) answers otherwise; its `phone` holds
  * the iPhone's answer, so neither client is picked here. Synthetic names and doses.
  *
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) check the Swift against each changed row
@@ -16,7 +17,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { canAddTypedSupplement, supplementDoseSave, typedSupplementName, type DoseSave } from './supplement-sheet';
 
-interface DoseRow { name: string; text: string; stored: number | null; phone?: DoseSave }
+interface DoseRow { name: string; text: string; stored: number | null; shown?: string; phone?: DoseSave }
 interface NameRow { name: string; search: string; choices: string[]; taken: string[]; phone?: { typed: string; canAdd: boolean } }
 
 const DOSES: DoseRow[] = [
@@ -40,6 +41,10 @@ const DOSES: DoseRow[] = [
   { name: 'zero is refused', text: '0', stored: null },
   { name: 'a negative dose is refused', text: '-5', stored: null },
   { name: 'a comma before three digits is refused (1,000 or 1.000)', text: '1,000', stored: null },
+  // US-06 AC35: `shown`, the text the box was filled with, as the iPhone prints the stored dose (its own, in exponent form).
+  { name: 'a tiny stored dose, left as the box showed it, is sent as stored', text: '1e-05', stored: 0.00001, shown: '1e-05' },
+  { name: 'a huge stored dose, left as the box showed it, is sent as stored', text: '1e+16', stored: 1e16, shown: '1e+16' },
+  { name: 'a tiny stored dose shown in exponent form, its plain form typed, is refused', text: '0.00001', stored: 0.00001, shown: '1e-05' },
 ];
 
 const LIST = ['Fish oil', 'Magnesium', 'Caféine'];
@@ -77,8 +82,8 @@ const NAMES: NameRow[] = [
 
 function generate() {
   return {
-    reference: 'packages/health-core/src/supplement-sheet.ts: `doses` is supplementDoseSave over the stored dose (the iPhone\'s SupplementSheet.doseSave); `names` is typedSupplementName and canAddTypedSupplement (AddSupplementSheet.typedName, canAdd). `phone`: on a row named "difference N", the iPhone\'s answer where it differs.',
-    doses: DOSES.map(({ phone, ...row }) => ({ ...row, save: supplementDoseSave(row.text, row.stored), ...(phone !== undefined && { phone }) })),
+    reference: 'packages/health-core/src/supplement-sheet.ts: `doses` is supplementDoseSave over the stored dose (the iPhone asks it through supplementDoseSaveJson); `names` is typedSupplementName and canAddTypedSupplement (AddSupplementSheet.typedName, canAdd). `phone`: on a row named "difference N", the iPhone\'s answer where it differs.',
+    doses: DOSES.map(({ phone, ...row }) => ({ ...row, save: supplementDoseSave(row.text, row.stored, row.shown), ...(phone !== undefined && { phone }) })),
     names: NAMES.map(({ phone, ...row }) => {
       const typed = typedSupplementName(row.search);
       return { ...row, typed, canAdd: canAddTypedSupplement(typed, row.choices, row.taken), ...(phone !== undefined && { phone }) };

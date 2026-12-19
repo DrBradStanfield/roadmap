@@ -76,6 +76,10 @@ struct ReadingPieceView: View {
     var marked: Int?
     var tap: ((Int) -> Void)?
 
+    /// Whether a list's steps go with its section's drawing: only when the engine says so (`tiesFigure`, health-core
+    /// `tiesSteps`, US-77 AC43). An engine before it says nothing, and no step is marked (US-25 AC74).
+    static func marksSteps(figure: SceneArt?, tied: Bool?) -> Bool { figure != nil && tied == true }
+
     var body: some View {
         switch piece {
         case .prose(let runs):
@@ -83,9 +87,9 @@ struct ReadingPieceView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(runs.enumerated()), id: \.offset) { _, run in Prose(run) }
             }
-        case .list(let lead, let ordered, let items, let layout, let column):
+        case .list(let lead, let ordered, let items, let layout, let column, let tied):
             let list = ReadingList(items, ordered: ordered, layout: layout, labelColumn: column)
-            if list.layout == .steps, let figure, figure.tiesSteps(items.count) {
+            if Self.marksSteps(figure: figure, tied: tied) {
                 ListPiece(lead: lead, list: list, marked: marked, tap: tap)
             } else {
                 ListPiece(lead: lead, list: list)
