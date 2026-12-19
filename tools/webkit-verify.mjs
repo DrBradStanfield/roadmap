@@ -5,7 +5,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { webkit, devices } from 'playwright';
 import { probeDateCellRing, probeFocusRing, probeLabFocusRing, settleAfterBack } from './webkit-focus-probes.mjs';
-import { assertChatOnScreen, collectChatPlace, probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets, syntheticVisitRoute } from './webkit-phone-probes.mjs';
+import { assertChatOnScreen, collectChatPlace, probeChatAfterBack, probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets, syntheticVisitRoute } from './webkit-phone-probes.mjs';
 export { assertFocusRing, collectFocus, probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
 
 export function assertMatrixLayout(data) {
@@ -329,6 +329,34 @@ export function collectDesktopLayout() {
   };
 }
 
+// The disposable synthetic record every seeded visit starts from (an init script: self-contained).
+function seedRecord() {
+  const now = '2026-01-01T00:00:00.000Z';
+  localStorage.setItem('health_roadmap_file_v2', JSON.stringify({
+    schemaVersion: 1,
+    meta: { createdAt: now, updatedAt: now, lastDeviceId: 'webkit-smoke', lamport: 0 },
+    profile: { sex: 'male', heightCm: 178, birthYear: 1985, birthMonth: 6, unitSystem: 'si', updatedAt: now, lamport: 0 },
+    measurements: [],
+    medications: [], medicationHistory: [], supplementHistory: [],
+    // US-62 AC14: the longest dose unit, in the 80px select.
+    supplements: [{ id: 'webkit-sup', supplementKey: 'magnesium', supplementName: 'Magnesium', doseValue: 2, doseUnit: 'capsules', status: 'active', startedAt: now, updatedAt: now, lamport: 0 }],
+    // Every blood test is a core row in labValues, in its SI unit (US-66 AC1).
+    labValues: [
+      ['hba1c', 35, 'mmol/mol', '2025-01-01T00:00:00.000Z'],
+      ['hba1c', 36, 'mmol/mol', '2025-07-01T00:00:00.000Z'],
+      ['ldl', 2.4, 'mmol/L', '2025-01-01T00:00:00.000Z'],
+      // H89: one test outside the core set, for a lab test's page.
+      ['ferritin', 120, 'ug/L', '2025-01-01T00:00:00.000Z', false],
+    ].map(([metricName, value, unit, recordedAt, core = true], i) => ({
+      id: `webkit-${i}`, metricName, value, unit, referenceLow: null, referenceHigh: null, core,
+      recordedAt, createdAt: recordedAt, source: 'manual', status: 'active', correctsId: null, externalId: null,
+    })),
+    screenings: { updatedAt: now, lamport: 0 }, documents: [],
+    reminderPreferences: [], recommendationSnapshots: [],
+  }));
+  localStorage.setItem('health_roadmap_file_v2_rev', '0');
+}
+
 async function inspect(browser, deviceName, viewport) {
   const ctx = await browser.newContext({
     ...(deviceName ? devices[deviceName] : { viewport }),
@@ -338,32 +366,7 @@ async function inspect(browser, deviceName, viewport) {
     await ctx.route('**/*', syntheticVisitRoute);
     const page = await ctx.newPage();
     const sleep = (ms) => page.waitForTimeout(ms);
-    await page.addInitScript(() => {
-      const now = '2026-01-01T00:00:00.000Z';
-      localStorage.setItem('health_roadmap_file_v2', JSON.stringify({
-        schemaVersion: 1,
-        meta: { createdAt: now, updatedAt: now, lastDeviceId: 'webkit-smoke', lamport: 0 },
-        profile: { sex: 'male', heightCm: 178, birthYear: 1985, birthMonth: 6, unitSystem: 'si', updatedAt: now, lamport: 0 },
-        measurements: [],
-        medications: [], medicationHistory: [], supplementHistory: [],
-        // US-62 AC14: the longest dose unit, in the 80px select.
-        supplements: [{ id: 'webkit-sup', supplementKey: 'magnesium', supplementName: 'Magnesium', doseValue: 2, doseUnit: 'capsules', status: 'active', startedAt: now, updatedAt: now, lamport: 0 }],
-        // Every blood test is a core row in labValues, in its SI unit (US-66 AC1).
-        labValues: [
-          ['hba1c', 35, 'mmol/mol', '2025-01-01T00:00:00.000Z'],
-          ['hba1c', 36, 'mmol/mol', '2025-07-01T00:00:00.000Z'],
-          ['ldl', 2.4, 'mmol/L', '2025-01-01T00:00:00.000Z'],
-          // H89: one test outside the core set, for a lab test's page.
-          ['ferritin', 120, 'ug/L', '2025-01-01T00:00:00.000Z', false],
-        ].map(([metricName, value, unit, recordedAt, core = true], i) => ({
-          id: `webkit-${i}`, metricName, value, unit, referenceLow: null, referenceHigh: null, core,
-          recordedAt, createdAt: recordedAt, source: 'manual', status: 'active', correctsId: null, externalId: null,
-        })),
-        screenings: { updatedAt: now, lamport: 0 }, documents: [],
-        reminderPreferences: [], recommendationSnapshots: [],
-      }));
-      localStorage.setItem('health_roadmap_file_v2_rev', '0');
-    });
+    await page.addInitScript(seedRecord);
     await page.goto(process.env.WEBKIT_VERIFY_URL || 'https://drstanfield.com/pages/roadmap', { waitUntil: 'domcontentloaded' });
     // US-62 AC8, AC11: phone and desktop show rows; the grid is one tap (or click) away.
     await page.locator('.md-row').first().waitFor({ state: 'visible', timeout: 30000 });
@@ -466,6 +469,7 @@ if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   const browser = await webkit.launch();
   try {
     await inspect(browser, 'iPhone 13');
+    await probeChatAfterBack(browser, process.env.WEBKIT_VERIFY_URL || 'https://drstanfield.com/pages/roadmap', seedRecord, 'iPhone 13 back then chat');
     await probeFirstVisit(browser, process.env.WEBKIT_VERIFY_URL || 'https://drstanfield.com/pages/roadmap', 'iPhone 13 first visit');
     await inspect(browser, 'iPhone SE');
     await inspect(browser, null, { width: 1440, height: 900 });
