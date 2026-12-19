@@ -213,3 +213,53 @@ export async function probeFirstVisit(browser, url, where, log = console.log) {
     return url;
   });
 }
+
+/** The value page's chart code, a lazy chunk the page starts loading as it opens. */
+export const CHART_CHUNK = /HistoryPanel[^/]*\.js(\?|$)/;
+
+// US-62 AC61: after Back from a value page, a later switch to Chat keeps the tab bar and the message box on screen
+// while the chart code is still loading. The chunk's response is held, never changed, from the first page's opening
+// until 50ms after the Chat tap, so its load ends inside the switch. The page is opened and closed twice, half a
+// second on each, as a person reading two values. ADVISORY until it has passed on one production deploy.
+export async function probeChatAfterBack(browser, url, seed, where, log = console.log) {
+  let release = () => {};
+  const check = async () => {
+    const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
+    try {
+      const held = new Promise((resolve) => { release = resolve; });
+      let asked = () => {};
+      const chartAsked = new Promise((resolve) => { asked = resolve; });
+      await ctx.route('**/*', async (route) => {
+        if (CHART_CHUNK.test(route.request().url())) { asked(); await held; }
+        return syntheticVisitRoute(route);
+      });
+      const page = await ctx.newPage();
+      await page.addInitScript(seed);
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      const row = page.locator('.md-row', { has: page.locator('.md-row-label', { hasText: /^HbA1c$/ }) }).first();
+      await row.waitFor({ state: 'visible', timeout: 30000 });
+      for (let i = 0; i < 2; i++) {
+        await row.tap();
+        await page.locator('.md-page-title').waitFor({ state: 'visible', timeout: 15000 });
+        // A page that never asks for the chart code is a failed check, never a stuck gate.
+        await Promise.race([chartAsked, new Promise((_, no) => setTimeout(() => no(new Error('the chart code was never asked for')), 15000))]);
+        await page.waitForTimeout(500);
+        await page.locator('.md-page .md-back').first().tap();
+        await page.locator('.md-page:not(.mh-settings)').waitFor({ state: 'detached', timeout: 5000 });
+        await page.waitForTimeout(500);
+      }
+      await page.locator('.hr-tabbar').getByRole('tab', { name: 'Chat' }).tap();
+      const data = { 'at the switch': await page.evaluate(collectChatPlace) };
+      setTimeout(release, 50);
+      await page.waitForTimeout(1000);
+      data['a second after the switch, the chart code loaded'] = await page.evaluate(collectChatPlace);
+      for (const [when, m] of Object.entries(data)) assertChatOnScreen(m, when);
+      return data;
+    } finally {
+      release();
+      await ctx.close();
+    }
+  };
+  // To make it a hard check: `log(\`${where}: chat after Back verified ${JSON.stringify(await check())}\`);`
+  await advisory(where, 'chat after Back', log, check);
+}

@@ -10,7 +10,7 @@ import type { Suggestion } from '@roadmap/health-core/types';
 import {
   addMeasurement,
   deleteUserData,
-  flushRoadmapStore,
+  flushRoadmapStore, recordScreen,
   saveChangedMeasurements,
   saveMedication,
   saveScreening,
@@ -179,7 +179,10 @@ describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
 
   // US-07 AC1k (Brad 2026-11-12, D9): from 86 with no sex no cancer group applies, so no questions; at 85 colorectal's still does.
   // Since US-62 AC41 the section holds the note instead. The LDL opens the whole form with no sex recorded (opensFullForm), as a returning record does.
-  it('an 86-year-old with no sex recorded has the note and no screening questions, and an 85-year-old has questions', async () => {
+  it('an 86-year-old with no sex recorded has the note and no screening questions, and an 85-year-old has questions', async ({ onTestFinished }) => {
+    // Screening uses UTC months, while the form reads local dates.
+    vi.useFakeTimers({ now: new Date(`${DAY}T12:00:00Z`), toFake: ['Date'] });
+    onTestFinished(() => { vi.useRealTimers(); });
     const at = (age: number) => show(() => seedGuest({ heightCm: 170, birthYear: new Date().getFullYear() - age, birthMonth: 1, unitSystem: 'si' }, [['weight', 70], ['ldl', 2.8]], [], DAY));
     const old = await at(86);
     expect(topics(old).length).toBeGreaterThan(0); // the plan is drawn
@@ -618,7 +621,7 @@ describe('US-62 AC25, AC26: the onboarding first, the foot last', () => {
 });
 
 describe('US-62 AC28: Save as PDF prints the plan as it always has', () => {
-  it('getReportHtml: the title, the tiles, the suggestions with a reason opened on screen and its references, the disclaimer, the privacy link; no controls', async () => {
+  it('prints record measures, reasons and sources independently of open controls', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const written: string[] = [];
     vi.spyOn(window, 'open').mockImplementation(() => ({ document: { write: (h: string) => written.push(h), close() {} }, print() {} }) as unknown as Window);
@@ -635,20 +638,19 @@ describe('US-62 AC28: Save as PDF prints the plan as it always has', () => {
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
     await waitFor(() => expect(written).toHaveLength(1));
     const doc = new DOMParser().parseFromString(written[0], 'text/html');
-    expect(doc.querySelector('.hr-col-title')!.textContent).toBe('Your plan to discuss with your doctor');
-    expect(doc.querySelectorAll('.stat-card').length).toBeGreaterThan(0);
-    const titles = [...doc.querySelectorAll('.suggestion-title')].map(t => t.textContent);
-    expect(titles.sort()).toEqual(planSeen.suggestions.map(s => s.title).sort());
-    const printed = [...doc.querySelectorAll('.suggestion-card, .suggestion-subsection')]
-      .find(c => c.querySelector('.suggestion-title')!.textContent === cardSuggestion.title)!;
-    expect(printed.querySelector('.evidence-reason')!.textContent).toBe(cardSuggestion.reason);
-    expect([...printed.querySelectorAll('.evidence-refs a')].map(a => a.getAttribute('href'))).toEqual(cardSuggestion.references!.map(r => r.url));
-    // A row's reason opened on screen prints open on its card; no other does.
-    const rowPrinted = [...doc.querySelectorAll('.suggestion-card, .suggestion-subsection')]
-      .find(c => c.querySelector('.suggestion-title')!.textContent === rowSuggestionShown.title)!;
-    expect(rowPrinted.querySelector('.evidence-reason')!.textContent).toBe(rowSuggestionShown.reason);
-    expect(doc.querySelectorAll('.evidence-reason')).toHaveLength(2);
-    expect(doc.querySelector('.health-disclaimer')!.textContent).toMatch(/^Disclaimer: This tool is for educational purposes only/);
+    expect(doc.querySelector('h1')?.textContent).toBe('Your plan to discuss with your doctor');
+    const plan = recordScreen(new Date(), {})!.plan;
+    if (!('sections' in plan)) throw Error('No record plan');
+    expect(plan.tiles.length).toBeGreaterThan(0);
+    for (const tile of plan.tiles) expect(doc.querySelector('table')?.textContent).toContain(tile.label);
+    const articles = [...doc.querySelectorAll('article')];
+    for (const item of plan.sections.flatMap(s => s.cards.flatMap(c => c.suggestions))) {
+      const printed = articles.find(a => a.querySelector(':scope > :is(h2,h3,h4)')?.textContent === item.title);
+      expect(printed?.textContent).toContain(item.description);
+      if (item.reason) expect(printed?.textContent).toContain(item.reason);
+      expect([...printed!.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual(item.references?.map(r => r.url) ?? []);
+    }
+    expect(doc.querySelector('.disclaimer')!.textContent).toMatch(/^Disclaimer: This tool is for educational purposes only/);
     expect(doc.querySelector('.privacy-notice-link a')!.getAttribute('href')).toBe('https://drstanfield.com/pages/connector-privacy');
     expect(doc.querySelectorAll('button, input, select, textarea, .hr-guide-card, .feedback-form, .reminders-section')).toHaveLength(0);
   });
@@ -667,7 +669,7 @@ describe('US-25 AC30: the plan disclaimer names Dr Brad\'s views, on the page an
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
     await waitFor(() => expect(written).toHaveLength(1));
     const doc = new DOMParser().parseFromString(written[0], 'text/html');
-    expect(doc.querySelector('.health-disclaimer')!.textContent).toBe(words);
+    expect(doc.querySelector('.disclaimer')!.textContent).toBe(words);
   });
 });
 

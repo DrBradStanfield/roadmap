@@ -3,7 +3,8 @@
 // cards reuse today's words (screening-rules.ts) wherever they are true under that rule, and carry the authority as
 // their reason, tag and sources. Dr Brad's own view, where his rule differs, is a fixed note every user gets
 // (RECORD_SCREENING_VIEWS), never a card picked by age or sex. No card here is raised by a result or a symptom answer
-// (US-77 AC9, AC16). Imports: the screening table, the month label and the library's static pages; never
+// (US-77 AC9, AC16). Imports: the screening table, the month label and the shared screening notes and sources
+// (library/screening-shared.ts), never a whole library page; never
 // suggestions-screening.ts (record-plan-bundle.test.ts holds that).
 import { monthLabel, nextColonoscopyDue, onColonoscopySchedule } from './colonoscopy-schedule';
 import { getPostFollowupDueDate, getScreeningNextDueDate } from './followup-due';

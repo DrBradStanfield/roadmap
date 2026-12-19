@@ -33,44 +33,38 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
-    func testOnlyAStepListOfThePlaysLengthIsTiedToIt_US77_AC33() throws {
-        let measuring = try figure(.waistMeasuring)
-        XCTAssertTrue(measuring.tiesSteps(3))
-        XCTAssertFalse(measuring.tiesSteps(2), "a list of another length marks no step")
-        XCTAssertFalse(measuring.tiesSteps(4))
-        XCTAssertFalse(try waistHeight().tiesSteps(1), "a one-segment play marks no step")
-    }
-
-    func testThePlaybackTable_US77_AC31() throws {
+    /// The playback table is health-core's (`figure-playback-cases.json`, playback.test.ts replays it on the web): every
+    /// row through `FigurePlayback.transition`, read from the shared file, so no row is copied by hand (US-77 AC43).
+    func testThePlaybackTable_US77_AC31_AC43() throws {
         typealias P = FigurePlayback
-        let rows: [(P, P.Event, P, String)] = [
-            (.ready, .appeared(reduceMotion: false), .playing(run: 1, segment: 0), "plays once when it first appears"),
-            (.ready, .appeared(reduceMotion: true), .settled(run: 1), "Reduce Motion: the finished frame at once"),
-            (.playing(run: 1, segment: 1), .appeared(reduceMotion: false), .playing(run: 1, segment: 1), "appearing again does not restart it"),
-            (.settled(run: 1), .appeared(reduceMotion: false), .settled(run: 1), "nor play it again"),
-            (.playing(run: 1, segment: 0), .finished(run: 1, segment: 0), .playing(run: 1, segment: 1), "a segment's end starts the next"),
-            (.playing(run: 1, segment: 1), .finished(run: 1, segment: 1), .playing(run: 1, segment: 2), "step by step"),
-            (.playing(run: 1, segment: 2), .finished(run: 1, segment: 2), .settled(run: 1), "the last segment settles it"),
-            (.playing(run: 2, segment: 0), .finished(run: 1, segment: 2), .playing(run: 2, segment: 0), "an earlier play's end is stale"),
-            (.playing(run: 1, segment: 1), .finished(run: 1, segment: 0), .playing(run: 1, segment: 1), "so is an earlier segment's"),
-            (.ready, .finished(run: 1, segment: 0), .ready, "nothing played, nothing to finish"),
-            (.settled(run: 1), .finished(run: 1, segment: 2), .settled(run: 1), "already settled"),
-            (.settled(run: 1), .replay, .playing(run: 2, segment: 0), "replay plays it again"),
-            (.showing(step: 1, run: 1), .replay, .playing(run: 2, segment: 0), "replay from a step's moment"),
-            (.playing(run: 1, segment: 0), .replay, .playing(run: 1, segment: 0), "no replay mid-play"),
-            (.ready, .replay, .ready, "no replay before the first play"),
-            (.settled(run: 1), .tapped(step: 0), .showing(step: 0, run: 1), "once settled, a step's tap shows its moment"),
-            (.showing(step: 0, run: 1), .tapped(step: 2), .showing(step: 2, run: 1), "another step switches the moment"),
-            (.showing(step: 2, run: 1), .tapped(step: 2), .settled(run: 1), "the same step again returns to the finished frame"),
-            (.playing(run: 1, segment: 1), .tapped(step: 0), .playing(run: 1, segment: 1), "a tap mid-play does not interrupt it"),
-            (.ready, .tapped(step: 1), .ready, "nothing to show before the drawing has appeared"),
-            (.showing(step: 1, run: 1), .appeared(reduceMotion: false), .showing(step: 1, run: 1), "a step's moment is not played over"),
-        ]
-        for (state, event, expected, why) in rows {
-            XCTAssertEqual(P.transition(state, event, segments: 3), expected, why)
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-playback-cases", withExtension: "json"))
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        XCTAssertEqual(rows.count, 22)
+        func int(_ o: [String: Any], _ key: String) throws -> Int { try XCTUnwrap(o[key] as? Int, key) }
+        func state(_ value: Any?) throws -> P {
+            let o = try XCTUnwrap(value as? [String: Any])
+            switch o["kind"] as? String {
+            case "ready": return .ready
+            case "playing": return .playing(run: try int(o, "run"), segment: try int(o, "segment"))
+            case "settled": return .settled(run: try int(o, "run"))
+            case "showing": return .showing(step: try int(o, "step"), run: try int(o, "run"))
+            default: throw CocoaError(.coderReadCorrupt)
+            }
         }
-        // A one-segment drawing (diagram 2) settles at its only segment's end.
-        XCTAssertEqual(P.transition(.playing(run: 1, segment: 0), .finished(run: 1, segment: 0), segments: 1), .settled(run: 1))
+        func event(_ value: Any?) throws -> P.Event {
+            let o = try XCTUnwrap(value as? [String: Any])
+            switch o["kind"] as? String {
+            case "appeared": return .appeared(reduceMotion: try XCTUnwrap(o["reduceMotion"] as? Bool))
+            case "finished": return .finished(run: try int(o, "run"), segment: try int(o, "segment"))
+            case "replay": return .replay
+            case "tapped": return .tapped(step: try int(o, "step"))
+            default: throw CocoaError(.coderReadCorrupt)
+            }
+        }
+        for row in rows {
+            let why = row["name"] as? String ?? ""
+            XCTAssertEqual(P.transition(try state(row["state"]), try event(row["event"]), segments: try int(row, "segments")), try state(row["expected"]), why)
+        }
 
         // The step marked beside the drawing: the one being drawn, then the one tapped; none at rest.
         XCTAssertEqual(P.playing(run: 1, segment: 1).markedStep, 1)
@@ -317,14 +311,43 @@ final class LibraryFigureTests: XCTestCase {
         return out + [.number(c["trim"] as! Double)]
     }
 
-    /// The paint rules' strokes: round caps and joins when round is set; otherwise butt caps and miter joins at limit 4.
-    func testStrokesJoinByThePaintRules_US77_AC37() throws {
-        let strokes = try waistHeight().scene.layers.compactMap(\.stroke)
+    /// The paint rules' strokes: round caps and joins when round is set; otherwise butt caps and miter joins at the
+    /// miter limit the engine sends (US-77 AC43).
+    func testStrokesJoinByThePaintRules_US77_AC37_AC43() throws {
+        let art = try waistHeight()
+        let strokes = art.scene.layers.compactMap(\.stroke)
         let round = try XCTUnwrap(strokes.first { $0.round }), square = try XCTUnwrap(strokes.first { !$0.round })
-        let r = SceneDrawing.style(round: round.round, width: 2), s = SceneDrawing.style(round: square.round, width: 2)
+        let r = SceneDrawing.style(round: round.round, width: 2, miterLimit: art.miterLimit)
+        let s = SceneDrawing.style(round: square.round, width: 2, miterLimit: art.miterLimit)
         XCTAssertEqual([r.lineCap, s.lineCap], [.round, .butt])
         XCTAssertEqual([r.lineJoin, s.lineJoin], [.round, .miter])
+        XCTAssertEqual(art.miterLimit, 4, "the bundled engine sends health-core's limit")
         XCTAssertEqual(s.miterLimit, 4)
+    }
+
+    /// US-77 AC43, US-25 AC74: the miter limit is the engine's. An engine before it leaves the field out and the stroke
+    /// takes the system's default, not a limit of the app's own; a limit of 0 or less is an answer that does not read,
+    /// as a weight of 0 or less is, so no drawing is drawn.
+    func testTheMiterLimitIsTheEnginesAndOtherwiseTheSystemDefault_US77_AC43() throws {
+        let ink = ["light": "#000000", "dark": "#000000", "strongLight": "#000000", "strongDark": "#000000"]
+        let scene: [String: Any] = ["version": 1, "aspect": 1.6, "duration": 1, "segmentEnds": [1], "layers": [
+            ["name": "box", "shapes": [["kind": "rect", "from": [0.2, 0.2], "to": [0.8, 0.8], "radius": 0.01]], "fill": "tape"],
+        ]]
+        func art(_ miterLimit: Double?) throws -> SceneArt? {
+            var answer: [String: Any] = ["scene": scene, "palette": ["tape": ink, "groundTop": ink, "groundBottom": ink],
+                                         "contrastWeight": 1.4, "minimumStroke": 1]
+            if let miterLimit { answer["miterLimit"] = miterLimit }
+            let text = String(decoding: try JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
+            return SceneArt(try HealthEngine.readLibraryFigureJson(text))
+        }
+        let older = try XCTUnwrap(art(nil))
+        XCTAssertNil(older.miterLimit, "an older engine sends none")
+        XCTAssertEqual(SceneDrawing.style(round: false, width: 2, miterLimit: older.miterLimit).miterLimit, StrokeStyle().miterLimit,
+                       "the system's default stroke")
+        XCTAssertEqual(SceneDrawing.style(round: false, width: 2, miterLimit: try XCTUnwrap(art(6)).miterLimit).miterLimit, 6,
+                       "the engine's limit, not the app's")
+        XCTAssertNil(try art(0))
+        XCTAssertNil(try art(-1))
     }
 
     /// A keyframed value at progress p is the number health-core's sample.ts gives, for every easing and edge and every
