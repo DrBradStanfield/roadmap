@@ -78,7 +78,7 @@ describe('US-01 AC2a: the attention glow holds still under reduced motion', () =
     it.each(health)('%s shows the field focus ring (fields.css), not the glow', (_, make) => {
       expect(focused(make())).toBe('0 0 0 3px rgba(0, 163, 139, 0.1)');
     });
-    it.each(FIELDS.filter(([name]) => name.includes('PlanPdf')))('%s shows the email focus ring (report-history.css), not the glow', (_, make) => {
+    it.each(FIELDS.filter(([name]) => name.includes('PlanPdf')))('%s shows the email focus ring (report-capture.css), not the glow', (_, make) => {
       expect(focused(make())).toBe('0 0 0 2px rgba(37, 99, 235, 0.1)');
     });
     it.each(FIELDS.filter(([name]) => name.includes('StartingInfoVitals')))('%s keeps the still glow', (_, make) => {
