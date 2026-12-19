@@ -54,21 +54,37 @@ final class TypedNumberTests: XCTestCase {
         XCTAssertNil(TypedNumber.dose.revert(old: "99999.99", new: "99999.9"), "a loaded value over the limit is never put back, so nothing loops")
     }
 
-    /// US-06 AC27: the dose sheet's Save sends only what the web's form saves; a refused dose
-    /// sends nothing. A stored dose the box still shows goes back as stored, as on the web (AC26).
-    func testSaveSendsOnlyWhatTheWebSaves_US06_AC27() {
-        let cases: [(typed: String, stored: Double?, saves: SupplementSheet.DoseSave)] = [
+    /// US-06 AC27, AC35: the dose sheet's Save, decided by the bundled engine, sends only what the web's form saves; a
+    /// refused dose sends nothing. A stored dose the box still shows goes back as stored, as on the web (AC26).
+    func testSaveSendsOnlyWhatTheWebSaves_US06_AC27() throws {
+        let refused = SupplementDoseEngine.Sent.refused(SupplementSheetTableTests.doseRefused)
+        let cases: [(typed: String, stored: Double?, saves: SupplementDoseEngine.Sent)] = [
             ("", nil, .send(nil)), ("", 5, .send(nil)),
-            ("0", nil, .refused), ("0.00", 5, .refused), ("-5", nil, .refused),
-            ("100000", nil, .refused), ("1.234", nil, .refused), (".", nil, .refused),
+            ("0", nil, refused), ("0.00", 5, refused), ("-5", nil, refused),
+            ("100000", nil, refused), ("1.234", nil, refused), (".", nil, refused),
             ("0.5", nil, .send(0.5)), ("2,55", nil, .send(2.55)), ("99999", 5, .send(99999)),
             // Stored doses the rule would refuse, untouched: sent back as stored.
             ("100000", 100000, .send(100000)), ("1.234", 1.234, .send(1.234)), ("99999.99", 99999.99, .send(99999.99)),
+            // A stored dose the box shows in exponent form (SupplementSheet.doseText), untouched: sent back as stored.
+            ("1e-05", 0.00001, .send(0.00001)), ("1e+20", 1e20, .send(1e20)),
             // The same stored doses, edited: held to the rule.
-            ("1000000", 100000, .refused), ("1.2345", 1.234, .refused), ("1.23", 1.234, .send(1.23)),
+            ("1000000", 100000, refused), ("1.2345", 1.234, refused), ("1.23", 1.234, .send(1.23)),
         ]
         for (typed, stored, saves) in cases {
-            XCTAssertEqual(SupplementSheet.doseSave(typed: typed, stored: stored), saves, "\(typed.debugDescription), stored \(String(describing: stored))")
+            XCTAssertEqual(try SupplementDoseEngine.sent(typed, stored: stored), saves, "\(typed.debugDescription), stored \(String(describing: stored))")
         }
+    }
+
+    /// US-06 AC35, US-25 AC74: an engine without the door saves nothing; Save shows the generic engine failure, never a
+    /// Swift copy of the rule. The bundled engine has the door.
+    func testAnEngineWithoutTheDoseDoorSavesNothing_US06_AC35() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let strip = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.supplementDoseSaveJson; return o; })(HealthEngine);"
+        let broken = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
+        XCTAssertNil(try broken.blocking { try $0.doorSupplementDoseSaveJson(ask: "{}") })
+        XCTAssertThrowsError(try broken.blocking { try $0.supplementDose(typed: "5", stored: nil, shown: "") }) { error in
+            XCTAssertEqual(RecordStore.ApplyResult(refusal: error), .refused(message: "Something went wrong inside the app.", existingId: nil))
+        }
+        XCTAssertEqual(try SupplementDoseEngine.sent("5", stored: nil), .send(5))
     }
 }

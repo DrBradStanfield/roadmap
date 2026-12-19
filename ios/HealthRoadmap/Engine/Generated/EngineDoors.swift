@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 323200188057a63f
+// contractHash: eae4be681944ff98
 
 import Foundation
 import JavaScriptCore
@@ -459,6 +459,16 @@ extension HealthEngine {
     /// `onboardingPlanJson`'s answer read as OnboardingPlanAnswer: a field this build does not know is ignored, an optional one left out is nil.
     static func readOnboardingPlanJson(_ text: String) throws -> OnboardingPlanAnswer {
         try JSONDecoder().decode(OnboardingPlanAnswer.self, from: Data(text.utf8))
+    }
+
+    /// `supplementDoseSaveJson`: answers at once; nil from an engine without it.
+    func doorSupplementDoseSaveJson(ask: String) throws -> String? {
+        try optionalCall("supplementDoseSaveJson", [ask])
+    }
+
+    /// `supplementDoseSaveJson`'s answer read as SupplementDoseSave: a field this build does not know is ignored, an optional one left out is nil.
+    static func readSupplementDoseSaveJson(_ text: String) throws -> SupplementDoseSave {
+        try JSONDecoder().decode(SupplementDoseSave.self, from: Data(text.utf8))
     }
 
     /// `phoneEdit`: answers at once; nil from an engine without it.
