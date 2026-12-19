@@ -44,7 +44,7 @@ final class TypedNumberTableTests: XCTestCase {
         for row in try XCTUnwrap(try table()["cases"] as? [Row]) {
             // Foundation's JSON reader drops a leading U+FEFF from a string (probed 2026-12-03),
             // so the table's "\u{FEFF}7", the one text with one, arrives as "7"; put it back.
-            let read = try XCTUnwrap(row["text"] as? String), text = read == "7" ? "\u{FEFF}7" : read
+            let text = try XCTUnwrap(row["text"] as? String)
             let accepts = try XCTUnwrap(row["accepts"] as? [String: Bool])
             XCTAssertEqual(Set(accepts.keys), ["pressure", "value", "dose"], "a field the phone does not hold")
             for (name, kind) in [("pressure", TypedNumber.pressure), ("value", TypedNumber.value), ("dose", TypedNumber.dose)] {
@@ -61,7 +61,7 @@ final class TypedNumberTableTests: XCTestCase {
         let words = try XCTUnwrap(table["doseRefused"] as? String, "SUPPLEMENT_DOSE_REFUSED")
         XCTAssertEqual(words, SupplementSheetTableTests.doseRefused)
         for row in try XCTUnwrap(table["cases"] as? [Row]) {
-            let read = try XCTUnwrap(row["text"] as? String), text = read == "7" ? "\u{FEFF}7" : read
+            let text = try XCTUnwrap(row["text"] as? String)
             let sent = try SupplementDoseEngine.sent(text, stored: nil)
             if try XCTUnwrap(row["dose"] as? Bool) {
                 guard case .send = sent else { return XCTFail("\(text.debugDescription) is refused") }
@@ -76,7 +76,7 @@ final class TypedNumberTableTests: XCTestCase {
     func testTheRangeWaitIsHealthCores_US02_AC19() throws {
         let table = try table(), ranges = try ranges(table)
         for row in try XCTUnwrap(table["cases"] as? [Row]) {
-            let read = try XCTUnwrap(row["text"] as? String), text = read == "7" ? "\u{FEFF}7" : read
+            let text = try XCTUnwrap(row["text"] as? String)
             let fits = try XCTUnwrap(row["stillFits"] as? [Any])
             XCTAssertEqual(fits.count, ranges.count)
             for (i, range) in ranges.enumerated() {
