@@ -5,7 +5,7 @@
  * against main before the view became one union. A phone: rows, a value page
  * over them, the table under them, a chat edit that reveals a cell.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatEditTarget } from '../hooks/useChatState';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
@@ -160,6 +160,11 @@ describe('US-62 AC10: typed input and Back', () => {
 });
 
 describe('US-79 AC20–22: My health reading paths', () => {
+  beforeAll(async () => {
+    // Keep the cold chunk load outside findBy's timeout. LibraryRoute still renders through Suspense.
+    await import('./library/LibraryReader');
+  });
+
   function doubleClick(el: HTMLElement) {
     const push = vi.spyOn(history, 'pushState');
     act(() => { el.click(); el.click(); });
