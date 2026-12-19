@@ -27,6 +27,7 @@
  */
 import * as Sentry from '@sentry/react-router';
 import { callAnthropicWithUsage, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
+import { isTimeoutError } from './anthropic-fetch.server';
 import { sanitizeForRouter } from './chat-router.server';
 import { chatDocs } from './chat-system-prompt.server';
 import { CLASSIFIER_MAX_TOKENS, CLASSIFIER_MODEL, Classification, PROMPT_CACHE, modelParams, parseClassification } from '../../packages/health-core/src/models';
@@ -170,7 +171,7 @@ export async function classifyMessage(
   } catch (err) {
     const latencyMs = Date.now() - t0;
     const errorMsg = err instanceof Error
-      ? err.name === 'AbortError' ? 'timeout' : err.message
+      ? isTimeoutError(err) ? 'timeout' : err.message
       : String(err);
     return {
       classification: Classification.ERROR,

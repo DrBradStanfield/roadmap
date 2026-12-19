@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { sanitizeRawHandles, sanitizeForRouter, RouterOutput, routeQuery, ROUTER_VERSION } from './chat-router.server';
 import { classifyMessage } from './chat-classifier.server';
-import { callAnthropicWithUsage } from './anthropic.server';
+import { callAnthropicWithUsage, isNetworkOrTimeoutError } from './anthropic.server';
 
 vi.mock('./anthropic.server', async (orig) => ({
   ...(await orig<typeof import('./anthropic.server')>()),
@@ -231,6 +231,39 @@ describe('US-15 AC37: router output tokens', () => {
     expect(cut.usage.outputTokens).toBe(200);
     expect(cut.usage.inputTokens).toBe(900);
     expect(cut.cacheHit).toBe(true);
+  });
+});
+
+// US-15 AC37b: a timed-out call is stored as 'timeout' by the router and the
+// classifier alike. A fetch deadline (AbortSignal.timeout) rejects with
+// TimeoutError, not AbortError; a refused connection keeps its own text.
+describe('US-15 AC37b: router and classifier name a timeout the same way', () => {
+  const firedTimeout = async () => {
+    const signal = AbortSignal.timeout(1);
+    await new Promise((r) => setTimeout(r, 20));
+    return signal.reason as unknown;
+  };
+  const rows: Array<[string, () => unknown | Promise<unknown>, string, boolean]> = [
+    ['the reason AbortSignal.timeout fires with', firedTimeout, 'timeout', true],
+    ['a fetch deadline', () => new DOMException('The operation was aborted due to timeout', 'TimeoutError'), 'timeout', true],
+    ['an Error named TimeoutError', () => Object.assign(new Error('synthetic deadline'), { name: 'TimeoutError' }), 'timeout', true],
+    ['an abort', () => new DOMException('This operation was aborted', 'AbortError'), 'timeout', true],
+    ['a refused connection', () => new TypeError('fetch failed'), 'fetch failed', true],
+    ['an API error', () => new Error('Anthropic API error (status 529) (overloaded_error)'), 'Anthropic API error (status 529) (overloaded_error)', false],
+    ['an Error whose name only starts with TimeoutError', () => Object.assign(new Error('synthetic other'), { name: 'TimeoutErrorish' }), 'synthetic other', false],
+    ['a plain object named TimeoutError', () => ({ name: 'TimeoutError', message: 'synthetic object' }), '[object Object]', false],
+    ['a thrown string', () => 'synthetic string failure', 'synthetic string failure', false],
+  ];
+
+  it.each(rows)('%s', async (_name, make, stored, networkOrTimeout) => {
+    const err = await make();
+    vi.mocked(callAnthropicWithUsage).mockRejectedValueOnce(err);
+    const routed = await routeQuery('hello', undefined, undefined, 'CHAT');
+    vi.mocked(callAnthropicWithUsage).mockRejectedValueOnce(err);
+    const classified = await classifyMessage('hello', undefined, undefined, 'CHAT');
+    expect(routed.error).toBe(stored);
+    expect(classified).toMatchObject({ classification: 'ERROR', routerSkipped: false, error: stored });
+    expect(isNetworkOrTimeoutError(err)).toBe(networkOrTimeout);
   });
 });
 
