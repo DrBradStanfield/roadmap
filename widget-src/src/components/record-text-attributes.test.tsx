@@ -18,11 +18,9 @@ vi.mock('chartjs-adapter-date-fns', () => ({}));
 
 import { TimeSeriesChart } from './HistoryPanel';
 import { ChatThreadList } from './ChatThreadList';
-import { RowSuggestions } from './PlanCards';
 import { fieldChoice, type ChoiceField } from './form-kit';
 import { medicationForm } from '@roadmap/health-core/medication-form';
 import { labRead, letterRead, mount, open, openAll } from '../testing/upload-list-kit';
-import type { Suggestion } from '@roadmap/health-core/types';
 
 const TEST = 'Quillmarrow Index';
 const CHAT = 'Brindlewick question';
@@ -72,24 +70,6 @@ describe('US-09 AC7l: a medicine select holding an answer off its list', () => {
   it('a listed answer keeps its own key', () => {
     render(<select aria-label="Statin" {...fieldChoice(statin('atorvastatin'), () => {})}/>);
     expect((screen.getByRole('combobox', { name: 'Statin' }) as HTMLSelectElement).value).toBe('atorvastatin');
-  });
-});
-
-describe('US-09 AC7l: a plan suggestion on a row', () => {
-  // A suggestion's title can carry the person's own value (an Lp(a) result, a protein target).
-  const s: Suggestion = { id: 's1', category: 'bloodwork', priority: 'attention', title: 'Elevated Lp(a): 613 nmol/L', description: 'Ask about 613.' };
-  const none = { highlighted: new Set<string>(), fadingOut: new Set<string>() };
-
-  it('its info button is named "About:" and the title, the title in no attribute', () => {
-    const { container } = render(<RowSuggestions suggestions={[s]} highlights={none}/>);
-    expect(screen.getByRole('button', { name: `About: ${s.title}` })).toBeTruthy();
-    expect(recordTextInAttributes(container, ['613'])).toEqual([]);
-  });
-
-  it('a screening row shows the description, and its button still says the title', () => {
-    const { container } = render(<RowSuggestions suggestions={[s]} highlights={none} describes/>);
-    expect(screen.getByRole('button', { name: `About: ${s.title}` })).toBeTruthy();
-    expect(recordTextInAttributes(container, ['613'])).toEqual([]);
   });
 });
 

@@ -9,8 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ApiScreening } from '@roadmap/health-core/mappings';
 import { InputPanel } from './InputPanel';
-import { withForms } from '../testing/panel-forms';
-import { MY_HEALTH_PROPS } from '../testing/my-health-props';
+import { fieldProps, MY_HEALTH_PROPS } from '../testing/my-health-props';
 
 const spy = vi.hoisted(() => ({ screeningWrites: vi.fn() }));
 vi.mock('@roadmap/health-core/input-form', async importOriginal => {
@@ -43,7 +42,7 @@ function panel(screenings: Record<string, string>, sex: 'female' | 'male' = 'fem
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age, screeningAge: age }, grading: {},
   };
-  const { container } = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
+  const { container } = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
   const date = (key: string) => container.querySelector<HTMLSelectElement>(`select#${key}`);
   return { container, date, onScreeningChange };
 }

@@ -18,7 +18,7 @@ const sameRows = (a: ApiMeasurement[], b: ApiMeasurement[]) =>
   a.length === b.length && a.every((r, i) => r.id === b[i].id && r.value === b[i].value && r.recordedAt === b[i].recordedAt);
 
 /** What a re-read hands back for the lists. */
-export interface RecordLists {
+interface RecordLists {
   medications: ApiMedication[];
   screenings: ApiScreening[];
   supplements?: ApiSupplement[];

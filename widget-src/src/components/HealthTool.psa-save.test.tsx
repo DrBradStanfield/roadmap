@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { openRecordSheet } from '../testing/record-sheet';
 /**
  * US-06 AC15: a PSA typed into the prostate section is saved as a PSA
  * measurement, dated by the full day picked beside it (dd/mm/yyyy, as every
@@ -52,6 +53,10 @@ useHealthToolLifecycle({ fakeTimers: true });
 const MAN = { sex: 'male' as const, heightCm: 178, birthYear: 1960, birthMonth: 1, unitSystem: 'si' as const };
 /** The page once the PSA row shows. */
 async function shownWithPsa(view: ReturnType<typeof render>) {
+  if (!view.container.querySelector('dialog')) {
+    await waitFor(() => expect(view.container.querySelector('.mh-record-row')).not.toBeNull());
+    openRecordSheet(view, /prostate/i);
+  }
   await waitFor(() => expect(view.container.querySelector('#psa-input')).not.toBeNull());
   const row = view.container.querySelector<HTMLElement>('.psa-inline-row')!;
   return {
@@ -80,11 +85,18 @@ async function page(psaRows: Array<[number, string]> = []) {
  * the whole form opens and the box stays while typed in; then he says he
  * will screen, and the PSA row shows.
  */
-async function pageWithWeight(value: string) {
+async function focusedWeight(value: string) {
   await seedGuest(MAN);
   const view = render(<HealthTool />);
   const weight = await waitFor(() => { const w = view.container.querySelector<HTMLInputElement>('#weightKg'); expect(w).not.toBeNull(); return w!; });
   type(weight, value);
+  return { weight, view };
+}
+
+async function pageWithWeight(value: string) {
+  const { weight, view } = await focusedWeight(value);
+  await waitFor(() => expect(view.container.querySelector('.mh-record-row')).not.toBeNull());
+  openRecordSheet(view, /prostate/i);
   fireEvent.change(await waitFor(() => { const s = view.container.querySelector('#prostate-discussion'); expect(s).not.toBeNull(); return s!; }), { target: { value: 'will_screen' } });
   return { ...await shownWithPsa(view), weight };
 }
@@ -460,7 +472,7 @@ describe('hiding the tab waits for the date (US-06 AC15, Brad 2026-11-03: "Wait 
 // box is moved out first, as the PSA row is; its blur then saves as leaving does.
 describe('the tab closes with focus still in the weight box (US-06 AC15a)', () => {
   it.each(['beforeunload', 'pagehide'] as const)('%s: the weight is on disk at once', async event => {
-    const { view, weight } = await pageWithWeight('82');
+    const { view, weight } = await focusedWeight('82');
     expect(document.activeElement).toBe(weight);
     depart(event); // no blur first: browsers fire none
     expect(rawActive('weight')).toEqual([[82, localDay(new Date())]]);
@@ -468,7 +480,7 @@ describe('the tab closes with focus still in the weight box (US-06 AC15a)', () =
   });
 
   it('beforeunload then pagehide: one weight write, one weight row', async () => {
-    const { view } = await pageWithWeight('82');
+    const { view } = await focusedWeight('82');
     writes.length = 0;
     act(() => {
       window.dispatchEvent(new Event('beforeunload'));
@@ -481,7 +493,7 @@ describe('the tab closes with focus still in the weight box (US-06 AC15a)', () =
   });
 
   it('a weight out of range (5 kg) is not saved, and stays in the box', async () => {
-    const { view, weight } = await pageWithWeight('82');
+    const { view, weight } = await focusedWeight('82');
     type(weight, '5');
     depart('pagehide');
     await wait(700);
@@ -491,7 +503,7 @@ describe('the tab closes with focus still in the weight box (US-06 AC15a)', () =
   });
 
   it('a box the browser cannot read saves nothing (US-02 AC7)', async () => {
-    const { view, weight } = await pageWithWeight('82');
+    const { view, weight } = await focusedWeight('82');
     Object.defineProperty(weight, 'validity', { configurable: true, value: { ...weight.validity, badInput: true } });
     fireEvent.change(weight, { target: { value: '' } }); // what a browser hands over for "8,,2"
     depart('pagehide');
@@ -501,7 +513,7 @@ describe('the tab closes with focus still in the weight box (US-06 AC15a)', () =
   });
 
   it('hiding the tab leaves the focused weight box alone; the close then saves it', async () => {
-    const { view, weight } = await pageWithWeight('82');
+    const { view, weight } = await focusedWeight('82');
     depart('visibilitychange');
     expect(rawActive('weight')).toEqual([]);
     expect(document.activeElement).toBe(weight);

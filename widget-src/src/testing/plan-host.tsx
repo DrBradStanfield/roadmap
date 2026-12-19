@@ -6,7 +6,10 @@
 import { useState, type ReactNode } from 'react';
 import type { HealthResults } from '@roadmap/health-core/types';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
-import { topicSections } from '@roadmap/health-core/plan-sections';
+import { getMarketCountry } from '../lib/market-country';
+import { SHOPIFY_SURFACE } from '../lib/build-flags';
+import { usProductSections } from '@roadmap/health-core/us-products';
+import { planSections, topicSections } from '@roadmap/health-core/plan-sections';
 import { OpenEvidenceContext, PlanCardList, QuickStats } from '../components/PlanCards';
 import { usePlanView } from '../components/ResultsPanel';
 import type { AlcoholQuestion } from '../components/AlcoholQuestion';
@@ -34,13 +37,16 @@ export function PlanHost({ readReport, results, isValid, tiles = [], showEmailCa
 }) {
   // A successful Delete here moves the erase, as useErase does.
   const [erased, setErased] = useState(0);
-  const plan = usePlanView({ readReport, results, shownErase: `${shownErase}:${erased}`, isValid, forms: NO_FORMS, showEmailCapture, formStage, cardsShown, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal });
+  const plain = planSections(results?.suggestions ?? []);
+  const sections = (SHOPIFY_SURFACE && results && usProductSections(plain, results, getMarketCountry() === 'US', 'web')) || plain;
+  const layout = topicSections(sections, NO_FORMS);
+  const plan = usePlanView({ readReport, layout, planned: isValid && !!results, knownMinor: !!results?.knownMinor, shownErase: `${shownErase}:${erased}`, showEmailCapture, formStage, cardsShown, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal });
   const planned = isValid && !!results;
   return (
     <OpenEvidenceContext.Provider value={plan.evidence}>
       <div className="mh-page">
         {tiles.length > 0 && <QuickStats tiles={tiles}/>}
-        {topicSections(plan.sections, plan.forms).sections.map(section => (
+        {layout.sections.map(section => (
           <section key={section.topic} data-topic={section.topic} ref={section.topic === 'supplements' ? plan.supplementsRef : undefined}>
             <h3>{section.title}</h3>
             <PlanCardList cards={section.cards} ids={section.cards.map((_, i) => `mh-card-${section.topic}-${i}`)} plan={plan}/>

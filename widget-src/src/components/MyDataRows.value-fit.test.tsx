@@ -15,8 +15,8 @@ import { cascaded } from '../testing/css-cascade';
 afterEach(cleanup);
 
 const bp: RowModel = {
-  subject: { kind: 'bp' }, label: 'Blood pressure', target: 'Target <130/80', day: '2026-05-10',
-  latest: '142/100', previous: '150/104', unit: 'mmHg', trend: [150, 142], tint: '#e5484d', status: 'bad', graded: 'blood_pressure',
+  subject: { kind: 'bp' }, label: 'Blood pressure', detail: 'Calculated', day: '2026-05-10',
+  latest: '142/100', previous: '150/104', unit: 'mmHg', trend: [150, 142], tint: '#e5484d',
 };
 
 describe('US-62 AC28 (H108): a value with its previous one fits the fixed value track', () => {

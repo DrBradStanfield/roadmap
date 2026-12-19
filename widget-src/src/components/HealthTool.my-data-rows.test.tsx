@@ -103,18 +103,18 @@ describe('US-62 AC8: one row per value on a phone', () => {
     await seed();
     const view = await renderTool();
     const ldl = row(view, 'LDL cholesterol');
-    expect(ldl.querySelector('.md-row-meta')!.textContent).toBe('Optimal <1.4 · Oct 2026');
+    expect(ldl.querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
     expect(ldl.querySelector('.md-row-value')!.textContent).toBe('3.4 (2.9)');
     expect(ldl.querySelector('.md-row-value')!.getAttribute('aria-hidden')).toBe('true');
-    expect(ldl.querySelector('.hr-sr-only')!.textContent).toBe('3.4, above optimal, previous 2.9');
+    expect(ldl.querySelector('.hr-sr-only')!.textContent).toBe('3.4, previous 2.9');
     expect(ldl.querySelector('.md-row-unit')!.textContent).toBe('mmol/L');
     expect(ldl.querySelector('svg.md-row-trend path')).not.toBeNull();
     // Graded as the grid grades it, in a class the breadcrumb scrub drops.
-    expect(ldl.querySelector('.md-row-latest')!.className).toContain('md-status-warn');
+    expect(ldl.querySelector('.md-row-latest')!.className).toBe('md-row-latest');
 
     const bp = row(view, 'Blood pressure');
     expect(bp.querySelector('.md-row-value')!.textContent).toBe('126/80 (132/84)');
-    expect(bp.querySelector('.md-row-meta')!.textContent).toBe('Target <120/80 · Oct 2026');
+    expect(bp.querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
     // Weight's line is the plan's BMI (US-62 AC21); its ideal weight sits on its page.
     expect(row(view, 'Weight').querySelector('.md-row-meta')!.textContent).toMatch(/^BMI \d+(\.\d)? · Oct 2026$/);
     expect(row(view, 'Sodium').querySelector('.md-row-meta')!.textContent).toBe('Ref 135–145 · Oct 2026');
@@ -131,7 +131,7 @@ describe('US-62 AC8: one row per value on a phone', () => {
     expect(row(view, 'Vitamin D (25-OH)').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
     const apob = row(view, 'ApoB');
     expect(apob.querySelector('.md-row-add')!.textContent).toBe('Add');
-    expect(apob.querySelector('.md-row-meta')!.textContent).toBe('Optimal <0.50 g/L');
+    expect(apob.querySelector('.md-row-meta')).toBeNull();
   });
 
   it('a returning record\'s rows show its saved values from the first render, never Add (CI WebKit, PR 421)', async () => {
@@ -157,7 +157,7 @@ describe('US-62 AC8: one row per value on a phone', () => {
     expect(row(view, 'Weight').querySelector('.md-row-meta')!.textContent).toMatch(/^BMI \d+(\.\d)? · Oct 2026$/);
     expect(row(view, 'Blood pressure').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
     // The waist leads as its ratio to the height (US-62 AC21), its target the plan's line.
-    expect(row(view, 'Waist-to-height').querySelector('.md-row-meta')!.textContent).toBe('Normal <0.5 · Oct 2026');
+    expect(row(view, 'Waist-to-height').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
   });
 });
 

@@ -58,8 +58,8 @@ export interface ScreeningDraw {
 }
 
 /** A screening question as both screening cards draw it: a month through the month picker, a choice as a select
- *  under its label (id: its key with hyphens unless given), `after` beneath it. Null for any other kind. */
-export function screeningField(field: FormField, scr: ScreeningInputs, draw: ScreeningDraw, { id, after }: { id?: string; after?: ReactNode } = {}) {
+ *  under its label (id: its key with hyphens unless given). Null for any other kind. */
+export function screeningField(field: FormField, scr: ScreeningInputs, draw: ScreeningDraw, { id }: { id?: string } = {}) {
   if (field.kind === 'month') return draw.renderScreeningDateInput(scr, field.key, field.label, { futureOnly: field.when === 'future', min: field.min });
   if (field.kind !== 'choice') return null;
   const selectIdOf = id ?? selectId(field.key);
@@ -67,7 +67,6 @@ export function screeningField(field: FormField, scr: ScreeningInputs, draw: Scr
     <div className="health-field">
       <label htmlFor={selectIdOf}>{field.label}</label>
       <select id={selectIdOf} {...fieldChoice(field, (value) => draw.writeScreening(scr, field.key, value))}/>
-      {after}
     </div>
   );
 }
