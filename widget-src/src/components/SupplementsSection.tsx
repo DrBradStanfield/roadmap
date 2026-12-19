@@ -2,6 +2,8 @@
 // unit, and "+ Add another supplement", whose search adds a preset or a custom
 // name. Split from InputPanel.tsx (2026-11-09) when the touch fix grew it.
 
+import type { SupplementsView } from '@roadmap/health-core/record-forms';
+import { formatShortDate } from '../lib/constants';
 import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
@@ -14,7 +16,8 @@ import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
 import type { ApiSupplement } from '../lib/api-types';
 
-export function SupplementsSection({ supplements, onSupplementChange, onSupplementDelete }: {
+export function SupplementsSection({ view, supplements, onSupplementChange, onSupplementDelete }: {
+  view?: SupplementsView;
   supplements: ApiSupplement[];
   onSupplementChange: (key: string, name: string, doseValue: number | null, doseUnit: string | null) => void;
   onSupplementDelete: (key: string) => void;
@@ -92,7 +95,13 @@ useEffect(() => {
 }, [showSupplementDropdown]);
 
   const activeSupplements = supplements.filter(s => s.status === 'active');
-  const allOptions = SUPPLEMENT_OPTIONS.filter(
+  // Pending edits win until the next saved screen. A restart hides its stopped row immediately.
+  const started = new Map(view?.active.map(s => [s.key, s.startedDay]));
+  const stopped = view?.stopped.filter(s => !activeSupplements.some(a => a.supplementKey === s.key));
+  const available = view?.choices.map(({ key, name, dose, unit }) => ({
+    key, name, defaultDose: dose ?? undefined, defaultUnit: unit ?? undefined,
+  })) ?? SUPPLEMENT_OPTIONS;
+  const allOptions = available.filter(
     opt => !activeSupplements.some(s => s.supplementKey === opt.key),
   );
   // The name is the search trimmed and cut to 100 code points, as on the iPhone, whose search box has no limit either (US-06 AC31).
@@ -172,7 +181,7 @@ useEffect(() => {
                 onChange={e => onSupplementChange(s.supplementKey, s.supplementName, s.doseValue, e.target.value || null)}
               >
                 <option value="">Unit</option>
-                {SUPPLEMENT_DOSE_UNITS.map(unit => <option key={unit} value={unit}>{unit}</option>)}
+                {(view?.units ?? SUPPLEMENT_DOSE_UNITS).map(unit => <option key={unit} value={unit}>{unit}</option>)}
               </select>
               <button
                 type="button"
@@ -184,11 +193,23 @@ useEffect(() => {
                 ×
               </button>
             </div>
+            {started.has(s.supplementKey) && <span className="md-row-meta">Since {formatShortDate(started.get(s.supplementKey)!)}</span>}
             {refusedDose(s) && (
               <span className="error-message" id={doseErrorId(row)} role="alert">{SUPPLEMENT_DOSE_REFUSED}</span>
             )}
           </Fragment>
         ))}
+
+        {!!stopped?.length && <>
+          <h4 className="mh-group-label">Stopped</h4>
+          {stopped.map(s => <div key={s.key} className="mh-record-row">
+            <span>{s.name}
+              {s.dose != null && <span className="md-row-meta">{s.dose} {s.unit}</span>}
+              {s.stoppedDay && <span className="md-row-meta">Stopped {formatShortDate(s.stoppedDay)}</span>}
+            </span>
+            <button type="button" className="md-back" onClick={() => addSupplement(s.key, s.name, s.dose ?? undefined, s.unit ?? undefined)}>Taking again</button>
+          </div>)}
+        </>}
 
         {/* Add other supplement: a row like Add a blood test, its search behind it. */}
         <div className="supplement-add mh-add-test" ref={supplementDropdownRef} onBlur={e => {

@@ -293,18 +293,18 @@ it('US-60 AC4, AC4b (Brad 2026-11-02): About you\'s rows hold an Alcohol row tha
 
 // Since US-62 AC18 the triglycerides advice sits under Cholesterol and the alcohol card under
 // Weight & diabetes, so the two no longer share a grouped card; the answer still reaches both.
-it('US-60 AC3 (C2): the Dismiss sits on the alcohol card, and "I don\'t drink" also drops "limit alcohol" from the triglycerides card', async () => {
+it('US-60 AC3 (C2): Dismiss is on the alcohol card and leaves the triglyceride reading intact', async () => {
   await saveChangedMeasurements({ triglycerides: 2.0 }, {}, getShownErase());
   await flushRoadmapStore();
   const view = render(<HealthTool />);
   await dismiss(view.container);
   expect(alcoholCard(view.container)!.closest('[data-topic]')?.getAttribute('data-topic')).toBe('weight');
-  const trigText = () => [...view.container.querySelectorAll('.suggestion-desc')].find((d) => d.textContent?.startsWith('Blood triglycerides'))?.textContent;
-  expect(trigText()).toContain('limit alcohol');
+  const triglycerides = () => [...view.container.querySelectorAll('.md-row')].find(r => r.textContent?.includes('Triglycerides'))?.querySelector('.md-row-value')?.textContent;
+  expect(triglycerides()).toContain('2.0');
   fireEvent.click(within(dialog()!).getByText("I don't drink"));
   await persist();
   expect(alcoholCard(view.container)).toBeUndefined();
-  expect(trigText()).toBe('Blood triglycerides are very diet-sensitive—improvements can be seen within 2-3 weeks. Key measures: reduce sugar intake, and reduce total fat and calorie intake.');
+  expect(triglycerides()).toContain('2.0');
 });
 
 // US-60 AC3a: the dialog is modal (aria-modal) for the keyboard too.

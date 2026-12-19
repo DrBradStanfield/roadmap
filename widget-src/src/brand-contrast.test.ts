@@ -99,9 +99,9 @@ describe('web redesign §1 — each use is on the right token', () => {
     expect(textInSuccess).toEqual([]);
   });
 
-  it('US-20 AC4a: the feedback thank-you and a normal stat status are in the text green', () => {
+  it('US-20 AC4a: the thank-you uses text green and plain stat details use neutral gray', () => {
     expect(css).toMatch(/\.feedback-success \{\s*color: var\(--color-brand-text\);/);
-    expect(css).toMatch(/\.stat-status\.status-normal \{\s*color: var\(--color-brand-text\);/);
+    expect(css).toMatch(/\.stat-status \{[^}]*color: var\(--color-gray-medium\);/);
   });
 
   // Opacity blends the text green into its background: 0.7 over white is about 3:1.

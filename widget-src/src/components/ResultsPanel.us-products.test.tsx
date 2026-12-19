@@ -98,6 +98,8 @@ describe('US-61 AC4/AC5: blocks for a known adult in the US, on the Shopify buil
     }
     // Fiber sits in the grouped Nutrition card, which the overlay never touches.
     expect(container.querySelector('.grouped-card .us-product')).toBeNull();
+    expect(container.querySelectorAll('.us-ownership')).toHaveLength(1);
+    expect(container.querySelector('.mh-status, .suggestion-urgent')).toBeNull();
   });
 
   it('each block shows its line and a link to its product with the web UTM tag, in a new tab', () => {

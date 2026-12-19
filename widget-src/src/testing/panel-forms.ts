@@ -1,25 +1,21 @@
-// InputPanel's props for a test, with the forms HealthTool would hand it (US-30 AC13): health-core's planForms
-// over the same inputs merged with the saved values under them (HealthTool's effectiveInputs), answers and plan
-// basis, with HealthTool's unit rule (a field's chip, else the page's units).
-import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, METRIC_TO_FIELD, type ApiMeasurement, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
-import { medicineInputs, planForms, type PlanForms, type PlanFormsInput } from '@roadmap/health-core/plan-forms';
+import { screeningsToInputs, type ApiScreening } from '@roadmap/health-core/mappings';
+import { recordScreeningForms } from '@roadmap/health-core/record-screening-form';
+import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 import type { HealthInputs } from '@roadmap/health-core/types';
-import type { UnitSystem } from '@roadmap/health-core/units';
 
-interface PanelSource {
-  inputs: Partial<HealthInputs>;
-  previousMeasurements?: ApiMeasurement[];
-  medications: ApiMedication[];
-  screenings?: ApiScreening[];
-  planBasis: PlanFormsInput['planBasis'];
-  unitSystem: UnitSystem;
-  unitOverrides?: Record<string, UnitSystem>;
+/** Give the record builder the age specified by the panel fixture at its test clock. */
+export function panelForms(age: number | undefined, sex: HealthInputs['sex'], rows: ApiScreening[]) {
+  const now = new Date();
+  const file = createEmptyFile({ deviceId: 'panel', now: now.toISOString() });
+  return recordScreeningForms(file, now, {
+    inputs: { sex, birthYear: age === undefined ? undefined : now.getUTCFullYear() - age },
+    unitSystem: 'si', screenings: screeningsToInputs(rows, now), medications: {}, currentRows: [],
+  });
 }
 
-/** The props with `forms` added. Typed loosely, as the tests' prop literals are (their unit strings widen). */
-export function withForms<P extends object>(props: P): P & { forms: PlanForms } {
-  const { inputs, previousMeasurements = [], medications, screenings = [], planBasis, unitSystem, unitOverrides = {} } = props as unknown as PanelSource;
-  const { waistCm: _waist, systolicBp: _sys, diastolicBp: _dia, ...confirmed } = inputs;
-  return { ...props, forms: planForms({ ...medicineInputs(mergeLongitudinalInputs(confirmed, previousMeasurements)), medications: medicationsToInputs(medications), screenings: screeningsToInputs(screenings),
-    planBasis, sex: inputs.sex, unitFor: (metric) => unitOverrides[METRIC_TO_FIELD[metric]] ?? unitSystem }) };
+export function withForms<P extends object>(props: P) {
+  const { inputs, screenings = [], planBasis } = props as {
+    inputs: Partial<HealthInputs>; screenings?: ApiScreening[]; planBasis?: { screeningAge?: number } | null;
+  };
+  return { ...props, forms: panelForms(planBasis?.screeningAge, inputs.sex, screenings) };
 }

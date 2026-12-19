@@ -1,27 +1,15 @@
 // @vitest-environment jsdom
-/**
- * US-62 AC40: My health draws a question part only where HealthTool's forms (health-core plan-forms.ts)
- * name its section, and draws what InputPanel's renderer for it returns. If a renderer draws a
- * section the forms do not name, the question is dropped from the page; if the forms name one the
- * renderer does not draw, a suggestion is placed on a question that is not there. For generated
- * records, every section a renderer draws is named by the forms, and every section they name is drawn.
- * Since US-30 AC13 InputPanel draws the medicine sections from the forms it is handed, and since US-30 AC14 the
- * screening sections too. Since the forms and InputPanel's old gates agree on every real record, these
- * comparisons cannot tell a read of the forms from a gate of its own; the last describe pins the read, with forms
- * that deliberately disagree with the eligibility rule. The screening sweep was written while InputPanel kept its
- * own screening gates (SH-PLAN-5); the rule itself now rests on the snapshot in
- * screening-sections-characterisation.test.tsx, written then.
- */
+// US-62 AC40: the panel draws the screening sections supplied by the record screen.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { mulberry32 } from '@roadmap/health-core/plan-topics.fixtures';
-import { medicationsToInputs, screeningsToInputs, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
+import { type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { InputPanel } from './InputPanel';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
-import type { FormSlots, Placement } from './MyHealth';
-import { medicineInputs, planForms, type PlanForms } from '@roadmap/health-core/plan-forms';
-import { screeningForm } from '@roadmap/health-core/input-form';
+import type { FormSlots } from './MyHealth';
+import { panelForms } from '../testing/panel-forms';
+import type { RecordScreeningForms } from '@roadmap/health-core/record-screening-form';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -59,10 +47,12 @@ function record(seed: number): Record {
 }
 
 /** The sections InputPanel's renderers draw for the record: a renderer that returns anything draws its section. */
-function drawn(rec: Record, forms: PlanForms = formsOf(rec)): string[] {
-  let slots: FormSlots | null = null;
+function drawn(rec: Record, forms: RecordScreeningForms = formsOf(rec)): string[] {
+
   const props = {
-    children: (form: FormSlots) => { slots = form; return null; },
+    children: (form: FormSlots) => <div data-panel>
+      {forms.screenings.map(section => <div key={section.id} data-section={section.id}>{form.screening(section)}</div>)}
+    </div>,
     inputs: rec.inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
@@ -71,25 +61,20 @@ function drawn(rec: Record, forms: PlanForms = formsOf(rec)): string[] {
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: rec.basis, forms, grading: {},
   };
-  render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>);
-  const form = slots as FormSlots | null;
-  if (!form) throw new Error('InputPanel handed no slots');
-  const place: Placement = { on: () => null, in: () => null, noteShown: () => true };
-  const parts: Array<[string, unknown]> = [
-    ['lipid-medications', form.lipidMedications(place)], ['weight-medications', form.weightMedications(place)],
-    ['cancer-screening', form.screening(place)], ['bone-density', form.boneDensity(place)],
-  ];
-  return parts.filter(([, node]) => node !== null && node !== undefined && node !== false).map(([id]) => id).sort();
+  const { container, unmount } = render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>);
+  expect(container.querySelector('[data-panel]')).not.toBeNull();
+  const drawn = [...container.querySelectorAll('[data-section]')].filter(el => el.querySelector('.screening-group')).map(el => el.getAttribute('data-section')!);
+  unmount();
+  return drawn.sort();
 }
 
 /** HealthTool's forms for the record, which it hands InputPanel. */
-const formsOf = (rec: Record) => planForms({ ...medicineInputs(rec.inputs), medications: medicationsToInputs(rec.medications), screenings: screeningsToInputs(rec.screenings),
-  planBasis: rec.basis, sex: rec.inputs.sex, unitFor: () => 'si' });
+const formsOf = (rec: Record) => panelForms(rec.basis?.screeningAge, rec.inputs.sex, rec.screenings);
 
 /** The sections HealthTool's forms name for the same record. */
 function named(rec: Record): string[] {
   const forms = formsOf(rec);
-  return [...forms.medications, ...forms.screenings].map(s => s.id).sort();
+  return forms.screenings.map(s => s.id).sort();
 }
 
 describe("US-62 AC40: HealthTool's forms name exactly the sections InputPanel's renderers draw", () => {
@@ -97,7 +82,7 @@ describe("US-62 AC40: HealthTool's forms name exactly the sections InputPanel's 
 
   it('the generated records reach every section, drawn and not', () => {
     const all = seeds.map(seed => named(record(seed)));
-    for (const id of ['lipid-medications', 'weight-medications', 'cancer-screening', 'bone-density']) {
+    for (const id of ['cancer-screening', 'bone-density']) {
       expect(all.some(ids => ids.includes(id)), `${id} named`).toBe(true);
       expect(all.some(ids => !ids.includes(id)), `${id} not named`).toBe(true);
     }
@@ -141,18 +126,19 @@ describe('US-62 AC40, SH-PLAN-5: the screening sections at every age, sex and op
 
 describe('US-30 AC14: InputPanel draws the screening sections the forms hold, not its own eligibility', () => {
   const man = (age: number): Record => ({ inputs: { sex: 'male', heightCm: 170 }, basis: { age, screeningAge: age }, screenings: [], medications: [] });
-  const screeningsDrawn = (rec: Record, forms: PlanForms) => drawn(rec, forms).filter(id => SCREENING_IDS.includes(id));
+  const screeningsDrawn = (rec: Record, forms: RecordScreeningForms) => drawn(rec, forms).filter(id => SCREENING_IDS.includes(id));
   const BOTH = ['bone-density', 'cancer-screening']; // sorted, as drawn and named return them
 
   it('an eligible man of 60 handed forms with no screening section draws neither', () => {
     const rec = man(60);
     expect(named(rec).filter(id => SCREENING_IDS.includes(id))).toEqual(BOTH); // the rule would draw both
+    expect(drawn(rec)).toEqual(BOTH);
     expect(screeningsDrawn(rec, { ...formsOf(rec), screenings: [] })).toEqual([]);
   });
 
   it('an ineligible man of 20 handed both sections draws both', () => {
     const rec = man(20);
     expect(named(rec).filter(id => SCREENING_IDS.includes(id))).toEqual([]); // the rule would draw neither
-    expect(screeningsDrawn(rec, { ...formsOf(rec), screenings: screeningForm(60, 'male', {}), screeningNote: null })).toEqual(BOTH);
+    expect(screeningsDrawn(rec, { ...formsOf(rec), screenings: panelForms(60, 'male', []).screenings, screeningNote: null })).toEqual(BOTH);
   });
 });

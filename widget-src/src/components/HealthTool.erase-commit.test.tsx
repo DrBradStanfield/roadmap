@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { changeDose, openRecordSheet, recordButton } from '../testing/record-sheet';
 /**
  * US-16 AC2d: the shown erase moves when the new record is on screen. A page
  * re-read that brings another device's erase shows it in a later task than
@@ -214,9 +215,13 @@ const writers: Record<string, Writer> = {
   },
   'a medication dose, flushed as the page hides': {
     seed: seedProfile,
-    open: async view => { await waitFor(() => expect(view.container.querySelector('#glp1-dose')).not.toBeNull()); },
-    onOld: view => view.container.querySelector('#glp1-dose') !== null,
-    fire: view => { fireEvent.change(view.container.querySelector('#glp1-dose')!, { target: { value: '1.7' } }); leave(); },
+    open: async view => {
+      await waitFor(() => expect(recordButton(view, /^GLP-1/i)).toBeTruthy());
+      const sheet = openRecordSheet(view, /^GLP-1/i);
+      fireEvent.change(sheet.getByLabelText('Dose'), { target: { value: '1.7' } });
+    },
+    onOld: view => !!view.container.querySelector('dialog select'),
+    fire: view => { fireEvent.click(view.getByText('Save')); leave(); },
     written: file => file.medications.filter(m => m.doseValue === 1.7),
   },
   'a supplement dose, flushed as the page hides': {
@@ -229,7 +234,7 @@ const writers: Record<string, Writer> = {
   'a screening answer, flushed as the page hides': {
     // 178 cm, 101.4 kg, born 1960: the DEXA question shows.
     seed: seedProfile,
-    open: async view => { await waitFor(() => expect(view.container.querySelector('#dexa-screening')).not.toBeNull()); },
+    open: async view => { await waitFor(() => expect(recordButton(view, /bone density/i)).toBeTruthy()); openRecordSheet(view, /bone density/i); },
     onOld: view => view.container.querySelector('#dexa-screening') !== null,
     fire: view => { fireEvent.change(view.container.querySelector('#dexa-screening')!, { target: { value: 'dexa_scan' } }); leave(); },
     written: file => (JSON.stringify(file.screenings ?? {}).includes('dexa_scan') ? [file.screenings] : []),
@@ -396,8 +401,8 @@ describe('US-16 AC2d: a write asked before an erase is shown does not land in th
     await seedProfile();
     const view = render(<HealthTool />);
     await act(async () => { await drain(); });
-    await waitFor(() => expect(view.container.querySelector('#glp1-dose')).not.toBeNull());
-    fireEvent.change(view.container.querySelector('#glp1-dose')!, { target: { value: '1.7' } }); // saves in 300 ms, under the old erase
+    await waitFor(() => expect(view.container.querySelector('[data-topic="weight"] .mh-record-row')).not.toBeNull());
+    changeDose(view, /^GLP-1/i, '1.7'); // saves in 300 ms, under the old erase
     await anotherDeviceErasesAndPageShowsIt('answers'); // the new record lacks only the weight
     const weight = await waitFor(() => view.container.querySelector<HTMLInputElement>('#weightKg')!);
     act(() => { weight.focus(); });

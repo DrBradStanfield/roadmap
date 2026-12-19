@@ -6,11 +6,10 @@
  * localStorage; the form is a stub that hands back HealthTool's handlers,
  * or the real form when a test types into its blood-test grid.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, waitFor, act, fireEvent } from '@testing-library/react';
 import { buildChatContextJson, type ChatContextPayload } from '@roadmap/health-core/chat-context';
 import { calculateEGFR } from '@roadmap/health-core/calculations';
-import type { HealthResults } from '@roadmap/health-core/types';
 import { useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { pickDraftDate, typeInto } from '../testing/matrix-gestures';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
@@ -22,24 +21,12 @@ vi.mock('../lib/server-api', async (importOriginal) => ({
   trackProductEvent: vi.fn(),
 }));
 vi.mock('../lib/chat-api', () => ({ listConversations: () => Promise.resolve(null), getChatGate: () => null }));
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const seen = vi.hoisted(() => ({ panel: null as null | Record<string, any>, results: null as HealthResults | null, tiles: [] as Array<{ label: string; value: string }>, chat: null as null | (() => ChatContextPayload | null), realPanel: false }));
+const seen = vi.hoisted(() => ({ chat: null as null | (() => ChatContextPayload | null) }));
+const kidney = () => [...document.querySelectorAll('[data-topic="bloodPressure"] .md-row')]
+  .find(r => r.querySelector('.md-row-label')?.textContent === 'eGFR');
 vi.mock('./ChatEmbed', () => ({ ChatEmbed: ({ guestInputs }: { guestInputs: () => ChatContextPayload | null }) => { seen.chat = guestInputs; return null; } }));
 vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
-vi.mock('./InputPanel', async (importOriginal) => {
-  const { InputPanel: Real } = await importOriginal<typeof import('./InputPanel')>();
-  return { InputPanel: (props: Parameters<typeof Real>[0]) => { seen.panel = props; return seen.realPanel ? <Real {...props}/> : null; } };
-});
-vi.mock('../hooks/usePlanRows', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../hooks/usePlanRows')>();
-  return { ...real, usePlanRows: (options: Parameters<typeof real.usePlanRows>[0]) => {
-    const rows = real.usePlanRows(options);
-    seen.results = options.results;
-    seen.tiles = rows.tiles;
-    return rows;
-  } };
-});
 
 import { HealthTool } from './HealthTool';
 import { seedOpenLabValues } from '../testing/seed-record';
@@ -56,24 +43,18 @@ async function seed(creatinine: Array<[value: number, day: string]>, lab: [value
   await flushRoadmapStore();
 }
 
-// The eGFR tile the plan hands My health (on the creatinine page since US-62 AC26).
-const eGFRTile = (_container: HTMLElement) => seen.tiles
-  ?.find((t) => t.label === 'eGFR')?.value;
 const chatEGFR = () => JSON.parse(buildChatContextJson(seen.chat!()!)!).derivedValues.eGFR;
 
 useHealthToolLifecycle();
-beforeEach(() => { seen.panel = null; seen.results = null; seen.chat = null; seen.realPanel = false; });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('US-07 AC7: the widget reads the lab eGFR', () => {
   it('US-07 AC7: a misread creatinine (15 µmol/L) saved on the lab eGFR\'s day: tile 40, protein 1.0 g/kg, no high-potassium card, chat eGFR 40', async () => {
     await seed([[15, '2026-09-01']], [40, '2026-09-01']);
     const view = render(<HealthTool />);
-    await waitFor(() => expect(seen.results?.eGFR).toBe(40));
-    const results = seen.results!;
-    expect(eGFRTile(view.container)).toContain('40');
-    expect(results.proteinTarget).toBe(Math.round(results.idealBodyWeight! * 1.0));
-    expect(results.suggestions.map((s) => s.id)).not.toContain('high-potassium');
+    await waitFor(() => expect(kidney()?.textContent).toContain('Lab result'));
+    expect(kidney()?.querySelector('.md-row-latest')?.textContent).toBe('40');
+    expect(view.container.textContent).not.toContain('Increase potassium');
     await waitFor(() => expect(seen.chat).toBeTruthy());
     expect(chatEGFR()).toBe(40);
   });
@@ -83,9 +64,8 @@ describe('US-07 AC7: the widget reads the lab eGFR', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW });
     // Saved creatinine before the lab eGFR; one typed and dated after it.
     await seed([[80, '2026-06-01']], [40, '2026-08-01']);
-    seen.realPanel = true;
     const view = render(<HealthTool />);
-    await waitFor(() => expect(seen.results?.eGFR).toBe(40));
+    await waitFor(() => expect(kidney()?.querySelector('.md-row-latest')?.textContent).toBe('40'));
     const matrix = () => view.container.querySelector('.bt-timeline-title')!.closest('.bt-timeline') as HTMLElement;
     const cell = () => [...matrix().querySelectorAll('.bt-row')]
       .find((r) => r.querySelector('.bt-name-label')?.textContent === 'Creatinine')!.querySelector('.bt-cell-draft input') as HTMLInputElement;
@@ -93,13 +73,12 @@ describe('US-07 AC7: the widget reads the lab eGFR', () => {
     pickDraftDate(matrix(), '2026-08-15');
     typeInto(cell(), '80');
     await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
-    expect(seen.results?.eGFR).toBe(40); // typed, not saved: the lab's eGFR still stands
-    expect(seen.results?.eGFRFromLab).toBe(true);
+    expect(kidney()?.querySelector('.md-row-latest')?.textContent).toBe('40'); // typed, not saved: the lab's eGFR still stands
+    expect(kidney()?.textContent).toContain('Lab result');
 
     fireEvent.keyDown(cell(), { key: 'Enter' }); // saved on 15 Aug, after the lab's day
-    const age = seen.results!.age!;
-    await waitFor(() => expect(seen.results?.eGFR).toBe(Math.round(calculateEGFR(80, age, 'female'))));
-    expect(seen.results?.eGFRFromLab).toBeUndefined();
+    await waitFor(() => expect(kidney()?.textContent).toContain('Calculated'));
+    expect(kidney()?.querySelector('.md-row-latest')?.textContent).toBe(String(Math.round(calculateEGFR(80, 76, 'female'))));
   });
 
   it('US-07 AC7 tests: the next test reads the real clock again', () => {
