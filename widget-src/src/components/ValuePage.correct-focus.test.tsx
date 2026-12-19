@@ -39,7 +39,7 @@ const after = [...before.filter(r => !r.id.endsWith('1')), row('s1b', 'systolic_
 function bpPage(onSave: Save) {
   const props = (history: ApiMeasurement[]) => ({
     tiles: [], onOpen: () => {}, subject: { kind: 'bp' as const }, history, labValues: [],
-    ctx: { grading: { sex: 'male' as const }, plan: null, unitOf: () => 'si' as const }, onSave, onClose: () => {}, dirtyRef: { current: false },
+    ctx: { unitOf: () => 'si' as const }, onSave, onClose: () => {}, dirtyRef: { current: false },
   });
   const view = render(<ValuePage {...props(before)}/>);
   const corrects = () => [...view.container.querySelectorAll('.md-history-correct')] as HTMLButtonElement[];
@@ -88,7 +88,7 @@ describe('US-03 AC10 (H302): the focus after a blood pressure\'s Correct saves o
     fireEvent.change(p.diastolic(), { target: { value: '80' } });
     // The record read again without that day (an erase elsewhere) while the form was open.
     p.view.rerender(<ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'bp' }} history={before.slice(0, 2)} labValues={[]}
-      ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
+      ctx={{ unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
     expect(p.corrects()).toHaveLength(1);
     await act(async () => { fireEvent.submit(p.form()); });
     await settled();

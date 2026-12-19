@@ -35,7 +35,7 @@ function weightPage() {
   const onCorrect = vi.fn(() => new Promise<CorrectStatus>((resolve) => { answer = resolve; }));
   const props = (history: ApiMeasurement[]) => ({
     tiles: [], onOpen: () => {}, subject: { kind: 'core' as const, metric: 'weight' as const }, history, labValues: [],
-    ctx: { grading: { sex: 'male' as const }, plan: null, unitOf: () => 'si' as const }, onSave: vi.fn(), onCorrect,
+    ctx: { unitOf: () => 'si' as const }, onSave: vi.fn(), onCorrect,
     onClose: () => {}, dirtyRef: { current: false },
   });
   const view = render(<ValuePage {...props(before)}/>);
@@ -103,7 +103,7 @@ describe('US-04 AC7 (H411): the same in the vitals grid', () => {
     const onCorrectValue = vi.fn(() => new Promise<CorrectStatus>((resolve) => { answer = resolve; }));
     const grid = (history: ApiMeasurement[]) => (
       <StartingInfoVitals vitalsHistory={history} unitSystem="si" onSave={vi.fn()} onCorrectValue={onCorrectValue} formStage={4}
-        plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>
+        unitOverrides={{}} onToggleFieldUnit={() => {}}/>
     );
     const view = render(grid([weight('w1', 82, DAYS[1])]));
     const weightRow = () => [...view.container.querySelectorAll('.bt-row')]

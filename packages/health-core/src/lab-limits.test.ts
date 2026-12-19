@@ -161,9 +161,6 @@ describe('US-12 AC20 — the cutoff set holds every threshold', () => {
   };
   /** The plan's own files: what they compare an input against must be a grading line (adversary R7). */
   const PLAN_FILES = ['suggestions.ts', 'suggestions-screening.ts', 'suggestions-lipids.ts', 'suggestions-lifestyle.ts', 'suggestions-metabolic.ts', 'suggestions-supplements.ts', 'suggestions-context.ts', 'bp-tier.ts', 'medication-cascades.ts', 'calculations.ts', 'calc-basic.ts', 'kidney.ts', 'calc-grades.ts', 'suggestions-lifestyle-always.ts', 'plan-measures.ts', 'record-plan.ts', 'evidence.ts', 'evidence-general.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'evidence-screening.ts', 'plan.ts', 'plan-inputs.ts', 'plan-series.ts', 'whtr-series.ts', 'reminders.ts', 'reminder-schedule.ts'];
-  /** The tiles and grids: their comparisons must be label lines. The grids' grades moved from the
-   *  widget's blood-test-cell.ts into row-grade.ts (US-62 AC8), which both apps read. */
-  const LABEL_FILES = ['stat-tiles.ts', 'row-grade.ts'];
   const STATUS_FUNCTIONS = /export function get\w+Status\([^)]*\)[^{]*\{[\s\S]*?\n\}/g;
   const source = (file: string) => readFileSync(join(here, file), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
   /** The `get…Status` functions (kidney.ts, calc-grades.ts, moved out of calculations.ts) are the tiles' status words: label code, not the plan's. */
@@ -191,8 +188,7 @@ describe('US-12 AC20 — the cutoff set holds every threshold', () => {
   /** Each scan, its lines, and the fewest comparisons it must find (so an empty match fails). */
   const SCANS: Array<[string, () => string, (field: LimitField) => readonly number[], number]> = [
     ['plan files', () => PLAN_FILES.map(planCode).join('\n'), (field) => LIMIT_CUTOFFS[field], 40],
-    ['kidney.ts and calc-grades.ts get…Status', statusCode, (field) => LIMIT_LABEL_CUTOFFS[field], 8],
-    ['tiles and grids', () => LABEL_FILES.map(source).join('\n'), (field) => LIMIT_LABEL_CUTOFFS[field], 10],
+    ['full-plan tiles and status functions', () => source('stat-tiles.ts') + '\n' + statusCode(), (field) => LIMIT_LABEL_CUTOFFS[field], 8],
   ];
 
   it.each(SCANS)('%s compare a graded input only against their own lines', (_name, code, lines, minimum) => {

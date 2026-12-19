@@ -2,7 +2,7 @@
 // and a saved column's empty slot, which the vitals matrix shares.
 
 import type { MetricType } from '@roadmap/health-core/units';
-import { type CellUnit, type Grading, blockBadNumericKeys } from '../lib/blood-test-cell';
+import { type CellUnit, blockBadNumericKeys } from '../lib/blood-test-cell';
 import { NumericInputCell } from './NumericInputCell';
 
 /** What two typed cells for one test on one day say, on both (US-03 AC3). */
@@ -11,11 +11,7 @@ export const SAME_SLOT = 'This test already has a value on that day in another c
 interface DraftCellProps {
   metric: MetricType;
   display: CellUnit;
-  grading: Grading;
   value: string;
-  /** What the cell saves, graded instead of its shown text (an Lp(a) cell
-   *  typed in another unit, US-05 AC2). */
-  valueSI?: number;
   /** Why the typed value cannot be saved as it stands (`SAME_SLOT`). */
   error?: string | null;
   /** As BackfillCell's. */
@@ -27,14 +23,12 @@ interface DraftCellProps {
   onChange: (v: string) => void;
 }
 
-export function DraftCell({ metric, display, grading, value, valueSI, error, validationResult, active, onFocus, onBlur, onEnter, onChange }: DraftCellProps) {
+export function DraftCell({ metric, display, value, error, validationResult, active, onFocus, onBlur, onEnter, onChange }: DraftCellProps) {
   return (
     <NumericInputCell
       metric={metric}
       display={display}
-      grading={grading}
       value={value}
-      valueSI={valueSI}
       externalError={error}
       validationResult={validationResult}
       onChange={onChange}

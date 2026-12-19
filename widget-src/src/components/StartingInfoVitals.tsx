@@ -11,20 +11,12 @@
 // (sys+dia share a date) — sparse cells render an empty backfill input, just
 // like the blood-test matrix. A shared draft column on the right lets the user
 // add a new reading for any vital at one date.
-//
-// Status thresholds (IBW for weight, WHtR < 0.5 for waist, BP < 120/80) depend
-// on the plan; they live in health-core (row-grade.ts) beside `statusOf`, so
-// the iPhone grades by the same lines. Everything else reuses the `.bt-*` CSS,
-// the matrix's `Sparkline`, `NumericInputCell`, `DraftDateCell`, and `UnitChip`.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue, bpTargetFor } from '@roadmap/health-core/units';
+import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue } from '@roadmap/health-core/units';
 import { formatDisplayValue, getDisplayLabel } from '@roadmap/health-core/units-display';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { typedText } from '@roadmap/health-core/typed-number';
-import { bpStatus, limitUngraded, pressureStatus, valueStatus, type GradeContext, type PressureReading } from '@roadmap/health-core/row-grade';
-import { limitText, LIMIT_NOT_GRADED, type Comparator } from '@roadmap/health-core/lab-limits';
-import { rowTarget } from '@roadmap/health-core/row-target';
+import { limitText, type Comparator } from '@roadmap/health-core/lab-limits';
 import { PRESSURE_NEEDS_BOTH } from '@roadmap/health-core/pressure-halves';
 import { slotOf } from '../lib/matrix-save';
 import {
@@ -34,7 +26,7 @@ import {
 } from '../lib/blood-test-cell';
 import { VITALS_DRAFT_KEY } from '../lib/storage';
 import { FIELD_OF, vitalsCellsOf, type VitalsKey } from '../lib/vitals-cells';
-import { buildColumns, type DateColumn } from '../lib/vitals-columns';
+import { buildColumns } from '../lib/vitals-columns';
 import { useMatrixDraft, type CellRef } from '../lib/useMatrixDraft';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
@@ -46,7 +38,7 @@ import { NumericInputCell } from './NumericInputCell';
 import { DraftDateCell } from './DraftDateCell';
 import { BpInputCell } from './BpInputCell';
 import { UnitChip } from './UnitChip';
-import { ROWS, type RowConfig, type StartingInfoVitalsProps } from './StartingInfoVitalsProps';
+import { ROWS, type StartingInfoVitalsProps } from './StartingInfoVitalsProps';
 
 /** Inject a vitals value into the matrix from outside (e.g. the chatbot).
  *  `value` is in `fromUnit`, and the cell keeps it in that unit, as typed;
@@ -65,31 +57,11 @@ export type VitalsPrefillFn = (
 
 export function StartingInfoVitals({
   vitalsHistory, unitSystem, onSave, onCorrectValue,
-  formStage, plan, knownMinor, onWeightAnswered, weightRef, rested, withoutWeight, unitOverrides, onToggleFieldUnit, startUnitOf,
+  formStage, onWeightAnswered, weightRef, rested, withoutWeight, unitOverrides, onToggleFieldUnit, startUnitOf,
   prefillRef, flushRef, onHoldsText, drawSaved = true,
 }: StartingInfoVitalsProps) {
   const rows = withoutWeight ? ROWS.filter(r => r.kind !== 'simple' || r.metric !== 'weight') : ROWS;
-  // The plan's systolic target; none, and no BP colours, with no plan. A known
-  // minor gets no adult weight or BP target or colour (US-07 AC6); the waist
-  // line, half the height, is also used in children, so it stays.
-  const adult = !knownMinor;
-  const bpSysTarget = plan && adult ? bpTargetFor(plan.age) : undefined;
-  // What a saved value is graded against, as the phone rows grade it (row-grade.ts): a limit only when certain (US-12 AC21).
-  const ctx: GradeContext = { grading: adult ? {} : null, plan };
-  /** A column's blood pressure as graded, both halves with their limits; none for a half-pair. */
-  const pressureOf = (c: DateColumn): PressureReading | null => c.sys == null || c.dia == null ? null
-    : { value: c.sys, comparator: c.limits?.sys, dia: { value: c.dia, comparator: c.limits?.dia } };
-
   const fieldUnit = (field: 'weightKg' | 'waistCm'): UnitSystem => unitOverrides[field] ?? unitSystem;
-
-  // Reference labels (per row, in the row's display unit): rowTarget's, which
-  // the phone's rows print too.
-  const refLabel = (row: RowConfig): string | null => rowTarget(
-    row.kind === 'bp' ? 'blood_pressure' : row.metric,
-    row.kind === 'bp' ? unitSystem : fieldUnit(row.metric === 'weight' ? 'weightKg' : 'waistCm'),
-    knownMinor ? null : {},
-    plan,
-  )?.full ?? null;
 
   const dateColumns = useMemo(() => buildColumns(vitalsHistory), [vitalsHistory]);
 
@@ -153,19 +125,17 @@ export function StartingInfoVitals({
   const setBackfill = (date: string, key: VitalsKey, typed: string) =>
     type([date, key], typed, key === 'weight' || key === 'waist' ? unitFor(key) : undefined);
 
-  // Trend series (SI, oldest → newest) + last value/status per row.
+  // Trend series (SI, oldest → newest).
   const trend = useMemo(() => {
     const weight: number[] = [], waist: number[] = [], sysSeries: number[] = [];
     // Which trend points were printed as a limit: drawn hollow, off the line, as the phone rows draw them (US-12 AC20).
     const limits = { weight: [] as boolean[], waist: [] as boolean[], bp: [] as boolean[] };
-    let lastW: DateColumn | undefined, lastWa: DateColumn | undefined, lastBp: PressureReading | undefined;
     for (const c of dateColumns) {
-      if (c.weight != null) { weight.push(c.weight); limits.weight.push(!!c.limits?.weight); lastW = c; }
-      if (c.waist != null) { waist.push(c.waist); limits.waist.push(!!c.limits?.waist); lastWa = c; }
-      const bp = pressureOf(c);
-      if (bp) { sysSeries.push(bp.value); limits.bp.push(!!bp.comparator || !!bp.dia?.comparator); lastBp = bp; }
+      if (c.weight != null) { weight.push(c.weight); limits.weight.push(!!c.limits?.weight); }
+      if (c.waist != null) { waist.push(c.waist); limits.waist.push(!!c.limits?.waist); }
+      if (c.sys != null && c.dia != null) { sysSeries.push(c.sys); limits.bp.push(!!c.limits?.sys || !!c.limits?.dia); }
     }
-    return { weight, waist, sysSeries, limits, lastW, lastWa, lastBp };
+    return { weight, waist, sysSeries, limits };
   }, [dateColumns]);
 
   // Columns = existing dates + always-on draft column.
@@ -310,7 +280,6 @@ export function StartingInfoVitals({
             {/* Metric rows */}
             {rows.map((row, rowIdx) => {
               const last = rowIdx === rows.length - 1 ? ' bt-row-last' : '';
-              const ref = refLabel(row);
               const nameCell = (
                 <div className="bt-cell-name">
                   <div className="bt-name-label">{row.label}</div>
@@ -322,7 +291,6 @@ export function StartingInfoVitals({
                   ) : (
                     <UnitChip label="mmHg"/>
                   )}
-                  {ref && <div className="bt-ref-label">{ref}</div>}
                 </div>
               );
 
@@ -330,8 +298,6 @@ export function StartingInfoVitals({
                 const display = fieldUnit(row.field as 'weightKg' | 'waistCm');
                 const sparkPoints = (row.metric === 'weight' ? trend.weight : trend.waist)
                   .map(si => fromCanonicalValue(row.metric, si, display));
-                const lastCol = row.metric === 'weight' ? trend.lastW : trend.lastWa;
-                const lastStatus = lastCol ? valueStatus(row.metric, lastCol[row.metric]!, ctx, lastCol.limits?.[row.metric]) : null;
                 return (
                   <div key={row.metric} className={`bt-row${last}`} data-metric={row.metric}>
                     {nameCell}
@@ -382,7 +348,6 @@ export function StartingInfoVitals({
                         );
                       }
                       const comparator = c.col.limits?.[row.metric];
-                      const status = valueStatus(row.metric, v, ctx, comparator);
                       return (
                         <ValueCell
                           key={cellId}
@@ -391,8 +356,6 @@ export function StartingInfoVitals({
                           value={v}
                           comparator={comparator}
                           rowId={id}
-                          status={status}
-                          ungraded={limitUngraded(row.metric, status, ctx, { value: v, comparator })}
                           pinned={isPinned}
                           onActivate={() => setActiveCell(cellId)}
                           onDeactivate={unmark(cellId)}
@@ -404,7 +367,6 @@ export function StartingInfoVitals({
                     <div className="bt-row-filler"/>
                     <div className="bt-cell-trend">
                       {sparkPoints.length >= 2 && <Sparkline points={sparkPoints} limits={trend.limits[row.metric]}/>}
-                      <span className={`bt-status-tick bt-status-${lastStatus ?? 'none'}`}/>
                     </div>
                   </div>
                 );
@@ -412,7 +374,6 @@ export function StartingInfoVitals({
 
               // BP row.
               const bpSpark = trend.sysSeries;
-              const lastBpStatus = trend.lastBp ? pressureStatus(trend.lastBp, ctx) : null;
               return (
                 <div key="bp" className={`bt-row${last}`}>
                   {nameCell}
@@ -426,7 +387,6 @@ export function StartingInfoVitals({
                           dia={dia}
                           clash={bpClashes || bpTaken ? SAME_SLOT : refusal([null, 'sys']) ?? undefined}
                           active={activeCell === 'draft.bp'}
-                          previewStatus={bpStatus(parseLocalisedNumber(sys), parseLocalisedNumber(dia), bpSysTarget)}
                           onSysChange={v => setBpDraft('sys', v)}
                           onDiaChange={v => setBpDraft('dia', v)}
                           onEnter={commit}
@@ -448,7 +408,6 @@ export function StartingInfoVitals({
                           dia={dia}
                           clash={c.col.date === draft.date && bpClashes ? SAME_SLOT : refusal([c.col.date, 'sys']) ?? undefined}
                           active={activeCell === `${c.col.date}.bp`}
-                          previewStatus={bpStatus(parseLocalisedNumber(sys), parseLocalisedNumber(dia), bpSysTarget)}
                           pinned={isPinned}
                           backfill
                           onSysChange={v => setBackfill(c.col.date, 'sys', v)}
@@ -460,23 +419,16 @@ export function StartingInfoVitals({
                     // A saved reading, or the half of one a column holds, shown
                     // as it is ("130/—"): a pair is never typed over a value
                     // the user cannot see (US-03 AC2).
-                    // A limit half reads with its symbol, and the pair is graded only when certain (US-12 AC21).
-                    const reading = pressureOf(c.col);
-                    const status = reading ? pressureStatus(reading, ctx) : null;
-                    const ungraded = !!reading && limitUngraded('blood_pressure', status, ctx, reading);
                     const half = (v: number | undefined, comparator?: Comparator) => v == null ? '—' : comparator ? limitText(v, 0, comparator) : v;
                     return (
-                      <div key={`${c.col.date}.bp`} className={`bt-cell-value${isPinned ? ' bt-cell-pinned' : ''}`} title={ungraded ? LIMIT_NOT_GRADED : undefined}>
+                      <div key={`${c.col.date}.bp`} className={`bt-cell-value${isPinned ? ' bt-cell-pinned' : ''}`}>
                         <span className="bt-value-num bt-value-num--bp num">{half(c.col.sys, c.col.limits?.sys)}/{half(c.col.dia, c.col.limits?.dia)}</span>
-                        <span className={`bt-status-tick bt-status-${status ?? 'none'}`}/>
-                        {ungraded && <span className="hr-sr-only">{LIMIT_NOT_GRADED}</span>}
                       </div>
                     );
                   })}
                   <div className="bt-row-filler"/>
                   <div className="bt-cell-trend">
                     {bpSpark.length >= 2 && <Sparkline points={bpSpark} limits={trend.limits.bp}/>}
-                    <span className={`bt-status-tick bt-status-${lastBpStatus ?? 'none'}`}/>
                   </div>
                 </div>
               );

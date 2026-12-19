@@ -41,7 +41,7 @@ export interface FormSlots {
   planReady: boolean;
   pageOpen: boolean;
   guidesRow?: ReactNode;
-  renderPage: (tiles: StatTile[]) => ReactNode;
+  renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>) => ReactNode;
   rows: { open: (s: ValueSubject, from?: Element) => void; withoutWeight: boolean };
   vitalsCue: ReactNode;
   bloodCue: ReactNode;
@@ -279,7 +279,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
         ? settingsHost && createPortal(<SettingsSheet action={storageBar}>{settingsParts}</SettingsSheet>, settingsHost)
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}
       {/* Settings cover an open value page; it stays mounted, so its typing waits (US-62 AC10). */}
-      <div className="mh-page-host" hidden={settingsOpen}>{form.renderPage(tiles)}</div>
+      <div className="mh-page-host" hidden={settingsOpen}>{form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {})}</div>
       {form.messages}
       {/* Where Starting info was, once the onboarding ends here (US-62 AC31). */}
       {onPlanReadyDismiss && <PlanReadyCard onDismiss={onPlanReadyDismiss} settled={form.aboutYouLow} titleRef={readyTitleRef}/>}

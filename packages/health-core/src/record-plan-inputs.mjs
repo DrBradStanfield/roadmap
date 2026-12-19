@@ -63,7 +63,7 @@ export const RECORD_PLAN_INPUTS = [
 /** The full plan's parts the record plan leaves out (a second line behind RECORD_PLAN_INPUTS). */
 export const RECORD_PLAN_EXCLUDED = [
   'suggestions.ts', 'suggestions-lipids.ts', 'suggestions-metabolic.ts', 'suggestions-lifestyle.ts', 'suggestions-screening.ts',
-  'medication-cascades.ts', 'medication-form.ts', 'row-grade.ts', 'row-target.ts', 'psa-schedule.ts',
+  'medication-cascades.ts', 'medication-form.ts', 'row-target.ts', 'psa-schedule.ts',
   'bp-crisis.ts', 'screening-followups.ts', 'screening-bleeding.ts', 'evidence-screening.ts',
   'plan.ts', 'plan-from-inputs.ts', 'plan-basis.ts', 'stat-tiles.ts', 'calculations.ts', 'calc-grades.ts',
   'reminder-schedule.ts', 'chat-context.ts', 'metric-guides.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts',

@@ -29,7 +29,7 @@ describe('US-62 AC37: a value page whose chart throws while drawing keeps the pa
     const view = render(
       <ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} labValues={[]}
         history={[ldl('l2', 3.1, '2026-07-01'), ldl('l1', 2.8, '2026-06-01')]}
-        ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>,
+        ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>,
     );
 
     expect(await screen.findByText(CHART_TEXT, {}, { timeout: 10_000 })).toBeDefined();

@@ -4,19 +4,13 @@
 
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
 import type { MetricType, ValidationRange } from '@roadmap/health-core/units';
-import { typedRangeError, cellRange, cellToSI, limitCellText, type CellUnit } from '@roadmap/health-core/cell-unit';
+import { typedRangeError, cellRange, limitCellText, type CellUnit } from '@roadmap/health-core/cell-unit';
 import { ENTER_A_NUMBER, hasNumericSyntax, NUMERIC_SYNTAX_GUIDANCE, readTypedValue } from '@roadmap/health-core/cell-input';
-import { statusOf, type GradeStatus } from '@roadmap/health-core/row-grade';
 import { trendRange } from '@roadmap/health-core/recent-trend';
 import { refusesTypedChange, type TypedNumberField } from '@roadmap/health-core/typed-number';
 
 import type React from 'react';
 
-
-// Whom a value is graded for (null: a known minor, US-07 AC6) lives in
-// health-core beside rowTarget, which reads it too.
-export type { Grading } from '@roadmap/health-core/row-target';
-import type { Grading } from '@roadmap/health-core/row-target';
 
 // The unit a cell is shown and typed in, and its conversions, live in health-core
 // (cell-unit.ts), which the iPhone app reads too.
@@ -137,13 +131,4 @@ export function validateTypedValue(
   // a mg/dL number into an mmol/L field can see the unit mismatch instead
   // of a bare "Max 22.6".
   return { error: typedRangeError(metric, n, display), range };
-}
-
-/** Live status from a typed display value (parsed + canonicalised). */
-export function previewStatus(
-  metric: MetricType, typed: string, display: CellUnit, grading: Grading,
-): GradeStatus {
-  const n = readTypedValue(metric, typed, display);
-  if (n === undefined) return null;
-  return statusOf(metric, cellToSI(metric, n, display), grading);
 }

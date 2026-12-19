@@ -11,9 +11,9 @@ import { StartingInfoVitals } from './StartingInfoVitals';
 import type { InputPanelProps } from './InputPanel';
 
 type MyDataTableProps = Pick<InputPanelProps,
-  'vitalsHistory' | 'unitSystem' | 'onSaveBloodTestBatch' | 'onCorrectValue' | 'planBasis' | 'unitOverrides'
+  'vitalsHistory' | 'unitSystem' | 'onSaveBloodTestBatch' | 'onCorrectValue' | 'unitOverrides'
   | 'onToggleFieldUnit' | 'startUnitOf' | 'vitalsPrefillRef' | 'vitalsFlushRef' | 'bloodTestHistory' | 'onUnitSwitch'
-  | 'isSavingLongitudinal' | 'grading' | 'setShowUploadModal' | 'hasApiResponse' | 'bloodTestFlushRef'
+  | 'isSavingLongitudinal' | 'setShowUploadModal' | 'hasApiResponse' | 'bloodTestFlushRef'
   | 'bloodTestPrefillRef' | 'labValues' | 'onLabValueAdded'> & {
   tableShown: boolean;
   showTable: (shown: boolean) => void;
@@ -29,12 +29,11 @@ type MyDataTableProps = Pick<InputPanelProps,
 
 export function MyDataTable({
   tableShown, showTable, move, setDraftedVitals, setDraftedBlood, formStage, answered, rested, weightRef, weightInProfile,
-  vitalsHistory, unitSystem, onSaveBloodTestBatch, onCorrectValue, planBasis, unitOverrides,
+  vitalsHistory, unitSystem, onSaveBloodTestBatch, onCorrectValue, unitOverrides,
   onToggleFieldUnit, startUnitOf, vitalsPrefillRef, vitalsFlushRef, bloodTestHistory, onUnitSwitch,
-  isSavingLongitudinal, grading, setShowUploadModal, hasApiResponse, bloodTestFlushRef,
+  isSavingLongitudinal, setShowUploadModal, hasApiResponse, bloodTestFlushRef,
   bloodTestPrefillRef, labValues, onLabValueAdded,
 }: MyDataTableProps) {
-  const knownMinor = grading === null;
   // One function while the page lives: with BloodTestTimeline's other props, a keystroke elsewhere leaves the grid as drawn.
   const onUploadClick = useCallback((e: MouseEvent<HTMLButtonElement>) => setShowUploadModal?.({ opener: e.currentTarget }), [setShowUploadModal]);
   // The grids draw their saved days once the table first shows, then keep them, hidden or not, so an
@@ -51,8 +50,6 @@ export function MyDataTable({
         onCorrectValue={onCorrectValue}
         onHoldsText={setDraftedVitals}
         formStage={formStage}
-        plan={planBasis}
-        knownMinor={knownMinor}
         onWeightAnswered={answered && (past => answered(past ? null : 'weightKg'))} weightRef={weightRef} rested={rested}
         withoutWeight={weightInProfile}
         unitOverrides={unitOverrides}
@@ -75,7 +72,6 @@ export function MyDataTable({
       move={move.headers}
       onHoldsText={setDraftedBlood}
       isSaving={isSavingLongitudinal}
-      grading={grading}
       onUploadClick={onUploadClick}
       hasApiResponse={hasApiResponse}
       flushRef={bloodTestFlushRef}
