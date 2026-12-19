@@ -90,7 +90,8 @@ enum FigurePlayback: Equatable, Sendable {
 }
 
 /// A library drawing on its ground, as `FigurePlayback` says: the play's progress each frame, or a tapped step's moment.
-/// VoiceOver hears one element, "Illustration": the words beside it say what it shows.
+/// VoiceOver hears one element, named by the engine: the words beside it say what it shows. Without the engine's names
+/// the drawing and Replay are hidden from VoiceOver rather than named by the app (US-25 AC74).
 struct FigureStage: View {
     let figure: SceneArt
     let playback: FigurePlayback
@@ -115,7 +116,7 @@ struct FigureStage: View {
         .frame(maxWidth: .infinity)
         .figureGround(figure)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Illustration")
+        .spoken(figure.label)
         .overlay(alignment: .bottomTrailing) {
             if playback.canReplay, !reduceMotion {
                 Button { send(.replay) } label: {
@@ -125,7 +126,7 @@ struct FigureStage: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Replay")
+                .spoken(figure.replayLabel)
                 .transition(.opacity)
             }
         }
@@ -148,11 +149,12 @@ private struct Clocked<Drawing: View>: View, Animatable {
     var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
 }
 
-/// A section's drawing is health-core's scene (`libraryFigureJson`, US-77 AC37, AC38, AC39).
-extension SceneArt {
-    /// Whether a list of `count` steps goes with the play, one segment each: then the step being drawn is marked and a
-    /// tap on a step shows its moment. A list of another length is not tied, so no step marks the wrong moment.
-    func tiesSteps(_ count: Int) -> Bool { scene.segmentEnds.count > 1 && count == scene.segmentEnds.count }
+extension View {
+    /// The engine's name for VoiceOver; without one (an engine before US-77 AC43) the element is hidden from VoiceOver
+    /// rather than named by the app (US-25 AC74).
+    @ViewBuilder func spoken(_ label: String?) -> some View {
+        if let label { accessibilityLabel(label) } else { accessibilityHidden(true) }
+    }
 }
 
 extension LibraryRead {

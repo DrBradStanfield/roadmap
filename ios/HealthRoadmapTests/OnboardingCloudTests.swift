@@ -51,7 +51,7 @@ final class OnboardingCloudTests: XCTestCase, CloudFixtures {
     private func replan(_ mode: OnboardingFlow.Mode, _ store: RecordStore, onlyMissing: Bool) throws -> OnboardingFlow.Mode {
         store.repinScreen()
         let profile = try XCTUnwrap(store.myData?.profile)
-        let first = OnboardingSteps.first(profile, onlyMissing: onlyMissing, healthAsked: true, skip: [], weightDay: nil, hasWeight: false)
+        let first = try OnboardingPlanEngine.plan(profile, today: DayText.iso(.now), onlyMissing: onlyMissing).first
         return OnboardingFlow.transition(mode, .replanned(.init(step: first))).0
     }
 

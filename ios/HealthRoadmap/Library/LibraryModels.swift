@@ -35,7 +35,9 @@ extension LibrarySection: Decodable {
 }
 
 extension LibrarySource {
-    /// A link only for https (as the guides' sources, US-58 AC4); anything else shows as plain text.
+    /// A link only for https (as the guides' sources, US-58 AC4); anything else shows as plain text. The rule is
+    /// health-core's (`library/source-link.ts`); this check stays where the app opens the link, and replays the same
+    /// table (`library-source-link-cases.json`, US-77 AC43).
     var link: URL? {
         guard let url = URL(string: url), url.scheme?.lowercased() == "https" else { return nil }
         return url

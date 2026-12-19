@@ -13,6 +13,8 @@ import { UPLOAD_USAGE } from './contract-upload-usage';
 import { UPLOAD_SAVE } from './contract-upload-save';
 import { LIBRARY_READING } from './contract-library-reading';
 import { LIBRARY_FIGURE } from './contract-library-figure';
+import { ONBOARDING_PLAN } from './contract-onboarding-plan';
+import { SUPPLEMENT_DOSE_SAVE } from './contract-supplement-dose';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -168,7 +170,7 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['id', text]],
     result: LIBRARY_READING,
-    returns: "US-77 AC34: how the library page id reads, health-core libraryReading, as JSON {sections: [{heading, pieces, figure?, figurePlace?, urgent?}], foldSources?} in reading order, or null for an id the library does not hold. Each piece is prose {runs} (a long paragraph as runs of whole sentences, each with its space, joining back to it exactly), list {lead?, ordered, items: [{label?, text, whole?}], layout?, labelColumn?} (steps, rows or bullets, with an optional lead. AC35 sends whole exactly and removes one separator space from labelled text. Earlier answers keep that space in text), or a paragraph, view or note block as libraryPageJson gives it. figure names the section's drawing (waistMeasuring, waistHeight, bloodPressureCuff, apobParticles), figurePlace leads or after its words; urgent marks a section to act on at once. Presentation only: the words are the page's, whole and in order. An engine before it has no such door: optionalCall answers nil, and the app draws the page's plain blocks.",
+    returns: "US-77 AC34: how the library page id reads, health-core libraryReading, as JSON {sections: [{heading, pieces, figure?, figurePlace?, urgent?}], foldSources?} in reading order, or null for an id the library does not hold. Each piece is prose {runs} (a long paragraph as runs of whole sentences, each with its space, joining back to it exactly), list {lead?, ordered, items: [{label?, text, whole?}], layout?, labelColumn?, tiesFigure?} (steps, rows or bullets, with an optional lead. AC35 sends whole exactly and removes one separator space from labelled text. Earlier answers keep that space in text), or a paragraph, view or note block as libraryPageJson gives it. figure names the section's drawing (waistMeasuring, waistHeight, bloodPressureCuff, apobParticles), figurePlace leads or after its words; in a section with a figure each list's tiesFigure (US-77 AC43) says whether its steps go with the play, one segment each (an engine before it leaves it out and the app marks no step); urgent marks a section to act on at once. Presentation only: the words are the page's, whole and in order. An engine before it has no such door: optionalCall answers nil, and the app draws the page's plain blocks.",
   },
   libraryFigureJson: {
     kind: 'sync',
@@ -176,7 +178,7 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['id', text]],
     result: LIBRARY_FIGURE,
-    returns: "US-77 AC37: a library drawing as data, health-core's shared scene for the figure id (libraryReadingJson's figure), as JSON {scene, palette, contrastWeight, minimumStroke}, or null for a figure with no shared scene. scene is the internal figure format, version 1 (health-core library/figures/scene.ts), checked before it is sent; palette maps each colour name the scene uses to its light, dark, strongLight and strongDark hex; line widths are multiplied by contrastWeight under Increase Contrast and never drawn under minimumStroke points. An engine before it has no such door: optionalCall answers nil, and the app draws no drawing for that figure; every word of the page stays.",
+    returns: "US-77 AC37: a library drawing as data, health-core's shared scene for the figure id (libraryReadingJson's figure), as JSON {scene, palette, contrastWeight, minimumStroke, miterLimit?, figureLabel?, replayLabel?}, or null for a figure with no shared scene. scene is the internal figure format, version 1 (health-core library/figures/scene.ts), checked before it is sent; palette maps each colour name the scene uses to its light, dark, strongLight and strongDark hex; line widths are multiplied by contrastWeight under Increase Contrast and never drawn under minimumStroke points. miterLimit (optional, US-77 AC43) is the miter limit for a stroke without round set; an engine before it leaves it out and the app uses the system default (US-25 AC74). figureLabel and replayLabel (optional, AC43) are the drawing's and Replay's accessible names; an engine before them leaves them out and the app hides the element from accessibility, with no words of its own. An engine before it has no such door: optionalCall answers nil, and the app draws no drawing for that figure; every word of the page stays.",
   },
   labResultsRulesJson: {
     kind: 'sync',
@@ -184,5 +186,21 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [],
     returns: "Lead M1 (US-72): the lab results rules version, health-core HEALTH_RECORDS_RULES_VERSION, as JSON {version} (a whole number, 4 when added). The app keeps the version its lab results anchor was kept under; a different one clears the anchor, so every result is read again. An engine before it has no such door: optionalCall answers nil, and the app moves nothing: the anchor and the stored version are kept.",
+  },
+  onboardingPlanJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['ask', text]],
+    result: ONBOARDING_PLAN,
+    returns: "US-54 AC14: the iPhone's onboarding plan, health-core onboardingSteps' phone.plan, as JSON {supplied, first, steps: [{step, next, previous}]}: the questions Apple Health supplied that still count (held by the record; a weight only when its day is on or after the same day a Gregorian year before today, US-54 AC9), the first page, and each page's next and previous (null for none), every page in order (health, sex, birth, height, weight, review). ask is JSON {profile: {sex, birth, height} (each held or not), hasWeight, weightDay (the newest weight's day or null), today (the phone's local Gregorian day, YYYY-MM-DD), healthAsked, onlyMissing, fromHealth (the questions Apple Health filled in)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the app asks every page in order from Apple Health with nothing supplied, nothing skipped and no summary, never its own copy of the rule.",
+  },
+  supplementDoseSaveJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['ask', text]],
+    result: SUPPLEMENT_DOSE_SAVE,
+    returns: "US-06 AC35: what the iPhone's supplement sheet sends on Save, health-core supplementDoseSave, as JSON {dose} (a number, or null for no dose): the stored dose as stored when the box still shows the text it was filled with, else the typed dose read. A typed dose the rule does not allow is refused (reason invalid-value) with health-core's words, SUPPLEMENT_DOSE_REFUSED. ask is JSON {text (the box as typed), stored (the stored dose or null), shown (the text the box was filled with)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule.",
   },
 } satisfies Record<string, Door>;

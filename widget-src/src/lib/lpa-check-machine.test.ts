@@ -2,69 +2,71 @@ import { describe, it, expect } from 'vitest';
 import { transition, LPA_CHECK_START, type LpaCheckEvent, type LpaCheckState } from './lpa-check-machine';
 import { SAVE_ERRORS } from './value-cell-state';
 
-// US-05 AC3 (lead W1-6): every (phase, event) pair names the state that follows.
-const refusals = { row0: SAVE_ERRORS.invalid, row1: SAVE_ERRORS.error };
-const idle: LpaCheckState = { answering: { phase: 'idle' }, refusals };
-const saving: LpaCheckState = { answering: { phase: 'saving', rowId: 'row0' }, refusals };
-const cooling: LpaCheckState = { answering: { phase: 'cooling' }, refusals };
+// US-05 AC3. A retry clears just its row. A keep replaces that row's refusal.
+const other = { refusal: SAVE_ERRORS.error };
+const results = new Map([['row0', { refusal: SAVE_ERRORS.invalid }], ['row1', other]]);
+const idle = { phase: 'idle', results } as const;
+const saving = { phase: 'saving', rowId: 'row0', results: new Map([['row1', other]]) } as const;
+const refused = { kind: 'refused', focus: 'row0' } as const;
+const cooling = { phase: 'cooling', results, outcome: refused } as const;
+const answer = { rowId: 'row0', nextId: 'row1', day: '25 Sep' };
+const correcting = { type: 'correcting', rowId: 'row0' } as const;
+const kept = { type: 'kept', ...answer } as const;
+const ok = { type: 'settled', ...answer, status: 'ok' } as const;
+const invalid = { ...ok, status: 'invalid' } as const;
+const cooled = { type: 'cooled' } as const;
+const answeredRows = new Map<string, typeof other | 'answered'>(saving.results).set('row0', 'answered');
+const answered = (announcement: string): LpaCheckState => ({
+  phase: 'cooling', results: answeredRows,
+  outcome: { kind: 'answered', focus: 'row1', announcement },
+});
+const rejected = (refusal: string): LpaCheckState => ({
+  phase: 'cooling', results: new Map([['row1', other], ['row0', { refusal }]]), outcome: refused,
+});
+const changed: LpaCheckState = {
+  phase: 'cooling', results: saving.results, outcome: {
+    kind: 'changed', focus: 'row1', announcement: 'This result changed on another device. Nothing was saved.',
+  },
+};
 
-const kept: LpaCheckEvent = { type: 'kept' };
-const correcting: LpaCheckEvent = { type: 'correcting', rowId: 'row0' };
-const ok: LpaCheckEvent = { type: 'settled', status: 'ok' };
-const invalid: LpaCheckEvent = { type: 'settled', status: 'invalid' };
-const error: LpaCheckEvent = { type: 'settled', status: 'error' };
-const engine: LpaCheckEvent = { type: 'settled', status: { refused: 'The engine says no.' } };
-const changed: LpaCheckEvent = { type: 'settled', status: 'changed' };
-const cooled: LpaCheckEvent = { type: 'cooled' };
-
-const SAME = 'same';
-const rows: [string, LpaCheckState, LpaCheckEvent, LpaCheckState | typeof SAME][] = [
-  ['idle, kept: cooling, refusals kept', idle, kept, cooling],
-  ['idle, correcting: saving that row, its old refusal cleared (D2)', idle, correcting,
-    { answering: { phase: 'saving', rowId: 'row0' }, refusals: { row1: SAVE_ERRORS.error } }],
-  ['idle, correcting a row with no refusal: saving, refusals as they were', idle, { type: 'correcting', rowId: 'row2' },
-    { answering: { phase: 'saving', rowId: 'row2' }, refusals }],
-  ['idle, settled ok: stale', idle, ok, SAME],
-  ['idle, settled invalid: stale', idle, invalid, SAME],
-  ['idle, settled changed: stale', idle, changed, SAME],
-  ['idle, cooled: stale', idle, cooled, SAME],
-
-  ['saving, kept: refused (one answer at a time)', saving, kept, SAME],
-  ['saving, correcting: refused', saving, correcting, SAME],
-  ['saving, settled ok: cooling (D1)', saving, ok, cooling],
-  ['saving, settled invalid: cooling, the row\'s reason set (D1)', saving, invalid,
-    { answering: { phase: 'cooling' }, refusals: { ...refusals, row0: SAVE_ERRORS.invalid } }],
-  ['saving, settled error: cooling, the row\'s reason set', saving, error,
-    { answering: { phase: 'cooling' }, refusals: { ...refusals, row0: SAVE_ERRORS.error } }],
-  ['saving, settled with the engine\'s words: cooling, those words', saving, engine,
-    { answering: { phase: 'cooling' }, refusals: { ...refusals, row0: 'The engine says no.' } }],
-  ['saving, settled changed: cooling, no reason in the notice (D1)', saving, changed, cooling],
-  ['saving, cooled: stale', saving, cooled, SAME],
-
-  ['cooling, kept: refused', cooling, kept, SAME],
-  ['cooling, correcting: refused', cooling, correcting, SAME],
-  ['cooling, settled ok: stale', cooling, ok, SAME],
-  ['cooling, settled invalid: stale', cooling, invalid, SAME],
-  ['cooling, settled changed: stale', cooling, changed, SAME],
-  ['cooling, cooled: idle', cooling, cooled, idle],
+const states = [LPA_CHECK_START, idle, saving, cooling] as const;
+type Pair = [LpaCheckEvent, LpaCheckState | null, LpaCheckState | null, LpaCheckState | null, LpaCheckState | null];
+// null means the identical state, including any current focus destination.
+const table: Pair[] = [
+  // Event, then expected states from unasked, idle, saving and cooling.
+  [{ type: 'shown' }, { phase: 'idle', results: new Map() }, null, null, null],
+  [kept, null, answered('Kept the result from 25 Sep as saved.'), null, null],
+  [correcting, null, saving, null, null],
+  [{ ...correcting, rowId: 'row2' }, null, { phase: 'saving', rowId: 'row2', results }, null, null],
+  [ok, null, null, answered('Saved the result from 25 Sep.'), null],
+  [invalid, null, null, cooling, null],
+  [{ ...ok, status: 'error' }, null, null, rejected(SAVE_ERRORS.error), null],
+  [{ ...ok, status: { refused: 'The engine says no.' } }, null, null, rejected('The engine says no.'), null],
+  [{ ...ok, status: 'changed' }, null, null, changed, null],
+  [{ ...ok, rowId: 'row1' }, null, null, null, null],
+  [cooled, null, null, null, idle],
 ];
 
 describe('lpa-check-machine transition', () => {
-  it.each(rows)('%s', (_name, state, event, expected) => {
-    const next = transition(state, event);
-    if (expected === SAME) expect(next).toBe(state);
-    else expect(next).toEqual(expected);
-  });
+  for (const [i, state] of states.entries()) {
+    it.each(table)(state.phase + ' receives %j', (event, ...expected) => {
+      const next = transition(state, event);
+      if (expected[i] === null) expect(next).toBe(state);
+      else expect(next).toEqual(expected[i]);
+    });
+  }
 
-  it('starts idle with no refusals', () => {
-    expect(LPA_CHECK_START).toEqual({ answering: { phase: 'idle' }, refusals: {} });
+  it('starts without notices or results', () => {
+    expect(LPA_CHECK_START).toEqual({ phase: 'unasked', results: new Map() });
   });
 
   it('a refusal, a retry and an ok: the reason goes at the retry and stays gone', () => {
-    const start: LpaCheckState = LPA_CHECK_START;
     const steps: LpaCheckEvent[] = [correcting, invalid, cooled, correcting];
-    const retrying = steps.reduce(transition, start);
-    expect(retrying).toEqual({ answering: { phase: 'saving', rowId: 'row0' }, refusals: {} });
-    expect([ok, cooled].reduce(transition, retrying)).toEqual(LPA_CHECK_START);
+    const retrying = steps.reduce(transition, idle);
+    expect(retrying).toEqual(saving);
+    const done = transition(transition(retrying, ok), cooled);
+    expect(done).toEqual({ phase: 'idle', results: answeredRows });
+    expect(transition(done, correcting)).toBe(done);
+    expect(transition(done, kept)).toBe(done);
   });
 });

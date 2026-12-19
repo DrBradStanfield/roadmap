@@ -17,6 +17,7 @@ export type ValueSubject = { kind: 'core'; metric: MetricType } | { kind: 'bp' }
 
 /** The lab eGFR's series key (`labSlotKey`): its own row, page and correction (US-73 AC7). */
 export const LAB_EGFR = 'egfr';
+export const egfrSourceLabels = { lab: 'Lab result', calculated: 'Calculated' } as const;
 
 /** A row worked out from the plan, in the fields a value row prints. */
 export interface PlanRow {
@@ -90,7 +91,7 @@ function egfrRow(series: EgfrPoint[], tile: StatTile | undefined, current: EgfrC
   return {
     key: 'egfr',
     subject: egfrSubject(lab, labEgfrHeld),
-    label: 'eGFR', target: [tile.status?.label, lab ? 'Lab result' : 'Calculated'].filter(Boolean).join(' · '),
+    label: 'eGFR', target: [tile.status?.label, egfrSourceLabels[lab ? 'lab' : 'calculated']].filter(Boolean).join(' · '),
     day: current.day, latest: tile.value, previous: older[0] ? String(older[0].value) : null, unit: tile.unit,
     // The plan's point and up to six before it.
     trend: [...(at ? [at] : []), ...older].slice(0, 7).map(p => p.value).reverse(),

@@ -1,0 +1,17 @@
+[
+  {"url": "https://doi.org/10.1038/s41598-023-30455-9", "link": true, "name": "a DOI"},
+  {"url": "https://example.org", "link": true, "name": "https"},
+  {"url": "HtTpS://example.org", "link": true, "name": "https in any case"},
+  {"url": "https://doi.org/10.1000/x(1)", "link": true, "name": "brackets in the path"},
+  {"url": "http://example.org", "link": false, "name": "http is text"},
+  {"url": "ftp://example.org", "link": false, "name": "another scheme"},
+  {"url": "javascript:alert(0)", "link": false, "name": "script"},
+  {"url": "jav\tascript:", "link": false, "name": "script split by a tab"},
+  {"url": "data:text/plain,x", "link": false, "name": "data"},
+  {"url": "mailto:a@example.org", "link": false, "name": "mail"},
+  {"url": "tel:123", "link": false, "name": "phone"},
+  {"url": "/local", "link": false, "name": "a path"},
+  {"url": "//x", "link": false, "name": "no scheme"},
+  {"url": "not a url", "link": false, "name": "words"},
+  {"url": "", "link": false, "name": "empty"}
+]

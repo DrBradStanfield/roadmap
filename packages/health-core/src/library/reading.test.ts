@@ -67,6 +67,16 @@ describe('US-77 AC34: the presentation matches the live pages', () => {
     ]);
   });
 
+  // US-77 AC43: the answer says which steps go with the play, so no client derives it.
+  it('ties only the waist measuring steps to their play, and says so on every list in a drawing\'s section', () => {
+    const words = LIBRARY_PAGES.flatMap((page) => readingOf(page).flatMap((s) => s.pieces
+      .filter((p) => p.kind === 'list' && (s.figure !== undefined || p.tiesFigure !== undefined))
+      .map((p) => [page.id, s.heading, s.figure ?? null, p.kind === 'list' ? p.tiesFigure ?? null : null])));
+    expect(words.filter(([, , , tied]) => tied === true)).toEqual([['weight-waist', 'Measuring your waist', 'waistMeasuring', true]]);
+    expect(words.every(([, , figure, tied]) => figure !== null && typeof tied === 'boolean')).toBe(true);
+    expect(words.length).toBeGreaterThan(1);
+  });
+
   it('labels rows only in the lists whose every item opens with one band (the LDL and BMI lists stay plain)', () => {
     const rows = LIBRARY_PAGES.flatMap((page) => readingOf(page).flatMap((s) => s.pieces
       .filter((p) => p.kind === 'list' && p.items.every((i) => i.label !== undefined))
