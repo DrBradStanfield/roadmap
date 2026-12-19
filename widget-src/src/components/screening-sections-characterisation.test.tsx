@@ -2,11 +2,7 @@
 /**
  * SH-PLAN-5 (characterisation, written on main's code): which screening sections the web draws, for the plan
  * fixture records (plan-records.fixture.ts) and records on each screening's age edge, a birthday this month or
- * next at the test clock. Each record goes through HealthTool's steps (its store's prefill, the plan basis from
- * planFromInputs at the test clock, and planForms, as HealthTool builds `forms`), then InputPanel's two
- * screening slots are drawn. Printed: the plan's screening age, the sections drawn, the sections the forms hold,
- * whether Cancer screening's note stands (US-62 AC41), and `differ` when drawn and held part. On main InputPanel
- * gated the slots itself; the snapshot, written then, pins what draws once it reads the forms.
+ * next at the test clock. The panel draws the sections supplied by the record screen.
  * Run under TZ=UTC, America/Los_Angeles and Pacific/Auckland: one snapshot for all three.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -18,13 +14,13 @@ import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs } from
 import { localDay, dayOf } from '@roadmap/health-core/merge';
 import { unitSystemOf } from '@roadmap/health-core/units';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
-import { medicineInputs, planForms } from '@roadmap/health-core/plan-forms';
 import { ROADMAP_FILE_NAME } from '../../../packages/health-core/src/adapter';
 import type { FileScreenings, RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { applyEdit, newRecord } from '../../../ios/engine/my-data';
 import { RoadmapStore } from '../storage/roadmap-store';
+import { panelForms } from '../testing/panel-forms';
 import { InputPanel } from './InputPanel';
-import type { FormSlots, Placement } from './MyHealth';
+import type { FormSlots } from './MyHealth';
 import { NOW, RECORDS } from './plan-records.fixture';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
@@ -72,7 +68,7 @@ const EDGES: Record<string, () => RoadmapFile> = {
   birthYearOnly45: edge({ sex: 'female', birthYear: 1981, height: 165 }),
 };
 
-/** HealthTool's inputs, plan basis and forms for the record (medicine-answers-characterisation.test.tsx's webSide). */
+/** Keep the original fixture ages while rendering the record questions. */
 async function webSide(file: RoadmapFile) {
   const cloud = new MemoryCloud();
   cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 1 });
@@ -93,16 +89,15 @@ async function webSide(file: RoadmapFile) {
     inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications),
     screenings: screeningsToInputs(latest.screenings, new Date()), psaRows: store.loadAllHistory(), unitOverrides: {}, now: new Date(),
   }).basis : null;
-  const forms = planForms({ ...medicineInputs(effective), medications: medicationsToInputs(latest.medications), screenings: screeningsToInputs(latest.screenings),
-    planBasis: basis, sex: inputs.sex, unitFor: () => unitSystem });
+  const forms = panelForms(basis?.screeningAge, inputs.sex, latest.screenings);
   return { inputs, basis, forms, medications: latest.medications, screenings: latest.screenings, unitSystem };
 }
 
 /** InputPanel's two screening slots, drawn as My health draws them: a slot that returns anything draws its section. */
 function drawnScreenings(web: Awaited<ReturnType<typeof webSide>>): string[] {
-  let slots: FormSlots | null = null;
   const props = {
-    children: (form: FormSlots) => { slots = form; return null; },
+    children: (form: FormSlots) => <>{web.forms.screenings.map(section =>
+      <div key={section.id} data-section={section.id}>{form.screening(section)}</div>)}</>,
     inputs: web.inputs, onChange: vi.fn(), errors: {}, unitSystem: web.unitSystem,
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
@@ -111,15 +106,13 @@ function drawnScreenings(web: Awaited<ReturnType<typeof webSide>>): string[] {
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: web.basis, forms: web.forms, grading: {},
   };
-  render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>);
-  const form = slots as FormSlots | null;
-  if (!form) throw new Error('InputPanel handed no slots');
-  const place: Placement = { on: () => null, in: () => null, noteShown: () => true };
-  return ([['cancer-screening', form.screening(place)], ['bone-density', form.boneDensity(place)]] as const)
-    .filter(([, node]) => node !== null && node !== undefined).map(([id]) => id);
+  const { container, unmount } = render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>);
+  const drawn = [...container.querySelectorAll('[data-section]')].filter(el => el.querySelector('.screening-group'));
+  unmount();
+  return drawn.map(el => el.getAttribute('data-section')!);
 }
 
-describe('the screening sections the web draws, as built on main (SH-PLAN-5)', () => {
+describe('screening sections at the full plan fixture ages (SH-PLAN-5)', () => {
   it('every record', async () => {
     const table: Record<string, unknown> = {};
     for (const [name, build] of Object.entries({ ...RECORDS, ...EDGES })) {

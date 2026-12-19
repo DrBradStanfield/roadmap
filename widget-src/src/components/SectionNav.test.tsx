@@ -30,7 +30,7 @@ it('a heading entering the band is the current section', () => {
     h.id = `mh-topic-${id}`;
     vi.spyOn(h, 'getBoundingClientRect').mockImplementation(() => ({ top: tops[id] } as DOMRect));
   }
-  const view = render(<SectionNav topics={[{ id: 'skin', title: 'Skin', urgent: false }, { id: 'bloodTests', title: 'Blood tests', urgent: false }]} onJump={() => {}}/>);
+  const view = render(<SectionNav topics={[{ id: 'skin', title: 'Skin' }, { id: 'bloodTests', title: 'Blood tests' }]} onJump={() => {}}/>);
   const watched = observers.find(o => o.el.id === 'mh-topic-bloodTests')!;
   // The band's bottom edge, from the observer's own rootMargin: "0px 0px -<n>px 0px".
   const bottom = 900 + parseFloat(watched.options!.rootMargin!.split(' ')[2]) * (watched.options!.rootMargin!.split(' ')[2].endsWith('%') ? 9 : 1);

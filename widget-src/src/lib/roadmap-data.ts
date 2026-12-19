@@ -244,7 +244,7 @@ export function loadLabValuesSync(): ApiLabValue[] | null {
 }
 /** My health's worked-out series (US-62 AC21), over the screen's profile; none before the store opens. */
 export function loadDerivedSeries(shown: Parameters<RoadmapStore['loadDerivedSeries']>[0]): DerivedSeries {
-  return store ? store.loadDerivedSeries(shown) : { whtr: [], egfr: [] };
+  return store ? store.loadDerivedSeries(shown) : { whtr: [] };
 }
 
 // --- writes ---
@@ -286,6 +286,10 @@ export async function saveChangedMeasurements(current: Partial<HealthInputs>, pr
   if (result.ok) countMeasuresAdded(result.added);
   return result;
 }
+export async function saveMedicine(save: Parameters<RoadmapStore['saveMedicine']>[0], erase: string): Promise<boolean> {
+  return store?.saveMedicine(save, erase) ?? false;
+}
+
 export async function saveMedication(medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null, erase: string): Promise<boolean> {
   return store ? store.saveMedication(medicationKey, drugName, doseValue, doseUnit, erase) : false;
 }

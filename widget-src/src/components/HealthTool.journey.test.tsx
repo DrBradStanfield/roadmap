@@ -73,17 +73,6 @@ vi.mock('./ChatEmbed', () => ({
   },
 }));
 vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
-// Once the onboarding is done the plan's tiles sit on their rows' pages (US-62 AC26):
-// the tiles the plan hands My health are what it read.
-const planSeen = vi.hoisted(() => ({ tiles: [] as Array<{ label: string; value: string; unit: string; key: string }> }));
-vi.mock('../hooks/usePlanRows', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../hooks/usePlanRows')>();
-  return { ...real, usePlanRows: (options: Parameters<typeof real.usePlanRows>[0]) => {
-    const rows = real.usePlanRows(options);
-    planSeen.tiles = rows.tiles;
-    return rows;
-  } };
-});
 vi.mock('./UploadModal', () => ({
   UploadModal: ({ onStart, onComplete }: { onStart: () => Promise<void>; onComplete: () => Promise<void> }) => {
     upload.onStart = onStart;
@@ -227,14 +216,12 @@ function savePdf(view: RenderResult) {
   press(pdf);
   fireEvent.click(pdf);
 }
-/** The LDL figure on the plan: its tile on the page, else the tile the plan holds. */
-const ldlTile = (container: HTMLElement) => Array.from(container.querySelectorAll('.stat-card'))
-  .find((c) => c.querySelector('.stat-label')?.textContent === 'LDL cholesterol')?.querySelector('.stat-value')?.textContent
-  ?? planLdl();
-const planLdl = () => {
-  const tile = planSeen.tiles.find((t) => t.label === 'LDL cholesterol');
-  return tile && `${tile.value} ${tile.unit}`;
-};
+function ldlReading(container: HTMLElement) {
+  const row = [...container.querySelectorAll('[data-topic="cholesterol"] .md-row')]
+    .find(r => r.querySelector('.md-row-label')?.textContent === 'LDL cholesterol');
+  const value = row?.querySelector('.md-row-latest')?.textContent;
+  return value ? value + ' ' + row?.querySelector('.md-row-unit')?.textContent : undefined;
+}
 /** The LDL the chat is told about: its current value and its newest dated point. */
 function ldlInChat() {
   const history = (chat.context?.measurementHistory as Record<string, Array<{ value: number }>> | undefined)?.ldl ?? [];
@@ -245,7 +232,7 @@ async function ldlOnRecord(value: number, day: string): Promise<RenderResult> {
   await guest({ weight: 82 });
   await addMeasurement('ldl', value, day, getShownErase());
   const view = render(<HealthTool />);
-  await waitFor(() => expect(ldlTile(view.container)).toBe(`${value.toFixed(1)} mmol/L`));
+  await waitFor(() => expect(ldlReading(view.container)).toBe(`${value.toFixed(1)} mmol/L`));
   return view;
 }
 /** A press on a row's unit chip, which switches that test's unit. */
@@ -390,13 +377,13 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     await addMeasurement('ldl', 3.9, '2026-01-10', getShownErase());
     await addMeasurement('ldl', 2.1, '2026-08-15', getShownErase()); // the latest, and mistyped
     const view = render(<HealthTool />);
-    await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('2.1 mmol/L'));
 
     const editor = openEditor(row(bloodMatrix(view.container), 'LDL cholesterol'), 'last');
     fireEvent.change(editor, { target: { value: '1.9' } });
     fireEvent.keyDown(editor, { key: 'Enter' });
 
-    await waitFor(() => expect(ldlTile(view.container)).toBe('1.9 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('1.9 mmol/L'));
     expect(active(await rowsOf('ldl')).map((m) => m.value).sort()).toEqual([1.9, 3.9]);
     expect(trackProductEvent).toHaveBeenCalledWith('correction_made');
   });
@@ -406,7 +393,7 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     await addMeasurement('ldl', 3.9, '2026-01-10', getShownErase());
     await addMeasurement('ldl', 2.1, '2026-08-15', getShownErase()); // the latest, but drawn last December
     const view = render(<HealthTool />);
-    await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('2.1 mmol/L'));
     showTables(view.container); // the grids sit under the rows (US-62 AC11)
 
     const header = Array.from(bloodMatrix(view.container).querySelectorAll<HTMLElement>('.bt-cell-movable'))
@@ -415,7 +402,7 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     expect(active(await rowsOf('ldl')).map(day).sort()).toEqual(['2026-01-10', '2026-08-15']); // picking writes nothing
     fireEvent.click(within(view.container.querySelector('.bt-move-panel') as HTMLElement).getByRole('button', { name: 'Move' }));
 
-    await waitFor(() => expect(ldlTile(view.container)).toBe('3.9 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('3.9 mmol/L'));
     expect(await activeOn('ldl')).toEqual([[2.1, '2025-12-01'], [3.9, '2026-01-10']]);
     const moved = (await rowsOf('ldl')).find((m) => day(m) === '2025-12-01')!;
     expect((await rowsOf('ldl')).find((m) => m.id === moved.correctsId)).toMatchObject({ status: 'entered-in-error', recordedAt: expect.stringMatching(/^2026-08-15/) });
@@ -436,14 +423,14 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     typeInto(draftInput(bloodMatrix(view.container), 'HDL cholesterol'), '1.4');
     commit(view.container);
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[3.2, localToday()]]));
-    await waitFor(() => expect(ldlTile(view.container)).toBe('3.2 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('3.2 mmol/L'));
 
     const editor = openEditor(row(bloodMatrix(view.container), 'LDL cholesterol'), 'last');
     fireEvent.change(editor, { target: { value: '2.1' } });
     fireEvent.keyDown(editor, { key: 'Enter' });
 
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[2.1, localToday()]]));
-    await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('2.1 mmol/L'));
     expect(ldlInChat()).toEqual([2.1, 2.1]);
   });
 
@@ -482,7 +469,7 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     expect(await correctValue(saved.id, 2.1, getShownErase())).toBe('ok');
     remoteChange();
 
-    await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('2.1 mmol/L'));
     expect(ldlInChat()).toEqual([2.1, 2.1]);
   });
 });
@@ -714,13 +701,14 @@ describe('the 2026-09-22 feedback: edits that added new things instead', () => {
   // US-02 AC8 (Brad 2026-10-30, adversary N1): the plan judges a pair only
   // within one day. Monday 150/100, then a lone systolic 98 on Tuesday: the
   // plan reads 98/100 from two days and keeps its blood pressure card.
-  it('US-02 AC8: halves from different days are not judged: 98 then 100 from the day before still gives the BP card', async () => {
+  it('US-02 AC8: halves from different days are not judged: keep the last complete pressure', async () => {
     await guest();
     await addPressure(150, 100, '2026-10-26');
     await placeHalfAlone('systolic_bp', 98, '2026-10-27', true); // alone, as a record from before US-02 AC16 holds one
     expect(await activeOn('systolic_bp')).toEqual([[150, '2026-10-26'], [98, '2026-10-27']]);
     const view = render(<HealthTool />);
-    await waitFor(() => expect(view.container.textContent).toContain('Blood pressure in the stage 2 range'));
+    await waitFor(() => expect(view.container.querySelector('[data-topic=bloodPressure] .md-row-latest')?.textContent).toBe('150/100'));
+    expect(view.container.textContent).not.toContain('Blood pressure in the stage 2 range');
     expect(view.container.textContent).not.toContain('The top number (systolic) must be higher than the bottom number (diastolic).');
   });
 
@@ -882,18 +870,18 @@ describe('US-03 AC6, US-16 AC1 (Brad 2026-11-13): only a saved value drives the 
     const cell = () => draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     await waitFor(() => expect(cell().value).toBe('2.1'));
     await wait(200);
-    expect(ldlTile(view.container)).toBe('3.9 mmol/L');
+    expect(ldlReading(view.container)).toBe('3.9 mmol/L');
     expect(ldlInChat()).toEqual([3.9, 3.9]);
     expect(await activeOn('ldl')).toEqual([[3.9, '2026-09-10']]);
     // On a desktop the table opens on the chat's value (US-62 AC11); shown as rows, the cue says it waits.
     fireEvent.click(within(view.container.querySelectorAll<HTMLElement>('.md-table')[0]).getByRole('button', { name: '‹ Show as rows' }));
     expect(cue(view)).toBeTruthy();
-    expect(ldlTile(view.container)).toBe('3.9 mmol/L');
+    expect(ldlReading(view.container)).toBe('3.9 mmol/L');
 
     press(cell());
     fireEvent.keyDown(cell(), { key: 'Enter' }); // the person confirms it
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[2.1, localToday()], [3.9, '2026-09-10']]));
-    await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('2.1 mmol/L'));
     expect(ldlInChat()).toEqual([2.1, 2.1]);
   });
 
@@ -1462,7 +1450,7 @@ describe('another writer changes a value the user is working on', () => {
     expect((await rowsOf('ldl')).map((m) => [m.value, m.status])).toEqual([[3, 'active']]);
     expect(ldl().value).toBe('3.2');
     expect(within(row(bloodMatrix(view.container), 'LDL cholesterol')).getByText(SAME_SLOT)).toBeTruthy();
-    expect(ldlTile(view.container)).toBe('3.0 mmol/L');
+    expect(ldlReading(view.container)).toBe('3.0 mmol/L');
   });
 
   it('US-03 AC2: a value emptied and typed again while the page shows an older record names the row the page shows, and is refused', async () => {
@@ -1621,14 +1609,14 @@ describe('US-03: what the plan and the chat read of a draft', () => {
     const ldl = await waitFor(() => draftInput(bloodMatrix(view.container), 'LDL cholesterol'));
     fireEvent.change(ldl, { target: { value: '2.0' } }); // typed with the focus still in the weight
     await wait(200);
-    expect(ldlTile(view.container)).toBeUndefined();
+    expect(ldlReading(view.container)).toBeUndefined();
     expect(chat.context?.ldlC).toBeUndefined();
 
     fireEvent.change(weight, { target: { value: '' } }); // the weight taken back
     expect(view.container.querySelector('#weightKg')).toBe(weight); // the field was never moved
     expect(view.container.querySelector('.bt-timeline-title')).toBeTruthy();
     expect(draftInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('2.0');
-    expect(ldlTile(view.container)).toBeUndefined();
+    expect(ldlReading(view.container)).toBeUndefined();
     expect(chat.context?.ldlC).toBeUndefined();
 
     const cell = draftInput(bloodMatrix(view.container), 'LDL cholesterol');
@@ -1649,24 +1637,24 @@ describe('US-03: what the plan and the chat read of a draft', () => {
     const view = render(<HealthTool />);
     await waitFor(() => expect(draftInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('2.0'));
     await wait(200);
-    expect(ldlTile(view.container)).toBe('3.9 mmol/L');
+    expect(ldlReading(view.container)).toBe('3.9 mmol/L');
     expect(chat.context?.ldlC).toBe(3.9);
     expect(await printedReading(view, 'LDL cholesterol')).toBe('3.9 mmol/L');
 
     typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '2.1');
     await wait(200);
-    expect(ldlTile(view.container)).toBe('3.9 mmol/L');
+    expect(ldlReading(view.container)).toBe('3.9 mmol/L');
     await turnPhone(); // portrait
     await turnPhone(); // landscape again
     await shown(view.container, '.bt-timeline-title');
     expect(draftInput(bloodMatrix(view.container), 'LDL cholesterol').value).toBe('2.1');
-    expect(ldlTile(view.container)).toBe('3.9 mmol/L');
+    expect(ldlReading(view.container)).toBe('3.9 mmol/L');
     expect(chat.context?.ldlC).toBe(3.9);
 
     const cell = draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     press(cell);
     fireEvent.keyDown(cell, { key: 'Enter' }); // the person confirms it: now it drives the plan and the chat
-    await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('2.1 mmol/L'));
     expect(chat.context?.ldlC).toBe(2.1);
   });
 
@@ -1700,12 +1688,12 @@ describe('US-03: what the plan and the chat read of a draft', () => {
     remoteChange();
     await waitFor(() => expect(chat.context?.hdlC).toBe(1.4)); // the page has read the record again
     expect(ldl().value).toBe('3');
-    expect(ldlTile(view.container)).toBe('4.0 mmol/L');
+    expect(ldlReading(view.container)).toBe('4.0 mmol/L');
     expect(chat.context?.ldlC).toBe(4);
 
     press(ldl());
     fireEvent.keyDown(ldl(), { key: 'Enter' }); // the person confirms it: now it drives the plan and the chat
-    await waitFor(() => expect(ldlTile(view.container)).toBe('3.0 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('3.0 mmol/L'));
     expect(chat.context?.ldlC).toBe(3);
   });
 
@@ -1713,14 +1701,14 @@ describe('US-03: what the plan and the chat read of a draft', () => {
     const view = await ldlOnRecord(4.0, RIGHT_DAY);
     typeInto(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3');
     await wait(50);
-    expect(ldlTile(view.container)).toBe('4.0 mmol/L');
+    expect(ldlReading(view.container)).toBe('4.0 mmol/L');
 
     await uploadStarts();
     expect(await activeOn('ldl')).toEqual([[3, localToday()], [4, RIGHT_DAY]]);
     await addMeasurement('hdl', 1.4, RIGHT_DAY, getShownErase()); // what the upload saved
     await uploadEnds();
     await waitFor(() => expect(chat.context?.hdlC).toBe(1.4));
-    expect(ldlTile(view.container)).toBe('3.0 mmol/L');
+    expect(ldlReading(view.container)).toBe('3.0 mmol/L');
     expect(chat.context?.ldlC).toBe(3);
   });
 
@@ -1805,14 +1793,14 @@ describe('US-11: an erase made here', () => {
     typeWithoutTap(draftInput(bloodMatrix(view.container), 'LDL cholesterol'), '3');
     await waitFor(() => expect([localStorage.getItem(VITALS_DRAFT_KEY), localStorage.getItem(BT_TIMELINE_DRAFT_KEY)]).not.toContain(null));
     expect([chat.context?.weightKg, chat.context?.ldlC]).toEqual([82, undefined]); // unsaved: the drafts drive nothing (US-03 AC6)
-    expect(ldlTile(view.container)).toBeUndefined();
+    expect(ldlReading(view.container)).toBeUndefined();
 
     vi.spyOn(window, 'alert').mockImplementation(() => {});
     fireEvent.click(deleteButton());
     await waitFor(() => expect(window.alert).toHaveBeenCalled());
     await wait(50);
     expect([chat.context?.weightKg, chat.context?.ldlC]).toEqual([undefined, undefined]);
-    expect(ldlTile(view.container)).toBeUndefined();
+    expect(ldlReading(view.container)).toBeUndefined();
     expect([localStorage.getItem(VITALS_DRAFT_KEY), localStorage.getItem(BT_TIMELINE_DRAFT_KEY)]).toEqual([null, null]);
   });
 
@@ -1939,7 +1927,7 @@ describe('US-34 AC6: another tab of this browser saves', () => {
     // that wrote, and both tabs share this one.
     act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'health_roadmap_file_v2' })); });
 
-    await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('2.1 mmol/L'));
     // Counted as another tab's, apart from another device's or an assistant's.
     expect(vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'remote_change_applied'))
       .toEqual([['remote_change_applied', { backend: 'local' }]]);
@@ -1963,7 +1951,7 @@ describe('US-34 AC6: another tab of this browser saves', () => {
     await wait(6000);
     act(() => { window.dispatchEvent(new Event('focus')); }); // this page comes back, and re-reads
 
-    await waitFor(() => expect(ldlTile(view.container)).toBe('2.1 mmol/L'));
+    await waitFor(() => expect(ldlReading(view.container)).toBe('2.1 mmol/L'));
     expect(vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'remote_change_applied'))
       .toEqual([['remote_change_applied', { backend: 'cloud' }]]);
   });

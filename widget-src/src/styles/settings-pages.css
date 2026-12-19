@@ -237,7 +237,7 @@
 }
 
 /* US-62 AC27: on desktop the sections the page holds, listed beside them, sticky; the one being
-   read marked in the iPhone's green, a red dot on one holding an urgent card. */
+   read marked in the iPhone's green. */
 .mh-nav {
   display: none;
 }
@@ -283,23 +283,10 @@
   flex: 1 1 auto;
   min-width: 0;
 }
-.mh-nav-dot {
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-grade-bad-text);
-  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
-}
 @media (prefers-reduced-motion: reduce) {
   .health-tool .mh-nav-link { transition: none; }
 }
 
-/* The placeholder tiles before a plan: grey words, not a status colour, and no box. */
-.stat-card--awaiting .stat-status {
-  color: var(--color-text-secondary);
-  background: none;
-}
 
 @media (min-width: 769px) {
   .mh-header {

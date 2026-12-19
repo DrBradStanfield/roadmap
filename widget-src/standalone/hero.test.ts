@@ -64,3 +64,28 @@ describe('US-20 AC3 — compact phone hero', () => {
     }
   });
 });
+
+// US-20 AC10: on the Pages page a short My health keeps the tab bar at the screen's foot. The rule
+// is keyed to a body class only index.html carries, so the Shopify block, inside a theme page with
+// its footer below, never grows. Measured in WebKit at 320 and 375px; this pins the hook and rules.
+describe('US-20 AC10 — the tab bar at the foot of a short Pages page', () => {
+  const block = (css: string) => {
+    const start = css.indexOf('@media (max-width: 768px) {\n  body.hr-pages');
+    expect(start).toBeGreaterThan(-1);
+    return flat(css.slice(start, css.indexOf('\n}\n', start) + 2));
+  };
+
+  it('only the Pages page carries the body class', () => {
+    expect(page).toContain('<body class="hr-pages">');
+    expect(liquid).not.toContain('hr-pages');
+  });
+
+  it('on a phone the page is a screen tall, dvh after its vh fallback, and the bar sits at its foot', () => {
+    const css = block(read('standalone.css'));
+    expect(css).toContain('min-height: calc(100vh - 8px); min-height: calc(100dvh - 8px);');
+    expect(css).toContain('body.hr-pages #health-tool-root, body.hr-pages #health-tool-root > .health-tool { flex: 1 0 auto; display: flex; flex-direction: column; }');
+    expect(css).toContain('body.hr-pages .hr-tabbar { margin-top: auto; }');
+    // Every rule in the block is scoped to the Pages page.
+    for (const selector of css.match(/[^{}]+(?=\{)/g)!.slice(1)) expect(selector.trim()).toMatch(/^body\.hr-pages/);
+  });
+});

@@ -1,17 +1,13 @@
+import { displayedRows } from './record-rows.fixture';
 // US-07 AC30: a day whose slots each hold two active rows (an unmerged or second-writer file) has one
 // reading everywhere: each slot's winner by merge's own rule (`rowIsNewer`: later createdAt, then the
 // larger id), so the plan, both clients' rows, the iPhone value page and read_record agree.
 import { describe, expect, it } from 'vitest';
-import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { computePlan } from '../../../packages/health-core/src/plan';
 import { redactRecord } from '../../../packages/health-core/src/mcp-read-tools';
-import { currentValueRows } from '../../../packages/health-core/src/blood-tests';
 import { myData } from '../../../packages/health-core/src/record-rows';
 import { metricHistory } from '../../../ios/engine/my-data-forms';
-import { gradingOf, rowGradeContext } from '../../../packages/health-core/src/row-grade';
-import { valueView } from '../storage/store-value-saves';
-import { pressureRow } from './MyDataRows';
 
 const NOW = '2026-10-21T12:00:00.000Z';
 
@@ -37,9 +33,7 @@ describe('a duplicate slot is one reading everywhere (US-07 AC30)', () => {
     expect(plan.inputs).toMatchObject({ systolicBp: 150, diastolicBp: 95 });
     expect(plan.currentRows.filter((r) => r.metricType.endsWith('_bp')).map((r) => r.id).sort()).toEqual(['b-dia', 'b-sys']);
 
-    // The web grades its row in the full plan's context, as HealthTool builds it.
-    const graded = rowGradeContext(gradingOf(file.profile, new Date(NOW)), plan.results);
-    const web = pressureRow(currentValueRows(file).map(valueView) as ApiMeasurement[], { ...graded, unitOf: () => 'si' });
+    const web = displayedRows(file, NOW).bloodPressure![0];
     expect(web).toMatchObject({ day: '2026-10-02', latest: '150/95' });
 
     const phone = myData(file, NOW).vitals.find((r) => r.metric === 'blood_pressure')!;

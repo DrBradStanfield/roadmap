@@ -1,12 +1,12 @@
 // My health's section list on desktop (US-62 AC27, Brad 2026-11-06): the
 // sections the page holds, in order, sticky beside them; the one being read
-// is marked (aria-current), and a red dot marks one holding an urgent card.
+// is marked (aria-current).
 // Not drawn on a phone, where the three jump pills stay (iPhone parity; no room for more, US-62 AC33).
 import { useEffect, useState } from 'react';
 import { observeVisibility } from '../lib/observe-visibility';
 import { useIsMobile } from '../lib/useIsMobile';
 
-export interface NavTopic { id: string; title: string; urgent: boolean }
+interface NavTopic { id: string; title: string }
 
 /** The heading a section is reached by: `mh-topic-<id>`, TopicHeading's id. */
 const headingOf = (id: string) => document.getElementById(`mh-topic-${id}`);
@@ -56,7 +56,6 @@ export function SectionNav({ topics, onJump }: { topics: NavTopic[]; onJump: (id
               onClick={e => { e.preventDefault(); setActive(t.id); onJump(t.id); }}
             >
               <span className="mh-nav-title">{t.title}</span>
-              {t.urgent && <span className="mh-nav-dot"><span className="hr-sr-only">, needs attention</span></span>}
             </a>
           </li>
         ))}
