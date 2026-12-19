@@ -5,7 +5,7 @@
  * against main before the view became one union. A phone: rows, a value page
  * over them, the table under them, a chat edit that reveals a cell.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatEditTarget } from '../hooks/useChatState';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
@@ -160,6 +160,11 @@ describe('US-62 AC10: typed input and Back', () => {
 });
 
 describe('US-79 AC20–22: My health reading paths', () => {
+  beforeAll(async () => {
+    // Keep the cold chunk load outside findBy's timeout. LibraryRoute still renders through Suspense.
+    await import('./library/LibraryReader');
+  });
+
   function doubleClick(el: HTMLElement) {
     const push = vi.spyOn(history, 'pushState');
     act(() => { el.click(); el.click(); });
@@ -279,5 +284,56 @@ describe('US-79 AC20–22: My health reading paths', () => {
     await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());
     expect(view.container.querySelector('.md-page-open')).toBeNull();
     expect(view.container.querySelector('.mh-page-host')?.textContent).toBe('');
+  });
+});
+
+describe('US-62 AC61: after Back from a value page the widget alone places the page', () => {
+  // jsdom has no history.scrollRestoration: a plain writable stands in, so the assignment is observed.
+  beforeEach(() => { Object.defineProperty(history, 'scrollRestoration', { value: 'auto', writable: true, configurable: true }); });
+  afterEach(() => { Reflect.deleteProperty(history, 'scrollRestoration'); });
+
+  it('opening a page turns off the browser\'s scroll restoration for the entries, and Back keeps it off', async () => {
+    const view = await renderTool();
+    expect(history.scrollRestoration).toBe('auto'); // mounting alone leaves the store page as it was
+    fireEvent.click(row(view, 'Weight'));
+    expect(history.state?.hrValuePage).toBe(true);
+    expect(history.scrollRestoration).toBe('manual');
+    fireEvent.click(within(page(view)!).getByRole('button', { name: '‹ Back' }));
+    await waitFor(() => expect(page(view)).toBeNull());
+    expect(history.scrollRestoration).toBe('manual');
+  });
+
+  it('leaving the page hands restoring back to the browser; a page opened after the return sets it again', async () => {
+    const view = await renderTool();
+    fireEvent.click(row(view, 'Weight'));
+    fireEvent.click(within(page(view)!).getByRole('button', { name: '‹ Back' }));
+    await waitFor(() => expect(page(view)).toBeNull());
+    expect(history.scrollRestoration).toBe('manual');
+    window.dispatchEvent(new Event('pagehide')); // a reload, or a link to another page
+    expect(history.scrollRestoration).toBe('auto');
+    window.dispatchEvent(new Event('pageshow')); // back from the back-forward cache, the widget still mounted
+    fireEvent.click(row(view, 'Weight'));
+    expect(history.scrollRestoration).toBe('manual');
+  });
+
+  it('after the widget closes a page, the host page\'s saved scroll for the entry is dropped and every other key kept', async () => {
+    history.replaceState({ scrollTop: 980, hostKey: 'kept', nested: { a: 1 } }, '');
+    const view = await renderTool();
+    fireEvent.click(row(view, 'Weight'));
+    fireEvent.click(within(page(view)!).getByRole('button', { name: '‹ Back' }));
+    await waitFor(() => expect(page(view)).toBeNull());
+    await waitFor(() => expect(history.state).toEqual({ hostKey: 'kept', nested: { a: 1 } }));
+  });
+
+  it('an entry with no saved host scroll is left alone: no replaceState on close', async () => {
+    history.replaceState({ hostKey: 'kept' }, '');
+    const view = await renderTool();
+    fireEvent.click(row(view, 'Weight'));
+    const replace = vi.spyOn(history, 'replaceState');
+    fireEvent.click(within(page(view)!).getByRole('button', { name: '‹ Back' }));
+    await waitFor(() => expect(page(view)).toBeNull());
+    await new Promise(r => setTimeout(r, 50)); // past the close's frame
+    expect(replace).not.toHaveBeenCalled();
+    expect(history.state).toEqual({ hostKey: 'kept' });
   });
 });

@@ -7,6 +7,8 @@ struct SupplementSheet: View {
     let row: SupplementsView.Row
     /// The units health-core offers; the row's own unit stays pickable even if not listed.
     let units: [String]
+    /// Decides what Save sends for the dose box (`HealthEngine.supplementDose`).
+    let engine: HealthEngine
     let save: (FormEdit) async -> RecordStore.ApplyResult
 
     @Environment(\.dismiss) private var dismiss
@@ -73,29 +75,18 @@ struct SupplementSheet: View {
         return [own] + units
     }
 
-    /// What Save does with the box's text (US-06 AC27).
-    enum DoseSave: Equatable {
-        /// Send this dose; nil is "no dose".
-        case send(Double?)
-        /// Send nothing; show `TypedNumber.doseRefused`.
-        case refused
-    }
-
-    /// The web's rule: a box still showing the stored dose sends it as stored, never checked or
-    /// rewritten (AC26); an empty box is "no dose"; any other text is sent only if health-core's
-    /// rule (`TypedNumber.doseAllowed`) allows it.
-    nonisolated static func doseSave(typed: String, stored: Double?) -> DoseSave {
-        if typed == stored.map(doseText) ?? "" { return .send(stored) }
-        guard TypedNumber.doseAllowed(typed) else { return .refused }
-        return .send(TypedNumber.read(typed))
-    }
-
+    /// Save sends the dose the engine decides (US-06 AC35): as stored while the box shows the text it was filled with,
+    /// else the typed dose if health-core allows it; a refusal comes back in health-core's words and sends nothing.
     private func saveDose() {
-        guard case .send(let value) = Self.doseSave(typed: dose, stored: row.dose) else {
-            // Refused before anything is sent, in the web's words.
-            return SheetSave.submit($state, dismiss: { dismiss() }) { .refused(message: TypedNumber.doseRefused, existingId: nil) }
+        let (typed, unit) = (dose, unit.isEmpty ? nil : unit)
+        SheetSave.submit($state, dismiss: { dismiss() }) {
+            do {
+                let value = try await engine.supplementDose(typed: typed, stored: row.dose, shown: row.dose.map(Self.doseText) ?? "")
+                return await save(.supplement(key: row.key, name: row.name, dose: value, unit: unit, stopped: false))
+            } catch {
+                return RecordStore.ApplyResult(refusal: error)
+            }
         }
-        submit(.supplement(key: row.key, name: row.name, dose: value, unit: unit.isEmpty ? nil : unit, stopped: false))
     }
 
     private func submit(_ edit: FormEdit) {
@@ -106,6 +97,32 @@ struct SupplementSheet: View {
     /// schema puts no upper bound on a dose, so only a modest whole number goes through it.
     nonisolated static func doseText(_ dose: Double) -> String {
         dose.rounded() == dose && abs(dose) < 1e15 ? String(Int(dose)) : String(dose)
+    }
+}
+
+extension HealthEngine {
+    /// The dose the supplement sheet's Save sends, nil for none (US-06 AC35): health-core's `supplementDoseSave` through
+    /// the optional door `supplementDoseSaveJson`, for the box as typed over the stored dose and the text the box was
+    /// filled with (`shown`). Throws the engine's refusal in its words. An engine without the door throws the generic
+    /// failure, so nothing is saved: Swift keeps no copy of the rule (US-25 AC74).
+    func supplementDose(typed: String, stored: Double?, shown: String) throws -> Double? {
+        let ask = String(decoding: try JSONEncoder().encode(DoseAsk(text: typed, stored: stored, shown: shown)), as: UTF8.self)
+        guard let json = try doorSupplementDoseSaveJson(ask: ask) else { throw EngineError.callFailed("no supplementDoseSaveJson") }
+        return try Self.readSupplementDoseSaveJson(json).dose
+    }
+
+    /// The door's ask; `stored` goes as null when there is none, never left out.
+    private struct DoseAsk: Encodable {
+        let text: String, stored: Double?, shown: String
+
+        func encode(to encoder: Encoder) throws {
+            var fields = encoder.container(keyedBy: CodingKeys.self)
+            try fields.encode(text, forKey: .text)
+            try fields.encode(stored, forKey: .stored)
+            try fields.encode(shown, forKey: .shown)
+        }
+
+        private enum CodingKeys: String, CodingKey { case text, stored, shown }
     }
 }
 

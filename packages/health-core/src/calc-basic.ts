@@ -31,9 +31,10 @@ export function calculateBMI(weightKg: number, heightCm: number): number {
  * Calculate age from birth year and month, at `now`
  */
 export function calculateAge(birthYear: number, birthMonth: number, now = new Date()): number {
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1; // getMonth() is 0-indexed
+  return ageInMonth(birthYear, birthMonth, now.getFullYear(), now.getMonth() + 1);
+}
 
+function ageInMonth(birthYear: number, birthMonth: number, currentYear: number, currentMonth: number): number {
   let age = currentYear - birthYear;
 
   // If birthday hasn't occurred yet this year, subtract 1
@@ -48,9 +49,12 @@ export function calculateAge(birthYear: number, birthMonth: number, now = new Da
  * Age on a YYYY-MM-DD day, by calculateAge's rule: a missing month is January.
  */
 export function ageOnDay(birthYear: number, birthMonth: number | undefined, day: string): number {
-  const [year, month, date] = day.split('-').map(Number);
-  return calculateAge(birthYear, birthMonth ?? 1, new Date(year, month - 1, date));
+  const [year, month] = day.split('-').map(Number);
+  return ageInMonth(birthYear, birthMonth ?? 1, year, month);
 }
+
+/** Read the UTC fields of this instant for the calendar at UTC-12. */
+export const minorGateDate = (now: Date) => new Date(now.getTime() - 12 * 3_600_000);
 
 /**
  * The plan's adults-only gate (US-07 AC6): a known age under 18. For this gate
@@ -62,7 +66,7 @@ export function ageOnDay(birthYear: number, birthMonth: number | undefined, day:
  */
 export function isKnownMinor(birthYear: number | undefined, birthMonth: number | undefined, now = new Date()): boolean {
   if (!birthYear) return false;
-  const behind = new Date(now.getTime() - 12 * 3_600_000);
+  const behind = minorGateDate(now);
   const year = behind.getUTCFullYear();
   if (!birthMonth) return year - birthYear < 19;
   return year - birthYear - (behind.getUTCMonth() + 1 < birthMonth ? 1 : 0) < 18;
@@ -74,8 +78,8 @@ export function isKnownMinorOnDay(birthYear: number | undefined, birthMonth: num
 }
 
 /** The birth info the plan keeps: a birth year or month outside the plan's bounds is dropped, as `computePlan` drops it. */
-export const birthInBounds = (birth: { birthYear?: number; birthMonth?: number }) =>
-  ({ birthYear: validateInputValue('birthYear', birth.birthYear), birthMonth: validateInputValue('birthMonth', birth.birthMonth) });
+export const birthInBounds = (birth: { birthYear?: number; birthMonth?: number }, now?: Date) =>
+  ({ birthYear: validateInputValue('birthYear', birth.birthYear, now), birthMonth: validateInputValue('birthMonth', birth.birthMonth) });
 
 /**
  * The gate over the birth info the plan keeps (`birthInBounds`). Every surface

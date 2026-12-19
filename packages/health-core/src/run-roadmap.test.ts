@@ -4,7 +4,7 @@
  * one-round loop is shared by every chat transport.
  */
 import { createHash } from 'node:crypto';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { buildChatContextJson } from './chat-context';
 import { reportedToCanonical } from './units-reported';
 import { EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL } from './chat-edits';
@@ -14,6 +14,10 @@ import {
 } from './run-roadmap';
 import { CHAT_TOOLS, chatEditToolsFor } from './chat-tools';
 import { RUN_ROADMAP_MAX_VALUES, RUN_ROADMAP_TOOL } from './run-roadmap-tool';
+
+// runRoadmap and the chat context both read today. Keep the saved dates and ages on one day.
+beforeEach(() => { vi.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), toFake: ['Date'] }); });
+afterEach(() => { vi.useRealTimers(); });
 
 const PROFILE = {
   unitSystem: 'si', medications: [], screenings: [],

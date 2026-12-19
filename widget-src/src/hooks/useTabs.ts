@@ -20,6 +20,8 @@ export function useTabs(rootRef: RefObject<HTMLDivElement | null>, isPhone: bool
   /** The chat's card (ChatEmbed) and the tab bar (BottomTabBar), measured on a switch. */
   const chatCardRef = useRef<HTMLDivElement>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
+  /** --hr-chat-top as measured on the last switch; the scroll fit below only ever lowers the card from it. */
+  const chatTopAtSwitch = useRef(0);
   const selectTab = useCallback((tab: TabId) => {
     if (tab === activeTabRef.current) return;
     scrollByTab.current[activeTabRef.current] = window.scrollY;
@@ -37,7 +39,8 @@ export function useTabs(rootRef: RefObject<HTMLDivElement | null>, isPhone: bool
     const panel = document.getElementById(panelDomId(tabIds, activeTab));
     const card = chatCardRef.current && panel?.contains(chatCardRef.current) ? chatCardRef.current : null;
     const inset = panel && card ? card.getBoundingClientRect().top - panel.getBoundingClientRect().top : 0;
-    rootRef.current?.style.setProperty('--hr-chat-top', `${Math.round(sticky + inset)}px`);
+    chatTopAtSwitch.current = Math.round(sticky + inset);
+    rootRef.current?.style.setProperty('--hr-chat-top', `${chatTopAtSwitch.current}px`);
     rootRef.current?.style.setProperty('--hr-tabbar-h', `${Math.round(tabBarRef.current?.getBoundingClientRect().height ?? 51)}px`);
     const top = (panel?.getBoundingClientRect().top ?? 0) - sticky;
     // At once: the theme's smooth scrolling would slide the page from the top.
@@ -62,7 +65,9 @@ export function useTabs(rootRef: RefObject<HTMLDivElement | null>, isPhone: bool
     const root = rootRef.current;
     const card = chatCardRef.current;
     if (!isPhone || activeTab !== 'chat' || !root || !card) return;
-    const measured = parseFloat(root.style.getPropertyValue('--hr-chat-top')) || 0;
+    // The switch's measurement, not the variable: after a turn across 768px and back the variable
+    // still holds the last fit, which may be lower (US-20 AC9a).
+    const measured = chatTopAtSwitch.current;
     const fit = () => {
       const top = card.getBoundingClientRect().top + Math.min(0, window.scrollY);
       root.style.setProperty('--hr-chat-top', `${Math.max(measured, Math.round(top))}px`);

@@ -1,6 +1,6 @@
-import { useLayoutEffect, useId, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { palette, contrastWeight, miterLimit, minimumStroke, type Ink } from '@roadmap/health-core/library/figures/palette';
-import { canReplay, figureLabel, progress, replayLabel, transition, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
+import { canReplay, figureLabel, progress, replayLabel, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
 import { resolve, type Command, type Drawn, type Element } from '@roadmap/health-core/library/figures/resolve';
 import type { Gradient, Scene } from '@roadmap/health-core/library/figures/scene';
 import { observeVisibility } from '../../lib/observe-visibility';
@@ -60,6 +60,11 @@ export function FigureFrame({ scene, t, strong = false }: { scene: Scene; t: num
     const element = svg.current!;
     const measure = () => setWidth(element.getBoundingClientRect().width);
     measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
@@ -125,12 +130,10 @@ function Clock({ scene, state, send, visible, strong }: PlaybackProps & { visibl
   return <FigureFrame scene={scene} t={time} strong={strong}/>;
 }
 
-export function FigureStage({ scene }: { scene: Scene }) {
+export function FigureStage({ scene, state, send }: PlaybackProps) {
   const host = useRef<HTMLDivElement>(null);
   const reduced = useMatchMedia('(prefers-reduced-motion: reduce)');
   const strong = useMatchMedia('(prefers-contrast: more)');
-  const [state, send] = useReducer((s: FigurePlayback, event: PlaybackEvent) =>
-    transition(s, event, scene.segmentEnds.length), { kind: 'ready' });
   const [visible, setVisible] = useState(false);
   const watching = state.kind === 'ready' || state.kind === 'playing';
 
@@ -140,7 +143,7 @@ export function FigureStage({ scene }: { scene: Scene }) {
   }, [watching]);
   useLayoutEffect(() => {
     if (state.kind === 'ready' && (visible || reduced)) send({ kind: 'appeared', reduceMotion: reduced });
-  }, [state, visible, reduced]);
+  }, [state, visible, reduced, send]);
 
   return <div className="hr-figure" ref={host}>
     <Clock scene={scene} state={state} send={send} visible={visible} strong={strong}/>

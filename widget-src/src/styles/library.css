@@ -1,12 +1,15 @@
-/* The phone tab supplies the 16px gutters. */
+/* The phone tab supplies the 16px gutters. Sizes below are in em of the reader's own type, never rem: a
+   store theme may set its root to 62.5% (10px), which would shrink every rem. */
 .health-tool .hr-library {
   width: 100%;
-  max-width: 42rem;
+  max-width: 42em;
   margin-inline: auto;
   overflow-wrap: anywhere;
   color: var(--color-text);
   font-size: max(16px, 1rem);
-  line-height: 1.55;
+  /* The body's leading, named once: the bullet dots and step badges centre on its first line. */
+  --leading: 1.55;
+  line-height: var(--leading);
 }
 .health-tool .hr-library :is(p, li, .hr-guide, summary, a) {
   color: inherit;
@@ -22,21 +25,71 @@
   box-shadow: none;
 }
 .health-tool .hr-library h3 {
-  font-size: 27px;
+  font-weight: 700;
+  font-size: 1.6875em;
   line-height: 1.2;
   margin: 4px 0 16px;
 }
 .health-tool .hr-library h4 {
-  font-size: 20px;
+  font-weight: 700;
+  font-size: 1.25em;
   line-height: 1.3;
-  margin: 0 0 12px;
+  margin: 0 0 var(--spacing-md);
 }
-.health-tool .hr-library :is(section, details) { margin-block: 32px; }
+.health-tool .hr-library :is(section, details) { margin-block: 40px; }
 .health-tool .hr-library p { margin-block: 12px; }
-.health-tool .hr-library .hr-group { color: var(--color-text-secondary); margin-bottom: 4px; }
+.health-tool .hr-library .hr-group {
+  color: var(--color-text-secondary);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-size: .8125em;
+  font-weight: 600;
+}
+.health-tool .hr-library .hr-prose p { margin: 0; }
+.health-tool .hr-library .hr-prose { margin-block: 12px; }
+.health-tool .hr-library .hr-prose p + p { margin-top: var(--spacing-sm); }
+.health-tool .hr-library .hr-note {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: var(--spacing-md);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+  font-size: .9375em;
+  color: var(--color-text-secondary);
+}
+.health-tool .hr-library aside > strong {
+  display: flex;
+  gap: 6px;
+  margin-bottom: var(--spacing-sm);
+  font-size: .9375em;
+  /* The darker accent ink: the accent text on its tint is under 4.5:1. */
+  color: var(--color-brand-text-hover);
+}
+.health-tool .hr-library aside > strong > span {
+  height: 1em;
+  font-size: 1.6em;
+  line-height: 1;
+  margin-top: -.1em;
+}
+.health-tool .hr-library :is(aside, .hr-urgent) > :first-child { margin-top: 0; }
+.health-tool .hr-library :is(aside, .hr-urgent) > :last-child { margin-bottom: 0; }
+.health-tool .hr-library .hr-lead {
+  font-size: .875em;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--spacing-sm);
+}
+.health-tool .hr-library .hr-lead + :is(ul, ol) { margin-top: 0; }
 .health-tool .hr-library .hr-summary {
   padding-left: var(--spacing-md);
   border-left: 3px solid var(--color-brand);
+}
+.health-tool .hr-library button {
+  letter-spacing: normal;
+  text-transform: none;
+  box-shadow: none;
 }
 .health-tool .hr-library :is(button, summary, a) {
   min-height: 44px;
@@ -63,23 +116,85 @@
   color: var(--color-text);
   font-weight: 400;
 }
-.health-tool .hr-library :is(ul, ol) { padding-inline-start: 24px; }
+.health-tool .hr-library :is(ul, ol) { padding: 0; margin-block: var(--spacing-md); list-style: none; }
 .health-tool .hr-library li { margin-block: 10px; }
-.health-tool .hr-library .hr-rows { list-style: none; padding: 0; container-type: inline-size; }
-.health-tool .hr-library .hr-rows li { display: grid; gap: 4px 14px; }
+.health-tool .hr-library .hr-rows { container-type: inline-size; }
+.health-tool .hr-library .hr-rows li { display: grid; gap: 0 14px; }
 .health-tool .hr-library .hr-rows li + li { border-top: 1px solid var(--color-gray-border); padding-top: 10px; }
-/* Allow for both gutters and the reader's preferred type size. */
-@container (min-width: 20.5em) {
+.health-tool .hr-library .hr-rows strong { font-variant-numeric: tabular-nums; }
+/* Label beside text from a 375px phone (343px of text), as on the iPhone; stacked below that. */
+@container (min-width: 21em) {
   .health-tool .hr-library .hr-columns li { grid-template-columns: 6.5em 1fr; align-items: baseline; }
 }
-.health-tool .hr-library ol li { position: relative; padding-left: 8px; }
-.health-tool .hr-library ol li::marker { color: var(--color-brand-text); font-weight: bold; }
-.health-tool .hr-library ol li:not(:last-child)::after {
+.health-tool .hr-library .hr-bullets li {
+  display: grid;
+  grid-template-columns: .375em minmax(0, 1fr);
+  gap: .75em;
+}
+.health-tool .hr-library .hr-bullets li::before {
+  content: "";
+  height: .375em;
+  margin-top: calc((var(--leading) * 1em - .375em) / 2);
+  background: var(--color-brand);
+  border-radius: 50%;
+}
+.health-tool .hr-library .hr-steps { --badge: 1.75em; }
+.health-tool .hr-library .hr-steps li { position: relative; margin: 0; }
+.health-tool .hr-library .hr-steps li:not(:last-child) { padding-bottom: 22px; }
+.health-tool .hr-library .hr-steps li:not(:last-child)::after {
   content: "";
   position: absolute;
-  inset: 26px auto -8px -14px;
-  border-left: 1px solid var(--color-brand);
+  inset-block: calc(var(--badge) + 6px) 6px;
+  inset-inline-start: calc(var(--badge) / 2);
+  border-inline-start: 1px solid var(--color-gray-border);
+  pointer-events: none;
 }
+.health-tool .hr-library .hr-steps li > * {
+  display: grid;
+  grid-template-columns: var(--badge) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  width: 100%;
+  margin: 0;
+  /* The first line centred on the badge. */
+  padding: calc((var(--badge) - var(--leading) * 1em) / 2) 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.health-tool .hr-library .hr-steps button { cursor: pointer; }
+/* The ring is the outline alone, never the theme's focus glow beside it. */
+.health-tool .hr-library :is(button, summary, a):focus-visible { box-shadow: none; }
+.health-tool .hr-library .hr-steps li > *::before {
+  content: counter(list-item);
+  display: grid;
+  place-items: center;
+  width: var(--badge);
+  height: var(--badge);
+  margin-top: calc((var(--leading) * 1em - var(--badge)) / 2);
+  border-radius: 50%;
+  color: var(--color-brand-text-hover);
+  background: color-mix(in srgb, var(--color-brand) 10%, transparent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.health-tool .hr-library .hr-steps [aria-current="step"]::before {
+  background: var(--color-brand-text);
+  color: white;
+}
+.health-tool .hr-library .hr-sources { border-top: 1px solid var(--color-gray-border); }
+.health-tool .hr-library details ul {
+  margin: 0;
+  font-size: .875em;
+  color: var(--color-text-secondary);
+}
+.health-tool .hr-library details li { margin: 0; }
+.health-tool .hr-library details a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .health-tool .hr-library :is(aside, .hr-urgent) {
   padding: var(--spacing-lg);
   border-radius: 12px;
@@ -100,7 +215,25 @@
   color: var(--color-text);
   cursor: pointer;
 }
-.health-tool .hr-library summary { font-weight: bold; }
+.health-tool .hr-library .hr-sources > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.health-tool .hr-library .hr-sources > summary::-webkit-details-marker { display: none; }
+.health-tool .hr-library .hr-sources > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 4px;
+  border: solid var(--color-text-secondary);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.health-tool .hr-library .hr-sources[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
 .health-tool .hr-library a { display: block; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   .health-tool .hr-library * { animation: none; transition: none; }
@@ -123,10 +256,24 @@
   position: absolute;
   bottom: 0;
   inset-inline-end: 0;
+  display: grid;
+  place-items: center;
   padding: 0;
   border: none;
+  border-radius: 50%;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 20px;
+  font-family: inherit;
+  font-size: 1.125em;
+  line-height: 1;
   cursor: pointer;
+}
+/* A pale disc under the arrow, so it reads on any part of the drawing (5.5:1 on skin). */
+.health-tool .hr-library .hr-figure button span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, white 85%, transparent);
 }
