@@ -46,6 +46,7 @@ import { NumericInputCell } from './NumericInputCell';
 import { DraftDateCell } from './DraftDateCell';
 import { BpInputCell } from './BpInputCell';
 import { UnitChip } from './UnitChip';
+import { GradeWords } from './NumericInputCell';
 import { ROWS, type RowConfig, type StartingInfoVitalsProps } from './StartingInfoVitalsProps';
 
 /** Inject a vitals value into the matrix from outside (e.g. the chatbot).
@@ -404,7 +405,7 @@ export function StartingInfoVitals({
                     <div className="bt-row-filler"/>
                     <div className="bt-cell-trend">
                       {sparkPoints.length >= 2 && <Sparkline points={sparkPoints} limits={trend.limits[row.metric]}/>}
-                      <span className={`bt-status-tick bt-status-${lastStatus ?? 'none'}`}/>
+                      <span className={`bt-status-tick bt-status-${lastStatus ?? 'none'}`}/><GradeWords status={lastStatus} metric={row.metric}/>
                     </div>
                   </div>
                 );
@@ -468,7 +469,7 @@ export function StartingInfoVitals({
                     return (
                       <div key={`${c.col.date}.bp`} className={`bt-cell-value${isPinned ? ' bt-cell-pinned' : ''}`} title={ungraded ? LIMIT_NOT_GRADED : undefined}>
                         <span className="bt-value-num bt-value-num--bp num">{half(c.col.sys, c.col.limits?.sys)}/{half(c.col.dia, c.col.limits?.dia)}</span>
-                        <span className={`bt-status-tick bt-status-${status ?? 'none'}`}/>
+                        <span className={`bt-status-tick bt-status-${status ?? 'none'}`}/><GradeWords status={status} metric="blood_pressure"/>
                         {ungraded && <span className="hr-sr-only">{LIMIT_NOT_GRADED}</span>}
                       </div>
                     );
@@ -476,7 +477,7 @@ export function StartingInfoVitals({
                   <div className="bt-row-filler"/>
                   <div className="bt-cell-trend">
                     {bpSpark.length >= 2 && <Sparkline points={bpSpark} limits={trend.limits.bp}/>}
-                    <span className={`bt-status-tick bt-status-${lastBpStatus ?? 'none'}`}/>
+                    <span className={`bt-status-tick bt-status-${lastBpStatus ?? 'none'}`}/><GradeWords status={lastBpStatus} metric="blood_pressure"/>
                   </div>
                 </div>
               );
