@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 323200188057a63f
+// contractHash: eae4be681944ff98
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -146,6 +146,11 @@ data class OnboardingPlanStep(
     val step: OnboardingPlanPage,
     val next: OnboardingPlanPage?,
     val previous: OnboardingPlanPage?
+)
+
+@Serializable
+data class SupplementDoseSave(
+    val dose: Double?
 )
 
 @Serializable(with = UploadEffectSerializer::class)

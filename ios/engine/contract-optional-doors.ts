@@ -14,6 +14,7 @@ import { UPLOAD_SAVE } from './contract-upload-save';
 import { LIBRARY_READING } from './contract-library-reading';
 import { LIBRARY_FIGURE } from './contract-library-figure';
 import { ONBOARDING_PLAN } from './contract-onboarding-plan';
+import { SUPPLEMENT_DOSE_SAVE } from './contract-supplement-dose';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -193,5 +194,13 @@ export const OPTIONAL_DOORS = {
     args: [['ask', text]],
     result: ONBOARDING_PLAN,
     returns: "US-54 AC14: the iPhone's onboarding plan, health-core onboardingSteps' phone.plan, as JSON {supplied, first, steps: [{step, next, previous}]}: the questions Apple Health supplied that still count (held by the record; a weight only when its day is on or after the same day a Gregorian year before today, US-54 AC9), the first page, and each page's next and previous (null for none), every page in order (health, sex, birth, height, weight, review). ask is JSON {profile: {sex, birth, height} (each held or not), hasWeight, weightDay (the newest weight's day or null), today (the phone's local Gregorian day, YYYY-MM-DD), healthAsked, onlyMissing, fromHealth (the questions Apple Health filled in)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the app asks every page in order from Apple Health with nothing supplied, nothing skipped and no summary, never its own copy of the rule.",
+  },
+  supplementDoseSaveJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['ask', text]],
+    result: SUPPLEMENT_DOSE_SAVE,
+    returns: "US-06 AC35: what the iPhone's supplement sheet sends on Save, health-core supplementDoseSave, as JSON {dose} (a number, or null for no dose): the stored dose as stored when the box still shows the text it was filled with, else the typed dose read. A typed dose the rule does not allow is refused (reason invalid-value) with health-core's words, SUPPLEMENT_DOSE_REFUSED. ask is JSON {text (the box as typed), stored (the stored dose or null), shown (the text the box was filled with)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule.",
   },
 } satisfies Record<string, Door>;

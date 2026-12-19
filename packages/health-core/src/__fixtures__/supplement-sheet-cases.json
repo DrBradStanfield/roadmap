@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/supplement-sheet.ts: `doses` is supplementDoseSave over the stored dose (the iPhone's SupplementSheet.doseSave); `names` is typedSupplementName and canAddTypedSupplement (AddSupplementSheet.typedName, canAdd). `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "reference": "packages/health-core/src/supplement-sheet.ts: `doses` is supplementDoseSave over the stored dose (the iPhone asks it through supplementDoseSaveJson); `names` is typedSupplementName and canAddTypedSupplement (AddSupplementSheet.typedName, canAdd). `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
   "doses": [
     {
       "name": "an empty box with no dose stored is no dose",
@@ -171,6 +171,35 @@
       "name": "a comma before three digits is refused (1,000 or 1.000)",
       "text": "1,000",
       "stored": null,
+      "save": {
+        "kind": "refused"
+      }
+    },
+    {
+      "name": "a tiny stored dose, left as the box showed it, is sent as stored",
+      "text": "1e-05",
+      "stored": 0.00001,
+      "shown": "1e-05",
+      "save": {
+        "kind": "send",
+        "dose": 0.00001
+      }
+    },
+    {
+      "name": "a huge stored dose, left as the box showed it, is sent as stored",
+      "text": "1e+16",
+      "stored": 10000000000000000,
+      "shown": "1e+16",
+      "save": {
+        "kind": "send",
+        "dose": 10000000000000000
+      }
+    },
+    {
+      "name": "a tiny stored dose shown in exponent form, its plain form typed, is refused",
+      "text": "0.00001",
+      "stored": 0.00001,
+      "shown": "1e-05",
       "save": {
         "kind": "refused"
       }

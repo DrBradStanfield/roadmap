@@ -21,9 +21,6 @@ struct TypedNumber {
     static let doseMax: Double = 99999
     /// A supplement dose: up to 99999, the web's limit (vitamin D runs to 50,000 IU).
     static let dose = TypedNumber(whole: 5, decimals: 2, limit: doseMax)
-    /// health-core's SUPPLEMENT_DOSE_REFUSED (US-06 AC26, AC27), copied: typed-number-cases.test.ts
-    /// and TypedNumberTableTests fail if it drifts.
-    static let doseRefused = "Enter a dose greater than 0 and no more than 99999, with up to two decimal places. This dose was not saved."
 
     /// Whether `text` fits this field: health-core's `acceptsTyped` (typed-number.ts);
     /// TypedNumberTableTests replays its cases (US-25 AC39). Arabic-Indic digits and the
@@ -112,17 +109,6 @@ extension TypedNumber {
         while decimals.hasSuffix("0") { decimals.removeLast() }
         let point = decimals.isEmpty ? String(whole) : "\(whole).\(decimals)"
         return "Did you mean \(whole)\(parts[1]) or \(point)?"
-    }
-
-    /// health-core's `isTypedSupplementDoseAllowed` (US-06 AC27): nothing typed, or a number above 0
-    /// and at most `doseMax` with at most `dose.decimals` digits after the mark. Each case of the
-    /// shared table pins it (TypedNumberTableTests), Arabic-Indic texts included (US-25 AC39).
-    static func doseAllowed(_ text: String) -> Bool {
-        let typed = ascii(text)
-        if typed.isEmpty { return true }
-        guard let number = read(typed) else { return false }
-        let decimals = typed.firstMatch(of: /[.,]([0-9]*)$/)?.1.count ?? 0
-        return number > 0 && number <= doseMax && decimals <= dose.decimals
     }
 
     /// health-core's `mayStillFit` (US-02 AC9): plain ASCII digits, not 0, that more digits could

@@ -275,10 +275,12 @@ three forms; a later Android app follows the same three:
   committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
   widths in `typed-number-cases.json`, TypedNumberTableTests). The supplement dose rule and its
   sentence ride in the same table (US-06 AC27, 2026-12-03): each case's `dose` is health-core's
-  `isTypedSupplementDoseAllowed`, and `doseRefused` its `SUPPLEMENT_DOSE_REFUSED`. Swift's
-  `TypedNumber.doseAllowed` and `doseRefused` copy them, since the sheet refuses before the async
-  engine is asked; a drift fails the table test, and the sentence also in CI. No new door: an
-  engine field would still need a native fallback for an older engine.
+  `isTypedSupplementDoseAllowed`, and `doseRefused` its `SUPPLEMENT_DOSE_REFUSED`. Since 2026-12-19
+  (US-06 AC35) the sheet keeps no copy: Save, already async, asks health-core's `supplementDoseSave`
+  through the optional door `supplementDoseSaveJson` (`HealthEngine.supplementDose`), which answers the
+  dose to send or refuses in that sentence; an engine without the door saves nothing and shows the
+  generic engine failure (US-25 AC74). The typing guard's widths stay native constants: they run per
+  keystroke.
 
 ### D3 · Clinical fixes ship over the air, signed (Brad, 2026-10-21; built 2026-10-22, US-25 AC18)
 

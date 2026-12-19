@@ -44,7 +44,7 @@ final class TypedNumberTableTests: XCTestCase {
         for row in try XCTUnwrap(try table()["cases"] as? [Row]) {
             // Foundation's JSON reader drops a leading U+FEFF from a string (probed 2026-12-03),
             // so the table's "\u{FEFF}7", the one text with one, arrives as "7"; put it back.
-            let read = try XCTUnwrap(row["text"] as? String), text = read == "7" ? "\u{FEFF}7" : read
+            let text = try XCTUnwrap(row["text"] as? String)
             let accepts = try XCTUnwrap(row["accepts"] as? [String: Bool])
             XCTAssertEqual(Set(accepts.keys), ["pressure", "value", "dose"], "a field the phone does not hold")
             for (name, kind) in [("pressure", TypedNumber.pressure), ("value", TypedNumber.value), ("dose", TypedNumber.dose)] {
@@ -53,14 +53,21 @@ final class TypedNumberTableTests: XCTestCase {
         }
     }
 
-    /// US-06 AC27: the dose sheet refuses what the web's dose box refuses (each case's `dose`,
-    /// health-core's isTypedSupplementDoseAllowed), in health-core's words (`doseRefused`).
+    /// US-06 AC27, AC35: the dose sheet's Save, asked of the bundled engine with no dose stored, refuses what the web's
+    /// dose box refuses (each case's `dose`, health-core's isTypedSupplementDoseAllowed), in health-core's words
+    /// (`doseRefused`); a dose it allows is sent.
     func testTheDoseRuleIsHealthCores_US06_AC27() throws {
         let table = try table()
-        XCTAssertEqual(TypedNumber.doseRefused, table["doseRefused"] as? String, "SUPPLEMENT_DOSE_REFUSED")
+        let words = try XCTUnwrap(table["doseRefused"] as? String, "SUPPLEMENT_DOSE_REFUSED")
+        XCTAssertEqual(words, SupplementSheetTableTests.doseRefused)
         for row in try XCTUnwrap(table["cases"] as? [Row]) {
             let text = try XCTUnwrap(row["text"] as? String)
-            XCTAssertEqual(TypedNumber.doseAllowed(text), try XCTUnwrap(row["dose"] as? Bool), text.debugDescription)
+            let sent = try SupplementDoseEngine.sent(text, stored: nil)
+            if try XCTUnwrap(row["dose"] as? Bool) {
+                guard case .send = sent else { return XCTFail("\(text.debugDescription) is refused") }
+            } else {
+                XCTAssertEqual(sent, .refused(words), text.debugDescription)
+            }
         }
     }
 
@@ -69,7 +76,7 @@ final class TypedNumberTableTests: XCTestCase {
     func testTheRangeWaitIsHealthCores_US02_AC19() throws {
         let table = try table(), ranges = try ranges(table)
         for row in try XCTUnwrap(table["cases"] as? [Row]) {
-            let read = try XCTUnwrap(row["text"] as? String), text = read == "7" ? "\u{FEFF}7" : read
+            let text = try XCTUnwrap(row["text"] as? String)
             let fits = try XCTUnwrap(row["stillFits"] as? [Any])
             XCTAssertEqual(fits.count, ranges.count)
             for (i, range) in ranges.enumerated() {
