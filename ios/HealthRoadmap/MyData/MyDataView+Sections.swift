@@ -100,7 +100,7 @@ extension MyDataView {
     /// The missing-waist card's foot: a row to the measuring steps, opened by My health's own page route.
     private func cardFoot(for card: PlanCard) -> AnyView? {
         guard card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) else { return nil }
-        return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
+        return AnyView(MeasureWaistLink(engine: engine) { library = .page($0.id) })
     }
 
     /// Weight & diabetes (Brad, round 2): waist-to-height, weight with its BMI, HbA1c.

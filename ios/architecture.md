@@ -2568,6 +2568,11 @@ app" (Brad 2026-11-23). Pinned by
   item's label then text as sent, the page title alone, sources open. Each client still decides one thing itself: the
   iPhone stacks every label above its text at an accessibility text size; the web drops the column when its width is
   narrow (a container query in `library.css`).
+- **Guides row (US-77 AC42, 2026-12-19, awaits the owner's decision):** the Library tab stays gone (2026-12-09); the
+  last row of My health opens `LibraryIndexView`, the engine's index drawn as sent, as the web's Guides row does. My
+  health's library route is one `LibraryDestination` (the list, or a page from the missing-waist card); a page opens
+  from the list as a destination link, as `AboutLibraryLink` does, so Back walks the stack. The list counts in
+  `LibraryPresence`, so Clarity names it "Library" like any page.
 - **Library drawings as data (US-77 AC37, 2026-12-18):** waist to height is drawn from health-core's scene
   (`library/figures/`, format version 1), served with its palette, Increase Contrast weight and thinnest line by the
   optional door `libraryFigureJson(id)` (null for a figure with no scene; the bridge id is unchanged). The engine checks
