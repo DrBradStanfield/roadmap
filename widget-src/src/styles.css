@@ -4,7 +4,9 @@
 @import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/results.css';
-@import './styles/report-history.css';
+@import './styles/report-capture.css';
+@import './styles/history-charts.css';
+@import './styles/feedback-delete.css';
 @import './styles/skeleton-upload.css';
 @import './styles/review-documents.css';
 @import './styles/chat-panel.css';

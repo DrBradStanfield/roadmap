@@ -16,12 +16,15 @@ export const IPHONE_INPUTS = {
     'library/links.ts', 'library/metabolic.ts', 'library/pieces.ts', 'library/question-cards.ts', 'library/reading.ts',
     'library/screening-cancer.ts', 'library/screening-more.ts',
     'library/figures/apob.ts', 'library/figures/author.ts', 'library/figures/blood-pressure.ts', 'library/figures/palette.ts',
+    'library/figures/playback.ts',
     'library/figures/registry.ts', 'library/figures/sample.ts', 'library/figures/scene.ts', 'library/figures/waist-height.ts',
     'library/figures/waist-measure.ts',
   ],
   /** Reminders: main's schedule less the follow-up and raised-PSA items (US-77 AC17), read by ios/engine/reminders.ts;
    *  record-reminders.ts holds the record's gate. psa-schedule.ts is the routine PSA date's. */
   reminders: ['psa-schedule.ts', 'record-reminders.ts', 'reminder-schedule.ts'],
+  /** Onboarding's plan (US-54 AC14): the step rule the phone runs through onboardingPlanJson. */
+  onboarding: ['onboarding-steps.ts'],
   /** Chat with record access: the payload builder the chat door sends (not chat-context.ts, the server half), the saved conversations, and the chat's proposed edits with their escalation answer lists. */
   chat: [
     'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
@@ -60,7 +63,7 @@ export const IPHONE_INPUTS = {
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',
     ...RECORD_SCREEN_INPUTS,
     'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-test-sheet.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
-    'state-edits.ts', 'supplement-dose.ts', 'typed-number.ts', 'types.ts',
+    'state-edits.ts', 'supplement-dose.ts', 'supplement-sheet.ts', 'typed-number.ts', 'types.ts',
     'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',
   ],
 };
