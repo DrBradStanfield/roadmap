@@ -133,7 +133,7 @@ final class OnboardingStepsTableTests: XCTestCase {
             var weight = ask
             (weight["profile"], weight["fromHealth"]) = (["sex": true, "birth": true, "height": true], ["weight"])
             return try plan(weight).supplied.contains(.weight)
-        // `start` is the plan's first page off a cloud connect; its rows read no weight beyond the day's.
+        // `start` is the plan's first page; its rows read no weight beyond the day's.
         case "phone.start":
             return try plan(ask, onlyMissing: false).first
         case "phone.first":
