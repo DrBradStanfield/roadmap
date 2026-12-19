@@ -252,10 +252,10 @@ describe('US-06 AC5 and US-07 AC6, age on the record page', () => {
 
     // The tables use the birth date even when there is no plan.
     it.each([
-      ['no height', { height: 0 }],
-      ['no sex', { sex: undefined }],
-      ['an invalid height', { height: 260 }],
-    ] as const)('with %s, vitals and labs show no adult hints or colours', async (_, gap) => {
+      ['no height', { height: 0 }, true],
+      ['no sex', { sex: undefined }, false],
+      ['an invalid height', { height: 260 }, true],
+    ] as const)('with %s, vitals and labs show no adult hints or colours', async (_, gap, noPlan) => {
       const view = await guestWith({ ...MINOR, ...gap });
       const ldl = await waitFor(() => {
         showTables(view.container); // the saved days are drawn once the table shows (US-62 AC57)
@@ -263,6 +263,7 @@ describe('US-06 AC5 and US-07 AC6, age on the record page', () => {
         if (!r?.querySelector('.bt-value-num')) throw new Error('no LDL value on the page');
         return r;
       });
+      expect(!!view.container.querySelector('.plan-empty-preview')).toBe(noPlan);
       const weight = vitalsRow(view.container, 'Weight')!;
       const bp = vitalsRow(view.container, 'Blood pressure')!;
       const sugar = view.container.querySelector('.bt-row[data-metric="hba1c"]')!;

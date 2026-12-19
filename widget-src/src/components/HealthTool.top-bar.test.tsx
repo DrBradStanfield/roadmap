@@ -7,7 +7,7 @@
  * US-38 AC1 — "Supercharge this tool" is one card at the foot of the plan.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { flushRoadmapStore, initRoadmapStore, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
 import { GUIDE_URL } from './GuideLink';
@@ -83,6 +83,28 @@ describe.each([['desktop', false], ['phone', true]] as const)('on %s', (_, isPho
     expect(order(card)).toBeLessThan(order(foot.querySelector('.privacy-notice-link')));
   });
 
+  it('US-79 AC30: a valid height replaces the static example with real tiles', async () => {
+    localStorage.clear();
+    await initRoadmapStore(new LocalStorageAdapter());
+    const view = render(<HealthTool />);
+    const preview = (await view.findByText('Example suggestion')).closest('.plan-empty-preview')!;
+    expect(preview.closest('[aria-hidden="true"]')).toBeNull();
+    expect(preview.querySelector('button, a, input, select, textarea, [tabindex], [role="button"], [aria-hidden]')).toBeNull();
+    expect([...preview.querySelectorAll('.stat-card--awaiting')].map(tile => tile.textContent)).toEqual([
+      'BMI—Awaiting', 'Waist-to-height—Awaiting', 'Ideal body weight—Awaiting', 'Protein target—Awaiting',
+    ]);
+    const enter = (id: string, value: string) => {
+      const input = view.container.querySelector('#' + id)!;
+      fireEvent.change(input, { target: { value } });
+      fireEvent.blur(input);
+    };
+    enter('weightKg', '80');
+    expect(view.container.contains(preview)).toBe(true);
+    enter('heightCm', '170');
+    await waitFor(() => expect(view.container.querySelector('.quick-stats .stat-value')?.textContent).toBe('27.7'));
+    expect(view.container.querySelector('.plan-empty-preview')).toBeNull();
+  });
+
   it('US-38 AC1: before a plan exists, the page still ends with the card', async () => {
     localStorage.clear();
     await act(async () => { await initRoadmapStore(new LocalStorageAdapter()); });
@@ -92,7 +114,7 @@ describe.each([['desktop', false], ['phone', true]] as const)('on %s', (_, isPho
       expect(link).not.toBeNull();
       return link!;
     });
-    expect(view.container.querySelector('.plan-empty-preview')).toBeNull();
+    expect(view.container.querySelector('.plan-empty-preview')).not.toBeNull();
     expect(card.textContent).toContain('Supercharge this tool');
     expect(card.getAttribute('href')).toBe(GUIDE_URL);
   });

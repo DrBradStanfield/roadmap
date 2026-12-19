@@ -1,3 +1,70 @@
+.plan-empty-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.plan-empty-intro {
+  margin: 0;
+  padding: 17px;
+  border: 1px solid #d4ebe4;
+  border-radius: 10px;
+  background: #f1faf6;
+  color: var(--color-gray-dark);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.plan-empty-intro strong {
+  color: var(--color-brand-text);
+  font-weight: 600;
+}
+
+.stat-card--awaiting {
+  background: #fafbfc;
+  box-shadow: none;
+  border: 1px solid #eceff2;
+  color: #9aa1a8;
+}
+
+.stat-card--awaiting .stat-label {
+  color: #b8bfc5;
+}
+
+.stat-card--awaiting .stat-value {
+  color: #c2c8ce;
+  font-weight: 500;
+}
+
+.stat-card--awaiting .stat-status {
+  color: var(--color-text-secondary);
+  background: none;
+}
+
+.plan-empty-example {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plan-empty-example-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9aa1a8;
+}
+
+.plan-empty-example-card {
+  opacity: 0.6;
+}
+
+.plan-empty-example-card .suggestion-title,
+.plan-empty-example-card .suggestion-desc {
+  color: var(--color-gray-medium);
+}
+
 .results-section-title {
   font-size: 16px;
   font-weight: 600;
@@ -9,6 +76,10 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
+}
+
+.stats-grid.plan-empty-stats {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 /* A lone tile (the onboarding's BMI) spans the row: no void beside it (design re-check 2026-11-06). */
@@ -119,7 +190,7 @@
   animation: card-enter 0.3s ease backwards;
 }
 
-.suggestion-card:hover {
+.suggestion-card:where(:not(.plan-empty-example-card)):hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
 }

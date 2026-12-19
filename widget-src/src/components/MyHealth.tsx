@@ -21,6 +21,7 @@ import { observeVisibility } from '../lib/observe-visibility';
 import { MetricRows, TopicHeading, recordRows, type RowModel } from './MyDataRows';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 import { PlanCardList, QuickStats } from './PlanCards';
+import { PlanEmptyPreview } from './PlanEmptyPreview';
 import type { PlanView } from './ResultsPanel';
 import { SettingsSheet } from './SettingsSheet';
 import { GuestContext } from '../lib/storage-notice';
@@ -284,7 +285,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
       {onPlanReadyDismiss && <PlanReadyCard onDismiss={onPlanReadyDismiss} settled={form.aboutYouLow} titleRef={readyTitleRef}/>}
       {/* The onboarding, as before, until About you goes low (US-62 AC25); then About you sits in Settings. */}
       {!form.aboutYouLow && form.aboutCard}
-      {form.planReady && !form.aboutYouLow && tiles.length > 0 && <QuickStats tiles={tiles}/>}
+      {!form.planReady ? <PlanEmptyPreview/> : !form.aboutYouLow && tiles.length > 0 && <QuickStats tiles={tiles}/>}
       {form.fullForm && (
         // Desktop: the section list beside the topics (US-62 AC27); a phone: the three pills under the title.
         <div className="mh-sections" ref={sectionsRef}>
