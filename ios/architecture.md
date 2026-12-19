@@ -2325,10 +2325,12 @@ A new user answers sex, birth month and year, height and weight, one per screen,
   the answer as `plan`, data beside the mode, never a mode: begin and a restart await it before the first page
   shows (the cover shows its progress view while starting), a save's landing and Apple Health's connect await the
   next step while the page waits with its save claimed, and Back reads the kept plan as it draws. A changed ask
-  plans again (`onChange(of: planAsk)`); an answer is kept only while its ask is still the view's, so a late one
-  never replaces a newer one. Neutral path (US-25 AC74): an engine without the door, or an answer that does not
+  plans again (`onChange(of: planAsk)`). An ask that moved while the engine answered is asked again, at most
+  three times (`OnboardingPlan.settled`), and the answer shown is the one kept, so a page and its Back come from one
+  ask; no ask (an unreadable record) keeps the neutral plan. Neutral path (US-25 AC74): an engine without the door, or an answer that does not
   read, gives `OnboardingPlan.plain`, every page in order from Apple Health with nothing supplied or skipped, no
-  summary and no weight taken as stale, so nothing is left unasked and an untouched Continue writes nothing. The bundled engine has the door. Pinned by the shared table's `phone.plan` rows and
+  summary and no weight taken as stale, so nothing is left unasked; on it, the Continue of an answer the record
+  already holds in full saves nothing. The bundled engine has the door. Pinned by the shared table's `phone.plan` rows and
   every start, first, next, previous, fresh and supplied row, replayed by `OnboardingStepsTableTests` in the bundled engine.
 - **The cover and the backup offer, one state each (2026-11-13, iPhone survey S9, S16).**
   `Cover` (App/FirstRun.swift) is deciding, welcome, `questions(Run)` (fresh, onlyMissing,

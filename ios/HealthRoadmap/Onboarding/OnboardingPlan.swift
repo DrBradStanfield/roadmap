@@ -42,9 +42,9 @@ struct OnboardingPlan: Hashable, Sendable {
     }
 
     /// The neutral path (US-25 AC74), for an engine without the door or an answer that does not read: every page in
-    /// order from Apple Health, nothing supplied, nothing skipped and no summary, and no Apple Health weight taken as stale. Nothing is left unasked; a held answer shows
-    /// prefilled and its Continue saves nothing. It cannot occur with the bundled engine, which has the door, and
-    /// the app runs no engine older than its bundled one.
+    /// order from Apple Health, nothing supplied, nothing skipped and no summary, and no Apple Health weight taken as
+    /// stale. Nothing is left unasked; a held complete answer shows prefilled and its Continue saves nothing. It
+    /// cannot occur with the bundled engine, which has the door, and the app runs no engine older than its bundled one.
     static let plain: OnboardingPlan = {
         let pages: [OnboardingStep] = [.health, .sex, .birth, .height, .weight]
         return OnboardingPlan(first: .health, next: Dictionary(uniqueKeysWithValues: zip(pages, pages.dropFirst())),
@@ -61,6 +61,24 @@ extension OnboardingPlan {
         first = OnboardingStep(answer.first)
         next = Dictionary(uniqueKeysWithValues: answer.steps.compactMap { s in s.next.map { (OnboardingStep(s.step), OnboardingStep($0)) } })
         previous = Dictionary(uniqueKeysWithValues: answer.steps.compactMap { s in s.previous.map { (OnboardingStep(s.step), OnboardingStep($0)) } })
+    }
+}
+
+extension OnboardingPlan {
+    /// The plan for the ask that is current when its answer lands: when what the plan is asked from moved while the
+    /// engine answered, it is asked again, at most `tries` times in all, and the last answer is the one kept. So the
+    /// page a caller shows and the plan Back reads come from one ask. Nil when there is no ask (an unreadable record).
+    @MainActor
+    static func settled(tries: Int = 3, current: () -> Ask?, answer: (Ask) async -> OnboardingPlan) async -> OnboardingPlan? {
+        guard var ask = current() else { return nil }
+        var plan = await answer(ask)
+        for _ in 1..<max(tries, 1) {
+            guard let now = current() else { return nil }
+            if now == ask { return plan }
+            ask = now
+            plan = await answer(ask)
+        }
+        return plan
     }
 }
 

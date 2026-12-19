@@ -49,6 +49,39 @@ final class OnboardingPlanTests: XCTestCase {
         XCTAssertNotEqual(try OnboardingPlanEngine.plan(ask), .plain, "the bundled engine answers")
     }
 
+    /// The page shown and the plan Back reads come from one ask: an ask that moved while the engine answered is asked
+    /// again, and the answer returned is the one for the ask now current (review of US-54 AC14). Before, the late
+    /// answer was returned and acted on while a different plan was kept.
+    @MainActor
+    func testAnAskThatMovedWhileTheEngineAnsweredIsAskedAgain_US54_AC14() async {
+        let old = OnboardingPlan.Ask(profile: held, hasWeight: false, weightDay: nil, today: "2026-10-26", healthAsked: true, onlyMissing: false, fromHealth: [])
+        var moved = old
+        moved.fromHealth = [.sex, .birth, .height, .weight]
+        let forOld = OnboardingPlan(first: .weight, next: [:], previous: [.weight: .height])
+        let forMoved = OnboardingPlan(supplied: [.sex, .birth, .height, .weight], first: .review, next: [:], previous: [.review: .health])
+        var current: OnboardingPlan.Ask? = old
+        var asked: [OnboardingPlan.Ask] = []
+        let settled = await OnboardingPlan.settled(current: { current }, answer: { ask in
+            asked.append(ask)
+            if asked.count == 1 { current = moved }  // the record moved while the engine answered the first ask
+            return ask == old ? forOld : forMoved
+        })
+        XCTAssertEqual(settled, forMoved, "the plan for the ask now current, never the late one")
+        XCTAssertEqual(asked, [old, moved])
+
+        // An ask that keeps moving is asked at most three times; the last answer is the one used.
+        var day = 20
+        let restless = await OnboardingPlan.settled(current: { day += 1; var a = old; a.today = "2026-10-\(day)"; return a },
+                                                    answer: { OnboardingPlan(first: $0.today == "2026-10-23" ? .review : .sex, next: [:], previous: [:]) })
+        XCTAssertEqual(restless?.first, .review, "the third answer")
+
+        let none = await OnboardingPlan.settled(current: { nil }, answer: { _ in XCTFail("no ask, no call"); return .plain })
+        XCTAssertNil(none, "no record: no plan")
+        current = old
+        let gone = await OnboardingPlan.settled(current: { current }, answer: { _ in current = nil; return forOld })
+        XCTAssertNil(gone, "the record became unreadable while the engine answered")
+    }
+
     /// The ask carries names and yes or no only, `weightDay` null when there is none, as the door reads it.
     func testTheAskIsNamesAndFlags_US54_AC14() throws {
         let ask = OnboardingPlan.Ask(profile: held, hasWeight: false, weightDay: nil, today: "2026-10-26", healthAsked: false, onlyMissing: false, fromHealth: [.weight, .sex])

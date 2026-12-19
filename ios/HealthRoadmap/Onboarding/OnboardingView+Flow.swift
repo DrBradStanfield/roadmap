@@ -45,14 +45,13 @@ extension OnboardingView {
                      healthAsked: healthAsked, onlyMissing: onlyMissing, fromHealth: fromHealth)
     }
 
-    /// The engine's plan for the record now shown (US-54 AC14), kept for Back unless what it was asked from moved
-    /// while the engine answered, so a late answer never replaces a newer one. Nil when the record cannot be read.
+    /// The engine's plan for the record now shown (US-54 AC14), kept for Back and returned, always the same plan for
+    /// the same ask (`OnboardingPlan.settled`); the neutral plan kept and nil returned when the record cannot be read.
     @discardableResult
     func replan() async -> OnboardingPlan? {
-        guard let ask = planAsk else { return nil }
-        let answer = await store.engine.onboardingPlan(ask)
-        if planAsk == ask { plan = answer }
-        return answer
+        let settled = await OnboardingPlan.settled(current: { planAsk }, answer: { await store.engine.onboardingPlan($0) })
+        plan = settled ?? .plain
+        return settled
     }
 
     /// The record moved under the page (US-54 AC5d): take the record now shown, fill the boxes

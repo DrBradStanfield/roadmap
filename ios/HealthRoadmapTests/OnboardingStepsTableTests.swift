@@ -103,7 +103,7 @@ final class OnboardingStepsTableTests: XCTestCase {
         return try OnboardingPlanEngine.plan(.init(
             profile: profile, hasWeight: hasWeight ?? (ask["hasWeight"] as? Bool) ?? (weightDay != nil), weightDay: weightDay,
             today: today, healthAsked: (ask["healthAsked"] as? Bool) ?? true,
-            onlyMissing: try onlyMissing ?? (ask["onlyMissing"] as? Bool) ?? false, fromHealth: fromHealth))
+            onlyMissing: onlyMissing ?? (ask["onlyMissing"] as? Bool) ?? false, fromHealth: fromHealth))
     }
 
     /// The table's whole plan answer as the flow's plan.
@@ -117,7 +117,6 @@ final class OnboardingStepsTableTests: XCTestCase {
         }
         return plan
     }
-    private func bool(_ ask: Row, _ key: String) throws -> Bool { try XCTUnwrap(ask[key] as? Bool, key) }
 
     /// The Swift's answer to one row's ask, in the table's terms: a step name, a step set, yes or no, or nil.
     private func answer(_ ask: Row) throws -> AnyHashable? {
