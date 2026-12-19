@@ -118,9 +118,9 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`. Weekly lint (US-43)
 - **2026-09-05 [content]** The YouTube bot persists its skip decision as a
   literal `SKIP_NO_REPLY` 1-word assistant row (W36 3, W37 20/45, W39 8/41) —
   exclude them from reply-length stats or the median reads low (W37: 66 words
-  without, 52 with); proposal filed W36. Replies carried an AI tag
-  (`[written by Brad AI for testing]`, then `[by Brad AI]` from 10-19) until US-15
-  AC43 removed it on 10-30: raw and stripped counts converge from W45. Strip URLs
+  without, 52 with). The AI tag is gone since 10-30 (US-15 AC43). From 12-17 (US-27 AC8)
+  a reply still over 90 words after one shorten call is dropped: its row keeps the LONG first
+  reply, its event says `posted` false, `skipReason` `REPLY_OVER_CAP`; count posted replies (W51: 4 dropped). Strip URLs
   but KEEP the punctuation after them before splitting sentences: W43's worker read
   13/29 replies as >5 sentences (4), W44's 29/36 as having a >25-word one (3).
 - **2026-09-19 [latency]** The cache-hit rate is an inter-arrival metric, not
