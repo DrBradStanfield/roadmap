@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: d334f9ac3f7c5be5
+// contractHash: 323200188057a63f
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -78,5 +78,6 @@ enum class EngineDoor(
     LIBRARY_READING_JSON("libraryReadingJson", DoorKind.SYNC, true, true, false, listOf("id"), listOf(), "LibraryReading?"),
     LIBRARY_FIGURE_JSON("libraryFigureJson", DoorKind.SYNC, true, true, false, listOf("id"), listOf(), "LibraryFigureArt?"),
     LAB_RESULTS_RULES_JSON("labResultsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), "ClinicalRulesVersion"),
+    ONBOARDING_PLAN_JSON("onboardingPlanJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "OnboardingPlanAnswer"),
     PHONE_EDIT("phoneEdit", DoorKind.SYNC, true, true, false, listOf("recordJson", "editJson", "shownEpoch", "shownUnits", "shownLpaUnit", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome");
 }
