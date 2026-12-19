@@ -50,10 +50,6 @@ const ROWS: RowConfig[] = BLOOD_TEST_METRICS
     label: METRIC_LABELS[m] ?? m,
   }));
 
-// Reference-range labels shown under each metric's unit chip live in
-// `packages/health-core/src/reference-hints.ts` (single source of truth, also
-// used by InputPanel.tsx).
-
 interface Batch {
   date: string; // ISO yyyy-mm-dd
   values: Partial<Record<MetricType, number>>;
