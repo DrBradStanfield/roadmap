@@ -79,6 +79,8 @@ interface ValueCellProps {
   onCorrect?: CorrectFn;
   /** Says a message in the matrix's live region (`useLiveRegion`). */
   say?: (message: string) => void;
+  /** The correction editor's spoken name (`cellName`, US-03 AC19). */
+  name?: string;
 }
 
 /** A polite live region (`role="status"`, a p) that says every message, a
@@ -113,7 +115,7 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 // are one named state (lib/value-cell-state.ts): this cell sends the events,
 // measuring each one's facts as it sends it, and runs the effects.
 export function ValueCell({
-  metric, display, grading, value, comparator, unit, rowId, status, ungraded: callerUngraded, pinned, onActivate, onDeactivate, onCorrect, say,
+  metric, display, grading, value, comparator, unit, rowId, status, ungraded: callerUngraded, pinned, onActivate, onDeactivate, onCorrect, say, name,
 }: ValueCellProps) {
   const [state, setState] = useState<ValueCellState>(CLOSED);
   // The machine's own copy, read by listeners and timers between renders.
@@ -283,6 +285,7 @@ export function ValueCell({
         autoFocus
         disabled={state.kind === 'saving'}
         inputRef={inputRef}
+        ariaLabel={name}
         onKeyDown={e => {
           blockBadNumericKeys(e);
           if (e.key === 'Enter') { e.preventDefault(); send({ type: 'submitted', how: 'enter', verdict: verdict('enter') }); }
