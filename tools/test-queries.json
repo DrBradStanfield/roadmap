@@ -9877,5 +9877,14 @@
     "category": "lifestyle",
     "source": "chat-health-2026-W50",
     "notes": "chat-health W50: widget turn 2026-12-06, paraphrased close to as typed. An own-data trends ask with no named topic, the W39-W48 shape (siblings: 'can you analyze my data', 'So overall, how am I doing?'). Rule 7 routes own-data assessment asks to the guidelines; the classifier said ROUTE. Production ∅ (router v5); replay of the original on v6 ∅ 3/3 (Sonnet). KNOWN-FAIL: router territory, no summary edit applies."
+  },
+  {
+    "query": "Could you make a video about bempedoic acid?",
+    "expected": [
+      "high-cholesterol"
+    ],
+    "category": "cardiovascular",
+    "source": "chat-health-2026-W51",
+    "notes": "chat-health W51: YouTube comment 2026-12-13 on a heart-disease pill video, paraphrased. A video request naming one cholesterol medicine. Production: classifier ROUTE, router empty, no reply. W51 replay: classifier GREETING 3/3 (would be silent); router alone empty 3/3 on Haiku, high-cholesterol 2/3 on Sonnet. The high-cholesterol guide has a Bempedoic acid section, but its summary names no medicine. KNOWN-FAIL until a measured summary fix."
   }
 ]
