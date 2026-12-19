@@ -423,44 +423,11 @@ export async function deleteUserData(): Promise<{ success: boolean; error?: stri
   return { ...result, chat: ran && (chatErased ? 'erased' : ran) };
 }
 
-// ---------------------------------------------------------------------------
-// Report actions — client-side on the local-first builds. Print/save-as-PDF
-// is a true-to-screen snapshot; the Email Report button is GONE on both v2
-// surfaces (Brad, 2026-06-11 — the mailto self-copy was a degraded plain-text
-// duplicate of the guest-report email, which is now the delivery path on the
-// Shopify surface).
-// ---------------------------------------------------------------------------
-
-/** The plan as its PDF prints it (My health keeps it hidden, ResultsPanel's
- *  PlanReport), cloned and shown, with interactive chrome stripped. */
-function clonePlanPanel(): HTMLElement | null {
-  const panel = document.querySelector('.health-results-panel');
-  if (!panel) return null;
-  const clone = panel.cloneNode(true) as HTMLElement;
-  clone.hidden = false;
-  // Strip interactive chrome + the sync-status box (meaningless on paper/email).
-  clone.querySelectorAll('.no-print, .hr-sync, button, input, select, textarea').forEach((el) => el.remove());
-  return clone;
+export function recordScreen(...args: Parameters<RoadmapStore['recordScreen']>) {
+  return store?.recordScreen(...args);
 }
 
-/** Print = a true-to-screen snapshot of the rendered plan (no server). */
-export async function getReportHtml(): Promise<{ success: boolean; html?: string; error?: string }> {
-  const clone = clonePlanPanel();
-  if (!clone) return { success: false, error: 'Your plan is still loading — try again in a moment.' };
-  // link.href is already absolutized by the DOM, so styles resolve from the
-  // print window (HTML written into about:blank breaks relative URLs).
-  const styles = [
-    ...[...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(
-      (l) => `<link rel="stylesheet" href="${l.href}">`,
-    ),
-    ...[...document.querySelectorAll('style')].map((s) => s.outerHTML),
-  ].join('\n');
-  const html =
-    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>My Health Plan — Health Plan by Dr Brad</title>${styles}` +
-    `<style>body{margin:24px;background:#fff}.health-results-panel{box-shadow:none;max-width:none}</style>` +
-    `</head><body>${clone.outerHTML}</body></html>`;
-  return { success: true, html };
-}
+export { getReportHtml } from './report-html';
 
 /**
  * "Get Your Personalized Plan" sends the email address plus the

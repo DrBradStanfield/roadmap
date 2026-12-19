@@ -107,7 +107,7 @@ const tabAt = (p: number) => {
 const tabStep = 3 / 360;
 const tabPath = [
   ...Array.from({ length: Math.ceil(hidden / tabStep) }, (_, k) => k * tabStep), hidden, shownAgain,
-  ...Array.from({ length: Math.floor((1 - shownAgain) / tabStep) + 1 }, (_, k) => 1 - k * tabStep).reverse(),
+  ...Array.from({ length: Math.ceil((1 - shownAgain) / tabStep) }, (_, k) => 1 - k * tabStep).reverse(),
 ];
 const tabTop = fine(-h - 0.009), tabBottom = fine(h + 0.009);
 

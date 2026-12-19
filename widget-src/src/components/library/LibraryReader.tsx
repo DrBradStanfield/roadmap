@@ -13,7 +13,7 @@ export function LibraryReader({ id }: { id: string }) {
     <p className="hr-group">{page.group}</p>
     <h3 tabIndex={-1} ref={focusHeading}>{page.title}</h3>
     <p className="hr-summary">{page.summary}</p>
-    <ReadingBlocks sections={reading.sections}/>
+    <ReadingBlocks key={page.id} sections={reading.sections}/>
     <LibrarySources sources={page.sources} fold={reading.foldSources}/>
   </article>;
 }

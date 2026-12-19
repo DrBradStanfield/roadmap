@@ -98,7 +98,7 @@ interface Args {
   flags: Partial<Record<Flag, string>>;
 }
 
-/** `<command> <file> --flag value …`, with every unknown or dangling flag refused. */
+/** `<command> <file> --flag value …`, with every unknown, dangling or repeated flag refused. */
 export function parseArgs(argv: string[]): Args {
   const [command, ...rest] = argv;
   const flags: Partial<Record<Flag, string>> = {};
@@ -116,6 +116,7 @@ export function parseArgs(argv: string[]): Args {
     if (value === undefined || value.startsWith('--')) {
       throw new PlanError(`${token} needs a value`, 'Run with --help for the options.');
     }
+    if (flags[token as Flag] !== undefined) throw new PlanError(`${token} is given twice`, 'Give each option once. Nothing was written.');
     flags[token as Flag] = value;
     i++;
   }

@@ -15,7 +15,7 @@ const layout = z.enum(['steps', 'rows', 'bullets']).check(z.meta({ id: 'LibraryL
 const item = z.object({ label: z.optional(text), text, whole: maybe(text) }).check(z.meta({ id: 'LibraryReadingItem' }));
 const piece = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('prose'), runs: z.array(text) }),
-  z.object({ kind: z.literal('list'), lead: z.optional(text), ordered: flag, items: z.array(item), layout: maybe(layout), labelColumn: maybe(flag) }),
+  z.object({ kind: z.literal('list'), lead: z.optional(text), ordered: flag, items: z.array(item), layout: maybe(layout), labelColumn: maybe(flag), tiesFigure: maybe(flag) }),
   z.object({ kind: z.literal('paragraph'), text }),
   z.object({ kind: z.literal('view'), label: text, paragraphs: z.array(text) }),
   z.object({ kind: z.literal('note'), text }),

@@ -5,12 +5,12 @@
  * and a session store that holds nothing, so the version pinned in the lockfile
  * is what answers.
  *
- * Why it matters: @shopify/shopify-api 15 refuses a repeated `hmac`, `shop`,
- * `signature` or `timestamp`, but ACCEPTS a repeated `logged_in_customer_id`,
- * comma-joining the copies before the HMAC. A query Shopify signed after a
- * client put its own id in front therefore passes the library check. Our
- * `getCustomerId` must still refuse it as an identity. The upgrade must never
- * ship without that rule.
+ * Why it matters: @shopify/shopify-api refuses a repeated `hmac`, `shop`,
+ * `signature` or `timestamp`, and from 15.1.5 a repeated
+ * `logged_in_customer_id` or `path_prefix` too (15.0.1 comma-joined a repeated
+ * id and passed it). Our `getCustomerId` refuses a repeated id on its own, so
+ * the identity never rests on the library's version: lab-import checks with
+ * our verifier alone. No upgrade may ship without that rule.
  */
 import { describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 
@@ -114,16 +114,17 @@ describe('the real authenticate.public.appProxy (shopify-api 15)', () => {
     expect(verifyAppProxySignature(req(`${q}&signature=${sig}`))).toBe(false);
   });
 
-  it('ACCEPTS a repeated logged_in_customer_id signed over both copies; getCustomerId still refuses it', async () => {
+  it('refuses a repeated logged_in_customer_id signed over both copies: a 400 from the library (15.1.5), and no identity from getCustomerId', async () => {
     // The adversary's case: the client sent 999, Shopify appended its own
     // (empty, logged-out) value and signed the comma-joined pair.
     const pairs = proxyPairs('');
     const q = signedQuery([['logged_in_customer_id', '999'], ...pairs]);
-    expect(await library(q)).toBe('pass');
+    expect(await library(q)).toBe(400);
     expect(new URL(req(q).url).searchParams.get('logged_in_customer_id')).toBe('999');
     expect(verifyAppProxySignature(req(q))).toBe(false);
     expect(getCustomerId(req(q))).toBeNull();
-    expect(await getAuthenticatedUser(req(q))).toBeNull();
+    // The library's 400 comes first now, as for any other repeated Shopify param.
+    await expect(getAuthenticatedUser(req(q))).rejects.toMatchObject({ status: 400 });
   });
 
   it('refuses the prepended-id forgery signed over one copy only (a 400 on 15; 1.2.0 passed it)', async () => {

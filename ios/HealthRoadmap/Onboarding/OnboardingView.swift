@@ -32,12 +32,14 @@ struct OnboardingView: View {
     /// (adversary R2); cleared when the flow starts at Apple Health or finishes.
     @AppStorage("onboardingFromHealth") var fromHealthNames = ""
     @State var fromHealth: Set<OnboardingStep> = []
-    /// What Apple Health supplied, not asked and listed on the last screen (AC3b): worked out
-    /// from the record when it or `fromHealth` changes, not on every draw.
-    @State var supplied: Set<OnboardingStep> = []
+    /// The engine's plan for the record shown (US-54 AC14): what Apple Health supplied (not asked, listed on the last
+    /// screen, AC3b) and Back, read as the page draws. Worked out before the first page shows and again whenever
+    /// what it is asked from changes; never read while starting.
+    @State var plan = OnboardingPlan.plain
     /// Health gave a weight more than a year old (AC3b, guard a): Continue on it saves it as
-    /// today's. Once saved it is today's, so no longer stale (adversary R1).
-    var staleWeight: Bool { fromHealth.contains(.weight) && !supplied.contains(.weight) }
+    /// today's. Once saved it is today's, so no longer stale (adversary R1). The engine's plan says so; the
+    /// neutral plan never does, so it writes nothing.
+    var staleWeight: Bool { plan.fromHealth.contains(.weight) && !plan.supplied.contains(.weight) }
     @FocusState var focus: Field?
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The engine's words for the last try, shown under the question.
@@ -82,8 +84,8 @@ struct OnboardingView: View {
         .interactiveDismissDisabled()
         .task { await begin() }
         // Kept by name only, so a relaunch keeps AC3b's guards (adversary R2).
-        .onChange(of: fromHealth) { fromHealthNames = OnboardingSteps.encode(fromHealth); noteSupplied() }
-        .onChange(of: store.revision) { noteSupplied() }
+        .onChange(of: fromHealth) { fromHealthNames = OnboardingSteps.encode(fromHealth) }
+        .onChange(of: planAsk) { Task { await replan() } }
         // Pinned when the first page showed and given back on finishing; a run that never began never pinned.
         .onDisappear { if mode.pinned { store.unpinScreen() } }
         .confirmationDialog("Today already has a weight", isPresented: Binding(get: { mode.save?.held != nil }, set: { if !$0 { send(.declined) } }),
