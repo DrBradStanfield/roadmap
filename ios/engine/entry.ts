@@ -42,6 +42,9 @@ import { medicationEdit, medicationView } from './medication-doors';
 import { uploadSaveRun, type OriginalReader } from './upload-save-door';
 import { onboardingSteps } from '../../packages/health-core/src/onboarding-steps';
 import { ONBOARDING_PLAN_ASK } from './contract-onboarding-plan';
+import { SUPPLEMENT_DOSE_ASK } from './contract-supplement-dose';
+import { supplementDoseSave } from '../../packages/health-core/src/supplement-sheet';
+import { SUPPLEMENT_DOSE_REFUSED } from '../../packages/health-core/src/supplement-dose';
 
 // Swift supplies the cloud adapters’ web APIs (shim.ts). Node runs the parity goldens without them.
 declare const __native: Natives | undefined;
@@ -242,6 +245,16 @@ export function labResultsRulesJson(): string {
 export function onboardingPlanJson(ask: string): string {
   checkArgs('onboardingPlanJson', arguments);
   return JSON.stringify(onboardingSteps({ rule: 'phone.plan', ...ONBOARDING_PLAN_ASK.parse(JSON.parse(ask)) }));
+}
+
+/** What the supplement sheet sends on Save, as JSON {dose} (health-core supplementDoseSave, US-06 AC35); a dose the
+ *  rule does not allow is refused in health-core's words. Optional, like labSearchJson. */
+export function supplementDoseSaveJson(ask: string): string {
+  checkArgs('supplementDoseSaveJson', arguments);
+  const { text, stored, shown } = SUPPLEMENT_DOSE_ASK.parse(JSON.parse(ask));
+  const save = supplementDoseSave(text, stored, shown);
+  if (save.kind === 'refused') throw new Refusal('invalid-value', SUPPLEMENT_DOSE_REFUSED);
+  return JSON.stringify({ dose: save.dose });
 }
 
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):
