@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: d295d919355b196b
+// contractHash: eae4be681944ff98
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -72,7 +72,10 @@ data class LibraryFigureArt(
     val scene: JsonElement,
     val palette: Map<String, FigureInkValues>,
     val contrastWeight: Double,
-    val minimumStroke: Double
+    val minimumStroke: Double,
+    val miterLimit: Double? = null,
+    val figureLabel: String? = null,
+    val replayLabel: String? = null
 )
 
 @Serializable
@@ -119,6 +122,35 @@ data class MedicationReviewResult(
     val erase: String? = null,
     val problem: MedicationProblem? = null,
     val outcome: MedicationReviewCounts
+)
+
+@Serializable
+data class OnboardingPlanAnswer(
+    val supplied: List<OnboardingPlanPage>,
+    val first: OnboardingPlanPage,
+    val steps: List<OnboardingPlanStep>
+)
+
+@Serializable
+enum class OnboardingPlanPage {
+    @SerialName("health") HEALTH,
+    @SerialName("sex") SEX,
+    @SerialName("birth") BIRTH,
+    @SerialName("height") HEIGHT,
+    @SerialName("weight") WEIGHT,
+    @SerialName("review") REVIEW
+}
+
+@Serializable
+data class OnboardingPlanStep(
+    val step: OnboardingPlanPage,
+    val next: OnboardingPlanPage?,
+    val previous: OnboardingPlanPage?
+)
+
+@Serializable
+data class SupplementDoseSave(
+    val dose: Double?
 )
 
 @Serializable(with = UploadEffectSerializer::class)

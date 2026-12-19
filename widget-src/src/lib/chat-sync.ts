@@ -33,53 +33,55 @@ export function generateInstanceId(): string {
 let channel: BroadcastChannel | null = null;
 /** Each subscriber's listener, added to every channel this page opens. */
 const listeners = new Set<(e: MessageEvent) => void>();
+/** How many times this page has gone (pagehide), with or without a channel. */
+let hides = 0;
 
 // The channel closes as the page goes (pagehide), not as a leave starts: a
 // leave the person cancels keeps the page and its sync. A page the browser
 // shows again from the back-forward cache opens a new one (US-15 AC17f).
 function closeChannel(): void {
+  hides += 1;
   channel?.close();
   channel = null;
   window.addEventListener('pageshow', getChannel);
 }
 
 function getChannel(): BroadcastChannel | null {
+  window.addEventListener('pagehide', closeChannel);
   if (typeof BroadcastChannel === 'undefined') return null;
   if (!channel) {
     // Firefox throws a SecurityError here when the site's storage is blocked:
-    // the chat then runs without cross-tab sync (US-09 AC16a).
+    // the chat then runs without cross-tab sync (US-09 AC16a), but this page's
+    // chats still get each other's copies (US-09 AC16b).
     try { channel = new BroadcastChannel(CHANNEL_NAME); } catch { return null; }
     for (const listener of listeners) channel.addEventListener('message', listener);
-    window.addEventListener('pagehide', closeChannel);
   }
   return channel;
 }
 
 export function postSync(msg: SyncMessage): void {
-  const ch = getChannel();
-  if (!ch) return;
   const data = logOffIdAtLoad === null ? msg : { ...msg, generation: logOffIdAtLoad };
-  ch.postMessage(data);
+  getChannel()?.postMessage(data);
   // A channel never delivers to its own sender, and the store-wide bubble and the
   // embedded panel share this module (one chat bundle, US-15 AC97). So this page's
   // other chats get a copy too, a task later as the channel delivers; each ignores
   // its own instanceId. They get the sender's own object, so a receiver never
   // mutates a message. Nothing is handed on once the page has gone (pagehide).
   const event = new MessageEvent('message', { data });
+  const hidesAtPost = hides;
   setTimeout(() => {
-    if (channel !== ch) return;
+    if (hides !== hidesAtPost) return;
     for (const listener of [...listeners]) listener(event);
   }, 0);
 }
 
 export function subscribeSync(handler: (msg: SyncMessage) => void): () => void {
   const ch = getChannel();
-  if (!ch) return () => {};
   const listener = ({ data }: MessageEvent<SyncMessage & { generation?: string }>) => {
     if ((data?.generation ?? null) === logOffIdAtLoad && !loggedOffSinceLoad()) handler(data);
   };
   listeners.add(listener);
-  ch.addEventListener('message', listener);
+  ch?.addEventListener('message', listener);
   return () => { listeners.delete(listener); channel?.removeEventListener('message', listener); };
 }
 

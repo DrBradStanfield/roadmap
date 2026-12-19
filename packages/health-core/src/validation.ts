@@ -23,7 +23,9 @@ export type MetricTypeValue = typeof METRIC_TYPES[number];
 /** This year in the zone furthest ahead (UTC+14), as `birthInFuture` judges the
  *  month. Read at each check, so a tab or server left running across New Year
  *  takes the new year. */
-const latestYear = () => Number(latestDayOnEarth(new Date()).slice(0, 4));
+// A day that cannot be read falls back to the real one, so a check with no birth in it never throws.
+const latestYear = (now: string | Date = new Date()) =>
+  Number(latestDayOnEarth(Number.isNaN(new Date(now).getTime()) ? new Date() : now).slice(0, 4));
 const notFutureYear = (year: number) => year <= latestYear();
 /** The earliest birth year taken; the iPhone's picker copy is pinned by __fixtures__/shared-constants.json (US-25 AC42). */
 export const BIRTH_YEAR_MIN = 1900;
@@ -43,6 +45,11 @@ const measure = (metric: MetricType, name: string) => {
   return z.number().check(floor, z.lte(max, `${name} must be at most ${shown(max)} ${unit}`));
 };
 
+const birthYearField = (check: (year: number) => boolean) => z.optional(z.number().check(
+  z.gte(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`),
+  z.refine(check, 'Birth year cannot be in the future'),
+));
+
 /**
  * Schema for validating health inputs.
  *
@@ -61,10 +68,7 @@ export const healthInputSchema = z.object({
   waistCm: z.optional(measure('waist', 'Waist')),
 
   // Optional birth info
-  birthYear: z.optional(z.number().check(
-    z.gte(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`),
-    z.refine(notFutureYear, 'Birth year cannot be in the future'),
-  )),
+  birthYear: birthYearField(notFutureYear),
   birthMonth: z.optional(z.number().check(z.gte(1, 'Month must be between 1 and 12'), z.lte(12, 'Month must be between 1 and 12'))),
 
   // Blood test values — SI canonical units
@@ -87,6 +91,18 @@ export const healthInputSchema = z.object({
   alcohol: z.optional(z.enum(ALCOHOL_ANSWERS)),
 });
 
+// Keep the exported schema live for direct parses. Reuse one schema for calls
+// with a supplied clock so we don't rebuild the whole object on every keystroke.
+let cached: { year: number; schema: typeof healthInputSchema } | undefined;
+export function healthInputSchemaAt(now: string | Date) {
+  const year = latestYear(now);
+  if (cached?.year !== year) {
+    const birthYear = birthYearField((value) => value <= year);
+    cached = { year, schema: z.object({ ...healthInputSchema.shape, birthYear }) };
+  }
+  return cached.schema;
+}
+
 /**
  * Type inferred from the schema
  */
@@ -101,8 +117,8 @@ export type ValidatedHealthInputs = z.infer<typeof healthInputSchema>;
  * with try/catch — that would let such a key fall through as "invalid" and be
  * named in excludedFields, breaking the schema-names-only invariant.
  */
-function isInputFieldValid(key: string, value: unknown): boolean {
-  const shape = healthInputSchema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean } }>;
+function isInputFieldValid(key: string, value: unknown, schema = healthInputSchema): boolean {
+  const shape = schema.shape as Record<string, { safeParse: (v: unknown) => { success: boolean } }>;
   return !Object.prototype.hasOwnProperty.call(shape, key) || shape[key].safeParse(value).success;
 }
 
@@ -141,10 +157,10 @@ export function fieldBounds(field: string): { min: number; max: number } | undef
  * cloud file, a client-supplied chat payload. One bad number must cost its own
  * field, never the whole record.
  */
-export function sanitizeInputs(inputs: Partial<HealthInputs>): Partial<HealthInputs> {
+export function sanitizeInputs(inputs: Partial<HealthInputs>, schema = healthInputSchema): Partial<HealthInputs> {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(inputs)) {
-    if (isInputFieldValid(key, value)) result[key] = value;
+    if (isInputFieldValid(key, value, schema)) result[key] = value;
   }
   return result as Partial<HealthInputs>;
 }
@@ -155,9 +171,9 @@ export function sanitizeInputs(inputs: Partial<HealthInputs>): Partial<HealthInp
  * invalid VALUES are not, and never appear here. A field with no value
  * (undefined) is not named: there is nothing the user entered.
  */
-export function excludedInputFields(inputs: Partial<HealthInputs>): string[] {
+export function excludedInputFields(inputs: Partial<HealthInputs>, schema = healthInputSchema): string[] {
   return Object.entries(inputs)
-    .filter(([key, value]) => value !== undefined && !isInputFieldValid(key, value))
+    .filter(([key, value]) => value !== undefined && !isInputFieldValid(key, value, schema))
     .map(([key]) => key);
 }
 
@@ -209,7 +225,7 @@ export function birthInFuture(year: number, month: number, now: string | Date): 
  */
 export function birthKept(inputs: Pick<Partial<HealthInputs>, 'birthYear' | 'birthMonth'>, now: string | Date = new Date()): boolean {
   const { birthYear, birthMonth } = inputs;
-  if (birthYear === undefined || !isInputFieldValid('birthYear', birthYear)) return false;
+  if (birthYear === undefined || !healthInputSchemaAt(now).shape.birthYear.safeParse(birthYear).success) return false;
   if (birthMonth === undefined) return true;
   return isInputFieldValid('birthMonth', birthMonth) && !birthInFuture(birthYear, birthMonth, now);
 }
@@ -225,7 +241,8 @@ export function validateHealthInputs(data: unknown, now: string | Date = new Dat
   data?: ValidatedHealthInputs;
   errors?: z.$ZodError;
 } {
-  const result = healthInputSchema.safeParse(data, { error: zod3Message });
+  const schema = healthInputSchemaAt(now);
+  const result = schema.safeParse(data, { error: zod3Message });
   const inputs = (data ?? {}) as Partial<HealthInputs>;
   const pair = inputsPressureInverted(inputs)
     ? (['systolicBp', 'diastolicBp'] as const).map((field) => ({ code: 'custom' as const, path: [field], message: PRESSURE_ORDER, input: data }))
@@ -233,8 +250,8 @@ export function validateHealthInputs(data: unknown, now: string | Date = new Dat
   // As with the pair, a half the schema refuses is no half.
   const { birthYear, birthMonth } = inputs;
   const birth = birthYear !== undefined && birthMonth !== undefined
-    && isInputFieldValid('birthYear', birthYear) && isInputFieldValid('birthMonth', birthMonth)
-    && !birthKept(inputs, now)
+    && schema.shape.birthYear.safeParse(birthYear).success && isInputFieldValid('birthMonth', birthMonth)
+    && birthInFuture(birthYear, birthMonth, now)
     ? [{ code: 'custom' as const, path: ['birthMonth'], message: BIRTH_IN_FUTURE, input: data }]
     : [];
 
@@ -400,9 +417,10 @@ export function inputRangeFault(field: string, value: unknown): string | null {
 export function validateInputValue(
   field: string,
   value: number | undefined,
+  now?: Date,
 ): number | undefined {
   if (value === undefined) return undefined;
-  const range = IDENTITY_FIELD_RANGES[field];
+  const range = field === 'birthYear' && now ? { min: BIRTH_YEAR_MIN, max: latestYear(now) } : IDENTITY_FIELD_RANGES[field];
   if (!range) return value; // Unknown field — pass through
   return rangeFault(range, value) ? undefined : value;
 }

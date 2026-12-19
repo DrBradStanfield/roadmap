@@ -5,8 +5,9 @@
 import { checkArgs } from './contract';
 import { libraryIndex, libraryPageOf, aboutPage } from '../../packages/health-core/src/library/catalogue';
 import { scenes } from '../../packages/health-core/src/library/figures/registry';
-import { contrastWeight, minimumStroke, palette } from '../../packages/health-core/src/library/figures/palette';
+import { contrastWeight, minimumStroke, miterLimit, palette } from '../../packages/health-core/src/library/figures/palette';
 import { validateScene } from '../../packages/health-core/src/library/figures/scene';
+import { figureLabel, replayLabel } from '../../packages/health-core/src/library/figures/playback';
 
 // The doors (entry.ts re-exports them).
 
@@ -37,5 +38,5 @@ export const sentScenes: ReadonlyMap<string, unknown> = new Map([...scenes].filt
 export function libraryFigureJson(id: string): string {
   checkArgs('libraryFigureJson', arguments);
   const scene = sentScenes.get(id);
-  return JSON.stringify(scene ? { scene, palette, contrastWeight, minimumStroke } : null);
+  return JSON.stringify(scene ? { scene, palette, contrastWeight, minimumStroke, miterLimit, figureLabel, replayLabel } : null);
 }
