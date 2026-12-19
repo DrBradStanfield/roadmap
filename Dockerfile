@@ -3,7 +3,7 @@
 # the server at supabase createClient on boot. Node 22 ships a native WebSocket global.
 # (RR7 prod outage 2026-06-14.) @shopify/shopify-app-react-router >=2 also
 # requires Node >=22, as do package.json engines.
-FROM node:22-alpine
+FROM node:25-alpine
 
 EXPOSE 3000
 
