@@ -7523,6 +7523,46 @@
    "whole:object returned \"accepted\""
   ]
  },
+ "checkArgs.onboardingPlanJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:null threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:undefined threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:minus threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:half threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:huge threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:nan threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:inf threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:true threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:array threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:object threw onboardingPlanJson: ask is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "whole:undefined threw onboardingPlanJson: ask is not the contract's type",
+   "whole:null threw onboardingPlanJson: ask is not the contract's type",
+   "whole:string threw onboardingPlanJson: ask is not the contract's type",
+   "whole:number threw onboardingPlanJson: ask is not the contract's type",
+   "whole:array threw onboardingPlanJson: ask is not the contract's type",
+   "whole:object threw onboardingPlanJson: ask is not the contract's type"
+  ]
+ },
  "checkArgs.phoneEdit": {
   "edges": [
    "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":1,\"3\":\"2026-01-15\",\"4\":\"2026-01-15\",\"5\":\"2026-01-15\",\"6\":\"2026-01-15\",\"7\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
