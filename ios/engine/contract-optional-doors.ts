@@ -13,6 +13,7 @@ import { UPLOAD_USAGE } from './contract-upload-usage';
 import { UPLOAD_SAVE } from './contract-upload-save';
 import { LIBRARY_READING } from './contract-library-reading';
 import { LIBRARY_FIGURE } from './contract-library-figure';
+import { ONBOARDING_PLAN } from './contract-onboarding-plan';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -184,5 +185,13 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [],
     returns: "Lead M1 (US-72): the lab results rules version, health-core HEALTH_RECORDS_RULES_VERSION, as JSON {version} (a whole number, 4 when added). The app keeps the version its lab results anchor was kept under; a different one clears the anchor, so every result is read again. An engine before it has no such door: optionalCall answers nil, and the app moves nothing: the anchor and the stored version are kept.",
+  },
+  onboardingPlanJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['ask', text]],
+    result: ONBOARDING_PLAN,
+    returns: "US-54 AC14: the iPhone's onboarding plan, health-core onboardingSteps' phone.plan, as JSON {supplied, first, steps: [{step, next, previous}]}: the questions Apple Health supplied that still count (held by the record; a weight only when its day is on or after the same day a Gregorian year before today, US-54 AC9), the first page, and each page's next and previous (null for none), every page in order (health, sex, birth, height, weight, review). ask is JSON {profile: {sex, birth, height} (each held or not), hasWeight, weightDay (the newest weight's day or null), today (the phone's local Gregorian day, YYYY-MM-DD), healthAsked, onlyMissing, fromHealth (the questions Apple Health filled in)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the app asks every page in order from Apple Health with nothing supplied, nothing skipped and no summary, never its own copy of the rule.",
   },
 } satisfies Record<string, Door>;
