@@ -153,7 +153,7 @@ function MoveTestPanel({ move, send, api, unitSystem, unitOverrides, bloodTestHi
     <div ref={panelRef} className="screening-notice bt-move-panel">
       {refused ? <p>{refusalText(plan)}</p> : body}
       {lpaWaits && <p className="lpa-check-note">{MOVE_LPA}</p>}
-      {error && <p className="alr-add-notice">{error}</p>}
+      {error && <p className="alr-add-notice" role="alert">{error}</p>}
       <div className="alr-add-actions">
         {!refused && <button type="button" className="alr-add-save" disabled={saving || !answered} onClick={() => void press()}>Move</button>}
         <button type="button" className="alr-add-cancel" disabled={saving} onClick={onClose}>Cancel</button>

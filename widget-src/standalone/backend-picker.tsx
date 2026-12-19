@@ -144,6 +144,9 @@ export function LogOffConfirm({ current, busy, disabled, onBack, onLogOff }: {
   );
 }
 
+/** A connect box is named by the words its placeholder shows, so a filled box still says what it holds (US-09 AC1b). */
+const named = (text: string) => ({ placeholder: text, 'aria-label': text });
+
 export function BackendPickerModal({ opener = null, current, unreachable = false, onClose }: {
   /** The control that opened it, given the focus back on close; null when none (US-14 AC15). */
   opener?: HTMLElement | null;
@@ -286,9 +289,9 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
               (Contents: read &amp; write).
             </p>
             <div className="hr-sync-form">
-              <input type="password" placeholder="Fine-grained token (one repo, Contents read+write)" value={gh.token} onChange={(e) => setGh({ ...gh, token: e.target.value })} />
-              <input placeholder="Owner (your GitHub user or org)" value={gh.owner} onChange={(e) => setGh({ ...gh, owner: e.target.value })} />
-              <input placeholder="Repository name" value={gh.repo} onChange={(e) => setGh({ ...gh, repo: e.target.value })} />
+              <input type="password" {...named('Fine-grained token (one repo, Contents read+write)')} value={gh.token} onChange={(e) => setGh({ ...gh, token: e.target.value })} />
+              <input {...named('Owner (your GitHub user or org)')} value={gh.owner} onChange={(e) => setGh({ ...gh, owner: e.target.value })} />
+              <input {...named('Repository name')} value={gh.repo} onChange={(e) => setGh({ ...gh, repo: e.target.value })} />
               <button className="hr-sync-btn" disabled={busy || !gh.token || !gh.owner || !gh.repo} onClick={() => submitForm('github')}>
                 {busy ? 'Connecting…' : 'Connect GitHub'}
               </button>
@@ -302,9 +305,9 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
             <h2>Connect your own server</h2>
             <p className="hr-modal-sub">Point at any WebDAV folder you control. Needs CORS enabled for this site, allowing the Authorization, Content-Type, Depth, If-Match and If-None-Match headers and exposing ETag.</p>
             <div className="hr-sync-form">
-              <input placeholder="WebDAV folder URL (https://…)" value={wd.url} onChange={(e) => setWd({ ...wd, url: e.target.value })} />
-              <input placeholder="Username" value={wd.username} onChange={(e) => setWd({ ...wd, username: e.target.value })} />
-              <input type="password" placeholder="Password / app password" value={wd.password} onChange={(e) => setWd({ ...wd, password: e.target.value })} />
+              <input {...named('WebDAV folder URL (https://…)')} value={wd.url} onChange={(e) => setWd({ ...wd, url: e.target.value })} />
+              <input {...named('Username')} value={wd.username} onChange={(e) => setWd({ ...wd, username: e.target.value })} />
+              <input type="password" {...named('Password / app password')} value={wd.password} onChange={(e) => setWd({ ...wd, password: e.target.value })} />
               <button className="hr-sync-btn" disabled={busy || !wd.url || !wd.username} onClick={() => submitForm('self-host')}>
                 {busy ? 'Connecting…' : 'Connect'}
               </button>

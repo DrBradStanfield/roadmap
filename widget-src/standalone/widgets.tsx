@@ -62,7 +62,7 @@ export async function startWidgets(doc: Document = document): Promise<void> {
     return;
   }
   if (pageHidden()) return;
-  // Persist before the tab goes away, as the full app does.
+  // Each hide writes what the store holds unsaved, as in the full app; the widgets stage typed entries first (US-74 AC4a, US-75 AC5a).
   registerPageDeparture(() => {});
   for (const { el, root, Widget } of mounts) {
     root.render(

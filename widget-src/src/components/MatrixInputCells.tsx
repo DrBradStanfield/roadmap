@@ -2,14 +2,20 @@
 // and a saved column's empty slot, which the vitals matrix shares.
 
 import type { MetricType } from '@roadmap/health-core/units';
+import { longDate } from '@roadmap/health-core/upload-text';
 import { type CellUnit, type Grading, blockBadNumericKeys } from '../lib/blood-test-cell';
 import { NumericInputCell } from './NumericInputCell';
 
 /** What two typed cells for one test on one day say, on both (US-03 AC3). */
 export const SAME_SLOT = 'This test already has a value on that day in another column.';
 
+/** A grid cell's spoken name: its row's test, "New" in the draft column, its day in words; never a value (US-03 AC19, US-13 AC10). */
+export const cellName = (test: string, day: string, draft = false) => [test, draft && 'New', longDate(day)].filter(Boolean).join(', ');
+
 interface DraftCellProps {
   metric: MetricType;
+  /** The cell's spoken name (`cellName`). */
+  name: string;
   display: CellUnit;
   grading: Grading;
   value: string;
@@ -27,7 +33,7 @@ interface DraftCellProps {
   onChange: (v: string) => void;
 }
 
-export function DraftCell({ metric, display, grading, value, valueSI, error, validationResult, active, onFocus, onBlur, onEnter, onChange }: DraftCellProps) {
+export function DraftCell({ metric, name, display, grading, value, valueSI, error, validationResult, active, onFocus, onBlur, onEnter, onChange }: DraftCellProps) {
   return (
     <NumericInputCell
       metric={metric}
@@ -41,6 +47,7 @@ export function DraftCell({ metric, display, grading, value, valueSI, error, val
       wrapperClass="bt-cell-input bt-cell-draft"
       active={active}
       placeholder="—"
+      ariaLabel={name}
       onFocus={onFocus}
       onBlur={onBlur}
       onKeyDown={e => {
@@ -53,6 +60,8 @@ export function DraftCell({ metric, display, grading, value, valueSI, error, val
 
 interface BackfillCellProps {
   metric: MetricType;
+  /** The cell's spoken name (`cellName`). */
+  name: string;
   display: CellUnit;
   value: string;
   /** Why the typed value cannot be saved as it stands (`SAME_SLOT`). */
@@ -72,7 +81,7 @@ interface BackfillCellProps {
 
 // StartingInfoVitals reuses the identical empty-slot input cell
 // (one source of truth for backfill styling + key handling across both matrices).
-export function BackfillCell({ metric, display, value, error, validationResult, active, onFocus, onBlur, onEnter, onChange, pinned }: BackfillCellProps) {
+export function BackfillCell({ metric, name, display, value, error, validationResult, active, onFocus, onBlur, onEnter, onChange, pinned }: BackfillCellProps) {
   return (
     <NumericInputCell
       metric={metric}
@@ -85,6 +94,7 @@ export function BackfillCell({ metric, display, value, error, validationResult, 
       inputClass="bt-input bt-input-backfill"
       active={active}
       placeholder="—"
+      ariaLabel={name}
       onFocus={onFocus}
       onBlur={onBlur}
       onKeyDown={e => {

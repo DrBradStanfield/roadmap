@@ -6,6 +6,7 @@
 // visibilitychange, so both are heard; the listeners stay on while anything
 // is registered. A flush with nothing unsaved writes nothing.
 
+import { useEffect, useRef } from 'react';
 import { recordFailure } from './error-diagnostics';
 import { flushRoadmapStoreSync } from './roadmap-data';
 import { Sentry } from './sentry';
@@ -47,3 +48,10 @@ export const onPageHide = (stage: HideStage): (() => void) => hold(stages, { sta
 
 /** Run `after` once the flush has run, on a hidden page only, until the returned call. */
 export const afterPageHide = (after: () => void): (() => void) => hold(afters, { after });
+
+/** `onPageHide` while a component is mounted, running the stage from its latest render. */
+export function useOnPageHide(stage: HideStage): void {
+  const latest = useRef(stage);
+  latest.current = stage;
+  useEffect(() => onPageHide((closing) => latest.current(closing)), []);
+}
