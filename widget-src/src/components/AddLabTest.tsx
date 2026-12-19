@@ -119,7 +119,7 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
       <button type="button" className="alr-add-btn" onClick={open}>
         {preset ? '+ Add a value' : '+ Add a blood test'}
       </button>
-      {mode.notice && <div className="alr-add-notice">{mode.notice}</div>}
+      {mode.notice && <div className="alr-add-notice" role="alert">{mode.notice}</div>}
     </>);
   }
   const { form, openAt, notice, held } = mode;
@@ -272,7 +272,8 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
           onChange={e => { setDate(e.target.value); clearNotice(); }}
         />
       </div>
-      {(notice ?? question) && <div className="alr-add-notice">{notice ?? question}</div>}
+      {/* A refusal is an alert (US-21 AC27a); the comma question asked while typing is not. */}
+      {(notice ?? question) && <div className="alr-add-notice" role={notice ? 'alert' : undefined}>{notice ?? question}</div>}
       <div className="alr-add-actions">
         <button type="button" className="alr-add-save" disabled={!canSave}
                 onClick={() => void (held ? replace(held) : save())}>
