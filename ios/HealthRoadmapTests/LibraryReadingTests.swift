@@ -11,7 +11,7 @@ final class LibraryReadingTests: XCTestCase {
         pieces.flatMap { piece -> [LibraryBlock] in
             switch piece {
             case .prose(let runs): [.paragraph(runs.joined())]
-            case .list(let lead, let ordered, let items, let layout, let column):
+            case .list(let lead, let ordered, let items, let layout, let column, _):
                 (lead.map { [.paragraph($0)] } ?? []) + [{ ordered ? .steps($0) : .bullets($0) }(ReadingList(items, ordered: ordered, layout: layout, labelColumn: column).items.map(\.whole))]
             case .paragraph(let text): [.paragraph(text)]
             case .view(let label, let paragraphs): [.view(label: label, paragraphs: paragraphs)]
@@ -22,7 +22,7 @@ final class LibraryReadingTests: XCTestCase {
 
     private func list(_ json: String) throws -> ReadingList {
         let piece = try JSONDecoder().decode(LibraryReadingPiece.self, from: Data(json.utf8))
-        guard case .list(_, let ordered, let items, let layout, let column) = piece else { throw CocoaError(.coderReadCorrupt) }
+        guard case .list(_, let ordered, let items, let layout, let column, _) = piece else { throw CocoaError(.coderReadCorrupt) }
         return ReadingList(items, ordered: ordered, layout: layout, labelColumn: column)
     }
 
@@ -77,7 +77,7 @@ final class LibraryReadingTests: XCTestCase {
             XCTAssertEqual(reading.foldSources, true, "\(id): health-core folds a page's sources")
             XCTAssertTrue(reading.folds, id)
             for piece in reading.sections.flatMap(\.pieces) {
-                guard case .list(_, let ordered, let items, let layout, let column) = piece else { continue }
+                guard case .list(_, let ordered, let items, let layout, let column, _) = piece else { continue }
                 let sentLayout = try XCTUnwrap(layout, "\(id): health-core sends the layout")
                 XCTAssertTrue(LibraryListLayout.allCases.contains(sentLayout), "\(id): a layout this build knows")
                 let drawn = ReadingList(items, ordered: ordered, layout: layout, labelColumn: column)
@@ -117,9 +117,8 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(waist.sections.first?.heading, "Measuring your waist")
         XCTAssertEqual(waist.sections.first?.figure, .waistMeasuring)
         XCTAssertEqual(waist.sections.first?.figurePlace, .leads)
-        guard case .list(_, true, let steps, .steps, _) = waist.sections.first?.pieces.first else { return XCTFail("the measuring steps") }
-        let measuring = try XCTUnwrap(engine.blocking { $0.libraryFigure(.waistMeasuring) }, "the bundled engine serves the scene")
-        XCTAssertTrue(measuring.tiesSteps(steps.count), "each step has its moment in the play")
+        guard case .list(_, true, _, .steps, _, let tied) = waist.sections.first?.pieces.first else { return XCTFail("the measuring steps") }
+        XCTAssertEqual(tied, true, "the engine ties each step to its moment in the play (US-77 AC43)")
         XCTAssertEqual(waist.sections.first { $0.heading == "What it is" }?.figure, .waistHeight)
         XCTAssertEqual(try XCTUnwrap(engine.blocking { $0.libraryReading(id: "blood-pressure") }).sections.compactMap(\.figure), [.bloodPressureCuff])
         XCTAssertEqual(try XCTUnwrap(engine.blocking { $0.libraryReading(id: "cholesterol-apob") }).sections.compactMap(\.figure), [.apobParticles])
@@ -146,7 +145,7 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(plain.sections.map(\.heading), ["A", "B"], "the page's own order")
         XCTAssertEqual(plain.sections.map { blocks($0.pieces) }, page.sections.map(\.blocks), "every block, whole")
         XCTAssertTrue(plain.sections.allSatisfy { $0.figure == nil && $0.urgent == nil }, "no drawing, no urgent ground")
-        guard case .list(nil, false, let items, _, _) = plain.sections[0].pieces[1] else { return XCTFail("bullets") }
+        guard case .list(nil, false, let items, _, _, _) = plain.sections[0].pieces[1] else { return XCTFail("bullets") }
         XCTAssertTrue(items.allSatisfy { $0.label == nil }, "no labels of its own: the rows are health-core's rule")
     }
 

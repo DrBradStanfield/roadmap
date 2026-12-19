@@ -124,7 +124,7 @@ function slots(w: World, v: Variant): FormSlots {
 function Page({ w, v }: { w: World; v: Variant }) {
   const d = w.facts.derived;
   const tiles = [...(d.nonHdl ? [tile('nonHdl', 'Non-HDL', '3.1', 'mmol/L')] : []), ...(d.egfr ? [tile('egfr', 'eGFR', '82', 'mL/min')] : [])];
-  const plan = usePlanView({ results: { suggestions: w.suggestions, knownMinor: false, age: 55 } as unknown as HealthResults, shownErase: '', isValid: true, tiles, forms: { ...w.forms, screeningNote: w.forms.screenings.length === 0 ? NOTE : null }, cardsShown: true });
+  const plan = usePlanView({ results: { suggestions: w.suggestions, knownMinor: false, age: 55 } as unknown as HealthResults, shownErase: '', isValid: true, forms: { ...w.forms, screeningNote: w.forms.screenings.length === 0 ? NOTE : null }, cardsShown: true });
   return (
     <OpenEvidenceContext.Provider value={plan.evidence}>
       <MyHealth form={slots(w, v)} plan={plan} tiles={tiles} series={{ whtr: d.whtr ? [{ id: 'w', day: DAY, ratio: 0.52 }] : [], egfr: [] }}

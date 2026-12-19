@@ -12,7 +12,7 @@ import { birthKept } from './validation';
 
 interface Case { name: string; ask: OnboardingAsk; answer: OnboardingAnswer }
 const { cases }: { cases: Case[] } = JSON.parse(readFileSync(join(__dirname, '__fixtures__/onboarding-steps-cases.json'), 'utf8'));
-const RULES: OnboardingAsk['rule'][] = ['phone.needsFlow', 'phone.erasedSince', 'phone.fresh', 'phone.start', 'phone.first', 'phone.next', 'phone.previous', 'phone.supplied', 'phone.birthFault', 'web.step', 'web.reached', 'web.fullForm'];
+const RULES: OnboardingAsk['rule'][] = ['phone.needsFlow', 'phone.erasedSince', 'phone.fresh', 'phone.start', 'phone.first', 'phone.next', 'phone.previous', 'phone.supplied', 'phone.birthFault', 'phone.plan', 'web.step', 'web.reached', 'web.fullForm'];
 
 describe('the onboarding step table (US-54, US-62 AC13)', () => {
   it('names each row once and asks every rule', () => {
