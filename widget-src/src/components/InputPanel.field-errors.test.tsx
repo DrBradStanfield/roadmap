@@ -9,8 +9,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, isInaccessible, render, screen, within } from '@testing-library/react';
 import { InputPanel } from './InputPanel';
-import { withForms } from '../testing/panel-forms';
-import { myHealth } from '../testing/my-health-props';
+import { fieldProps, myHealth } from '../testing/my-health-props';
 import { openAboutYou } from '../testing/health-tool-harness';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
@@ -42,7 +41,7 @@ function renderPanel({ errors = {}, unitSystem = 'si', onboarding = DONE, previo
     onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: true, onboarding, planBasis: { age: 66, screeningAge: 66 }, grading: {},
   };
-  const view = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
+  const view = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
   if (onboarding === DONE) openAboutYou(view.container);
   return (id: string) => view.container.querySelector<HTMLInputElement>(`#${id}`)!;
 }

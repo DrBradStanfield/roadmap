@@ -45,7 +45,7 @@ it('previews height over frozen saved rows and reads ratios separately', async (
   const saved = store.recordScreen(now, {});
   const shown = store.recordScreen(now, {}, { inputs: { heightCm: 200, weightKg: 80 } });
   expect(shown).not.toHaveProperty('whtr');
-  expect(store.loadDerivedSeries({ heightCm: 200 }, now).whtr[0].ratio).toBe(0.45);
+  expect(store.loadDerivedSeries({ heightCm: 200 }).whtr[0].ratio).toBe(0.45);
   expect(shown.myData.vitals).toBe(saved.myData.vitals);
   expect(shown.myData.documents).toBe(saved.myData.documents);
   expect(shown.myData.vitals.find(row => row.metric === 'weight')).toMatchObject({ latest: { day: '2026-10-20', value: '90.0' }, previous: '92.0' });
@@ -53,7 +53,7 @@ it('previews height over frozen saved rows and reads ratios separately', async (
   for (const heightCm of [300, undefined]) {
     const refused = store.recordScreen(now, {}, { inputs: { heightCm } });
     expect(refused.plan).toMatchObject({ planError: true });
-    expect(store.loadDerivedSeries({}, now).whtr[0].ratio).toBe(0.5);
+    expect(store.loadDerivedSeries({}).whtr[0].ratio).toBe(0.5);
   }
   expect(store.file.profile.heightCm).toBe(180);
   expect(store.saveStatus).toBe('saved');

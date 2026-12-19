@@ -1,3 +1,4 @@
+import type { LpaUnit } from '@roadmap/health-core/units';
 import type { UnitChoices } from '@roadmap/health-core/record-display-units';
 import { documentShelf } from '@roadmap/health-core/record-documents';
 import { confirmedInputs, projectRecordDraft, type RecordDraft } from '@roadmap/health-core/record-draft';
@@ -58,12 +59,16 @@ function instantInQuarterHour(now: Date) {
 
 export function screenReader(session: () => RecordSession) {
   let cache: { session: RecordSession; key: string; read: ReturnType<typeof readerForSlot> } | undefined;
-  return (now: Date, choices: UnitChoices, draft?: RecordDraft) => {
+  return (now: Date, choices: UnitChoices & { lpaUnit?: LpaUnit }, draft?: RecordDraft) => {
     const record = session();
     const slot = instantInQuarterHour(now);
     const key = stableStringify([record.recordRevision, record.eraseIdentity, slot, choices]);
     if (cache?.session !== record || cache.key !== key) {
-      cache = { session: record, key, read: readerForSlot(readableView(record.file).file, slot, choices) };
+      // Core reads Lp(a) from the profile. Project the web's legacy choice for display only.
+      const { lpaUnit, ...systems } = choices;
+      const { file } = readableView(record.file);
+      const shown = lpaUnit ? { ...file, profile: { ...file.profile, lpaUnit } } : file;
+      cache = { session: record, key, read: readerForSlot(shown, slot, systems) };
     }
     return cache.read(draft);
   };

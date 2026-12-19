@@ -15,11 +15,11 @@ import type { MeasurementSource } from '@roadmap/health-core/validation';
 import { sha256Blob } from '../lib/archive-payloads';
 import { RoadmapStore } from '../storage/roadmap-store';
 
-export interface SeedLab {
+interface SeedLab {
   metricName: string; value: number; unit: string; recordedAt: string;
   referenceLow?: number | null; referenceHigh?: number | null; source?: string; comparator?: Comparator;
 }
-export type SeedDocument = Omit<DocumentFields, 'contentMd' | 'metadata'> & { contentMd?: string; metadata?: Record<string, unknown>; file?: Blob; contentHash?: string };
+type SeedDocument = Omit<DocumentFields, 'contentMd' | 'metadata'> & { contentMd?: string; metadata?: Record<string, unknown>; file?: Blob; contentHash?: string };
 
 /** The store's private session and host, which a fixture writes through. */
 const inside = (store: RoadmapStore) => store as unknown as { session: RecordSession; host: RecordHost };
@@ -54,7 +54,7 @@ export function seedLabValues(store: RoadmapStore, values: SeedLab[]): FileLabVa
 }
 
 /** Measurement rows on the record as it is, on any day (a record another device wrote): the rows written. */
-export function seedMeasurements(store: RoadmapStore, values: Array<{ metricType: string; value: number; recordedAt: string }>): FileMeasurement[] {
+function seedMeasurements(store: RoadmapStore, values: Array<{ metricType: string; value: number; recordedAt: string }>): FileMeasurement[] {
   return seedRows(store, values.map((v) => ({ kind: 'measurement' as const, ...v, source: 'manual' as const }))) as FileMeasurement[];
 }
 

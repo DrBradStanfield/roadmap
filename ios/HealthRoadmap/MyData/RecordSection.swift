@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The last section of Settings (US-25 AC16): "Export my record" and "Delete all my
-/// data". The delete is two steps: a page that says what goes and what stays,
-/// then iOS's own "Delete everything?" alert.
+/// The last section of Settings (US-25 AC16): "Export my record", the guide health-core links beside it (US-77 AC44:
+/// questions to ask your doctor) and "Delete all my data". The delete is two steps: a page that says what goes and
+/// what stays, then iOS's own "Delete everything?" alert.
 struct RecordSection: View {
     let store: RecordStore
     let sync: CloudSync
+    @State private var guide: LibraryLink?
 
     var body: some View {
         Section {
@@ -14,11 +15,18 @@ struct RecordSection: View {
                     Label("Export my record", systemImage: "square.and.arrow.up")
                 }
             }
+            if let guide {
+                NavigationLink { LibraryPageView(engine: store.engine, id: guide.id) } label: {
+                    Label(guide.displayLabel, systemImage: "book.closed")
+                }
+            }
             NavigationLink {
                 EraseView(sync: sync)
             } label: {
                 Label(EraseText.title, systemImage: "trash").foregroundStyle(.red)
             }
+            // On the one row always drawn, so the guide is asked for once.
+            .task { guide = await store.engine.guideLink(.recordExport) }
         } header: {
             SectionTitle.record()
         } footer: {

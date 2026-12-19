@@ -3,7 +3,7 @@
 // library data as they are, in its fixed order, and a measure's "About" page is looked up by
 // the measure's key alone, whatever its value.
 import { checkArgs } from './contract';
-import { libraryIndex, libraryPageOf, aboutPage } from '../../packages/health-core/src/library/catalogue';
+import { libraryIndex, libraryPageOf, aboutPage, guideLink } from '../../packages/health-core/src/library/catalogue';
 import { scenes } from '../../packages/health-core/src/library/figures/registry';
 import { contrastWeight, minimumStroke, miterLimit, palette } from '../../packages/health-core/src/library/figures/palette';
 import { validateScene } from '../../packages/health-core/src/library/figures/scene';
@@ -28,6 +28,12 @@ export function libraryPageJson(id: string): string {
 export function aboutPageFor(metricKey: string): string {
   checkArgs('aboutPageFor', arguments);
   return JSON.stringify(aboutPage(metricKey));
+}
+
+/** The guide linked at a place and key (US-77 AC44), `{id, title, label}` or `null`, as JSON. Optional. */
+export function guideLinkFor(place: string, key: string): string {
+  checkArgs('guideLinkFor', arguments);
+  return JSON.stringify(guideLink(place, key));
 }
 
 /** The registered scenes that pass validateScene, checked once when the engine loads: the door sends only these. */

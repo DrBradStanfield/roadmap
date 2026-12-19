@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { unreadableNote } from '@roadmap/health-core/readable-rows';
-import type { HealthResults } from '@roadmap/health-core/types';
 import { getUnreadableCount } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { observeVisibility } from '../lib/observe-visibility';
@@ -20,9 +19,9 @@ export function useUnreadable() {
   return { unreadable, unreadableLine };
 }
 
-export function useOpenEvents({ isMobile, results, fullForm, activeTab }: {
+export function useOpenEvents({ isMobile, hasSuggestions, fullForm, activeTab }: {
   isMobile: boolean;
-  results: HealthResults | null;
+  hasSuggestions: boolean;
   fullForm: boolean;
   activeTab: TabId;
 }) {
@@ -37,7 +36,6 @@ export function useOpenEvents({ isMobile, results, fullForm, activeTab }: {
   // (`fullForm`, US-62 AC25), on a phone only on the My health tab. The topics'
   // top must be in the upper three quarters of the viewport (a margin, not a
   // ratio: a tall page never reaches 25% visible). Once per tab by the throttle.
-  const hasSuggestions = (results?.suggestions?.length ?? 0) > 0;
   const sectionsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!hasSuggestions || !fullForm || (isMobile && activeTab !== 'health')) return;

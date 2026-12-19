@@ -16,6 +16,34 @@ extension HealthEngine {
     func aboutPage(for metricKey: String) throws -> LibraryLink? {
         try doorAboutPageFor(metricKey: metricKey)
     }
+
+    /// The guide linked at a place (US-77 AC44), as health-core decides it; nil from an engine without the door, a
+    /// throw, an answer that does not read, or a place that links none, and then no link is drawn.
+    func guideLink(_ place: GuidePlace) -> LibraryLink? {
+        guard let text = try? doorGuideLinkFor(place: place.name, key: place.key) else { return nil }
+        return (try? Self.readGuideLinkFor(text)) ?? nil
+    }
+}
+
+/// Where the app asks for a guide in context (US-77 AC44): a value's page by its metric key, a question card by its
+/// id, or beside the record's export. Which guide, if any, is health-core's.
+enum GuidePlace {
+    case value(String), question(String), recordExport
+
+    var name: String {
+        switch self {
+        case .value: "value"
+        case .question: "question"
+        case .recordExport: "record"
+        }
+    }
+
+    var key: String {
+        switch self {
+        case .value(let key), .question(let key): key
+        case .recordExport: "export"
+        }
+    }
 }
 
 extension HealthEngine {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { changeDose, openRecordSheet } from '../testing/record-sheet';
 /**
  * US-06 AC13: a medication, screening or supplement change made just before
  * the tab goes away is saved. Each list change waits 300 ms before it saves;
@@ -45,6 +46,8 @@ async function page(selector: string) {
   await saveScreening('dexa_screening', 'not_yet_started', getShownErase());
   await flushRoadmapStore();
   const view = render(<HealthTool />);
+  await waitFor(() => expect(view.container.querySelector('.mh-record-row')).not.toBeNull());
+  if (selector === '#dexa-screening') openRecordSheet(view, /bone density/i);
   await waitFor(() => expect(view.container.querySelector(selector)).not.toBeNull());
   return view;
 }
@@ -76,8 +79,8 @@ describe('US-06 AC13: a list change made just before the tab goes away is saved'
 
   describe.each(Object.keys(leave))('%s', event => {
     it('a medication dose change', async () => {
-      const view = await page('#glp1-dose');
-      fireEvent.change(view.container.querySelector('#glp1-dose')!, { target: { value: '1.7' } });
+      const view = await page('[data-topic="weight"] .mh-record-row');
+      changeDose(view, /^GLP-1/i, '1.7');
       act(() => leave[event]());
       expect(onDevice().medications.find(m => m.medicationKey === 'glp1')?.doseValue).toBe(1.7);
       view.unmount();
@@ -142,8 +145,8 @@ describe('US-06 AC13: a list change made just before the tab goes away is saved'
   });
 
   it('an unmounted page stops listening: a later hide writes nothing from it', async () => {
-    const view = await page('#glp1-dose');
-    fireEvent.change(view.container.querySelector('#glp1-dose')!, { target: { value: '1.7' } });
+    const view = await page('[data-topic="weight"] .mh-record-row');
+    changeDose(view, /^GLP-1/i, '1.7');
     view.unmount();
     const before = localStorage.getItem('health_roadmap_file_v2');
     act(() => leave['visibilitychange: hidden']());
@@ -152,8 +155,8 @@ describe('US-06 AC13: a list change made just before the tab goes away is saved'
 
   // Real-timer pin (test audit W01): keep this test off fake timers; it is the one place the 300 ms list save must fire on its own.
   it('a page that stays visible keeps the 300 ms wait', async () => {
-    const view = await page('#glp1-dose');
-    fireEvent.change(view.container.querySelector('#glp1-dose')!, { target: { value: '1.7' } });
+    const view = await page('[data-topic="weight"] .mh-record-row');
+    changeDose(view, /^GLP-1/i, '1.7');
     act(() => { document.dispatchEvent(new Event('visibilitychange')); }); // still visible
     expect(onDevice().medications.find(m => m.medicationKey === 'glp1')?.doseValue).toBe(1);
     await act(async () => { await new Promise(r => setTimeout(r, 400)); await flushRoadmapStore(); });
@@ -205,7 +208,7 @@ describe('US-06 AC13: a cloud page keeps a change its stalled save had not lande
     localStorage.setItem(BACKEND_KEY, page.id); // the page's cloud, as connect.ts remembers it
     await initRoadmapStore(page);
     const view = render(<HealthTool />);
-    await waitFor(() => expect(view.container.querySelector('#glp1-dose')).not.toBeNull());
+    await waitFor(() => expect(view.container.querySelector('[data-topic="weight"] .mh-record-row')).not.toBeNull());
     return view;
   }
   const cloudDose = (cloud: MemoryCloud) =>
@@ -214,7 +217,7 @@ describe('US-06 AC13: a cloud page keeps a change its stalled save had not lande
   it.each(Object.keys(leave))('%s: the device copy holds it at once, marked for sync, and the next load sends it up', async event => {
     const cloud = new MemoryCloud();
     const view = await cloudPage(cloud);
-    fireEvent.change(view.container.querySelector('#glp1-dose')!, { target: { value: '1.7' } });
+    changeDose(view, /^GLP-1/i, '1.7');
     act(() => leave[event]());
     expect(onDevice().medications.find(m => m.medicationKey === 'glp1')?.doseValue).toBe(1.7);
     expect(isSyncPending()).toBe(true);
@@ -230,7 +233,7 @@ describe('US-06 AC13: a cloud page keeps a change its stalled save had not lande
   it.each(Object.keys(PROVIDERS) as Array<keyof typeof PROVIDERS>)('%s: pagehide puts the change on the device at once, marked, and the next load sends it up', async provider => {
     const cloud = new MemoryCloud();
     const view = await cloudPage(cloud, () => stalledProvider(provider, cloud));
-    fireEvent.change(view.container.querySelector('#glp1-dose')!, { target: { value: '1.7' } });
+    changeDose(view, /^GLP-1/i, '1.7');
     act(() => leave.pagehide());
     view.unmount(); // the page is gone: no timer or later turn can rescue the save
     expect(onDevice().medications.find(m => m.medicationKey === 'glp1')?.doseValue).toBe(1.7);

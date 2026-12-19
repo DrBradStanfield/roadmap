@@ -58,6 +58,7 @@
     "medicationReviewSaveJson": {"kind":"promise","envelope":true,"optionalDoor":true,"args":[{"name":"draftJson","type":"string"},{"name":"incomplete","type":"bool"},{"name":"recordJson","type":"string"},{"name":"recordId","type":"string"},{"name":"erase","type":"string"},{"name":"nowIso","type":"string"},{"name":"deviceId","type":"string"}],"result":{"type":"ref","ref":"MedicationReviewResult"}},
     "libraryReadingJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"id","type":"string"}],"result":{"type":"ref","ref":"LibraryReading","nullable":true}},
     "libraryFigureJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"id","type":"string"}],"result":{"type":"ref","ref":"LibraryFigureArt","nullable":true}},
+    "guideLinkFor": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"place","type":"string"},{"name":"key","type":"string"}],"result":{"type":"ref","ref":"LibraryLink","nullable":true}},
     "labResultsRulesJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[],"result":{"type":"ref","ref":"ClinicalRulesVersion"}},
     "onboardingPlanJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"ask","type":"string"}],"result":{"type":"ref","ref":"OnboardingPlanAnswer"}},
     "supplementDoseSaveJson": {"kind":"sync","envelope":true,"optionalDoor":true,"args":[{"name":"ask","type":"string"}],"result":{"type":"ref","ref":"SupplementDoseSave"}},

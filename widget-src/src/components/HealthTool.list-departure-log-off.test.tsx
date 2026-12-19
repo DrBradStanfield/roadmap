@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { changeDose } from '../testing/record-sheet';
 /**
  * US-06 AC13 with US-09 AC2c: after another tab logs off, a list change made
  * as the tab goes away writes nothing to the device.
@@ -8,7 +9,7 @@
  * HealthTool.list-departure.test.tsx. A file is a fresh page.
  */
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import type { WriteResult } from '@roadmap/health-core/adapter';
 import {
@@ -57,11 +58,11 @@ it('US-06 AC13: after another tab logs off, leaving writes nothing to the device
   localStorage.setItem(BACKEND_KEY, page.id); // the page's cloud, as connect.ts remembers it
   await initRoadmapStore(page);
   const view = render(<HealthTool />);
-  await waitFor(() => expect(view.container.querySelector('#glp1-dose')).not.toBeNull());
+  await waitFor(() => expect(view.container.querySelector('[data-topic="weight"] .mh-record-row')).not.toBeNull());
 
   window.dispatchEvent(new StorageEvent('storage', { key: 'health_roadmap_log_off_signal', newValue: '1' }));
   localStorage.clear(); // the other tab's device wipe
-  fireEvent.change(view.container.querySelector('#glp1-dose')!, { target: { value: '1.7' } });
+  changeDose(view, /^GLP-1/i, '1.7');
   act(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));

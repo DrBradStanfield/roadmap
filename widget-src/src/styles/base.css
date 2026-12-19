@@ -306,13 +306,6 @@
   }
 }
 
-.med-step-hint {
-  font-size: 13px;
-  color: var(--color-gray-medium);
-  margin: -2px 0 6px;
-  line-height: 1.4;
-}
-
 .health-field-group {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -344,23 +337,6 @@
    browser's scroll anchor, so the page does not follow it down. */
 .about-card {
   overflow-anchor: none;
-}
-
-/* A drug name and its dose. The name keeps room for its longest label
-   ("Semaglutide injection (Ozempic/Wegovy)"); a panel too narrow for both
-   puts the dose on its own line instead of cutting either off. */
-.statin-selection-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.statin-selection-row select:first-child {
-  flex: 2 1 22em;
-}
-
-.statin-selection-row select:last-child {
-  flex: 1 1 7em;
 }
 
 /* A screening date with no month picked: "Month and year" reads as a prompt, not an answer. */
@@ -398,13 +374,6 @@
   border-bottom: none;
   margin-bottom: 0;
   padding-bottom: 0;
-}
-
-.screening-group h4 {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-gray-dark);
-  margin: 0 0 12px;
 }
 
 .screening-notice {

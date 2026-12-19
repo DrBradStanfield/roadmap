@@ -35,7 +35,7 @@ import { bpPairForSave } from '../lib/vitals-cells';
 import { useRangeWait } from '../lib/useRangeWait';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
-import { aboutPage } from '@roadmap/health-core/library/links';
+import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import type { OpenReading } from './library/LibraryIndex';
 import { isLabEgfr, libraryMetric, pressureText, tintOf, type RowContext } from './MyDataRows';
 import { subjectKey } from '../lib/my-data-rows';
@@ -86,7 +86,8 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
   const lab = subject.kind === 'lab' ? series.find(s => s.seriesKey === subject.seriesKey) : undefined;
   const metric = subject.kind === 'core' ? subject.metric : null;
   const unit = metric ? ctx.unitOf(metric) : 'si';
-  const link = aboutPage(libraryMetric(subject));
+  // Its About page, then any guide health-core links beside it (US-77 AC44: urgent care on blood pressure's).
+  const links = [aboutPage(libraryMetric(subject)), guideLink('value', libraryMetric(subject))].filter(link => link !== null);
   const pageKey = subjectKey(subject);
   const pageTiles = (TILE_PAGES[pageKey] ?? []).flatMap(key => tiles.filter(t => t.key === key));
   // A lab eGFR can always be reached and corrected, whichever eGFR the row shows (US-73 AC7).
@@ -224,10 +225,10 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
       )}
       {metric && readings.length > 0 && <p className="md-page-hint">{pointer} a value to correct it.</p>}
       {subject.kind !== 'lab' && <p className="md-page-hint">To change units, use {unitsHome} or All results as a table.</p>}
-      {onRead && link && <div className="hr-library no-print">
-        <button type="button" className="hr-guide" onClick={e => onRead(link.id, e.currentTarget)}>
+      {onRead && links.length > 0 && <div className="hr-library no-print">
+        {links.map(link => <button key={link.id} type="button" className="hr-guide" onClick={e => onRead(link.id, e.currentTarget)}>
           {link.label}
-        </button>
+        </button>)}
       </div>}
       {messages}
     </section>
