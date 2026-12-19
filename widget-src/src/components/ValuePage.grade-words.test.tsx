@@ -3,8 +3,12 @@
 // grids' saved values do; a blood pressure's history rows still show the grade by colour alone (a stated Limit).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { ValuePage } from './ValuePage';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
+
+type Props = ComponentProps<typeof ValuePage>;
+type Row = Props['history'][number];
 
 vi.mock('../lib/roadmap-data', () => ({ getShownErase: () => '' }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
@@ -13,10 +17,10 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('./HistoryPanel', () => ({ TimeSeriesChart: () => null, MixedUnitsNote: () => null }));
 
 const row = (id: string, metricType: string, value: number, day: string) =>
-  ({ id, metricType, value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'manual', status: 'active' }) as any;
-const page = (subject: ValueSubject, history: any[]) => render(
+  ({ id, metricType, value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'manual', status: 'active' }) as unknown as Row;
+const page = (subject: ValueSubject, history: Row[]) => render(
   <ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={history} labValues={[]}
-    ctx={{ grading: { sex: 'male' }, plan: { age: 50, idealBodyWeight: 73, heightCm: 178 } as any, unitOf: () => 'si' }}
+    ctx={{ grading: { sex: 'male' }, plan: { age: 50, idealBodyWeight: 73, heightCm: 178 } as unknown as Props['ctx']['plan'], unitOf: () => 'si' }}
     onSave={vi.fn()} onCorrect={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
 
 afterEach(cleanup);
