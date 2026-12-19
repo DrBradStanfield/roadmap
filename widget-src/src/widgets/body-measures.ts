@@ -105,7 +105,7 @@ export interface Results {
   whtr?: StatTile;
   /** The plan's BMI tile, its status the composite assessment's; absent with no weight on record. */
   bmi?: StatTile;
-  /** The full app's waist target, "<89 cm" (its grid prints "Target: <89 cm", rowTarget), which needs only the height. */
+  /** The waist threshold, such as "<89 cm", needs only the height. */
   target: string;
 }
 
@@ -119,7 +119,6 @@ export function resultsFor(values: Measured, system: UnitSystem): Results | null
   const planInputs = planInputsFrom(inputs, validateHealthInputs(inputs));
   if (!planInputs) return null;
   const tiles = statTiles(calculateHealthResults(planInputs, system), { unitSystem: system, sex: planInputs.sex });
-  // rowTarget's waist line, without its "Target:" word: the widget labels it itself.
   const target = `<${healthyWaistBelow(planInputs.heightCm, system)} ${getDisplayLabel('waist', system)}`;
   return { whtr: tiles.find((t) => t.key === 'whtr'), bmi: tiles.find((t) => t.key === 'bmi'), target };
 }

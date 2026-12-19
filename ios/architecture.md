@@ -1947,26 +1947,11 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
 - **Two Charts traps:** a material background inside a chart annotation renders black, so
   the callout uses a solid system fill; and the newest axis label clips unless the marks
   use the `.aligned` preset.
-- **Grades and lab test rows come from health-core, through the engine (Brad, 2026-11-02,
-  US-25 AC17, US-62 AC8).** The web's grade (amber, red) and its spoken words lived in
-  widget code (`statusOf`, the vitals grades, `gradeWords`). They moved unchanged into
-  `packages/health-core/src/row-grade.ts`; the widget imports them. `row-grade.parity.test.ts`
-  grades a grid of about 1.68 million inputs and checks its hash against the one recorded from
-  the widget's functions before the move. The lab tests' grouping and row moved the same way
-  (`lab-series.ts` `labSeriesRows`), and so did the trend window (`recent-trend.ts`). The
-  engine serves each row's `status` and `gradeWords` and a `labTests` list; a blood pressure
-  is graded on the stored halves of the pair it shows. Swift reads `status` as a `Grade`
-  (an unknown word reads as none) and only maps the colour (`ValueRow.gradeColor`: amber is the app's
-  `info` tone, red `urgent`, the web's #b91c1c) and joins VoiceOver's words. Why not in
-  Swift: a copy of a clinical line drifts, and an engine fix ships over the air (D3). PSA is
-  not graded, as on the web. A lab test row opens nothing: there is no engine door for a lab
-  series' history and no page for one yet. A value printed as a limit (US-12 AC20) is graded by
-  the web's `savedStatus`; a weight, waist or blood pressure printed as a limit is graded only
-  when certain (US-12 AC21, Brad 2026-11-02), by the same health-core rule the web uses
-  (`certainValue`; a blood pressure by the lines each half can reach, `linesReached`). A limit the rule
-  leaves ungraded, where there is a plan to grade it by, carries the web's "Printed as a limit"
-  note (`limitUngraded`): on the row (`note`, said by VoiceOver where the grade would be) and on
-  the history page (`historyJson` `note`), for weight, waist and blood pressure as for the blood tests.
+- **Record rows and lab history (US-79 AC31, US-12 AC21).** The web and iPhone show
+  readings without grade colours, spoken grades or app-generated targets. Health-core
+  groups lab results in `labSeriesRows` and keeps the range the lab printed. A limit keeps
+  its comparison sign on the row and in history, including the sign on each half of a
+  blood pressure reading. Neither client adds a note explaining a missing grade.
 
 - **A lab test's page (Brad 2026-11-02, US-25 AC25).** A lab row opens `MetricDetailView`, the
   metric page, with its history from the history door's optional `series: "lab"` (D14: an older
