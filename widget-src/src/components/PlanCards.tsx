@@ -13,7 +13,7 @@ import { alcoholDismiss, type AlcoholQuestion } from './AlcoholQuestion';
 import { CategoryIcon } from './icons';
 import type { PlanView } from './ResultsPanel';
 
-/** Which reasons are open, by suggestion or tile, shared by the screen and its PDF (US-62 AC28). */
+/** Which reasons are open, by suggestion or tile on screen (US-62 AC28). */
 export interface OpenEvidence { opened: ReadonlySet<string>; toggle: (key: string) => void }
 export const OpenEvidenceContext = createContext<OpenEvidence | null>(null);
 /** One reason's open state: the plan's shared one, or, outside a plan, its own. */
@@ -233,7 +233,7 @@ function GroupedSubsection({ suggestion, highlighted, fadingOut, alcoholQuestion
   );
 }
 
-export function GroupedSuggestionCard({ card, highlightedIds, fadingOutIds, alcoholQuestion, calm }: { card: Pick<PlanCard, 'category' | 'priority' | 'suggestions'>; highlightedIds?: Set<string>; fadingOutIds?: Set<string>; alcoholQuestion?: AlcoholQuestion; calm?: boolean }) {
+function GroupedSuggestionCard({ card, highlightedIds, fadingOutIds, alcoholQuestion, calm }: { card: Pick<PlanCard, 'category' | 'priority' | 'suggestions'>; highlightedIds?: Set<string>; fadingOutIds?: Set<string>; alcoholQuestion?: AlcoholQuestion; calm?: boolean }) {
   const { suggestions, category, priority: highestPriority } = card;
 
   return (
