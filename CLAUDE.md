@@ -202,8 +202,8 @@ the source of truth; never commit the `.html`: Pages builds it, US-64 AC11).
   merge/FHIR or security call. Brief it with the evidence (failing output, diff, file paths), not your theory; it
   returns a diagnosis and a plan, which Opus carries out. Say in one line why you called it. Review rounds capped: one
   round by class + one fix-scoped re-check, then `helper`, then Brad (docs/review-format.md). 1M context, auto-compact
-  at 400k (Brad 2026-12-19: uncompacted subagents at 400k–900k context were about half a week's usage). Loops:
-  docs/loops/LOOP.md.
+  at 400k (Brad 2026-12-19: uncompacted subagents at 400k–900k context were about half a week's usage); Brad may still compact or
+  `/clear` by hand. The newest Haiku is allowed (2026-10-12; first use: customer-service email triage). Loops: docs/loops/LOOP.md.
 - **Neon beside the adversary where the class needs it** (Brad, 2026-11-30, scoped 2026-12-11, US-40 AC23): a fresh `adversary`
   plus Neon on clinical, record save/merge/FHIR, security, privacy and agent-contract changes and at checkpoints; tooling gets the
   `adversary` alone (hooks, guards and merge or ship tooling count as agent contract: docs/git-workflow.md § Reviews). Astra is the further review, when needed. Commands, flags, when to call Astra: skill `codex-review`; contract docs/review-format.md; spec US-40.

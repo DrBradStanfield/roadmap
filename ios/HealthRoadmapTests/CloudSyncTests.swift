@@ -138,6 +138,8 @@ final class CloudSyncTests: XCTestCase, CloudFixtures {
         await sync.background()
 
         XCTAssertEqual(activeDays(dropbox.record), ["2026-10-03", "2026-10-04"], "the merge kept both devices' rows")
+        // The merged record is drawn on the store's own chain, after background returns.
+        await drawn(store) { self.activeDays(store.recordJSON) == ["2026-10-03", "2026-10-04"] }
         XCTAssertEqual(activeDays(store.recordJSON), ["2026-10-03", "2026-10-04"], "and the screen shows both")
         guard case .synced = sync.status else { return XCTFail("status is \(sync.status)") }
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: "sync-pending").path(percentEncoded: false)))

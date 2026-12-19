@@ -18,8 +18,24 @@ const TYPED_NOT_SAVED = 'Your typed value was not saved.';
 // Keep the existing opaque markers across reloads. No entry identifies a subject.
 const markers = [undefined, true, 'b'];
 const entryDepth = () => Math.max(0, markers.indexOf(window.history.state?.[VALUE_PAGE_STATE]));
+// The widget places the page itself on Back (finishClose), so the browser restores no scroll for these entries
+// (US-62 AC61): WebKit restores again when a load begun before the Back ends, such as the chart's lazy chunk.
+// Set before the push, it marks the entry Back returns to too. Leaving the page hands the browser its restoring
+// back, so a reload or a Back from another page lands as before; the next page opened sets it again.
+const restoreOnLeave = () => { window.history.scrollRestoration = 'auto'; };
 function pushPageEntry(level: number) {
+  window.history.scrollRestoration = 'manual';
+  window.addEventListener('pagehide', restoreOnLeave); // the same listener is added once
   if (entryDepth() !== level) window.history.pushState({ ...window.history.state, [VALUE_PAGE_STATE]: markers[level] }, '');
+}
+
+/** The host page's saved scroll position for this entry is dropped when the widget restores its own (US-62 AC61). */
+function dropHostScroll() {
+  const state: unknown = window.history.state;
+  if (!state || typeof state !== 'object' || !('scrollTop' in state)) return;
+  const kept: Record<string, unknown> = { ...state };
+  delete kept.scrollTop;
+  window.history.replaceState(kept, '');
 }
 
 export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>) {
@@ -55,6 +71,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     send({ type: 'close' });
     requestAnimationFrame(() => {
       window.scrollTo?.({ top: y, behavior: 'instant' });
+      dropHostScroll();
       const target = el instanceof HTMLElement && el.isConnected ? el : fallback;
       // Keep the saved offset unless a layout change moved the opener off screen.
       target?.scrollIntoView?.({ behavior: 'instant', block: 'nearest' });
