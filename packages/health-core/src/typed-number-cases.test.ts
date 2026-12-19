@@ -5,7 +5,7 @@
  * phone holds as native constants), and each case is what the web's reader answers for a
  * typed text: parseLocalisedNumber under each of `ranges` (null: no range) and, where it
  * reads nothing, commaQuestion. `dose` is whether isTypedSupplementDoseAllowed lets a dose box
- * save the text, and `doseRefused` the sentence it shows when not (US-06 AC27). The Swift test's `tableSHA256` must equal the committed
+ * save the text, and `doseRefused` the sentence it shows when not (US-06 AC27; on the phone the engine's, AC35). The Swift test's `tableSHA256` must equal the committed
  * table's hash, so a table regenerated without checking the phone fails here, in CI, which
  * runs no Swift. `accepts` is acceptsTyped per field, the keystroke rule
  * (TypedNumber.accepts on the phone replays it). Arabic-Indic texts read as their ASCII twins
@@ -18,7 +18,7 @@
  * to `shasum -a 256` of the new table; (4) run that Swift test class.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commaQuestion, parseLocalisedNumber } from './parseNumber';
@@ -103,10 +103,15 @@ describe('US-25 AC33: the number box table, generated from health-core', () => {
     expect(Number(doseMax)).toBe(limit);
   });
 
-  // US-06 AC27: the phone's dose sheet shows health-core's sentence, byte for byte.
-  it('the Swift dose sentence equals SUPPLEMENT_DOSE_REFUSED', () => {
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmap/MyData/TypedNumber.swift'), 'utf8');
+  // US-06 AC27, AC35: the phone's dose sheet shows the engine's refusal, health-core's sentence; the Swift replay
+  // (SupplementSheetTableTests) checks the engine's words against this one, byte for byte.
+  it('the Swift replay checks the engine against SUPPLEMENT_DOSE_REFUSED', () => {
+    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/SupplementSheetTableTests.swift'), 'utf8');
     const sentence = /^[ \t]*static let doseRefused = "([^"\\]*)"[ \t]*$/m.exec(swift)?.[1];
-    expect(sentence, 'TypedNumber.doseRefused is one plain string on one line').toBe(SUPPLEMENT_DOSE_REFUSED);
+    expect(sentence, 'SupplementSheetTableTests.doseRefused is one plain string on one line').toBe(SUPPLEMENT_DOSE_REFUSED);
+    const app = join(__dirname, '../../../ios/HealthRoadmap');
+    const copies = readdirSync(app, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.swift'))
+      .filter((path) => readFileSync(join(app, path), 'utf8').includes('This dose was not saved'));
+    expect(copies, 'the app keeps no copy of the sentence').toEqual([]);
   });
 });

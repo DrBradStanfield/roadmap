@@ -224,7 +224,7 @@
   max-width: 280px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .chat-empty p {
     margin-top: 15px;
     margin-bottom: 15px;

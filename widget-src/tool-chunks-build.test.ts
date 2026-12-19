@@ -23,7 +23,7 @@ const literal = (code: string, file: string) => code.split(`import("./${file}")`
 
 function checkLibrary(entry: Rollup.OutputChunk, reader: Rollup.OutputChunk) {
   expect(has(entry, 'library/links.ts')).toBe(true);
-  for (const path of ['library/FigureStage.tsx', ...['registry', 'waist-height', 'waist-measure', 'blood-pressure', 'apob', 'author', 'arc', 'resolve', 'sample', 'palette', 'playback'].map(name => 'library/figures/' + name + '.ts')]) {
+  for (const path of ['library/ReadingBlocks.tsx', 'library/FigureStage.tsx', ...['registry', 'waist-height', 'waist-measure', 'blood-pressure', 'apob', 'author', 'arc', 'resolve', 'sample', 'palette', 'playback'].map(name => 'library/figures/' + name + '.ts')]) {
     expect(has(entry, path), path).toBe(false);
     expect(has(reader, path), path).toBe(true);
   }
@@ -130,6 +130,13 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
     let out: Output[];
     // With source maps on, as the Pages build ships them.
     beforeAll(async () => { out = await emitted(standaloneFactory({ command: 'build', mode: 'production' }), true); }, 180_000);
+
+    it('ships the print styles without the product overlay or report subscription on Pages', () => {
+      const entry = chunks(out).find(c => c.isEntry)!;
+      expect(entry.code.includes('.hr-report .education')).toBe(true);
+      expect(entry.map?.sources.some(path => path.endsWith('us-products.ts'))).toBe(false);
+      expect(entry.code.includes('klaviyoCapture')).toBe(false);
+    });
 
     it('each retry asks for the chunk\'s real hashed name: the history chunk, the upload chunk, its PDF and JSZip chunks (US-62 AC53, US-12 AC34, AC36)', () => {
       const all = chunks(out);

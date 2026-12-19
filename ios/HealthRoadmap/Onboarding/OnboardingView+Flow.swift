@@ -24,18 +24,34 @@ extension OnboardingView {
         answers.height.us = recordUnits(.height) == "conventional"
         answers.weight.us = recordUnits(.weight) == "conventional"
         await prefill(from: HealthCharacteristics.none)
-        // Gone while the engine filled the boxes: nothing to pin.
+        // The plan is worked out before the first page shows, so it never shows a page the engine would not pick.
+        let first = await firstPage()
+        // Gone while the engine filled the boxes or planned: nothing to pin.
         guard !Task.isCancelled, mode == .starting else { return }
         // Pinned as it shows: each answer is checked against the record its screen showed (US-25 AC11g).
-        send(.began(firstPage()))
+        send(.began(first))
     }
 
     /// The first page for the record now shown (nil when it cannot be read): begin's, and a restart's.
-    private func firstPage() -> OnboardingFlow.Page? {
-        noteSupplied()
+    private func firstPage() async -> OnboardingFlow.Page? {
+        return await replan().map { .init(step: $0.first) }
+    }
+
+    /// What the plan is worked out from, for the record now shown; nil when it cannot be read (US-54 AC14).
+    var planAsk: OnboardingPlan.Ask? {
         guard let profile else { return nil }
-        return .init(step: OnboardingSteps.first(profile, onlyMissing: onlyMissing, healthAsked: healthAsked, skip: supplied,
-                                                 weightDay: weightRow?.latest?.day, hasWeight: recordWeight != nil))
+        return .init(profile: .init(sex: profile.sex != nil, birth: OnboardingSteps.birthKept(profile), height: profile.height != nil),
+                     hasWeight: recordWeight != nil, weightDay: weightRow?.latest?.day, today: DayText.iso(.now),
+                     healthAsked: healthAsked, onlyMissing: onlyMissing, fromHealth: fromHealth)
+    }
+
+    /// The engine's plan for the record now shown (US-54 AC14), kept for Back and returned, always the same plan for
+    /// the same ask (`OnboardingPlan.settled`); the neutral plan kept and nil returned when the record cannot be read.
+    @discardableResult
+    func replan() async -> OnboardingPlan? {
+        let settled = await OnboardingPlan.settled(current: { planAsk }, answer: { await store.engine.onboardingPlan($0) })
+        plan = settled ?? .plain
+        return settled
     }
 
     /// The record moved under the page (US-54 AC5d): take the record now shown, fill the boxes
@@ -54,7 +70,7 @@ extension OnboardingView {
             }
         }
         await prefill(from: HealthCharacteristics.none)
-        send(.replanned(firstPage()))
+        send(.replanned(await firstPage()))
     }
 
     /// Moves the flow by `event` and runs the effects it names. A page change slides; the
@@ -77,9 +93,9 @@ extension OnboardingView {
         case .finish: finish()
         case .connect: Task { await connect() }
         case .restart: Task { await restart() }
-        case .save(let step): Task { land(await save(step), step) }
+        case .save(let step): Task { await land(await save(step), step) }
         // "Replace it": a FHIR correction of today's weight with the weight its question held, never a removal.
-        case .replace(let replace): Task { land(.replaced(await store.apply(.correct(id: replace.id, value: replace.value))), .weight) }
+        case .replace(let replace): Task { await land(.replaced(await store.apply(.correct(id: replace.id, value: replace.value))), .weight) }
         }
     }
 
@@ -103,7 +119,7 @@ extension OnboardingView {
         if let profile, let edit = OnboardingSteps.healthEdit(given, profile: profile), await store.apply(edit) != .saved() {
             fromHealth.subtract([.sex, .birth])
         }
-        send(.connected(next: next(after: .health)))
+        send(.connected(next: await next(after: .health)))
     }
 
     /// Fills the answers from the record first, then from Apple Health, else wheels'
@@ -123,16 +139,11 @@ extension OnboardingView {
         }
     }
 
-    /// Works `supplied` out again, from the record as it is now (AC3b).
-    func noteSupplied() {
-        supplied = profile.map { OnboardingSteps.supplied(fromHealth: fromHealth, profile: $0, weightDay: weightRow?.latest?.day, now: .now) } ?? []
-    }
-
     /// The summary's lines (AC3b): the record's answers now, so an edit shows; worked out once per draw.
     var summaryLines: [(step: OnboardingStep, text: String, spoken: String)] {
         guard let profile else { return [] }
         let weight = weightRow.flatMap { row in row.latest.map { (value: $0.value, unit: row.unit) } }
-        return OnboardingStep.questions.filter(supplied.contains).map {
+        return OnboardingStep.questions.filter(plan.supplied.contains).map {
             let text = OnboardingSteps.summary($0, profile: profile, weight: weight) ?? ""
             return ($0, text, OnboardingSteps.spoken($0, text: text, profile: profile))
         }
@@ -165,16 +176,16 @@ extension OnboardingView {
         return OnboardingSteps.confirmedWeight(kilograms: kg, now: .now)
     }
 
-    /// What a save came to, with the step after this one worked out from the record now.
-    private func land(_ outcome: OnboardingFlow.SaveOutcome, _ step: OnboardingStep) {
-        send(.landed(OnboardingFlow.landing(outcome, step: step, moved: !store.pinStillShown), next: next(after: step)))
+    /// What a save came to, with the step after this one worked out from the record now. The page waits while
+    /// the engine plans, its save still claimed.
+    private func land(_ outcome: OnboardingFlow.SaveOutcome, _ step: OnboardingStep) async {
+        let landing = OnboardingFlow.landing(outcome, step: step, moved: !store.pinStillShown)
+        send(.landed(landing, next: await next(after: step)))
     }
 
-    /// The step after `step`, from the record as it is now; nil when there is none.
-    private func next(after step: OnboardingStep) -> OnboardingStep? {
-        noteSupplied()
-        guard let profile else { return nil }
-        return OnboardingSteps.next(after: step, profile: profile, hasWeight: recordWeight != nil, onlyMissing: onlyMissing, skip: supplied)
+    /// The step after `step`, from the engine's plan for the record as it is now; nil when there is none.
+    private func next(after step: OnboardingStep) async -> OnboardingStep? {
+        return await replan()?.next[step]
     }
 
     /// A typed screen's unit switch, for entry only (AC6): the record's units stay as they
@@ -204,6 +215,6 @@ extension OnboardingView {
 
     /// Back: the summary for an answer opened from it, else the step before.
     func previous(_ page: OnboardingFlow.Page) -> OnboardingFlow.Page? {
-        page.fromSummary ? .init(step: .review) : OnboardingSteps.previous(before: page.step, onlyMissing: onlyMissing, skip: supplied).map { .init(step: $0) }
+        page.fromSummary ? .init(step: .review) : plan.previous[page.step].map { .init(step: $0) }
     }
 }

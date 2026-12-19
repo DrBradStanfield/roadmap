@@ -1,7 +1,7 @@
 // US-06 AC26, AC27 (a supplement's dose) and AC1a, AC29, AC31 (a typed supplement's name): the rules a supplement's dose box and
 // the add search run, stated once and pinned by __fixtures__/supplement-sheet-cases.json. The web's SupplementsSection.tsx
-// calls them; the iPhone's twins are SupplementSheet.doseSave, AddSupplementSheet.typedName, .nameKey and .canAdd,
-// replayed against the table by SupplementSheetTableTests.swift.
+// calls them; the iPhone asks supplementDoseSave through the engine's supplementDoseSaveJson door (US-06 AC35); its twins
+// AddSupplementSheet.typedName, .nameKey and .canAdd run as typed. SupplementSheetTableTests.swift replays the table.
 import { supplementNameCut, supplementNameKey } from './input-form';
 import { parseLocalisedNumber } from './parseNumber';
 import { isTypedSupplementDoseAllowed } from './supplement-dose';
@@ -10,10 +10,11 @@ import { isTypedSupplementDoseAllowed } from './supplement-dose';
 export type DoseSave = { kind: 'send'; dose: number | null } | { kind: 'refused' };
 
 /** A box still showing the stored dose sends it as stored, never checked or rewritten (AC26); an empty box is no dose;
- *  any other text is sent only if the typed-dose rule allows it (AC27). The stored dose shows as JavaScript prints it,
- *  which matches the iPhone's box for doses from 0.0001 to 99999. Pure. */
-export function supplementDoseSave(text: string, stored: number | null): DoseSave {
-  if (text === (stored === null ? '' : String(stored))) return { kind: 'send', dose: stored };
+ *  any other text is sent only if the typed-dose rule allows it (AC27). `shown`: the text the box was filled with for the
+ *  stored dose, by default as JavaScript prints it; the iPhone sends its own (it prints a dose below 0.0001 or from 1e15
+ *  in exponent form). Pure. */
+export function supplementDoseSave(text: string, stored: number | null, shown = stored === null ? '' : String(stored)): DoseSave {
+  if (text === shown) return { kind: 'send', dose: stored };
   if (!isTypedSupplementDoseAllowed(text)) return { kind: 'refused' };
   return { kind: 'send', dose: parseLocalisedNumber(text) ?? null };
 }
