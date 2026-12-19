@@ -11,6 +11,7 @@
 import * as Sentry from '@sentry/react-router';
 import * as z from '../../packages/health-core/src/zod-classic';
 import { callAnthropicWithUsage, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
+import { isTimeoutError } from './anthropic-fetch.server';
 import { requireChatDocs } from './chat-system-prompt.server';
 import { parseRouterReply, routerParams } from './router-reply';
 // The router's model lives with the other pins; routerParams gives its family's body shape.
@@ -247,7 +248,7 @@ export async function routeQuery(
     };
   } catch (err) {
     const latencyMs = Date.now() - t0;
-    const errorMsg = err instanceof Error ? err.name === 'AbortError' ? 'timeout' : err.message : String(err);
+    const errorMsg = err instanceof Error ? isTimeoutError(err) ? 'timeout' : err.message : String(err);
 
     return {
       handles: [],
