@@ -906,7 +906,7 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W50,mutation_score_suggestions,92.5,91.3,1,stryker,"1390 killed, 112 survived; suggestions-lipids 86.2% (75 survived); 175 'new' across all files one-to-one, ~134 discounting file moves"
 2026-W50,mutation_score_units,96.1,96.1,0,stryker,"414 killed + 32 timeouts, 18 survived; no commits since 12-04"
 2026-W50,mutation_score_merge,93.7,94.5,-1,stryker,"478 killed + 15 timeouts, 30 survived, 3 nocov; merge-rows.ts:201-202 mergeScreeningHistory status checks survive (f3bbb5157, 12-09, US-77); record-time.ts still not mutated"
-2026-W51,product_events_total,3533,2933,20,supabase,"raw 3,533 (prior raw 3,994); prior is W50's scripted-excluded 2,933. 3 visitors met the 1 s rule this week (one plausibly real); not subtracted here, subtracted in every funnel row below"
+2026-W51,product_events_total,3502,2948,19,supabase,"scripted-excluded both weeks (raw 3,533 vs 3,994); W50 published 2,933"
 2026-W51,results_viewed,260,230,13,supabase,200 visitors (184); prior recomputed this run (W50 published 224/178)
 2026-W51,tool_opened,1189,1046,14,supabase,"989 visitors (887): phone 303 / desktop 686; prior recomputed (W50 1,048)"
 2026-W51,tool_to_plan_phone_pct,30.7,33.6,-9,supabase,93/303; prior recomputed 88/262 (W50 31.8)
@@ -959,12 +959,12 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W51,lpa_check_answered,0,0,,supabase,true zero (LpaChecks.tsx:90); never fired
 2026-W51,chat_run_roadmap,0,0,,supabase,"RETIRED by design: emitter deleted in 70160fa (12-18, US-15 AC110, web chat lost run_roadmap); series ends here"
 2026-W51,chat_profile_edit,0,0,,supabase,"true zero (ChatEdits.tsx:209, :256); 0 ever"
-2026-W51,subscription_action_confirmed,1,0,,supabase,"first row: CHAT_SUBSCRIPTION_ACTIONS gates it (default off); likely Brad's test, unverified"
-2026-W51,mcp_authorize_shown,7,0,,supabase,"all client other; 12-16 22:30 x2, 12-17 04:21-05:45, each a minute or more apart"
+2026-W51,subscription_action_confirmed,1,0,,supabase,"12-14T18:56Z; fires only after subscriptionActionsEnabled() passes (flag on, brand, gateway, secret): live in the brand app; confirmer unknown"
+2026-W51,mcp_authorize_shown,7,0,,supabase,"all client other; 12-16 22:30 (two, 19 s apart), 12-17 04:21-05:45"
 2026-W51,mcp_authorize_refused,34,26,31,supabase,"unknown-client 22 / register-redirect 8 / pkce 2 / redirect-uri 1 / resource 1; max 2 rows/s, no consent following: probe-shaped, traffic"
 2026-W51,mcp_consent_posted,1,0,,supabase,"12-17T05:45:54Z client other, dropbox; no mcp_connect followed"
 2026-W51,mcp_connect,0,0,,supabase,true zero (mcp.$.tsx:290); via=reviewer 0
-2026-W51,mcp_connect_failed,4,1,300,supabase,"no-cookie 4 (12-18T20:21:39/42/46Z, 12-19T15:52Z): provider callback with no state cookie (mcp.$.tsx:229); new reason"
+2026-W51,mcp_connect_failed,4,1,300,supabase,"no-cookie 4, all detail=missing (12-18T20:21Z x3, 12-19T15:52Z); no consent in the 39 h before: direct callback hits"
 2026-W51,mcp_tool_call,9,3,200,supabase,"claude 9 (get_plan 6 / read_record 3), all ok; 7 at ~04:03Z daily, one scheduled caller"
 2026-W51,mcp_import,0,0,,supabase,true zero (mcp-import.server.ts:193)
 2026-W51,remote_change_applied,2,2,0,supabase,local
@@ -972,7 +972,7 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W51,chat_messages,299,253,18,supabase,184 user / 115 assistant; haiku-5-5 109 / sonnet-5-5 6; 0 fallbacks
 2026-W51,chat_match_events,190,145,31,supabase,"youtube 178 / widget 6 / shopify 4 / discord 2; router_error 0; ROUTE 115; misses (empty handles) 23 (20%): youtube 22/108, widget 1/5; ROUTE median 1441 ms p90 1783 (1057/1614)"
 2026-W51,sentry_new_issues,3,2,50,sentry,"80 (fixed #2947), 81 (fixed #2949), 82 (Supabase 525 via Cloudflare, wontfix); 0 regressed; 24 unresolved; 7X +137 (scanner 404s)"
-2026-W51,clarity_roadmap_visits_3d,91,99,-8,clarity,"drstanfield 1,324 sessions/3d (1,102), bot 26.2% of total (36.1), script errors 0.60%, dead clicks 6.12%; YouTube referrer 27%; no flood fingerprint"
+2026-W51,clarity_roadmap_visits_3d,91,99,-8,clarity,"drstanfield 1,324 human sessions/3d (1,102) + 347 bot = 20.8% of all (W50 36.1% was bot/human); script errors 0.60%, dead clicks 6.12%; YouTube referrer 27%; no flood fingerprint"
 2026-W51,feedback_organic,0,0,,supabase,0 feedback_submissions; 0 from-connector issues
 2026-W51,upload_review,6,3,100,supabase,
 2026-W51,save_retry,0,1,-100,supabase,true zero (web-record-host.ts:176)
