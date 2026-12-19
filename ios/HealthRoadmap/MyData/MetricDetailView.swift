@@ -29,6 +29,8 @@ struct MetricDetailView: View {
     @State private var lpaRefusal: String?
     /// The library page about this metric, by its key alone (US-77); nil when the library has none.
     @State private var about: LibraryLink?
+    /// A guide health-core links beside this value's page (US-77 AC44): urgent care on blood pressure's.
+    @State private var guide: LibraryLink?
 
     /// What a tap opened: the row as this page showed it and the screen it was read
     /// on, so the sheet's unit label and its save agree (Codex R2).
@@ -112,11 +114,15 @@ struct MetricDetailView: View {
                 }
             }
             if let about { AboutLibraryLink(engine: store.engine, link: about) }
+            if let guide { AboutLibraryLink(engine: store.engine, link: guide) }
         }
         // A chart kept for this revision draws at once; the engine reads the rest off the
         // main thread, again whenever the record or its units move.
         .task(id: store.revision) { await readChart() }
-        .task(id: row.metric) { about = try? await store.engine.aboutPage(for: row.metric) }
+        .task(id: row.metric) {
+            about = try? await store.engine.aboutPage(for: row.metric)
+            guide = await store.engine.guideLink(.value(row.metric))
+        }
         .metricPageList(title: row.label)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

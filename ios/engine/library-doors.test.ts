@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES } from '../../packages/health-core/src/library';
-import { aboutPageFor, libraryIndexJson, libraryPageJson, libraryReadingJson } from './entry';
+import { aboutPageFor, guideLinkFor, libraryIndexJson, libraryPageJson, libraryReadingJson } from './entry';
 import { libraryReading } from '../../packages/health-core/src/library/reading';
 import { LIBRARY_READING } from './contract-library-reading';
 import { OPTIONAL_DOORS } from './contract-optional-doors';
@@ -48,6 +48,15 @@ describe('US-77: library doors', () => {
     expect(JSON.parse(libraryReadingJson('no-such-page'))).toBeNull();
     expect(OPTIONAL_DOORS.libraryReadingJson.args.map(([name]) => name)).toEqual(['id']);
     expect(OPTIONAL_DOORS.libraryReadingJson.optionalDoor).toBe(true);
+  });
+
+  it('US-77 AC44: a guide in context is health-core guideLink through an optional door that takes a place and a key', () => {
+    expect(JSON.parse(guideLinkFor('question', 'protein'))).toEqual({ id: 'protein', title: 'Protein', label: 'Read the full guide' });
+    expect(JSON.parse(guideLinkFor('value', 'blood_pressure')).id).toBe('urgent-care');
+    expect(JSON.parse(guideLinkFor('record', 'export')).id).toBe('questions-for-doctor');
+    expect(JSON.parse(guideLinkFor('value', 'apob'))).toBeNull();
+    expect(OPTIONAL_DOORS.guideLinkFor.args.map(([name]) => name)).toEqual(['place', 'key']);
+    expect(OPTIONAL_DOORS.guideLinkFor.optionalDoor).toBe(true);
   });
 
   it('US-77 AC35 accepts readings before and after the optional fields, with an open list layout', () => {
