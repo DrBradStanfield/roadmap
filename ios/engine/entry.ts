@@ -18,7 +18,7 @@ import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src
 import { HEALTH_RECORDS_RULES_VERSION } from '../../packages/health-core/src/health-records-import';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
-import { usProductSections } from '../../packages/health-core/src/us-products';
+import { productSupplementMenu, usProductSections } from '../../packages/health-core/src/us-products';
 import { editPhoneRecord } from './phone-edit';
 import { moveTestAnswer } from './move-test-door';
 import { movedRecord, idOf, newRecord, readRecord, readView, Refusal } from './my-data';
@@ -126,8 +126,11 @@ export function newRecordJson(nowIso: string, deviceId: string, locale: string, 
  *  one table (US-66 AC14); the app writes it to the phone's file once, as it opens it. Left
  *  out when nothing moved, so the written record never gives it again.
  *  `plan.topics`: the same cards by topic for My health (health-core topicSections, US-73 AC3),
- *  from `usProducts` when it shows, else `sections`, placed against My health's own questions. */
-export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean): string {
+ *  from `usProducts` when it shows, else `sections`, placed against My health's own questions.
+ *  `market` (US-80): the App Store storefront code; `myData.supplements.list` is the suggested supplement list,
+ *  with Dr Brad's products for a known adult in the US (or `isUS` true with no market), the drink elsewhere but
+ *  New Zealand, and the generic list otherwise. The iPhone is the doctor's posture. */
+export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean, market?: string): string {
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
@@ -137,6 +140,9 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     // while a cloud record is open here (US-60 AC7).
     alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null),
     products: (sections, measures) => usProductSections(sections, measures, isUS === true, 'ios'),
+    supplementMenu: (suggestions, results) => productSupplementMenu(suggestions, {
+      results, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
+    }),
     startTimer: () => {
       const start = Date.now();
       return () => Date.now() - start;

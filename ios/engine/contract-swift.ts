@@ -186,9 +186,9 @@ function answerStruct(name: string, fields: WireField[]): string[] {
   const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem'].includes(name) ? 'Codable' : 'Decodable',
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
-    // US-73 AC19, AC23, US-77 AC46, AC48: a later field inside a required shape reads as nil when it does not read, never failing its shape.
+    // US-73 AC19, AC23, US-77 AC46, AC48, US-80: a later field inside a required shape reads as nil when it does not read, never failing its shape.
     const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && ['alcoholQuestion', 'caution'].includes(field.name)
-      || name === 'SupplementsView' && field.name === 'layout' || name === 'PhonePlanRows' && ['egfrOnPage', 'listsPsa', 'offersPsa'].includes(field.name);
+      || name === 'SupplementsView' && ['layout', 'list'].includes(field.name) || name === 'PhonePlanRows' && ['egfrOnPage', 'listsPsa', 'offersPsa'].includes(field.name);
     const type = native[`${name}.${field.name}`] ?? (lenient ? `Lenient<${swiftType(field)}>` : swiftType(field));
     const fallback = name === 'CloudEraseAnswer' && field.type === 'bool';
     return `    ${field.optional ? 'var' : 'let'} ${field.name}: ${type}${!fallback && (field.optional || field.nullable) ? '?' : ''}`;

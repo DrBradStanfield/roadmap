@@ -103,3 +103,45 @@
   font-style: italic;
 }
 
+
+/* ── US-80: the suggested list ── */
+/* A row: its tick, then the card's title button; the tick is a 44px target. */
+.supplement-list .suggestion-title--lead { display: flex; align-items: flex-start; gap: 8px; }
+.supplement-list .suggestion-title--lead .suggestion-head { flex: 1; min-width: 0; }
+.health-tool .supplement-tick { flex-shrink: 0; width: 22px; height: 22px; margin: 11px 11px 11px 0; accent-color: var(--color-brand); }
+.suggestion-card--calm .suggestion-line {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+.supplement-ticked { padding: 0 0 8px 41px; }
+.supplement-which { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-secondary); }
+.health-tool .supplement-which input {
+  box-sizing: border-box;
+  min-height: 44px;
+  border: var(--control-border);
+  border-radius: var(--control-radius);
+  background-color: #fff;
+  font-size: var(--control-font-size);
+  padding: 0 10px;
+}
+/* A product's card: quiet type inside the row, never a banner. */
+.supplement-product { margin-top: var(--spacing-sm); font-size: 14px; line-height: 1.5; }
+.supplement-product-headline { margin: 0 0 4px; font-weight: 600; color: var(--color-text); }
+.supplement-product-subline,
+.supplement-product-line,
+.supplement-product-note,
+.supplement-inside-note { margin: 0 0 var(--spacing-sm); color: var(--color-text); }
+.supplement-product-note { font-size: 13px; color: var(--color-text-secondary); }
+.supplement-product-points { margin: 0 0 var(--spacing-sm); padding-left: 18px; }
+.supplement-product-points li { margin-bottom: 6px; }
+.supplement-product-sources { display: inline; }
+.supplement-product-link { display: inline-block; min-height: 44px; line-height: 44px; font-weight: 600; color: var(--color-brand-text); text-decoration: none; }
+.supplement-product-link:hover { color: var(--color-brand-text-hover); text-decoration: underline; }
+.supplement-product-image { display: block; max-width: 160px; height: auto; margin-bottom: var(--spacing-sm); }
+.supplement-inside-title { margin: var(--spacing-md) 0 4px; font-size: 14px; font-weight: 600; color: var(--color-text); }
+.supplement-inside { border-top: 1px solid var(--color-gray-border); }
+.supplement-inside .suggestion-title { font-size: 14px; font-weight: 500; }
+.supplement-inside-label { margin: 0; padding: 10px 0; font-size: 14px; color: var(--color-text); border-top: 1px solid var(--color-gray-border); }

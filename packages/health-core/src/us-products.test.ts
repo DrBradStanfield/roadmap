@@ -123,14 +123,35 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
     expect(overlaid.find((s) => s.key === 'supplements')!.cards.slice(1).some((c) => c.suggestions[0].usProduct)).toBe(true);
   });
 
-  it('US-61 AC3: each variant is its card\'s text minus what it drops, with no product name', () => {
-    expect(US_SUPPLEMENT_DESCRIPTIONS).not.toHaveProperty('supplement-micronutrient-base');
+  it('US-61 AC3, US-80 AC9: each variant is its card\'s text minus what it drops, with no product name', () => {
+    const full = new Map(plan(adult).suggestions.map((s) => [s.id, s]));
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']!).toBe('One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training.');
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lutein-zeaxanthin']!).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density.');
-    expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(PRODUCT_TEXT);
-    expect(US_SUPPLEMENT_REFERENCES).not.toHaveProperty('supplement-micronutrient-base');
+    // US-80 AC9: the five of the owner's ruling of 2026-12-21, as written in the spec's section B (G5, G6, G7).
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base']!).toBe('COSMOS randomized 21,442 US adults (women aged 65 and over, men aged 60 and over) to a daily multivitamin-mineral supplement or a placebo. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-tmg']!).toBe('Small trials suggest TMG may improve strength and power.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-taurine']!).toBe('Taurine is an amino acid found in high amounts in heart muscle, skeletal muscle and the brain.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lycopene']!).toBe('Lycopene is the red carotenoid in tomatoes.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-omega3']!).toBe('Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. If you have atrial fibrillation or take a blood thinner, check with your doctor first.');
+    for (const [id, text] of Object.entries(US_SUPPLEMENT_DESCRIPTIONS)) {
+      // Every sentence is the card's own; TMG's "it" names TMG so the sentence stands alone.
+      const own = full.get(id)!.description.replace('Small trials suggest it may', 'Small trials suggest TMG may');
+      for (const sentence of text!.split(/(?<=\.) /)) expect(own, `${id}: ${sentence}`).toContain(sentence);
+      expect(text!.length, id).toBeLessThan(full.get(id)!.description.length);
+      // Each kept reference is one the card cites.
+      const cited = (SUGGESTION_EVIDENCE[id].references ?? []).map((r) => r.url);
+      for (const r of US_SUPPLEMENT_REFERENCES[id as keyof typeof US_SUPPLEMENT_REFERENCES]!) expect(cited, `${id}: ${r.label}`).toContain(r.url);
+    }
+    expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(PRODUCT_NAMES);
+    expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(/cognit|memory|dementia|homocysteine|blood pressure|cholesterol|glucose|cardiovascular|cardiac death|macular degeneration/i);
     expect(US_SUPPLEMENT_REFERENCES['supplement-creatine']!.map((r) => r.label.split(' ')[0])).toEqual(['Kreider']);
     expect(US_SUPPLEMENT_REFERENCES['supplement-lutein-zeaxanthin']!.map((r) => r.label)).not.toContainEqual(expect.stringMatching(/AREDS|macular degeneration/i));
+    const labels = (id: keyof typeof US_SUPPLEMENT_REFERENCES) => US_SUPPLEMENT_REFERENCES[id]!.map((r) => r.label.split(/[ ,]/)[0]);
+    expect(labels('supplement-micronutrient-base')).toEqual(['COSMOS', 'Theuwissen', 'USPSTF']);
+    expect(labels('supplement-tmg')).toEqual(['Lee', 'Pryor', 'Nobari']);
+    expect(labels('supplement-taurine')).toEqual([]);
+    expect(labels('supplement-lycopene')).toEqual([]);
+    expect(labels('supplement-omega3')).toEqual(['Gencer']);
     expect(Object.keys(US_SUPPLEMENT_REFERENCES).sort()).toEqual(Object.keys(US_SUPPLEMENT_DESCRIPTIONS).sort());
   });
 });
@@ -170,20 +191,18 @@ describe('US-61 AC4-AC7: usProductSections', () => {
     expect(a.ownershipLine).toBe('Brad Stanfield founded and owns the company that sells MicroVitamin+ and Sleep.');
   });
 
-  it('US-61 AC2/AC4: only creatine and lutein swap text and references', () => {
+  it('US-61 AC2/AC4, US-80 AC9: the product cards with a variant swap text and references', () => {
     const { sections, overlaid } = overlayFor(adult);
     const own = sections.flatMap((section) => section.cards.flatMap((c) => c.suggestions));
     const shown = overlaid!.flatMap((section) => section.cards.flatMap((c) => c.suggestions));
     const swapped = shown.filter((s, i) => s.description !== own[i].description).map((s) => s.id);
-    expect(swapped).toEqual(['supplement-creatine', 'supplement-lutein-zeaxanthin']);
+    expect(swapped).toEqual(['supplement-micronutrient-base', 'supplement-creatine', 'supplement-lutein-zeaxanthin', 'supplement-tmg']);
     expect(shown.filter((s, i) => s.references !== own[i].references).map(s => s.id)).toEqual(swapped);
     for (const id of swapped as (keyof typeof US_SUPPLEMENT_DESCRIPTIONS)[]) {
       const s = shown.find((x) => x.id === id)!;
       expect(s.description).toBe(US_SUPPLEMENT_DESCRIPTIONS[id]);
       expect(s.references).toEqual(US_SUPPLEMENT_REFERENCES[id]);
     }
-    const tmg = shown.find((s) => s.id === 'supplement-tmg')!;
-    expect(tmg.references).toEqual(own.find((s) => s.id === 'supplement-tmg')!.references);
     // The input sections are never changed.
     expect(sections).toEqual(planSections(plan(adult).suggestions));
   });

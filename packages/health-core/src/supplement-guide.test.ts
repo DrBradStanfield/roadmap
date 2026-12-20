@@ -37,7 +37,8 @@ describe('US-07 AC35: supplement guide', () => {
       const shown = us.flatMap(s => s.cards.flatMap(c => c.suggestions)).filter(supplements);
       expect(shown.filter(s => !s.usProduct)).toEqual(cards.filter(s =>
         ['vitamin-d3-k2', 'hyaluronic-acid', 'lycopene', 'taurine', 'omega3', 'glycine', 'magnesium'].includes(s.id.replace('supplement-', ''))));
-      for (const card of cards.filter(c => !['supplement-creatine', 'supplement-lutein-zeaxanthin'].includes(c.id))) {
+      // US-80 AC9: beside a product, the multivitamin and TMG take their US text too, as creatine and lutein do.
+      for (const card of cards.filter(c => !['supplement-creatine', 'supplement-lutein-zeaxanthin', 'supplement-micronutrient-base', 'supplement-tmg'].includes(c.id))) {
         expect(shown.find(s => s.id === card.id)?.description).toBe(card.description);
       }
     }

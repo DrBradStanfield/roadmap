@@ -1,0 +1,113 @@
+// US-80: the Supplements topic's suggested list, drawn as health-core gives it (supplement-list.ts shownSupplements,
+// over the US overlay's menu on the Shopify build). A row is a tick and a card: the tick saves or stops a supplement
+// row keyed by the row's key; the card opens the row's explainer, or a product's card. The web decides nothing.
+import { useId, type ReactNode } from 'react';
+import type { ShownSupplementRow, ShownSupplements, SupplementProductCard } from '@roadmap/health-core/supplement-list';
+import type { Suggestion } from '@roadmap/health-core/types';
+import { typedSupplementName } from '@roadmap/health-core/supplement-sheet';
+import { SuggestionCard } from './PlanCards';
+import { trackProductEvent } from '../lib/server-api';
+import type { UsProduct } from '@roadmap/health-core/us-products';
+
+/** A product's card body: photo, headline, sub-line, cited points, lines, its link, then what is inside. Never printed. */
+function ProductBody({ product, inside }: { product: SupplementProductCard; inside: string }) {
+  return (
+    <div className="supplement-product no-print">
+      {product.image && <img className="supplement-product-image" src={product.image} alt=""/>}
+      {product.headline && <p className="supplement-product-headline">{product.headline}</p>}
+      {product.subline && <p className="supplement-product-subline">{product.subline}</p>}
+      {product.points.length > 0 && <ul className="supplement-product-points">
+        {product.points.map(point => <li key={point.text}>
+          {point.text}{' '}
+          <span className="evidence-refs supplement-product-sources">
+            {point.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>)}
+          </span>
+        </li>)}
+      </ul>}
+      {product.lines.map(line => <p key={line} className="supplement-product-line">{line}</p>)}
+      {product.link && <a className="supplement-product-link" href={product.link.url} target="_blank" rel="noopener"
+        onClick={() => trackProductEvent('us_product_link_clicked', { product: product.product as UsProduct })}>
+        {product.link.label}<span aria-hidden="true"> ↗</span>
+      </a>}
+      {product.linkNote && <p className="supplement-product-note">{product.linkNote}</p>}
+      {product.inside.length > 0 && <>
+        <h5 className="supplement-inside-title">{inside}</h5>
+        <div className="supplement-inside">
+          {product.inside.map((row, i) => row.card
+            ? <SuggestionCard key={row.title} suggestion={{ ...row.card, title: row.title }} openKey={`${product.product}:${i}`}>
+              {row.note && <p className="supplement-inside-note">{row.note}</p>}
+            </SuggestionCard>
+            : <p key={row.title} className="supplement-inside-label">{row.title}</p>)}
+        </div>
+      </>}
+    </div>
+  );
+}
+
+/** A ticked generic row's "Which one?" box: a brand typed here becomes the row's saved name; cleared, the row's own
+ *  name comes back. Its text is set on the box itself, never written into an attribute. */
+function WhichOne({ row, words, onName }: { row: ShownSupplementRow; words: ShownSupplements['words']; onName: (name: string) => void }) {
+  const id = useId();
+  const typed = row.savedName && row.savedName !== row.name ? row.savedName : '';
+  const show = (el: HTMLInputElement | null) => {
+    if (el && document.activeElement !== el) el.value = typed;
+  };
+  return (
+    <div className="supplement-which">
+      <label htmlFor={id}>{words.whichOne}</label>
+      <input id={id} ref={show} type="text" placeholder={words.placeholder} onBlur={e => {
+        const name = typedSupplementName(e.currentTarget.value) || row.name;
+        if (name !== (row.savedName ?? row.name)) onName(name);
+      }}/>
+    </div>
+  );
+}
+
+export interface SuggestedRowActions {
+  /** Saves a ticked row: its key, name and the dose a new generic row starts with. */
+  tick: (row: ShownSupplementRow) => void;
+  untick: (row: ShownSupplementRow) => void;
+  rename: (row: ShownSupplementRow, name: string) => void;
+  /** A ticked generic row's dose controls, today's (SupplementsSection). */
+  dose: (row: ShownSupplementRow) => ReactNode;
+}
+
+function SuggestedRow({ row, words, actions }: { row: ShownSupplementRow; words: ShownSupplements['words']; actions: SuggestedRowActions }) {
+  const titleId = useId();
+  const tick = <input type="checkbox" className="supplement-tick" checked={row.ticked} aria-labelledby={titleId}
+    onChange={e => (e.currentTarget.checked ? actions.tick(row) : actions.untick(row))}/>;
+  // A product opens its card; a generic row opens its explainer. The row's own title and caution are the table's.
+  const card: Suggestion = row.card
+    ? { ...row.card, title: row.title, caution: row.caution }
+    : { id: `product-${row.key}`, category: 'supplements', priority: 'info', title: row.title, description: '', caution: row.caution };
+  const product = row.product;
+  return (
+    <div className="mh-card supplement-row-card">
+      <span hidden id={titleId}>{row.title}</span>
+      <SuggestionCard suggestion={card} line={row.line} lead={tick} openKey={`list:${row.key}`}
+        onOpen={product ? () => trackProductEvent('us_product_shown', { product: product.product as UsProduct }) : undefined}>
+        {product && <ProductBody product={product} inside={words.inside}/>}
+      </SuggestionCard>
+      {row.ticked && row.dose && <div className="supplement-ticked">
+        {actions.dose(row)}
+        <WhichOne key={row.savedName ?? ''} row={row} words={words} onName={name => actions.rename(row, name)}/>
+      </div>}
+    </div>
+  );
+}
+
+/** The list's rows, then the "Not in the capsules" group while it shows. */
+export function SuggestedSupplements({ list, actions }: { list: ShownSupplements; actions: SuggestedRowActions }) {
+  const rows = (shown: ShownSupplementRow[]) => (
+    <div className="suggestion-card suggestion-card--calm supplement-list">
+      {shown.map(row => <SuggestedRow key={row.key} row={row} words={list.words} actions={actions}/>)}
+    </div>
+  );
+  return <>
+    {list.rows.length > 0 && rows(list.rows)}
+    {list.group && <>
+      <h4 className="mh-group-label">{list.group.title}</h4>
+      {rows(list.group.rows)}
+    </>}
+  </>;
+}

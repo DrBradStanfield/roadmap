@@ -10,18 +10,25 @@
  *
  * Pure and JSON-shaped, so the iPhone's engine bundle can call it too.
  */
-import type { HealthResults, Suggestion, UsProductCardId } from './types';
+import type { HealthResults, Suggestion, UsProductCardId, UsVariantCardId } from './types';
 import type { PlanCard, PlanSection } from './plan-sections';
 import { medicinesShown } from './suggestions-context';
 import { US_SUPPLEMENT_DESCRIPTIONS } from './suggestions-supplements';
 import { US_SUPPLEMENT_REFERENCES } from './evidence-general';
+import { CAUTION_PRODUCTS } from './card-cautions';
+import { genericRow, optionName, supplementMenu, type SupplementMenu, type SupplementMenuRow } from './supplement-list';
+import { CAPSULES, DRINK, FDA_LINE, NOT_IN_CAPSULES, OMEGA3, OMEGA3_BRAND, POWDER, SLEEP, US_LIST_OWNERSHIP_LINE, type ProductWords } from './us-product-cards';
 
-export type UsProduct = 'microvitamin_plus' | 'sleep';
+export type UsProduct = 'microvitamin_plus' | 'microvitamin_capsules' | 'sleep' | 'omega3_whc' | 'potassium_fiber_drink';
 export type UsProductMedium = 'web' | 'ios';
 
+/** Each product's name and page. The server's event schema takes these keys as the `product` words (US-61 AC8, US-80). */
 export const US_PRODUCTS: Readonly<Record<UsProduct, { name: string; url: string }>> = {
   microvitamin_plus: { name: 'MicroVitamin+', url: 'https://microvitamin.com/products/microvitamin-plus' },
+  microvitamin_capsules: { name: 'MicroVitamin Capsules', url: 'https://microvitamin.com/products/microvitamin' },
   sleep: { name: 'Sleep', url: 'https://microvitamin.com/products/sleep' },
+  omega3_whc: { name: OMEGA3.name, url: OMEGA3.link.url },
+  potassium_fiber_drink: { name: DRINK.name, url: DRINK.usUrl },
 };
 
 /** Card id → its product and line (Brad's final text, 2026-10-31). Only these six IDs get blocks. The Sleep product stays on Melatonin. */
@@ -46,9 +53,12 @@ export const US_PRODUCT_LINES: Readonly<Record<UsProductCardId, { product: UsPro
 /** Shown once, under the last Supplements card, whenever any block shows. */
 export const US_OWNERSHIP_LINE = 'Brad Stanfield founded and owns the company that sells MicroVitamin+ and Sleep.';
 
+/** A page with the tool's UTM tag. */
+const tagged = (url: string, medium: UsProductMedium) => `${url}?utm_source=health-tool&utm_medium=${medium}`;
+
 /** The product page with the tool's UTM tag. */
 export function usProductUrl(product: UsProduct, medium: UsProductMedium): string {
-  return `${US_PRODUCTS[product].url}?utm_source=health-tool&utm_medium=${medium}`;
+  return tagged(US_PRODUCTS[product].url, medium);
 }
 
 /** Dr Brad's product on one card. */
@@ -108,4 +118,102 @@ export function usProductSections(
     return { ...section, cards, ownershipLine: US_OWNERSHIP_LINE };
   });
   return shown ? overlaid : null;
+}
+
+/** Where the list is drawn and for whom (US-80 AC2). `market`: the web's Liquid market country or the iPhone's
+ *  App Store storefront (ISO alpha-2 or alpha-3); `posture`: microvitamin.com's brand surface or the doctor's. */
+export interface SupplementListContext {
+  results: Pick<HealthResults, 'age' | 'knownMinor'>;
+  market: string | null | undefined;
+  posture: 'doctor' | 'brand';
+  medium: UsProductMedium;
+}
+
+/** A market code as two letters: the storefront's "USA" and "NZL" read as "US" and "NZ"; no code, no market. */
+export function marketOf(code: string | null | undefined): string | null {
+  const c = typeof code === 'string' ? code.trim().toUpperCase() : '';
+  if (c === 'USA') return 'US';
+  if (c === 'NZL') return 'NZ';
+  return /^[A-Z]{2,3}$/.test(c) ? c : null;
+}
+
+type Cards = ReadonlyMap<string, Suggestion>;
+
+/** A card as it reads beside a named product: its US text and references when it has them (US-80 AC9). */
+function usCard(cards: Cards, id: string): Suggestion | null {
+  const card = cards.get(id);
+  if (!card) return null;
+  const description = US_SUPPLEMENT_DESCRIPTIONS[id as UsVariantCardId];
+  return description ? { ...card, description, references: US_SUPPLEMENT_REFERENCES[id as UsVariantCardId] ?? card.references } : card;
+}
+
+function productRow(words: ProductWords, cards: Cards, medium: UsProductMedium): SupplementMenuRow {
+  const product = words.key as UsProduct;
+  return {
+    key: words.key, name: words.name, title: words.name, line: words.line, card: null,
+    caution: CAUTION_PRODUCTS.includes(product), dose: false,
+    product: {
+      product, image: null, headline: words.headline, subline: words.subline, points: words.points, lines: words.lines,
+      link: { label: words.button, url: usProductUrl(product, medium) }, linkNote: null,
+      inside: words.inside.map(({ title, cardId, note }) => ({ title, card: cardId ? usCard(cards, cardId) : null, note: note ?? null })),
+    },
+  };
+}
+
+/** The drink's row (US-80 AC4): its nutrients, the full warning and the profit line; no explainer, no dose. */
+function drinkRow(market: string, medium: UsProductMedium): SupplementMenuRow {
+  return {
+    key: DRINK.key, name: DRINK.name, title: DRINK.name, line: null, card: null, caution: CAUTION_PRODUCTS.includes(DRINK.key), dose: false,
+    product: {
+      product: DRINK.key, image: null, headline: null, subline: null, points: [], lines: [...DRINK.lines],
+      link: { label: DRINK.button, url: tagged(market === 'US' ? DRINK.usUrl : DRINK.url, medium) }, linkNote: null, inside: [],
+    },
+  };
+}
+
+/** Omega-3 (US-80 AC12): the fish oil Brad takes, its explainer under it, and on the web only the Amazon link and
+ *  its commission line. On microvitamin.com, a generic row with the EPA and DHA criteria: no brand, link or Dr Brad. */
+function omega3Row(cards: Cards, posture: SupplementListContext['posture'], medium: UsProductMedium): SupplementMenuRow | null {
+  const card = cards.get('supplement-omega3');
+  if (posture === 'brand') {
+    return card ? genericRow(OMEGA3_BRAND.key, { ...card, title: OMEGA3_BRAND.name, description: OMEGA3_BRAND.criteria, references: [] }) : null;
+  }
+  return {
+    key: OMEGA3.key, name: OMEGA3.name, title: OMEGA3.title, line: OMEGA3.line, card: null, caution: CAUTION_PRODUCTS.includes(OMEGA3.key), dose: false,
+    product: {
+      product: OMEGA3.key, image: null, headline: null, subline: null, points: [], lines: [],
+      link: medium === 'web' ? { ...OMEGA3.link } : null, linkNote: medium === 'web' ? OMEGA3.linkNote : null,
+      inside: [{ title: 'Omega-3', card: usCard(cards, 'supplement-omega3'), note: null }],
+    },
+  };
+}
+
+/**
+ * The suggested list with Dr Brad's products (US-80), the one place that decides it; null when the generic list
+ * (supplement-list.ts supplementMenu) stands as it is. Only a known adult (medicinesShown) with a known market sees
+ * a product: in the US, MicroVitamin+ Powder, MicroVitamin Capsules, Sleep, Omega-3 and the drink, in that order,
+ * the Powder and the Capsules hiding each other, "Not in the capsules" under a ticked Capsules, the ownership line
+ * under it all; elsewhere but New Zealand, the generic list and the drink. Never a health value.
+ */
+export function productSupplementMenu(suggestions: readonly Suggestion[], { results, market, posture, medium }: SupplementListContext): SupplementMenu | null {
+  const where = marketOf(market);
+  if (!where || !medicinesShown(results)) return null;
+  const generic = supplementMenu(suggestions);
+  const drink = where === 'NZ' ? [] : [drinkRow(where, medium)];
+  if (where !== 'US') return drink.length ? { ...generic, rows: [...generic.rows, ...drink] } : null;
+  const cards: Cards = new Map(suggestions.map((s) => [s.id, s]));
+  const omega3 = omega3Row(cards, posture, medium);
+  const group = NOT_IN_CAPSULES.keys.flatMap(([key, id]) => {
+    const card = usCard(cards, id);
+    // Fiber is named as a supplement, and opens its description only: its "Why" names heart outcomes (owner's ruling G10).
+    const shown = card && id === 'fiber' ? { ...card, title: optionName(key, card.title), reason: undefined, guidelines: undefined, references: undefined } : card;
+    return shown ? [genericRow(key, shown)] : [];
+  });
+  return {
+    rows: [productRow(POWDER, cards, medium), productRow(CAPSULES, cards, medium), productRow(SLEEP, cards, medium), ...(omega3 ? [omega3] : []), ...drink],
+    exclusive: [POWDER.key, CAPSULES.key],
+    group: { title: NOT_IN_CAPSULES.title, when: CAPSULES.key, rows: group },
+    lines: [US_LIST_OWNERSHIP_LINE],
+    fdaLine: medium === 'ios' ? FDA_LINE : null,
+  };
 }

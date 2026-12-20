@@ -47,10 +47,12 @@ describe('screenJson usProducts (US-61)', () => {
 
   it('carries each variant card\'s US text and references, and the sections keep the base text', () => {
     const plan = planOf(sample, true);
+    // US-80 AC9: the multivitamin beside a product takes its US text and references; the plan's own keeps the full one.
     const base = shownCards(plan.usProducts).find((s) => s.id === 'supplement-micronutrient-base')!;
     const original = shownCards(plan.sections).find(s => s.id === base.id)!;
-    expect(base.description).toBe(original.description);
-    expect(base.references).toEqual(original.references);
+    expect(base.description).toBe(US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base']);
+    expect(base.references).toEqual(US_SUPPLEMENT_REFERENCES['supplement-micronutrient-base']);
+    expect(original.description).toContain('global cognition');
     const creatine = shownCards(plan.usProducts).find(s => s.id === 'supplement-creatine')!;
     expect(creatine.description).toBe(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']);
     expect(creatine.references).toEqual(US_SUPPLEMENT_REFERENCES['supplement-creatine']);

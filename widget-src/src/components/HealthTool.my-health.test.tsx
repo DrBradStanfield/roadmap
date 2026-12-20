@@ -11,8 +11,9 @@ import { trackProductEvent } from '../lib/server-api';
 describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
   it('Weight & diabetes, Sleep, Fitness, Blood pressure, Cholesterol, Screening, Skin, Blood tests, Supplements, Other; an empty one hidden, Blood tests never', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
+    // US-80 AC5: the supplement is a ticked row of the suggested list; its tick stops it, so it has no remove button.
     const controls = view.container.querySelector('.supplement-name + .supplement-controls')!;
-    expect([...controls.children].map(el => el.className)).toEqual(['supplement-dose', 'supplement-unit', 'supplement-remove']);
+    expect([...controls.children].map(el => el.className)).toEqual(['supplement-dose', 'supplement-unit']);
     // A card opens from its title row (US-73 AC18) to its guideline tags and "Why this suggestion?".
     const tagged = [...view.container.querySelectorAll<HTMLElement>('.suggestion-head')].find(head => {
       fireEvent.click(head);
@@ -314,42 +315,55 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     expect(section.textContent).toContain('Stopped');
     expect(section.textContent).toContain('Magnesium');
     expect(recordScreen(new Date(), {})!.myData.supplements.active).toHaveLength(0);
+    // US-80 AC5: the list shows it unticked too.
+    expect(within(section).getByRole('checkbox', { name: 'Magnesium' })).toHaveProperty('checked', false);
     fireEvent.click(within(section).getByText('Taking again'));
     await waitFor(() => expect(recordScreen(new Date(), {})!.myData.supplements.active).toMatchObject([{ name: 'Magnesium', dose: 300, unit: 'mg' }]));
     expect(section.querySelectorAll('.supplement-row')).toHaveLength(1);
   });
 
+  it('US-80 AC5: a stopped supplement ticked in the list comes back with its dose, as "Taking again" does', async () => {
+    const view = await show(async () => {
+      await RECORDS['urgent results, both cascades, a supplement']();
+      await deleteSupplementApi('magnesium', getShownErase());
+    });
+    const section = view.container.querySelector<HTMLElement>('[data-topic="supplements"]')!;
+    fireEvent.click(within(section).getByRole('checkbox', { name: 'Magnesium' }));
+    await waitFor(() => expect(recordScreen(new Date(), {})!.myData.supplements.active).toMatchObject([{ name: 'Magnesium', dose: 300, unit: 'mg' }]));
+    expect(within(section).getByRole('checkbox', { name: 'Magnesium' })).toHaveProperty('checked', true);
+  });
+
+  // US-80 AC13 (amends US-73 AC19 on the web): the suggested list first, then the person's other supplements and the
+  // add row in core's words; no "What you take" or "About supplements" heading. A plan-less screen keeps the layout.
   async function checkLayout(count: number) {
     const layout = inputForm.supplementLayout(count);
     const view = await show(RECORDS[count ? 'urgent results, both cascades, a supplement' : 'a woman of 52 with her screenings answered']);
     const section = view.container.querySelector<HTMLElement>('[data-topic="supplements"]')!;
     expect(section.querySelectorAll('.supplement-row')).toHaveLength(count);
-    const headings = [...section.querySelectorAll('.mh-taken-title')];
-    expect(headings.map(el => el.textContent)).toEqual(layout.order.map(key => layout[key]));
-    const taking = within(section).getByRole('button', { name: '+ ' + layout.add });
-    const cards = section.querySelector('.mh-card')!;
-    const parts = layout.order.flatMap((key, i) => [headings[i], { taking, cards }[key]]);
-    for (const [i, el] of parts.slice(1).entries()) {
-      expect(parts[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    expect(section.querySelectorAll('.mh-taken-title')).toHaveLength(0);
+    expect(section.textContent).not.toContain('About supplements');
+    const add = within(section).getByRole('button', { name: '+ ' + layout.add });
+    const list = section.querySelector('.supplement-list')!;
+    expect(list.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.querySelectorAll('.supplement-list input[type=checkbox]:checked')).toHaveLength(count);
   }
 
-  it.each([0, 1])('US-62 AC23 renders the shared layout for %i taken', checkLayout);
-  it('US-62 AC23 follows changes to core order and words', async () => {
+  it.each([0, 1])('US-62 AC23, US-80 AC13: the suggested list, then the add row, for %i taken', checkLayout);
+  it('US-62 AC23 follows core\'s add words', async () => {
     const spy = vi.spyOn(inputForm, 'supplementLayout').mockReturnValue({
       order: ['cards', 'taking'], taking: 'List', cards: 'Cards', add: 'New item',
     });
     try { await checkLayout(1); } finally { spy.mockRestore(); }
   });
 
-  it('Supplements: my list ending in "Add another supplement", then the cards; no quick-add chips', async () => {
+  it('Supplements: the suggested list, my other supplements, then "Add another supplement"; no quick-add chips', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const section = view.container.querySelector<HTMLElement>('[data-topic="supplements"]')!;
-    const card = section.querySelector('.mh-card');
+    const list = section.querySelector('.supplement-list');
     const mine = section.querySelector('.supplement-row');
-    expect(card && mine && mine.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list && mine && list.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const add = within(section).getByRole('button', { name: '+ Add another supplement' });
-    expect(add.compareDocumentPosition(card!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mine!.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(view.container.querySelector('.supplement-chip')).toBeNull();
   });
 
@@ -412,8 +426,8 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     act(() => options().at(-1)!.focus());
     expect(search()).not.toBeNull();
     expect(document.activeElement).toBe(options().at(-1));
-    // Out past the last option, onto a supplement's remove button: the row is back.
-    act(() => supplements.querySelector<HTMLButtonElement>('.supplement-remove')!.focus());
+    // Out past the last option, onto a supplement's tick in the list (US-80): the row is back.
+    act(() => supplements.querySelector<HTMLInputElement>('.supplement-tick')!.focus());
     expect(search()).toBeNull();
     expect(row()).not.toBeNull();
   });

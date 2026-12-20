@@ -1,0 +1,563 @@
+[
+  {
+    "name": "US adult, web, nothing ticked",
+    "market": "US",
+    "posture": "doctor",
+    "medium": "web",
+    "minor": false,
+    "ticked": [],
+    "rows": [
+      {
+        "key": "microvitamin_plus",
+        "title": "MicroVitamin+ Powder",
+        "ticked": false,
+        "caution": true,
+        "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "microvitamin_capsules",
+        "title": "MicroVitamin Capsules",
+        "ticked": false,
+        "caution": true,
+        "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "sleep",
+        "title": "Sleep",
+        "ticked": false,
+        "caution": false,
+        "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "omega3_whc",
+        "title": "Omega-3 (WHC UnoCardio 1000)",
+        "ticked": false,
+        "caution": true,
+        "link": "https://amzn.to/3DslHpb"
+      },
+      {
+        "key": "potassium_fiber_drink",
+        "title": "Potassium Fiber Drink",
+        "ticked": false,
+        "caution": true,
+        "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
+      }
+    ],
+    "group": null,
+    "others": [],
+    "lines": [
+      "Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale."
+    ],
+    "fdaLine": null
+  },
+  {
+    "name": "US adult, iPhone storefront, Powder ticked",
+    "market": "USA",
+    "posture": "doctor",
+    "medium": "ios",
+    "minor": false,
+    "ticked": [
+      "microvitamin_plus"
+    ],
+    "rows": [
+      {
+        "key": "microvitamin_plus",
+        "title": "MicroVitamin+ Powder",
+        "ticked": true,
+        "caution": true,
+        "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=ios"
+      },
+      {
+        "key": "sleep",
+        "title": "Sleep",
+        "ticked": false,
+        "caution": false,
+        "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=ios"
+      },
+      {
+        "key": "omega3_whc",
+        "title": "Omega-3 (WHC UnoCardio 1000)",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "potassium_fiber_drink",
+        "title": "Potassium Fiber Drink",
+        "ticked": false,
+        "caution": true,
+        "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=ios"
+      }
+    ],
+    "group": null,
+    "others": [],
+    "lines": [
+      "Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale."
+    ],
+    "fdaLine": "These statements have not been evaluated by the Food and Drug Administration. These products are not intended to diagnose, treat, cure, or prevent any disease."
+  },
+  {
+    "name": "US adult, Capsules and creatine ticked",
+    "market": "US",
+    "posture": "doctor",
+    "medium": "web",
+    "minor": false,
+    "ticked": [
+      "microvitamin_capsules",
+      "creatine",
+      "custom_beetroot"
+    ],
+    "rows": [
+      {
+        "key": "microvitamin_capsules",
+        "title": "MicroVitamin Capsules",
+        "ticked": true,
+        "caution": true,
+        "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "sleep",
+        "title": "Sleep",
+        "ticked": false,
+        "caution": false,
+        "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "omega3_whc",
+        "title": "Omega-3 (WHC UnoCardio 1000)",
+        "ticked": false,
+        "caution": true,
+        "link": "https://amzn.to/3DslHpb"
+      },
+      {
+        "key": "potassium_fiber_drink",
+        "title": "Potassium Fiber Drink",
+        "ticked": false,
+        "caution": true,
+        "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
+      }
+    ],
+    "group": [
+      {
+        "key": "creatine",
+        "title": "Creatine",
+        "ticked": true,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "collagen",
+        "title": "Collagen peptides",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "fiber",
+        "title": "Fiber",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      }
+    ],
+    "others": [
+      "custom_beetroot"
+    ],
+    "lines": [
+      "Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale."
+    ],
+    "fdaLine": null
+  },
+  {
+    "name": "US adult, microvitamin.com",
+    "market": "US",
+    "posture": "brand",
+    "medium": "web",
+    "minor": false,
+    "ticked": [
+      "omega3"
+    ],
+    "rows": [
+      {
+        "key": "microvitamin_plus",
+        "title": "MicroVitamin+ Powder",
+        "ticked": false,
+        "caution": true,
+        "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "microvitamin_capsules",
+        "title": "MicroVitamin Capsules",
+        "ticked": false,
+        "caution": true,
+        "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "sleep",
+        "title": "Sleep",
+        "ticked": false,
+        "caution": false,
+        "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "omega3",
+        "title": "Omega-3 (EPA and DHA)",
+        "ticked": true,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "potassium_fiber_drink",
+        "title": "Potassium Fiber Drink",
+        "ticked": false,
+        "caution": true,
+        "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
+      }
+    ],
+    "group": null,
+    "others": [],
+    "lines": [
+      "Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale."
+    ],
+    "fdaLine": null
+  },
+  {
+    "name": "Australia",
+    "market": "AU",
+    "posture": "doctor",
+    "medium": "web",
+    "minor": false,
+    "ticked": [
+      "magnesium"
+    ],
+    "rows": [
+      {
+        "key": "microvitamin",
+        "title": "Daily multivitamin-mineral",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "vitamin_d3_k2",
+        "title": "Vitamin D3 and vitamin K2",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "creatine",
+        "title": "Creatine",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "collagen",
+        "title": "Collagen peptides",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "hyaluronic_acid",
+        "title": "Hyaluronic acid",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "lutein_zeaxanthin",
+        "title": "Lutein and zeaxanthin",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "lycopene",
+        "title": "Lycopene",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "tmg",
+        "title": "TMG (trimethylglycine)",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "taurine",
+        "title": "Taurine",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "omega3",
+        "title": "Omega-3",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "melatonin",
+        "title": "Melatonin",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "glycine",
+        "title": "Glycine",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "magnesium",
+        "title": "Magnesium",
+        "ticked": true,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "potassium_fiber_drink",
+        "title": "Potassium Fiber Drink",
+        "ticked": false,
+        "caution": true,
+        "link": "https://potassiumfiber.com?utm_source=health-tool&utm_medium=web"
+      }
+    ],
+    "group": null,
+    "others": [],
+    "lines": [],
+    "fdaLine": null
+  },
+  {
+    "name": "New Zealand",
+    "market": "NZ",
+    "posture": "doctor",
+    "medium": "web",
+    "minor": false,
+    "ticked": [],
+    "rows": [
+      {
+        "key": "microvitamin",
+        "title": "Daily multivitamin-mineral",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "vitamin_d3_k2",
+        "title": "Vitamin D3 and vitamin K2",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "creatine",
+        "title": "Creatine",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "collagen",
+        "title": "Collagen peptides",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "hyaluronic_acid",
+        "title": "Hyaluronic acid",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "lutein_zeaxanthin",
+        "title": "Lutein and zeaxanthin",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "lycopene",
+        "title": "Lycopene",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "tmg",
+        "title": "TMG (trimethylglycine)",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "taurine",
+        "title": "Taurine",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "omega3",
+        "title": "Omega-3",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "melatonin",
+        "title": "Melatonin",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "glycine",
+        "title": "Glycine",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "magnesium",
+        "title": "Magnesium",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      }
+    ],
+    "group": null,
+    "others": [],
+    "lines": [],
+    "fdaLine": null
+  },
+  {
+    "name": "no market (the Pages build)",
+    "market": null,
+    "posture": "doctor",
+    "medium": "web",
+    "minor": false,
+    "ticked": [
+      "tmg"
+    ],
+    "rows": [
+      {
+        "key": "microvitamin",
+        "title": "Daily multivitamin-mineral",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "vitamin_d3_k2",
+        "title": "Vitamin D3 and vitamin K2",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "creatine",
+        "title": "Creatine",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "collagen",
+        "title": "Collagen peptides",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "hyaluronic_acid",
+        "title": "Hyaluronic acid",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "lutein_zeaxanthin",
+        "title": "Lutein and zeaxanthin",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "lycopene",
+        "title": "Lycopene",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "tmg",
+        "title": "TMG (trimethylglycine)",
+        "ticked": true,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "taurine",
+        "title": "Taurine",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "omega3",
+        "title": "Omega-3",
+        "ticked": false,
+        "caution": true,
+        "link": null
+      },
+      {
+        "key": "melatonin",
+        "title": "Melatonin",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "glycine",
+        "title": "Glycine",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      },
+      {
+        "key": "magnesium",
+        "title": "Magnesium",
+        "ticked": false,
+        "caution": false,
+        "link": null
+      }
+    ],
+    "group": null,
+    "others": [],
+    "lines": [],
+    "fdaLine": null
+  },
+  {
+    "name": "US minor",
+    "market": "US",
+    "posture": "doctor",
+    "medium": "web",
+    "minor": true,
+    "ticked": [],
+    "rows": [],
+    "group": null,
+    "others": [],
+    "lines": [],
+    "fdaLine": null
+  }
+]

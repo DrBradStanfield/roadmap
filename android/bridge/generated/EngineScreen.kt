@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: c22e00b79d3fb0a6
+// contractHash: 4ec68aa899091828
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -443,11 +443,72 @@ data class SupplementEntry(
 )
 
 @Serializable
+data class SupplementInsideRow(
+    val title: String,
+    val card: Suggestion? = null,
+    val note: String? = null
+)
+
+@Serializable
 data class SupplementLayout(
     val order: List<String>,
     val taking: String,
     val cards: String,
     val add: String
+)
+
+@Serializable
+data class SupplementList(
+    val words: SupplementListWords,
+    val rows: List<SupplementListRow>,
+    val group: SupplementListGroup? = null,
+    val others: List<String>,
+    val lines: List<String>,
+    val fdaLine: String? = null
+)
+
+@Serializable
+data class SupplementListGroup(
+    val title: String,
+    val rows: List<SupplementListRow>
+)
+
+@Serializable
+data class SupplementListRow(
+    val key: String,
+    val name: String,
+    val title: String,
+    val line: String? = null,
+    val card: Suggestion? = null,
+    val caution: Boolean,
+    val dose: Boolean,
+    val product: SupplementProductCard? = null,
+    val ticked: Boolean,
+    val savedName: String? = null
+)
+
+@Serializable
+data class SupplementListWords(
+    val inside: String,
+    val whichOne: String,
+    val placeholder: String
+)
+
+@Serializable
+data class SupplementPoint(
+    val text: String,
+    val sources: List<PlanReference>
+)
+
+@Serializable
+data class SupplementProductCard(
+    val product: String,
+    val headline: String? = null,
+    val subline: String? = null,
+    val points: List<SupplementPoint>,
+    val lines: List<String>,
+    val link: PlanReference? = null,
+    val inside: List<SupplementInsideRow>
 )
 
 @Serializable
@@ -457,7 +518,8 @@ data class SupplementsView(
     val choices: List<SupplementChoice>,
     val units: List<String>,
     val takenNames: List<String>? = null,
-    val layout: SupplementLayout? = null
+    val layout: SupplementLayout? = null,
+    val list: SupplementList? = null
 )
 
 @Serializable

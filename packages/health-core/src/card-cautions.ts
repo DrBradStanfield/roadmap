@@ -16,6 +16,9 @@ export const CAUTION_CARD_IDS: readonly string[] = [
   'fiber',
 ];
 
+/** The supplement list's product rows that carry the mark, by product word (US-80 AC11, the owner's list): never Sleep. */
+export const CAUTION_PRODUCTS: readonly string[] = ['microvitamin_plus', 'microvitamin_capsules', 'omega3_whc', 'potassium_fiber_drink'];
+
 /** The protein card carries one only in the kidney bands whose words ask the person to check with a doctor. */
 export const PROTEIN_CAUTION_BANDS: readonly ('standard' | 'reduced' | 'low')[] = ['reduced', 'low'];
 

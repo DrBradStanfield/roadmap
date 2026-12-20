@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+/**
+ * US-80: the suggested supplement list on the web. SupplementsSection draws health-core's list (the record screen's
+ * menu, ticked from the rows as saved here): a tick saves or stops a row; a product opens its card; the US overlay
+ * decides who sees which list. Synthetic plan cards from the engine, synthetic supplement rows.
+ * Also US-61 AC5's market country, kept from the web overlay's tests (ResultsPanel.us-products.test.tsx, deleted
+ * with the overlay on the web's cards).
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { calculateHealthResults } from '@roadmap/health-core/calculations';
+import { withCautions } from '@roadmap/health-core/card-cautions';
+import { supplementMenu, type SupplementMenu } from '@roadmap/health-core/supplement-list';
+import { productSupplementMenu, type SupplementListContext } from '@roadmap/health-core/us-products';
+import { resolveChatSurface, resolveMarketCountry } from '../lib/host-page';
+import { trackProductEvent } from '../lib/server-api';
+import { SupplementsSection } from './SupplementsSection';
+import type { ApiSupplement } from '../lib/api-types';
+
+vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
+afterEach(() => { cleanup(); vi.mocked(trackProductEvent).mockClear(); });
+
+const YEAR = new Date().getFullYear();
+const results = calculateHealthResults({ heightCm: 175, sex: 'male', weightKg: 80, birthYear: YEAR - 55 });
+const CARDS = withCautions(results.suggestions);
+const menu = (market: string | null, extra: Partial<SupplementListContext> = {}): SupplementMenu =>
+  productSupplementMenu(CARDS, { results, market, posture: 'doctor', medium: 'web', ...extra }) ?? supplementMenu(CARDS);
+const row = (supplementKey: string, supplementName: string, doseValue: number | null = null, doseUnit: string | null = null): ApiSupplement =>
+  ({ id: `s-${supplementKey}`, supplementKey, supplementName, doseValue, doseUnit, status: 'active', startedAt: null, updatedAt: '2026-01-02T00:00:00.000Z' });
+
+function draw(list: SupplementMenu, supplements: ApiSupplement[] = []) {
+  const onSupplementChange = vi.fn();
+  const onSupplementDelete = vi.fn();
+  const view = render(<SupplementsSection menu={list} supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>);
+  return { ...view, onSupplementChange, onSupplementDelete };
+}
+const tick = (title: string) => screen.getByRole('checkbox', { name: title });
+const open = (title: RegExp) => fireEvent.click(screen.getByRole('button', { name: title, expanded: false }));
+
+describe('US-80 AC5, AC13: ticks save through the existing save path', () => {
+  it('a generic tick saves its key, name and preset dose, once named by its title; an untick stops it', () => {
+    const { onSupplementChange, onSupplementDelete } = draw(menu(null));
+    fireEvent.click(tick('Creatine'));
+    expect(onSupplementChange.mock.calls).toEqual([['creatine', 'Creatine', 5, 'g']]);
+    // The usage signal is the name alone.
+    expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['supplement_ticked']]);
+    cleanup();
+    const ticked = draw(menu(null), [row('creatine', 'Creatine', 5, 'g')]);
+    expect(tick('Creatine')).toHaveProperty('checked', true);
+    fireEvent.click(tick('Creatine'));
+    expect(ticked.onSupplementDelete.mock.calls).toEqual([['creatine']]);
+    expect(onSupplementDelete).not.toHaveBeenCalled();
+  });
+
+  it('a product tick saves the product name and no dose', () => {
+    const { onSupplementChange } = draw(menu('US'));
+    fireEvent.click(tick('MicroVitamin+ Powder'));
+    fireEvent.click(tick('Sleep'));
+    expect(onSupplementChange.mock.calls).toEqual([['microvitamin_plus', 'MicroVitamin+ Powder', null, null], ['sleep', 'Sleep', null, null]]);
+  });
+
+  it('a ticked generic row keeps today\'s dose box and offers "Which one?", whose name is saved and held in no attribute', () => {
+    const { onSupplementChange } = draw(menu(null), [row('magnesium', 'Magnesium', 200, 'mg')]);
+    expect((screen.getByRole('textbox', { name: 'Magnesium dose' }) as HTMLInputElement).value).toBe('200');
+    expect(screen.queryByRole('button', { name: 'Remove Magnesium' })).toBeNull();
+    const which = screen.getByRole('textbox', { name: 'Which one? (optional)' }) as HTMLInputElement;
+    expect(which.placeholder).toBe('Brand or product name');
+    fireEvent.change(which, { target: { value: '  Brand Q bisglycinate ' } });
+    fireEvent.blur(which);
+    expect(onSupplementChange.mock.calls).toEqual([['magnesium', 'Brand Q bisglycinate', 200, 'mg']]);
+    cleanup();
+    const named = draw(menu(null), [row('magnesium', 'Brand Q bisglycinate', 200, 'mg')]);
+    expect((screen.getByRole('textbox', { name: 'Which one? (optional)' }) as HTMLInputElement).value).toBe('Brand Q bisglycinate');
+    const attributes = [...named.container.querySelectorAll('*')].flatMap(el => [...el.attributes].map(a => a.value));
+    expect(attributes.filter(v => v.includes('Brand Q'))).toEqual([]);
+  });
+
+  it('the person\'s other supplements show in the list, ticked, with their dose; then the add row; no "About supplements"', () => {
+    const { container, onSupplementDelete } = draw(menu(null), [row('custom_beetroot', 'Beetroot', 1, 'g'), row('creatine', 'Creatine', 5, 'g')]);
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect((screen.getByRole('textbox', { name: 'Beetroot dose' }) as HTMLInputElement).value).toBe('1');
+    fireEvent.click(tick('Beetroot'));
+    expect(onSupplementDelete.mock.calls).toEqual([['custom_beetroot']]);
+    const add = screen.getByRole('button', { name: /Add another supplement|Add a supplement/ });
+    const list = container.querySelector('.supplement-list')!;
+    expect(list.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.textContent).not.toContain('About supplements');
+  });
+});
+
+describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => {
+  it('AC3, AC11: a US adult sees the five products, the caution mark on four, closed to their titles', () => {
+    const { container } = draw(menu('US'));
+    const titles = [...container.querySelectorAll('.supplement-list > .supplement-row-card .suggestion-title-text')].map(t => t.textContent);
+    expect(titles).toEqual(['MicroVitamin+ Powder', 'MicroVitamin Capsules', 'Sleep', 'Omega-3 (WHC UnoCardio 1000)', 'Potassium Fiber Drink']);
+    expect(screen.getByRole('button', { name: /^MicroVitamin\+ Powder/ }).textContent).toContain('Read before starting');
+    expect(screen.getByRole('button', { name: /^Sleep/ }).textContent).not.toContain('Read before starting');
+    expect(container.querySelector('.supplement-product')).toBeNull();
+  });
+
+  it('AC6: a ticked Powder hides the Capsules row; AC7: a ticked Capsules shows the generic "Not in the capsules" rows', () => {
+    draw(menu('US'), [row('microvitamin_plus', 'MicroVitamin+ Powder')]);
+    expect(screen.queryByRole('checkbox', { name: 'MicroVitamin Capsules' })).toBeNull();
+    expect(screen.queryByText('Not in the capsules')).toBeNull();
+    cleanup();
+    const { container } = draw(menu('US'), [row('microvitamin_capsules', 'MicroVitamin Capsules')]);
+    expect(screen.queryByRole('checkbox', { name: 'MicroVitamin+ Powder' })).toBeNull();
+    const heading = screen.getByText('Not in the capsules');
+    const group = heading.nextElementSibling as HTMLElement;
+    expect([...group.querySelectorAll('.suggestion-title-text')].map(t => t.textContent)).toEqual(['Creatine', 'Collagen peptides', 'Fiber']);
+    expect(group.textContent).not.toMatch(/MicroVitamin/);
+    expect(container.querySelectorAll('input[type=checkbox]').length).toBe(7);
+  });
+
+  it('AC8: a product opens to its card and its ingredient rows; the opening and the link each count the product alone', () => {
+    const { container } = draw(menu('US'));
+    open(/^MicroVitamin\+ Powder/);
+    const card = container.querySelector('.supplement-product')!;
+    expect(card.classList.contains('no-print')).toBe(true);
+    expect(card.textContent).toContain('Doses chosen to match the research');
+    expect(within(card as HTMLElement).getByRole('link', { name: /Kreider 2017/ }).getAttribute('href')).toBe('https://doi.org/10.1186/s12970-017-0173-z');
+    expect(card.querySelector('.supplement-inside-title')!.textContent).toBe('What\'s inside, and why');
+    expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['suggestion_opened'], ['us_product_shown', { product: 'microvitamin_plus' }]]);
+    // An ingredient row opens its US explainer, and the multivitamin core its COSMOS line.
+    fireEvent.click(within(card as HTMLElement).getByRole('button', { name: /^Multivitamin-mineral core/ }));
+    expect(card.textContent).toContain('COSMOS tested a standard multivitamin (Centrum Silver), not MicroVitamin+.');
+    expect(card.textContent).not.toContain('global cognition');
+    const link = within(card as HTMLElement).getByRole('link', { name: 'See MicroVitamin+' });
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web', '_blank']);
+    vi.mocked(trackProductEvent).mockClear();
+    fireEvent.click(link);
+    expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['us_product_link_clicked', { product: 'microvitamin_plus' }]]);
+  });
+
+  it('AC12: omega-3 shows the Amazon link and the commission line on the web; the brand posture shows the criteria and no Dr Brad', () => {
+    const { container } = draw(menu('US'));
+    open(/^Omega-3 \(WHC UnoCardio 1000\)/);
+    expect(screen.getByRole('link', { name: 'WHC UnoCardio 1000 on Amazon' }).getAttribute('href')).toBe('https://amzn.to/3DslHpb');
+    expect(container.textContent).toContain('Brad earns a small commission through this Amazon link.');
+    cleanup();
+    const brand = draw(menu('US', { posture: 'brand' }));
+    open(/^Omega-3 \(EPA and DHA\)/);
+    expect(brand.container.textContent).toContain('Choose a fish oil that lists the EPA and DHA in each serving.');
+    expect(brand.container.textContent).not.toMatch(/UnoCardio|amzn|Dr Brad thinks/);
+  });
+
+  it('AC4: outside the US the drink shows its warning in full and links its own store; New Zealand has none', () => {
+    const { container } = draw(menu('AU'));
+    open(/^Potassium Fiber Drink/);
+    expect(container.textContent).toContain('Talk to your doctor before using this product if you have kidney disease, if you have been told to limit potassium, or if you take an angiotensin converting enzyme inhibitor (often called an ACE inhibitor), an angiotensin receptor blocker, a potassium-sparing diuretic, or any other potassium supplement. Not for children. Keep out of reach of children. If you are pregnant or breastfeeding, ask your doctor first.');
+    expect(screen.getByRole('link', { name: 'See the drink' }).getAttribute('href')).toBe('https://potassiumfiber.com?utm_source=health-tool&utm_medium=web');
+    cleanup();
+    draw(menu('NZ'));
+    expect(screen.queryByRole('checkbox', { name: 'Potassium Fiber Drink' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Daily multivitamin-mineral' })).toBeTruthy();
+  });
+
+  it('AC14: the ownership line sits once under the US list and is never printed; none under the generic list', () => {
+    const { container } = draw(menu('US'));
+    const lines = [...container.querySelectorAll('.us-ownership')];
+    expect(lines.map(l => [l.textContent, l.classList.contains('no-print')])).toEqual([[
+      'Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale.', true]]);
+    // The FDA line is the iPhone's (owner's ruling G1): the site footer has it.
+    expect(container.textContent).not.toContain('Food and Drug Administration');
+    cleanup();
+    expect(draw(menu(null)).container.querySelector('.us-ownership')).toBeNull();
+  });
+});
+
+describe('US-61 AC5, US-80 AC2 and AC12: the market country and the posture from the app block', () => {
+  const root = (attrs: Record<string, string>) => {
+    const el = document.createElement('div');
+    Object.assign(el.dataset, attrs);
+    return el;
+  };
+  it('takes a two-letter code and ignores anything else', () => {
+    expect(resolveMarketCountry(root({ country: 'US' }))).toBe('US');
+    expect(resolveMarketCountry(root({ country: ' us ' }))).toBe('US');
+    for (const bad of ['', 'USA', 'U', '12', '<US>', 'U S']) expect(resolveMarketCountry(root({ country: bad }))).toBeNull();
+    expect(resolveMarketCountry(root({}))).toBeNull();
+    expect(resolveMarketCountry(null)).toBeNull();
+  });
+
+  it('the app block passes Shopify\'s market country and the shop\'s posture to the widget root', () => {
+    const liquid = readFileSync(resolve(__dirname, '../../../extensions/health-tool-widget/blocks/app-block.liquid'), 'utf8');
+    const rootTag = liquid.slice(liquid.indexOf('id="health-tool-root"'));
+    const tag = rootTag.slice(0, rootTag.indexOf('\n>'));
+    expect(tag).toContain('data-country="{{ localization.country.iso_code | escape }}"');
+    expect(tag).toContain('data-surface="{{ shop.metafields.health_roadmap.chat_surface | default: \'doctor\' | escape }}"');
+    expect(resolveChatSurface(root({ surface: 'brand' }))).toBe('brand');
+    expect(resolveChatSurface(root({}))).toBe('doctor');
+  });
+});

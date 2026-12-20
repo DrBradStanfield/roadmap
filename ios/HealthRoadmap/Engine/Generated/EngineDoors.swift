@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c22e00b79d3fb0a6
+// contractHash: 4ec68aa899091828
 
 import Foundation
 import JavaScriptCore
@@ -216,9 +216,10 @@ extension HealthEngine {
     }
 
     /// `screenJson`: answers at once.
-    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil) throws -> ScreenAnswer {
+    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil, market: String? = nil) throws -> ScreenAnswer {
         var arguments: [Any] = [recordJson, nowIso, deviceId, unitsJson]
         if let isUS { arguments.append(isUS) }
+        if let market { arguments.append(market) }
         return try JSONDecoder().decode(ScreenAnswer.self, from: Data(call("screenJson", arguments).utf8))
     }
 

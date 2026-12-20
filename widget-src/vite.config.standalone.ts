@@ -41,7 +41,7 @@ function withoutProducts(): Plugin {
     name: 'pages-without-products',
     enforce: 'pre',
     resolveId: source => source === '@roadmap/health-core/us-products' ? stub : null,
-    load: id => id === stub ? 'export const usProductSections = () => null;' : null,
+    load: id => id === stub ? 'export const productSupplementMenu = () => null;' : null,
   };
 }
 

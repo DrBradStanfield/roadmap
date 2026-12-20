@@ -3,6 +3,7 @@
 // that plan is the record plan (computeRecordPlan), its numbers drawn as plain tiles.
 // A plan that cannot be made never blanks My data.
 import { appAlcoholQuestion, withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
+import { shownSupplements, supplementMenu } from '../../packages/health-core/src/supplement-list';
 import { placeQuestionCards } from '../../packages/health-core/src/library/question-cards';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -59,8 +60,10 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const tiles = recordTiles(plan, choices);
     const rows = myData(file, NOW, choices);
     // US-62 AC60: the rows built from the plan, over the same rows and tiles.
-    const data = { ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), topicLabels: TOPICS, planRows: phonePlanRows(rows, tiles, idOf) };
     const sections = planSections(withAppAlcoholQuestion(plan.suggestions, appAlcoholQuestion(file.profile.alcohol ?? undefined, false)));
+    // US-80: the generic suggested list (no storefront given), ticked from the record's own rows.
+    const list = shownSupplements(supplementMenu(sections.flatMap((s) => s.cards.flatMap((c) => c.suggestions))), file.supplements);
+    const data = { ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), topicLabels: TOPICS, supplements: { ...rows.supplements, list }, planRows: phonePlanRows(rows, tiles, idOf) };
     const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
     // US-77: the record plan's general alcohol card, left out only after "I don't drink" (Brad 2026-12-09).
     const ids = sent.plan.sections.flatMap((s: { cards: { suggestions: { id: string }[] }[] }) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));

@@ -102,6 +102,8 @@ export interface HealthResults {
  *  and the keys of the US text (suggestions-supplements.ts) and references (evidence.ts). No product name here. */
 export type UsProductCardId = 'supplement-micronutrient-base' | 'supplement-creatine' | 'supplement-collagen'
   | 'supplement-lutein-zeaxanthin' | 'supplement-tmg' | 'supplement-sleep';
+/** The cards with a US text beside a named product (US-61 AC2, US-80 AC9): the product cards and three more. */
+export type UsVariantCardId = UsProductCardId | 'supplement-taurine' | 'supplement-lycopene' | 'supplement-omega3';
 
 /**
  * A health suggestion
@@ -284,4 +286,14 @@ export const SUPPLEMENT_OPTIONS: SupplementOption[] = [
   { key: 'zinc', name: 'Zinc', category: 'general', defaultUnit: 'mg' },
   { key: 'b_complex', name: 'B-complex', category: 'general' },
   { key: 'probiotics', name: 'Probiotics', category: 'general' },
+  // US-80 AC5: the suggested list's rows, keyed so a tick saves the row's key; named by their cards.
+  { key: 'vitamin_d3_k2', name: 'Vitamin D3 and vitamin K2', category: 'general' },
+  { key: 'hyaluronic_acid', name: 'Hyaluronic acid', category: 'general' },
+  { key: 'lutein_zeaxanthin', name: 'Lutein and zeaxanthin', category: 'general' },
+  { key: 'lycopene', name: 'Lycopene', category: 'general' },
+  { key: 'tmg', name: 'TMG (trimethylglycine)', category: 'general' },
+  { key: 'taurine', name: 'Taurine', category: 'general' },
+  { key: 'melatonin', name: 'Melatonin', category: 'general' },
+  { key: 'glycine', name: 'Glycine', category: 'general' },
+  { key: 'fiber', name: 'Fiber', category: 'general' },
 ];

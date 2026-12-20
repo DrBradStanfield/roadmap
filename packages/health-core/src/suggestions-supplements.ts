@@ -1,7 +1,7 @@
 // The plan's supplement and skin cards (untangle lead A2-2), moved verbatim from generateSuggestions
 // (suggestions.ts), where they close the plan, with the US variants of two supplement cards' text.
-import type { Suggestion, UsProductCardId } from './types';
-import { SUPPLEMENT_GUIDE, RETINOID_TEXT } from './card-wording-general';
+import type { Suggestion, UsVariantCardId } from './types';
+import { SUPPLEMENT_GUIDE, RETINOID_TEXT, firstSentence } from './card-wording-general';
 import type { SuggestionContext } from './suggestions-context';
 
 // Supplement card text, in pieces, so each US variant below is the card's own
@@ -10,19 +10,32 @@ const BASE_K2 = 'If you take Warfarin (Coumadin, Marevan) or another vitamin K a
 const CREATINE_STRENGTH = 'One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training.';
 const LUTEIN_PIGMENT = 'Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density.';
 const LUTEIN_AREDS = 'In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene\'s lung cancer signal in former smokers.';
+const TMG_HOMOCYSTEINE = 'TMG lowers blood homocysteine, according to a meta-analysis of randomized trials.';
+const OMEGA3_HEART = 'A meta-analysis found omega-3 (EPA/DHA) reduces cardiovascular events and cardiac death.';
+const OMEGA3_DOSE = 'Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. If you have atrial fibrillation or take a blood thinner, check with your doctor first.';
+const OMEGA3_BRAIN = 'In one trial (VITACOG), B vitamins slowed brain atrophy only with good omega-3 levels; another (FACIT) found the reverse. WHO\'s 2026 guideline recommends against omega-3 supplements to reduce the risk of cognitive decline and dementia in people without a diagnosed deficiency, a strong recommendation based on moderate-certainty evidence. It did not consider the omega-3 analyses of VITACOG or FACIT. It does not address omega-3 for heart health.';
 
 /**
- * US variants of two supplement cards' text (US-61 AC3), keyed by card id.
- * Keep disease outcomes off cards beside a named product.
+ * US variants of the supplement cards' text (US-61 AC3; US-80 AC9, the owner's rulings of 2026-12-21), keyed by card id.
+ * Keep disease outcomes off cards beside a named product: each is the card's own text with sentences dropped.
  * Only the US product overlay (us-products.ts) reads them: generateSuggestions
  * never emits them, so the plan, chat, agents and the CLI stay the same in
  * every country. No product name here; the product line lives in us-products.ts.
  */
-export const US_SUPPLEMENT_DESCRIPTIONS: Readonly<Partial<Record<UsProductCardId, string>>> = {
+export const US_SUPPLEMENT_DESCRIPTIONS: Readonly<Partial<Record<UsVariantCardId, string>>> = {
   // Strength and lean mass only: no memory sentence.
   'supplement-creatine': CREATINE_STRENGTH,
   // Macular pigment only: no macular degeneration outcome.
   'supplement-lutein-zeaxanthin': LUTEIN_PIGMENT,
+  // The COSMOS trial and the warfarin line: no cognition or memory finding.
+  'supplement-micronutrient-base': `${firstSentence(SUPPLEMENT_GUIDE.COSMOS)} ${BASE_K2}`,
+  // Strength and power only, no homocysteine; "it" names TMG so the sentence stands alone (owner's ruling G5).
+  'supplement-tmg': 'Small trials suggest TMG may improve strength and power.',
+  // A description only: every finding in these two is a disease outcome.
+  'supplement-taurine': firstSentence(SUPPLEMENT_GUIDE.TAURINE),
+  'supplement-lycopene': firstSentence(SUPPLEMENT_GUIDE.LYCOPENE),
+  // The dose view and its safety line, the atrial fibrillation clause kept (owner's ruling G7): no heart or brain outcome.
+  'supplement-omega3': OMEGA3_DOSE,
 };
 
 /** The supplement cards, then the skin cards. */
@@ -96,7 +109,7 @@ export function buildSupplementSuggestions({ unitSystem }: Pick<SuggestionContex
       category: 'supplements',
       priority: 'info',
       title: 'TMG (trimethylglycine)',
-      description: 'TMG lowers blood homocysteine, according to a meta-analysis of randomized trials. Small trials suggest it may improve strength and power.',
+      description: `${TMG_HOMOCYSTEINE} Small trials suggest it may improve strength and power.`,
     },
     {
       id: 'supplement-taurine',
@@ -110,7 +123,7 @@ export function buildSupplementSuggestions({ unitSystem }: Pick<SuggestionContex
       category: 'supplements',
       priority: 'info',
       title: 'Omega-3',
-      description: 'A meta-analysis found omega-3 (EPA/DHA) reduces cardiovascular events and cardiac death. Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. If you have atrial fibrillation or take a blood thinner, check with your doctor first. In one trial (VITACOG), B vitamins slowed brain atrophy only with good omega-3 levels; another (FACIT) found the reverse. WHO\'s 2026 guideline recommends against omega-3 supplements to reduce the risk of cognitive decline and dementia in people without a diagnosed deficiency, a strong recommendation based on moderate-certainty evidence. It did not consider the omega-3 analyses of VITACOG or FACIT. It does not address omega-3 for heart health.',
+      description: `${OMEGA3_HEART} ${OMEGA3_DOSE} ${OMEGA3_BRAIN}`,
     },
     {
       id: 'supplement-sleep',

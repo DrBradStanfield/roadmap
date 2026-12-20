@@ -27,6 +27,12 @@ export const RETINOID_TEXT = 'Consider discussing a topical retinoid, such as Ad
 /** The record plan's (US-77 AC8): RETINOID_TEXT without the prescription medicine and its sentence. */
 export const RECORD_RETINOID_TEXT = 'Consider discussing a topical retinoid, such as Adapalene, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy.';
 
+/** A text's first sentence: up to its first full stop followed by a space (US-80: the US variants, the list's lines). */
+export function firstSentence(text: string): string {
+  const end = text.indexOf('. ');
+  return end < 0 ? text : text.slice(0, end + 1);
+}
+
 // US-07 AC35. The guide entries also supply the evidence text.
 export const SUPPLEMENT_GUIDE = {
   COSMOS: 'COSMOS randomized 21,442 US adults (women aged 65 and over, men aged 60 and over) to a daily multivitamin-mineral supplement or a placebo. A 2024 meta-analysis of three cognitive studies within COSMOS (5,203 people) found the daily multivitamin improved global cognition and episodic memory compared with placebo.',

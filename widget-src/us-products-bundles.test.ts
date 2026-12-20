@@ -1,5 +1,5 @@
 /**
- * US-61 AC5 — Brad's products reach the Shopify build only. The widget imports
+ * US-61 AC5, US-80 AC2 — Brad's products reach the Shopify build only. The widget imports
  * us-products.ts beside a SHOPIFY_SURFACE gate, so the GitHub Pages build must
  * tree-shake it away. This builds the Pages app in memory and greps every file
  * it would publish, sourcemaps included (pages.yml uploads them, and their
@@ -13,17 +13,20 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { build, type Rollup } from 'vite';
 import standaloneFactory from './vite.config.standalone';
-import { US_OWNERSHIP_LINE, US_PRODUCTS } from '../packages/health-core/src/us-products';
+import { US_PRODUCTS } from '../packages/health-core/src/us-products';
+import { DRINK, OMEGA3, US_LIST_OWNERSHIP_LINE } from '../packages/health-core/src/us-product-cards';
 
 // "MicroVitamin" alone already appears on Pages (the mailing-list wording and
-// the contact address); these markers belong to the product blocks only.
-const MARKERS = [US_PRODUCTS.microvitamin_plus.name, US_OWNERSHIP_LINE, US_PRODUCTS.microvitamin_plus.url, 'utm_source=health-tool'];
+// the contact address); these markers belong to the product list only: every product name, the Amazon link
+// and the drink's store (US-80 AC2).
+const MARKERS = [US_PRODUCTS.microvitamin_plus.name, US_LIST_OWNERSHIP_LINE, US_PRODUCTS.microvitamin_plus.url, 'utm_source=health-tool',
+  US_PRODUCTS.microvitamin_capsules.name, OMEGA3.name, OMEGA3.link.url, DRINK.name, DRINK.url];
 
 function found(text: string): string[] {
   return MARKERS.filter((m) => text.includes(m));
 }
 
-describe('US-61 AC5: the product blocks never reach the GitHub Pages bundle', () => {
+describe('US-61 AC5, US-80 AC2: the product list never reaches the GitHub Pages bundle', () => {
   it.skipIf(missingBundles('main'))('the Shopify bundle carries them (the control)', () => {
     const shopify = readFileSync(resolve(assetsDir, 'health-plan-v2.js'), 'utf8');
     expect(found(shopify)).toEqual(MARKERS);
@@ -54,7 +57,7 @@ describe('US-61 AC5: the product blocks never reach the GitHub Pages bundle', ()
     const map = outputs.find((o) => o.type === 'asset' && /^assets\/main-.*\.js\.map$/.test(o.fileName));
     expect(map).toBeDefined();
     const sources: string[] = JSON.parse(String((map as Rollup.OutputAsset).source)).sources;
-    expect(sources.some((s) => s.endsWith('us-products.ts'))).toBe(false);
+    expect(sources.some((s) => s.endsWith('us-products.ts') || s.endsWith('us-product-cards.ts'))).toBe(false);
     expect(sources.some((s) => s.endsWith('ResultsPanel.tsx'))).toBe(true);
   }, 120_000);
 });

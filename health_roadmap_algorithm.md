@@ -1313,6 +1313,21 @@ only; `supplement-lutein-zeaxanthin` keeps the macular pigment sentences and Wil
 2021 only (no AREDS outcome). Supplement cards carry no `reason`, so their "Why this
 suggestion?" panel is the reference list alone, and the swapped US references cover it.
 
+**US supplement list (US-80, owner's rulings 2026-12-21).** The Supplements topic draws a suggested list the
+person ticks (`supplement-list.ts`): everyone sees the thirteen cards above as rows, each opening its card in
+full. On the Shopify build and the iPhone, a known adult in the US instead sees Dr Brad's products
+(`us-products.ts` `productSupplementMenu`), each opening to "What's inside, and why" rows that open the cards in
+their US text; a known adult with a known country other than New Zealand also sees the Potassium Fiber Drink row.
+The engine's plan is unchanged and stays product-free. Seven cards now have a US text, each the card's own
+sentences with some dropped and only the references that support what is left: creatine and lutein as above;
+`supplement-micronutrient-base` keeps the COSMOS trial sentence and the warfarin line (COSMOS registration,
+Theuwissen 2013, USPSTF 2022; no Vyas 2024), so the US multivitamin no longer matches other markets beside a
+product; `supplement-tmg` keeps "Small trials suggest TMG may improve strength and power." (Lee 2010, Pryor 2012,
+Nobari 2021; no McRae 2013); `supplement-taurine` and `supplement-lycopene` keep their first, descriptive
+sentence and cite nothing; `supplement-omega3` keeps Dr Brad's dose view with its atrial fibrillation clause and
+the "check with your doctor" line (Gencer 2021 only). The per-card overlay above stays for the iPhone until the
+iPhone draws the list.
+
 | ID | Title | Ingredients / notes | Evidence |
 |----|-------|---------------------|----------|
 | `supplement-micronutrient-base` | Daily multivitamin-mineral | Methylated B-complex; vitamin D3 + K2; magnesium taurate; trace minerals (glycinate); lutein + zeaxanthin; TMG; lycopene | COSMOS (NCT02422745, 21,442 adults), meta-analysis of 3 cognition studies (5,203 people), men 60+ and women 65+ (Vyas 2024): global cognition and episodic memory, about 2 years less cognitive ageing. Executive function improved in COSMOS-Mind only (Baker 2023), so it is not a headline claim. Every market shows the COSMOS guide entry followed only by the warfarin warning while K2 is listed. Vitamin K2 caveat: in healthy volunteers on a vitamin K antagonist, MK-7 at 10–20 mcg/day lowered the INR to a clinically relevant degree in at least 40–60%, and 45 mcg/day lowered the group mean INR by about 40% (Theuwissen 2013). The authors concluded that MK-7 supplements should be avoided with VKA therapy. The card keeps the softer instruction: it asks anyone on warfarin (Coumadin, Marevan) or another vitamin K antagonist to check with their doctor or anticoagulation clinic before starting or stopping K2 |

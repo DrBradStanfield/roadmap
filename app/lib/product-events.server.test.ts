@@ -296,9 +296,9 @@ describe('the email-arrival counters', () => {
     }
   });
 
-  it('US-61 AC8: takes the two US product events with a product word, and nothing else', () => {
+  it('US-61 AC8, US-80: takes the two US product events with a product word, and nothing else', () => {
     for (const eventName of ['us_product_shown', 'us_product_link_clicked']) {
-      for (const product of ['microvitamin_plus', 'sleep']) {
+      for (const product of ['microvitamin_plus', 'sleep', 'microvitamin_capsules', 'omega3_whc', 'potassium_fiber_drink']) {
         expect(parseProductEvent({ eventName, visitorId: VISITOR, metadata: { product } })).toEqual({
           eventName, visitorId: VISITOR, metadata: { product },
         });
