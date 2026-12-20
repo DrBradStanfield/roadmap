@@ -1,20 +1,23 @@
 // US-06 and US-62 AC30c, AC30e: Supplements' own list, each with its dose and
-// unit, and "+ Add another supplement", whose search adds a preset or a custom
+// unit, and the add row, whose search adds a preset or a custom
 // name. Split from InputPanel.tsx (2026-11-09) when the touch fix grew it.
 
+import type { SupplementsView } from '@roadmap/health-core/record-forms';
+import { formatShortDate } from '../lib/constants';
 import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
-import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
-import { canAddTypedSupplement, supplementDoseSave, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
+import { supplementLayout, SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
+import { supplementDoseSave, supplementSearchOptions, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
 import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
 import type { ApiSupplement } from '../lib/api-types';
 
-export function SupplementsSection({ supplements, onSupplementChange, onSupplementDelete }: {
+export function SupplementsSection({ view, supplements, onSupplementChange, onSupplementDelete }: {
+  view?: SupplementsView;
   supplements: ApiSupplement[];
   onSupplementChange: (key: string, name: string, doseValue: number | null, doseUnit: string | null) => void;
   onSupplementDelete: (key: string) => void;
@@ -56,7 +59,7 @@ const doseErrorId = (row: number) => `${idPrefix}dose-error-${row}`;
 // US-06 AC1c: each row control is named by its row's name span and a fixed word, never an attribute holding the name.
 const nameId = (row: number) => `${idPrefix}name-${row}`;
 const wordId = (word: 'dose' | 'unit' | 'remove') => `${idPrefix}word-${word}`;
-// "+ Add another supplement" opens the search in its place (Brad 2026-11-09, as Add a blood test).
+// The add row opens the search in its place (Brad 2026-11-09, as Add a blood test).
 // Its mode is one named state (lib/supplement-add.ts); events queue in order, so a blur sees the press before it.
 const [add, send] = useReducer(transition, CLOSED);
 const addingSupplement = add.phase === 'open';
@@ -67,7 +70,7 @@ const supplementSearchRef = useRef<HTMLInputElement>(null);
 const supplementAddRef = useRef<HTMLButtonElement>(null);
 /** This touch's claim: a finger is down on the list and has not scrolled it (a scroll is a pointercancel). */
 const supplementTouch = useRef(false);
-/** Back to the "+ Add another supplement" row, the focus on it. */
+/** Back to the add row, the focus on it. */
 const closeSupplementAdd = (event: Extract<SupplementAddEvent, { type: 'escaped' | 'added' }>) => {
   flushSync(() => send(event));
   supplementAddRef.current?.focus();
@@ -92,29 +95,33 @@ useEffect(() => {
 }, [showSupplementDropdown]);
 
   const activeSupplements = supplements.filter(s => s.status === 'active');
-  const allOptions = SUPPLEMENT_OPTIONS.filter(
+  const layout = view?.layout ?? supplementLayout(activeSupplements.length);
+  // Pending edits win until the next saved screen. A restart hides its stopped row immediately.
+  const started = new Map(view?.active.map(s => [s.key, s.startedDay]));
+  const stopped = view?.stopped.filter(s => !activeSupplements.some(a => a.supplementKey === s.key));
+  const available = view?.choices.map(({ key, name, dose, unit }) => ({
+    key, name, defaultDose: dose ?? undefined, defaultUnit: unit ?? undefined,
+  })) ?? SUPPLEMENT_OPTIONS;
+  const allOptions = available.filter(
     opt => !activeSupplements.some(s => s.supplementKey === opt.key),
   );
-  // The name is the search trimmed and cut to 100 code points, as on the iPhone, whose search box has no limit either (US-06 AC31).
-  const trimmedSearch = typedSupplementName(supplementSearch);
-  const filteredOptions = trimmedSearch
-    ? allOptions.filter(opt => supplementNameKey(opt.name).includes(supplementNameKey(trimmedSearch)))
-    : allOptions;
-  // A typed name with no exact preset match can always be added as a custom
-  // supplement — this must NOT be gated on filteredOptions having matches, or
-  // a supplement matching no preset can never be added.
-  // A name already taken is hidden too, as a preset is: re-adding it would clear its dose (US-06 AC1a).
-  const canAddCustomSupplement = canAddTypedSupplement(trimmedSearch, allOptions.map(o => o.name), takenSupplementNames(supplements));
-
+  // The search's rows, health-core's on both clients (US-06 AC36): the matches in list order, then the typed name last
+  // when it is new. The name is the search trimmed and cut to 100 code points (AC31); a name already taken gets no row (AC1a).
+  const { options } = supplementSearchOptions(supplementSearch, allOptions, takenSupplementNames(supplements));
+  // At most eight matches show; the typed name's row is never cut.
+  const shownOptions = options.filter((o, i) => o.kind === 'custom' || i < 8);
   const addSupplement = (key: string, name: string, defaultDose?: number, defaultUnit?: string) => {
     setSupplementDoseDrafts(prev => ({ ...prev, [key]: undefined }));
     onSupplementChange(key, name, defaultDose ?? null, defaultUnit ?? null);
     closeSupplementAdd({ type: 'added' }); // the focus back on the row, not lost to the page (AC30c)
   };
-  const addCustomSupplement = () => {
-    const { supplementKey, supplementName } = customSupplementAdd(trimmedSearch, supplements);
+  const addCustomSupplement = (name: string) => {
+    const { supplementKey, supplementName } = customSupplementAdd(name, supplements);
     addSupplement(supplementKey, supplementName);
   };
+  const choose = (option: typeof options[number]) => option.kind === 'choice'
+    ? addSupplement(option.choice.key, option.choice.name, option.choice.defaultDose, option.choice.defaultUnit)
+    : addCustomSupplement(option.name);
 
   return (
     <div className="section-card">
@@ -127,68 +134,82 @@ useEffect(() => {
           <Fragment key={s.supplementKey}>
             <div className="supplement-row">
               <span className="supplement-name" id={nameId(row)}>{s.supplementName}</span>
-              <input
-                // A text box, as NumericInputCell's: a number box can join "2,5" into 25 before the shared reader sees it (US-06 AC32).
-                type="text"
-                inputMode="decimal"
-                className="supplement-dose"
-                aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
-                placeholder="Dose"
-                onKeyDown={blockBadNumericKeys}
-                value={typedDose(s) ?? s.doseValue ?? ''}
-                aria-invalid={refusedDose(s) || undefined}
-                aria-describedby={refusedDose(s) ? doseErrorId(row) : undefined}
-                onChange={e => {
-                  const raw = e.target.value;
-                  const draft = supplementDoseDrafts[s.supplementKey];
-                  const stored = s.doseValue ?? null;
-                  // An edit lasts until the box loses focus (onBlur) or a dose arrives from elsewhere; it keeps its start.
-                  const start = draft ? draft.start : stored;
-                  // Each change saves, so a box left as it loaded sends nothing: no stored dose to compare.
-                  const save = supplementDoseSave(raw, null);
-                  setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
-                  if (save.kind === 'refused') {
-                    // Text that reads as no number at all ("5,000", "2,5,1"): a partial dose this edit sent on the way
-                    // ("5") meant something else, so the dose from before the edit goes back, unless a dose from elsewhere
-                    // has replaced it since (US-06 AC32). So does text ending in a decimal mark and exactly three digits
-                    // ("1.000", "0,250"), which may group thousands (AC32a). A number past the rule ("100000") keeps the last one (AC1b).
-                    const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
-                    if ((parseLocalisedNumber(raw) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
-                      onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
+              <div className="supplement-controls">
+                <input
+                  // A text box, as NumericInputCell's: a number box can join "2,5" into 25 before the shared reader sees it (US-06 AC32).
+                  type="text"
+                  inputMode="decimal"
+                  className="supplement-dose"
+                  aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
+                  placeholder="Dose"
+                  onKeyDown={blockBadNumericKeys}
+                  value={typedDose(s) ?? s.doseValue ?? ''}
+                  aria-invalid={refusedDose(s) || undefined}
+                  aria-describedby={refusedDose(s) ? doseErrorId(row) : undefined}
+                  onChange={e => {
+                    const raw = e.target.value;
+                    const draft = supplementDoseDrafts[s.supplementKey];
+                    const stored = s.doseValue ?? null;
+                    // An edit lasts until the box loses focus (onBlur) or a dose arrives from elsewhere; it keeps its start.
+                    const start = draft ? draft.start : stored;
+                    // Each change saves, so a box left as it loaded sends nothing: no stored dose to compare.
+                    const save = supplementDoseSave(raw, null);
+                    setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
+                    if (save.kind === 'refused') {
+                      // Text that reads as no number at all ("5,000", "2,5,1"): a partial dose this edit sent on the way
+                      // ("5") meant something else, so the dose from before the edit goes back, unless a dose from elsewhere
+                      // has replaced it since (US-06 AC32). So does text ending in a decimal mark and exactly three digits
+                      // ("1.000", "0,250"), which may group thousands (AC32a). A number past the rule ("100000") keeps the last one (AC1b).
+                      const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
+                      if ((parseLocalisedNumber(raw) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                        onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
+                      }
+                      return;
                     }
-                    return;
-                  }
-                  onSupplementChange(s.supplementKey, s.supplementName, save.dose, s.doseUnit);
-                }}
-                onBlur={() => setSupplementDoseDrafts(prev => {
-                  const draft = prev[s.supplementKey];
-                  return draft ? { ...prev, [s.supplementKey]: { ...draft, start: s.doseValue ?? null } } : prev;
-                })}
-              />
-              <select
-                className="supplement-unit"
-                aria-labelledby={`${nameId(row)} ${wordId('unit')}`}
-                value={s.doseUnit ?? ''}
-                onChange={e => onSupplementChange(s.supplementKey, s.supplementName, s.doseValue, e.target.value || null)}
-              >
-                <option value="">Unit</option>
-                {SUPPLEMENT_DOSE_UNITS.map(unit => <option key={unit} value={unit}>{unit}</option>)}
-              </select>
-              <button
-                type="button"
-                className="supplement-remove"
-                aria-labelledby={`${wordId('remove')} ${nameId(row)}`}
-                onClick={() => onSupplementDelete(s.supplementKey)}
-                title="Remove"
-              >
-                ×
-              </button>
+                    onSupplementChange(s.supplementKey, s.supplementName, save.dose, s.doseUnit);
+                  }}
+                  onBlur={() => setSupplementDoseDrafts(prev => {
+                    const draft = prev[s.supplementKey];
+                    return draft ? { ...prev, [s.supplementKey]: { ...draft, start: s.doseValue ?? null } } : prev;
+                  })}
+                />
+                <select
+                  className="supplement-unit"
+                  aria-labelledby={`${nameId(row)} ${wordId('unit')}`}
+                  value={s.doseUnit ?? ''}
+                  onChange={e => onSupplementChange(s.supplementKey, s.supplementName, s.doseValue, e.target.value || null)}
+                >
+                  <option value="">Unit</option>
+                  {(view?.units ?? SUPPLEMENT_DOSE_UNITS).map(unit => <option key={unit} value={unit}>{unit}</option>)}
+                </select>
+                <button
+                  type="button"
+                  className="supplement-remove"
+                  aria-labelledby={`${wordId('remove')} ${nameId(row)}`}
+                  onClick={() => onSupplementDelete(s.supplementKey)}
+                  title="Remove"
+                >
+                  ×
+                </button>
+              </div>
             </div>
+            {started.has(s.supplementKey) && <span className="md-row-meta">Since {formatShortDate(started.get(s.supplementKey)!)}</span>}
             {refusedDose(s) && (
               <span className="error-message" id={doseErrorId(row)} role="alert">{SUPPLEMENT_DOSE_REFUSED}</span>
             )}
           </Fragment>
         ))}
+
+        {!!stopped?.length && <>
+          <h4 className="mh-group-label">Stopped</h4>
+          {stopped.map(s => <div key={s.key} className="mh-record-row">
+            <span>{s.name}
+              {s.dose != null && <span className="md-row-meta">{s.dose} {s.unit}</span>}
+              {s.stoppedDay && <span className="md-row-meta">Stopped {formatShortDate(s.stoppedDay)}</span>}
+            </span>
+            <button type="button" className="md-back" onClick={() => addSupplement(s.key, s.name, s.dose ?? undefined, s.unit ?? undefined)}>Taking again</button>
+          </div>)}
+        </>}
 
         {/* Add other supplement: a row like Add a blood test, its search behind it. */}
         <div className="supplement-add mh-add-test" ref={supplementDropdownRef} onBlur={e => {
@@ -204,26 +225,26 @@ useEffect(() => {
               flushSync(() => send({ type: 'opened' }));
               supplementSearchRef.current?.focus();
             }}>
-              + Add another supplement
+              + {layout.add}
             </button>
           ) : (<>
           <input
             ref={supplementSearchRef}
             type="text"
-            placeholder={SUPPLEMENT_TEXT.addPlaceholder}
+            placeholder={layout.add + '...'}
             value={supplementSearch}
             onFocus={() => send({ type: 'focused' })}
             onChange={e => send({ type: 'typed', query: e.target.value })}
             onKeyDown={e => {
               // Return adds the exact match, else the list's first option, else the typed name (AC30e).
-              if (e.key !== 'Enter' || e.nativeEvent.isComposing || !trimmedSearch) return;
+              const typed = typedSupplementName(supplementSearch);
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing || !typed) return;
               e.preventDefault();
-              const pick = filteredOptions.find(o => supplementNameKey(o.name) === supplementNameKey(trimmedSearch)) ?? filteredOptions[0];
-              if (pick) addSupplement(pick.key, pick.name, pick.defaultDose, pick.defaultUnit);
-              else if (canAddCustomSupplement) addCustomSupplement();
+              const pick = options.find(o => o.kind === 'choice' && supplementNameKey(o.choice.name) === supplementNameKey(typed)) ?? options[0];
+              if (pick) choose(pick);
             }}
           />
-          {showSupplementDropdown && (filteredOptions.length > 0 || canAddCustomSupplement) && (
+          {showSupplementDropdown && shownOptions.length > 0 && (
             // A press in the list keeps the focus in the search, so its blur never closes it first.
             // A tap chooses from its touchend, whose target is the option under the finger. Its
             // default prevented, no mousedown or click follows to land where WebKit's tap
@@ -238,25 +259,16 @@ useEffect(() => {
                 e.preventDefault();
                 option.click();
               }}>
-              {filteredOptions.slice(0, 8).map(opt => (
+              {shownOptions.map(option => (
                 <button
-                  key={opt.key}
+                  key={option.kind === 'choice' ? option.choice.key : 'custom'}
                   type="button"
-                  className="supplement-dropdown-item"
-                  onClick={() => addSupplement(opt.key, opt.name, opt.defaultDose, opt.defaultUnit)}
+                  className={option.kind === 'choice' ? 'supplement-dropdown-item' : 'supplement-dropdown-item supplement-custom'}
+                  onClick={() => choose(option)}
                 >
-                  {opt.name}
+                  {option.kind === 'choice' ? option.choice.name : `+ Add "${option.name}"`}
                 </button>
               ))}
-              {canAddCustomSupplement && (
-                <button
-                  type="button"
-                  className="supplement-dropdown-item supplement-custom"
-                  onClick={addCustomSupplement}
-                >
-                  + Add "{trimmedSearch}"
-                </button>
-              )}
             </div>
           )}
           </>)}

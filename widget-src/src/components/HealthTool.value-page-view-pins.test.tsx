@@ -10,10 +10,10 @@ import type { ChatEditTarget } from '../hooks/useChatState';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
-import { addMeasurement, flushRoadmapStore, initRoadmapStore, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
+import { openRecordSheet } from '../testing/record-sheet';
+import { saveScreening, addMeasurement, flushRoadmapStore, initRoadmapStore, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
 
-import { libraryIndex, aboutPage } from '@roadmap/health-core/library/catalogue';
-import { libraryLabels } from '@roadmap/health-core/library/labels';
+import { aboutPage } from '@roadmap/health-core/library/catalogue';
 import { trackProductEvent } from '../lib/server-api';
 import { openSettings, settingsShown } from '../testing/settings';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
@@ -71,6 +71,33 @@ const page = (view: View) => view.container.querySelector<HTMLElement>('.mh-page
 const table = (view: View) => view.container.querySelector<HTMLElement>('.md-table')!;
 const messages = (view: View) => view.container.querySelector('.md-panel-messages')!.textContent;
 const chatLdl = () => act(() => chat.proposeEdit!([{ kind: 'field', field: 'ldlC', displayValue: 3.2, unitSystem: 'si', date: null }]));
+
+it.each(['chat reveal', 'tab switch', 'erase or log-off'])('US-77 AC48 PSA draft and Prostate sheet on %s', async reason => {
+  await saveScreening('prostate_discussion', 'will_screen', getShownErase());
+  await addMeasurement('psa', 6.5, '2026-09-01', getShownErase());
+  const view = await renderTool();
+  const sheet = openRecordSheet(view, /prostate/i);
+  fireEvent.click(sheet.getByText(/6\.5 ng\/mL/));
+  expect(page(view)).toBeTruthy();
+  const input = within(page(view)!).getByLabelText(/Value/) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: '3.7' } });
+  if (reason === 'tab switch') {
+    fireEvent.click(view.getByRole('tab', { name: 'Chat' }));
+    fireEvent.click(view.getByRole('tab', { name: 'My health' }));
+    expect(input.isConnected && input.value).toBe('3.7');
+    expect(history.state?.hrValuePage).toBe(true);
+    fireEvent.change(input, { target: { value: '' } });
+    act(() => history.back());
+    await waitFor(() => expect(sheet.getByText(/6\.5 ng\/mL/)).toBe(document.activeElement));
+    return;
+  }
+  if (reason === 'chat reveal') chatLdl();
+  else act(() => { window.dispatchEvent(new Event(DRAFTS_CLEARED_EVENT)); });
+  await waitFor(() => expect(page(view)).toBeNull());
+  expect(view.container.querySelector('dialog.mh-sheet')).toBeNull();
+  await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());
+  if (reason === 'chat reveal') expect(table(view).hidden).toBe(false);
+});
 
 describe('US-16 AC2: a chat edit over an open value page', () => {
   it('with nothing typed, the page closes without a word, its history entry goes, and the grid cell shows', async () => {
@@ -172,28 +199,28 @@ describe('US-79 AC20–22: My health reading paths', () => {
     push.mockRestore();
   }
 
-  it('reload while reading, Back, then Guides reuses the entry below', async () => {
+  it('reload while reading, Back, then a value page reuses the entry below', async () => {
     history.replaceState({ host: 42 }, '');
     const first = await renderTool();
-    fireEvent.click(first.getByText(libraryLabels.guides));
-    fireEvent.click(await first.findByText(libraryIndex().groups[0].pages[0].summary));
+    fireEvent.click(row(first, 'LDL cholesterol'));
+    fireEvent.click(first.getByText(aboutPage('ldl')!.label));
     first.unmount();
     const again = await renderTool();
     expect(history.state).toEqual({ host: 42 });
     act(() => history.back());
     await waitFor(() => expect(history.state.hrValuePage).toBe(true));
-    fireEvent.click(again.getByText(libraryLabels.guides));
-    const title = await again.findByRole('heading', { name: libraryLabels.guides });
+    fireEvent.click(row(again, 'LDL cholesterol'));
+    const title = page(again)!;
     act(() => history.back());
     await waitFor(() => expect(title.isConnected).toBe(false));
     expect(history.state).toEqual({ host: 42 });
   });
 
-  it('Forward to a deeper marker leaves Guides open', async () => {
+  it('Forward to a deeper marker leaves the value page open', async () => {
     const view = await renderTool();
-    fireEvent.click(view.getByText(libraryLabels.guides));
-    const title = await view.findByRole('heading', { name: libraryLabels.guides });
-    fireEvent.click(view.getByText(libraryIndex().groups[0].pages[0].summary));
+    fireEvent.click(row(view, 'LDL cholesterol'));
+    const title = page(view)!;
+    fireEvent.click(view.getByText(aboutPage('ldl')!.label));
     act(() => history.back());
     await waitFor(() => expect(title.closest('[hidden]')).toBeNull());
     act(() => history.forward());
@@ -202,29 +229,24 @@ describe('US-79 AC20–22: My health reading paths', () => {
     expect(title.closest('[hidden]')).toBeNull();
   });
 
-  it('Guides lists the catalogue, keeps history private and restores both openers', async () => {
+  it('About keeps history private and restores both openers', async () => {
     history.replaceState({ host: 42 }, '');
     const url = location.href;
     const view = await renderTool();
     const host = within(view.container.querySelector<HTMLElement>('.mh-page-host')!);
-    const opener = view.getByText(libraryLabels.guides).closest('button')!;
+    const opener = row(view, 'LDL cholesterol').closest('button')!;
     vi.mocked(trackProductEvent).mockClear();
     vi.mocked(fetch).mockClear();
-    expect(opener.closest('.section-card')?.querySelector('[aria-hidden=true]')?.textContent).toBe('›');
     doubleClick(opener);
-    expect(await host.findByRole('heading', { name: libraryLabels.guides })).toBe(document.activeElement);
-    const groups = libraryIndex().groups;
-    expect(host.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(groups.map(g => g.title));
-    const buttons = host.getAllByRole('button').slice(1);
-    const pages = groups.flatMap(g => g.pages);
-    expect(buttons.map(b => b.textContent)).toEqual(pages.map(p => p.title + p.summary));
+    const link = aboutPage('ldl')!;
+    const button = host.getByText(link.label);
     vi.stubGlobal('scrollY', 321);
-    doubleClick(buttons[0]);
-    expect(await host.findByRole('heading', { name: pages[0].title })).toBe(document.activeElement);
+    doubleClick(button);
+    expect(await host.findByRole('heading', { name: link.title })).toBe(document.activeElement);
     expect(location.href).toBe(url);
     expect(history.state).toEqual({ host: 42, hrValuePage: 'b' });
     fireEvent.click(host.getByRole('button', { name: '‹ Back' }));
-    await waitFor(() => expect(document.activeElement).toBe(buttons[0]));
+    await waitFor(() => expect(document.activeElement).toBe(button));
     expect(scrollTo).toHaveBeenCalledWith({ top: 321, behavior: 'instant' });
     act(() => history.back());
     await waitFor(() => expect(document.activeElement).toBe(opener));
@@ -259,9 +281,9 @@ describe('US-79 AC20–22: My health reading paths', () => {
     history.replaceState({ host: 42, hrValuePage: 'b' }, '');
     const view = await renderTool();
     expect(history.state).toEqual({ host: 42 });
-    fireEvent.click(view.getByText(libraryLabels.guides));
-    const first = libraryIndex().groups[0].pages[0];
-    fireEvent.click(await view.findByText(first.summary));
+    fireEvent.click(row(view, 'LDL cholesterol'));
+    const first = aboutPage('ldl')!;
+    fireEvent.click(view.getByText(first.label));
     await waitFor(() => expect(document.activeElement?.textContent).toBe(first.title));
     openSettings(view.container);
     expect(settingsShown(view.container)).toBe(true);
@@ -276,9 +298,9 @@ describe('US-79 AC20–22: My health reading paths', () => {
 
   it('erase from a reading drops both levels', async () => {
     const view = await renderTool();
-    fireEvent.click(view.getByText(libraryLabels.guides));
-    const first = libraryIndex().groups[0].pages[0];
-    fireEvent.click(await view.findByText(first.summary));
+    fireEvent.click(row(view, 'LDL cholesterol'));
+    const first = aboutPage('ldl')!;
+    fireEvent.click(view.getByText(first.label));
     await waitFor(() => expect(document.activeElement?.textContent).toBe(first.title));
     act(() => { window.dispatchEvent(new Event(DRAFTS_CLEARED_EVENT)); });
     await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());

@@ -31,7 +31,6 @@ import { SAVE_FAILED, type UploadEngine, type UploadSaveAnswer, type WebSaving, 
 import type {
   AddMeasurementResult,
   ApiLabValue,
-  ApiMedicationHistory,
   BulkSaveResult,
   LatestMeasurementsResult,
 } from './api-types';
@@ -227,14 +226,8 @@ export function hasSavedRecord(result: LatestMeasurementsResult | null): result 
   return !!result && (Object.keys(result.inputs).length > 0 || result.previousMeasurements.length > 0 || result.medications.length > 0 || result.screenings.length > 0
     || result.supplements.length > 0 || result.documents.length > 0);
 }
-export async function loadAllHistory(): Promise<ApiMeasurement[]> {
-  return loadAllHistorySync();
-}
 export function loadAllHistorySync(): ApiMeasurement[] {
   return store ? store.loadAllHistory() : [];
-}
-export async function loadMedicationHistory(): Promise<ApiMedicationHistory[]> {
-  return store ? store.loadMedicationHistory() : [];
 }
 export async function loadLabValues(): Promise<ApiLabValue[] | null> {
   return loadLabValuesSync();
@@ -244,7 +237,7 @@ export function loadLabValuesSync(): ApiLabValue[] | null {
 }
 /** My health's worked-out series (US-62 AC21), over the screen's profile; none before the store opens. */
 export function loadDerivedSeries(shown: Parameters<RoadmapStore['loadDerivedSeries']>[0]): DerivedSeries {
-  return store ? store.loadDerivedSeries(shown) : { whtr: [], egfr: [] };
+  return store ? store.loadDerivedSeries(shown) : { whtr: [] };
 }
 
 // --- writes ---
@@ -286,6 +279,10 @@ export async function saveChangedMeasurements(current: Partial<HealthInputs>, pr
   if (result.ok) countMeasuresAdded(result.added);
   return result;
 }
+export async function saveMedicine(save: Parameters<RoadmapStore['saveMedicine']>[0], erase: string): Promise<boolean> {
+  return store?.saveMedicine(save, erase) ?? false;
+}
+
 export async function saveMedication(medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null, erase: string): Promise<boolean> {
   return store ? store.saveMedication(medicationKey, drugName, doseValue, doseUnit, erase) : false;
 }
@@ -346,12 +343,6 @@ export async function saveUpload(engine: UploadEngine, s: WebSaving, now: string
 export async function deleteDocument(documentId: string, erase: string): Promise<boolean> {
   return store ? store.deleteDocument(documentId, erase) : false;
 }
-/** Standalone: history opens as a lightbox (host listens in standalone/app.tsx). */
-export function openHistoryLightbox(metric: string | null, opener: HTMLElement | null = null): boolean {
-  window.dispatchEvent(new CustomEvent('hr:open-history', { detail: { metric, opener } }));
-  return true;
-}
-
 /** Read an archived original from the user's own cloud (null off-cloud/missing). */
 export async function readDocumentFile(fileRef: string): Promise<Blob | null> {
   if (!store) return null;

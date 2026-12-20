@@ -1,3 +1,5 @@
+import { saveRecordMedication } from '@roadmap/health-core/record-writes';
+import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
 // The record written here goes to the user's own cloud or localStorage, never to
 // our server. README.md, "Verifying this yourself", says how to check that live.
 /**
@@ -30,7 +32,6 @@ import { RecordSession, saveRecordInto, type EraseResult, type EraseSteps } from
 import { documentView, writtenLabRows } from '@roadmap/health-core/document-save';
 import { setReminderRow, setScreening, type ReminderRowFields, stampProfile, upsertMedication, upsertSupplement } from '@roadmap/health-core/state-edits';
 import { screenReader } from './record-screen';
-import { medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { computeReminderSchedule, type ReminderScheduleItem } from '@roadmap/health-core/reminder-schedule';
 import { diffInputsToMeasurements, measurementsToInputs, PREFILL_FIELDS, type ApiMeasurement, type ApiMedication } from '@roadmap/health-core/mappings';
 import { fileProfileToApi, fileScreeningRows } from '@roadmap/health-core/file-inputs';
@@ -40,13 +41,13 @@ import type { FileDocument, FileReminderOptIn, FileSupplement, RoadmapFile } fro
 import { type HealthInputs, isAlcoholAnswer } from '@roadmap/health-core/types';
 import type { LpaUnit } from '@roadmap/health-core/units';
 import { isCoreRow, currentValueRows } from '@roadmap/health-core/blood-tests';
-import { egfrSeries, whtrSeries, type EgfrPoint, type WhtrPoint } from '@roadmap/health-core/plan-series';
+import { whtrSeries, type WhtrPoint } from '@roadmap/health-core/plan-series';
 import { isReadableRow, readableView } from '@roadmap/health-core/readable-rows';
 import { ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
 
 /** The worked-out series My health's rows read (US-62 AC21). */
-export interface DerivedSeries { whtr: WhtrPoint[]; egfr: EgfrPoint[] }
+export interface DerivedSeries { whtr: WhtrPoint[] }
 import type { RecordHost } from '@roadmap/health-core/record-host';
 import { ensureIsoDatetime } from '../lib/recordedAt';
 import { webRecordHost } from './web-record-host';
@@ -65,7 +66,7 @@ export { PENDING_MIRROR_KEY, SYNC_PENDING_EVENT, SAVE_STATUS_EVENT, REMOTE_CHANG
 export { ERASE_UNREACHABLE } from '@roadmap/health-core/record-session';
 
 // App-facing view shapes: one home, lib/api-types.ts (untangle W2-4).
-import type { AddMeasurementResult, ApiLabValue, ApiMedicationHistory, ApiSupplement, BulkSaveResult, LatestMeasurementsResult } from '../lib/api-types';
+import type { AddMeasurementResult, ApiLabValue, ApiSupplement, BulkSaveResult, LatestMeasurementsResult } from '../lib/api-types';
 import type { BirthRefusal, CorrectStatus, MoveOutcome, ProfileRangeRefusal, ProfileSave, BulkMeasurementInput } from './store-value-saves';
 import { applyProfileChanges, valueView } from './store-value-saves';
 import { tapFirstRead, writeMovedRecord, type BloodTableReport } from './store-open-migration';
@@ -196,23 +197,16 @@ export class RoadmapStore {
     return currentValueRows(this.view).map(valueView);
   }
 
-  loadMedicationHistory(): ApiMedicationHistory[] {
-    return medicationChanges(this.view.medicationHistory);
-  }
-
   /** The active extra lab rows. A core row is a blood test the history
    *  shows, never an extra row too (US-66 AC8). */
   loadLabValues(): ApiLabValue[] {
     return activeOnly(this.view.labValues).filter((row) => !isCoreRow(row)) as ApiLabValue[];
   }
 
-  /** My health's worked-out rows (US-62 AC21), the iPhone's series: each day's
-   *  waist over the current height, and each day's eGFR, lab or calculated. The
-   *  profile is the screen's (`shown`): an answer typed is read before its save lands. */
-  loadDerivedSeries(shown: Partial<Pick<RoadmapFile['profile'], 'heightCm' | 'sex' | 'birthYear' | 'birthMonth'>>, now = new Date()): DerivedSeries {
+  /** Use the height on screen even before its save lands. The record screen supplies eGFR. */
+  loadDerivedSeries(shown: Pick<RoadmapFile['profile'], 'heightCm'>): DerivedSeries {
     const file = { ...this.view, profile: { ...this.view.profile, ...shown } };
-    const rows = currentValueRows(file); // read once for both series
-    return { whtr: whtrSeries(file, rows), egfr: egfrSeries(file, now, rows) };
+    return { whtr: whtrSeries(file) };
   }
 
   /** Non-tombstoned documents — the ONE place the deleted-filter invariant lives. */
@@ -281,6 +275,13 @@ export class RoadmapStore {
       if (result.status === 'inserted') added.push(result.row);
     }
     return { ok: true, birthRefused, added, ...(Object.keys(refused).length > 0 ? { refused } : {}) };
+  }
+
+  saveMedicine(save: RecordMedicationSave, erase: string): boolean {
+    if (this.refuses(erase)) return false;
+    const { file } = saveRecordMedication(this.file, save, new Date().toISOString());
+    if (file === this.file) return true;
+    return this.session.edit(() => file, erase);
   }
 
   saveMedication(medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null, erase: string): boolean {

@@ -97,17 +97,18 @@ export function planSections(suggestions: Suggestion[]): PlanSection[] {
 /** The iPhone's My health sections, in order (US-73 AC2); `other` takes a suggestion no rule places. */
 export type TopicId = 'weight' | 'sleep' | 'fitness' | 'bloodPressure' | 'cholesterol' | 'screening' | 'skin' | 'bloodTests' | 'supplements' | 'other';
 
-export const TOPICS: ReadonlyArray<{ topic: TopicId; title: string }> = [
-  { topic: 'weight', title: 'Weight & blood sugar' },
-  { topic: 'sleep', title: 'Sleep' },
-  { topic: 'fitness', title: 'Fitness' },
-  { topic: 'bloodPressure', title: 'Blood pressure' },
-  { topic: 'cholesterol', title: 'Cholesterol' },
-  { topic: 'screening', title: 'Cancer screening' },
-  { topic: 'skin', title: 'Skin' },
-  { topic: 'bloodTests', title: 'Blood tests' },
-  { topic: 'supplements', title: 'Supplements' },
-  { topic: 'other', title: 'Other' },
+/** Each section's heading (`title`) and the word its jump shortcut says (`shortcut`), for both clients (US-73 AC23). */
+export const TOPICS: ReadonlyArray<{ topic: TopicId; title: string; shortcut: string }> = [
+  { topic: 'weight', title: 'Weight & blood sugar', shortcut: 'Weight & blood sugar' },
+  { topic: 'sleep', title: 'Sleep', shortcut: 'Sleep' },
+  { topic: 'fitness', title: 'Fitness', shortcut: 'Fitness' },
+  { topic: 'bloodPressure', title: 'Blood pressure', shortcut: 'Blood pressure' },
+  { topic: 'cholesterol', title: 'Cholesterol', shortcut: 'Cholesterol' },
+  { topic: 'screening', title: 'Screening', shortcut: 'Screening' },
+  { topic: 'skin', title: 'Skin', shortcut: 'Skin' },
+  { topic: 'bloodTests', title: 'Blood tests', shortcut: 'Blood tests' },
+  { topic: 'supplements', title: 'Supplements', shortcut: 'Supplements' },
+  { topic: 'other', title: 'Other', shortcut: 'Other' },
 ];
 
 /** A card of one topic: an input card's suggestions about that topic, badged by their highest priority. */

@@ -1,6 +1,6 @@
 import type { LibraryGroup, LibraryPageId } from './types';
 
-/** Titles for value pages. Summaries stay with the Guides list in the reader. */
+/** Page titles and groups for guides linked in context. */
 export const libraryLinks: Record<LibraryPageId, { title: string; group: LibraryGroup }> = {
   'cholesterol-apob': { title: 'Cholesterol and ApoB', group: 'Heart and metabolism' },
   'lpa': { title: 'Lp(a)', group: 'Heart and metabolism' },
@@ -45,4 +45,26 @@ export function aboutPage(metricKey: string): { id: LibraryPageId; title: string
   if (!id) return null;
   const { title } = libraryLinks[id];
   return { id, title, label: `About ${title}` };
+}
+
+/**
+ * The guides no measure owns, each linked where it belongs (US-77 AC44): beside a value's page (`value`, by the
+ * metric key the page shows), at the foot of a question card (`question`, by its card id) or beside the record's
+ * export (`record`). Every client asks guideLink for the place it draws, so the places are decided here once.
+ */
+const GUIDE_BESIDE: Readonly<Record<'value' | 'question' | 'record', Readonly<Record<string, { id: LibraryPageId; label?: string }>>>> = {
+  value: { blood_pressure: { id: 'urgent-care' } },
+  question: { protein: { id: 'protein', label: 'Read the full guide' } },
+  record: { export: { id: 'questions-for-doctor' } },
+};
+
+/** The guide linked at a place and key: its id, title and label (the title unless the place has its own), or null. */
+export function guideLink(place: string, key: string): { id: LibraryPageId; title: string; label: string } | null {
+  const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+  if (!has(GUIDE_BESIDE, place)) return null;
+  const at = GUIDE_BESIDE[place as keyof typeof GUIDE_BESIDE];
+  if (!has(at, key)) return null;
+  const { id, label } = at[key];
+  const { title } = libraryLinks[id];
+  return { id, title, label: label ?? title };
 }

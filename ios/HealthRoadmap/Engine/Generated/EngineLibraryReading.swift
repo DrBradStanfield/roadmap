@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: eae4be681944ff98
+// contractHash: b1b9a373dac61e78
 
 import Foundation
 
@@ -174,4 +174,37 @@ struct LibraryReadingSection: Codable, Equatable, Hashable, Sendable {
     let figure: LibraryFigureKey?
     let figurePlace: LibraryFigurePlace?
     let urgent: Bool?
+}
+
+extension HealthEngine {
+
+    /// `libraryReadingJson`: answers at once; nil from an engine without it.
+    func doorLibraryReadingJson(id: String) throws -> String? {
+        try optionalCall("libraryReadingJson", [id])
+    }
+
+    /// `libraryReadingJson`'s answer read as LibraryReading?: a field this build does not know is ignored, an optional one left out is nil.
+    static func readLibraryReadingJson(_ text: String) throws -> LibraryReading? {
+        try JSONDecoder().decode(LibraryReading?.self, from: Data(text.utf8))
+    }
+
+    /// `libraryFigureJson`: answers at once; nil from an engine without it.
+    func doorLibraryFigureJson(id: String) throws -> String? {
+        try optionalCall("libraryFigureJson", [id])
+    }
+
+    /// `libraryFigureJson`'s answer read as LibraryFigureArt?: a field this build does not know is ignored, an optional one left out is nil.
+    static func readLibraryFigureJson(_ text: String) throws -> LibraryFigureArt? {
+        try JSONDecoder().decode(LibraryFigureArt?.self, from: Data(text.utf8))
+    }
+
+    /// `guideLinkFor`: answers at once; nil from an engine without it.
+    func doorGuideLinkFor(place: String, key: String) throws -> String? {
+        try optionalCall("guideLinkFor", [place, key])
+    }
+
+    /// `guideLinkFor`'s answer read as LibraryLink?: a field this build does not know is ignored, an optional one left out is nil.
+    static func readGuideLinkFor(_ text: String) throws -> LibraryLink? {
+        try JSONDecoder().decode(LibraryLink?.self, from: Data(text.utf8))
+    }
 }

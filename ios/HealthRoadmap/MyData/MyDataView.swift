@@ -126,7 +126,7 @@ struct MyDataView: View {
             }
             .sheet(isPresented: showing(.sheet(.addSupplement)), onDismiss: { gone(asksOffer: true) }) {
                 if let supplements = store.myData?.supplements {
-                    AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? []) { edit in saved(await store.apply(.form(edit))) }
+                    AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? [], engine: store.engine) { edit in saved(await store.apply(.form(edit))) }
                 } else {
                     Color.clear.onAppear { send(.closed(.sheet(.addSupplement))) }
                 }
@@ -136,7 +136,7 @@ struct MyDataView: View {
                     .partSheetDetents([.medium, .large])
             }
             .sheet(item: shown(.questionCard) { if case .questionCard(let card) = $0 { card } else { nil } }, onDismiss: { send(.gone) }) { card in
-                NavigationStack { QuestionCardSheet(card: card) }
+                NavigationStack { QuestionCardSheet(card: card, engine: store.engine) }
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
@@ -218,9 +218,11 @@ struct MyDataView: View {
             }
             if !page[.skin].isEmpty { topicSection(.skin, page) }
             topicSection(.bloodTests, page, rows: { bloodTestRows(page) })
-            topicSection(.supplements, page, footer: page.ownershipLine, after: {
-                SupplementsSection(store: store, supplements: data.supplements, saved: saved, show: { send(.show($0)) })
-            })
+            let parts = SupplementParts(data.supplements.layout?.value)
+            supplementsTopic(page, parts: parts) {
+                SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
+                                   saved: saved, show: { send(.show($0)) })
+            }
             if !page[.other].isEmpty { topicSection(.other, page) }
             if let documents = data.documents?.value { DocumentSections(store: store, documents: documents) }
             Section {
@@ -293,7 +295,7 @@ struct MyDataView: View {
     @ViewBuilder
     func questionCards(_ cards: [QuestionCard], _ topic: HealthTopic) -> some View {
         if !cards.isEmpty {
-            QuestionCardButton(cards: cards, tint: topic.title.tint) { send(.show(.questionCard($0))) }
+            QuestionCardButton(cards: cards, tint: topic.style.tint) { send(.show(.questionCard($0))) }
         }
     }
 

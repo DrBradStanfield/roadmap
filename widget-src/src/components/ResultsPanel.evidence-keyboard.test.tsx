@@ -78,9 +78,11 @@ describe('US-07 AC16: a snapshot tile with evidence from the keyboard', () => {
   it('the LDL tile is a focusable control that Enter and Space open and close', () => {
     const view = plan();
     const ldl = tile(view, 'LDL cholesterol');
-    const control = within(ldl).getByRole('button'); // the tile's title (US-07 AC16a)
+    const control = within(ldl).getByRole('button'); // the tile's summary (US-07 AC16a)
     expect(control.tabIndex).toBe(0);
-    // The focus stop is the title alone; the tile itself is no control.
+    expect(control.matches('.stat-summary')).toBe(true);
+    expect(control.querySelector('.stat-label')).toBeTruthy();
+    expect(control.querySelector('.stat-value')).toBeTruthy();
     expect(ldl.hasAttribute('tabindex')).toBe(false);
     expect(ldl.hasAttribute('aria-expanded')).toBe(false);
     expect(control.getAttribute('aria-expanded')).toBe('false');
@@ -107,8 +109,8 @@ describe('US-07 AC16: a snapshot tile with evidence from the keyboard', () => {
     expect(ldl.querySelector('.stat-detail')).toBeNull();
   });
 
-  it('a tile without evidence stays plain', () => {
-    const view = plan();
+  it('a tile without evidence or an explanation stays plain', () => {
+    const view = render(<PlanTile tile={{ key: 'bmi', label: 'BMI', value: '23', unit: '', about: '' }}/>);
     const plain = Array.from(view.container.querySelectorAll<HTMLElement>('.stat-card')).filter((c) => !c.classList.contains('stat-card-clickable'));
     expect(plain.length).toBeGreaterThan(0);
     for (const c of plain) {
@@ -135,7 +137,7 @@ describe("US-07 AC16a: an open tile's links are not inside its button", () => {
     const tile = button.closest('.stat-card') as HTMLElement;
     expect(within(tile).getAllByRole('link').length).toBeGreaterThan(0);
     for (const b of view.getAllByRole('button')) expect(within(b).queryAllByRole('link')).toHaveLength(0);
-    const name = 'LDL cholesterol 4.9 mmol/L High';
+    const name = 'LDL cholesterol 4.9 mmol/L';
     expect(view.getByRole('button', { name, expanded: true })).toBe(button);
     expect(key(button, ' ')).toBe(false);
     expect(view.getByRole('button', { name, expanded: false })).toBe(button);

@@ -385,9 +385,9 @@ final class AppleHealthRecordsTests: XCTestCase {
         let json = #"{"ok":true,"record":"{}","healthRecords":{"added":1,"corrected":0,"withdrawn":2,"alreadyInRecord":3,"notRead":4}}"#
         let outcome = try JSONDecoder().decode(EditOutcome.self, from: Data(json.utf8))
         // An engine before AC18 sends no `undated`: it still decodes.
-        XCTAssertEqual(outcome.healthRecords, HealthRecordCounts(added: 1, corrected: 0, withdrawn: 2, alreadyInRecord: 3, notRead: 4, undated: nil))
+        XCTAssertEqual(outcome.healthRecords, HealthRecordCounts(added: 1, corrected: 0, withdrawn: 2, alreadyInRecord: 3, notRead: 4, undated: nil, held: nil, lines: nil))
         XCTAssertTrue(outcome.healthRecords?.landed == true)
-        XCTAssertFalse(HealthRecordCounts(added: 0, corrected: 0, withdrawn: 1, alreadyInRecord: 5, notRead: 2, undated: nil).landed, "a withdrawal lands no row")
+        XCTAssertFalse(HealthRecordCounts(added: 0, corrected: 0, withdrawn: 1, alreadyInRecord: 5, notRead: 2, undated: nil, held: nil, lines: nil).landed, "a withdrawal lands no row")
         let undated = #"{"ok":true,"healthRecords":{"added":0,"corrected":0,"withdrawn":0,"alreadyInRecord":0,"notRead":2,"undated":1}}"#
         XCTAssertEqual(try JSONDecoder().decode(EditOutcome.self, from: Data(undated.utf8)).healthRecords?.undated, 1, "AC18")
         XCTAssertNil(try JSONDecoder().decode(EditOutcome.self, from: Data(#"{"ok":true,"record":"{}"}"#.utf8)).healthRecords)
@@ -601,7 +601,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         let run = sync.importHealthRecords()
         _ = await run.task.value
         XCTAssertEqual(run.summary.state.outcome?.headline, "Imported 1 lab result.")
-        XCTAssertEqual(run.summary.state.lines, ["HbA1c · " + DayText.short("2026-10-01")])
+        XCTAssertEqual(run.summary.state.lines, ["HbA1c · 1 Oct 2026"], "the engine's line (AC22)")
     }
 
     func testOneBatchWithAWithdrawalLeavesNothingToList_US72_AC20() async throws {
@@ -621,28 +621,28 @@ final class AppleHealthRecordsTests: XCTestCase {
         }
     }
 
-    func testTheFinalRecordExcludesARetiredAddition_US72_AC20() async throws {
+    /// A later withdrawal is that import's news: it lists nothing, and no import holds a row any more.
+    func testALaterWithdrawalAddsNothing_US72_AC22() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
         health.pendingRecords = [Self.hba1c()]
         let (_, sync, _) = try parts(health)
-        let run = sync.importHealthRecords()
-        let first = await run.task.value
-        XCTAssertEqual(first, .imported(1, names: ["HbA1c · " + DayText.short("2026-10-01")]))
+        let first = await sync.importHealthRecords().task.value
+        XCTAssertEqual(first, .imported(1, names: ["HbA1c · 1 Oct 2026"]))
         health.pendingRecords = [Self.hba1c(version: "2", status: "entered-in-error")]
-        _ = await sync.importHealthRecords().task.value
-        XCTAssertEqual(run.summary.finish().outcome, .noneAdded)
+        let second = await sync.importHealthRecords().task.value
+        XCTAssertEqual(second, .noneAdded)
     }
 
-    func testSavedWithoutADrawingKeepsTheCountAndOmitsTheList_US72_AC20() async throws {
+    /// The list comes with the save's answer, so a failed redraw no longer hides it.
+    func testSavedWithoutADrawingStillListsTheEnginesRows_US72_AC22() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
         health.pendingRecords = [Self.hba1c()]
         let (store, sync, _) = try parts(health)
         store.onEdit = { [weak store] in store?.display(nil) }
         let result = await sync.importHealthRecords().task.value
-        XCTAssertEqual(result, .imported(1, names: []))
-        XCTAssertTrue(result.lines.isEmpty)
+        XCTAssertEqual(result, .imported(1, names: ["HbA1c · 1 Oct 2026"]))
         XCTAssertEqual(try rows(store).count, 1)
     }
 
@@ -665,7 +665,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         health.pendingRecords = [Self.hba1c(version: "2"),
                                  Self.hba1c(id: "other", version: "2", status: "amended", value: 5.9, drawn: "2026-10-02")]
         let result = await sync.importHealthRecords().task.value
-        XCTAssertEqual(result, .imported(1, names: ["HbA1c · " + DayText.short("2026-10-02")]))
+        XCTAssertEqual(result, .imported(1, names: ["HbA1c · 2 Oct 2026"]))
     }
 
     func testImportListsSixDrawsOfOneTestAndCountsTheRest_US72_AC20() async throws {
@@ -675,9 +675,9 @@ final class AppleHealthRecordsTests: XCTestCase {
         health.pendingRecords = days.map { Self.hba1c(id: $0, drawn: $0) }
         let (_, sync, _) = try parts(health)
         let state = await sync.importHealthRecords().task.value
-        let names = days.prefix(6).map { "HbA1c · " + DayText.short($0) }
+        let names = (1...8).map { "HbA1c · \($0) Oct 2026" }
         XCTAssertEqual(state, .imported(8, names: names))
-        XCTAssertEqual(state.lines, names + ["and 2 more"])
+        XCTAssertEqual(state.lines, Array(names.prefix(6)) + ["and 2 more"])
     }
 
     /// Lab results alone count as access: the section never says Health isn't connected.

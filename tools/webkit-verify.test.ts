@@ -308,15 +308,26 @@ describe('US-62 AC14, AC17: WebKit phone gate', () => {
 
 describe('US-62 AC29 (design re-check 2026-11-06): WebKit value page gate', () => {
   const valid = { headerBottom: 60, backTop: 72, tileFonts: [13, 13], wrappedLabels: [] as string[], baselines: [0, 1], dayFont: 13, valueFont: 16 };
+  // US-79 AC29: on the record screen HbA1c's page draws no tile; the waist page draws Waist-to-height.
+  const tileless = { ...valid, tileFonts: [] as number[] };
   it('passes a page clear of the header, 13px tile words on one line, values on their dates\' baseline', () => {
     expect(() => assertValuePage(valid)).not.toThrow();
+    expect(() => assertValuePage(valid, { tiles: false })).not.toThrow();
   });
-  it('fails each regression', () => {
+  it('passes a tile-less page (HbA1c\'s on the record screen) when no tile is asked for', () => {
+    expect(() => assertValuePage(tileless, { tiles: false })).not.toThrow();
+  });
+  it('fails a page that should draw tiles and draws none: the tile check is never skipped by default', () => {
+    expect(() => assertValuePage(tileless)).toThrow('the page shows no tiles');
+    expect(() => assertValuePage(tileless, { tiles: true })).toThrow('the page shows no tiles');
+  });
+  it('fails each regression, on the tiled page and on the tile-less one', () => {
     for (const [change, message] of [
       [{ backTop: 40 }, 'under the theme'], [{ tileFonts: [11, 13] }, 'under 13px'], [{ wrappedLabels: ['Ideal Body Weight'] }, 'wrap'],
-      [{ baselines: [0, 6] }, 'baseline'], [{ dayFont: 16 }, 'quieter'],
+      [{ baselines: [0, 6] }, 'baseline'], [{ baselines: [] }, 'baseline'], [{ dayFont: 16 }, 'quieter'],
     ] as const) {
       expect(() => assertValuePage({ ...valid, ...change })).toThrow(message);
+      expect(() => assertValuePage({ ...tileless, ...change }, { tiles: false })).toThrow(message);
     }
   });
 });
@@ -368,23 +379,26 @@ describe('US-62 AC10b (H78): WebKit focus ring gate', () => {
   // H100: webkit-verify.mjs run as itself, its 'playwright' swapped for a fake browser whose value page
   // passes and whose date box has no ring. inspect() must stop at the focus step and the run fail: a
   // try/catch round probeFocusRing would go on to press Back, which the fake prints.
-  it('H100: inspect() lets a focus-ring failure end the run before its next step, and the run exits non-zero', () => {
+  // webkit-verify.mjs run as itself, its 'playwright' swapped for a fake browser: each value page read
+  // is the next of `valuePages`, and the date box draws `dateRing`.
+  const fakeRun = (valuePages: object[], dateRing: object) => {
     const fake = `const say = (m) => process.stdout.write(m + '\\n');
       const results = ${JSON.stringify({
         collectRows: { viewportWidth: 390, documentWidth: 390, rows: [{ label: 'HbA1c', value: '36 (35)', right: 380, height: 58 }] },
         collectPhoneLayout: { gaps: [16, 16], pillRows: 1, smallTargets: [], header: { height: 0, controls: 0 } },
         topOf: 72,
-        collectValuePage: { headerBottom: 60, backTop: 72, tileFonts: [13], wrappedLabels: [], baselines: [0], dayFont: 13, valueFont: 16 },
       })};
-      const focus = (sel) => sel.includes('type="date"') ? ${JSON.stringify(noRing)} : ${JSON.stringify(teal)};
+      const valuePages = ${JSON.stringify(valuePages)};
+      const read = (name) => name === 'collectValuePage' ? valuePages.shift() : results[name];
+      const focus = (sel) => sel.includes('type="date"') ? ${JSON.stringify(dateRing)} : ${JSON.stringify(teal)};
       const locator = (sel) => { const l = {
         first: () => l, locator: () => l, waitFor: async () => {}, focus: async () => {},
         tap: async () => say('fake pressed ' + sel), click: async () => say('fake pressed ' + sel),
-        evaluate: async (fn) => fn.name === 'collectFocus' ? focus(sel) : results[fn.name],
+        evaluate: async (fn) => fn.name === 'collectFocus' ? focus(sel) : read(fn.name),
       }; return l; };
-      const page = { locator, getByRole: (role, o) => locator(role + ' ' + o.name), evaluate: async (fn) => results[fn.name],
+      const page = { locator, getByRole: (role, o) => locator(role + ' ' + o.name), evaluate: async (fn) => read(fn.name),
         keyboard: { press: async () => {} }, mouse: { move: async () => {}, wheel: async () => {} },
-        waitForTimeout: async () => {}, waitForLoadState: async () => {}, addInitScript: async () => {}, goto: async () => {}, screenshot: async () => {} };
+        waitForTimeout: async () => {}, waitForFunction: async () => {}, waitForLoadState: async () => {}, addInitScript: async () => {}, goto: async () => {}, screenshot: async () => {} };
       export const devices = { 'iPhone 13': {}, 'iPhone SE': {} };
       export const webkit = { launch: async () => ({ close: async () => {},
         newContext: async () => ({ route: async () => {}, newPage: async () => page, close: async () => {} }) }) };`;
@@ -392,11 +406,25 @@ describe('US-62 AC10b (H78): WebKit focus ring gate', () => {
     const hooks = `export async function resolve(spec, ctx, next) {
       return spec === 'playwright' ? { url: ${JSON.stringify(dataUrl(fake))}, shortCircuit: true } : next(spec, ctx); }`;
     const loader = `import { register } from 'node:module'; register(${JSON.stringify(dataUrl(hooks))});`;
-    const run = spawnSync(process.execPath, ['--import', dataUrl(loader), new URL('./webkit-verify.mjs', import.meta.url).pathname], { encoding: 'utf8' });
+    return spawnSync(process.execPath, ['--import', dataUrl(loader), new URL('./webkit-verify.mjs', import.meta.url).pathname], { encoding: 'utf8' });
+  };
+  const hba1cPage = { headerBottom: 60, backTop: 72, tileFonts: [], wrappedLabels: [], baselines: [0], dayFont: 13, valueFont: 16 };
+  it('H100: inspect() lets a focus-ring failure end the run before its next step, and the run exits non-zero', () => {
+    const run = fakeRun([hba1cPage], noRing);
     expect(run.stdout).toContain('iPhone 13: value page verified'); // the fake reached the focus step
     expect(run.stdout).not.toContain('fake pressed .md-page .md-back');
     expect(run.status).not.toBe(0);
     expect(run.stderr).toContain('the date box shows no focus ring on keyboard focus');
+  });
+  // US-79 AC29: HbA1c's page passes with no tile; the waist page, opened next from its row, must show
+  // its tile. A run that skipped the tile check there would print the waist line and go on.
+  it('inspect() passes HbA1c\'s tile-less page, then fails the run when the waist page draws no tile', () => {
+    const run = fakeRun([hba1cPage, hba1cPage], teal);
+    expect(run.stdout).toContain('iPhone 13: value page verified');
+    expect(run.stdout).toContain('fake pressed .md-page .md-back'); // HbA1c's page closed, the next page opened
+    expect(run.stdout).not.toContain('waist page and its tile verified');
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain('the page shows no tiles');
   });
 });
 

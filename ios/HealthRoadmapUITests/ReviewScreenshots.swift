@@ -164,8 +164,10 @@ final class ReviewScreenshots: XCTestCase {
                 sleep(1)
                 continue
             }
-            if app.buttons["Add another supplement"].firstMatch.exists && app.buttons["Add another supplement"].firstMatch.isHittable { break }
+            // To the page's foot: the supplement cards now sit after the add control (US-73 AC19).
+            let before = screenKey()
             drag(0.45)
+            if screenKey() == before { break }
         }
         if done.isEmpty { note("no plan card or medication question naming a medicine was found") }
         notes.append("opened (\(done.count)):")

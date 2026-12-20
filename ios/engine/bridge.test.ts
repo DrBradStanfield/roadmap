@@ -140,12 +140,14 @@ describe('bridge contract (US-25 AC18)', () => {
       args: ['id'], call: ['waistHeight'], envelope: true,
       shape: { scene: { version: 'number', layers: [{ name: 'string' }] }, palette: 'object', contrastWeight: 'number', minimumStroke: 'number', miterLimit: 'number', figureLabel: 'string', replayLabel: 'string' },
     },
+    guideLinkFor: { args: ['place', 'key'], call: ['value', 'blood_pressure'], envelope: true, shape: { id: 'string', title: 'string', label: 'string' } }, // US-77 AC44
     onboardingPlanJson: { // US-54 AC14
       args: ['ask'], envelope: true,
       call: [JSON.stringify({ profile: { sex: true, birth: false, height: false }, hasWeight: false, weightDay: null, today: '2026-10-26', healthAsked: false, onlyMissing: false, fromHealth: ['sex'] })],
       shape: { supplied: ['string'], first: 'string', steps: [{ step: 'string', next: 'string?', previous: 'string?' }] },
     },
     supplementDoseSaveJson: { args: ['ask'], call: [JSON.stringify({ text: '5', stored: null, shown: '' })], shape: { dose: 'number?' }, envelope: true }, // US-06 AC35
+    supplementSearchJson: { args: ['ask'], call: [JSON.stringify({ search: 'm', choices: [{ key: 'magnesium', name: 'Magnesium' }], taken: [] })], shape: { state: 'string', options: [{ kind: 'string', key: 'string?', name: 'string' }] }, envelope: true }, // US-06 AC36
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read
     cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'], envelope: true }, // S50b: 'none' with no cloud open
@@ -313,7 +315,8 @@ describe('bridge contract (US-25 AC18)', () => {
       '{"name":"healthRecords","type":"ref","ref":"HealthRecordCounts","optional":true}',
     ],
     EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}'],
-    HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}'],
+    HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}', '{"name":"held","type":"bool","optional":true}',
+      '{"name":"lines","type":"array","items":{"type":"string"},"optional":true}'],
   };
   it('every optional field of a typed answer is in bridge-optional.json and frozen, as it shipped', () => {
     const listed = Object.fromEntries(Object.entries(optional.optionalFields).map(([type, fields]) => [type, fields.map((f) => JSON.stringify(f))]));
@@ -403,7 +406,7 @@ describe('bridge contract (US-25 AC18)', () => {
       valueQuantity: { value: 3.1, unit: 'mmol/L' }, issued: '2026-10-02T09:00:00Z', ...date }) });
     const edit = { kind: 'healthRecords', records: [ldl('a', { effectiveDateTime: '2026-10-01' }), ldl('b', { effectivePeriod: { start: 20261001 } }), ldl('c', { effectiveDateTime: '2026-02-30' })] };
     const answer = EDIT_OUTCOME.parse(JSON.parse(entry.applyEditJson(record, JSON.stringify(edit), NOW, 'phone')));
-    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 2, undated: 2 });
+    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 2, undated: 2, held: true, lines: ['LDL cholesterol · 1 Oct 2026'] });
     expect(EDIT_OUTCOME.parse({ ok: true, healthRecords: { added: 0, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 1 } }).healthRecords?.undated).toBeUndefined();
   });
 
@@ -431,5 +434,11 @@ describe('bridge contract (US-25 AC18)', () => {
     expect(returns).toContain('myData.vo2Bands is the VO2 max bands row {sex, fromAge, toAge, p20, p50, p80} or null');
     expect(returns).toContain('p20 is the Low line');
     expect(returns).toContain('can exceed p50');
+  });
+});
+
+it('AC47 history carries the optional single-day line for blood pressure', () => {
+  expect(JSON.parse(entry.historyJson(SAMPLE, 'blood_pressure', NOW, 'phone'))).toMatchObject({
+    singleReadingLine: 'A trend shows once there is another reading.',
   });
 });

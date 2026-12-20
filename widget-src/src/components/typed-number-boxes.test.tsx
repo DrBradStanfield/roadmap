@@ -104,7 +104,7 @@ describe('US-25 AC39: Add a blood test is not held', () => {
   it('its value box takes six digits, as an "Other test" in any unit may need', () => {
     const view = render(<AddLabTest onAdded={vi.fn()} />);
     fireEvent.click(view.getByRole('button', { name: /add a blood test/i }));
-    const input = view.getByLabelText('Value') as HTMLInputElement;
+    const input = view.getByLabelText('Result') as HTMLInputElement;
     expect(typeText(input, '250000')).toBe('250000');
   });
 });
@@ -128,7 +128,7 @@ describe('US-25 AC39: the rule\'s widths hold every metric a guarded box takes',
 describe('US-25 AC39: the value page\'s Add form', () => {
   const page = (subject: { kind: 'core'; metric: 'waist' } | { kind: 'bp' }) => {
     const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={[] as ApiMeasurement[]} labValues={[]}
-      ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
+      ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
     return [...view.container.querySelectorAll('form.md-add input[type="text"]')] as HTMLInputElement[];
   };
 
@@ -151,7 +151,7 @@ describe('US-25 AC39: the vitals grid\'s blood pressure cell (BpInputCell)', () 
   function Bp() {
     const [sys, setSys] = useState('');
     const [dia, setDia] = useState('');
-    return <BpInputCell sys={sys} dia={dia} previewStatus={null} onSysChange={setSys} onDiaChange={setDia} onEnter={() => {}}/>;
+    return <BpInputCell sys={sys} dia={dia} onSysChange={setSys} onDiaChange={setDia} onEnter={() => {}}/>;
   }
 
   it('each half takes three digits', () => {

@@ -82,7 +82,6 @@ enum HealthRecordsImport: Equatable, Sendable {
         @ObservationIgnored private weak var health: AppleHealthSync?
         fileprivate var target: AppleHealthSync.ClinicalTarget
         private(set) var phase = HealthRecordsImport.idle
-        @ObservationIgnored private var ids = Set<String>()
 
         init(_ health: AppleHealthSync) {
             self.health = health
@@ -98,49 +97,24 @@ enum HealthRecordsImport: Equatable, Sendable {
 
         func send(_ event: Event) {
             phase = HealthRecordsImport.transition(phase, event).state
-            if event == .erased { ids.removeAll() }
         }
 
-        /// MyData gives each test one label but only its latest date. The saved rows give every
-        /// draw, including older results and corrections. Read no values or provider payloads.
-        private struct Record: Decodable {
-            struct Lab: Decodable, Sendable {
-                let id, metricName, recordedAt, source: String
-                let core: Bool?
-                let status: String?
-            }
-            let labValues: [Lenient<Lab>]
-
-            static func labs(_ json: String) -> [Lab] {
-                let record = try? JSONDecoder().decode(Self.self, from: Data(json.utf8))
-                return record?.labValues.compactMap(\.value).filter { $0.source == "health_records" && ($0.status ?? "active") == "active" } ?? []
-            }
-        }
-
-        /// Both snapshots belong to the same ordered save. A later edit cannot add to this set.
-        func saved(before: String?, revision: Int) {
+        /// The import's ordered save landed; a manual save after it is not the import's.
+        func saved(revision: Int) {
             guard let health else { return }
             let store = health.store
             if store.revision == revision + 1 { health.manualClinicalRevision = store.revision }
-            guard let before, let after = store.readable, before != after.json else { return }
-            ids = Set(Record.labs(after.json).map(\.id)).subtracting(Record.labs(before).map(\.id))
         }
+    }
+}
 
-        func finish(failure: String? = nil) -> Ended {
-            guard let after = health?.store.readable else { return Ended(found: true, failure: failure) }
-            let active = Record.labs(after.json)
-            var remaining = ids.intersection(active.map(\.id))
-            var end = Ended(found: true, active: !active.isEmpty, rows: remaining.count, failure: failure)
-            guard let data = after.drawn?.myData else { return end }
-            let core = data.bloodTests + [data.psa]
-            for lab in active where remaining.remove(lab.id) != nil {
-                let tests = lab.core == true ? core : (data.labTests ?? [])
-                guard let test = tests.first(where: { $0.metric == lab.metricName }) else { continue }
-                end.names.append("\(test.label) · \(DayText.short(String(lab.recordedAt.prefix(10))))")
-                if end.names.count == HealthRecordsImport.limit { break }
-            }
-            return end
-        }
+extension HealthRecordsImport.Ended {
+    /// The save's answer as the engine gave it (US-72 AC22): which rows it added, as drawn, and whether the
+    /// record holds any. An engine before that list, or one Swift cannot read, gives the count with no names.
+    init(saved counts: HealthRecordCounts?) {
+        let lines = counts?.lines?.value
+        self.init(found: true, active: counts?.held?.value ?? false,
+                  rows: lines?.count ?? counts.map { $0.added + $0.corrected } ?? 0, names: lines ?? [])
     }
 }
 
@@ -314,10 +288,10 @@ extension AppleHealthSync {
             let result = await store.applyNow(.healthRecords(batch.records), on: target.mark, summary: summary)
             guard summary.isCurrent else { return nil }
             guard case .saved(let counts)? = result else {
-                return summary.finish(failure: HealthRecordsText.failed)
+                return HealthRecordsImport.Ended(found: true, failure: HealthRecordsText.failed)
             }
             if counts?.landed == true { analytics?.event(.healthRecordsImported) }
-            return summary.finish()
+            return HealthRecordsImport.Ended(saved: counts)
         } catch HealthStoreError.locked {
             return HealthRecordsImport.Ended(failure: HealthStoreError.locked.localizedDescription)
         } catch {

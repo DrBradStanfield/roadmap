@@ -1,9 +1,3 @@
-// My health (US-62 phase 5): the iPhone's one tab of numbers and plan, by topic
-// (US-73). The onboarding's form first; then the PDF box, the pills, the banner, the topics in
-// health-core's order (TOPICS) with their rows, questions and the plan's cards,
-// the desktop section list, the documents and the foot; the settings behind the
-// person button on desktop, in the Account tab on a phone (AC34). The form's parts come from InputPanel (`FormSlots`); the plan's
-// from usePlanView.
 import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { byNewestDocument, DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
@@ -11,22 +5,23 @@ import { isLabArchiveDocument, type DocumentView } from '@roadmap/health-core/do
 import { TOPICS, type TopicId } from '@roadmap/health-core/plan-sections';
 import { medicationList } from '@roadmap/health-core/health-records-medications';
 import { readableRecordSync } from '../lib/roadmap-data';
-import { planTopics, type PlanTopic, type TopicQuestions } from '@roadmap/health-core/plan-topics';
-import type { UsSuggestion } from '@roadmap/health-core/us-products';
+import type { recordScreen } from '../lib/roadmap-data';
+import { supplementLayout, type FormSection } from '@roadmap/health-core/input-form';
+import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
+import { Medicines, Questions, RecordSheet, Screenings, type Sheet, type Send } from './RecordSheets';
 import { UPLOAD_LABS_PLACEMENTS } from '@roadmap/health-core/product-events';
 import type { UploadOpen } from './UploadModal';
 import { UPLOAD_INTENT } from '../lib/upload-loader';
-import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
 import { DocumentLightbox } from './DocumentLightbox';
 import { formatDocumentDate } from '../lib/document-format';
-import type { ApiLabValue } from '../lib/api-types';
 import { revealAndFocus, topMargin } from '../lib/reveal';
 import { trackProductEvent } from '../lib/server-api';
 import { observeVisibility } from '../lib/observe-visibility';
-import { MetricRows, TopicHeading, rowModels, type RowContext, type RowModel } from './MyDataRows';
+import { MetricRows, TopicHeading, recordRows, type RowModel } from './MyDataRows';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
-import { PlanCardList, PlanEmptyPreview, QuickStats, RowSuggestions } from './PlanCards';
+import { PlanCardList, QuickStats } from './PlanCards';
+import { PlanEmptyPreview } from './PlanEmptyPreview';
 import type { PlanView } from './ResultsPanel';
 import { SettingsSheet } from './SettingsSheet';
 import { GuestContext } from '../lib/storage-notice';
@@ -34,16 +29,6 @@ import { getChatHistory, hasChatHistoryLayer } from '../lib/chat-history-access'
 import { CHAT_HELD_START, offersDelete, transition as chatHeldTransition } from '../lib/chat-held-machine';
 import { SectionNav } from './SectionNav';
 import type { DerivedSeries } from '../storage/roadmap-store';
-
-/** Where the plan's suggestions sit on the form's questions (US-62 AC20). */
-export interface Placement {
-  /** A medicine question's suggestions; one control may answer two keys (a drug and its dose). */
-  on(...keys: string[]): ReactNode;
-  /** A screening test's suggestions, their text as the line. */
-  in(group: string): ReactNode;
-  /** A group's note, unless a suggestion in the group already says it (prostate's). */
-  noteShown(group: string, note: string): boolean;
-}
 
 /** What the form (InputPanel) hands My health: its parts, its rows' data and its value page. */
 export interface FormSlots {
@@ -54,21 +39,21 @@ export interface FormSlots {
   unitPill: ReactNode;
   fullForm: boolean;
   planReady: boolean;
+  sheet: Sheet;
+  send: Send;
   pageOpen: boolean;
-  guidesRow?: ReactNode;
-  renderPage: (tiles: StatTile[]) => ReactNode;
-  rows: { ctx: RowContext; open: (s: ValueSubject, from?: Element) => void; vitals: ApiMeasurement[]; blood: ApiMeasurement[]; labs: ApiLabValue[]; withoutWeight: boolean };
+  reading: { reader: ReactNode; back: () => void } | null;
+  renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>, egfrPage?: { page: string; row: RowModel }) => ReactNode;
+  rows: { open: (s: ValueSubject, from?: Element) => void; withoutWeight: boolean };
   vitalsCue: ReactNode;
   bloodCue: ReactNode;
   tableShown: boolean;
   showTable: (open: boolean) => void;
   table: ReactNode;
   addTest: ReactNode;
-  weightMedications: (place: Placement) => ReactNode;
-  lipidMedications: (place: Placement) => ReactNode;
-  screening: (place: Placement) => ReactNode;
-  boneDensity: (place: Placement) => ReactNode;
-  supplements: () => ReactNode;
+  saveMedicine: (answer: RecordMedicationSave) => void;
+  screening: (section: FormSection) => ReactNode;
+  supplements: (view?: NonNullable<MyHealthProps['screen']>['myData']['supplements']) => ReactNode;
 }
 
 export interface MyHealthProps {
@@ -78,8 +63,7 @@ export interface MyHealthProps {
   tiles: StatTile[];
   /** The worked-out rows' series: waist-to-height and eGFR (US-62 AC21). */
   series: DerivedSeries;
-  /** The day and source of the plan's eGFR, for its row; null without one. */
-  egfrCurrent: { day: string; source: 'lab' | 'calculated' } | null;
+  screen?: ReturnType<typeof recordScreen>;
   /** US-09 AC30: the storage button, on the title line (US-62 AC24). */
   storageBar?: ReactNode;
   personButton?: ReactNode;
@@ -117,18 +101,19 @@ export interface MyHealthProps {
   readyTitleRef?: RefObject<HTMLHeadingElement>;
 }
 
-/** The phone's jump pills (US-62 AC17): ids only, their words TOPICS'. */
-const PILLS: readonly TopicId[] = ['bloodTests', 'cholesterol', 'supplements'];
-const titleOf = (id: TopicId) => TOPICS.find(t => t.topic === id)!.title;
+/** The phone's jump pills, the iPhone's set (US-79 AC29): ids only. */
+const PILLS: readonly TopicId[] = ['bloodTests', 'screening', 'supplements'];
+// The shortcut's word is the shared table's (US-73 AC23), as on the iPhone.
+const shortcutOf = (id: TopicId) => TOPICS.find(t => t.topic === id)!.shortcut;
 
 /** App Review 1.4.1 (US-73 AC13), the iPhone's `EducationNote.myHealth`. Words: Brad, 2026-11-15.
  *  Desktop: on the title's row, after it; a phone: under the (hidden) title. */
 const EDUCATION_LINE = 'For education, not medical advice. Always talk to your doctor.';
 
-const RowsCard = memo(function RowsCard({ rows, onOpen, extra }: { rows: Array<RowModel | null>; onOpen: (s: ValueSubject, from?: Element) => void; extra?: ReactNode }) {
+const RowsCard = memo(function RowsCard({ rows, onOpen, extra }: { rows: RowModel[]; onOpen: (s: ValueSubject, from?: Element) => void; extra?: ReactNode }) {
   return (
     <div className="section-card mh-rows-card">
-      <MetricRows rows={rows.filter((r): r is RowModel => r !== null)} onOpen={onOpen}/>
+      <MetricRows rows={rows} onOpen={onOpen}/>
       {extra}
     </div>
   );
@@ -172,68 +157,55 @@ function ProviderMedicineCard() {
   );
 }
 
-export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
+export function MyHealth({ form, plan, tiles, series, screen, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
   sectionsRef, healthDocuments, onDocumentDeleted, setShowUploadModal, onPlanReadyDismiss, titleRef, readyTitleRef }: MyHealthProps) {
   // The form's row opener changes every render; the rows take a stable one, so memo'd rows stay put.
   const openRef = useRef(form.rows.open);
   openRef.current = form.rows.open;
   const onOpen = useCallback((s: ValueSubject, from?: Element) => openRef.current(s, from), []);
 
-  const { ctx, vitals, blood, labs: labValues, withoutWeight } = form.rows;
-  // What My health draws is health-core's (US-62 AC39, AC40); the web has no device health source.
-  const note = plan.forms.screeningNote;
-  const layout = useMemo(() => planTopics(plan.sections, plan.forms, {
-    formFull: form.fullForm, derived: { whtr: series.whtr.length > 0, nonHdl: tiles.some(t => t.key === 'nonHdl'), egfr: tiles.some(t => t.key === 'egfr') && !!egfrCurrent },
-    weightAskedWithHeight: withoutWeight, labValues, deviceHealth: false, screeningNote: note !== null,
-  }), [plan.sections, plan.forms, form.fullForm, series, tiles, egfrCurrent, withoutWeight, labValues, note]);
-  // Before the form is full no topic and no card shows (US-07 AC3; Brad 2026-11-26: the cards come at the onboarding's end).
-  const topics = layout.kind === 'topics' ? layout.topics : [];
-  // Rows (US-62 AC21), worked out only when their data changes (one long page, 40+ labs).
-  const rowsOf = useMemo(() => {
-    const model = rowModels({ ctx, vitals, blood, labs: labValues, tiles, series, egfrCurrent });
-    return new Map(topics.map(t => [t.topic, t.rows.map(model)]));
-  }, [topics, ctx, vitals, blood, labValues, tiles, series, egfrCurrent]);
-
-  const placedMedicines = useMemo(() => new Map(topics.flatMap(t => t.medicines).map(m => [m.key, m.suggestions])), [topics]);
-  const placedScreenings = useMemo(() => new Map(topics.flatMap(t => t.screenings).map(g => [g.group, g.suggestions])), [topics]);
-  const place: Placement = {
-    on: (...keys) => {
-      const suggestions = keys.flatMap(key => placedMedicines.get(key) ?? []);
-      return suggestions.length > 0 && <RowSuggestions suggestions={suggestions} highlights={plan.highlights}/>;
-    },
-    in: group => {
-      const suggestions = placedScreenings.get(group) ?? [];
-      return suggestions.length > 0 && <RowSuggestions suggestions={suggestions} highlights={plan.highlights} describes/>;
-    },
-    noteShown: (group, note) => !(placedScreenings.get(group) ?? []).some(s => s.description.includes(note)),
-  };
-
+  const { sheet, send } = form;
+  const { withoutWeight } = form.rows;
+  const egfrPage = screen?.myData.planRows.egfrOnPage;
+  const rowsOf = useMemo(() => recordRows(screen, series, withoutWeight), [screen, series, withoutWeight]);
+  const egfr = rowsOf.bloodTests?.find(row => row.key === 'egfr');
+  const data = screen?.myData;
+  const layout = data?.supplements.layout ?? supplementLayout(0);
+  const questions = screen?.plan.questions;
+  const topics = TOPICS.filter(({ topic }) => rowsOf[topic]?.length || topic === 'supplements'
+    || (topic === 'screening' && (data?.screeningNote || data?.screenings.length))
+    || plan.layout?.sections.some(s => s.topic === topic));
   const jump = (id: string) => revealAndFocus(document.getElementById(`mh-topic-${id}`), 'start');
-  const toUrgent = () => revealAndFocus(plan.urgent && document.getElementById(plan.urgent.cardId), 'center');
-
-  const questionsOf = (q: TopicQuestions | null) => (q === 'weight-medications' ? form.weightMedications(place) : q === 'lipid-medications' ? form.lipidMedications(place)
-    : q === 'supplements' ? form.supplements() : q !== 'cancer-screening' ? null
-    // Where no screening question applies, the note in their place (US-62 AC41, the iPhone's words and place).
-    : note ? <p className="mh-screening-note">{note}</p> : <>{form.screening(place)}{form.boneDensity(place)}</>);
-  /** A topic: its heading, its urgent cards over its rows, its rows (Cancer screening's are its questions or its note), its other cards, then its questions. */
-  const topicSection = ({ topic: id, ...t }: PlanTopic<UsSuggestion>) => {
-    const rows = rowsOf.get(id) ?? [];
-    const questions = questionsOf(t.questions);
-    const ids = plan.cardIds.get(id);
+  const topicSection = ({ topic: id, title }: typeof TOPICS[number]) => {
+    const rows = rowsOf[id] ?? [];
+    const section = plan.layout?.sections.find(s => s.topic === id);
+    const cards = section?.cards ?? [];
+    const placementOf = id === 'weight' || id === 'cholesterol' || id === 'bloodPressure' ? questions?.topics[id] : undefined;
+    const split = placementOf?.cardsAbove ?? cards.length;
+    const draw = (start: number, end: number) => {
+      const part = cards.slice(start, end);
+      return <PlanCardList cards={part} ids={part.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${start + i}`)} plan={plan}/>;
+    };
     // "Upload labs" on the right of three headings (US-73 AC14, Brad's words 2026-11-23), naming its heading.
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
     const upload = placement && setShowUploadModal && (
       <button type="button" className="mh-head-text-btn" {...UPLOAD_INTENT} onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>Upload labs</button>
     );
+    const planCards = <>
+      <Questions ids={placementOf?.underRows} cards={questions?.cards} send={send}/>
+      {draw(0, split)}
+      <Questions ids={placementOf?.amongCards} cards={questions?.cards} send={send}/>
+      {draw(split, cards.length)}
+      {section?.ownershipLine && <p className="us-ownership no-print">{section.ownershipLine}</p>}
+    </>;
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`} ref={id === 'supplements' ? plan.supplementsRef : undefined}>
-        <TopicHeading title={t.title} icon={id} id={`mh-topic-${id}`} action={upload}/>
-        {t.urgent.length > 0 && <PlanCardList cards={t.urgent} ids={ids?.urgent ?? []} plan={plan}/>}
+        <TopicHeading title={title} icon={id} id={`mh-topic-${id}`} action={upload}/>
         {id === 'bloodTests' ? (
           <div className="section-card section-card--bt mh-rows-card">
             {!form.tableShown && (
               <div className="md-section">
-                <MetricRows rows={rows.filter((r): r is RowModel => r !== null)} onOpen={onOpen}/>
+                <MetricRows rows={rows} onOpen={onOpen}/>
                 {form.bloodCue}
                 {form.addTest && <div className="mh-add-test">{form.addTest}</div>}
                 <div className="md-foot">
@@ -243,17 +215,27 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
             )}
             {form.table}
           </div>
-        ) : t.questions === 'cancer-screening' ? questions : rows.length > 0 && <RowsCard rows={rows} onOpen={onOpen} extra={id === 'weight' ? form.vitalsCue : undefined}/>}
-        {t.cards.length > 0 && <PlanCardList cards={t.cards} ids={ids?.others ?? []} plan={plan}/>}
-        {t.ownershipLine && <p className="us-ownership no-print">{t.ownershipLine}</p>}
-        {t.questions !== 'cancer-screening' && questions}
+        ) : id === 'screening' && screen ? <Screenings screen={screen} plan={plan} send={send}/>
+          : id === 'bloodPressure' ? <>
+            <RowsCard rows={rows.slice(0, 1)} onOpen={onOpen}/>
+            <RowsCard rows={rows.slice(1)} onOpen={onOpen}/>
+          </> : rows.length > 0 && <RowsCard rows={rows} onOpen={onOpen} extra={id === 'weight' ? form.vitalsCue : undefined}/>}
+        {id === 'supplements' ? layout.order.map(key => (
+          <Fragment key={key}>
+            <h4 className="mh-taken-title">{layout[key]}</h4>
+            {key === 'taking' ? form.supplements(data?.supplements) : planCards}
+          </Fragment>
+        )) : planCards}
+        {data && (id === 'weight' || id === 'cholesterol') && <Medicines rows={data.medicines.filter(r => r.topic === id)} send={send}/>}
+        {id === 'cholesterol' && <ProviderMedicineCard/>}
+        <Questions ids={placementOf?.last} cards={questions?.cards} send={send}/>
       </section>
     );
   };
   // Scan results and letters; blood-test reports are left out, their values are the rows (US-62 AC33).
   const documents = (healthDocuments ?? []).filter(d => !isLabArchiveDocument(d));
-  const navTopics = [...topics.map(t => ({ id: t.topic as string, title: t.title, urgent: t.urgent.length > 0 })),
-    ...(documents.length > 0 ? [{ id: 'documents', title: 'Documents', urgent: false }] : [])];
+  const navTopics = [...topics.map(t => ({ id: t.topic as string, title: t.title })),
+    ...(documents.length > 0 ? [{ id: 'documents', title: 'Documents' }] : [])];
 
   const inTab = settingsHost !== undefined;
   const guest = useContext(GuestContext);
@@ -292,8 +274,10 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
   const title = <h2 ref={titleRef} className="mh-title" tabIndex={-1}>My health</h2>;
   // Desktop: the doctor line on the title's row (Brad 2026-11-23); a phone: under it, as before (US-73 AC13).
   const education = <p className="mh-education">{EDUCATION_LINE}</p>;
+  // A modal makes the rest of the document inert. Keep its reader inside it.
+  const pageReader = (sheet.kind === 'closed' || form.pageOpen) && form.reading?.reader;
   return (
-    <div ref={form.panelRef} className={`health-input-panel mh-page${form.pageOpen || settingsOpen ? ' md-page-open' : ''}`}>
+    <div ref={form.panelRef} className={`health-input-panel mh-page${form.pageOpen || pageReader || settingsOpen ? ' md-page-open' : ''}`}>
       <div className="mh-header">
         {inTab ? title : <div className="mh-heading">{title}{education}</div>}
         {!inTab && (personButton || storageBar) && <div className="mh-header-actions">{storageBar}{personButton}</div>}
@@ -304,45 +288,36 @@ export function MyHealth({ form, plan, tiles, series, egfrCurrent, storageBar, p
         ? settingsHost && createPortal(<SettingsSheet action={storageBar}>{settingsParts}</SettingsSheet>, settingsHost)
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}
       {/* Settings cover an open value page; it stays mounted, so its typing waits (US-62 AC10). */}
-      <div className="mh-page-host" hidden={settingsOpen}>{form.renderPage(tiles)}</div>
+      <div className="mh-page-host" hidden={settingsOpen}>
+        {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {}, egfrPage && egfr ? { page: egfrPage, row: egfr } : undefined)}
+        {pageReader}
+      </div>
       {form.messages}
       {/* Where Starting info was, once the onboarding ends here (US-62 AC31). */}
       {onPlanReadyDismiss && <PlanReadyCard onDismiss={onPlanReadyDismiss} settled={form.aboutYouLow} titleRef={readyTitleRef}/>}
       {/* The onboarding, as before, until About you goes low (US-62 AC25); then About you sits in Settings. */}
       {!form.aboutYouLow && form.aboutCard}
-      {/* Under the onboarding, the plan's tiles as they come (US-62 AC13, AC25); with no plan yet, what it will look like. */}
-      {!form.planReady ? <PlanEmptyPreview/> : !form.aboutYouLow && <QuickStats tiles={tiles}/>}
+      {!form.planReady ? <PlanEmptyPreview/> : !form.aboutYouLow && tiles.length > 0 && <QuickStats tiles={tiles}/>}
       {form.fullForm && (
         // Desktop: the section list beside the topics (US-62 AC27); a phone: the three pills under the title.
         <div className="mh-sections" ref={sectionsRef}>
-          <SectionNav topics={navTopics} onJump={jump}/>
+          <SectionNav tableShown={form.tableShown} topics={navTopics} onJump={jump}/>
           <div className="mh-topics">
             {/* The PDF box above the pills (Brad 2026-11-09); on desktop, atop the topics. */}
             {plan.pdf}
             <div className="mh-pills no-print">
-              {PILLS.map(id => <button key={id} type="button" className="mh-pill" onClick={() => jump(id)}>{titleOf(id)}</button>)}
+              {PILLS.map(id => <button key={id} type="button" className="mh-pill" onClick={() => jump(id)}>{shortcutOf(id)}</button>)}
             </div>
-            {plan.urgent && (
-              <button type="button" className="mh-banner" onClick={toUrgent}>
-                <svg className="mh-banner-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
-                  <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.8"/>
-                  <path d="M10 5.5v5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                  <circle cx="10" cy="14.2" r="1.1" fill="currentColor"/>
-                </svg>
-                Needs attention: {plan.urgent.title}
-              </button>
-            )}
             {topics.map(topicSection)}
             {/* In the topics' column, so the desktop list beside it reaches it (US-62 AC33). */}
             {documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
-            <ProviderMedicineCard/>
+            {screen && <RecordSheet reading={form.pageOpen ? null : form.reading} state={sheet} screen={screen} plan={plan} send={send} fields={form.screening} save={form.saveMedicine}/>}
           </div>
         </div>
       )}
       {!form.fullForm && documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
       {!settingsOpen && storageCard && <div className="mh-foot-storage" hidden={!storageAtFoot}>{storageCard}</div>}
       {!form.fullForm && plan.pdf}
-      {form.guidesRow}
       {plan.foot}
       {plan.report}
     </div>
@@ -371,8 +346,7 @@ function PlanReadyCard({ onDismiss, settled, titleRef }: { onDismiss: () => void
     <section ref={ref} className="section-card mh-ready" aria-labelledby="mh-ready-title">
       <h3 ref={titleRef} id="mh-ready-title" className="mh-ready-title" tabIndex={-1}>Your plan is ready.</h3>
       <p className="mh-ready-text">
-        Each section below shows where you stand and one next step to discuss with your doctor. Add more numbers,
-        like blood pressure or blood tests, and the suggestions get more specific.
+        Each section below shows your numbers and suggestions to discuss with your doctor. Add blood pressure or blood tests to see more.
       </p>
       <button type="button" className="mh-ready-btn" onClick={onDismiss}>Got it</button>
     </section>

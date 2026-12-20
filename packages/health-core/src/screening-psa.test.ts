@@ -14,7 +14,6 @@ import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-
 import { HBA1C_THRESHOLDS, LPA_THRESHOLDS } from './units';
 import { formatGradedReading } from './units-display';
 import { bandDecides, LIMIT_CUTOFFS, limitLabelValue, limitRepresentative, type Comparator } from './lab-limits';
-import { savedStatus } from './row-grade';
 import type { HealthResults, ScreeningInputs } from './types';
 
 const ROOT = join(__dirname, '../../..');
@@ -134,12 +133,8 @@ describe('US-06 AC14: a PSA printed as a limit (spec line 96)', () => {
     expect(limitRepresentative('psa', '<', 5)).toBeNull();
   });
 
-  it('the row status word moves with it: ">= 4.0" is coloured as a raised PSA; "<= 4.0" is not', () => {
+  it('the full plan can interpret a PSA limit of >= 4.0', () => {
     expect(limitLabelValue('psa', '>=', 4.0)).not.toBeNull();
-    expect(savedStatus('psa', 4.0, '>=', { sex: 'male' })).toBe('warn');
-    expect(savedStatus('psa', 4.0, '<=', { sex: 'male' })).toBeNull();
-    expect(savedStatus('psa', 3.99, undefined, { sex: 'male' })).toBe('ok');
-    expect(savedStatus('psa', 4.0, undefined, { sex: 'male' })).toBe('warn');
   });
 
   it('only PSA changes: any other field\'s ">=" at its line stays undecided', () => {

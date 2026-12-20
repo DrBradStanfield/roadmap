@@ -143,7 +143,7 @@
 
 .review-doc-type-badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   text-transform: capitalize;
   padding: 2px 8px;
@@ -168,7 +168,7 @@
 }
 
 .review-document-preview {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-gray-light);
   line-height: 1.5;
   max-height: 80px;
@@ -261,7 +261,7 @@
 
 .health-record-type-badge {
   display: inline-block;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   text-transform: capitalize;
   padding: 2px 6px;

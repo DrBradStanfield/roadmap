@@ -126,8 +126,8 @@ struct AlcoholQuestion {
     var hint: String { drinks ? "Asks whether you still drink alcohol" : "Asks whether you drink alcohol" }
 }
 
-/// A suggestion's title and two lines; a tap opens everything the web shows:
-/// the full text, ingredients, guideline tags, the reason and the references.
+/// A suggestion's title and its whole description; a tap opens everything else the web shows:
+/// ingredients, guideline tags, the reason and the references.
 private struct SuggestionRow: View {
     let suggestion: Suggestion
     let showsIcon: Bool
@@ -149,7 +149,7 @@ private struct SuggestionRow: View {
     @ViewBuilder
     private var sourcesMark: some View {
         if suggestion.hasSources {
-            Text("Sources").font(.caption2).foregroundStyle(.secondary).fixedSize()
+            Text("Sources").font(.caption).foregroundStyle(.secondary).fixedSize()
                 .accessibilityLabel("Has sources")
                 .accessibilityIdentifier("plan.sourcesMark")
         }
@@ -179,15 +179,12 @@ private struct SuggestionRow: View {
                                     .rotationEffect(.degrees(expanded ? 180 : 0))
                             }
                         }
+                        // The whole description, open or closed: a cut line could drop its qualification (US-73 AC18).
+                        // In the primary ink, as reading text (US-73 AC20).
                         Text(suggestion.description)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(expanded || !suggestion.hasDetails ? nil : 2)
+                            .foregroundStyle(.primary)
                             .fixedSize(horizontal: false, vertical: true)
-                            // Snaps to its full length on this row's own toggle: reflowing text
-                            // inside the spring drew half-wrapped lines (Brad, 2026-10-23). Scoped to
-                            // `expanded`, so rows below still slide whole when another opens.
-                            .transaction(value: expanded) { $0.animation = nil }
                         // At accessibility sizes the mark goes under the summary, so the title keeps its width.
                         if typeSize.isAccessibilitySize { sourcesMark }
                     }
@@ -309,16 +306,19 @@ struct EvidenceDetails: View {
             if let reason {
                 VStack(alignment: .leading, spacing: 4) {
                     if let heading { Text(heading).font(.subheadline.weight(.semibold)) }
-                    Text(reason).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(reason).font(.subheadline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if !references.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
+                // Each link a full-width target at least 44 points tall, so the next one is never hit by mistake (US-73 AC21).
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(references, id: \.url) { reference in
                         Link(destination: reference.url) {
                             Label(reference.label, systemImage: "arrow.up.right.square")
                                 .font(.footnote)
                                 .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
                     }
                 }

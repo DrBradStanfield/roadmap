@@ -24,11 +24,6 @@ extension SleepStage {
     }
 }
 
-extension SectionTitle {
-    /// VO2 max and steps (AC6), in activity orange.
-    static func fitness() -> Self { Self(title: "Fitness", symbol: "figure.run", tint: .orange) }
-}
-
 /// The footer under the new cards (AC6, AC4; AC2 since Brad 2026-10-27).
 enum LiveFooter {
     static let shownOnly = "From Apple Health. Kept on this iPhone only, so the cards show at once: not in your record or on the website."

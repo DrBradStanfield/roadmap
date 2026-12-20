@@ -41,11 +41,8 @@ extension RecordStore {
             // A tap can lose its connection generation while queued behind another save.
             guard summary.isCurrent else { return nil }
             let revision = self.revision
-            let before = self.readable?.json
             let result = await self.applyInTurn(edit, as: self.screen)
-            if summary.isCurrent, case .saved = result {
-                summary.saved(before: before, revision: revision)
-            }
+            if summary.isCurrent, case .saved = result { summary.saved(revision: revision) }
             return result
         }.value
     }

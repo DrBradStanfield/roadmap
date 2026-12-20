@@ -23,7 +23,9 @@ import { editPhoneRecord } from './phone-edit';
 import { moveTestAnswer } from './move-test-door';
 import { movedRecord, idOf, newRecord, readRecord, readView, Refusal } from './my-data';
 import { newerRecord } from './contract-reminder-refusal';
-import { labHistory, metricHistory } from './my-data-forms';
+import { currentValueRows } from '../../packages/health-core/src/blood-tests';
+import { chartState, valueReadings } from '../../packages/health-core/src/chart-state';
+import { labPage, metricHistory } from './my-data-forms';
 import { derivedHistory } from '../../packages/health-core/src/record-derived-rows';
 import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices } from './unit-choices';
@@ -42,8 +44,8 @@ import { medicationEdit, medicationView } from './medication-doors';
 import { uploadSaveRun, type OriginalReader } from './upload-save-door';
 import { onboardingSteps } from '../../packages/health-core/src/onboarding-steps';
 import { ONBOARDING_PLAN_ASK } from './contract-onboarding-plan';
-import { SUPPLEMENT_DOSE_ASK } from './contract-supplement-dose';
-import { supplementDoseSave } from '../../packages/health-core/src/supplement-sheet';
+import { SUPPLEMENT_DOSE_ASK, SUPPLEMENT_SEARCH_ASK } from './contract-supplement-dose';
+import { supplementDoseSave, supplementSearchOptions } from '../../packages/health-core/src/supplement-sheet';
 import { SUPPLEMENT_DOSE_REFUSED } from '../../packages/health-core/src/supplement-dose';
 
 // Swift supplies the cloud adapters’ web APIs (shim.ts). Node runs the parity goldens without them.
@@ -205,8 +207,12 @@ export function healthWritesJson(recordJson: string, nowIso: string, deviceId: s
 export function historyJson(recordJson: string, metric: string, nowIso: string, deviceId: string, unitsJson?: string, series?: string): string {
   checkArgs('historyJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
-  if (series === 'whtr') return JSON.stringify(derivedHistory(file, nowIso, metric === 'whtr-summary'));
-  return JSON.stringify(series === 'lab' ? labHistory(file, metric) : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson)));
+  const page = series === 'lab' ? labPage(file, metric) : undefined;
+  const history = page?.history ?? (series === 'whtr' ? derivedHistory(file, nowIso, metric === 'whtr-summary')
+    : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson)));
+  const readings = series === 'whtr' ? history.rows : valueReadings(page ? page.lab : currentValueRows(file), metric);
+  const state = chartState(readings, history.metric, page?.lab?.mixedUnits, history.rows.some(row => row.status === 'active'));
+  return JSON.stringify('line' in state ? { ...history, singleReadingLine: state.line } : history);
 }
 
 /** The core and catalogue blood tests a typed name finds, best first, as JSON (health-core labSearch,
@@ -255,6 +261,16 @@ export function supplementDoseSaveJson(ask: string): string {
   const save = supplementDoseSave(text, stored, shown);
   if (save.kind === 'refused') throw new Refusal('invalid-value', SUPPLEMENT_DOSE_REFUSED);
   return JSON.stringify({ dose: save.dose });
+}
+
+/** The add search's rows in order, as JSON {state, options} (health-core supplementSearchOptions, US-06 AC36): the matching
+ *  choices by key, then the typed name last when it is new. Optional, like labSearchJson. */
+export function supplementSearchJson(ask: string): string {
+  checkArgs('supplementSearchJson', arguments);
+  const { search, choices, taken } = SUPPLEMENT_SEARCH_ASK.parse(JSON.parse(ask));
+  const { state, options } = supplementSearchOptions(search, choices, taken);
+  return JSON.stringify({ state, options: options.map((o) => (o.kind === 'choice'
+    ? { kind: 'choice', key: o.choice.key, name: o.choice.name } : { kind: 'custom', key: null, name: o.name })) });
 }
 
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):
@@ -411,7 +427,7 @@ function originalGone(error: unknown): boolean {
   return error instanceof StorageError && (error.status === 404 || error.status === 409 || error.reason === 'not-found');
 }
 // The reference library (library.ts, US-77): static pages, the same for every reader; no door takes a record.
-export { aboutPageFor, libraryFigureJson, libraryIndexJson, libraryPageJson } from './library';
+export { aboutPageFor, guideLinkFor, libraryFigureJson, libraryIndexJson, libraryPageJson } from './library';
 
 /** How a library page reads, as JSON (health-core libraryReading, US-77 AC34): its sections in reading order, the
  *  words grouped, each drawing and the urgent ground placed; `null` for an id the library does not hold. Optional. */

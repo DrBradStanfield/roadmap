@@ -8,7 +8,7 @@ import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter'
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { calculateHealthResults, getBMICategory } from '@roadmap/health-core/calculations';
 import { localDay } from '@roadmap/health-core/merge';
-import { rowTarget } from '@roadmap/health-core/row-target';
+import { healthyWaistBelow } from '@roadmap/health-core/row-target';
 import { statTiles } from '@roadmap/health-core/stat-tiles';
 import { toCanonicalValue } from '@roadmap/health-core/units';
 import { feetInchesToCm } from '@roadmap/health-core/units-display';
@@ -196,6 +196,13 @@ describe('US-74 AC4: the save merges into the record through RoadmapStore', () =
     expect(recordMeasured().waistCm).toBe(95);
   });
 
+  it('US-74 AC4a, US-75 AC8: a height and a waist asked under an earlier erase: the save fails and the record keeps neither', async () => {
+    await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase());
+    const outcome = await saveMeasured({ heightCm: 180, waistCm: 88 }, entries('height', 'waist'), seenNow(), 'si', 'earlier');
+    expect(outcome).toEqual({ kind: 'failed', staged: { saved: [], inserted: [] } });
+    expect([recordMeasured().heightCm, recordMeasured().waistCm]).toEqual([178, undefined]);
+  });
+
   it('review A4: a row or height the person did not see writes nothing, and is reported as changed', async () => {
     await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase());
     const seen = seenNow();
@@ -271,11 +278,9 @@ describe('US-74 AC3: the results are the plan\'s own', () => {
     expect(noWaist.target).toBe('<89 cm');
   });
 
-  it('the target waist is the full app\'s target line, in both units', () => {
-    // The full app's grid line is "Target: " and this number with its unit.
-    expect(`Target: ${resultsFor({ heightCm: 178 }, 'si')!.target}`).toBe(rowTarget('waist', 'si', null, { heightCm: 178 })!.full);
-    expect(resultsFor({ heightCm: 178 }, 'si')!.target).toBe('<89 cm');
-    expect(`Target: ${resultsFor({ heightCm: 178 }, 'conventional')!.target}`).toBe(rowTarget('waist', 'conventional', null, { heightCm: 178 })!.full);
+  it('shows the waist threshold in both units', () => {
+    expect(resultsFor({ heightCm: 178 }, 'si')!.target).toBe(`<${healthyWaistBelow(178, 'si')} cm`);
+    expect(resultsFor({ heightCm: 178 }, 'conventional')!.target).toBe(`<${healthyWaistBelow(178, 'conventional')} in`);
   });
 
   it('a known minor on record gets the plan\'s minor reading: BMI with no grade', async () => {

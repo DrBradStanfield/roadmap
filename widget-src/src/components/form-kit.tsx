@@ -1,18 +1,12 @@
 // The form's shared helpers and state: what InputPanel hands each of its
 // sections (screening first; more to follow as InputPanel splits).
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { openHistoryLightbox } from '../lib/roadmap-data';
 import { describedBy } from '../lib/aria';
 import type { useRangeWait } from '../lib/useRangeWait';
 import type { HealthInputs, ScreeningInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import type { FormField } from '@roadmap/health-core/input-form';
 import { OFF_LIST_LABEL } from '@roadmap/health-core/medication-form';
-
-/** Every surface opens metric history in the local lightbox. */
-export const interceptHistory = (metric: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
-  if (openHistoryLightbox(metric, e.currentTarget)) e.preventDefault();
-};
 
 /** Focuses an element by id on the next frame, once React has drawn it. */
 export const focusById = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
@@ -58,8 +52,8 @@ export interface ScreeningDraw {
 }
 
 /** A screening question as both screening cards draw it: a month through the month picker, a choice as a select
- *  under its label (id: its key with hyphens unless given), `after` beneath it. Null for any other kind. */
-export function screeningField(field: FormField, scr: ScreeningInputs, draw: ScreeningDraw, { id, after }: { id?: string; after?: ReactNode } = {}) {
+ *  under its label (id: its key with hyphens unless given). Null for any other kind. */
+export function screeningField(field: FormField, scr: ScreeningInputs, draw: ScreeningDraw, { id }: { id?: string } = {}) {
   if (field.kind === 'month') return draw.renderScreeningDateInput(scr, field.key, field.label, { futureOnly: field.when === 'future', min: field.min });
   if (field.kind !== 'choice') return null;
   const selectIdOf = id ?? selectId(field.key);
@@ -67,7 +61,6 @@ export function screeningField(field: FormField, scr: ScreeningInputs, draw: Scr
     <div className="health-field">
       <label htmlFor={selectIdOf}>{field.label}</label>
       <select id={selectIdOf} {...fieldChoice(field, (value) => draw.writeScreening(scr, field.key, value))}/>
-      {after}
     </div>
   );
 }

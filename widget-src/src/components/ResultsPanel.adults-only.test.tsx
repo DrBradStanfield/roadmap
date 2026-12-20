@@ -59,8 +59,7 @@ describe('US-07 AC6: a minor\'s tiles hold values, not adult readings', () => {
     expect(container.querySelectorAll('.stat-status')).toHaveLength(0);
     for (const tile of tiles) {
       expect(tile.querySelector('.stat-value')?.textContent?.trim()).not.toBe('');
-      // No "Why?" expansion: each one explains an adult reading.
-      expect(tile.classList.contains('stat-card-clickable')).toBe(false);
+      expect(tile.querySelector('.stat-status')).toBeNull();
     }
   });
 
@@ -72,7 +71,7 @@ describe('US-07 AC6: a minor\'s tiles hold values, not adult readings', () => {
     const { container } = render(<ResultsPanel results={results} isValid tiles={results ? statTiles(results, { unitSystem: 'si' }) : []} />);
     const labels = Array.from(container.querySelectorAll('.stat-label')).map((l) => l.textContent);
     expect(labels).toEqual(expect.arrayContaining(['BMI', 'Ideal body weight', 'Protein target', 'LDL cholesterol', 'eGFR', 'Lp(a)', 'HbA1c']));
-    expect(container.querySelectorAll('.stat-status').length).toBeGreaterThanOrEqual(6);
+    expect([...container.querySelectorAll('.stat-status')].map(s => s.parentElement?.querySelector('.stat-label')?.textContent)).toEqual(['Ideal body weight']);
   });
 });
 

@@ -32,8 +32,8 @@ afterEach(() => {
 });
 
 const row: RowModel = {
-  subject: { kind: 'core', metric: 'waist' }, label: 'Waist-to-height', target: 'Normal <0.5', day: '2025-02-01',
-  latest: '0.53', previous: '0.50', unit: '', trend: [0.4, 0.6, 0.5], tint: '#5b5bd6', status: 'warn', graded: 'waist',
+  subject: { kind: 'core', metric: 'waist' }, label: 'Waist-to-height', detail: null, day: '2025-02-01',
+  latest: '0.53', previous: '0.50', unit: '', trend: [0.4, 0.6, 0.5], tint: '#5b5bd6',
 };
 
 it('US-62 AC8b: draws the row, its trend filling its box, when measureText answers nothing', () => {

@@ -15,11 +15,13 @@ export function generatedFiles(): Record<string, string> {
     'engine/contract.schema.json': contractSchemaJson(),
     'HealthRoadmap/Engine/Generated/EngineContract.swift': engineContractSwift(),
     'HealthRoadmap/Engine/Generated/EngineScreen.swift': answerFile('screen'),
+    'HealthRoadmap/Engine/Generated/EngineDocuments.swift': answerFile('documents'),
     'HealthRoadmap/Engine/Generated/EngineAnswers.swift': answerFile('answers'),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
-    'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading'),
+    'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading') + libraryDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
+    'HealthRoadmap/Engine/Generated/EngineSupplements.swift': answerFile('supplements'),
   };
 }
 
@@ -97,7 +99,7 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'answers' | 'optional' | 'moveTest' | 'libraryReading';
+export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'libraryReading' | 'supplements';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
@@ -107,10 +109,15 @@ export function typeGroup(schema: Schema) {
   const move = reached(['MoveTestAnswer'], schema.types);
   // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
   const library = reached(['LibraryReading'], schema.types);
+  // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
+  const documents = reached(['ShelfDocuments'], schema.types);
+  // US-06 AC36: the supplement sheets' answers in a file of their own, so the optional answers stay under the size cap.
+  const supplements = reached(['SupplementDoseSave', 'SupplementSearch'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
-    if (optional.has(name)) return move.has(name) ? 'moveTest' : library.has(name) ? 'libraryReading' : 'optional';
-    return screen.has(name) ? 'screen' : 'answers';
+    if (optional.has(name)) return move.has(name) ? 'moveTest' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : 'optional';
+    if (screen.has(name)) return documents.has(name) ? 'documents' : 'screen';
+    return 'answers';
   };
 }
 
@@ -129,7 +136,7 @@ function swiftTypes(schema: Schema, group: Group): string[] {
   return Object.entries(schema.types).filter(([name]) => file(name) === group).flatMap(([name, shape]) => {
     if (shape.type === 'enum') return ['', ...swiftEnum(name, shape.values, shape.open, shape.names)];
     if (shape.type === 'union') return ['', ...swiftUnion(name, shape, read.has(name), hashable(name))];
-    if (group === 'screen' || group === 'answers') return ['', ...answerStruct(name, shape.fields)];
+    if (group === 'screen' || group === 'documents' || group === 'answers') return ['', ...answerStruct(name, shape.fields)];
     return ['', ...swiftStruct(name, shape.fields, hashable(name))];
   });
 }
@@ -165,10 +172,13 @@ const native: Record<string, string> = {
   'HealthWrite.version': 'Int64',
   'MyDataProfile.alcohol': 'Lenient<MyData.Alcohol>', 'RecordMedicineRow.status': 'MyData.MedicineStatus',
   'Vo2MaxBand.band': 'Vo2MaxBand.Key', 'ShelfDocument.blocks': 'SentBlocks',
+  'MetricHistory.singleReadingLine': 'Lenient<String>',
   'MetricHistory.markers': 'Lenient<[Lenient<HistoryMarker>]>',
   'Suggestion.link': 'URL', 'USProduct.url': 'URL', 'PlanReference.url': 'URL',
+  // US-72 AC22: a later field of a save's answer reads as nil when it does not read, never failing the save.
+  'HealthRecordCounts.held': 'Lenient<Bool>', 'HealthRecordCounts.lines': 'Lenient<[String]>',
 };
-const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows']);
+const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows', 'topicLabels']);
 function answerStruct(name: string, fields: WireField[]): string[] {
   const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments', 'USProduct'].includes(name);
   const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
@@ -176,7 +186,9 @@ function answerStruct(name: string, fields: WireField[]): string[] {
   const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem'].includes(name) ? 'Codable' : 'Decodable',
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
-    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && field.name === 'alcoholQuestion';
+    // US-73 AC19, AC23, US-77 AC46, AC48: a later field inside a required shape reads as nil when it does not read, never failing its shape.
+    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && field.name === 'alcoholQuestion'
+      || name === 'SupplementsView' && field.name === 'layout' || name === 'PhonePlanRows' && ['egfrOnPage', 'listsPsa', 'offersPsa'].includes(field.name);
     const type = native[`${name}.${field.name}`] ?? (lenient ? `Lenient<${swiftType(field)}>` : swiftType(field));
     const fallback = name === 'CloudEraseAnswer' && field.type === 'bool';
     return `    ${field.optional ? 'var' : 'let'} ${field.name}: ${type}${!fallback && (field.optional || field.nullable) ? '?' : ''}`;
@@ -200,7 +212,7 @@ function answerStruct(name: string, fields: WireField[]): string[] {
 
 function swiftStruct(name: string, fields: WireField[], hashable: boolean): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return [`struct ${name}: Codable, Equatable, ${hashable ? 'Hashable, ' : ''}Sendable {`, ...fields.map((field) => `    let ${field.name}: ${fieldType(field)}`), '}'];
+  return [`struct ${name}: Codable, Equatable, ${hashable ? 'Hashable, ' : ''}Sendable {`, ...fields.map((field) => `    let ${field.name}: ${native[`${name}.${field.name}`] ?? swiftType(field)}${field.optional || field.nullable ? '?' : ''}`), '}'];
 }
 
 const SWIFT_KEYWORDS = new Set(['associatedtype', 'break', 'case', 'catch', 'class', 'continue', 'default', 'defer', 'deinit', 'do', 'else',
@@ -277,7 +289,16 @@ function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, deco
   return lines;
 }
 
-/** EngineDoors.swift: one typed method per door on HealthEngine, the app's only way to a door. */
+/** The library's optional doors, generated beside its reading types so EngineDoors.swift stays under the size cap. */
+const LIBRARY_DOORS: readonly string[] = ['libraryReadingJson', 'libraryFigureJson', 'guideLinkFor'];
+
+/** The library's optional doors' methods, an extension of HealthEngine at the end of EngineLibraryReading.swift. */
+function libraryDoorsSwift(schema = contractSchema()): string {
+  return ['', 'extension HealthEngine {', ...LIBRARY_DOORS.flatMap((name) => swiftDoor(name, schema.doors[name])), '}'].join('\n') + '\n';
+}
+
+/** EngineDoors.swift: one typed method per door on HealthEngine, the app's only way to a door (the library's
+ *  optional doors are in EngineLibraryReading.swift). */
 export function engineDoorsSwift(schema = contractSchema()): string {
   const lines = [HEADER(contractHash()), 'import Foundation', 'import JavaScriptCore', '', 'extension HealthEngine {'];
   // The manual import needs the whole medicine flow, including the list and choice save.
@@ -288,7 +309,7 @@ export function engineDoorsSwift(schema = contractSchema()): string {
   }
   lines.push('', '    static func medicineDoorsAvailable(_ optionalCall: (String) -> Bool) -> Bool {',
     ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }');
-  for (const [name, door] of Object.entries(schema.doors)) lines.push(...swiftDoor(name, door));
+  for (const [name, door] of Object.entries(schema.doors)) if (!LIBRARY_DOORS.includes(name)) lines.push(...swiftDoor(name, door));
   for (const [name, payload] of Object.entries(schema.eventPayloads)) {
     const method = `read${name[0].toUpperCase()}${name.slice(1)}Event`;
     const type = swiftType(payload);

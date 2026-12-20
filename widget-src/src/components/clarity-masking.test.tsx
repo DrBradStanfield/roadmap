@@ -156,12 +156,9 @@ describe('Clarity masking — health values never reach a session recording', ()
     expect(rootTag![0]).toContain('data-clarity-mask="true"');
   });
 
-  it('masks the two remaining <body> portals that show health values', () => {
-    // Lab values under review, and the full history lightbox.
+  it('masks the upload review portal', () => {
     expect(/<div\s+className="upload-modal-backdrop"\s+data-clarity-mask="true"/
       .test(src('./UploadModal.tsx'))).toBe(true);
-    expect(/className="hr-modal hr-modal--wide"\s+data-clarity-mask="true"/
-      .test(src('../../standalone/history-lightbox.tsx'))).toBe(true);
   });
 
   it('masks the chat banners: the profile proposal names a sex and height (US-16 AC2)', () => {
