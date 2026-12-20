@@ -3,7 +3,7 @@ import SwiftUI
 
 struct HealthRecordsPage: View {
     let health: AppleHealthSync
-    /// Add medical records closes its sheet. Settings pops just this page.
+    /// Upload labs closes its sheet. Settings pops just this page.
     let done: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var summary: HealthRecordsImport.Summary

@@ -120,7 +120,7 @@ extension HealthRecordsImport.Ended {
 
 /// The words Health Records is named with (US-72 AC20, the owner's).
 enum HealthRecordsText {
-    /// The source row in Add medical records, and the page it opens.
+    /// The source row in Upload labs, and the page it opens.
     static let source = "Apple Health"
     static let sourceDetail = "Lab results and medicines from Health Records"
     static let sourceFooter = "Lab results and medicines your healthcare provider sent to the Health app. The app reads those and nothing else from your health records."

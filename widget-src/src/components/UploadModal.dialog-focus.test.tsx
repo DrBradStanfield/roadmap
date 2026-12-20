@@ -30,20 +30,20 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 function Page({ startOpen = false, mounted = true, withOpener = true }: { startOpen?: boolean; mounted?: boolean; withOpener?: boolean }) {
   const [open, setOpen] = useState<UploadOpen>(startOpen && { opener: null });
   return <>
-    {withOpener && <button type="button" onClick={e => setOpen({ opener: e.currentTarget })}>Upload lab results</button>}
+    {withOpener && <button type="button" onClick={e => setOpen({ opener: e.currentTarget })}>Upload labs</button>}
     <button type="button">Somewhere else</button>
     {mounted && <UploadModal open={!!open} opener={open ? open.opener : null} onOpen={() => setOpen({ opener: null })} onClose={() => setOpen(false)} onComplete={() => {}} unitSystem="si" />}
   </>;
 }
 
 function openFromButton() {
-  const opener = screen.getByRole('button', { name: 'Upload lab results' });
+  const opener = screen.getByRole('button', { name: 'Upload labs' });
   opener.focus();
   fireEvent.click(opener);
   return opener;
 }
 
-const title = () => screen.getByRole('heading', { name: 'Upload Health Records' });
+const title = () => screen.getByRole('heading', { name: 'Upload labs' });
 
 beforeEach(() => { vi.mocked(getDocumentArchiveMode).mockReturnValue('cloud'); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); delete uploadStub.api; });
@@ -52,7 +52,7 @@ describe('US-12 AC4a: the upload window is a dialog', () => {
   it('is a modal dialog named by its title', () => {
     render(<Page />);
     openFromButton();
-    const dialog = screen.getByRole('dialog', { name: 'Upload Health Records' });
+    const dialog = screen.getByRole('dialog', { name: 'Upload labs' });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.className).toBe('upload-modal');
     expect(dialog.contains(title())).toBe(true);
@@ -192,7 +192,7 @@ describe('US-12 AC4a: inside a theme\'s <main tabindex="-1">, where Safari puts 
     render(<main tabIndex={-1}><Page /></main>);
     document.querySelector('main')!.focus();
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
-    const opener = screen.getByRole('button', { name: 'Upload lab results' });
+    const opener = screen.getByRole('button', { name: 'Upload labs' });
     fireEvent.click(opener);
     const heading = title();
     expect(document.activeElement).toBe(heading);

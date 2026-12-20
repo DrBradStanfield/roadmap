@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What "Add medical records" does, drawn before anything is picked (US-52 AC13b, Brad
+/// What "Upload labs" does, drawn before anything is picked (US-52 AC13b, Brad
 /// 2026-10-22), as the sync diagram explains sync before Connect: a lab report and a
 /// clinic letter are read, their results lift off the page and land in the person's
 /// record, each with a tick for the check before it is saved. Still under Reduce Motion.

@@ -1,3 +1,6 @@
+import { MEDICATION_KEYS, isEscalationKey } from './upsert-schemas';
+import { recordMedicineRows } from './record-medicine-rows';
+import { MEDICATION_TEXT } from './medication-fields';
 import { describe, expect, it } from 'vitest';
 import { recordedTime, medicationAnnotations, medicationChanges, type MedicationChange } from './medication-annotations';
 import type { FileMedication } from './roadmap-file';
@@ -9,6 +12,18 @@ const event = (overrides: Partial<MedicationChange> = {}): MedicationChange => (
 });
 
 describe('US-06 AC4: medication chart annotations', () => {
+  it.each(MEDICATION_KEYS.filter(key => !isEscalationKey(key)))('names the class %s on every chart', medicationKey => {
+    const label = medicationKey === 'metformin' ? MEDICATION_TEXT.metforminLabel
+      : recordMedicineRows([]).find(row => row.key === medicationKey)?.label;
+    expect(label).toBeTruthy();
+    expect(label).not.toBe(medicationKey);
+    for (const drugName of ['none', 'yes', medicationKey]) {
+      const pins = Object.values(medicationAnnotations([event({ medicationKey, drugName, changeType: 'stopped' })])).flat();
+      expect(pins.length).toBeGreaterThan(0);
+      for (const pin of pins) expect(pin.label).toBe(`Recorded stop: ${label}`);
+    }
+  });
+
   it('labels each recorded action and preserves stops for every non-taking status', () => {
     const rows = [event(), event({ changeType: 'dose_changed', doseValue: 40 }),
       event({ changeType: 'switched', drugName: 'rosuvastatin', doseValue: 10 }),

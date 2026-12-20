@@ -1,7 +1,7 @@
 import { useRef, useEffect, useId, useMemo, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { UnitSystem, MetricType } from '@roadmap/health-core/units';
-import { UPLOAD_EXPLAINER_TEXT } from '@roadmap/health-core/upload-text';
+import { UPLOAD_LABS_LABEL, UPLOAD_EXPLAINER_TEXT } from '@roadmap/health-core/upload-text';
 import { FileNotices } from './UploadNotices';
 import { UploadExplainer } from './UploadExplainer';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -93,7 +93,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
       {open && <span tabIndex={0} onFocus={() => focusEnd(dialogRef.current!, 'last')} />}
       <div ref={dialogRef} className={`upload-modal${isMobile ? ' upload-modal--mobile' : ''}`} role="dialog" aria-modal={open} aria-labelledby={titleId}>
         <div className="upload-modal-header">
-          <h3 id={titleId} ref={titleRef} tabIndex={-1}>Upload Health Records</h3>
+          <h3 id={titleId} ref={titleRef} tabIndex={-1}>{UPLOAD_LABS_LABEL}</h3>
           <button className="upload-modal-close" onClick={handleClose} aria-label="Close">&times;</button>
         </div>
 
