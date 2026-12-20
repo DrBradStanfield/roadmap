@@ -141,7 +141,7 @@ function driveRefusal(client: McpClientLabel): string {
 /** Why one file could not be read, as a closed word the assistant can act on. */
 function failureReason(error: unknown): ImportFileReason {
   if (isNetworkOrTimeoutError(error)) return 'time';
-  if (error instanceof Error && /status 400/.test(error.message)) return 'too_large';
+  if (error instanceof Error && /status 413\b/.test(error.message)) return 'too_large';
   if (error instanceof ExtractionStopError) return error.code;
   return 'unreadable';
 }
