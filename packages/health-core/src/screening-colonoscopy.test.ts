@@ -414,7 +414,7 @@ describe('US-07 AC1j: the evidence, the algorithm doc and the page carry the app
   });
 
   it('N1: PSA\'s plan line reads "PSA\'s line is 4.0." with no parenthetical', () => {
-    expect(ALGO).toContain('creatinine has none; PSA\'s line is 4.0. The label lines');
+    expect(ALGO).toContain('creatinine has none; PSA\'s line is 4.0. `LIMIT_LABEL_CUTOFFS` holds');
     expect(ALGO).not.toContain('(lab-limits, Change 3)');
   });
 
