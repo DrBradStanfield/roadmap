@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/record-medicine-sheet.ts medicineSheet: the iPhone's medicine sheet (ios/HealthRoadmap/MyData/MedicationsSection.swift MedicineSheet choice, layout(status:row:choice:), answer) for each class row of recordMedicineRows([]). `written`: recordMedicineWrite takes the answer. `openings`: what the sheet opens on for what the record holds (Swift start()), then the answer and whether the write takes it. `medicineChanges`: a new medicine picked (Swift onChange(of: drug)) clears a listed dose the new medicine does not list.",
+  "reference": "packages/health-core/src/record-medicine-sheet.ts medicineSheet: the iPhone's medicine sheet (ios/HealthRoadmap/MyData/MedicationsSection.swift MedicineSheet choice, layout(status:row:choice:), answer) for each class row of recordMedicineRows([]). `written`: recordMedicineWrite takes the answer. `openings`: what the sheet opens on for what the record holds (Swift start()), then the answer and whether the write takes it. `medicineChanges`: a new medicine picked (Swift onChange(of: drug)) clears a listed dose the new medicine does not list. heldDoses covers US-79 AC35 on the web. Regenerate with REGENERATE_MEDICINE_SHEET=1 npx vitest run medicine-sheet-cases --configLoader runner.",
   "cases": [
     {
       "name": "statin: not taking saves the status alone, words under the status",
@@ -975,28 +975,28 @@
       "written": true
     },
     {
-      "name": "ezetimibe, 5 mg recorded (not listed, no typed dose for the class): opens on the typed box, the answer is built, and the write refuses it",
+      "name": "ezetimibe, 10 mg recorded opens on the listed dose",
       "key": "ezetimibe",
       "record": {
         "status": "taking",
         "drug": "ezetimibe",
-        "dose": 5
+        "dose": 10
       },
       "held": {
         "status": "taking",
         "drug": "ezetimibe",
         "dose": {
-          "kind": "typed",
-          "text": "5"
+          "kind": "listed",
+          "mg": 10
         }
       },
       "answer": {
         "key": "ezetimibe",
         "status": "taking",
         "drug": "ezetimibe",
-        "dose": 5
+        "dose": 10
       },
-      "written": false
+      "written": true
     },
     {
       "name": "statin, not taking recorded: opens on Not taking",
@@ -1160,6 +1160,87 @@
         "status": "taking",
         "drug": "other",
         "dose": null
+      }
+    }
+  ],
+  "heldDoses": [
+    {
+      "key": "pcsk9i",
+      "drug": "yes",
+      "dose": 140,
+      "held": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": {
+          "kind": "held",
+          "mg": 140
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": {
+          "kind": "held",
+          "mg": 140
+        }
+      },
+      "answer": "unchanged"
+    },
+    {
+      "key": "ezetimibe",
+      "drug": "ezetimibe",
+      "dose": 5,
+      "listed": 10,
+      "held": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "held",
+          "mg": 5
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "held",
+          "mg": 5
+        }
+      },
+      "answer": {
+        "key": "ezetimibe",
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": 10
+      }
+    },
+    {
+      "key": "bempedoic_acid",
+      "drug": "bempedoic_acid",
+      "dose": 90,
+      "change": "bempedoic_acid_ezetimibe",
+      "listed": 180,
+      "held": {
+        "status": "taking",
+        "drug": "bempedoic_acid",
+        "dose": {
+          "kind": "held",
+          "mg": 90
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": null
+      },
+      "answer": {
+        "key": "bempedoic_acid",
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": 180
       }
     }
   ]

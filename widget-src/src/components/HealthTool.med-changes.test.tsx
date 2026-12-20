@@ -418,3 +418,57 @@ describe('US-16 AC2 / US-09: erasing the data clears the pending chat Undo', () 
     expect(await recorded()).toEqual({});
   });
 });
+
+describe('US-79 AC35 held doses', () => {
+  it.each([
+    ['pcsk9i', /^PCSK9/, 'yes', 140],
+    ['ezetimibe', /^Ezetimibe/, 'ezetimibe', 5],
+    ['bempedoic_acid', /^Bempedoic/, 'bempedoic_acid', 90],
+  ] as const)('shows %s as text and closes without writing', async (key, label, drug, dose) => {
+    const view = await pageWith(LDL_3, [[key, drug, dose]]);
+    const before = structuredClone(recordFileSync()!.medications);
+    const history = await rowCounts();
+    const sheet = openRecordSheet(view, label);
+    expect(sheet.getByText(`${dose} mg`).tagName).toBe('SPAN');
+    expect(sheet.queryByRole('textbox')).toBeNull();
+    fireEvent.click(sheet.getByText('Save'));
+    expect(view.container.querySelector('dialog')).toBeNull();
+    await settle();
+    expect(recordFileSync()!.medications).toEqual(before);
+    expect(await rowCounts()).toEqual(history);
+  });
+
+  it.each([
+    ['ezetimibe', /^Ezetimibe/, 'ezetimibe', 5, '10', 'ezetimibe@10'],
+    ['ezetimibe', /^Ezetimibe/, 'ezetimibe', 5, 'unknown', 'ezetimibe@null'],
+    ['pcsk9i', /^PCSK9/, 'yes', 140, 'unknown', 'yes@null'],
+    ['bempedoic_acid', /^Bempedoic/, 'bempedoic_acid', 90, '180', 'bempedoic_acid_ezetimibe@180'],
+  ] as const)('replaces %s with %s %s %i → %s', async (key, label, drug, dose, value, expected) => {
+    const view = await pageWith(LDL_3, [[key, drug, dose]]);
+    const sheet = openRecordSheet(view, label);
+    expect(sheet.getByText(`${dose} mg`).tagName).toBe('SPAN');
+    if (key === 'bempedoic_acid') {
+      fireEvent.change(sheet.getByLabelText('Medicine'), { target: { value: 'bempedoic_acid_ezetimibe' } });
+      expect((sheet.getByText('Save') as HTMLButtonElement).disabled).toBe(true);
+    }
+    fireEvent.change(sheet.getByLabelText('Dose'), { target: { value } });
+    fireEvent.click(sheet.getByText('Save'));
+    await settle();
+    expect((await recorded())[key]).toBe(expected);
+  });
+});
+
+it('US-79 AC35 shows the recorded unit and saves only the status on leaving Taking', async () => {
+  await seedGuest(BMI_32, LDL_3);
+  await saveMedication('pcsk9i', 'yes', 1, 'mL', getShownErase());
+  await flushRoadmapStore();
+  const view = render(<HealthTool />);
+  await view.findByText('PCSK9 inhibitor');
+  const sheet = openRecordSheet(view, /^PCSK9/);
+  expect(sheet.getByText('1 mL')).toBeTruthy();
+  fireEvent.change(sheet.getByLabelText('Status'), { target: { value: 'notTaking' } });
+  expect(sheet.queryByText('1 mL')).toBeNull();
+  fireEvent.click(sheet.getByText('Save'));
+  await settle();
+  expect((await recorded()).pcsk9i).toBe('no@null');
+});

@@ -255,11 +255,11 @@ it('US-79 AC29 a held off-list dose stays with its own medicine, never moves to 
   await view.findByText(/Bempedoic acid 90 mg/);
   const sheet = openRecordSheet(view, /^Bempedoic/);
   const dose = sheet.getByLabelText('Dose') as HTMLSelectElement;
-  expect(dose.selectedOptions[0].textContent).toBe('90 mg');
+  expect(sheet.getByText('90 mg').tagName).toBe('SPAN');
   expect(dose.selectedOptions[0].disabled).toBe(true);
   fireEvent.change(sheet.getByLabelText('Medicine'), { target: { value: 'bempedoic_acid_ezetimibe' } });
   expect((sheet.getByText('Save') as HTMLButtonElement).disabled).toBe(true);
-  expect((sheet.getByLabelText('Dose') as HTMLSelectElement).selectedOptions[0].textContent).not.toBe('90 mg');
+  expect(sheet.queryByText('90 mg')).toBeNull();
   fireEvent.change(sheet.getByLabelText('Dose'), { target: { value: '180' } });
   fireEvent.click(sheet.getByText('Save'));
   await view.findByText(/Bempedoic acid with Ezetimibe 180 mg/);

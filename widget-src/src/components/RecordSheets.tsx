@@ -9,7 +9,7 @@ import { pieces } from '@roadmap/health-core/library/pieces';
 import { monthYear } from '../lib/my-data-rows';
 import { recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { medicineSheet, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
 import { useModalDialog } from '../lib/use-dialog';
 import type { recordScreen } from '../lib/roadmap-data';
 import { LibrarySources } from './library/LibrarySources';
@@ -20,11 +20,10 @@ import type { PlanView } from './ResultsPanel';
 
 type Screen = NonNullable<ReturnType<typeof recordScreen>>;
 type Question = NonNullable<Screen['plan']['questions']>['cards'][number];
-type Dose = { kind: 'empty' } | { kind: 'listed'; mg: number } | { kind: 'typed'; text: string } | { kind: 'unknown' };
-type Medicine = { kind: 'medicine'; row: MedicineRow; status: MedicineStatus; drug: string | null; dose: Dose; opener: HTMLElement };
+type Medicine = SheetAnswers & { kind: 'medicine'; row: MedicineRow; opener: HTMLElement };
 export type Sheet = { kind: 'closed' } | Medicine | { kind: 'released'; id: string; opener: HTMLElement } | { kind: 'question' | 'screening'; id: string; opener: HTMLElement };
 type Action = Exclude<Sheet, Medicine | { kind: 'released' }> | { kind: 'open' | 'close' | 'drop' } | { kind: 'medicine'; row: MedicineRow; opener: HTMLElement }
-  | { kind: 'status'; status: MedicineStatus } | { kind: 'drug'; drug: string } | { kind: 'dose'; dose: Dose };
+  | { kind: 'status'; status: MedicineStatus } | { kind: 'drug'; drug: string } | { kind: 'dose'; dose: SheetDose };
 export type Send = (event: Action) => void;
 
 export function sheetTransition(state: Sheet, event: Action): Sheet {
@@ -33,24 +32,9 @@ export function sheetTransition(state: Sheet, event: Action): Sheet {
     case 'close': return state.kind === 'released' ? { ...state, kind: 'screening' } : state;
     case 'drop': return state.kind === 'released' ? { kind: 'closed' } : state;
     case 'question': case 'screening': case 'closed': return event;
-    case 'medicine': {
-      const { row } = event;
-      const drug = row.choices.length === 1 ? row.choices[0].value : row.drug;
-      const choice = row.choices.find(c => c.value === drug);
-      const dose: Dose = row.dose == null ? row.status === 'taking' ? { kind: 'unknown' } : { kind: 'empty' }
-        : choice?.doses.includes(row.dose) ? { kind: 'listed', mg: row.dose } : { kind: 'typed', text: String(row.dose) };
-      return { ...event, status: row.status ?? 'taking', drug, dose };
-    }
+    case 'medicine': return { ...event, ...sheetStart(event.row) };
     case 'status': return state.kind === 'medicine' ? { ...state, status: event.status } : state;
-    case 'drug': {
-      if (state.kind !== 'medicine') return state;
-      const choice = state.row.choices.find(c => c.value === event.drug);
-      const dose = state.dose;
-      // A dose the new medicine does not list goes; so does a held off-list dose of a fixed-dose class.
-      const gone = dose.kind === 'listed' ? !choice?.doses.includes(dose.mg)
-        : dose.kind === 'typed' && !state.row.typedDose && event.drug !== state.row.drug;
-      return { ...state, drug: event.drug, dose: gone ? { kind: 'empty' } : dose };
-    }
+    case 'drug': return state.kind === 'medicine' ? { ...state, ...sheetPickMedicine(state.row, state, event.drug) } : state;
     case 'dose': return state.kind === 'medicine' ? { ...state, dose: event.dose } : state;
   }
 }
@@ -100,17 +84,18 @@ export function Medicines({ rows, send }: { rows: MedicineRow[]; send: Send }) {
 
 const statuses = { taking: 'Taking', notTaking: 'Not taking', notTolerated: 'Not tolerated' };
 
+export function medicineDecision(state: Medicine) {
+  const sheet = medicineSheet(state.row, state);
+  const { answer } = sheet;
+  return { ...sheet, write: answer && answer !== 'unchanged' ? recordMedicineWrite(answer) : answer };
+}
+
 function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; save: (answer: RecordMedicationSave) => void }) {
   const { row, drug, dose, status, opener } = state;
-  const choice = row.choices.find(c => c.value === drug);
-  const needsDose = status === 'taking' && choice && (choice.doses.length > 0 || row.typedDose);
-  const mg = dose.kind === 'typed' ? parseLocalisedNumber(dose.text) : dose.kind === 'listed' ? dose.mg : null;
-  // A fixed list can hold a legacy dose. Validate the other fields with no new dose.
-  const held = needsDose && !row.typedDose && dose.kind === 'typed';
-  const answer = needsDose && (dose.kind === 'empty' || mg === undefined) ? null
-    : recordMedicineWrite({ key: row.key, status, drug, dose: needsDose && !held ? mg ?? null : null });
-  const actions = <button type="button" className="mh-ready-btn" disabled={!answer} onClick={() => {
-    if (answer) { save(held ? { ...answer, doseValue: row.dose, doseUnit: 'mg' } : answer); send({ kind: 'closed' }); }
+  const { layout, choice, write } = medicineDecision(state);
+  const actions = <button type="button" className="mh-ready-btn" disabled={!write} onClick={() => {
+    if (write && write !== 'unchanged') save(write);
+    send({ kind: 'closed' });
   }}>Save</button>;
   return <Dialog title={row.label} opener={opener} send={send} actions={actions}>
     <label className="health-field">Status
@@ -118,26 +103,27 @@ function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; sav
         {Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </label>
-    {status === 'taking' && row.choices.length > 1 && <label className="health-field">Medicine
+    {layout.medicine && <label className="health-field">Medicine
       <select value={drug ?? ''} onChange={e => send({ kind: 'drug', drug: e.target.value })}>
         <option disabled value="">Add</option>
         {row.choices.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
       </select>
     </label>}
-    {needsDose && <label className="health-field">Dose
-      <select value={dose.kind === 'listed' ? dose.mg : dose.kind} onChange={e => {
+    {layout.dose && dose?.kind === 'held' && <span className="mh-record-value">{dose.mg} {row.doseUnit ?? 'mg'}</span>}
+    {layout.dose && choice && <label className="health-field">Dose
+      <select value={dose?.kind === 'listed' ? dose.mg : dose?.kind === 'notSure' ? 'unknown' : dose?.kind ?? 'empty'} onChange={e => {
         const value = e.target.value;
         send({ kind: 'dose', dose: value === 'typed' ? { kind: 'typed', text: '' }
-          : value === 'unknown' ? { kind: 'unknown' } : { kind: 'listed', mg: Number(value) } });
+          : value === 'unknown' ? { kind: 'notSure' } : { kind: 'listed', mg: Number(value) } });
       }}>
         <option disabled value="empty">Add dose</option>
         {choice.doses.map(d => <option key={d} value={d}>{d} mg</option>)}
-        {held && <option disabled value="typed">{row.dose} mg</option>}
+        {dose?.kind === 'held' && <option disabled value="held">Keep recorded dose</option>}
         {row.typedDose && <option value="typed">Other</option>}
         <option value="unknown">Not sure</option>
       </select>
     </label>}
-    {needsDose && dose.kind === 'typed' && row.typedDose && <label className="health-field">Dose <span>mg</span>
+    {layout.dose && dose?.kind === 'typed' && <label className="health-field">Dose <span>mg</span>
       <input inputMode="decimal" value={dose.text} onChange={e => send({ kind: 'dose', dose: { kind: 'typed', text: e.target.value } })}/>
     </label>}
   </Dialog>;
