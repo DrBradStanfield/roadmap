@@ -72,7 +72,7 @@ const SOURCED: Record<string, Array<{ says: string; in: Source; as: string }>> =
     { says: 'by about 25 to 30%', in: 'evidence', as: 'approximately 25–30%' },
   ],
   // Knowler 2002 (DPP): 31% fewer cases with metformin, 58% with lifestyle (Brad 2026-10-27, option A).
-  metformin: [{ says: 'by about a third', in: 'evidence', as: 'by about a third versus placebo; lifestyle change did more' }],
+  metformin: [{ says: 'by about a third', in: 'html', as: 'by about a third versus placebo, less than lifestyle change did [122]' }],
   // The Apple Health guides (AC7): roadmap_text.html states each new number with its citation.
   resting_heart_rate: [
     { says: '46 studies, each 10 bpm higher was linked with about 9% higher risk of death', in: 'html',

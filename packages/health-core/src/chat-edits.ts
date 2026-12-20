@@ -31,7 +31,7 @@ import { escalationOptions } from './escalation-options';
 import { isCalendarDay } from './measurement-history';
 import { asTyped } from './typed-number';
 import {
-  BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_NAMES, METFORMIN_OPTIONS, PCSK9I_OPTIONS, SGLT2I_NAMES, STATIN_NAMES,
+  BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_NAMES, PCSK9I_OPTIONS, SGLT2I_NAMES, STATIN_NAMES,
   type HealthInputs,
 } from './types';
 
@@ -58,13 +58,13 @@ function fieldToMetric(field: string): MetricType | null {
 // Medication answers (US-16 AC3)
 // ---------------------------------------------------------------------------
 
-type MedicationKey = (typeof MEDICATION_KEYS)[number];
+export const EDITABLE_MEDICATION_KEYS = MEDICATION_KEYS.filter(key => key !== 'metformin');
+type MedicationKey = (typeof EDITABLE_MEDICATION_KEYS)[number];
 
 /** Each medication question's own answers, as its form saves them, with the form's words. */
 export const MEDICATION_ANSWERS: Record<MedicationKey, ReadonlyArray<{ value: string; label: string }>> = {
   statin: STATIN_NAMES, ezetimibe: EZETIMIBE_OPTIONS, statin_escalation: escalationOptions(null), pcsk9i: PCSK9I_OPTIONS,
   bempedoic_acid: BEMPEDOIC_ACID_OPTIONS, glp1: GLP1_NAMES, glp1_escalation: escalationOptions(null), sglt2i: SGLT2I_NAMES,
-  metformin: METFORMIN_OPTIONS,
 };
 /** The drug names a drug question takes that the form does not list (Brad 2026-11-02): drug-shaped by the class's
  *  stems (-vastatin; -glutide, -enatide and the named GLP-1 agonists; -gliflozin), or a known brand. Bare "semaglutide" is asked about: injection or tablet. */
@@ -95,14 +95,14 @@ const brandsOf = ({ value, label }: { value: string; label: string }): Array<[st
 /** The user's words that mean one of the question's own answers (Brad 2026-11-02): an option's own label ("Other GLP-1"); "not taking" is "no"
  *  where the question has a "No" (US-06 AC22); "none" is "no" for ezetimibe or a PCSK9 inhibitor, which have no 'none', but on purpose stays
  *  "haven't tried yet" ('none') for a drug, as "not yet" is; the drug's own name is "yes"; a brand its option's label names, or a listed statin's brand, is that option. */
-const SAME_ANSWER = new Map(MEDICATION_KEYS.map((key) => [key, new Map<string, string>([
+const SAME_ANSWER = new Map(EDITABLE_MEDICATION_KEYS.map((key) => [key, new Map<string, string>([
   ...MEDICATION_ANSWERS[key].map((o): [string, string] => [tokenOf(o.label), o.value]),
   ...MEDICATION_ANSWERS[key].flatMap(brandsOf),
   ...(key === 'ezetimibe' || key === 'pcsk9i' ? [['none', 'no'], ...YES([key])] as Array<[string, string]> : []),
   ...(MEDICATION_ANSWERS[key].some((o) => o.value === 'no') ? [['not_taking', 'no']] as Array<[string, string]> : []),
   ...(key === 'pcsk9i' ? YES(['evolocumab', 'alirocumab', 'inclisiran', 'repatha', 'praluent', 'leqvio']) : []),
   ...(key === 'statin' ? STATIN_BRANDS : []),
-  ...(UNLISTED_DRUG.has(key) || key === 'metformin' ? [['not_yet', 'none']] as Array<[string, string]> : []),
+  ...(UNLISTED_DRUG.has(key) ? [['not_yet', 'none']] as Array<[string, string]> : []),
 ])]));
 /** A trailing dose in the answer ("Atorvastatin 40mg"). */
 const TRAILING_DOSE = /\s*(\d+(?:\.\d+)?)\s*mg$/i;
@@ -200,16 +200,16 @@ export const PROPOSE_MEDICATION_EDIT_TOOL = {
     properties: {
       medicationKey: {
         type: 'string' as const,
-        enum: [...MEDICATION_KEYS],
+        enum: [...EDITABLE_MEDICATION_KEYS],
         description:
           "Which medication: 'statin', 'ezetimibe', 'pcsk9i', 'bempedoic_acid', 'glp1', " +
-          "'sglt2i', 'metformin' (escalation keys are internal — do not set).",
+          "'sglt2i' (escalation keys are internal — do not set).",
       },
       drugName: {
         type: 'string' as const,
         description:
           "The answer, exactly one of the medication's own: " +
-          MEDICATION_KEYS.map((key) => `${key}: ${answersText(key)}`).join('; ') +
+          EDITABLE_MEDICATION_KEYS.map((key) => `${key}: ${answersText(key)}`).join('; ') +
           '. If the user\'s words fit none of them, ASK which applies instead of calling this tool.',
       },
       doseValue: {
@@ -346,7 +346,7 @@ export interface ProposedFieldEdit {
 
 export interface ProposedMedicationEdit {
   kind: 'medication';
-  medicationKey: (typeof MEDICATION_KEYS)[number];
+  medicationKey: MedicationKey;
   drugName: string;
   doseValue: number | null;
   doseUnit: string | null;
@@ -375,7 +375,7 @@ const rawFieldEditSchema = z.object({
 
 // An empty drugName is a misfit to ask about (US-16 AC3), not a shape to drop.
 const rawMedicationEditSchema = z.object({
-  medicationKey: z.enum(MEDICATION_KEYS),
+  medicationKey: z.enum(EDITABLE_MEDICATION_KEYS),
   drugName: z.string().check(z.maxLength(64)),
   doseValue: z.nullable(z.optional(z.number().check(z.positive()))),
   doseUnit: z.nullable(z.optional(z.string().check(z.maxLength(16)))),

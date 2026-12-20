@@ -10,7 +10,7 @@ import { lipidCascade, weightCascade } from './medication-cascades';
 import type { MedicationInputs } from './types';
 import type { LipidMarker } from './suggestions';
 
-const WEIGHT = ['glp1', 'glp1_dose', 'glp1_escalation', 'sglt2i', 'sglt2i_dose', 'metformin'];
+const WEIGHT = ['glp1', 'glp1_dose', 'glp1_escalation', 'sglt2i', 'sglt2i_dose'];
 const LIPID = ['statin', 'statin_dose', 'ezetimibe', 'pcsk9i', 'bempedoic_acid', 'statin_escalation'];
 const marker = (elevated: boolean): LipidMarker => ({ kind: 'ldl', label: 'LDL-c', value: 4.6, target: 1.4, elevated });
 const trigger = (on: boolean) => ({ on, reasons: on ? ['elevated triglycerides'] : [] });

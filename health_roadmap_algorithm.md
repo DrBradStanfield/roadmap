@@ -704,7 +704,7 @@ The plan reads the latest active value per metric, day first, then time (`compar
 
 Wording only: no rule, threshold, drug, order, dose or citation changed with it.
 
-- **Medicines are topics to discuss with a doctor.** No sentence tells the person to start, stop, take, raise or switch a medicine. Medicine card titles read "Consider discussing [medicine] with your doctor" (a statin, Ezetimibe, Bempedoic acid, a more potent statin, a PCSK9 inhibitor, Tirzepatide, an SGLT2 inhibitor, Metformin, a weight management medication); the dose-change titles read "Consider discussing your statin dose with your doctor" and "Consider discussing your GLP-1 dose with your doctor". On the cards in the Card Words table (section 4), doses, strengths and brand names leave the card face (Brad 2026-11-28, US-07 AC23, amending AC17's "keep the number inside a doctor-discussion sentence"); the other cards keep theirs for now. Supplement amounts (creatine, omega-3, protein grams) stay. One doctor line per card: a card that already ends with one keeps it and gains no second.
+- **Medicines are topics to discuss with a doctor.** No sentence tells the person to start, stop, take, raise or switch a medicine. Medicine card titles read "Consider discussing [medicine] with your doctor" (a statin, Ezetimibe, Bempedoic acid, a more potent statin, a PCSK9 inhibitor, Tirzepatide, an SGLT2 inhibitor, a weight management medication); the dose-change titles read "Consider discussing your statin dose with your doctor" and "Consider discussing your GLP-1 dose with your doctor". On the cards in the Card Words table (section 4), doses, strengths and brand names leave the card face (Brad 2026-11-28, US-07 AC23, amending AC17's "keep the number inside a doctor-discussion sentence"); the other cards keep theirs for now. Supplement amounts (creatine, omega-3, protein grams) stay. One doctor line per card: a card that already ends with one keeps it and gains no second.
 - **Ranges describe the number, never the person.** A card says where the value sits against the named guideline's range: "Your HbA1c of {value} is in the range the ADA calls prediabetes." (title "HbA1c in the prediabetes range"; diabetes likewise), "Your BP of {sys}/{dia} mmHg is in the range the ACC/AHA guideline calls stage 1 hypertension." (the 2017 ACC/AHA guideline the stage cut-offs come from). Titles: "Blood pressure in the stage 1 range", "...stage 2 range", "...crisis range". A card with no other doctor line adds "Consider discussing it with your doctor."; `bp-stage2` keeps its own medicine line instead. Urgent cards keep their urgency and their seek-care lines.
 - **Tile words** (stat-tiles.ts display map; the grades below and in section 1 are unchanged): Underweight range, Overweight range, Obesity range, Prediabetes range, Diabetes range, and "eGFR below 15" for an eGFR under 15. On the BMI, HbA1c and eGFR value pages a tile graded outside Normal adds "A range is not a diagnosis. Your doctor confirms one."
 - **Supplement cards** omit the shared closing sentence. The page disclaimer covers consultation with a healthcare provider. The medicine guides end "Whether it suits you is worth discussing with your doctor, as is any side effect you notice."
@@ -744,9 +744,6 @@ These cards state the published guideline first and label where Dr Brad's view g
 | Form weight intro (W2) | the same bands | diabetes range: "With {who}, GLP-1 medicines are approved for type 2 diabetes. Ask your doctor."; 30 or more: "At {who}, guidelines consider weight medicines. Ask your doctor."; 27 to under 30: "At {who}, guidelines need a diagnosed health condition. Dr Brad raises weight medicines here. Ask your doctor."; 25 to under 27: "At {who}, Dr Brad raises weight medicines earlier than guidelines do. Ask your doctor." |
 | `weight-med-sglt2i` (W5) | HbA1c in the diabetes range | "For type 2 diabetes with extra weight, guidelines list SGLT2 medicines, which also help with weight. Consider discussing Empagliflozin or Dapagliflozin with your doctor." |
 | | otherwise | "SGLT2 medicines are approved for type 2 diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor." |
-| `weight-med-metformin` (W6) | HbA1c in the diabetes range | "If type 2 diabetes is confirmed, Metformin is a long-used diabetes medicine. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor." |
-| | prediabetes range | "Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor." |
-| | normal or not recorded | "Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad's view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor." |
 | `protein-target` (P1 to P3) | eGFR 60 or more, unknown, or a lab limit above 45 | "Dr Brad suggests {n}g of protein a day, based on your ideal body weight of {w}, to support muscle." |
 | | an exact eGFR of 45 to 59 (a lab limit never picks this text) | "If you have chronic kidney disease, kidney guidelines suggest less protein. Dr Brad's plan suggests {n}g a day here, based on your ideal weight of {w}. Ask your doctor what amount is safe for your kidneys." |
 | | eGFR below 45, a lab limit below 45 included (1.0 g/kg) | "If you have chronic kidney disease, kidney guidelines suggest less protein. Dr Brad lowers his target to {n}g a day here, based on your ideal weight of {w}. Ask your doctor what amount is safe for your kidneys." |
@@ -759,7 +756,7 @@ These cards state the published guideline first and label where Dr Brad's view g
 | Form (F1, F3) | | titles "Your cholesterol medications", "Your weight & diabetes medications"; each step-up hint ends "An option to discuss with your doctor." The Bempedoic acid options read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". |
 | Medicine guides | | no dose or brand: Ezetimibe and Bempedoic acid are "A daily tablet that lowers LDL cholesterol."; the GLP-1 and SGLT2 guides list generic names only ("The app lists Semaglutide, Dulaglutide and Tirzepatide, ..."). |
 
-The reasons carry the guideline detail: `med-statin` and `med-ezetimibe` give the 2019 European order ("adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin") and Dr Brad's (Ezetimibe at any statin dose, until the level is below his target); `med-statin-switch` says suggesting the switch after Ezetimibe is Dr Brad's order; `ldl-borderline` and `non-hdl-borderline` say the level is above the goals guidelines set for people at high and very high heart risk; the weight-medicine note gives the licence lines (BMI 30, or 27 with a weight-related condition), the Endocrine Society guideline (2015), and that the plan cannot see diagnoses; `weight-med-sglt2i` and `weight-med-metformin` say the Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight, and for weight alone the step is Dr Brad's; the weight-medicine note says the Endocrine Society guideline does not support a BMI below 27, or 27 to 30 without a qualifying condition; `protein-target` gives KDIGO 2024's 0.8 g/kg for adults with chronic kidney disease, stages 3 to 5, who are not on dialysis; `supplement-micronutrient-base` gives the US Preventive Services Task Force's 2022 finding (evidence insufficient for heart disease or cancer in non-pregnant adults), which the chat reads; supplement cards show no reason. References: Endocrine Society 2015 on the GLP-1, SGLT2 inhibitor and Metformin cards (with ADA Standards of Care on Metformin), KDIGO 2024 on `protein-target`, USPSTF 2022 on the multivitamin card in every market; roadmap_text.html [164] to [166].
+The reasons carry the guideline detail: `med-statin` and `med-ezetimibe` give the 2019 European order ("adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin") and Dr Brad's (Ezetimibe at any statin dose, until the level is below his target); `med-statin-switch` says suggesting the switch after Ezetimibe is Dr Brad's order; `ldl-borderline` and `non-hdl-borderline` say the level is above the goals guidelines set for people at high and very high heart risk; the weight-medicine note gives the licence lines (BMI 30, or 27 with a weight-related condition), the Endocrine Society guideline (2015), and that the plan cannot see diagnoses; `weight-med-sglt2i` says the Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight, and for weight alone the step is Dr Brad's; the weight-medicine note says the Endocrine Society guideline does not support a BMI below 27, or 27 to 30 without a qualifying condition; `protein-target` gives KDIGO 2024's 0.8 g/kg for adults with chronic kidney disease, stages 3 to 5, who are not on dialysis; `supplement-micronutrient-base` gives the US Preventive Services Task Force's 2022 finding (evidence insufficient for heart disease or cancer in non-pregnant adults), which the chat reads; supplement cards show no reason. References: Endocrine Society 2015 on the GLP-1 and SGLT2 inhibitor cards, KDIGO 2024 on `protein-target`, USPSTF 2022 on the multivitamin card in every market; roadmap_text.html [164] to [166].
 
 ### Who the Plan Is For
 
@@ -775,7 +772,7 @@ The plan is built for adults aged 18 and over (US-07 AC6, 2026-10-14; amended th
 
 Three-file sync for US-07 AC8: `evidence.ts` needs no change. No card's reason, guideline tag or citation changes, and the sex-specific "why" texts (ideal body weight, BMI) are built only when sex is known. `roadmap_text.html` needs no change. It describes how each number is worked out, which is unchanged when sex is known, and its eGFR sentence ("uses your creatinine level along with your age and sex") stays true: with no sex there is no calculated eGFR.
 
-The medicine cards are the `medication` category: `weight-glp1`; `weight-med-glp1`, `-glp1-dose`, `-glp1-increase`, `-glp1-switch`, `-sglt2i`, `-metformin`; `med-statin`, `-ezetimibe`, `-bempedoic-acid`, `-statin-dose`, `-statin-increase`, `-statin-switch`, `-pcsk9i`.
+The medicine cards are the `medication` category: `weight-glp1`; `weight-med-glp1`, `-glp1-dose`, `-glp1-increase`, `-glp1-switch`, `-sglt2i`; `med-statin`, `-ezetimibe`, `-bempedoic-acid`, `-statin-dose`, `-statin-increase`, `-statin-switch`, `-pcsk9i`.
 
 The gate's age (`isKnownMinor`) is the one in section 1, except that a missing birth month is strict: the person is a minor until 1 January of the year after the year they turn 18 (birth year + 19), so no one counts as 18 early. Someone born in 2008 with no month is a minor through 31 December 2026 and an adult from 1 January 2027. A known month keeps the birthday-month rule. The gate reads the date at UTC−12, the zone furthest behind, whatever zone it runs in (the hosted server runs in UTC), so no one anywhere counts as 18 early: the new month or year starts for the gate at 12:00 UTC on its first day (born November 2008: an adult from 1 November 2026 12:00 UTC; born 2008 with no month: from 1 January 2027 12:00 UTC). Every other age keeps the January default and the local date (the screening gates and reminders read the UTC month, section 1), so that person's profile reads 18 beside the adults-only card through 2026 (accepted). Every surface (the plan, the reminder schedule, the form, the chat context) asks the gate over the birth year and month the plan keeps (`knownMinorOf`): one outside the plan's bounds (birth year 1900 to this year, month 1 to 12) counts as missing, so no surface calls someone a minor while the plan has no age for them.
 
@@ -1089,6 +1086,8 @@ The cholesterol lines are the lower bounds of the risk-enhancing factors in the 
 
 The same trigger drives the cascade (medications tracked), the standalone `weight-glp1` card (medications not tracked), the BP cards' weight paragraph, and the input form's weight section, which steps through the cascade as section 5's form rules say.
 
+**2026-12-21 (Brad):** The weight and blood sugar medicine steps end after the SGLT2 inhibitor.
+
 ### Step 1: Start GLP-1 (`weight-med-glp1`)
 
 **Condition:** GLP-1 is null, undefined, or drug is `'none'`.
@@ -1097,7 +1096,7 @@ The same trigger drives the cascade (medications tracked), the standalone `weigh
 
 **Text:** by BMI band, or the HbA1c in the diabetes range (section 4, Card Words, W1). `{who}` reads "a BMI of {bmi}{ and {reasons}}"; the reasons join as "a, b and c".
 
-**"No" (US-06 AC22, Brad 2026-11-23):** the GLP-1, SGLT2 inhibitor and metformin pickers each offer "No" (`'no'`), just before "Not tolerated". It means the person is not taking the medicine and has decided, perhaps with their doctor: that medicine's card stops showing and the cascade moves on to the next step, exactly as "Not tolerated" does. GLP-1 "No" asks no dose question and no new step-up question (a step-up answer already recorded still shows, as it does for "Not tolerated") and goes to the SGLT2 inhibitor; SGLT2 inhibitor "No" goes to metformin; metformin "No" ends the cascade. "No" records no medicine as started. The picker stays on the form, so choosing "Haven't tried yet" again brings the card back. Same word and value, different effect: on a tolerated statin, ezetimibe or PCSK9 inhibitor "No" keeps that card showing (with the statin not tolerated it moves on, US-06 AC20). The weight sequence has a next step to move to, and Brad (2026-11-23) chose "stop suggesting it" for these three; the lipid behaviour is unchanged while Brad decides whether to align them.
+**"No" (US-06 AC22, Brad 2026-11-23):** the GLP-1 and SGLT2 inhibitor pickers each offer "No" (`'no'`), just before "Not tolerated". It means the person is not taking the medicine and has decided, perhaps with their doctor: that medicine's card stops showing and the cascade moves on if another step remains, exactly as "Not tolerated" does. GLP-1 "No" asks no dose question and no new step-up question (a step-up answer already recorded still shows, as it does for "Not tolerated") and goes to the SGLT2 inhibitor; SGLT2 inhibitor "No" ends the cascade. "No" records no medicine as started. The picker stays on the form, so choosing "Haven't tried yet" again brings the card back. Same word and value, different effect: on a tolerated statin, ezetimibe or PCSK9 inhibitor "No" keeps that card showing (with the statin not tolerated it moves on, US-06 AC20). Brad (2026-11-23) chose "stop suggesting it" for both weight medicines; the lipid behaviour is unchanged while Brad decides whether to align them.
 
 ### Step 2: GLP-1 Escalation (`weight-med-glp1-increase` or `weight-med-glp1-switch`)
 
@@ -1114,10 +1113,6 @@ The same trigger drives the cascade (medications tracked), the standalone `weigh
 **Condition:** GLP-1 dose recorded (when listed) AND GLP-1 escalation handled or not possible AND sglt2i is null, undefined, or drug is `'none'`.
 
 **Evidence (US-07 AC9, Brad 2026-11-02, issue 473):** the card offers the drug through the proactive weight trigger above, a deliberate choice; its claim of proven cardiovascular and kidney protection is population-specific ("in some populations"). References: EMPA-REG OUTCOME (Zinman 2015), DAPA-HF (McMurray 2019), DAPA-CKD (Heerspink 2020), the five-trial heart failure meta-analysis (Vaduganathan 2022) and SMART-C (Neuen 2025).
-
-### Step 4: Metformin (`weight-med-metformin`)
-
-**Condition:** SGLT2i handled (on one, `'no'` or not tolerated) AND metformin is `undefined` or `'none'`.
 
 ### Standalone GLP-1 Suggestion (`weight-glp1`)
 
@@ -1171,10 +1166,6 @@ Additional options: `'none'`, `'other'`, `'no'`, `'not_tolerated'`.
 | canagliflozin | 100, 300 |
 
 Status options: `'none'`, actual drug name, `'no'`, `'not_tolerated'`.
-
-### Metformin
-
-Options: `'none'`, `'ir_500'` through `'ir_2000'`, `'xr_500'` through `'xr_2000'`, `'no'`, `'not_tolerated'`. IR = Immediate Release, XR = Extended Release.
 
 ---
 
@@ -1473,7 +1464,9 @@ Automatic from `drug_name`:
 
 ### Medication Keys
 
-`statin`, `ezetimibe`, `statin_escalation`, `pcsk9i`, `glp1`, `glp1_escalation`, `sglt2i`, `metformin`
+`statin`, `ezetimibe`, `statin_escalation`, `pcsk9i`, `glp1`, `glp1_escalation`, `sglt2i`
+
+Saved `metformin` rows stay in the record and map as before. They can mark changes on the HbA1c chart and affect no card.
 
 ### Database Encoding
 

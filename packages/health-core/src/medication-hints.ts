@@ -23,5 +23,4 @@ export const MEDICATION_HINTS = {
     switch: 'Tirzepatide targets two hormones (GIP + GLP-1) and may be more effective for weight loss. An option to discuss with your doctor.',
   },
   sglt2iHint: 'SGLT2 inhibitors help your kidneys remove excess glucose and offer additional heart and kidney protection.',
-  metforminHint: 'Metformin improves insulin sensitivity. It is well-studied and inexpensive.',
 } as const;

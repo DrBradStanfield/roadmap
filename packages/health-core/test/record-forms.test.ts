@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { calculateHealthResults } from '../src/calculations';
+import { medicationsToInputs } from '../src/mappings';
 import { myData } from '../src/record-rows';
 import { applyEdit, newRecord, readRecord } from '../../../ios/engine/my-data';
 import { metricHistory } from '../../../ios/engine/my-data-forms';
@@ -61,8 +63,20 @@ describe('forms (AC8)', () => {
     const data = myData(held, NOW);
     expect(JSON.stringify([data.medications, data.medicines])).not.toMatch(/metformin/i);
     const before = JSON.stringify(held.medications.find((m) => m.medicationKey === 'metformin'));
-    const after = edited(held, { kind: 'medicine', key: 'glp1', status: 'taking', drug: 'tirzepatide', dose: 5 });
-    expect(JSON.stringify(after.medications.find((m) => m.medicationKey === 'metformin'))).toBe(before);
+    const after = edited(held,
+      { kind: 'medicine', key: 'glp1', status: 'taking', drug: 'tirzepatide', dose: 15 },
+      { kind: 'medicine', key: 'sglt2i', status: 'notTolerated', drug: null, dose: null });
+    const saved = readRecord(JSON.stringify(after), LATER, 'phone');
+    expect(JSON.stringify(saved.medications.find((m) => m.medicationKey === 'metformin'))).toBe(before);
+    expect(medicationsToInputs(saved.medications).metformin).toBe('ir_500');
+    expect(metricHistory(saved, 'hba1c', LATER).markers).toEqual(metricHistory(after, 'hba1c', NOW).markers);
+    const markers = metricHistory(held, 'hba1c', NOW).markers;
+    expect(markers).toHaveLength(1);
+    expect(metricHistory(saved, 'hba1c', LATER).markers).toEqual(expect.arrayContaining(markers));
+    const cards = (rows: RoadmapFile['medications']) => calculateHealthResults(
+      { heightCm: 180, weightKg: 110, sex: 'male', birthYear: 1966 }, 'si', medicationsToInputs(rows),
+    ).suggestions;
+    expect(cards(saved.medications)).toEqual(cards(saved.medications.filter(m => m.medicationKey !== 'metformin')));
     expect(() => edited(held, { kind: 'medicationField', field: 'metformin', value: 'none' })).toThrow();
   });
 

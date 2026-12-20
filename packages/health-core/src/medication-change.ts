@@ -5,7 +5,7 @@
  * chat-edits.ts and the medicine form it imports.
  */
 import type { ProposedMedicationEdit } from './chat-edits';
-import { ESCALATION_KEY_OF, UNANSWERED_OF } from './upsert-schemas';
+import { type MEDICATION_KEYS, ESCALATION_KEY_OF, UNANSWERED_OF } from './upsert-schemas';
 
 /** A medication row as the chat's change and its Undo read it. */
 export interface ChatMedicationRow {
@@ -29,7 +29,7 @@ export interface ChatMedicationRow {
  * both clients then save the same record, with no Undo).
  */
 export function chatMedicationChange(
-  edit: ProposedMedicationEdit,
+  edit: Omit<ProposedMedicationEdit, 'medicationKey'> & { medicationKey: (typeof MEDICATION_KEYS)[number] },
   saved: readonly ChatMedicationRow[],
   stated: ReadonlySet<string>,
   onForm?: { drugName: string; doseValue: number | null },

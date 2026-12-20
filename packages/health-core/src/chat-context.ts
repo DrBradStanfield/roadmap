@@ -78,6 +78,7 @@
  */
 import * as z from './zod';
 import type { HealthInputs, HealthResults, SuggestionInputs } from './types';
+import { METFORMIN_OPTIONS } from './medication-options';
 import { MEDICATION_ANSWERS } from './chat-edits';
 import type { UnitSystem } from './units';
 import {
@@ -386,7 +387,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
 /** The drug names each medication slot can hold: the form's own options, plus
  *  the FHIR drug name that ezetimibe and PCSK9i rows carry with a dose. */
 const DRUG_NAMES: ReadonlyMap<string, ReadonlySet<string>> = new Map(MEDICATION_KEYS.map((key) => [key, new Set([
-  ...MEDICATION_ANSWERS[key].map(o => o.value), ...(key === 'ezetimibe' || key === 'pcsk9i' ? [key] : []),
+  ...(key === 'metformin' ? METFORMIN_OPTIONS : MEDICATION_ANSWERS[key]).map(o => o.value), ...(key === 'ezetimibe' || key === 'pcsk9i' ? [key] : []),
 ])]));
 
 /** Largest dose, in mg, the prompt shows (the form's largest is 180). */

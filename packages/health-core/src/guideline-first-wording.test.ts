@@ -181,29 +181,22 @@ describe('US-07 AC24: weight cards', () => {
     expect(weightMedIntro(25, ['elevated triglycerides'])).toBe('At a BMI of 25 and elevated triglycerides, Dr Brad raises weight medicines earlier than guidelines do. Ask your doctor.');
   });
 
-  it('W5, W6: SGLT2 inhibitor and Metformin, by today\'s HbA1c reason', () => {
+  it('W5: SGLT2 inhibitor, by today\'s HbA1c reason', () => {
     const onGlp1 = { glp1: { drug: 'tirzepatide', dose: 15 } } as MedicationInputs;
-    const onSglt2i = { ...onGlp1, sglt2i: { drug: 'empagliflozin' } } as MedicationInputs;
     const sglt2i = (inputs: Partial<HealthInputs>) => card(weightPlan(31, inputs, onGlp1), 'weight-med-sglt2i').description;
-    const metformin = (inputs: Partial<HealthInputs>) => card(weightPlan(31, inputs, onSglt2i), 'weight-med-metformin').description;
     expect(sglt2i({ hba1c: 50 })).toBe('For type 2 diabetes with extra weight, guidelines list SGLT2 medicines, which also help with weight. Consider discussing Empagliflozin or Dapagliflozin with your doctor.');
     const sglt2iOther = 'SGLT2 medicines are approved for type 2 diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor.';
     expect(sglt2i({ hba1c: 40 })).toBe(sglt2iOther);
     expect(sglt2i({})).toBe(sglt2iOther);
-    expect(metformin({ hba1c: 50 })).toBe('If type 2 diabetes is confirmed, Metformin is a long-used diabetes medicine. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
-    expect(metformin({ hba1c: 40 })).toBe('Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor.');
-    expect(metformin({})).toBe('Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad\'s view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
     const offLabel = ' The Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight; for weight alone, this step is Dr Brad\'s.';
     expect(SUGGESTION_EVIDENCE['weight-med-sglt2i'].reason.endsWith(offLabel)).toBe(true);
-    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].reason.endsWith(offLabel)).toBe(true);
   });
 
-  it('W1, W5, W6: the weight medicine cards cite the Endocrine Society guideline; Metformin also the ADA Standards', () => {
-    for (const id of ['weight-glp1', 'weight-med-glp1', 'weight-med-sglt2i', 'weight-med-metformin']) {
+  it('W1, W5: the weight medicine cards cite the Endocrine Society guideline', () => {
+    for (const id of ['weight-glp1', 'weight-med-glp1', 'weight-med-sglt2i']) {
       expect(SUGGESTION_EVIDENCE[id].guidelines, id).toContain('Endocrine Society 2015');
       expect(SUGGESTION_EVIDENCE[id].references!.map((r) => r.url), id).toContain(ENDOCRINE_2015);
     }
-    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].guidelines).toContain('ADA Standards of Care');
   });
 
   it('W1: the Sources note gives the licence lines and what the plan cannot see', () => {
@@ -331,7 +324,6 @@ describe('US-07 AC23 to AC27: no dose, strength or brand on a card face outside 
     weightPlan(31, {}, { glp1: { drug: 'tirzepatide', dose: 5 } }), // glp1-increase
     weightPlan(31, {}, { glp1: { drug: 'semaglutide_injection', dose: 2.4 } }), // glp1-switch
     weightPlan(31, {}, { glp1: { drug: 'tirzepatide', dose: 15 } }), // sglt2i
-    weightPlan(31, {}, { glp1: { drug: 'tirzepatide', dose: 15 }, sglt2i: { drug: 'empagliflozin' } } as MedicationInputs), // metformin
     calculateHealthResults({ heightCm: 165, sex: 'female', birthYear: 1960 }, 'conventional', {}, {}, undefined, NOW).suggestions, // screening cards
   ];
   const faces = scenarios.flat().map((s) => ({ id: s.id, face: `${s.title}\n${s.description}` }));
@@ -339,7 +331,7 @@ describe('US-07 AC23 to AC27: no dose, strength or brand on a card face outside 
   it('reaches every card the change words and every held card', () => {
     const ids = new Set(faces.map((f) => f.id));
     for (const id of ['med-statin', 'med-ezetimibe', 'med-bempedoic-acid', 'med-statin-dose', 'med-statin-increase', 'med-statin-switch', 'med-pcsk9i',
-      'weight-glp1', 'weight-med-glp1', 'weight-med-glp1-dose', 'weight-med-glp1-increase', 'weight-med-glp1-switch', 'weight-med-sglt2i', 'weight-med-metformin',
+      'weight-glp1', 'weight-med-glp1', 'weight-med-glp1-dose', 'weight-med-glp1-increase', 'weight-med-glp1-switch', 'weight-med-sglt2i',
       'bp-stage1', 'bp-stage2', 'lpa-elevated', 'skin-retinoid', 'protein-target', 'apob-borderline', 'non-hdl-borderline', 'measure-bp',
       'supplement-micronutrient-base']) expect(ids, id).toContain(id);
   });

@@ -8,7 +8,7 @@ import type { FormField, FormGroup, FormSection } from './input-form';
 import type { MedicationSave } from './state-edits';
 import { LIPID_MEDS_IN_STEPS, lipidTargetSentence, weightMedIntro, type LipidMarker, type WeightMedicationTrigger } from './suggestions';
 import {
-  BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_DRUGS, GLP1_NAMES, METFORMIN_OPTIONS, PCSK9I_OPTIONS,
+  BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_DRUGS, GLP1_NAMES, PCSK9I_OPTIONS,
   SGLT2I_DRUGS, SGLT2I_NAMES, STATIN_DRUGS, STATIN_NAMES,
   type MedicationInputs,
 } from './types';
@@ -54,7 +54,7 @@ export const lipidCascadeOn = (marker: LipidMarker | null | undefined): marker i
 /** The weight cascade runs while the plan's weight-medicine trigger is on (US-06 AC5). */
 export const weightCascadeOn = (trigger: WeightMedicationTrigger | null | undefined): trigger is WeightMedicationTrigger & { on: true } => !!trigger?.on;
 
-const WEIGHT_FIELDS = ['glp1', 'glp1_dose', 'glp1_escalation', 'sglt2i', 'sglt2i_dose', 'metformin'];
+const WEIGHT_FIELDS = ['glp1', 'glp1_dose', 'glp1_escalation', 'sglt2i', 'sglt2i_dose'];
 /** Whether an answer to `field` (a key of `medicationForm`'s fields) runs its drug's cascade, the flag
  *  `medicationWrites` takes: a weight question's while the weight trigger is on, a cholesterol one's while
  *  the lipid marker is elevated. */
@@ -162,17 +162,11 @@ function weightSection(meds: MedicationInputs, basis: MedicationBasis): FormSect
     const dose = sglt2iDose === null ? '' : String(sglt2iDose);
     sglt2i.push({ kind: 'choice', key: 'sglt2i_dose', label: T.doseLabel, options: optionsShowing(doseOptions(sglt2iDoses), dose, 'Add dose'), value: dose });
   }
-  const metformin = meds.metformin || 'none';
-  const metforminField: FormField = {
-    kind: 'choice', key: 'metformin', label: T.metforminLabel, options: optionsShowing(METFORMIN_OPTIONS, metformin), value: metformin,
-    ...(cascadeMode ? { hint: T.metforminHint } : null),
-  };
 
   if (!cascadeMode) {
     return { id: 'weight-medications', title: T.weightTitle, intro: T.weightNeutral, groups: [
       { id: 'glp1', title: '', notes: [], fields: glp1 },
       { id: 'sglt2i', title: '', notes: [], fields: sglt2i },
-      { id: 'metformin', title: '', notes: [], fields: [metforminField] },
     ] };
   }
 
@@ -187,7 +181,6 @@ function weightSection(meds: MedicationInputs, basis: MedicationBasis): FormSect
     }] });
   }
   if (cascade.sglt2iReached || meds.sglt2i !== undefined) groups.push({ id: 'sglt2i', title: '', notes: [], fields: sglt2i });
-  if (cascade.metforminReached || meds.metformin !== undefined) groups.push({ id: 'metformin', title: '', notes: [], fields: [metforminField] });
   return { id: 'weight-medications', title: T.weightTitle, intro: weightIntro(trigger, basis.bmi, cascade.suggest), groups };
 }
 
@@ -217,7 +210,6 @@ export function medicationWrites(meds: MedicationInputs, cascadeMode: boolean, f
     case 'glp1_dose': return [...reset('glp1_escalation', meds.glp1Escalation), save('glp1', meds.glp1?.drug ?? 'none', Number(value), 'mg')];
     case 'sglt2i': return [pickDrug('sglt2i', SGLT2I_DRUGS)];
     case 'sglt2i_dose': return [save('sglt2i', meds.sglt2i?.drug ?? 'none', Number(value), 'mg')];
-    case 'metformin': return [save('metformin', value)];
     default: return [];
   }
 }

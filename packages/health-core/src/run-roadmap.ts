@@ -31,6 +31,7 @@ import { buildChatContextJson, creatinineDayOf } from './chat-context';
 import { formToolStub } from './chat-tools';
 import { dropLimits } from './lab-limits';
 import {
+  EDITABLE_MEDICATION_KEYS, PROPOSE_MEDICATION_EDIT_TOOL,
   EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
   type EditableField, type ProposedEdit,
 } from './chat-edits';
@@ -383,7 +384,13 @@ export function roadmapToolResults(
 ): { results: ToolResultBlock[]; counts: RoadmapRoundCounts | null } | null {
   const uses = blocks.filter(b => b.type === 'tool_use');
   const runs = runsPlan ? uses.filter(b => b.name === RUN_ROADMAP_TOOL.name) : [];
-  if (runs.length === 0 && !uses.some(b => askFirst(b) !== null)) return null;
+  // An unknown medicine key gets the form's refusal even when it is the only proposal.
+  const unknownMedicine = (b: ChatContentBlock) => {
+    if (b.name !== PROPOSE_MEDICATION_EDIT_TOOL.name) return false;
+    const key = obj(b.input).medicationKey;
+    return typeof key === 'string' && !EDITABLE_MEDICATION_KEYS.some(k => k === key);
+  };
+  if (runs.length === 0 && !uses.some(b => askFirst(b) !== null || unknownMedicine(b))) return null;
   const run = runs.length > 0 ? runRoadmap(guestInputs, mergedRunInput(runs.map(b => b.input))) : null;
   const results = uses.map((b): ToolResultBlock => ({
     type: 'tool_result',

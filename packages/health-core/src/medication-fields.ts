@@ -22,7 +22,6 @@ export const MEDICATION_TEXT = {
   glp1Label: 'GLP-1 Medication',
   glp1EscalationLabel: { increase: 'Tried increasing GLP-1 dose?', switch: 'Tried switching to Tirzepatide?' },
   sglt2iLabel: 'SGLT2 Inhibitor',
-  metforminLabel: 'Metformin',
   doseLabel: 'Dose',
 } as const;
 
