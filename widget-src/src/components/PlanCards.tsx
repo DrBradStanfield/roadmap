@@ -44,14 +44,16 @@ function StatCard({ openKey, label, value, status, evidence }: {
   const [open, toggle] = useOpenEvidence(openKey);
   const hasDetail = !!evidence;
   const id = useId();
-  // The title is the button, named by the title, value and status, so the open
+  // The summary is the button, named by the title, value and status, so the open
   // tile's links sit outside it (US-07 AC16a). A click anywhere on the tile toggles.
   const { onClick, ...control } = evidenceToggle(open, hasDetail ? toggle : undefined, status ? `${id}l ${id}v ${id}s` : `${id}l ${id}v`);
   return (
     <div className={`stat-card${hasDetail ? ' stat-card-clickable' : ''}${open ? ' stat-card-open' : ''}`} onClick={onClick}>
-      <span className="stat-label" id={`${id}l`} {...control}>{label}</span>
-      <span className="stat-value" id={`${id}v`}>{value}</span>
-      {status && <span className="stat-status" id={`${id}s`}>{status}</span>}
+      <span className="stat-summary" {...control}>
+        <span className="stat-label" id={`${id}l`}>{label}</span>
+        <span className="stat-value" id={`${id}v`}>{value}</span>
+        {status && <span className="stat-status" id={`${id}s`}>{status}</span>}
+      </span>
       {hasDetail && open && (
         <div className="stat-detail">
           <p className="stat-detail-text">{evidence.reason}</p>

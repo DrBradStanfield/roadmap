@@ -1,5 +1,5 @@
 /**
- * "+ Add another supplement" as one named state (US-62 AC30c, AC30e, AC30g),
+ * The supplement add row as one named state (US-62 AC30c, AC30e, AC30g),
  * changed only through the pure `transition`. SupplementsSection sends the
  * events and runs what the DOM needs (focus, flushSync).
  *

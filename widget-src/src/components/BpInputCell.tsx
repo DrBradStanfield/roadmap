@@ -47,7 +47,7 @@ export function BpInputCell({
   const wrapperClass = backfill
     ? `bt-cell-value bt-cell-backfill${pinned ? ' bt-cell-pinned' : ''}`
     : 'bt-cell-value bt-cell-input bt-cell-draft';
-  // The two BP inputs are ~35px wide inside a 91px mobile column — near-misses
+  // The two BP inputs share a 91px mobile column. Near-misses
   // land on cell padding, the "/" separator, or the error footer, all inert
   // (dead-click cluster, 2026-08 audit / US-02). Route any click on those
   // non-input parts to the systolic input; clicks ON an input are untouched

@@ -70,7 +70,7 @@ export function Questions({ ids, cards, send }: { ids?: string[]; cards?: Questi
   return <div className="section-card mh-rows-card">{ids.map(id => {
     const card = cards?.find(c => c.id === id);
     return card && <button key={id} type="button" className="hr-guides-row" aria-haspopup="dialog"
-      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}>{card.label}</button>;
+      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><span aria-hidden="true" className="mh-chevron"/></button>;
   })}</div>;
 }
 

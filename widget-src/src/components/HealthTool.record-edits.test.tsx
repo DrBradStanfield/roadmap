@@ -9,7 +9,7 @@ import { placeHalfAlone } from '../testing/health-tool-harness';
 
 describe('US-62 AC12, AC24: About you in Settings on a phone', () => {
   const sectionOrder = (view: ReturnType<typeof render>) =>
-    [...view.container.querySelectorAll('.health-input-panel h3')].map(h => h.textContent!.replace('▸', '').trim())
+    [...view.container.querySelectorAll('.health-input-panel h3:not(.bt-timeline-title)')].map(h => h.textContent!.replace('▸', '').trim())
       .filter(t => ['Blood tests', 'Supplements', 'About you', 'Starting info'].includes(t));
 
   it('with the onboarding done, About you follows the iPhone: in Settings, not on the page', async () => {
@@ -322,10 +322,10 @@ describe('US-62 AC10 review re-check: a lab page\'s typed value', () => {
     vi.stubGlobal('confirm', confirm);
     fireEvent.click(row(view, 'Sodium'));
     fireEvent.click(within(page(view)).getByRole('button', { name: '+ Add a value' }));
-    fireEvent.change(within(page(view)).getByLabelText('Value'), { target: { value: '141' } });
+    fireEvent.change(within(page(view)).getByLabelText('Result'), { target: { value: '141' } });
     act(() => { history.back(); });
     await waitFor(() => expect(confirm).toHaveBeenCalledWith('Leave without saving the value you typed?'));
-    expect((within(page(view)).getByLabelText('Value') as HTMLInputElement).value).toBe('141');
+    expect((within(page(view)).getByLabelText('Result') as HTMLInputElement).value).toBe('141');
   });
 });
 

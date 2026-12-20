@@ -142,7 +142,7 @@ const MetricRow = memo(function MetricRow({ row, onOpen }: { row: RowModel; onOp
   }, []);
   return (
     <li>
-      <button type="button" className="md-row" onClick={e => onOpen(row.subject, e.currentTarget)}>
+      <button type="button" className={row.subject.kind === 'bp' ? 'md-row md-row-pressure' : 'md-row'} onClick={e => onOpen(row.subject, e.currentTarget)}>
         <span className="md-row-name" ref={name}>
           <span className="md-row-label">{row.label}</span>
           {(row.detail || date) && (

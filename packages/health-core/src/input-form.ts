@@ -287,7 +287,6 @@ export const sexLabel = (sex: 'male' | 'female'): string => (sex === 'male' ? 'M
 export const SUPPLEMENT_TEXT = {
   title: 'Supplements',
   intro: 'Track supplements you take regularly.',
-  addPlaceholder: 'Add another supplement...',
 } as const;
 
 /** My health's Supplements topic, the same on both clients (US-73 AC19): the parts in order, what the person takes

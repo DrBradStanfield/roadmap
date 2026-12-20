@@ -6,7 +6,7 @@ import { TOPICS, type TopicId } from '@roadmap/health-core/plan-sections';
 import { medicationList } from '@roadmap/health-core/health-records-medications';
 import { readableRecordSync } from '../lib/roadmap-data';
 import type { recordScreen } from '../lib/roadmap-data';
-import type { FormSection } from '@roadmap/health-core/input-form';
+import { supplementLayout, type FormSection } from '@roadmap/health-core/input-form';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
 import { Medicines, Questions, RecordSheet, Screenings, sheetTransition } from './RecordSheets';
 import { UPLOAD_LABS_PLACEMENTS } from '@roadmap/health-core/product-events';
@@ -171,6 +171,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
   const { withoutWeight } = form.rows;
   const rowsOf = useMemo(() => recordRows(screen, series, withoutWeight), [screen, series, withoutWeight]);
   const data = screen?.myData;
+  const layout = data?.supplements.layout ?? supplementLayout(0);
   const questions = screen?.plan.questions;
   const topics = TOPICS.filter(({ topic }) => rowsOf[topic]?.length || topic === 'supplements'
     || (topic === 'screening' && (data?.screeningNote || data?.screenings.length))
@@ -191,6 +192,13 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
     const upload = placement && setShowUploadModal && (
       <button type="button" className="mh-head-text-btn" {...UPLOAD_INTENT} onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>Upload labs</button>
     );
+    const planCards = <>
+      <Questions ids={placementOf?.underRows} cards={questions?.cards} send={send}/>
+      {draw(0, split)}
+      <Questions ids={placementOf?.amongCards} cards={questions?.cards} send={send}/>
+      {draw(split, cards.length)}
+      {section?.ownershipLine && <p className="us-ownership no-print">{section.ownershipLine}</p>}
+    </>;
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`} ref={id === 'supplements' ? plan.supplementsRef : undefined}>
         <TopicHeading title={title} icon={id} id={`mh-topic-${id}`} action={upload}/>
@@ -213,14 +221,14 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
             <RowsCard rows={rows.slice(0, 1)} onOpen={onOpen}/>
             <RowsCard rows={rows.slice(1)} onOpen={onOpen}/>
           </> : rows.length > 0 && <RowsCard rows={rows} onOpen={onOpen} extra={id === 'weight' ? form.vitalsCue : undefined}/>}
-        <Questions ids={placementOf?.underRows} cards={questions?.cards} send={send}/>
-        {draw(0, split)}
-        <Questions ids={placementOf?.amongCards} cards={questions?.cards} send={send}/>
-        {draw(split, cards.length)}
-        {section?.ownershipLine && <p className="us-ownership no-print">{section.ownershipLine}</p>}
+        {id === 'supplements' ? layout.order.map(key => (
+          <Fragment key={key}>
+            <h4 className="mh-taken-title">{layout[key]}</h4>
+            {key === 'taking' ? form.supplements(data?.supplements) : planCards}
+          </Fragment>
+        )) : planCards}
         {data && (id === 'weight' || id === 'cholesterol') && <Medicines rows={data.medicines.filter(r => r.topic === id)} send={send}/>}
         {id === 'cholesterol' && <ProviderMedicineCard/>}
-        {id === 'supplements' && form.supplements(data?.supplements)}
         <Questions ids={placementOf?.last} cards={questions?.cards} send={send}/>
       </section>
     );
@@ -289,7 +297,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
       {form.fullForm && (
         // Desktop: the section list beside the topics (US-62 AC27); a phone: the three pills under the title.
         <div className="mh-sections" ref={sectionsRef}>
-          <SectionNav topics={navTopics} onJump={jump}/>
+          <SectionNav tableShown={form.tableShown} topics={navTopics} onJump={jump}/>
           <div className="mh-topics">
             {/* The PDF box above the pills (Brad 2026-11-09); on desktop, atop the topics. */}
             {plan.pdf}

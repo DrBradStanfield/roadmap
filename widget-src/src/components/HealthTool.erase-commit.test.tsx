@@ -153,8 +153,8 @@ const heightField = (view: RenderResult) => view.container.querySelector<HTMLInp
 /** "+ Add a blood test", open with a ferritin typed, ready to save. */
 async function typeFerritin(view: RenderResult) {
   fireEvent.click(await waitFor(() => view.getAllByRole('button', { name: '+ Add a blood test' })[0]));
-  fireEvent.change(view.getByLabelText('Test'), { target: { value: 'ferritin' } });
-  fireEvent.change(view.getByLabelText('Value'), { target: { value: '80' } });
+  fireEvent.change(view.getByLabelText('Blood test'), { target: { value: 'ferritin' } });
+  fireEvent.change(view.getByLabelText('Result'), { target: { value: '80' } });
 }
 /** The record's value rows that name `metric` (a core blood test is a flagged lab row, US-66). */
 const rowsNaming = (metric: string) => (file: RoadmapFile) => [...file.measurements, ...file.labValues].filter(v => JSON.stringify(v).includes(`"${metric}"`));

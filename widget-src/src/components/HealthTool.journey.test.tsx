@@ -529,7 +529,7 @@ describe('the 2026-09-22 feedback: a mistyped "add a blood test"', () => {
   async function addLab(wrap: HTMLElement, { name, value, unit }: { name: string; value: string; unit?: string }) {
     const add = within(wrap).queryByRole('button', { name: /add a blood test/i });
     if (add) fireEvent.click(add);
-    const test = within(wrap).getByLabelText('Test') as HTMLSelectElement;
+    const test = within(wrap).getByLabelText('Blood test') as HTMLSelectElement;
     const catalogued = Array.from(test.options).find((o) => o.textContent === name);
     if (catalogued) {
       fireEvent.change(test, { target: { value: catalogued.value } });
@@ -538,7 +538,7 @@ describe('the 2026-09-22 feedback: a mistyped "add a blood test"', () => {
       fireEvent.change(within(wrap).getByLabelText('Test name'), { target: { value: name } });
       fireEvent.change(within(wrap).getByLabelText('Unit'), { target: { value: unit } });
     }
-    fireEvent.change(within(wrap).getByLabelText('Value'), { target: { value } });
+    fireEvent.change(within(wrap).getByLabelText('Result'), { target: { value } });
     fireEvent.click(within(wrap).getByRole('button', { name: /^save$/i }));
   }
   const labRows = async (key: string) => (await recordOnDisk()).labValues.filter((l) => l.metricName.toLowerCase() === key);

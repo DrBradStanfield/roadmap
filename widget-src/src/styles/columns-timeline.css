@@ -31,7 +31,7 @@
 /* ─── 3-column layout (≥1200px viewport) ─────────────────────── */
 @media (min-width: 1200px) {
   .health-tool-content {
-    grid-template-columns: minmax(0, 1000px) minmax(340px, 420px);
+    grid-template-columns: minmax(0, 1000px) 350px;
     row-gap: 0;
   }
 }
@@ -142,17 +142,17 @@
 }
 .bt-timeline-actions .btn-primary {
   padding: 7px 12px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   border-radius: 8px;
 }
 .bt-saving-indicator {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--bt-ink-500);
   font-weight: 500;
 }
 .bt-save-error {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--bt-bad);
   font-weight: 600;
 }
@@ -321,14 +321,14 @@
   border-right: 1px solid var(--bt-ink-100);
 }
 .bt-cell-header {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--bt-ink-500);
 }
 .bt-name-label {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--bt-ink-900);
   line-height: 1.2;
@@ -341,7 +341,7 @@
   border: 1px solid var(--bt-ink-200);
   border-radius: 999px;
   padding: 1px 7px;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
