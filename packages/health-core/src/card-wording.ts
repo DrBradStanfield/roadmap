@@ -78,7 +78,7 @@ export function lipidStepCard(step: LipidStep, statinDrug: string, switchesAtTop
   }
 }
 
-// ---------------------------------------------------------------- Weight medicines (W1, W2, W5, W6)
+// ---------------------------------------------------------------- Weight medicines (W1, W2, W5)
 
 /** The weight trigger's HbA1c reasons, in the plan's words (US-06 AC6). */
 export const HBA1C_DIABETES_REASON = 'an HbA1c in the diabetes range';
@@ -116,13 +116,6 @@ export function weightIntroText(bmi: number, reasons: string[], who: string): st
 export const sglt2iText = (reasons: string[]) => reasons.includes(HBA1C_DIABETES_REASON)
   ? 'For type 2 diabetes with extra weight, guidelines list SGLT2 medicines, which also help with weight. Consider discussing Empagliflozin or Dapagliflozin with your doctor.'
   : 'SGLT2 medicines are approved for type 2 diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor.';
-
-/** W6: the Metformin card, by today's HbA1c reason. */
-export const metforminText = (reasons: string[]) => reasons.includes(HBA1C_DIABETES_REASON)
-  ? 'If type 2 diabetes is confirmed, Metformin is a long-used diabetes medicine. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.'
-  : reasons.includes(HBA1C_PREDIABETES_REASON)
-    ? 'Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor.'
-    : 'Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad\'s view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.';
 
 // ---------------------------------------------------------------- Blood pressure (B1)
 

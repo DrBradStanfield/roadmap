@@ -123,6 +123,8 @@ export interface Suggestion {
   reason?: string;
   guidelines?: string[];
   references?: SuggestionReference[];
+  /** The card's text holds a safety line for a named group, so a closed card says so (US-73 AC25, card-cautions.ts). */
+  caution?: boolean;
 }
 
 // Medication options, dose rules and inputs live in medication-options.ts; importers keep this path.

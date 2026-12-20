@@ -65,7 +65,7 @@ enum TourState: Equatable {
         case noAnchor(TourStep)
         /// Next, Done, or a tap outside the popover (review R2a).
         case closed(TourStep)
-        /// Tip 3's "Add a lab report" (AC7).
+        /// Tip 3's "Upload labs" (AC7).
         case acted(TourStep)
         case skipped(TourStep)
         /// The popover has left the screen, for any reason.

@@ -129,7 +129,7 @@ All weight medicines are used with a reduced-calorie diet and more activity [9, 
 
 **Other medicines.** NICE also lists liraglutide, a daily injection, and orlistat, a capsule that blocks fat absorption [16]. Orlistat can be prescribed at a BMI of 30, or 28 with risk factors, and is sold at a lower dose in pharmacies [16].
 
-**Diabetes medicines in Brad's plan.** SGLT2 inhibitors (empagliflozin, dapagliflozin, canagliflozin) and metformin are diabetes medicines that the plan adds after a GLP-1. The plan describes SGLT2 inhibitors as having proven heart and kidney protection in some populations (Brad's current guidance, 2 Nov 2026).
+**Diabetes medicines in Brad's plan.** SGLT2 inhibitors (empagliflozin, dapagliflozin, canagliflozin) are diabetes medicines that the plan adds after a GLP-1. The plan describes SGLT2 inhibitors as having proven heart and kidney protection in some populations (Brad's current guidance, 2 Nov 2026).
 
 **Surgery.** NICE suggests a referral for weight-loss surgery at a BMI of 40 or more, or 35 to 39.9 with a significant condition that weight loss could improve, among other criteria, and a faster assessment at 35 or more with recent-onset type 2 diabetes [16]. US and international surgical societies (2022) recommend it at a BMI of 35 or more with or without other conditions, and suggest it at 30 to 34.9 with metabolic disease, or from 27.5 in Asian people [25].
 
@@ -139,7 +139,7 @@ All weight medicines are used with a reduced-calorie diet and more activity [9, 
 
 **Waist over BMI.** A BMI of 25 to 29.9 with a waist under half your height counts as normal in his plan, and by itself does not trigger weight advice (Brad's current guidance, 2 Nov 2026).
 
-**His medicine order.** Tirzepatide first, semaglutide as the alternative. Then a higher dose, or a switch to tirzepatide; then an SGLT2 inhibitor; then metformin (Brad's current guidance, 2 Nov 2026). He calls muscle loss the most important side effect of any weight-loss strategy, and says it is the same on these medicines as with dieting or surgery ([end of obesity post](https://drstanfield.com/blogs/articles/we-are-witnessing-the-end-of-obesity)).
+**His medicine order.** Tirzepatide first, semaglutide as the alternative. Then a higher dose, or a switch to tirzepatide; then an SGLT2 inhibitor (Brad's current guidance, 2 Nov 2026). He calls muscle loss the most important side effect of any weight-loss strategy, and says it is the same on these medicines as with dieting or surgery ([end of obesity post](https://drstanfield.com/blogs/articles/we-are-witnessing-the-end-of-obesity)).
 
 **Protect muscle the plain way.** He advises resistance training a couple of times a week and enough protein, and names creatine as the one supplement worth adding; he warns against grey-market muscle peptides and SARMs ([lean and ripped post](https://drstanfield.com/blogs/articles/were-all-about-to-become-lean-and-ripped-new-evidence)).
 

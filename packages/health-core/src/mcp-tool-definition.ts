@@ -47,8 +47,8 @@ export interface McpToolDefinition {
    * which also publishes `confirm` and the proposal fields.
    */
   twoPhase?: true;
-  /** The receipt's identity for its arguments; absent, the arguments themselves. `report_feedback` hashes its prepared text. */
-  canonicalArgs?(args: Record<string, unknown>): unknown;
+  /** The receipt's identity for its arguments; absent, the arguments themselves. `report_feedback` hashes its prepared text, its title as filed when the server files. */
+  canonicalArgs?(args: Record<string, unknown>, canFile?: boolean): unknown;
   /**
    * A read that visits the folder (US-37): on Dropbox its answer lists files
    * not in the record. A function narrows it by arguments — a filtered

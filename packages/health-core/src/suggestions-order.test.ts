@@ -79,7 +79,7 @@ const RECORDS: Record<string, Rec> = {
   'GLP-1 at a low dose': weightOn({ glp1: { drug: 'tirzepatide', dose: 2.5 } }),
   'another GLP-1': weightOn({ glp1: { drug: 'other', dose: null } }),
   'no GLP-1: SGLT2 inhibitor next': weightOn({ glp1: { drug: 'no', dose: null } }),
-  'no GLP-1, no SGLT2 inhibitor: metformin next': weightOn({ glp1: { drug: 'no', dose: null }, sglt2i: { drug: 'no', dose: null } }),
+  'no GLP-1, no SGLT2 inhibitor: weight steps complete': weightOn({ glp1: { drug: 'no', dose: null }, sglt2i: { drug: 'no', dose: null } }),
   'statin, cascade not answered': lipidOn({}),
   'statin not tolerated: PCSK9 inhibitor': lipidOn({ statin: { drug: 'not_tolerated', dose: null } }),
   'statin not tolerated, on a PCSK9 inhibitor: ezetimibe': lipidOn({ statin: { drug: 'not_tolerated', dose: null }, pcsk9i: 'yes' }),

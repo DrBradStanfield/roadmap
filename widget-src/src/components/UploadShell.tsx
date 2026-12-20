@@ -1,6 +1,6 @@
 import { useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
-import { REFUSED_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
+import { UPLOAD_LABS_LABEL, REFUSED_TEXT, UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useModalDialog } from '../lib/use-dialog';
 
@@ -25,7 +25,7 @@ export function UploadShell({ mode, opener, onClose }: { mode: 'loading' | 'fail
       onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`upload-modal${isMobile ? ' upload-modal--mobile' : ''}`}>
         <div className="upload-modal-header">
-          <h3 id={titleId} tabIndex={-1} data-initial-focus>Upload Health Records</h3>
+          <h3 id={titleId} tabIndex={-1} data-initial-focus>{UPLOAD_LABS_LABEL}</h3>
           <button className="upload-modal-close" onClick={onClose} aria-label="Close">&times;</button>
         </div>
         <div className="upload-modal-body">

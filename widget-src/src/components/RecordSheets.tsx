@@ -1,15 +1,13 @@
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import { ReadingLink } from './library/ReadingLink';
 import { Fragment, useId, type ReactNode } from 'react';
-import type { ScreeningHistoryEntry } from '@roadmap/health-core/screening-history';
-import { SCREENING_RULES } from '@roadmap/health-core/screening-rules';
-import type { Suggestion } from '@roadmap/health-core/types';
-import type { FormGroup, FormSection } from '@roadmap/health-core/input-form';
+import { screeningRowLine, screeningRowSummary, screeningTestSummary, type ScreeningRowSummary } from '@roadmap/health-core/screening-row';
+import type { FormSection } from '@roadmap/health-core/input-form';
 import { pieces } from '@roadmap/health-core/library/pieces';
 import { monthYear } from '../lib/my-data-rows';
 import { recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { medicineSheet, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
 import { useModalDialog } from '../lib/use-dialog';
 import type { recordScreen } from '../lib/roadmap-data';
 import { LibrarySources } from './library/LibrarySources';
@@ -20,11 +18,10 @@ import type { PlanView } from './ResultsPanel';
 
 type Screen = NonNullable<ReturnType<typeof recordScreen>>;
 type Question = NonNullable<Screen['plan']['questions']>['cards'][number];
-type Dose = { kind: 'empty' } | { kind: 'listed'; mg: number } | { kind: 'typed'; text: string } | { kind: 'unknown' };
-type Medicine = { kind: 'medicine'; row: MedicineRow; status: MedicineStatus; drug: string | null; dose: Dose; opener: HTMLElement };
+type Medicine = SheetAnswers & { kind: 'medicine'; row: MedicineRow; opener: HTMLElement };
 export type Sheet = { kind: 'closed' } | Medicine | { kind: 'released'; id: string; opener: HTMLElement } | { kind: 'question' | 'screening'; id: string; opener: HTMLElement };
 type Action = Exclude<Sheet, Medicine | { kind: 'released' }> | { kind: 'open' | 'close' | 'drop' } | { kind: 'medicine'; row: MedicineRow; opener: HTMLElement }
-  | { kind: 'status'; status: MedicineStatus } | { kind: 'drug'; drug: string } | { kind: 'dose'; dose: Dose };
+  | { kind: 'status'; status: MedicineStatus } | { kind: 'drug'; drug: string } | { kind: 'dose'; dose: SheetDose };
 export type Send = (event: Action) => void;
 
 export function sheetTransition(state: Sheet, event: Action): Sheet {
@@ -33,24 +30,9 @@ export function sheetTransition(state: Sheet, event: Action): Sheet {
     case 'close': return state.kind === 'released' ? { ...state, kind: 'screening' } : state;
     case 'drop': return state.kind === 'released' ? { kind: 'closed' } : state;
     case 'question': case 'screening': case 'closed': return event;
-    case 'medicine': {
-      const { row } = event;
-      const drug = row.choices.length === 1 ? row.choices[0].value : row.drug;
-      const choice = row.choices.find(c => c.value === drug);
-      const dose: Dose = row.dose == null ? row.status === 'taking' ? { kind: 'unknown' } : { kind: 'empty' }
-        : choice?.doses.includes(row.dose) ? { kind: 'listed', mg: row.dose } : { kind: 'typed', text: String(row.dose) };
-      return { ...event, status: row.status ?? 'taking', drug, dose };
-    }
+    case 'medicine': return { ...event, ...sheetStart(event.row) };
     case 'status': return state.kind === 'medicine' ? { ...state, status: event.status } : state;
-    case 'drug': {
-      if (state.kind !== 'medicine') return state;
-      const choice = state.row.choices.find(c => c.value === event.drug);
-      const dose = state.dose;
-      // A dose the new medicine does not list goes; so does a held off-list dose of a fixed-dose class.
-      const gone = dose.kind === 'listed' ? !choice?.doses.includes(dose.mg)
-        : dose.kind === 'typed' && !state.row.typedDose && event.drug !== state.row.drug;
-      return { ...state, drug: event.drug, dose: gone ? { kind: 'empty' } : dose };
-    }
+    case 'drug': return state.kind === 'medicine' ? { ...state, ...sheetPickMedicine(state.row, state, event.drug) } : state;
     case 'dose': return state.kind === 'medicine' ? { ...state, dose: event.dose } : state;
   }
 }
@@ -100,17 +82,18 @@ export function Medicines({ rows, send }: { rows: MedicineRow[]; send: Send }) {
 
 const statuses = { taking: 'Taking', notTaking: 'Not taking', notTolerated: 'Not tolerated' };
 
+export function medicineDecision(state: Medicine) {
+  const sheet = medicineSheet(state.row, state);
+  const { answer } = sheet;
+  return { ...sheet, write: answer && answer !== 'unchanged' ? recordMedicineWrite(answer) : answer };
+}
+
 function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; save: (answer: RecordMedicationSave) => void }) {
   const { row, drug, dose, status, opener } = state;
-  const choice = row.choices.find(c => c.value === drug);
-  const needsDose = status === 'taking' && choice && (choice.doses.length > 0 || row.typedDose);
-  const mg = dose.kind === 'typed' ? parseLocalisedNumber(dose.text) : dose.kind === 'listed' ? dose.mg : null;
-  // A fixed list can hold a legacy dose. Validate the other fields with no new dose.
-  const held = needsDose && !row.typedDose && dose.kind === 'typed';
-  const answer = needsDose && (dose.kind === 'empty' || mg === undefined) ? null
-    : recordMedicineWrite({ key: row.key, status, drug, dose: needsDose && !held ? mg ?? null : null });
-  const actions = <button type="button" className="mh-ready-btn" disabled={!answer} onClick={() => {
-    if (answer) { save(held ? { ...answer, doseValue: row.dose, doseUnit: 'mg' } : answer); send({ kind: 'closed' }); }
+  const { layout, choice, write } = medicineDecision(state);
+  const actions = <button type="button" className="mh-ready-btn" disabled={!write} onClick={() => {
+    if (write && write !== 'unchanged') save(write);
+    send({ kind: 'closed' });
   }}>Save</button>;
   return <Dialog title={row.label} opener={opener} send={send} actions={actions}>
     <label className="health-field">Status
@@ -118,64 +101,36 @@ function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; sav
         {Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </label>
-    {status === 'taking' && row.choices.length > 1 && <label className="health-field">Medicine
+    {layout.medicine && <label className="health-field">Medicine
       <select value={drug ?? ''} onChange={e => send({ kind: 'drug', drug: e.target.value })}>
         <option disabled value="">Add</option>
         {row.choices.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
       </select>
     </label>}
-    {needsDose && <label className="health-field">Dose
-      <select value={dose.kind === 'listed' ? dose.mg : dose.kind} onChange={e => {
+    {layout.dose && dose?.kind === 'held' && <span className="mh-record-value">{dose.mg} {row.doseUnit ?? 'mg'}</span>}
+    {layout.dose && choice && <label className="health-field">Dose
+      <select value={dose?.kind === 'listed' ? dose.mg : dose?.kind === 'notSure' ? 'unknown' : dose?.kind ?? 'empty'} onChange={e => {
         const value = e.target.value;
         send({ kind: 'dose', dose: value === 'typed' ? { kind: 'typed', text: '' }
-          : value === 'unknown' ? { kind: 'unknown' } : { kind: 'listed', mg: Number(value) } });
+          : value === 'unknown' ? { kind: 'notSure' } : { kind: 'listed', mg: Number(value) } });
       }}>
         <option disabled value="empty">Add dose</option>
         {choice.doses.map(d => <option key={d} value={d}>{d} mg</option>)}
-        {held && <option disabled value="typed">{row.dose} mg</option>}
+        {dose?.kind === 'held' && <option disabled value="held">Keep recorded dose</option>}
         {row.typedDose && <option value="typed">Other</option>}
         <option value="unknown">Not sure</option>
       </select>
     </label>}
-    {needsDose && dose.kind === 'typed' && row.typedDose && <label className="health-field">Dose <span>mg</span>
+    {layout.dose && dose?.kind === 'typed' && <label className="health-field">Dose <span>mg</span>
       <input inputMode="decimal" value={dose.text} onChange={e => send({ kind: 'dose', dose: { kind: 'typed', text: e.target.value } })}/>
     </label>}
   </Dialog>;
 }
 
-// The form carries pending answers. Use the current record entry only while
-// it agrees with them, so a changed or cleared date never shows the old test.
-function testLine(group: FormGroup, entry: ScreeningHistoryEntry, past: boolean) {
-  const rule = SCREENING_RULES.find(r => r.id === group.id);
-  const method = group.fields.find(f => 'key' in f && f.key === rule?.choice.key);
-  const multiple = method?.kind === 'choice' && method.options.filter(o => o.value && o.value !== rule?.notStarted).length > 1;
-  const month = monthYear(entry.date + '-01');
-  const label = multiple ? entry.methodLabel : null;
-  return [...(past ? [month, label] : [label, month]), entry.resultLabel].filter(Boolean).join(' · ');
-}
-
-function summary(group: FormGroup, screen: Screen) {
-  const current = screen.myData.screeningHistory[group.id as keyof Screen['myData']['screeningHistory']]?.find(e => e.current);
-  if (current) {
-    const answer = (key: string) => {
-      const field = group.fields.find(f => 'key' in f && f.key === key);
-      return field && 'value' in field ? field.value : null;
-    };
-    const rule = SCREENING_RULES.find(r => r.id === group.id);
-    if (rule && answer(rule.choice.key) === current.method && answer(group.id + '_last_date') === current.date
-      && (answer(group.id + '_result') || null) === current.result) return testLine(group, current, false);
-  }
-  for (const field of group.fields) {
-    if (field.kind === 'measurement' || !field.value) continue;
-    if (field.kind === 'month') return monthYear(field.value.slice(0, 7) + '-01');
-    if (field.kind === 'choice') return field.options.find(o => o.value === field.value)?.label;
-    return field.value;
-  }
-  return undefined;
-}
-
-function authority(s: Suggestion) {
-  return 'authority' in s && typeof s.authority === 'string' ? s.authority : null;
+function summaryText(summary: ScreeningRowSummary) {
+  if (!summary) return null;
+  if (summary.kind === 'answer') return summary.valueKind === 'month' ? monthYear(summary.value + '-01') : summary.value;
+  return summary.parts.map(part => part === summary.month ? monthYear(part + '-01') : part).join(' · ');
 }
 
 export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanView; send: Send }) {
@@ -186,14 +141,14 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
   return <>{screenings.map(section => <Fragment key={section.id}><div className="section-card mh-rows-card">
     {section.groups.map(group => {
       const first = plan.layout?.screenings.find(g => g.group === group.id)?.suggestions[0];
-      const recorded = summary(group, screen);
+      const line = first && screeningRowLine(first);
+      const history = screen.myData.screeningHistory;
+      const recorded = summaryText(screeningRowSummary(group, history[group.id as keyof typeof history] ?? [], group.fields));
       return <button key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
         onClick={e => send({ kind: 'screening', id: group.id, opener: e.currentTarget })}>
         <span>{group.title || section.title}
           {recorded && <span className="mh-record-summary">{recorded}</span>}
-          {first && <span className="md-row-meta">{[
-            first.id.endsWith('-overdue') || first.id.endsWith('-upcoming') ? first.description : first.title, authority(first),
-          ].filter(Boolean).join(' · ')}</span>}
+          {line && <span className="md-row-meta">{[line.text, line.authority].filter(Boolean).join(' · ')}</span>}
         </span>
         {!recorded && <span className="mh-record-add">Add</span>}
       </button>;
@@ -227,11 +182,14 @@ export function RecordSheet({ reading, state, send, screen, plan, save, fields }
   const view = 'sections' in screen.plan && screen.plan.screeningViews.find(v => v.screening === id);
   const past = Object.entries(screen.myData.screeningHistory).find(([key]) => key === id)?.[1].filter(entry => !entry.current);
   return <Dialog pageOpen={state.kind === 'released'} reading={reading} title={group.title || section.title} opener={opener} send={send}>
-    <PlanCardList cards={suggestions.map(s => ({ ...s, suggestions: [s] }))} ids={suggestions.map((_, i) => 'mh-test-' + i)} plan={plan}/>
-    {suggestions.map(s => authority(s) && <p key={s.id} className="md-row-meta">{authority(s)}</p>)}
+    <PlanCardList cards={suggestions.map(s => ({ ...s, suggestions: [s] }))} ids={suggestions.map((_, i) => 'mh-test-' + i)} plan={plan} shown/>
+    {suggestions.map(s => {
+      const { authority } = screeningRowLine(s);
+      return authority && <p key={s.id} className="md-row-meta">{authority}</p>;
+    })}
     {fields({ ...section, groups: [group] })}
     {!!past?.length && <section><h4>Past tests</h4>
-      {past.map(entry => <p key={entry.id}>{testLine(group, entry, true)}</p>)}
+      {past.map(entry => <p key={entry.id}>{summaryText(screeningTestSummary(group, entry, true))}</p>)}
     </section>}
     {view && <section><h4>{view.label}</h4>{view.paragraphs.map(p => <p key={p}>{p}</p>)}</section>}
     <ReadingLink link={aboutPage(id)}/>

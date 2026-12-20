@@ -2,6 +2,7 @@
 // Rows = metrics; columns = older batches → 2 most recent → draft column.
 // Values stored in SI canonical throughout; inputs converted on commit.
 
+import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
 import { memo, useEffect, useMemo, useRef, useState, type MouseEvent, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_TEST_METRICS, METRIC_TO_FIELD, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import type { Comparator } from '@roadmap/health-core/lab-limits';
@@ -23,7 +24,7 @@ import {
   cellToSI,
   readTypedValue,
 } from '../lib/blood-test-cell';
-import { BackfillCell, DraftCell, SAME_SLOT, cellName } from './MatrixInputCells';
+import { BackfillCell, SAME_SLOT, cellName } from './MatrixInputCells';
 export { SAME_SLOT } from './MatrixInputCells';
 import { CommitTickButton } from './CommitTickButton';
 import { DraftDateCell } from './DraftDateCell';
@@ -307,7 +308,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
         <div className="bt-timeline-actions">
           {onUploadClick && (
             <button type="button" className="btn-primary upload-lab-btn" {...UPLOAD_INTENT}
-                    onClick={onUploadClick}>Upload your lab results</button>
+                    onClick={onUploadClick}>{UPLOAD_LABS_LABEL}</button>
           )}
           {line.kind === 'saving' && (
             <span className="bt-saving-indicator" aria-live="polite">Saving…</span>
@@ -370,7 +371,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     const typed = draft.values[row.metric] ?? '';
                     const cellId = `draft.${row.metric}`;
                     return (
-                      <DraftCell
+                      <BackfillCell draft
                         key={cellId}
                         metric={row.metric}
                         name={cellName(row.label, c.date, true)}

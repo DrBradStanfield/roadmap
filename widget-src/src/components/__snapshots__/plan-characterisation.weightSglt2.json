@@ -477,14 +477,6 @@
    },
    {
     "order": 7,
-    "id": "weight-med-metformin",
-    "priority": "info",
-    "category": "medication",
-    "title": "Consider discussing Metformin with your doctor",
-    "description": "Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor."
-   },
-   {
-    "order": 8,
     "id": "hba1c-prediabetic",
     "priority": "attention",
     "category": "bloodwork",
@@ -492,7 +484,7 @@
     "description": "Your HbA1c of 44 mmol/mol is in the range the ADA calls prediabetes. Consider discussing it with your doctor. Lifestyle changes now can prevent progression to diabetes."
    },
    {
-    "order": 9,
+    "order": 8,
     "id": "screening-colorectal",
     "priority": "attention",
     "category": "screening",
@@ -500,7 +492,7 @@
     "description": "Colorectal screening is recommended. From 55, Dr Brad suggests a colonoscopy every 10 years. A FIT test every year is also a good option (American Cancer Society). Discuss with your doctor."
    },
    {
-    "order": 10,
+    "order": 9,
     "id": "screening-breast",
     "priority": "attention",
     "category": "screening",
@@ -508,7 +500,7 @@
     "description": "Mammography is recommended at your age. Discuss with your doctor."
    },
    {
-    "order": 11,
+    "order": 10,
     "id": "screening-cervical",
     "priority": "attention",
     "category": "screening",
@@ -516,7 +508,7 @@
     "description": "HPV testing every 5 years (preferred) or Pap test every 3 years is recommended. Discuss with your doctor."
    },
    {
-    "order": 12,
+    "order": 11,
     "id": "screening-endometrial",
     "priority": "info",
     "category": "screening",
@@ -524,7 +516,7 @@
     "description": "Women at menopause should be informed about the risks and symptoms of endometrial cancer. Discuss with your doctor."
    },
    {
-    "order": 13,
+    "order": 12,
     "id": "screening-dexa",
     "priority": "attention",
     "category": "screening",
@@ -545,7 +537,7 @@
    "supplement-glycine",
    "supplement-magnesium",
    {
-    "order": 27,
+    "order": 26,
     "id": "skin-moisturizer",
     "priority": "info",
     "category": "skin",
@@ -553,7 +545,7 @@
     "description": "Use a moisturizer containing ceramides and nicotinamide (vitamin B3) daily. Ceramides restore the skin barrier and reduce wrinkles, while nicotinamide improves hydration and reduces pigmentation."
    },
    {
-    "order": 28,
+    "order": 27,
     "id": "skin-sunscreen",
     "priority": "info",
     "category": "skin",
@@ -561,7 +553,7 @@
     "description": "Apply broad-spectrum SPF 50+ sunscreen daily to exposed skin. Beauty of Joseon Relief Sun SPF50+ PA++++ uses newer-generation chemical filters (Tinosorb S, Uvinul A Plus) that are photostable and do not absorb into the bloodstream."
    },
    {
-    "order": 29,
+    "order": 28,
     "id": "skin-retinoid",
     "priority": "info",
     "category": "skin",
@@ -569,7 +561,7 @@
     "description": "Consider discussing a topical retinoid, such as Adapalene or Tretinoin, with your doctor or pharmacist. Retinoids are well studied for skin texture and collagen, and are used at night with daily sunscreen. They must not be used during pregnancy. Tretinoin needs a prescription."
    },
    {
-    "order": 30,
+    "order": 29,
     "id": "skin-advanced",
     "priority": "info",
     "category": "skin",

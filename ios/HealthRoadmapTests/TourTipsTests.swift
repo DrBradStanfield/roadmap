@@ -61,7 +61,7 @@ final class TourTipsTests: XCTestCase {
             "ended": (.finished, []),
             // Done ends the tour and opens nothing. Every end by a tip takes the page back to its top (AC13).
             "closed 3": (.finished, [.logged(.bloodTests, skipped: false), .toTop, .tourEnded]),
-            // "Add a lab report": the upload opens once the popover has gone.
+            // "Upload labs": the upload opens once the popover has gone.
             "acted 3": (.leaving(.bloodTests, then: .labUpload), [.logged(.bloodTests, skipped: false)]),
             "skipped 3": (.finished, [.logged(.bloodTests, skipped: true), .toTop, .tourEnded]),
             "gone 3": (.finished, [.logged(.bloodTests, skipped: false), .toTop, .tourEnded]),
@@ -345,7 +345,7 @@ final class TourTipsTests: XCTestCase {
             ("gone", .bloodTests, [.gone(.bloodTests)]),
             ("Skip tour on tip 1", .snapshot, [.skipped(.snapshot)]),
             ("Skip tour on tip 3", .bloodTests, [.skipped(.bloodTests)]),
-            ("Add a lab report", .bloodTests, [.acted(.bloodTests), .gone(.bloodTests)]),
+            ("Upload labs", .bloodTests, [.acted(.bloodTests), .gone(.bloodTests)]),
         ]
         for (name, step, events) in ends {
             let (guide, scrolls, _) = makeGuide(at: step)
@@ -425,7 +425,7 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(SnapshotTip.line, "Your numbers, grouped by topic. Tap any row for its history and what it means.")
         XCTAssertEqual(FoundationTip.line, "Each card comes with the reason and the evidence. Tap a card to read it.")
         XCTAssertEqual(BloodTestsTip.line, "The more data you add, the fuller your record. You can upload lab reports to fill these in for you.")
-        XCTAssertEqual(BloodTestsTip.actionTitle, "Add a lab report")
+        XCTAssertEqual(BloodTestsTip.actionTitle, "Upload labs")
     }
 
     /// Brad 2026-10-25: every tip ends on one row, "Skip tour", "1/3", "Next"; the last
@@ -433,7 +433,7 @@ final class TourTipsTests: XCTestCase {
     func testEveryTipHasSkipACounterAndNext_AC2_AC3() {
         XCTAssertNil(SnapshotTip.actionTitle, "tips 1 and 2: the row alone")
         XCTAssertNil(FoundationTip.actionTitle)
-        XCTAssertEqual(BloodTestsTip.actionTitle, "Add a lab report", "tip 3's lab upload, above the row")
+        XCTAssertEqual(BloodTestsTip.actionTitle, "Upload labs", "tip 3's lab upload, above the row")
         XCTAssertEqual([SnapshotTip.counter, FoundationTip.counter, BloodTestsTip.counter], ["1/3", "2/3", "3/3"])
         XCTAssertEqual([SnapshotTip.spokenCounter, FoundationTip.spokenCounter, BloodTestsTip.spokenCounter],
                        ["Tip 1 of 3", "Tip 2 of 3", "Tip 3 of 3"], "what VoiceOver reads")

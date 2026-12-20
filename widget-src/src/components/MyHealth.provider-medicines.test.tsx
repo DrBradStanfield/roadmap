@@ -79,7 +79,7 @@ it('US-78 AC7 hides provider medicines while the form is incomplete', async () =
   const { view } = await renderRecord(medicines);
   await settle();
   expect(view.container.querySelector('.mh-page')).toBeTruthy();
-  expect(view.container.querySelector('.mh-topics')).toBeNull();
+  expect(view.container.querySelector('[data-topic="cholesterol"] .mh-row')).toBeNull();
   expect(screen.queryByText(title)).toBeNull();
 });
 

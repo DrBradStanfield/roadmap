@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/react';
-import { CAUSE_CLASS_TAGS, ERROR_CLASS_TAGS, EXPECTED_NETWORK_ERRORS, HTTP_STATUS_TAGS } from './error-diagnostics';
+import { BRANCH_TAGS, CAUSE_CLASS_TAGS, ERROR_CLASS_TAGS, EXPECTED_NETWORK_ERRORS, HTTP_STATUS_TAGS, OP_TAGS } from './error-diagnostics';
 import { scrubSensitiveData, scrubBreadcrumbData, scrubUrl, scrubEventText, dropLongStrings } from '@roadmap/health-core/sentry-scrub';
 import { scrubSpanData } from '@roadmap/health-core/sentry-scrub-server';
 import { isSelfReportBreadcrumb, selfReportIntegration, selfReportTransport } from '../../../instrument-self-report.mjs';
@@ -97,9 +97,9 @@ export function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent | null {
     const { area, op, backend, branch, uploadErrorCode, cause, errorClass, httpStatus, causeClass } = event.tags!;
     event.tags = {
       ...(strictArea ? { area } : { feature: strictFeature }),
-      ...(['write-document', 'write-document-busy', 'read-document', 'persist', 'log-off', 'copy-down', 'migrate-up', 'load', 'delete-all', 'mirror-write'].includes(String(op)) ? { op } : {}),
+      ...((OP_TAGS as readonly string[]).includes(String(op)) ? { op } : {}),
       ...(['google-drive', 'dropbox', 'github', 'self-host', 'local', 'file', 'memory'].includes(String(backend)) ? { backend } : {}),
-      ...(['measurements', 'documents', 'labValues'].includes(String(branch)) ? { branch } : {}),
+      ...((BRANCH_TAGS as readonly string[]).includes(String(branch)) ? { branch } : {}),
       ...(['rate_limit', 'busy', 'no_files', 'server_error', 'network', 'unknown'].includes(String(uploadErrorCode)) ? { uploadErrorCode } : {}),
       ...(['QuotaExceededError', 'SecurityError', 'TypeError', 'ReferenceError', 'other'].includes(String(cause)) ? { cause } : {}),
       ...(ERROR_CLASS_TAGS.includes(String(errorClass)) ? { errorClass } : {}),

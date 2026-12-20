@@ -6,7 +6,7 @@ import type { useRangeWait } from '../lib/useRangeWait';
 import type { HealthInputs, ScreeningInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import type { FormField } from '@roadmap/health-core/input-form';
-import { OFF_LIST_LABEL } from '@roadmap/health-core/medication-form';
+import { OFF_LIST_LABEL } from '@roadmap/health-core/medication-fields';
 
 /** Focuses an element by id on the next frame, once React has drawn it. */
 export const focusById = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());

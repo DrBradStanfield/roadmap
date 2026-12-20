@@ -72,6 +72,30 @@ async function settle(): Promise<void> {
 
 
 describe('US-79 AC29 record medicine saves', () => {
+  it('US-06 AC38: chat adds Metformin below SGLT2 and Not taking restores six medicine rows without a Metformin card', async () => {
+    const view = await pageWith(WEIGHT, []);
+    const medicines = () => view.getAllByText('Medications', { selector: 'h4' })
+      .flatMap(h => [...h.parentElement!.querySelectorAll('.mh-record-row')].map(r => r.textContent));
+    const initial = medicines();
+    expect(initial).toHaveLength(6);
+    expect(initial.join()).not.toMatch(/metformin/i);
+    act(() => propose([{ kind: 'medication', medicationKey: 'metformin', drugName: 'xr_1000', doseValue: null, doseUnit: null }]));
+    await settle();
+    const index = medicines().indexOf('SGLT2 inhibitorAdd');
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(medicines()[index + 1]).toBe('MetforminXR 1000mg/day');
+    const sheet = openRecordSheet(view, /^Metformin/);
+    expect((sheet.getByLabelText('Medicine') as HTMLSelectElement).value).toBe('xr_1000');
+    fireEvent.change(sheet.getByLabelText('Status'), { target: { value: 'notTaking' } });
+    fireEvent.click(sheet.getByText('Save'));
+    await settle();
+    expect(await recorded()).toMatchObject({ metformin: 'no@null' });
+    expect(medicines()).toEqual(initial);
+    const cards = [...view.container.querySelectorAll('.suggestion-card')];
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.map(card => card.textContent).join()).not.toMatch(/metformin/i);
+  });
+
   it('saves a typed dose or an explicit unknown dose and refuses incomplete text', async () => {
     const view = await pageWith(WEIGHT, [['glp1', 'semaglutide_injection', 1]]);
     const sheet = openRecordSheet(view, /^GLP-1/);
@@ -97,7 +121,7 @@ describe('US-79 AC29 record medicine saves', () => {
     const view = await pageWith(WEIGHT, [[key, drug, dose], [held, 'not_tolerated'], ['metformin', 'xr_1000']]);
     const rows = [...view.container.querySelectorAll('.mh-record-row')];
     expect(rows.some(row => row.textContent?.includes('Statin'))).toBe(true);
-    expect(rows.some(row => /metformin/i.test(row.textContent ?? ''))).toBe(false);
+    expect(rows.some(row => row.textContent === 'MetforminXR 1000mg/day')).toBe(true);
     const before = await rowCounts();
     expect(view.getByRole('button', { name: label }).textContent).toContain(dose + ' mg');
     expect(view.container.querySelector('[id*=escalation]')).toBeNull();
@@ -417,4 +441,58 @@ describe('US-16 AC2 / US-09: erasing the data clears the pending chat Undo', () 
     await settle();
     expect(await recorded()).toEqual({});
   });
+});
+
+describe('US-79 AC35 held doses', () => {
+  it.each([
+    ['pcsk9i', /^PCSK9/, 'yes', 140],
+    ['ezetimibe', /^Ezetimibe/, 'ezetimibe', 5],
+    ['bempedoic_acid', /^Bempedoic/, 'bempedoic_acid', 90],
+  ] as const)('shows %s as text and closes without writing', async (key, label, drug, dose) => {
+    const view = await pageWith(LDL_3, [[key, drug, dose]]);
+    const before = structuredClone(recordFileSync()!.medications);
+    const history = await rowCounts();
+    const sheet = openRecordSheet(view, label);
+    expect(sheet.getByText(`${dose} mg`).tagName).toBe('SPAN');
+    expect(sheet.queryByRole('textbox')).toBeNull();
+    fireEvent.click(sheet.getByText('Save'));
+    expect(view.container.querySelector('dialog')).toBeNull();
+    await settle();
+    expect(recordFileSync()!.medications).toEqual(before);
+    expect(await rowCounts()).toEqual(history);
+  });
+
+  it.each([
+    ['ezetimibe', /^Ezetimibe/, 'ezetimibe', 5, '10', 'ezetimibe@10'],
+    ['ezetimibe', /^Ezetimibe/, 'ezetimibe', 5, 'unknown', 'ezetimibe@null'],
+    ['pcsk9i', /^PCSK9/, 'yes', 140, 'unknown', 'yes@null'],
+    ['bempedoic_acid', /^Bempedoic/, 'bempedoic_acid', 90, '180', 'bempedoic_acid_ezetimibe@180'],
+  ] as const)('replaces %s with %s %s %i → %s', async (key, label, drug, dose, value, expected) => {
+    const view = await pageWith(LDL_3, [[key, drug, dose]]);
+    const sheet = openRecordSheet(view, label);
+    expect(sheet.getByText(`${dose} mg`).tagName).toBe('SPAN');
+    if (key === 'bempedoic_acid') {
+      fireEvent.change(sheet.getByLabelText('Medicine'), { target: { value: 'bempedoic_acid_ezetimibe' } });
+      expect((sheet.getByText('Save') as HTMLButtonElement).disabled).toBe(true);
+    }
+    fireEvent.change(sheet.getByLabelText('Dose'), { target: { value } });
+    fireEvent.click(sheet.getByText('Save'));
+    await settle();
+    expect((await recorded())[key]).toBe(expected);
+  });
+});
+
+it('US-79 AC35 shows the recorded unit and saves only the status on leaving Taking', async () => {
+  await seedGuest(BMI_32, LDL_3);
+  await saveMedication('pcsk9i', 'yes', 1, 'mL', getShownErase());
+  await flushRoadmapStore();
+  const view = render(<HealthTool />);
+  await view.findByText('PCSK9 inhibitor');
+  const sheet = openRecordSheet(view, /^PCSK9/);
+  expect(sheet.getByText('1 mL')).toBeTruthy();
+  fireEvent.change(sheet.getByLabelText('Status'), { target: { value: 'notTaking' } });
+  expect(sheet.queryByText('1 mL')).toBeNull();
+  fireEvent.click(sheet.getByText('Save'));
+  await settle();
+  expect((await recorded()).pcsk9i).toBe('no@null');
 });

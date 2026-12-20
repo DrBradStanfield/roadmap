@@ -5,6 +5,7 @@
  * engine's `historyJson`, so an over-the-air engine can change the phone's.
  */
 import type { FileMedication } from './roadmap-file';
+import { medicineClassLabel } from './record-medicine-rows';
 import { isTakingDrug } from './history-change';
 import { isEscalationKey } from './upsert-schemas';
 import { stampInstant } from './merge';
@@ -21,7 +22,7 @@ const MED_CHART_MAP: Record<string, string[]> = {
   metformin: ['hba1c'],
 };
 
-/** Each medication key's name, as the iPhone chat's banner and a PCSK9 inhibitor's chart pin print it. */
+/** Each medication key's name, as the iPhone chat's banner prints it. */
 export const MEDICATION_NAMES: Record<string, string> = {
   statin: 'Statin', ezetimibe: 'Ezetimibe', statin_escalation: 'Statin higher dose or switch', pcsk9i: 'PCSK9 inhibitor',
   bempedoic_acid: 'Bempedoic acid', glp1: 'GLP-1 medication', glp1_escalation: 'GLP-1 higher dose or switch',
@@ -95,8 +96,9 @@ export function medicationAnnotations(history: MedicationChange[]): Record<strin
     // instead of guessing which merged row preceded it. A name that is not a
     // string (a hand-edited file) is unknown, so it names the category too.
     const name = typeof h.drugName !== 'string' || !isTakingDrug(h.drugName) || h.drugName === 'yes' ? h.medicationKey : h.drugName;
-    // A PCSK9 inhibitor recorded as 'yes' or by its key reads as the category's name (US-06 AC24).
-    const displayName = name === 'pcsk9i' ? MEDICATION_NAMES.pcsk9i : name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, ' ');
+    const displayName = name === h.medicationKey
+      ? medicineClassLabel(name) ?? MEDICATION_NAMES[name]
+      : name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, ' ');
     // The old form row ('pcsk9i', 140 mg) holds a default dose nobody entered, so it shows none; any other dose shows (US-06 AC24).
     const legacyFormDose = h.medicationKey === 'pcsk9i' && h.drugName === 'pcsk9i' && h.doseValue === 140 && h.doseUnit === 'mg';
     const hasDose = !legacyFormDose && Number.isFinite(h.doseValue) && (h.doseValue as number) > 0 && typeof h.doseUnit === 'string' && h.doseUnit !== '';
