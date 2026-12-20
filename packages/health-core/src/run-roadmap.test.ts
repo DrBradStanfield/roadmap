@@ -1076,7 +1076,7 @@ describe('US-16 AC3: a medication answer the question does not offer is asked ab
   it.each([
     [false, "Not applied: the edit did not pass the form's checks, so nothing was pre-filled or saved."],
     [true, 'Not applied: the edit did not pass the checks, so nothing was shown or saved.'],
-  ] as const)('US-16 AC3: metformin gets the unknown medicine refusal (app %s)', async (app, content) => {
+  ] as const)('US-06 AC37: metformin gets the unknown medicine refusal (app %s)', async (app, content) => {
     const proposal = use('m', 'propose_medication_edit', { medicationKey: 'metformin', drugName: 'xr_1000' });
     const send = vi.fn().mockResolvedValueOnce(reply(proposal)).mockResolvedValueOnce(reply());
     const turn = await withRoadmapRound(said, send, PROFILE, undefined, undefined, app, false);

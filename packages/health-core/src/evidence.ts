@@ -80,6 +80,7 @@ const REFS_WHTR: SuggestionReference[] = [
 /**
  * References roadmap_text.html cites that no suggestion or card uses yet: the metric
  * guides cite them (metric-guides.ts, US-58). Titles as roadmap_text.html gives them.
+ * Every DOI here was checked against Crossref (title, journal, first author, year) on 2026-10-26.
  * The DPP prevention and mortality papers support the Metformin guide.
  */
 export const GUIDE_REFERENCES: SuggestionReference[] = [

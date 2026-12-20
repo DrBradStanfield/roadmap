@@ -1096,7 +1096,7 @@ The same trigger drives the cascade (medications tracked), the standalone `weigh
 
 **Text:** by BMI band, or the HbA1c in the diabetes range (section 4, Card Words, W1). `{who}` reads "a BMI of {bmi}{ and {reasons}}"; the reasons join as "a, b and c".
 
-**"No" (US-06 AC22, Brad 2026-11-23):** the GLP-1 and SGLT2 inhibitor pickers each offer "No" (`'no'`), just before "Not tolerated". It means the person is not taking the medicine and has decided, perhaps with their doctor: that medicine's card stops showing and the cascade moves on if another step remains, exactly as "Not tolerated" does. GLP-1 "No" asks no dose question and no new step-up question (a step-up answer already recorded still shows, as it does for "Not tolerated") and goes to the SGLT2 inhibitor; SGLT2 inhibitor "No" ends the cascade. "No" records no medicine as started. The picker stays on the form, so choosing "Haven't tried yet" again brings the card back. Same word and value, different effect: on a tolerated statin, ezetimibe or PCSK9 inhibitor "No" keeps that card showing (with the statin not tolerated it moves on, US-06 AC20). Brad (2026-11-23) chose "stop suggesting it" for both weight medicines; the lipid behaviour is unchanged while Brad decides whether to align them.
+**"No" (US-06 AC22, Brad 2026-11-23):** the GLP-1 and SGLT2 inhibitor pickers each offer "No" (`'no'`), just before "Not tolerated". It means the person is not taking the medicine and has decided, perhaps with their doctor: that medicine's card stops showing and the cascade moves on if another step remains, exactly as "Not tolerated" does. GLP-1 "No" asks no dose question and no new step-up question (a step-up answer already recorded still shows, as it does for "Not tolerated") and goes to the SGLT2 inhibitor; SGLT2 inhibitor "No" ends the cascade. "No" records no medicine as started. The picker stays on the form, so choosing "Haven't tried yet" again brings the card back. Same word and value, different effect: on a tolerated statin, ezetimibe or PCSK9 inhibitor "No" keeps that card showing (with the statin not tolerated it moves on, US-06 AC20). Brad (2026-11-23) chose "stop suggesting it" for these three. (2026-12-21: the Metformin step is removed, so the rule now applies to the GLP-1 and the SGLT2 inhibitor.) The lipid behaviour is unchanged while Brad decides whether to align them.
 
 ### Step 2: GLP-1 Escalation (`weight-med-glp1-increase` or `weight-med-glp1-switch`)
 
@@ -1166,6 +1166,10 @@ Additional options: `'none'`, `'other'`, `'no'`, `'not_tolerated'`.
 | canagliflozin | 100, 300 |
 
 Status options: `'none'`, actual drug name, `'no'`, `'not_tolerated'`.
+
+### Metformin
+
+**Stored values** in rows saved before 2026-12-21 are `'none'`, `'ir_500'` through `'ir_2000'`, `'xr_500'` through `'xr_2000'`, `'no'`, `'not_tolerated'`. IR = Immediate Release, XR = Extended Release. The plan reads these rows without showing a Metformin card.
 
 ---
 
@@ -1464,7 +1468,7 @@ Automatic from `drug_name`:
 
 ### Medication Keys
 
-`statin`, `ezetimibe`, `statin_escalation`, `pcsk9i`, `glp1`, `glp1_escalation`, `sglt2i`
+`statin`, `ezetimibe`, `statin_escalation`, `pcsk9i`, `glp1`, `glp1_escalation`, `sglt2i`, `metformin` (stored only: no step, no card, not asked on a form)
 
 Saved `metformin` rows stay in the record and map as before. They can mark changes on the HbA1c chart and affect no card.
 
