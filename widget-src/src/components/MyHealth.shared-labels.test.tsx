@@ -34,7 +34,7 @@ describe('US-73 AC23: headings and shortcuts from the shared table', () => {
     const view = await show(man);
     const pills = [...view.container.querySelectorAll('.mh-pills .mh-pill')].map((p) => p.textContent);
     expect(pills).toEqual(['Blood tests!', 'Screening!', 'Supplements!']);
-    expect(view.container.querySelector('#mh-topic-screening')!.textContent).toBe('Cancer screening.');
+    expect(view.container.querySelector('#mh-topic-screening')!.textContent).toBe('Screening.');
     expect(view.container.querySelector('#mh-topic-bloodTests')!.textContent).toBe('Blood tests.');
   });
 });

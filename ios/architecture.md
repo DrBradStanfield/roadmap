@@ -286,7 +286,8 @@ three forms; a later Android app follows the same three:
   door `supplementSearchJson` (health-core `supplementSearchOptions`, US-06 AC36), asked in `.task(id:)` as the
   blood test search asks `labSearchJson`: matches first, the typed name last, on both clients; Swift's name
   filter and compare rules are deleted, and without the door the list is empty. My health's heading and shortcut
-  words come from the screen answer's optional `myData.topicLabels` (health-core `TOPICS`, US-73 AC23); Swift keeps
+  words come from the screen answer's optional `myData.topicLabels` (health-core `TOPICS`, US-73 AC23; the screening
+  heading is "Screening" on both); Swift keeps
   each topic's symbol and tint (`HealthTopic.style`). Blood tests lists a saved PSA where the optional
   `myData.planRows.listsPsa` says so (US-77 AC48); without it, no PSA there. Both fields read leniently and keep the
   bridge id; the supplement sheets' answer types moved to `EngineSupplements.swift` so the optional answers stay

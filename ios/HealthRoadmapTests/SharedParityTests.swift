@@ -73,7 +73,7 @@ final class SharedParityTests: XCTestCase {
         let raw = try screenMyData(sex: "female", psa: false)
         let drawn = page(try decoded(raw))
         XCTAssertEqual(HealthTopic.allCases.map { drawn.title($0).title }, ["Weight & blood sugar", "Sleep", "Fitness", "Blood pressure",
-            "Cholesterol", "Cancer screening", "Skin", "Blood tests", "Supplements", "Other"])
+            "Cholesterol", "Screening", "Skin", "Blood tests", "Supplements", "Other"])
         XCTAssertEqual(HealthTopic.pills.map(drawn.shortcut), ["Blood tests", "Screening", "Supplements"])
         XCTAssertEqual(drawn.title(.screening).symbol, "stethoscope", "the symbol stays the app's")
 

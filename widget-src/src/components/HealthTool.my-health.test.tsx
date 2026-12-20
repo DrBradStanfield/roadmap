@@ -9,7 +9,7 @@ import { openSettings } from '../testing/settings';
 import { trackProductEvent } from '../lib/server-api';
 
 describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
-  it('Weight & diabetes, Sleep, Fitness, Blood pressure, Cholesterol, Cancer screening, Skin, Blood tests, Supplements, Other; an empty one hidden, Blood tests never', async () => {
+  it('Weight & diabetes, Sleep, Fitness, Blood pressure, Cholesterol, Screening, Skin, Blood tests, Supplements, Other; an empty one hidden, Blood tests never', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const controls = view.container.querySelector('.supplement-name + .supplement-controls')!;
     expect([...controls.children].map(el => el.className)).toEqual(['supplement-dose', 'supplement-unit', 'supplement-remove']);

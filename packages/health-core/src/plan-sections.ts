@@ -104,7 +104,7 @@ export const TOPICS: ReadonlyArray<{ topic: TopicId; title: string; shortcut: st
   { topic: 'fitness', title: 'Fitness', shortcut: 'Fitness' },
   { topic: 'bloodPressure', title: 'Blood pressure', shortcut: 'Blood pressure' },
   { topic: 'cholesterol', title: 'Cholesterol', shortcut: 'Cholesterol' },
-  { topic: 'screening', title: 'Cancer screening', shortcut: 'Screening' },
+  { topic: 'screening', title: 'Screening', shortcut: 'Screening' },
   { topic: 'skin', title: 'Skin', shortcut: 'Skin' },
   { topic: 'bloodTests', title: 'Blood tests', shortcut: 'Blood tests' },
   { topic: 'supplements', title: 'Supplements', shortcut: 'Supplements' },
