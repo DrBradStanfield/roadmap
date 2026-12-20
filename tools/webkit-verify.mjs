@@ -109,10 +109,13 @@ export function assertTabBar(data) {
 
 // Design re-check 2026-11-06: a value page's top clears the theme's header, its tile words are
 // 13px or more and never wrap mid-label, and each history value sits on its date's baseline,
-// the date the quieter of the two.
-export function assertValuePage(data) {
+// the date the quieter of the two. A page drawn with tiles (Waist-to-height's, US-79 AC29: the
+// record's tiles are BMI, ideal body weight, protein, waist-to-height and non-HDL) must show them;
+// a page without (HbA1c's) is held to the rest.
+export function assertValuePage(data, { tiles = true } = {}) {
   assert(data.backTop >= data.headerBottom, `the page's Back link sits under the theme's header (${data.backTop} < ${data.headerBottom})`);
-  assert(data.tileFonts.length > 0 && data.tileFonts.every(f => f >= 13), `tile text under 13px (${data.tileFonts})`);
+  assert(!tiles || data.tileFonts.length > 0, 'the page shows no tiles');
+  assert(data.tileFonts.every(f => f >= 13), `tile text under 13px (${data.tileFonts})`);
   assert(data.wrappedLabels.length === 0, `tile labels wrap: ${data.wrappedLabels}`);
   assert(data.baselines.length > 0 && data.baselines.every(d => Math.abs(d) <= 2), `history value and date off one baseline (${data.baselines})`);
   assert(data.dayFont < data.valueFont, `the date is not quieter than the value (${data.dayFont} vs ${data.valueFont})`);
@@ -336,7 +339,11 @@ function seedRecord() {
     schemaVersion: 1,
     meta: { createdAt: now, updatedAt: now, lastDeviceId: 'webkit-smoke', lamport: 0 },
     profile: { sex: 'male', heightCm: 178, birthYear: 1985, birthMonth: 6, unitSystem: 'si', updatedAt: now, lamport: 0 },
-    measurements: [],
+    // US-79 AC29: two waists (cm), so the waist page draws its tile and a history. Not a weight: with
+    // one, Starting info goes to Settings and desktop My health loses the form select it checks.
+    measurements: [['webkit-waist-0', 85, '2025-01-01T00:00:00.000Z'], ['webkit-waist-1', 84, '2025-07-01T00:00:00.000Z']].map(([id, value, recordedAt]) => ({
+      id, metricType: 'waist', value, recordedAt, createdAt: recordedAt, source: 'manual', status: 'active', correctsId: null, externalId: null,
+    })),
     medications: [], medicationHistory: [], supplementHistory: [],
     // US-62 AC14: the longest dose unit, in the 80px select.
     supplements: [{ id: 'webkit-sup', supplementKey: 'magnesium', supplementName: 'Magnesium', doseValue: 2, doseUnit: 'capsules', status: 'active', startedAt: now, updatedAt: now, lamport: 0 }],
@@ -396,25 +403,28 @@ async function inspect(browser, deviceName, viewport) {
       assertDesktopLayout(layout);
       console.log(`desktop ${viewport.width}: My health verified`, JSON.stringify(layout));
     }
-    // A value page: HbA1c's, with its tile and two values.
-    const hba1c = page.locator('.md-row', { has: page.locator('.md-row-label', { hasText: /^HbA1c$/ }) }).first();
-    await (deviceName ? hba1c.tap() : hba1c.click());
-    await page.locator('.md-page-title').waitFor({ state: 'visible' });
-    // Measured once the page has stopped moving (a slow CI runner, a theme's smooth scrolling):
-    // its Back link's top still. A page that settles in the wrong place still fails.
-    await settleTop({
-      readTop: () => page.evaluate(topOf, '.md-page:not(.mh-settings) .md-back'),
-      sleep,
-    });
-    const valuePage = await page.evaluate(collectValuePage);
-    assertValuePage(valuePage);
-    console.log(`${deviceName ?? `desktop ${viewport.width}`}: value page verified`, JSON.stringify(valuePage));
-    await probeFocusRing(page, deviceName ?? `desktop ${viewport.width}`);
-    const back = page.locator('.md-page .md-back').first();
-    await (deviceName ? back.tap() : back.click());
-    await settleAfterBack(page);
+    const where = deviceName ?? `desktop ${viewport.width}`;
+    const press = (l) => (deviceName ? l.tap() : l.click());
+    // A value page, opened from its row and measured once it has stopped moving (a slow CI runner,
+    // a theme's smooth scrolling): its Back link's top still. A page that settles in the wrong place still fails.
+    const openValuePage = async (label, options) => {
+      await press(page.locator('.md-row', { has: page.locator('.md-row-label', { hasText: new RegExp(`^${label}$`) }) }).first());
+      await page.locator('.md-page-title').waitFor({ state: 'visible' });
+      await settleTop({ readTop: () => page.evaluate(topOf, '.md-page:not(.mh-settings) .md-back'), sleep });
+      const valuePage = await page.evaluate(collectValuePage);
+      assertValuePage(valuePage, options);
+      return valuePage;
+    };
+    const closeValuePage = async () => { await press(page.locator('.md-page .md-back').first()); await settleAfterBack(page); };
+    // HbA1c's page: two values, no tile on the record screen (US-79 AC29).
+    console.log(`${where}: value page verified`, JSON.stringify(await openValuePage('HbA1c', { tiles: false })));
+    await probeFocusRing(page, where);
+    await closeValuePage();
+    // The waist page, from the Waist-to-height row: its tile and two values.
+    console.log(`${where}: waist page and its tile verified`, JSON.stringify(await openValuePage('Waist-to-height')));
+    await closeValuePage();
     // TODO(H110): advisory; make it enforcing after one green production deploy.
-    await probeLabFocusRing(page, deviceName ?? `desktop ${viewport.width}`, console.log, (l) => (deviceName ? l.tap() : l.click()));
+    await probeLabFocusRing(page, where, console.log, press);
     const tableButton = page.getByRole('button', { name: 'All results as a table' });
     await (deviceName ? tableButton.tap() : tableButton.click());
     const matrix = page.locator(BLOOD_TABLE).first();
