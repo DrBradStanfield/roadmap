@@ -23,9 +23,10 @@ vi.mock('../lib/chat-api', async original => ({
   ...(await original<typeof import('../lib/chat-api')>()),
   listConversations: () => Promise.resolve(null), getChatGate: () => null,
 }));
-const chat = vi.hoisted(() => ({ proposeEdit: null as null | ((edits: ProposedEdit[]) => void) }));
+const chat = vi.hoisted(() => ({ proposeEdit: null as null | ((edits: ProposedEdit[]) => void), context: null as Record<string, unknown> | null }));
 vi.mock('./ChatEmbed', () => ({
-  ChatEmbed: ({ onProposeEdit }: { onProposeEdit: ChatEditTarget }) => {
+  ChatEmbed: ({ guestInputs, onProposeEdit }: { guestInputs: () => Record<string, unknown> | null; onProposeEdit: ChatEditTarget }) => {
+    chat.context = guestInputs(); // what a message sent now would carry
     chat.proposeEdit = (edits) => onProposeEdit.take(edits, onProposeEdit.ask(), true); // asked and answered at once
     return null;
   },
@@ -37,6 +38,7 @@ import { HealthTool } from './HealthTool';
 useHealthToolLifecycle({ fakeTimers: true });
 beforeEach(async () => {
   chat.proposeEdit = null;
+  chat.context = null;
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: !q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {},
   }));
@@ -87,7 +89,8 @@ const ldlCell = (view: RenderResult) => {
   return row.querySelector<HTMLInputElement>('.bt-cell-draft input')!;
 };
 /** The chat's LDL, as the parser hands it on (null when the unit is not one it knows). */
-const ldl = (value: number, unit = 'mmol/L') => parseProposedEdit('propose_field_edit', { field: 'ldlC', value, unit });
+const ldl = (value: number, unit = 'mmol/L', date?: string) => parseProposedEdit('propose_field_edit', { field: 'ldlC', value, unit, ...(date ? { date } : {}) });
+const draftDay = (view: RenderResult) => q(view, '.bt-timeline-title')!.closest('.bt-timeline')!.querySelector<HTMLInputElement>('.bt-cell-draft-date input[type="date"]')!;
 const propose = (...edits: Array<ProposedEdit | null>) => act(() => chat.proposeEdit!(edits.filter((e): e is ProposedEdit => e !== null)));
 const ldlRows = async () => (await recordOnDisk()).measurements.filter((m) => m.metricType === 'ldl');
 
@@ -97,6 +100,10 @@ describe('US-16 AC1 (blood tests): a chat blood-test value sent before the whole
     await measurements(view);
     await waitFor(() => expect(chat.proposeEdit).toBeTruthy());
     propose(ldl(3.2));
+    fireEvent.click(view.getByRole('radio', { name: 'Male' }));
+    await wait(200);
+    expect(fullForm(view)).toBe(false);
+    expect(chat.context?.ldlC).toBeUndefined(); // waiting: never in the chat's context, which the page's inputs build
     await finish(view);
     await waitFor(() => expect(ldlCell(view).value).toBe('3.2'));
     expect(ldlCell(view).classList.contains('bt-input-active')).toBe(true); // flashed, as a chat edit is
@@ -113,6 +120,18 @@ describe('US-16 AC1 (blood tests): a chat blood-test value sent before the whole
     propose(ldl(2.8));
     await finish(view);
     await waitFor(() => expect(ldlCell(view).value).toBe('2.8'));
+    await wait(500);
+    expect(await ldlRows()).toEqual([]);
+  });
+
+  it('US-16 AC1: a dated LDL in mg/dL on a mmol/L page waits with its unit and day: the grid shows it converted, on that day', async () => {
+    const view = await open();
+    await measurements(view);
+    await waitFor(() => expect(chat.proposeEdit).toBeTruthy());
+    propose(ldl(120, 'mg/dL', '2026-08-15'));
+    await finish(view);
+    await waitFor(() => expect(ldlCell(view).value).toBe('3.1')); // 120 mg/dL in mmol/L, the page's unit
+    expect(draftDay(view).value).toBe('2026-08-15');
     await wait(500);
     expect(await ldlRows()).toEqual([]);
   });
