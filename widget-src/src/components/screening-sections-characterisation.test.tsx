@@ -104,7 +104,7 @@ function drawnScreenings(web: Awaited<ReturnType<typeof webSide>>): string[] {
     medications: web.medications, onMedicationChange: vi.fn(), screenings: web.screenings, onScreeningChange: vi.fn(),
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: web.basis, forms: web.forms, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: web.basis, forms: web.forms,
   };
   const { container, unmount } = render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>);
   const drawn = [...container.querySelectorAll('[data-section]')].filter(el => el.querySelector('.screening-group'));

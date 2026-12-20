@@ -32,7 +32,7 @@ function bpPage() {
   const dirtyRef = { current: false };
   const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'bp' }} labValues={[]}
     history={HISTORY}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={dirtyRef}/>);
+    ctx={{ unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={dirtyRef}/>);
   const date = view.container.querySelector('form.md-add input[type="date"]') as HTMLInputElement;
   const sys = screen.getByRole('textbox', { name: 'Systolic (top number)' }) as HTMLInputElement;
   const dia = screen.getByRole('textbox', { name: 'Diastolic (bottom number)' }) as HTMLInputElement;
@@ -63,7 +63,7 @@ describe('US-03 AC13: a saved day picked in the Add form brings its reading', ()
     const at = (id: string, metricType: string, value: number): ApiMeasurement =>
       ({ id, metricType, value, recordedAt: `${today}T00:00:00.000Z`, createdAt: `${today}T00:00:00.000Z`, status: 'active' });
     const props = (history: ApiMeasurement[]) => ({ tiles: [], onOpen: () => {}, subject: { kind: 'bp' as const }, labValues: [], history,
-      ctx: { grading: { sex: 'male' as const }, plan: null, unitOf: () => 'si' as const }, onSave, onClose: () => {}, dirtyRef: { current: false } });
+      ctx: { unitOf: () => 'si' as const }, onSave, onClose: () => {}, dirtyRef: { current: false } });
     const view = render(<ValuePage {...props([])}/>);
     const sys = screen.getByRole('textbox', { name: 'Systolic (top number)' }) as HTMLInputElement;
     const dia = screen.getByRole('textbox', { name: 'Diastolic (bottom number)' }) as HTMLInputElement;

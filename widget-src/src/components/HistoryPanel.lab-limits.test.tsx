@@ -3,7 +3,6 @@
 // left out of the line, and its tooltip reads with its symbol.
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
-import { LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
 const { charts } = vi.hoisted(() => ({ charts: [] as any[] }));
 vi.mock('chart.js', () => ({
   Chart: class { static register() {} constructor(_canvas: unknown, config: unknown) { charts.push(config); } destroy() {} update() {} },
@@ -62,7 +61,7 @@ it('US-12 AC20: a value page lists a limit with its symbol and charts it hollow,
   const ldl = (id: string, value: number, day: string, comparator?: '<') =>
     ({ id, metricType: 'ldl', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'lab_import', ...(comparator ? { comparator } : {}) }) as any;
   const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} history={[ldl('l1', 2.8, '2026-06-01'), ldl('l2', 1.5, '2026-07-01', '<')]}
-    labValues={[]} ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
+    labValues={[]} ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
   const shown = [...view.container.querySelectorAll('.md-history .bt-value-num')].map(n => n.textContent);
   expect(shown).toEqual(['< 1.5mmol/L', '2.8mmol/L']); // each with its unit (design review 2026-11-06)
   await waitFor(() => expect(charts.length).toBeGreaterThan(0), { timeout: 10_000 });
@@ -71,22 +70,20 @@ it('US-12 AC20: a value page lists a limit with its symbol and charts it hollow,
   expect(limits.data.map((p: { y: number; limit: string }) => [p.y, p.limit])).toEqual([[1.5, '< 1.5']]);
 });
 
-it('US-12 AC21: on the value page, a limit\'s colour and note always agree, blood pressure rows included', () => {
+it('US-12 AC21: on the value page, limits keep their symbols without grades, including blood pressure', () => {
   const vital = (id: string, metricType: string, value: number, day: string, comparator?: '<' | '>') =>
     ({ id, metricType, value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'lab_import', ...(comparator ? { comparator } : {}) }) as any;
-  const ctx = { grading: { sex: 'male' as const }, plan: { age: 50, idealBodyWeight: 70, heightCm: 180 }, unitOf: () => 'si' as const };
+  const ctx = { unitOf: () => 'si' as const };
   const page = (subject: any, history: any[]) => render(<ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={history} labValues={[]} ctx={ctx}
     onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
-  // Weight "> 90" against a 70 kg ideal: certainly red, so no "cannot grade"; "> 70" is open: no colour, the note.
   const weights = page({ kind: 'core', metric: 'weight' }, [vital('w1', 'weight', 90, '2026-07-01', '>'), vital('w2', 'weight', 70, '2026-08-01', '>')]);
   const cells = [...weights.container.querySelectorAll('.md-history .bt-cell-value')];
-  expect(cells.map(c => [c.querySelector('.bt-value-num')?.textContent, c.getAttribute('title')])).toEqual([['> 70.0kg', LIMIT_NOT_GRADED], ['> 90.0kg', null]]);
+  expect(cells.map(c => [c.querySelector('.bt-value-num')?.textContent, c.getAttribute('title')])).toEqual([['> 70.0kg', null], ['> 90.0kg', null]]);
   cleanup();
-  // Blood pressure "< 125/78": open, so no colour and the note; "< 110/< 70" certainly on target.
   const bp = page({ kind: 'bp' }, [vital('s1', 'systolic_bp', 125, '2026-08-01', '<'), vital('d1', 'diastolic_bp', 78, '2026-08-01'),
     vital('s2', 'systolic_bp', 110, '2026-07-01', '<'), vital('d2', 'diastolic_bp', 70, '2026-07-01', '<')]);
   const pairs = [...bp.container.querySelectorAll('.md-history-value')];
-  expect(pairs.map(p => [p.className.replace('md-history-value ', ''), p.getAttribute('title')])).toEqual([['md-status-none', LIMIT_NOT_GRADED], ['md-status-ok', null]]);
+  expect(pairs.map(p => p.className)).toEqual(['md-history-value', 'md-history-value']);
   expect(pairs[0].textContent).toContain('< 125/78');
 });
 
@@ -99,7 +96,7 @@ it('US-12 AC20a: a blood pressure value page draws each half printed as a limit 
     vital('s1', 'systolic_bp', 130, '2026-06-01'), vital('d1', 'diastolic_bp', 85, '2026-06-01'),
     vital('s2', 'systolic_bp', 125, '2026-07-01', '<'), vital('d2', 'diastolic_bp', 78, '2026-07-01'),
     vital('s3', 'systolic_bp', 118, '2026-08-01'), vital('d3', 'diastolic_bp', 70, '2026-08-01', '<'),
-  ]} labValues={[]} ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} tiles={[]} onOpen={() => {}} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
+  ]} labValues={[]} ctx={{ unitOf: () => 'si' }} tiles={[]} onOpen={() => {}} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
   await waitFor(() => expect(charts.length).toBeGreaterThanOrEqual(2), { timeout: 10_000 });
   const [systolic, diastolic] = charts.slice(-2).map(c => c.data.datasets);
   expect(systolic[0].data.map((p: { y: number }) => p.y)).toEqual([130, 118]);

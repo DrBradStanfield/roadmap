@@ -39,7 +39,7 @@ function page(subject: { kind: 'core'; metric: 'waist' } | { kind: 'bp' }, start
     const [history, setHistory] = useState<ApiMeasurement[]>(start);
     reread = setHistory;
     return <ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={history} labValues={[]}
-      ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>;
+      ctx={{ unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>;
   }
   const view = render(<Host/>);
   const press = async (rows: ApiMeasurement[] | null, status: 'changed' | 'error' | 'ok') => {

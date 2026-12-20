@@ -48,7 +48,7 @@ async function vitals() {
   }];
   const onSave = vi.fn(async () => new Map());
   const view = render(<StartingInfoVitals vitalsHistory={history} unitSystem="si"
-    onSave={onSave} formStage={3} plan={null}
+    onSave={onSave} formStage={3}
     unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
   const row = Array.from(view.container.querySelectorAll<HTMLElement>('.bt-row'))
     .find(r => r.querySelector('.bt-name-label')?.textContent === 'Weight')!;
