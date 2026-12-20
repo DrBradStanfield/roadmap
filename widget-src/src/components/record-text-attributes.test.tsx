@@ -13,16 +13,13 @@ vi.mock('chart.js', () => {
   class Chart { static register() {} destroy() {} update() {} }
   return { Chart, LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {} };
 });
-vi.mock('chartjs-plugin-annotation', () => ({ default: {} }));
 vi.mock('chartjs-adapter-date-fns', () => ({}));
 
 import { TimeSeriesChart } from './HistoryPanel';
 import { ChatThreadList } from './ChatThreadList';
-import { RowSuggestions } from './PlanCards';
 import { fieldChoice, type ChoiceField } from './form-kit';
 import { medicationForm } from '@roadmap/health-core/medication-form';
 import { labRead, letterRead, mount, open, openAll } from '../testing/upload-list-kit';
-import type { Suggestion } from '@roadmap/health-core/types';
 
 const TEST = 'Quillmarrow Index';
 const CHAT = 'Brindlewick question';
@@ -75,42 +72,20 @@ describe('US-09 AC7l: a medicine select holding an answer off its list', () => {
   });
 });
 
-describe('US-09 AC7l: a plan suggestion on a row', () => {
-  // A suggestion's title can carry the person's own value (an Lp(a) result, a protein target).
-  const s: Suggestion = { id: 's1', category: 'bloodwork', priority: 'attention', title: 'Elevated Lp(a): 613 nmol/L', description: 'Ask about 613.' };
-  const none = { highlighted: new Set<string>(), fadingOut: new Set<string>() };
-
-  it('its info button is named "About:" and the title, the title in no attribute', () => {
-    const { container } = render(<RowSuggestions suggestions={[s]} highlights={none}/>);
-    expect(screen.getByRole('button', { name: `About: ${s.title}` })).toBeTruthy();
-    expect(recordTextInAttributes(container, ['613'])).toEqual([]);
-  });
-
-  it('a screening row shows the description, and its button still says the title', () => {
-    const { container } = render(<RowSuggestions suggestions={[s]} highlights={none} describes/>);
-    expect(screen.getByRole('button', { name: `About: ${s.title}` })).toBeTruthy();
-    expect(recordTextInAttributes(container, ['613'])).toEqual([]);
-  });
-});
-
 describe('US-09 AC7l: a chart of a test the catalogue does not know', () => {
-  it('names the chart and its events list in the same words, with the name in no attribute', () => {
+  it('names the chart from its title, with the name in no attribute', () => {
     const { container } = render(
-      <TimeSeriesChart title={TEST} showTitle={false} data={[{ x: Date.UTC(2026, 9, 1), y: 4 }]} unit="U/L" color="#000"
-        annotations={[{ id: 'a1', date: Date.UTC(2026, 8, 1), label: 'Recorded start: atorvastatin' }]}/>,
+      <TimeSeriesChart title={TEST} showTitle={false} data={[{ x: Date.UTC(2026, 9, 1), y: 4 }]} unit="U/L" color="#000"/>,
     );
     expect(screen.getByRole('img', { name: `${TEST} chart` })).toBeTruthy();
-    expect(screen.getByRole('list', { name: `${TEST} recorded medication changes` })).toBeTruthy();
     expect(recordTextInAttributes(container, [TEST])).toEqual([]);
   });
 
-  it('with its own heading, the events list is still named after it', () => {
+  it('the chart heading shows the test name', () => {
     const { container } = render(
-      <TimeSeriesChart title={TEST} data={[{ x: Date.UTC(2026, 9, 1), y: 4 }]} unit="U/L" color="#000"
-        annotations={[{ id: 'a1', date: Date.UTC(2026, 8, 1), label: 'Recorded start: atorvastatin' }]}/>,
+      <TimeSeriesChart title={TEST} data={[{ x: Date.UTC(2026, 9, 1), y: 4 }]} unit="U/L" color="#000"/>,
     );
     expect(screen.getByRole('heading', { name: TEST })).toBeTruthy();
-    expect(screen.getByRole('list', { name: `${TEST} recorded medication changes` })).toBeTruthy();
     expect(recordTextInAttributes(container, [TEST])).toEqual([]);
   });
 });

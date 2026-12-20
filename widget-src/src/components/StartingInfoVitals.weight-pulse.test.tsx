@@ -15,7 +15,7 @@ describe('US-62 AC13: the New weight cell pulses until it holds a valid weight',
   it('stage 1: pulses empty, stops for a valid typed weight, pulses again for one out of range', () => {
     const view = render(
       <StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={vi.fn()} formStage={1}
-        plan={null} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
+        unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
     );
     const input = Array.from(view.container.querySelectorAll('.bt-row'))
       .find((r) => r.querySelector('.bt-name-label')?.textContent === 'Weight')!

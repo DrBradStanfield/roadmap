@@ -22,7 +22,7 @@ let ValuePage: typeof import('./ValuePage').ValuePage;
 let Sentry: typeof import('../lib/sentry').Sentry;
 const page = (history: any[]) => (
   <ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} history={history} labValues={[]}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>
+    ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>
 );
 
 beforeEach(async () => {
@@ -55,12 +55,15 @@ async function expectChartLineOnly(container: HTMLElement, values: string[]) {
 
 describe('US-62 AC37: a value page whose chart cannot load keeps the page', () => {
   it('shows the chart-only words in the chart\'s place, never the whole-tool error, and keeps the form and the saved value', async () => {
-    // No values yet: no chart. A value is added; the parent re-reads and the chart is asked for.
+    // Only the second day should try to load the unavailable chart.
     const view = render(page([]));
     expect(screen.getByText('No values yet.')).toBeDefined();
     expect(Sentry.captureException).not.toHaveBeenCalled();
     view.rerender(page([ldl('l1', 2.8, '2026-06-01')]));
-    await expectChartLineOnly(view.container, ['2.8mmol/L']);
+    expect(screen.getByText('A trend shows once there is another value.')).toBeDefined();
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    view.rerender(page([ldl('l2', 3.1, '2026-07-01'), ldl('l1', 2.8, '2026-06-01')]));
+    await expectChartLineOnly(view.container, ['3.1mmol/L', '2.8mmol/L']);
   });
 
   it('says the same when a page that already has values is opened offline', async () => {

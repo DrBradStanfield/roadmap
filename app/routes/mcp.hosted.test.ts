@@ -2788,6 +2788,38 @@ describe('a refusal names its branch in a closed word, and the answer does not c
     expect(badRefresh).toEqual(noRefresh);
   });
 
+  describe('US-32 AC14a: a blob whose header reads as JSON null gets the same answer as any blob that will not open', () => {
+    const nullBlob = `${Buffer.from(CLAUDE_CIMD, 'utf8').toString('base64url')}~bnVsbA.AAAA`;
+    const form = async (fields: Record<string, string>) => answer(
+      await post('/mcp/token', { headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) }));
+    const code = { grant_type: 'authorization_code', redirect_uri: REDIRECT, code_verifier: VERIFIER, client_id: CLAUDE_CIMD };
+    const refresh = { grant_type: 'refresh_token', client_id: CLAUDE_CIMD };
+    const callers: Array<[string, (blob: string) => Promise<unknown[]>, unknown[] | null]> = [
+      ['the /mcp bearer token', async (blob) => {
+        const res = await mcpEndpoint(new Request(`${ISSUER}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${blob}` }, body: '{}' }));
+        return [res.status, res.headers.get('WWW-Authenticate'), await res.text()];
+      }, null],
+      ['the callback state cookie', async (blob) => answer(await get('/mcp/callback?code=dropbox-code&state=anything', { cookie: `__Host-mcp-state=${blob}` })),
+        ['mcp_connect_failed', { reason: 'no-cookie', detail: 'unseal-failed' }]],
+      ['the consent form state', async (blob) => answer(await post('/mcp/authorize', {
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ state: blob }),
+      })), ['mcp_connect_failed', { reason: 'state-expired' }]],
+      ['the authorization code', (blob) => form({ ...code, code: blob }),
+        ['mcp_connect_failed', { client: 'claude', reason: 'token-dead-code', detail: 'unseal-failed' }]],
+      ['the refresh token', (blob) => form({ ...refresh, refresh_token: blob }),
+        ['mcp_connect_failed', { client: 'claude', reason: 'token-dead-refresh', detail: 'unseal-failed' }]],
+    ];
+    for (const [name, send, row] of callers) {
+      it(`${name}`, async () => {
+        const nullAnswer = await send(nullBlob);
+        expect(nullAnswer[0]).toBe(name === 'the /mcp bearer token' ? 401 : 400);
+        expect(nullAnswer).toEqual(await send('not-a-seal'));
+        expect(rows()).toEqual(row ? [row, row] : []);
+      });
+    }
+  });
+
   it('leaves the reasons without a branch to name exactly as they were', async () => {
     await get(`/mcp/authorize?${authorizeQuery({ response_type: 'token' })}`);
     await get(`/mcp/authorize?${authorizeQuery({ code_challenge_method: 'plain' })}`);

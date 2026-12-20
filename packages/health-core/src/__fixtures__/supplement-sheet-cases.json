@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/supplement-sheet.ts: `doses` is supplementDoseSave over the stored dose (the iPhone's SupplementSheet.doseSave); `names` is typedSupplementName and canAddTypedSupplement (AddSupplementSheet.typedName, canAdd). `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
+  "reference": "packages/health-core/src/supplement-sheet.ts: `doses` is supplementDoseSave over the stored dose (the iPhone asks it through supplementDoseSaveJson); `names` is typedSupplementName and supplementSearchOptions (the iPhone asks it through supplementSearchJson). `phone`: on a row named \"difference N\", the iPhone's answer where it differs.",
   "doses": [
     {
       "name": "an empty box with no dose stored is no dose",
@@ -174,6 +174,35 @@
       "save": {
         "kind": "refused"
       }
+    },
+    {
+      "name": "a tiny stored dose, left as the box showed it, is sent as stored",
+      "text": "1e-05",
+      "stored": 0.00001,
+      "shown": "1e-05",
+      "save": {
+        "kind": "send",
+        "dose": 0.00001
+      }
+    },
+    {
+      "name": "a huge stored dose, left as the box showed it, is sent as stored",
+      "text": "1e+16",
+      "stored": 10000000000000000,
+      "shown": "1e+16",
+      "save": {
+        "kind": "send",
+        "dose": 10000000000000000
+      }
+    },
+    {
+      "name": "a tiny stored dose shown in exponent form, its plain form typed, is refused",
+      "text": "0.00001",
+      "stored": 0.00001,
+      "shown": "1e-05",
+      "save": {
+        "kind": "refused"
+      }
     }
   ],
   "names": [
@@ -187,7 +216,12 @@
       ],
       "taken": [],
       "typed": "",
-      "canAdd": false
+      "state": "empty",
+      "options": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ]
     },
     {
       "name": "spaces alone add nothing",
@@ -199,7 +233,12 @@
       ],
       "taken": [],
       "typed": "",
-      "canAdd": false
+      "state": "empty",
+      "options": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ]
     },
     {
       "name": "a new name, trimmed",
@@ -211,7 +250,10 @@
       ],
       "taken": [],
       "typed": "Glycine",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ Glycine"
+      ]
     },
     {
       "name": "tabs and no-break and ideographic spaces are trimmed",
@@ -223,7 +265,10 @@
       ],
       "taken": [],
       "typed": "Zinc",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ Zinc"
+      ]
     },
     {
       "name": "a listed choice in another case is not added",
@@ -235,7 +280,10 @@
       ],
       "taken": [],
       "typed": "fish OIL",
-      "canAdd": false
+      "state": "listed",
+      "options": [
+        "Fish oil"
+      ]
     },
     {
       "name": "a supplement taken now, in another case, is not added",
@@ -249,7 +297,8 @@
         "Taurine"
       ],
       "typed": "TAURINE",
-      "canAdd": false
+      "state": "recorded",
+      "options": []
     },
     {
       "name": "a supplement not taken now can be added",
@@ -261,7 +310,10 @@
       ],
       "taken": [],
       "typed": "Taurine",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ Taurine"
+      ]
     },
     {
       "name": "a name longer than 100 characters is cut to 100",
@@ -273,7 +325,10 @@
       ],
       "taken": [],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
     },
     {
       "name": "a name taken with sharp s is not added again as SS",
@@ -287,7 +342,8 @@
         "Stra\u00dfe Tonic"
       ],
       "typed": "STRASSE TONIC",
-      "canAdd": false
+      "state": "recorded",
+      "options": []
     },
     {
       "name": "a capital sharp s matches ss",
@@ -301,7 +357,8 @@
         "Strasse Tonic"
       ],
       "typed": "STRA\u1e9eE TONIC",
-      "canAdd": false
+      "state": "recorded",
+      "options": []
     },
     {
       "name": "an accent typed as two characters matches the listed one typed as one",
@@ -313,7 +370,10 @@
       ],
       "taken": [],
       "typed": "Cafe\u0301ine",
-      "canAdd": false
+      "state": "listed",
+      "options": [
+        "Caf\u00e9ine"
+      ]
     },
     {
       "name": "an accent typed as one character matches a taken one typed as two",
@@ -327,7 +387,8 @@
         "Cre\u0300me"
       ],
       "typed": "CR\u00c8ME",
-      "canAdd": false
+      "state": "recorded",
+      "options": []
     },
     {
       "name": "a ligature fi matches the listed name spelled with f and i",
@@ -339,7 +400,10 @@
       ],
       "taken": [],
       "typed": "\ufb01sh oil",
-      "canAdd": false
+      "state": "listed",
+      "options": [
+        "Fish oil"
+      ]
     },
     {
       "name": "the Kelvin sign matches the letter K",
@@ -353,7 +417,8 @@
         "Kelp"
       ],
       "typed": "\u212aelp",
-      "canAdd": false
+      "state": "recorded",
+      "options": []
     },
     {
       "name": "the micro sign matches the Greek letter mu",
@@ -367,7 +432,8 @@
         "\u03bc-Biotic"
       ],
       "typed": "\u00b5-Biotic",
-      "canAdd": false
+      "state": "recorded",
+      "options": []
     },
     {
       "name": "accents are kept: a name without the accent can be added",
@@ -379,7 +445,10 @@
       ],
       "taken": [],
       "typed": "Cafeine",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ Cafeine"
+      ]
     },
     {
       "name": "two emoji at the cap: 100 code points are kept whole",
@@ -391,7 +460,10 @@
       ],
       "taken": [],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d\ud83d\udc4d"
+      ]
     },
     {
       "name": "an emoji past the cap is left out, never cut in half",
@@ -403,7 +475,10 @@
       ],
       "taken": [],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc4d"
+      ]
     },
     {
       "name": "a letter and its combining accent across the cap are left out together",
@@ -415,7 +490,10 @@
       ],
       "taken": [],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
     },
     {
       "name": "a composed accented letter at the cap is kept",
@@ -427,7 +505,10 @@
       ],
       "taken": [],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u00e9",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u00e9"
+      ]
     },
     {
       "name": "a line break after the name is trimmed",
@@ -441,7 +522,8 @@
         "Taurine"
       ],
       "typed": "Taurine",
-      "canAdd": false
+      "state": "recorded",
+      "options": []
     },
     {
       "name": "a byte order mark before the name is trimmed",
@@ -455,7 +537,8 @@
         "Taurine"
       ],
       "typed": "Taurine",
-      "canAdd": false
+      "state": "recorded",
+      "options": []
     },
     {
       "name": "a line break alone adds nothing",
@@ -467,7 +550,12 @@
       ],
       "taken": [],
       "typed": "",
-      "canAdd": false
+      "state": "empty",
+      "options": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ]
     },
     {
       "name": "a next-line character (U+0085) is not trimmed, as JavaScript trim() keeps it",
@@ -481,7 +569,10 @@
         "Taurine"
       ],
       "typed": "Taurine\u0085",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ Taurine\u0085"
+      ]
     },
     {
       "name": "an emoji joined from several code points is cut by code point at the cap",
@@ -493,7 +584,10 @@
       ],
       "taken": [],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc68",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\udc68"
+      ]
     },
     {
       "name": "a space at the cap is trimmed after the cut",
@@ -505,7 +599,10 @@
       ],
       "taken": [],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "canAdd": true
+      "state": "new",
+      "options": [
+        "+ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
     },
     {
       "name": "a space at the cap, the name trimmed after the cut taken: no Add",
@@ -519,7 +616,41 @@
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       ],
       "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "canAdd": false
+      "state": "recorded",
+      "options": []
+    },
+    {
+      "name": "a part of a listed name lists its matches, then the typed name last",
+      "search": "m",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [],
+      "typed": "m",
+      "state": "new",
+      "options": [
+        "Magnesium",
+        "+ m"
+      ]
+    },
+    {
+      "name": "a part of a listed name already taken lists its matches and no typed name",
+      "search": "oil",
+      "choices": [
+        "Fish oil",
+        "Magnesium",
+        "Caf\u00e9ine"
+      ],
+      "taken": [
+        "Oil"
+      ],
+      "typed": "oil",
+      "state": "recorded",
+      "options": [
+        "Fish oil"
+      ]
     }
   ]
 }

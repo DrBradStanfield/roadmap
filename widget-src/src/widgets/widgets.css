@@ -103,7 +103,7 @@
 .hr-widget-pill { display: block; flex: none; width: 92px; height: 30px; }
 .hr-widget-scale { display: block; width: 100%; height: 22px; }
 .hr-widget-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.hr-widget-k { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--hrw-mid); }
+.hr-widget-k { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--hrw-mid); }
 .hr-widget-v { font-family: var(--font-heading-family, inherit); font-size: 40px; font-weight: 700; line-height: 1.1; color: var(--hrw-ink); }
 .hr-widget-s { font-size: 20px; font-weight: 700; }
 .hr-widget-s .hr-widget-status { font-size: 20px; }

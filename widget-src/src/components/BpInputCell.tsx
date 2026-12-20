@@ -1,7 +1,6 @@
 // The vitals matrix's blood-pressure cell (StartingInfoVitals).
 
 import { useId, useRef } from 'react';
-import type { GradeStatus } from '@roadmap/health-core/row-grade';
 import { describedBy } from '../lib/aria';
 import { useBpPair } from '../lib/useBpPair';
 import { ACTIVE_CELL } from './NumericInputCell';
@@ -15,13 +14,12 @@ import { ACTIVE_CELL } from './NumericInputCell';
 // surrounding empty-cell vs draft-cell styling.
 
 export function BpInputCell({
-  sys, dia, clash, previewStatus, onSysChange, onDiaChange, onEnter, pinned, backfill, active,
+  sys, dia, clash, onSysChange, onDiaChange, onEnter, pinned, backfill, active,
 }: {
   sys: string;
   dia: string;
   /** Why the pair cannot be saved as it stands (`SAME_SLOT`). */
   clash?: string;
-  previewStatus: GradeStatus;
   onSysChange: (v: string) => void;
   onDiaChange: (v: string) => void;
   onEnter: () => void;
@@ -35,8 +33,7 @@ export function BpInputCell({
 }) {
   const cellRef = useRef<HTMLDivElement>(null);
   // The pair's typing rules, shared with the blood pressure widget (US-75 AC2).
-  const { diaRef, onKey, onBeforeInput, settle, handleSysChange, handleDiaChange, pairError, sysError, diaError, waiting } = useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter });
-  const error = sysError ?? diaError;
+  const { diaRef, onKey, onBeforeInput, settle, handleSysChange, handleDiaChange, pairError, sysError, diaError } = useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter });
   // Each half's visible error describes it; a title would be captured with
   // the page (US-13 AC10). One error for the pair (a clash) shows once, and
   // when it falls to the diastolic line it describes both halves.
@@ -50,8 +47,8 @@ export function BpInputCell({
   const wrapperClass = backfill
     ? `bt-cell-value bt-cell-backfill${pinned ? ' bt-cell-pinned' : ''}`
     : 'bt-cell-value bt-cell-input bt-cell-draft';
-  // The two BP inputs are ~35px wide inside a 91px mobile column — near-misses
-  // land on cell padding, the "/" separator, or the tick footer, all inert
+  // The two BP inputs share a 91px mobile column. Near-misses
+  // land on cell padding, the "/" separator, or the error footer, all inert
   // (dead-click cluster, 2026-08 audit / US-02). Route any click on those
   // non-input parts to the systolic input; clicks ON an input are untouched
   // (so aiming at diastolic still works).
@@ -75,8 +72,6 @@ export function BpInputCell({
       <div className="bt-cell-foot">
         {sysError && <span id={sysErrorId} className="bt-input-error-text">{sysError}</span>}
         {diaOwnError && <span id={diaErrorId} className="bt-input-error-text">{diaError}</span>}
-        {/* No dot graded from a half-typed pair while either half waits (US-03 AC17); the empty tick holds the space. */}
-        {!error && <span className={`bt-status-tick bt-status-${waiting ? 'none' : previewStatus ?? 'none'}`}/>}
       </div>
     </div>
   );

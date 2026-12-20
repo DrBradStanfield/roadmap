@@ -62,7 +62,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const edit = JSON.stringify({ kind: 'healthRecords', records: [{ sourceId: 'src', resourceType: 'Observation', fhirVersion: '4.0.1', json: JSON.stringify(ldl) }] });
     const outcome = JSON.parse(engine.cloudEdit(edit, erase, 'si', NOW)) as Record<string, unknown>;
     expect(Object.keys(outcome)).toEqual(['ok', 'record', 'erase', 'healthRecords']);
-    expect(outcome.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0 });
+    expect(outcome.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0, held: true, lines: ['LDL cholesterol · 1 Oct 2026'] });
   });
 
   it('AC17e: a value typed in a test\'s own units is stored right in the cloud record', async () => {

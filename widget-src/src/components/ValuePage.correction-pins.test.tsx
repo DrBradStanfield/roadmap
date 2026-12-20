@@ -44,7 +44,7 @@ const PAIRS = [row('sa', 'systolic_bp', 128, A), row('da', 'diastolic_bp', 82, A
 function page(onSave: Save, { history = PAIRS, subject = { kind: 'bp' } as const as { kind: 'bp' } | { kind: 'core'; metric: 'waist' }, unit = 'si' as CellUnit } = {}) {
   const props = (h: ApiMeasurement[], u: CellUnit) => ({
     tiles: [], onOpen: () => {}, subject, history: h, labValues: [],
-    ctx: { grading: { sex: 'male' as const }, plan: null, unitOf: () => u }, onSave, onClose: () => {}, dirtyRef: { current: false },
+    ctx: { unitOf: () => u }, onSave, onClose: () => {}, dirtyRef: { current: false },
   });
   const view = render(<ValuePage {...props(history, unit)}/>);
   const q = <T extends Element>(s: string) => view.container.querySelector(s) as unknown as T;

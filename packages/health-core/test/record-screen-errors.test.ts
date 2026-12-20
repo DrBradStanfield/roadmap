@@ -4,6 +4,7 @@ import { createEmptyFile } from '../src/roadmap-file';
 import { placeQuestionCards } from '../src/library/question-cards';
 import { myData } from '../src/record-rows';
 import { phonePlanRows } from '../src/record-plan-rows';
+import { TOPICS } from '../src/plan-sections';
 import { screeningHistories } from '../src/record-screening-history';
 import { screeningResultQuestions, screeningResults } from '../src/screening-test-sheet';
 import { idOf, readView } from '../../../ios/engine/my-data';
@@ -25,7 +26,7 @@ describe.each(screenCallers(now, device))('$name', ({ name, draw }) => {
     const expected = {
       myData: {
         ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file),
-        screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
+        screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), topicLabels: TOPICS,
         planRows: phonePlanRows(rows, [], idOf),
       },
       plan: {

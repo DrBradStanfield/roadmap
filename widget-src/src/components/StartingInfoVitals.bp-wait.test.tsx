@@ -16,7 +16,7 @@ afterEach(() => { cleanup(); localStorage.clear(); });
 function boxes() {
   const view = render(
     <StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={4}
-      plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
+      unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
   );
   const sys = view.getByRole('textbox', { name: 'Systolic blood pressure' }) as HTMLInputElement;
   const dia = view.getByRole('textbox', { name: 'Diastolic blood pressure' }) as HTMLInputElement;
@@ -108,22 +108,22 @@ describe('US-03 AC16: the box being typed in waits while more digits could still
 
   // US-03 AC17: while either half waits, the cell shows no status dot graded from the half-typed pair.
   const dot = (view: HTMLElement) => view.closest('.bt-cell-value')?.querySelector('.bt-status-tick')?.className;
-  it('a waiting top "1" over a bottom 80 shows no graded dot; the finished pair does', () => {
+  it('a waiting top "1" over a bottom 80 shows no graded dot; neither does the finished pair', () => {
     const { sys, dia, type } = boxes();
     type(dia, '80');
     type(sys, '1');
-    expect(dot(sys)).toBe('bt-status-tick bt-status-none');
+    expect(dot(sys)).toBeUndefined();
     type(sys, '120');
-    expect(dot(sys)).not.toBe('bt-status-tick bt-status-none');
+    expect(dot(sys)).toBeUndefined();
   });
 
-  it('a waiting bottom "8" under a top 120 shows no graded dot; the finished pair does', () => {
+  it('a waiting bottom "8" under a top 120 shows no graded dot; neither does the finished pair', () => {
     const { sys, dia, type } = boxes();
     type(sys, '120');
     type(dia, '8');
-    expect(dot(sys)).toBe('bt-status-tick bt-status-none');
+    expect(dot(sys)).toBeUndefined();
     type(dia, '80');
-    expect(dot(sys)).not.toBe('bt-status-tick bt-status-none');
+    expect(dot(sys)).toBeUndefined();
   });
 
   it('a bottom number longer than the top only grows: the order words show at once', () => {

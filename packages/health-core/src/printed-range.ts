@@ -1,7 +1,4 @@
-// A catalogue test's printed range as a row's target. Moved verbatim out of
-// row-target.ts, whose rowTarget calls it, so a caller can print a lab's range
-// without the plan's core targets.
-import type { RowTarget } from './row-target';
+type RowTarget = { full: string; bare: string | null; alone: string | null };
 
 /** A lab's printed range: "Ref: 135–145" in the grid, as the upload review
  *  prints it, and "Ref 135–145", "Ref <5" or "Ref >40" in a row, as labs

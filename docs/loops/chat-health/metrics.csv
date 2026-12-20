@@ -401,3 +401,40 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W50,harness_haiku_arm_pass,291,291,0,tools/test-chatbot-matching.ts,"--model claude-haiku-5-5: 291/328 (88.7%), 0 API errors, $0.30, same HEAD and fixtures; identical total to W49 (v5)"
 2026-W50,harness_classifier_pass,33,31,6,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 37 fixtures (36), $0.0008; fails 'female', book-promo SPAM, Kalimoru (KNOWN-FLAKY), V9/V8 PRODUCT (#961), all known; calcium-score passed this time"
 2026-W50,symptom_fixtures_drifting,13,,,tools/test-chatbot-matching.ts,"RULES.md ruling: Sonnet fails 13 of 109 symptom-class fixtures still expecting ∅ since 10-22; 5 route consistently (reflux → sleep; constipation → psyllium + prebiotics; throat acid → alginates + licorice; bleeding after sex → cancer-screening; HRT bleeding → hrt-just-changed), 8 route on some runs. Re-point not done"
+2026-W51,lint_unresolved_marker,87,87,0,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_uncited_reference,19,19,0,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_uncited_list,39,39,0,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_doi_shape,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_pmid_shape,1,1,0,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_id_mismatch,2,2,0,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_link_dead,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_grokipedia,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_dose_mismatch,11,11,0,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_product_rise,4,4,0,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_guide_shape,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_topic_no_master,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_master_front,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_master_gate,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_master_doi,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_master_key_points,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_master_stale,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_source_stale,2222,78,2749,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_master_places,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_master_overlap,44,44,0,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_grokipedia_only_sentences,0,0,,tools/knowledge-lint.ts,weekly lint
+2026-W51,lint_due_entries,35,29,21,tools/knowledge-lint.ts,weekly lint
+2026-W51,empty_handle_turns,23,23,0,chat_match_events,"window 2026-12-12T22:25Z → 12-19T22:25Z; split youtube 22 / widget 1 / shopify 0 / discord 0; total events 190 = 75 skipped (GREETING 46 / SPAM 23 / ACCOUNT 3 / PRODUCT 2 / MEASUREMENT 1) + 115 ran (115 ok, 0 error); all ran rows router v6; YouTube empty rate 22/108 (20.4%; W50 22%); duplicates 0; widget events 6 (W50 4)"
+2026-W51,classifier_catchable_share_pct,13.0,17.4,-25,manual categorisation + replay,"3/23 by the prompt: one book-promo comment ('Your Body Wants to Heal' by a named author) posted 3 times on two videos, SPAM 2/3 on replay, ROUTE in production. By intent 4 more variants of the same promo (ROUTE 3/3 each): 7/23 (30.4%). Same shape as the known book-promo SPAM fixture, which failed again this week. Classifier skipped 75 upstream"
+2026-W51,routing_miss_share_pct,8.7,8.7,0,manual categorisation + replay,"2/23: widget own-data 'How am I doing?' (∅ 3/3, known shape, KNOWN-FAIL fixtures); YouTube 'Could you do a video on bempedoic acid' (Haiku router ∅ 3/3; the high-cholesterol guide has a section on it, its summary named no medicine; replay classifier now GREETING 3/3). 21 distinct texts replayed 3x on main ddc05f6, production model per surface, 0 API errors. A statin-trial critique routed 3/3 on replay (∅ in production, companion post loaded). Content gaps 0"
+2026-W51,router_errors_7d,0,1,-100,chat_match_events,"0 errors and 0 fallbacks over 115 ran rows, all v6"
+2026-W51,router_latency_median_ms,1441,1051,37,chat_match_events,"n=115 ran-ok; youtube n=108 1426.5; widget 5 1492; discord 2 2177.5; all v6 (W50 v6 n=25 1336)"
+2026-W51,router_latency_p90_ms,1783,1610,11,chat_match_events,"nearest-rank n=115; max 2645; no timeouts"
+2026-W51,router_cache_hit_rate_pct,76.5,63.4,21,chat_match_events,"88/115; youtube 79.6%, widget 40%, discord 0% (n=2)"
+2026-W51,yt_reply_median_words,66,67,-1,chat_messages,"n=82 posted replies, all claude-haiku-5-5, excluding 23 SKIP_NO_REPLY, 0 failed and 4 dropped by the 90-word step (US-27 AC8, skipReason REPLY_OVER_CAP); with the 4 dropped: n=86, median 67. No reply carries an educational footer (AC103)"
+2026-W51,yt_reply_gt90w_count_7d,0,5,-100,chat_messages,"0/82 posted replies over 90 words (max 90). 4 first replies were over (163, 386, 137, 315; 12-14/15) and still over after the one shorten call, so nothing posted (REPLY_OVER_CAP): a lithium-in-water question, a deficiency-testing ask, a multivitamin B6 dose question and a multivitamin evidence question. Posted: >5 sentences 4, a sentence >25 words 24 (approximate splitter)"
+2026-W51,harness_full_pass,302,297,2,tools/test-chatbot-matching.ts,"302/328 (92.1%), fail rate 7.9% (gate 5%), --runs 3, claude-sonnet-5-5 thinking off, 0 API errors, $3.10, HEAD ddc05f6, router v6, pre-edit index; same 328 fixtures as W50. Gone since W50: renin, Bombyx mori, pomegranate+epoetin, snoring, nerve pain, CKD pair; new: testicle swelling, daughter's headache, hospice constipation, palliative cough, athlete protein, the Dutch eGFR product twin, ApoB derivation (flaky). One arm"
+2026-W51,harness_haiku_arm_pass,291,291,0,tools/test-chatbot-matching.ts,"--model claude-haiku-5-5: 291/328 (88.7%), 0 API errors, $0.30, same HEAD, fixtures and index; identical total to W49 and W50"
+2026-W51,harness_classifier_pass,32,33,-3,tools/test-classifier.ts,"--runs 1, claude-haiku-5-5, 37 fixtures, $0.0013; fails 'female', calcium-score upload (KNOWN-FLAKY), book-promo SPAM, Kalimoru, V9/V8 PRODUCT (#961), all known"
+2026-W51,summary_trial_high_cholesterol_web,60,59,2,tools/router-gate.ts,"KEPT (PR #3167). --category cardiovascular,condition-guides, 65 fixtures incl. the new bempedoic one; web (Sonnet) mean of 4 arms 60.00 (60,60,60,60) vs 59.00 (59,59,59,59); GATE keep. Attribution single arms: Sonnet 60 orig vs 59 edit, bempedoic ∅ 3/3 → high-cholesterol 2/3; ApoB derivation flaked (high-cholesterol every run both). Summary: 'What LDL, non-HDL and ApoB mean, targets, lifestyle, medicines (statins, ezetimibe, bempedoic acid, PCSK9), triglycerides, supplements and Lp(a). …'"
+2026-W51,summary_trial_high_cholesterol_youtube,58,57,2,tools/router-gate.ts,"KEPT. Same gate; YouTube (Haiku) mean 58.00 (60,57,57,58) vs 57.00 (58,57,56,57). Attribution: Haiku 57 orig vs 59 edit, bempedoic 0/3 → 3/3, 'What does HTN mean?' passed once (unrelated flake), no new fail"
+2026-W51,symptom_fixtures_drifting,10,13,-23,tools/test-chatbot-matching.ts,"RULES.md ruling: Sonnet fails 10 of 107 symptom-class fixtures with expected == [] (W50 counted 109); 6 route every run (reflux → sleep; constipation → psyllium; throat acid → alginates; bleeding after sex → cancer-screening; pregnancy sickness → ginger x2), 4 on some runs. Re-point not done"

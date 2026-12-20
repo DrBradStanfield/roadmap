@@ -249,6 +249,9 @@ final class TextSizeLayoutTests: XCTestCase {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         let page = MyHealthHost.view(store: store, engine: engine)
+        // The headings' and pills' words are the engine's (US-73 AC23): every topic has both.
+        let drawn = HealthPage(store)
+        XCTAssertEqual(HealthTopic.allCases.filter { !drawn.title($0).title.isEmpty && !drawn.shortcut($0).isEmpty }, HealthTopic.allCases)
         let words = { (text: String) in text.split(separator: " ").map(String.init) }
         for (screen, texts) in zip(screens, try drawnTexts(screens.map { (page, largest, $0.size) })) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 4, "\(screen.name): the page drew its words (a text that may shrink draws outside the probe, so the pills are measured below)")
@@ -261,11 +264,11 @@ final class TextSizeLayoutTests: XCTestCase {
                 XCTAssertLessThanOrEqual(width, row, "\(screen.name): \(word) fits the title's row")
             }
             for topic in HealthTopic.pills {
-                let pill = try measure(Button {} label: { Text(topic.title.title) }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).fixedSize(), at: largest).width
+                let pill = try measure(Button {} label: { Text(drawn.shortcut(topic)) }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).fixedSize(), at: largest).width
                 XCTAssertLessThanOrEqual(pill * 0.7, screen.size.width - 2 * 20, "\(screen.name): the \(topic.rawValue) pill fits on one line")
             }
             for topic in HealthTopic.allCases {
-                let title = topic.title
+                let title = drawn.title(topic)
                 let scale = title.title.contains(" ") ? 1 : 0.7
                 for (index, word) in words(title.title).enumerated() {
                     // The icon leads the first line only.

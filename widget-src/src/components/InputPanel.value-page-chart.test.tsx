@@ -24,7 +24,6 @@ vi.mock('chart.js', () => ({
   },
   LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {},
 }));
-vi.mock('chartjs-plugin-annotation', () => ({ default: {} }));
 vi.mock('chartjs-adapter-date-fns', () => ({}));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', async original => ({
@@ -40,7 +39,7 @@ import { MY_HEALTH_PROPS } from '../testing/my-health-props';
 const row = (id: string, metricType: string, value: number, day: string) =>
   ({ id, metricType, value, recordedAt: `${day}T00:00:00.000Z`, createdAt: `${day}T00:00:00.000Z`, source: 'manual' }) as ApiMeasurement;
 const LDL = [row('l2', 'ldl', 3.1, '2026-07-01'), row('l1', 'ldl', 2.8, '2026-06-01')];
-const WEIGHT = [row('w1', 'weight', 80, '2026-06-01')];
+const WEIGHT = [row('w2', 'weight', 80, '2026-07-01'), row('w1', 'weight', 80, '2026-06-01')];
 const inputs = { sex: 'male' as const, heightCm: 180, weightKg: 80, birthYear: 1980, birthMonth: 1 };
 
 /** InputPanel's props as HealthTool builds them: a fresh object, with fresh callbacks, every render. */
@@ -51,7 +50,7 @@ const panelProps = (bloodTestHistory: ApiMeasurement[], vitalsHistory: ApiMeasur
   labValues, onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
   onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],
   onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-  hasApiResponse: true, onboarding: { stage: 3 as const, reached: 3 as const, fullForm: true, aboutYouLow: false }, planBasis: {}, grading: {},
+  hasApiResponse: true, onboarding: { stage: 3 as const, reached: 3 as const, fullForm: true, aboutYouLow: false }, planBasis: {},
 }) as unknown as Parameters<typeof InputPanel>[0];
 const NO_LABS: unknown[] = [];
 
@@ -101,7 +100,7 @@ describe('US-62 AC10c: the value page chart is drawn again only when what it sho
 
   it('the weight page reads the vitals list and keeps its chart the same way', async () => {
     const view = render(<InputPanel {...panelProps(LDL, WEIGHT)} />);
-    await openPage(view, 'Weight', 1);
+    await openPage(view, 'Weight', 2);
     view.rerender(<InputPanel {...panelProps(LDL, WEIGHT)} />);
     await settled();
     expect(chart.made).toHaveLength(1);

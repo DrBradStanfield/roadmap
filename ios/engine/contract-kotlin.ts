@@ -13,10 +13,12 @@ export function kotlinFiles(): Record<string, string> {
   return {
     [`${FOLDER}/EngineContract.kt`]: engineContractKotlin('contract'),
     [`${FOLDER}/EngineScreen.kt`]: engineContractKotlin('screen'),
+    [`${FOLDER}/EngineDocuments.kt`]: engineContractKotlin('documents'),
     [`${FOLDER}/EngineAnswers.kt`]: engineContractKotlin('answers'),
     [`${FOLDER}/EngineMoveTest.kt`]: engineContractKotlin('moveTest'),
     [`${FOLDER}/EngineLibraryReading.kt`]: engineContractKotlin('libraryReading'),
     [`${FOLDER}/EngineOptionalAnswers.kt`]: engineContractKotlin('optional'),
+    [`${FOLDER}/EngineSupplements.kt`]: engineContractKotlin('supplements'),
     [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin(),
   };
 }

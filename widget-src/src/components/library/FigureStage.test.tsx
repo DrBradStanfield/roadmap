@@ -10,9 +10,10 @@ import type { Command } from '@roadmap/health-core/library/figures/resolve';
 import type { LibraryFigure } from '@roadmap/health-core/library/reading';
 import { apob } from '@roadmap/health-core/library/figures/apob';
 import { waistMeasure } from '@roadmap/health-core/library/figures/waist-measure';
+import { tiesSteps } from '@roadmap/health-core/library/figures/playback';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FigureFrame, FigureStage } from './FigureStage';
+import { FigureFrame } from './FigureStage';
 import { LibraryReader } from './LibraryReader';
 import { ReadingBlocks } from './ReadingBlocks';
 
@@ -189,9 +190,79 @@ function browser() {
   };
 }
 
+function SingleFigure() {
+  return <ReadingBlocks sections={[{ heading: 'Test', figure: 'waistHeight', figurePlace: 'leads', pieces: [] }]}/>;
+}
+
+// The steps as health-core's answer gives them: tiesFigure says whether they go with the play (US-77 AC43).
+function measuring(count = 3, sent: boolean | 'omitted' = tiesSteps(waistMeasure.segmentEnds, count)) {
+  const tiesFigure = sent === 'omitted' ? undefined : sent;
+  const items = ['First', 'Second', 'Third'].slice(0, count).map(text => ({ text, whole: text }));
+  return render(<ReadingBlocks sections={[{ heading: 'Test', figure: 'waistMeasuring', figurePlace: 'leads',
+    pieces: [{ kind: 'list', layout: 'steps', ordered: true, items, tiesFigure }] }]}/>);
+}
+
+it.each([false, 'omitted'] as const)('US-77 AC43 the answer decides: three steps sent with tiesFigure %s are plain text', tiesFigure => {
+  browser();
+  const view = measuring(3, tiesFigure);
+  expect(view.getByText('First')).toBeTruthy();
+  expect(view.queryByRole('button', { name: 'First' })).toBeNull();
+});
+
+it('US-77 AC40 marks each playing segment without pressing the step', () => {
+  const { visible, advance } = browser();
+  const view = measuring();
+  const buttons = view.getAllByRole('button');
+  expect(buttons).toHaveLength(3);
+  visible(true);
+  for (const [i, frames] of [15, 21, 14].entries()) {
+    expect(view.getByRole('button', { current: 'step' })).toBe(buttons[i]);
+    expect(buttons[i].getAttribute('aria-pressed')).toBe('false');
+    for (let frame = 0; frame < frames; frame++) advance(100);
+  }
+  expect(view.queryByRole('button', { current: 'step' })).toBeNull();
+  fireEvent.click(buttons[1]);
+  expect(view.getByRole('button', { pressed: true })).toBe(buttons[1]);
+  fireEvent.click(view.getByRole('button', { name: 'Replay' }));
+  expect(view.getByRole('button', { current: 'step' })).toBe(buttons[0]);
+});
+
+it('US-77 AC40 reduced motion settles and a step toggles its frame without playing', () => {
+  const { frames } = browser();
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('reduced-motion'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+  const view = measuring();
+  const svg = view.getByRole('img');
+  const tape = (root: Element) => root.querySelector('[data-layer="tape-front"] path')!.getAttribute('d');
+  const expected = render(<FigureFrame scene={waistMeasure} t={1}/>);
+  const finished = tape(expected.container);
+  expect(tape(svg)).toBe(finished);
+  expect(view.queryByRole('button', { name: 'Replay' })).toBeNull();
+  const first = view.getByRole('button', { name: 'First' });
+  fireEvent.click(first);
+  expect(view.getByRole('button', { current: 'step' })).toBe(first);
+  expect(first.getAttribute('aria-pressed')).toBe('true');
+  expected.rerender(<FigureFrame scene={waistMeasure} t={waistMeasure.segmentEnds[0]}/>);
+  expect(tape(svg)).toBe(tape(expected.container));
+  expect(tape(svg)).not.toBe(finished);
+  fireEvent.click(first);
+  expect(tape(svg)).toBe(finished);
+  expect(first.hasAttribute('aria-current')).toBe(false);
+  expect(first.getAttribute('aria-pressed')).toBe('false');
+  expect(frames.size).toBe(0);
+});
+
+it('US-77 AC40 leaves steps without buttons when the counts differ', () => {
+  const view = measuring(2);
+  expect(view.getByRole('list').tagName).toBe('OL');
+  expect(view.getAllByRole('listitem')).toHaveLength(2);
+  expect(view.getByRole('list').querySelector('button')).toBeNull();
+});
+
 it('waits for visibility, pauses offscreen, settles once, replays and releases the frame', () => {
   const { frames, visible, advance, disconnect } = browser();
-  const view = render(<FigureStage scene={scene}/>);
+  const view = render(<SingleFigure/>);
   const band = () => view.container.querySelector('[data-layer="band"]')?.getAttribute('opacity');
   expect(frames.size).toBe(0);
   visible(true);
@@ -229,7 +300,7 @@ it.each(['light', 'strongLight'] as const)('uses the tool’s %s palette on a da
     addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }));
   const view = render(<div className="health-tool"><div className="hr-library">
-    <FigureStage scene={scene}/>
+    <SingleFigure/>
   </div></div>);
   const style = getComputedStyle(view.getByRole('img'));
   for (const [key, values] of Object.entries(palette)) {
@@ -240,7 +311,7 @@ it.each(['light', 'strongLight'] as const)('uses the tool’s %s palette on a da
 it('shows the last frame immediately under reduced motion with increased contrast', () => {
   const { frames } = browser();
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  const view = render(<FigureStage scene={scene}/>);
+  const view = render(<SingleFigure/>);
   const svg = view.getByRole('img');
   expect(svg.style.getPropertyValue('--figure-edge')).toBe(palette.edge.strongLight);
   expect(Number(svg.querySelector('[data-layer="outline"]')?.getAttribute('stroke-width'))).toBeCloseTo(0.0112, 6);
@@ -255,7 +326,8 @@ it('plays without an observer, pauses while hidden and finishes each segment bef
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('contrast'), addEventListener: vi.fn(), removeEventListener: vi.fn(),
   }));
-  const view = render(<FigureStage scene={{ ...scene, duration: 0.2, segmentEnds: [0.5, 1] }}/>);
+  vi.spyOn(scenes, 'get').mockReturnValue({ ...scene, duration: 0.2, segmentEnds: [0.5, 1] });
+  const view = render(<SingleFigure/>);
   expect(frames.size).toBe(1);
   advance(50);
   const hidden = vi.spyOn(document, 'hidden', 'get');
@@ -276,17 +348,44 @@ it('plays without an observer, pauses while hidden and finishes each segment bef
 });
 
 it('keeps ticks at one CSS pixel as the column resizes', () => {
-  let width = 288;
+  let width = 0;
+  let resize: () => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(cb: () => void) { resize = cb; }
+    observe() {}
+    disconnect = disconnect;
+  });
   vi.spyOn(SVGSVGElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, width));
+  const view = render(<FigureFrame scene={scene} t={1}/>);
+  const tick = view.container.querySelector('[data-layer="tick-1"]')!;
+  const pixels = () => Number(tick.getAttribute('stroke-width')) * width / scene.aspect;
+  width = 288;
+  act(() => resize());
+  expect(pixels()).toBeCloseTo(1);
+  width = 343;
+  act(() => resize());
+  expect(pixels()).toBeCloseTo(1);
+  view.rerender(<FigureFrame scene={scene} t={1} strong/>);
+  expect(pixels()).toBeCloseTo(1.4);
+  view.unmount();
+  expect(disconnect).toHaveBeenCalledOnce();
+});
+
+it('keeps ticks at one CSS pixel on a window resize where ResizeObserver is missing', () => {
+  let width = 288;
+  vi.stubGlobal('ResizeObserver', undefined);
+  vi.spyOn(SVGSVGElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, width));
+  const removed = vi.spyOn(window, 'removeEventListener');
   const view = render(<FigureFrame scene={scene} t={1}/>);
   const tick = view.container.querySelector('[data-layer="tick-1"]')!;
   const pixels = () => Number(tick.getAttribute('stroke-width')) * width / scene.aspect;
   expect(pixels()).toBeCloseTo(1);
   width = 343;
-  fireEvent(window, new Event('resize'));
+  act(() => { window.dispatchEvent(new Event('resize')); });
   expect(pixels()).toBeCloseTo(1);
-  view.rerender(<FigureFrame scene={scene} t={1} strong/>);
-  expect(pixels()).toBeCloseTo(1.4);
+  view.unmount();
+  expect(removed).toHaveBeenCalledWith('resize', expect.any(Function));
 });
 
 it('reuses static geometry across progress updates', () => {

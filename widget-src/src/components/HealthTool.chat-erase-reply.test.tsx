@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { changeDose, recordButton } from '../testing/record-sheet';
 /**
  * US-16 AC2a, US-67 AC5: a chat reply to a question asked before an erase
  * applies none of its edits, and says so. The page marks the erase it shows
@@ -444,14 +445,13 @@ describe('US-16 AC2a (A6 Codex R1): a dose changed just before "Delete all my da
     const cloud = new MemoryCloud();
     const adapter = new HeldCloud(cloud);
     const view = await userOnStatin(adapter, () => addMeasurement('ldl', 4.2, '2026-09-01', getShownErase())); // the statin's dose shows with an LDL
-    const dose = await waitFor(() => { const select = view.container.querySelector<HTMLSelectElement>('#statin-dose'); expect(select).not.toBeNull(); return select!; });
-    expect(dose.value).toBe('10');
+    await waitFor(() => expect(recordButton(view, /^Statin/i)?.textContent).toContain('10 mg'));
     vi.spyOn(RoadmapStore.prototype, 'loadLatestMeasurements');
     const read = adapter.holdRead(true);
     const alert = vi.fn();
     vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.change(dose, { target: { value: '20' } }); // saves in 300 ms
+    changeDose(view, /^Statin/i, '20'); // saves in 300 ms
     fireEvent.click(deleteButton()!); // before that save comes due
     await read.reached;
     read.release(); // the erase's read fails at once: it stops short, the dose save still waiting
@@ -461,7 +461,7 @@ describe('US-16 AC2a (A6 Codex R1): a dose changed just before "Delete all my da
     expect(recordReads()).toBe(1); // the save's own copy of the saved lists for the chat (useListSaves mirrorSavedLists), not a re-read
     const stored = JSON.parse(await cloudMedications(cloud)) as RoadmapFile['medications'];
     expect(stored.find(m => m.medicationKey === 'statin')?.doseValue).toBe(20);
-    expect(view.container.querySelector<HTMLSelectElement>('#statin-dose')!.value).toBe('20');
+    expect(recordButton(view, /^Statin/i)?.textContent).toContain('20 mg');
     expect(alert.mock.calls.map(([words]) => words)).toEqual([ERASE_UNREACHABLE]);
   });
 });
@@ -476,23 +476,23 @@ describe('US-16 AC5, AC2a (A6, H107): a dose save refused while this tab\'s eras
     const cloud = new MemoryCloud();
     const adapter = new HeldCloud(cloud);
     const view = await userOnStatin(adapter, () => addMeasurement('ldl', 4.2, '2026-09-01', getShownErase()));
-    const dose = () => view.container.querySelector<HTMLSelectElement>('#statin-dose')!;
-    await waitFor(() => expect(dose()).not.toBeNull());
+    const dose = () => recordButton(view, /^Statin/i)?.textContent;
+    await waitFor(() => expect(dose()).toBeTruthy());
     const read = adapter.holdRead(true);
     const alert = vi.fn();
     vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.change(dose(), { target: { value: '20' } }); // saves in 300 ms
+    changeDose(view, /^Statin/i, '20'); // saves in 300 ms
     fireEvent.click(deleteButton()!);
     await read.reached;
     await wait(400); // the dose save comes due while the erase reads, and is refused
-    if (later) fireEvent.change(dose(), { target: { value: later } }); // waiting on its timer at the stop
+    if (later) changeDose(view, /^Statin/i, later); // waiting on its timer at the stop
     read.release();
     await waitFor(() => expect(alert).toHaveBeenCalledWith(ERASE_UNREACHABLE));
     await wait(600);
     const stored = JSON.parse(await cloudMedications(cloud)) as RoadmapFile['medications'];
     expect(stored.find(m => m.medicationKey === 'statin')?.doseValue).toBe(expected);
-    expect(dose().value).toBe(String(expected));
+    expect(dose()).toContain(expected + ' mg');
     expect(alert.mock.calls.map(([words]) => words)).toEqual([ERASE_UNREACHABLE]);
   });
 });

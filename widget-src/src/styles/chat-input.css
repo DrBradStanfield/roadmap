@@ -147,7 +147,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-gray-light);
   padding: 0 2px;
 }
@@ -408,6 +408,7 @@
 
 /* Threads button — mobile only */
 .chat-embed-threads-btn {
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 6px;

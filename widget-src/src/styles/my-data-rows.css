@@ -68,6 +68,7 @@
   text-align: left;
   cursor: pointer;
 }
+div.md-row { cursor: default; }
 .md-row:focus-visible,
 .about-row:focus-visible {
   outline: 2px solid var(--color-brand-text);
@@ -80,15 +81,17 @@
   min-width: 0;
 }
 .md-row-label {
+  overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.25;
 }
 .md-row-meta {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.3;
   color: var(--color-text-secondary);
 }
 .md-row-date, .md-row-latest, .md-row-prev { white-space: nowrap; }
+.md-row-pressure .md-row-latest { display: inline-block; }
 .md-row-trend {
   display: block;
   width: 56px;
@@ -98,9 +101,17 @@
 @media (max-width: 389px) {
   .md-row {
     grid-template-columns: minmax(0, 1fr) 44px 104px;
+    column-gap: 6px;
   }
   .md-row-trend {
     width: 44px;
+  }
+}
+/* Borrow space from the gaps for paired pressures. Longer pairs still break between readings. */
+@media (min-width: 390px) and (max-width: 768px) {
+  .md-row-pressure {
+    grid-template-columns: minmax(0, 1fr) 56px 120px;
+    column-gap: 6px;
   }
 }
 .md-row-reading {
@@ -110,18 +121,18 @@
   text-align: right;
 }
 .md-row-value {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: normal;
 }
 .md-row-prev {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--color-text-secondary);
 }
 .md-row-unit {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--color-text-secondary);
   white-space: nowrap;
 }
@@ -149,8 +160,6 @@
   display: block;
   margin-left: auto;
 }
-.md-status-warn { color: var(--color-grade-warn-text); }
-.md-status-bad { color: var(--color-grade-bad-text); }
 .md-unsaved {
   display: block;
   margin: 4px 0 8px;
@@ -215,7 +224,6 @@
 .md-page-title:focus {
   outline: none;
 }
-.md-page-target,
 .md-page-range,
 .md-page-hint,
 .md-page-empty {
@@ -262,14 +270,25 @@
 }
 /* H78: focus drawn inside the box in the brand teal (5:1 on white), never the theme's dark ring over "/" and "mmHg". WebKit never matches :focus-visible on a date input (its inner fields hold focus), so it uses :focus-within (US-62 AC10b). The lab Add form and DraftDateCell too (H89): in WebKit the cell's Tab stop is its hidden date input, never the button, so the button takes the ring while that input has focus; a click on the button (Chromium) draws none. */
 .md-add input:focus-visible, .alr-add-form input:focus-visible, .md-add input[type="date"]:focus-within, .alr-add-form input[type="date"]:focus-within, .bt-cell-draft-date:focus-visible, .bt-cell-draft-date:has(> .bt-date-hidden-icon:focus), .bt-cell-movable:focus-visible, .bt-cell-movable:has(> .bt-date-hidden-icon:focus) { outline: 2px solid var(--color-brand-text); outline-offset: -2px; box-shadow: none; }
-.md-add-unit {
-  font-size: 13px;
+.md-page-messages:empty { margin: 0; }
+.md-add-unit { font-size: 13px; }
+.md-add-unit, .alr-add-fields .bt-unit-chip {
+  white-space: nowrap;
+  flex: none;
+  min-width: 2ch;
+  max-width: 100%;
+  overflow-x: auto;
 }
 .md-add-note,
 .md-add .error-message {
   flex-basis: 100%;
   margin: 0;
   font-size: 13px;
+}
+.md-page .md-add-save, .md-page .alr-add-actions button {
+  box-sizing: border-box;
+  min-height: 44px;
+  font-size: 16px;
 }
 .md-add-save {
   height: var(--control-height);
@@ -278,7 +297,7 @@
   border-radius: var(--control-radius);
   background: var(--color-brand-text);
   color: #fff;
-  font: inherit;
+  font-family: inherit;
   font-weight: 600;
   cursor: pointer;
 }
@@ -309,9 +328,11 @@
 }
 /* The value on the card's right edge with its unit, no grid divider (design review 2026-11-06). */
 .md-history-row .bt-cell-value {
-  flex: 0 0 auto;
-  align-items: flex-end;
-  padding-right: 0;
+  min-height: 44px;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
   border-left: 0;
 }
 .md-history-row .alr-cell-unit {
@@ -351,3 +372,29 @@
   color: var(--bt-ink-900);
 }
 
+button.md-history-correct { min-height: 44px; }
+.md-add-pair { align-items: flex-end; }
+.md-add-pair > span { line-height: var(--control-height); }
+.md-add input { box-sizing: border-box; min-width: 0; }
+
+@media (max-width: 768px) {
+  .md-add {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .md-add > :not(.md-add-field) { grid-column: 1 / -1; }
+  .md-add-field, .md-add-input { min-width: 0; }
+  .md-add input, .md-add input[inputmode] { width: 100%; padding: 0 5px; }
+  .md-add-pair label { flex: 1; }
+  .md-add-input input[inputmode] { min-width: 44px; }
+}
+
+.alr-add-fields label { min-width: 0; }
+.alr-add-fields .bt-unit-chip { align-self: flex-end; margin-bottom: 10px; }
+@media (max-width: 768px) {
+  .md-page .alr-add-fields label { flex: 1 0 64px; }
+  .md-page .alr-add-fields .alr-day { flex-basis: 116px; }
+  .md-page .alr-add-input { min-width: 0; width: 100%; padding-inline: 4px; }
+  .md-page .alr-add-actions { flex-direction: column; align-items: stretch; }
+}

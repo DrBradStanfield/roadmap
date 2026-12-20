@@ -8,18 +8,15 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
 
 ## Orchestration
 - You run as the ORCHESTRATOR on the newest Opus with thinking on (Opus 5.5, Brad 2026-09-28; the trigger pins
-  the id, so bump it when a newer Opus ships; running on anything else → say so in the retro). Spend your tokens
-  on synthesis, judgment, verification and the retro. Delegate when it pays (independent pieces in parallel, wide
-  gathering your context should not hold): one crisp verifiable deliverable per worker, spend proportionate to its worth.
-- **By name** (Brad 2026-10-19): `worker` (Sonnet) for mechanical work, `worker-opus` for live write paths or loop
-  code, `adversary` (Opus); `.claude/agents/*.md` pin model and effort; never a per-call `model`.
-  Sonnet 5.5 and Haiku are allowed for mechanical jobs (Brad 2026-10-07, 2026-10-13). You run at medium effort: the cloud environment sets `CLAUDE_CODE_EFFORT_LEVEL=medium`
-  (Brad, 2026-10-19). It overrides every agent's own effort pin, so cloud workers and
-  reviewers run at medium too; change it only on Brad's word.
+  the id, so bump it when a newer Opus ships; running on anything else → say so in the retro), at medium effort (the
+  cloud environment sets `CLAUDE_CODE_EFFORT_LEVEL=medium`, Brad 2026-10-19; change it only on Brad's word).
+- **Delegation is your call** (Brad 2026-12-19, unhobbling): use subagents when work is parallel or would flood your
+  context, one verifiable deliverable each and spend proportionate to its worth; pick each one's model (cloud runs force medium effort),
+  brief builders with docs/delegated-work.md, and run a single command or a few reads yourself.
 - Judgment that shapes the loop's conclusions is never delegated: what a finding means, what to propose, what to
-  amend, creative/clinical/compliance calls. Workers gather, build and verify; you decide.
+  amend, creative/clinical/compliance calls. Subagents gather, build and verify; you decide.
 - **Adversarial review before delivery**: after the report is drafted and before the issue opens, spawn ONE
-  fresh `adversary`, never yourself, briefed to REFUTE the run. Given the report, the diffs and the ledgers, it
+  fresh `adversary` (by name), never yourself, briefed to REFUTE the run. Given the report, the diffs and the ledgers, it
   re-checks everything the run touched, each in the way it can actually fail: recompute reported numbers from
   the CSVs; re-derive verdicts from raw ledger rows; check every external action against the grant and its
   ledger row; re-judge customer-facing output through its full compliance and quality gates with fresh eyes; and
@@ -72,13 +69,13 @@ The fleet index is [REGISTRY.md](REGISTRY.md).
   UPDATE that entry (a fact, never a rule) in place ("confirmed again <date>", sharpen the wording) — never append a paraphrase.
 - **Compaction is a standing constraint**: within 20 lines of the cap, compact in the same run — merge near-duplicates,
   drop superseded entries, demote aged-obvious ones to that week's report, push depth out to `notes/` files.
-- **Raw pulls are worker-local**: subagent output (query dumps, issue lists)
+- **Raw pulls stay in the subagent**: subagent output (query dumps, issue lists)
   never lands in learnings — only the distilled fact does.
 
 ## Self-improvement protocol
 - Every run ends with a **retro** section in the report: what was slow,
-  missing, wrong, or wasteful in THIS run — including worker quality and
-  queries that earned nothing, and the effort each worker's first line states.
+  missing, wrong, or wasteful in THIS run — including subagent quality, the model each ran on,
+  and queries that earned nothing.
 - **Improve by writing DATA and NOTES — never by rewriting your charter**
   (Brad 2026-08-13; the old per-run charter-edit allowance is retired): knowledge
   compounds in your CSVs, LEARNINGS.md and `notes/`, inside the entropy caps.

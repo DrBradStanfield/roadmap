@@ -146,15 +146,16 @@ describe('US-62 AC5: results_viewed when the plan is on screen', () => {
     expect(named('results_viewed')).toHaveLength(1);
   });
 
-  it('with no suggestions, nothing is sent', async () => {
+  it.each(['Shopify', 'Pages'])('US-79 AC30: the example on %s does not count as results viewed', async build => {
+    surface.shopify = build === 'Shopify';
     phone = false;
     localStorage.clear(); sessionStorage.clear();
     await initRoadmapStore(new LocalStorageAdapter());
     const view = render(<HealthTool />);
     await waitFor(() => expect(view.container.querySelector('.health-tool-main')).not.toBeNull());
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-    // Only the preview plan shows: no real suggestions yet.
-    expect(view.container.querySelector('.health-tool-main')?.textContent).toContain('Real suggestions appear once you fill in your details.');
+    expect(view.getByText('My health', { selector: 'h2' })).toBeTruthy();
+    expect(view.container.querySelector('.about-card + .plan-empty-preview')?.textContent).toContain('Real suggestions appear once you fill in your details.');
     expect(observers.filter((o) => o.el.matches('.mh-sections'))).toEqual([]);
     expect(named('results_viewed')).toHaveLength(0);
   });

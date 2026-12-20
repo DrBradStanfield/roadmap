@@ -53,8 +53,12 @@ const CALLS: Record<string, unknown[]> = {
   labSearchJson: ['ferr'],
   libraryReadingJson: ['weight-waist'],
   libraryFigureJson: ['waistHeight'],
+  guideLinkFor: ['question', 'protein'],
+  onboardingPlanJson: [JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: '2026-10-01', today: '2026-10-21', healthAsked: true, onlyMissing: false, fromHealth: ['sex'] })],
   moveTestJson: [JSON.stringify({ kind: 'eligible', record: SAMPLE, deviceId: 'phone', now: NOW, choicesJson: '{}', units: 'si', lpaUnit: 'nmol/L' })],
   bpSysAdvance: ['120', ''],
+  supplementDoseSaveJson: [JSON.stringify({ text: '5', stored: null, shown: '' })],
+  supplementSearchJson: [JSON.stringify({ search: 'm', choices: [{ key: 'magnesium', name: 'Magnesium' }], taken: [] })],
   uploadVerdictsJson: [JSON.stringify({ files: [{ name: 'a.pdf', bytes: 1 }] })],
   cloudOnline: [],
   phoneUnitSystem: ['en-US', 'America/New_York', 'ussystem', 'ussystem'],
@@ -297,5 +301,11 @@ describe('US-25 AC51: the upload\'s Promise doors and the settle doors answer th
     // A throw before the work starts is the call's own failure.
     expect((engine.chatRecordExchangeJson as (...a: unknown[]) => unknown)(null, 'not json', NOW, 'phone')).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
     expect((engine.chatListJson as (...a: unknown[]) => unknown)(42, NOW, 'phone')).toMatchObject({ kind: 'failed', ok: false, reason: 'engine-error' });
+  });
+});
+
+it('AC47 carries the single value line inside the history success envelope', () => {
+  expect(call(engine.historyJson, [SAMPLE, 'weight', NOW, 'phone'])).toMatchObject({
+    ok: true, value: expect.stringContaining('"singleReadingLine":"A trend shows once there is another value."'),
   });
 });

@@ -29,6 +29,8 @@ struct MetricDetailView: View {
     @State private var lpaRefusal: String?
     /// The library page about this metric, by its key alone (US-77); nil when the library has none.
     @State private var about: LibraryLink?
+    /// A guide health-core links beside this value's page (US-77 AC44): urgent care on blood pressure's.
+    @State private var guide: LibraryLink?
 
     /// What a tap opened: the row as this page showed it and the screen it was read
     /// on, so the sheet's unit label and its save agree (Codex R2).
@@ -90,6 +92,11 @@ struct MetricDetailView: View {
             case .guideOnly:
                 EmptyView()
             }
+            // The eGFR row's value on the page it opens, when that is not its own history: a calculated eGFR on creatinine's,
+            // plain, with its day, source and the value before it (US-77 AC46, the engine's `myData.planRows.egfrOnPage`).
+            if let egfr = Self.egfrShown(on: row, in: store.myData) {
+                Section { MyDataView.egfrValueRow(egfr) }
+            }
             // eGFR's two histories, each a link from the other's page, so a lab eGFR is always
             // reachable for correction (US-73 AC7, US-25 AC9).
             if let other = Self.otherEgfr(row, in: store.myData) {
@@ -112,11 +119,15 @@ struct MetricDetailView: View {
                 }
             }
             if let about { AboutLibraryLink(engine: store.engine, link: about) }
+            if let guide { AboutLibraryLink(engine: store.engine, link: guide) }
         }
         // A chart kept for this revision draws at once; the engine reads the rest off the
         // main thread, again whenever the record or its units move.
         .task(id: store.revision) { await readChart() }
-        .task(id: row.metric) { about = try? await store.engine.aboutPage(for: row.metric) }
+        .task(id: row.metric) {
+            about = try? await store.engine.aboutPage(for: row.metric)
+            guide = await store.engine.guideLink(.value(row.metric))
+        }
         .metricPageList(title: row.label)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -169,6 +180,12 @@ struct MetricDetailView: View {
             ?? (data.psa.id == row.id ? data.psa : nil) ?? data.labTests?.first { $0.id == row.id }
     }
 
+    /// The eGFR this page shows, on the page the engine names (`planRows.egfrOnPage`); none from an engine without it.
+    static func egfrShown(on row: MyData.Row, in data: MyData?) -> EgfrRow? {
+        guard let data, let page = data.planRows?.value?.egfrOnPage?.value, page == row.id else { return nil }
+        return data.egfr?.value
+    }
+
     /// Creatinine's page links to the lab's printed eGFR results, when the record holds them (US-73 AC7).
     static func otherEgfr(_ row: MyData.Row, in data: MyData?) -> (title: String, row: MyData.Row)? {
         guard let data, row.metric == "creatinine", row.series == nil,
@@ -202,7 +219,11 @@ struct MetricDetailView: View {
         let latest = chart.history.rows.first(where: \.isActive)
         return Section {
             VStack(alignment: .leading, spacing: 12) {
-                if let newest = chart.last {
+                if chart.last != nil, let line = chart.history.singleReadingLine?.value {
+                    headline(latest, unit: chart.history.unit)
+                    Text(line).font(.subheadline).foregroundStyle(.secondary)
+                    MedicationMarkerList(markers: chart.markers)
+                } else if let newest = chart.last {
                     rangedChart(chart, newest: newest, latest: latest)
                 } else {
                     headline(latest, unit: latest?.unit ?? chart.history.unit)

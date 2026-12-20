@@ -60,10 +60,10 @@ function matrices() {
   return render(<>
     <BloodTestTimeline bloodTestHistory={[]} unitSystem="si" unitOverrides={{}}
       onToggleFieldUnit={turnFrom('si')} onSaveBatch={save}
-      isSaving={false} grading={null} hasApiResponse={true}/>
+      isSaving={false} hasApiResponse={true}/>
     <StartingInfoVitals vitalsHistory={[]} unitSystem="si" unitOverrides={{}}
       onToggleFieldUnit={noop} onSave={save} formStage={3}
-      plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }}/>
+     />
   </>);
 }
 function input(container: HTMLElement, label: string): HTMLInputElement {

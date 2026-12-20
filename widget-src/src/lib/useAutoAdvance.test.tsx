@@ -11,7 +11,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { InputPanel } from '../components/InputPanel';
 import { withForms } from '../testing/panel-forms';
 import { StartingInfoVitals } from '../components/StartingInfoVitals';
-import { useAutoAdvance } from './useAutoAdvance';
+import { transition, useAutoAdvance } from './useAutoAdvance';
 import { myHealth } from '../testing/my-health-props';
 import type { HealthInputs } from '@roadmap/health-core/types';
 
@@ -32,13 +32,13 @@ function Panel({ start, stage, us = false, rested }: { start: Partial<HealthInpu
     bloodTestHistory: [], vitalsHistory: [], labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: [], onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],
     onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: true, planBasis: { age: 66 }, grading: {},
+    hasApiResponse: true, planBasis: { age: 66 },
     onboarding: { stage, reached: stage, fullForm: stage === 4, aboutYouLow: stage === 4, rested, left: rested && vi.fn() },
   }) as unknown as Parameters<typeof InputPanel>[0];
   return <InputPanel {...props}/>;
 }
 const vitals = (rested?: () => void) => render(<StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={vi.fn()} onCorrectValue={vi.fn()}
-  formStage={4} plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}} rested={rested}/>);
+  formStage={4} unitOverrides={{}} onToggleFieldUnit={() => {}} rested={rested}/>);
 const $ = (s: string) => document.querySelector<HTMLInputElement>(s)!;
 const sys = () => $('input[aria-label="Systolic blood pressure"]');
 const dia = () => $('input[aria-label="Diastolic blood pressure"]');
@@ -135,5 +135,66 @@ describe('US-02 AC6, AC6b: what does not wait, or never jumps, is unchanged', ()
     type(sys(), '80');
     wait(900);
     expect(focused()).toBe(sys());
+  });
+});
+
+describe('US-02 AC6b: one pending auto-advance', () => {
+  const from = document.createElement('input');
+  const generation = Symbol('current');
+  const replacement = Symbol('replacement');
+  const idle = { phase: 'idle' } as const;
+  const waiting = { phase: 'waiting', from, generation } as const;
+  const frame = { phase: 'nextFrame', generation } as const;
+  const request = { type: 'request', ambiguous: false, frame: false, from, generation: replacement } as const;
+  const expiry = { type: 'expiry', generation, focused: from } as const;
+  const states = [idle, waiting, frame] as const;
+  type Step = ReturnType<typeof transition>;
+  const stay = { state: idle, effects: [] };
+  const cancel: Step = { state: idle, effects: ['cancel'] };
+  const advance: Step = { state: idle, effects: ['advance'] };
+  const waitMore = { state: waiting, effects: [] };
+  const waitFrame = { state: frame, effects: [] };
+  const schedule = (state: Step['state']): Step => ({ state, effects: ['schedule'] });
+  const replace = (state: Step['state']): Step => ({ state, effects: ['cancel', 'schedule'] });
+  const digits = { ...waiting, generation: replacement };
+  const paint = { ...frame, generation: replacement };
+  const now: Step = { state: idle, effects: ['cancel', 'advance'] };
+  const table: [Parameters<typeof transition>[1], Step, Step, Step][] = [
+    // event, expected from idle, waiting, nextFrame
+    [request, advance, now, now],
+    [{ ...request, ambiguous: true }, schedule(digits), replace(digits), replace(digits)],
+    [{ ...request, frame: true, ambiguous: true }, schedule(digits), replace(digits), replace(digits)],
+    [{ ...request, frame: true }, schedule(paint), replace(paint), replace(paint)],
+    [{ type: 'cancel' }, stay, cancel, cancel],
+    [expiry, stay, advance, waitFrame],
+    [{ ...expiry, focused: document.createElement('input') }, stay, stay, waitFrame],
+    [{ ...expiry, generation: replacement }, stay, waitMore, waitFrame],
+    [{ type: 'frame', generation }, stay, waitMore, advance],
+    [{ type: 'frame', generation: replacement }, stay, waitMore, waitFrame],
+  ];
+  for (const [i, state] of states.entries()) {
+    it.each(table)(state.phase + ' receives %j', (event, ...expected) => {
+      const next = transition(state, event);
+      expect(next).toEqual(expected[i]);
+      if (next.state.phase === 'waiting') expect(next.state.from).toBe(from);
+    });
+  }
+
+  it('consumes a frame before its callback schedules a wait', () => {
+    let schedule!: ReturnType<typeof useAutoAdvance>;
+    function Field() { schedule = useAutoAdvance(true); return null; }
+    render(<Field/>);
+    const advance = vi.fn();
+    const cancelFrame = vi.spyOn(window, 'cancelAnimationFrame');
+    try {
+      schedule({ ambiguous: false, advance: () => schedule({ ambiguous: true, advance }) });
+      wait(50);
+      expect(cancelFrame).not.toHaveBeenCalled();
+    } finally {
+      cancelFrame.mockRestore();
+    }
+    expect(advance).not.toHaveBeenCalled();
+    wait(900);
+    expect(advance).toHaveBeenCalledTimes(1);
   });
 });

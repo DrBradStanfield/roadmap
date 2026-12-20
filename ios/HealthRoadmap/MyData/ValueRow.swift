@@ -59,8 +59,13 @@ struct ValueRow: View {
     /// The card's day as Apple Health's cards write it: Today, Yesterday, then the date (AC17).
     private func cardBody(_ value: String) -> some View {
         CardShell(label: label, when: day.map { DayText.when(day: $0, now: .now, calendar: .autoupdatingCurrent) }, trend: trend, tint: tint) {
-            CardValue(value: value, unit: unit, bounces: bounces, spoken: spokenLabel(value, previous: nil))
+            cardValue(value)
         }
+    }
+
+    /// The card's value with the reading before it in brackets, shown and said as a row's (US-77 AC45).
+    func cardValue(_ value: String) -> CardValue {
+        CardValue(value: value, unit: unit, previous: previous, bounces: bounces, spoken: spokenLabel(value, previous: previous))
     }
 
     private var rowBody: some View {
@@ -308,12 +313,22 @@ struct CardValue: View {
     let value: String
     /// Empty for a value with no unit (BMI).
     let unit: String
+    /// The reading before this one, after the unit in brackets: "162/101 mmHg (150/95)". Said in `spoken`, not again.
+    var previous: String? = nil
     /// Counts new values, for My health's bounce.
     var bounces = 0
     /// What VoiceOver says for the value; nil says the value.
     var spoken: String? = nil
 
     var body: some View {
+        // The previous reading goes under the value when the line has no room for it.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) { reading; earlier }
+            VStack(alignment: .leading, spacing: 2) { reading; earlier }
+        }
+    }
+
+    private var reading: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(value)
                 .font(.system(.title, design: .rounded).weight(.semibold))
@@ -325,6 +340,12 @@ struct CardValue: View {
             if !unit.isEmpty {
                 Text(unit).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    @ViewBuilder private var earlier: some View {
+        if let previous {
+            Text("(\(previous))").font(.subheadline).foregroundStyle(.secondary).monospacedDigit().accessibilityHidden(true)
         }
     }
 }
