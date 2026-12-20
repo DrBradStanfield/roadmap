@@ -1,6 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { lpaRefHint } from './reference-hints';
-import { rowTarget } from './row-target';
 import {
   LPA_UNITS, toCanonicalValue, fromCanonicalValue, UNIT_DEFS, HBA1C_THRESHOLDS, LDL_THRESHOLDS, LPA_THRESHOLDS,
   CANONICAL_UNITS, LIPID_TREATMENT_TARGETS, waistToHeightRatio, isWaistToHeightElevated, elevatedWaistFromCm,
@@ -161,11 +159,7 @@ describe('US-05 AC2 — Lp(a) takes three units', () => {
     expect(LPA_UNITS).toEqual(['nmol/L', 'mg/dL', 'mg/L']);
   });
 
-  it('the reference hint is in each unit, at the 75 nmol/L line, by the formatTargetLine rule', () => {
-    expect(lpaRefHint('nmol/L')).toBe('Normal: <75 nmol/L');
-    expect(lpaRefHint('mg/dL')).toBe('Normal: <30 mg/dL');
-    expect(lpaRefHint('mg/L')).toBe('Normal: <300 mg/L');
-    // The line printed is the first whole number the plan grades at or above it.
+  it('crosses the normal Lp(a) threshold at 300 mg/L', () => {
     expect(reportedToCanonical('lpa', 299, 'mg/L')!.valueSI).toBeLessThan(LPA_THRESHOLDS.normal);
     expect(reportedToCanonical('lpa', 300, 'mg/L')!.valueSI).toBeGreaterThanOrEqual(LPA_THRESHOLDS.normal);
   });
@@ -631,18 +625,6 @@ describe('formatGradedValue (US-07 AC5, US-06 AC5)', () => {
     }
     failures.assertNone();
   }, 240_000); // an exhaustive sweep: 5-43 s alone, 85 s under a loaded full run
-});
-
-// US-07 AC5: the reference hints state each lipid target the way the plan's
-// cards do: the first value, at the display step, graded above it.
-describe('lipid reference hints (US-07 AC5)', () => {
-  it.each([
-    ['ldl', 'Optimal: <1.4 mmol/L', 'Optimal: <55 mg/dL'],
-    ['apob', 'Optimal: <0.50 g/L', 'Optimal: <50 mg/dL'],
-  ] as const)('%s', (metric, si, conv) => {
-    expect(rowTarget(metric, 'si', {}, null)?.full).toBe(si);
-    expect(rowTarget(metric, 'conventional', {}, null)?.full).toBe(conv);
-  });
 });
 
 describe('hasUnitChoice (US-12 AC11: a fixed unit gets a static chip)', () => {

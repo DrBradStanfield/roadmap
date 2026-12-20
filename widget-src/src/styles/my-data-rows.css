@@ -149,8 +149,6 @@
   display: block;
   margin-left: auto;
 }
-.md-status-warn { color: var(--color-grade-warn-text); }
-.md-status-bad { color: var(--color-grade-bad-text); }
 .md-unsaved {
   display: block;
   margin: 4px 0 8px;
@@ -215,7 +213,6 @@
 .md-page-title:focus {
   outline: none;
 }
-.md-page-target,
 .md-page-range,
 .md-page-hint,
 .md-page-empty {

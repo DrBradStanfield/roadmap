@@ -270,14 +270,7 @@
 .bt-vitals-bp-inputs {
   display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%;
 }
-/* The column cell centres [inputs + .bt-cell-foot] as one block, so the 14px
-   status-tick foot below the inputs drags the *visible* sys/dia group ~8px
-   above the cell midline. A normal saved cell hides this because its value is
-   short, but BP shows two prominent numbers and the offset reads as "not
-   centred". Balance the foot with an equal-height spacer above the inputs so
-   the sys/dia group sits on the cell's true vertical centre (foot/tick/
-   underline unchanged). Shares --bt-foot-h with .bt-cell-foot so they can't
-   drift apart. */
+/* Balance the space reserved for errors so the two inputs stay centered. */
 .bt-cell-value:has(> .bt-vitals-bp-inputs)::before {
   content: ''; order: -1; flex: 0 0 var(--bt-foot-h); width: 0;
 }

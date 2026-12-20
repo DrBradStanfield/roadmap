@@ -126,7 +126,7 @@ const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: 
                   }
                   return (
                     <ValueCell key={d} value={p.value} comparator={p.comparator} unit={s.mixedUnits ? p.unit : undefined}
-                               rowId={p.id} status={null} pinned={pinned} onCorrect={onCorrect} say={say}
+                               rowId={p.id} pinned={pinned} onCorrect={onCorrect} say={say}
                                onActivate={() => move?.onHeld(d, true)} onDeactivate={() => move?.onHeld(d, false)}/>
                   );
                 })}

@@ -15,7 +15,7 @@ afterEach(cleanup);
 function page(subject: ValueSubject) {
   const onRead = vi.fn();
   render(<ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={[]} labValues={[]}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={async () => new Map()}
+    ctx={{ unitOf: () => 'si' }} onSave={async () => new Map()}
     onClose={() => {}} onRead={onRead} dirtyRef={{ current: false }}/>);
   return onRead;
 }

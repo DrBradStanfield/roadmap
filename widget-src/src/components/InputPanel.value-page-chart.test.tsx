@@ -51,7 +51,7 @@ const panelProps = (bloodTestHistory: ApiMeasurement[], vitalsHistory: ApiMeasur
   labValues, onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
   onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],
   onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-  hasApiResponse: true, onboarding: { stage: 3 as const, reached: 3 as const, fullForm: true, aboutYouLow: false }, planBasis: {}, grading: {},
+  hasApiResponse: true, onboarding: { stage: 3 as const, reached: 3 as const, fullForm: true, aboutYouLow: false }, planBasis: {},
 }) as unknown as Parameters<typeof InputPanel>[0];
 const NO_LABS: unknown[] = [];
 

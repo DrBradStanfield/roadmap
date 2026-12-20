@@ -5,7 +5,6 @@ import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file
 import { RoadmapStore } from '../storage/roadmap-store';
 import { subjectKey } from '../lib/my-data-rows';
 import { recordRows } from './MyDataRows';
-import { TILE_PAGES } from '@roadmap/health-core/plan-rows';
 import { NOW, RECORDS } from './plan-records.fixture';
 
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); });
@@ -25,6 +24,7 @@ describe('US-79 AC29: page destinations and plain rows', () => {
   it.each(Object.keys(RECORDS))('%s', async name => {
     const { rows, screen } = await drawnRows(RECORDS[name]());
     const { planRows, egfr } = screen.myData;
+    expect(planRows.tilePages).toEqual({ weight: ['bmi', 'ibw', 'protein'], waist: ['whtr'], total_cholesterol: ['nonHdl'] });
     expect(rows.weight?.length).toBeGreaterThan(0);
     expect(rows.bloodTests?.length).toBeGreaterThan(0);
     for (const row of Object.values(rows).flat()) {
@@ -38,7 +38,7 @@ describe('US-79 AC29: page destinations and plain rows', () => {
         expect(row.latest).toBe(egfr?.value);
       }
       if (row.key === 'nonHdl') expect(page).toBe(planRows.nonHdlOpens);
-      if (planRows.tilePages[page]) expect(TILE_PAGES[page]).toEqual(planRows.tilePages[page]);
+
     }
   });
 });

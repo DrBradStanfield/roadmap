@@ -30,7 +30,7 @@ function renderVitals() {
     <div className="health-tool">
       <StartingInfoVitals vitalsHistory={[]} unitSystem="si"
         onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={3}
-        plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>
+        unitOverrides={{}} onToggleFieldUnit={() => {}}/>
     </div>,
   );
 }

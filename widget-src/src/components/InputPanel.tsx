@@ -9,7 +9,7 @@ import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import type { FormSection } from '@roadmap/health-core/input-form';
 import { type HealthInputs, type ScreeningInputs } from '@roadmap/health-core/types';
 import type { CorrectFn, Refused, SaveTask } from '../lib/matrix-save';
-import { mayStillFit, type Grading } from '../lib/blood-test-cell';
+import { mayStillFit } from '../lib/blood-test-cell';
 import { useRangeWait } from '../lib/useRangeWait';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import type { ApiLabValue, ApiSupplement } from '../lib/api-types';
@@ -21,7 +21,6 @@ import { type LpaUnit, type UnitSystem, fromCanonicalValue, toCanonicalValue, UN
 import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
 import { formatValue } from '@roadmap/health-core/lab-limits';
-import { rowGradeContext } from '@roadmap/health-core/row-grade';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
 import { screeningWrites, readScreening } from '@roadmap/health-core/input-form';
@@ -112,11 +111,7 @@ export interface InputPanelProps {
   setShowUploadModal?: (open: UploadOpen) => void;
   /** What the plan was computed from. Null until there is a plan (no valid
    *  sex or height). */
-  planBasis: Pick<PlanBasis, 'heightCm' | 'age' | 'idealBodyWeight'> | null;
-  /** Whom the blood tests' hints and colours grade for. Null for a known minor
-   *  by the validated birth info, plan or no plan: the form withholds its
-   *  adult targets, hints and colours (US-07 AC6). */
-  grading: Grading;
+  planBasis: Pick<PlanBasis, 'age'> | null;
   /** A chat edit that filled a grid cell (US-16 AC2): the table opens so the
    *  filled cell shows, phone and desktop. Each new edit is a new object. */
   revealCell?: RevealCell;
@@ -133,7 +128,7 @@ export function InputPanel({
   scheduleLongitudinalSave, flushLongitudinalSave,
   isSavingLongitudinal, hasApiResponse,
   bloodTestFlushRef, vitalsFlushRef, bloodTestPrefillRef, vitalsPrefillRef,
-  onboarding, setShowUploadModal, planBasis, grading, revealCell = null,
+  onboarding, setShowUploadModal, planBasis, revealCell = null,
 }: InputPanelProps) {
   const { stage: formStage, reached, fullForm, aboutYouLow, profileLeft: onProfileLeft, answered, rested, left } = onboarding;
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
@@ -164,9 +159,8 @@ export function InputPanel({
   // chat's prefill (US-16 AC2) and the save before an upload all keep working.
   // "All results as a table" shows them; so does a chat edit that filled one.
   const rowCtx = useMemo<RowContext>(() => ({
-    ...rowGradeContext(grading, planBasis),
     unitOf: m => (m === 'lpa' ? lpaUnit : unitOverrides[METRIC_TO_FIELD[m]] ?? unitSystem),
-  }), [grading, planBasis, lpaUnit, unitOverrides, unitSystem]);
+  }), [lpaUnit, unitOverrides, unitSystem]);
   // My data's view state: the open value page, its history entry and the table (lib/useValuePage).
   const panelRef = useRef<HTMLDivElement>(null);
   const { reading, guides, openReading, openGuides, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages } = useValuePage(revealCell, panelRef);
@@ -385,10 +379,10 @@ export function InputPanel({
         <span className="md-row-label">{libraryLabels.guides}</span><span aria-hidden="true">›</span>
       </button>
     </div>,
-    renderPage: tiles => <>
+    renderPage: (tiles, tilePages) => <>
       {pageShown && <div hidden={!!reading}>
         <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} labValues={labValues}
-                 ctx={rowCtx} tiles={tiles} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} onRead={openReading} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
+                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} onRead={openReading} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
       </div>}
       {guides && <div hidden={!!reading}><LibraryRoute destination={{ kind: 'guides' }} open={openReading} back={closePage}/></div>}
       {reading && <LibraryRoute destination={reading} open={openReading} back={closePage}/>}
@@ -404,9 +398,9 @@ export function InputPanel({
       <MyDataTable tableShown={tableShown} showTable={showTable} move={move} setDraftedVitals={setDraftedVitals} setDraftedBlood={setDraftedBlood}
         formStage={formStage} answered={answered} rested={rested} weightRef={weightRef} weightInProfile={weightInProfile}
         vitalsHistory={vitalsHistory} unitSystem={unitSystem} onSaveBloodTestBatch={onSaveBloodTestBatch} onCorrectValue={onCorrectValue}
-        planBasis={planBasis} unitOverrides={unitOverrides} onToggleFieldUnit={onToggleFieldUnit} startUnitOf={startUnitOf}
+        unitOverrides={unitOverrides} onToggleFieldUnit={onToggleFieldUnit} startUnitOf={startUnitOf}
         vitalsPrefillRef={vitalsPrefillRef} vitalsFlushRef={vitalsFlushRef} bloodTestHistory={bloodTestHistory} onUnitSwitch={onUnitSwitch}
-        isSavingLongitudinal={isSavingLongitudinal} grading={grading} setShowUploadModal={setShowUploadModal} hasApiResponse={hasApiResponse}
+        isSavingLongitudinal={isSavingLongitudinal} setShowUploadModal={setShowUploadModal} hasApiResponse={hasApiResponse}
         bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues} onLabValueAdded={onLabValueAdded}/>
     ),
     addTest: onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues} coreValues={bloodTestHistory} onCorrect={onCorrectValue}/>,

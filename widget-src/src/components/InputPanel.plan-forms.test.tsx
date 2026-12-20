@@ -59,7 +59,7 @@ function drawn(rec: Record, forms: RecordScreeningForms = formsOf(rec)): string[
     medications: rec.medications, onMedicationChange: vi.fn(), screenings: rec.screenings, onScreeningChange: vi.fn(),
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: rec.basis, forms, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: rec.basis, forms,
   };
   const { container, unmount } = render(<InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>);
   expect(container.querySelector('[data-panel]')).not.toBeNull();

@@ -39,7 +39,7 @@ function typeLikeABrowser(input: HTMLInputElement, value: string) {
 
 function page(onSave: Save, subject: { kind: 'core'; metric: 'waist' } | { kind: 'bp' }) {
   const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={[] as ApiMeasurement[]} labValues={[]}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
+    ctx={{ unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
   const form = view.container.querySelector('form.md-add') as HTMLFormElement;
   const date = form.querySelector('input[type="date"]') as HTMLInputElement;
   const values = [...form.querySelectorAll('input[type="text"]')] as HTMLInputElement[];
