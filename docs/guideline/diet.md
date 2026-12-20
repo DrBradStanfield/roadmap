@@ -401,7 +401,7 @@ FODMAPs (fermentable oligosaccharides, disaccharides, monosaccharides, and polyo
 **Fibre:**
 - **Soluble fibre (recommended):** Psyllium husk is ACG-recommended for IBS — it is soluble, gel-forming, and minimally fermented, reducing gas production. Dose: 5-7g/day, titrated slowly.
 - **Insoluble fibre (caution):** Wheat bran and other insoluble fibres may worsen bloating and pain in IBS patients. Should not be the primary fibre source.
-- **Brad's product connection:** in the US, MicroVitamin+ Powder is version 9 (label 9.1; Brad, 2026-12-21) and its fiber is acacia fiber, 5g per serve, not psyllium, so it is not the psyllium recommended above. Outside the US the product file still gives version 8, with psyllium husk 2.5g per serve, awaiting Brad.
+- **Brad's product connection:** MicroVitamin+ Powder is version 9 in every market (label 9.1; Brad, 2026-12-21: the US, then "Yes, all markets") and its fiber is acacia fiber, 5g per serve, not psyllium, so it is not the psyllium recommended above. (Until his second word that day, markets outside the US were written as version 8, with psyllium husk 2.5g per serve.)
 
 **Protein sources for IBS patients:**
 The AHA's priority foods (legumes) are high-FODMAP. IBS-safe protein alternatives that still support heart health:
