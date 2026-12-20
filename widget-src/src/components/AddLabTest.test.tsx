@@ -435,7 +435,7 @@ describe('US-21 phase 2 — AddLabTest', () => {
 
 describe('US-21 phase 2 — section shows the add button', () => {
   it('renders the section with the add button even when there are no lab values yet', () => {
-    const { getByRole, getByText } = render(<AdditionalLabRows labValues={[]} onAdded={vi.fn()} />);
+    const { getByRole, getByText } = render(<AdditionalLabRows labValues={[]} addTest={<AddLabTest onAdded={vi.fn()}/>} />);
     expect(getByText('Additional blood tests')).toBeTruthy();
     expect(getByRole('button', { name: /add a blood test/i })).toBeTruthy();
   });
@@ -504,7 +504,7 @@ describe('US-66 AC6 — a core test typed under "Other"', () => {
   });
 
   it('US-66 AC8 — the core rows the form reads are never listed as extra rows', () => {
-    const { queryByText, getByRole } = render(<AdditionalLabRows labValues={[]} coreValues={[core]} onAdded={vi.fn()} />);
+    const { queryByText, getByRole } = render(<AdditionalLabRows labValues={[]} addTest={<AddLabTest coreValues={[core]} onAdded={vi.fn()}/>} />);
     expect(getByRole('button', { name: /add a blood test/i })).toBeTruthy();
     expect(queryByText(/ldl/i)).toBeNull();
   });

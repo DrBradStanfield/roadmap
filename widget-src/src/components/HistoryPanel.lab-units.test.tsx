@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * US-21 AC3a: the history lightbox never draws one line through an additional
+ * US-21 AC3a: the value page never draws one line through an additional
  * test's values that were reported in different units. Such a test shows the
  * same "Units vary between reports" note the results table shows, and no line.
  */
@@ -11,65 +11,59 @@ vi.mock('chart.js', () => ({
   Chart: class { static register() {} constructor(_canvas: unknown, config: unknown) { charts.push(config); } destroy() {} },
   LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {},
 }));
-vi.mock('chartjs-plugin-annotation', () => ({ default: {} }));
 vi.mock('chartjs-adapter-date-fns', () => ({}));
 // Synthetic values. "Zonulin", "Calprotectin", "Elastase" and "Hyaluronan" are off the lab catalogue, so
 // they keep the unit they were reported in.
-vi.mock('../lib/roadmap-data', () => ({
-  loadAllHistory: async () => [],
-  loadLabValues: async () => [
-    { id: 'z1', metricName: 'Zonulin', value: 75, unit: 'nmol/L', recordedAt: '2026-03-01' },
-    { id: 'z2', metricName: 'Zonulin', value: 30, unit: 'ng/mL', recordedAt: '2026-09-01' },
-    { id: 'c1', metricName: 'Calprotectin', value: 40, unit: 'ug/g', recordedAt: '2026-03-01' },
-    { id: 'c2', metricName: 'Calprotectin', value: 55, unit: 'µg/g', recordedAt: '2026-09-01' },
-    { id: 'e1', metricName: 'Elastase', value: 210, unit: 'µg/g', recordedAt: '2026-03-01' },
-    { id: 'e2', metricName: 'Elastase', value: 190, unit: 'µg/g', recordedAt: '2026-09-01' },
-    { id: 'h1', metricName: 'Hyaluronan', value: 12, unit: '', recordedAt: '2026-03-01' },
-    { id: 'h2', metricName: 'Hyaluronan', value: 14, unit: 'mg/L', recordedAt: '2026-09-01' },
-  ],
-  loadMedicationHistory: async () => [],
-}));
-vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
-import { HistoryPanel } from './HistoryPanel';
-
+import { ValuePage } from './ValuePage';
+import { labSlotKey } from '@roadmap/health-core/lab-catalog';
+const rows = [
+  { id: 'z1', metricName: 'Zonulin', value: 75, unit: 'nmol/L', recordedAt: '2026-03-01' },
+  { id: 'z2', metricName: 'Zonulin', value: 30, unit: 'ng/mL', recordedAt: '2026-09-01' },
+  { id: 'c1', metricName: 'Calprotectin', value: 40, unit: 'ug/g', recordedAt: '2026-03-01' },
+  { id: 'c2', metricName: 'Calprotectin', value: 55, unit: 'µg/g', recordedAt: '2026-09-01' },
+  { id: 'e1', metricName: 'Elastase', value: 210, unit: 'µg/g', recordedAt: '2026-03-01' },
+  { id: 'e2', metricName: 'Elastase', value: 190, unit: 'µg/g', recordedAt: '2026-09-01' },
+  { id: 'h1', metricName: 'Hyaluronan', value: 12, unit: '', recordedAt: '2026-03-01' },
+  { id: 'h2', metricName: 'Hyaluronan', value: 14, unit: 'mg/L', recordedAt: '2026-09-01' },
+].map(row => ({ ...row, referenceLow: null, referenceHigh: null, source: 'lab_import', createdAt: row.recordedAt }));
 afterEach(() => { cleanup(); charts.length = 0; });
 
-const chartHeading = (container: HTMLElement, title: string) =>
-  [...container.querySelectorAll('.metric-chart-container')].find(c => c.querySelector('h3')?.textContent === title);
+function page(name: string, labValues = rows) {
+  return render(<ValuePage tiles={[]} onOpen={vi.fn()} subject={{ kind: 'lab', seriesKey: labSlotKey(name) }}
+    history={[]} labValues={labValues} ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={vi.fn()} dirtyRef={{ current: false }}/>);
+}
 
-describe('US-21 AC3a — mixed units in the history lightbox', () => {
-  it('US-21 AC3a: a test reported in two units shows the note and draws no line', async () => {
-    const { container } = render(<HistoryPanel />);
-    await waitFor(() => expect(chartHeading(container, 'Elastase')).toBeTruthy());
-    const zonulin = chartHeading(container, 'Zonulin');
-    expect(zonulin).toBeTruthy();
-    expect(zonulin!.textContent).toContain('Units vary between reports');
-    expect(zonulin!.textContent).toContain('(nmol/L, ng/mL)');
-    expect(zonulin!.querySelector('canvas')).toBeNull();
-    await waitFor(() => expect(charts).toHaveLength(2));
-    expect(charts.some(c => c.data.datasets[0].data.some((p: { y: number }) => p.y === 75))).toBe(false);
+describe('US-21 AC3a value page units', () => {
+  it.each([['Zonulin', '(nmol/L, ng/mL)'], ['Hyaluronan', '(no unit, mg/L)']])('lists each unit without a line for %s', async (name, units) => {
+    const view = page(name);
+    await waitFor(() => expect(view.container.querySelector('.history-note')?.textContent).toContain(units));
+    expect(view.container.querySelector('canvas')).toBeNull();
+    expect(charts).toHaveLength(0);
   });
 
-  it('US-21 AC3a: a report saved without a unit is listed as "no unit", not as a blank', async () => {
-    const { container } = render(<HistoryPanel />);
-    await waitFor(() => expect(chartHeading(container, 'Hyaluronan')).toBeTruthy());
-    expect(chartHeading(container, 'Hyaluronan')!.textContent).toContain('(no unit, mg/L)');
-  });
-
-  it('US-21 AC3a: two spellings of one unit are one line, labelled with the shown unit', async () => {
-    const { container } = render(<HistoryPanel />);
+  it.each([['Calprotectin', [40, 55]], ['Elastase', [210, 190]]] as const)('charts one displayed unit for %s', async (name, values) => {
+    page(name);
     await waitFor(() => expect(charts.length).toBeGreaterThan(0));
-    expect(chartHeading(container, 'Calprotectin')!.textContent).not.toContain('Units vary between reports');
-    const chart = charts.find(c => c.data.datasets[0].data.some((p: { y: number }) => p.y === 40));
-    expect(chart.data.datasets[0].data.map((p: { y: number }) => p.y)).toEqual([40, 55]);
+    const chart = charts.at(-1);
+    expect(chart.data.datasets[0].data.map((p: { y: number }) => p.y)).toEqual(values);
     expect(chart.options.scales.y.title.text).toBe('µg/g');
   });
+});
 
-  it('US-21 AC3a control: a test in one unit is charted as before', async () => {
-    render(<HistoryPanel />);
-    await waitFor(() => expect(charts.length).toBeGreaterThan(0));
-    const chart = charts.find(c => c.data.datasets[0].data.some((p: { y: number }) => p.y === 210));
-    expect(chart.data.datasets[0].data.map((p: { y: number }) => p.y)).toEqual([210, 190]);
-    expect(chart.options.scales.y.title.text).toBe('µg/g');
+it.each(['constructor', '__proto__', 'toString'])('US-21 AC3d charts a test named %s', async name => {
+  const values = rows.slice(4, 6).map(row => ({ ...row, metricName: name }));
+  const view = page(name, values);
+  await waitFor(() => expect(charts).toHaveLength(1));
+  expect(view.container.querySelectorAll('.md-history-row')).toHaveLength(2);
+});
+
+it.each([50, 51, 101])('US-07 charts and lists all %i local measurements once', async count => {
+  const history = Array.from({ length: count }, (_, index) => {
+    const recordedAt = new Date(Date.UTC(2026, 0, index + 1)).toISOString();
+    return { id: String(index), metricType: 'weight' as const, value: 70 + index / 10, recordedAt, createdAt: recordedAt };
   });
+  const view = render(<ValuePage tiles={[]} onOpen={vi.fn()} subject={{ kind: 'core', metric: 'weight' }}
+    history={history} labValues={[]} ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={vi.fn()} dirtyRef={{ current: false }}/>);
+  await waitFor(() => expect(charts.at(-1)?.data.datasets[0].data).toHaveLength(count));
+  expect(view.container.querySelectorAll('.md-history-row')).toHaveLength(count);
 });

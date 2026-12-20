@@ -8,24 +8,20 @@ vi.mock('chart.js', () => ({
   Chart: class { static register() {} constructor(_canvas: unknown, config: unknown) { charts.push(config); } destroy() {} update() {} },
   LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {},
 }));
-vi.mock('chartjs-plugin-annotation', () => ({ default: {} }));
 vi.mock('chartjs-adapter-date-fns', () => ({}));
-vi.mock('../lib/roadmap-data', () => ({
-  loadAllHistory: async () => [
-    { id: 'm1', metricType: 'hdl', value: 1.2, recordedAt: '2026-06-01' },
-    { id: 'm2', metricType: 'hdl', value: 60 / 38.67, recordedAt: '2026-07-01', comparator: '>' },
-    { id: 'm3', metricType: 'hdl', value: 1.3, recordedAt: '2026-08-01' },
-  ],
-  loadLabValues: async () => [
-    { id: 'v1', metricName: 'Made-up marker 7', value: 3, unit: 'U/L', referenceLow: 1, referenceHigh: 5, recordedAt: '2026-06-01', source: 'lab_import', createdAt: '2026-06-01' },
-    { id: 'v2', metricName: 'Made-up marker 7', value: 0.5, unit: 'U/L', referenceLow: 1, referenceHigh: 5, recordedAt: '2026-07-01', source: 'lab_import', createdAt: '2026-07-01', comparator: '<' },
-  ],
-  loadMedicationHistory: async () => [],
-  getShownErase: () => '',
-}));
+import { labSlotKey } from '@roadmap/health-core/lab-catalog';
+const historyRows = [
+  { id: 'm1', metricType: 'hdl', value: 1.2, recordedAt: '2026-06-01' },
+  { id: 'm2', metricType: 'hdl', value: 60 / 38.67, recordedAt: '2026-07-01', comparator: '>' },
+  { id: 'm3', metricType: 'hdl', value: 1.3, recordedAt: '2026-08-01' },
+] as const;
+const labs = [
+  { id: 'v1', metricName: 'Made-up marker 7', value: 3, unit: 'U/L', referenceLow: 1, referenceHigh: 5, recordedAt: '2026-06-01', source: 'lab_import', createdAt: '2026-06-01' },
+  { id: 'v2', metricName: 'Made-up marker 7', value: 0.5, unit: 'U/L', referenceLow: 1, referenceHigh: 5, recordedAt: '2026-07-01', source: 'lab_import', createdAt: '2026-07-01', comparator: '<' },
+] as const;
+vi.mock('../lib/roadmap-data', () => ({ getShownErase: () => '' }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../lib/storage', async original => ({ ...await original<typeof import('../lib/storage')>(), loadUnitPreference: () => 'si' }));
-import { HistoryPanel } from './HistoryPanel';
 import { ValuePage } from './ValuePage';
 afterEach(() => { cleanup(); charts.length = 0; });
 
@@ -36,12 +32,15 @@ const tooltip = (chart: any, datasetIndex: number, index: number) => {
 };
 
 it('US-12 AC20: a core and a lab limit plot hollow, off the line, and read with their symbol', async () => {
-  render(<HistoryPanel/>);
-  // Both charts mount after the loads settle; a busy runner takes a while.
-  const isHdl = (c: any) => c.data.datasets[0].borderColor === '#22c55e';
-  await waitFor(() => expect(charts.some(isHdl) && charts.some(c => !isHdl(c))).toBe(true), { timeout: 10_000 });
-  const [hdl, lab] = [charts.filter(isHdl).at(-1), charts.filter(c => !isHdl(c)).at(-1)];
-
+  const props = { tiles: [], onOpen: vi.fn(), history: historyRows.map(row => ({ ...row, source: 'lab_import' as const, createdAt: row.recordedAt })),
+    labValues: [...labs], ctx: { unitOf: () => 'si' as const }, onSave: vi.fn(), onClose: vi.fn(), dirtyRef: { current: false } };
+  render(<ValuePage {...props} subject={{ kind: 'core', metric: 'hdl' }}/>);
+  await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+  const hdl = charts.at(-1);
+  charts.length = 0;
+  render(<ValuePage {...props} subject={{ kind: 'lab', seriesKey: labSlotKey(labs[0].metricName) }}/>);
+  await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+  const lab = charts.at(-1);
   const [line, limits] = hdl.data.datasets;
   expect(line.data).toHaveLength(2);
   expect(line.data.some((p: { limit?: string }) => p.limit)).toBe(false);

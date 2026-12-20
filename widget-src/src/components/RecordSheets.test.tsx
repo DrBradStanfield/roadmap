@@ -12,6 +12,18 @@ const medicine = sheetTransition(closed, open);
 const question = { kind: 'question', id: 'waist', opener } as const;
 const screening = { kind: 'screening', id: 'lung', opener } as const;
 
+const prostate = { kind: 'screening', id: 'prostate', opener } as const;
+const released = { ...prostate, kind: 'released' } as const;
+it.each([
+  ['page opens', prostate, 'open', released],
+  ['page dropped by chat reveal', released, 'drop', closed],
+  ['page dropped by erase or log-off', released, 'drop', closed],
+  ['record cleared', released, 'closed', closed],
+  ['page closed by Back', released, 'close', prostate],
+] as const)('US-77 AC48 %s', (_, from, kind, to) => {
+  expect(sheetTransition(from, { kind })).toEqual(to);
+});
+
 it.each([
   [closed, question, question],
   [closed, screening, screening],

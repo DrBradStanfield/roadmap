@@ -289,7 +289,10 @@
   white-space: nowrap;
 }
 /* A 44px tap height; the line box stays the text's. */
-.weight-still-counts a {
+.weight-still-counts button {
+  background: none;
+  border: 0;
+  cursor: pointer;
   display: inline-block;
   padding: 13px 0;
   margin: -13px 0;

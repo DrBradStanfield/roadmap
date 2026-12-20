@@ -3,7 +3,9 @@
 // state. My health (MyHealth.tsx, US-62 phase 5) lays its parts out by topic,
 // through the slots this hands its `children`.
 import { SectionIcon } from './icons';
-import { useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { sheetTransition } from './RecordSheets';
+import type { FileMedication } from '@roadmap/health-core/roadmap-file';
+import { useReducer, useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import type { UploadOpen } from './UploadModal';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import type { FormSection } from '@roadmap/health-core/input-form';
@@ -70,6 +72,7 @@ export interface InputPanelProps {
    *  beneath the matrix (US-21 phase 1). */
   labValues: ApiLabValue[];
   /** US-21 phase 2: present = manual add enabled; called after a saved add. */
+  offersPsa?: boolean;
   onLabValueAdded?: () => void;
   /** `erase`: the erase the values were typed under (US-16 AC2a); the page's shown one by default. */
   onSaveBloodTestBatch: (tasks: SaveTask[], erase?: string) => Promise<Refused>;
@@ -114,13 +117,15 @@ export interface InputPanelProps {
   planBasis: Pick<PlanBasis, 'age'> | null;
   /** A chat edit that filled a grid cell (US-16 AC2): the table opens so the
    *  filled cell shows, phone and desktop. Each new edit is a new object. */
+  shownErase?: string;
+  medicationHistory?: FileMedication[];
   revealCell?: RevealCell;
 }
 
 export function InputPanel({
   children, inputs, onChange: updateField, errors: allErrors, unitSystem, lpaUnit, onUnitSwitch,
   unitOverrides, onToggleFieldUnit, startUnitOf,
-  previousMeasurements, bloodTestHistory, vitalsHistory, labValues, onLabValueAdded, onSaveBloodTestBatch,
+  previousMeasurements, bloodTestHistory, vitalsHistory, labValues, onLabValueAdded, offersPsa, onSaveBloodTestBatch,
   onCorrectValue, moveTest,
   onMedicationChange,
   screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit,
@@ -128,7 +133,7 @@ export function InputPanel({
   scheduleLongitudinalSave, flushLongitudinalSave,
   isSavingLongitudinal, hasApiResponse,
   bloodTestFlushRef, vitalsFlushRef, bloodTestPrefillRef, vitalsPrefillRef,
-  onboarding, setShowUploadModal, planBasis, revealCell = null,
+  onboarding, setShowUploadModal, planBasis, shownErase, medicationHistory, revealCell = null,
 }: InputPanelProps) {
   const { stage: formStage, reached, fullForm, aboutYouLow, profileLeft: onProfileLeft, answered, rested, left } = onboarding;
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
@@ -163,7 +168,14 @@ export function InputPanel({
   }), [lpaUnit, unitOverrides, unitSystem]);
   // My data's view state: the open value page, its history entry and the table (lib/useValuePage).
   const panelRef = useRef<HTMLDivElement>(null);
-  const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages } = useValuePage(revealCell, panelRef);
+  const [sheet, send] = useReducer(sheetTransition, { kind: 'closed' });
+  const [sheetErase, setSheetErase] = useState(shownErase);
+  if (sheetErase !== shownErase) {
+    setSheetErase(shownErase);
+    send({ kind: 'closed' });
+  }
+  const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages } =
+    useValuePage(revealCell, panelRef, send);
   // The value page's history, one array until the vitals or blood test lists change, so its chart is not drawn again (US-62 AC10c).
   const pageHistory = useMemo(() => [...vitalsHistory, ...bloodTestHistory], [vitalsHistory, bloodTestHistory]);
   // A grid's typed text not yet saved, valid or not (the plan and the chat
@@ -362,6 +374,7 @@ export function InputPanel({
     const props = { screenings, section, writeScreening, renderScreeningDateInput };
     return section.id === 'bone-density' ? <BoneDensity {...props}/> :
       <ScreeningQuestions {...props} form={form} onScreeningChange={onScreeningChange}
+        openPsa={from => openPage({ kind: 'core', metric: 'psa' }, from)}
         psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}/>;
   };
 
@@ -371,13 +384,17 @@ export function InputPanel({
     </div>
   );
 
+  const addTest = onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues}
+    coreValues={bloodTestHistory} onCorrect={onCorrectValue} savePsa={offersPsa ? onSaveBloodTestBatch : undefined}/>;
   const panel = children({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
-    pageOpen: !!pageShown,
+    sheet, send, pageOpen: !!pageShown,
     reading: reading && { reader: <LibraryRoute id={reading.id} back={closePage}/>, back: closePage },
     renderPage: (tiles, tilePages, egfrPage) => <>
-      {pageShown && <div hidden={!!reading}>
-        <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} labValues={labValues}
+      {pageShown && <div hidden={!!reading} onKeyDown={e => {
+        if (sheet.kind === 'released' && e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) closePage();
+      }}>
+        <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
                  ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
       </div>}
     </>,
@@ -389,15 +406,15 @@ export function InputPanel({
     // The grids stay mounted, hidden under the rows: their drafts, the chat's
     // prefill (US-16 AC2) and the save before an upload keep working (US-62 AC11).
     table: (
-      <MyDataTable tableShown={tableShown} showTable={showTable} move={move} setDraftedVitals={setDraftedVitals} setDraftedBlood={setDraftedBlood}
+      <MyDataTable addTest={addTest} tableShown={tableShown} showTable={showTable} move={move} setDraftedVitals={setDraftedVitals} setDraftedBlood={setDraftedBlood}
         formStage={formStage} answered={answered} rested={rested} weightRef={weightRef} weightInProfile={weightInProfile}
         vitalsHistory={vitalsHistory} unitSystem={unitSystem} onSaveBloodTestBatch={onSaveBloodTestBatch} onCorrectValue={onCorrectValue}
         unitOverrides={unitOverrides} onToggleFieldUnit={onToggleFieldUnit} startUnitOf={startUnitOf}
         vitalsPrefillRef={vitalsPrefillRef} vitalsFlushRef={vitalsFlushRef} bloodTestHistory={bloodTestHistory} onUnitSwitch={onUnitSwitch}
         isSavingLongitudinal={isSavingLongitudinal} setShowUploadModal={setShowUploadModal} hasApiResponse={hasApiResponse}
-        bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues} onLabValueAdded={onLabValueAdded}/>
+        bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues}/>
     ),
-    addTest: onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues} coreValues={bloodTestHistory} onCorrect={onCorrectValue}/>,
+    addTest,
     saveMedicine: onMedicationChange,
     screening: renderScreening,
     supplements: view => <SupplementsSection view={view} supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,

@@ -14,7 +14,8 @@ type MyDataTableProps = Pick<InputPanelProps,
   'vitalsHistory' | 'unitSystem' | 'onSaveBloodTestBatch' | 'onCorrectValue' | 'unitOverrides'
   | 'onToggleFieldUnit' | 'startUnitOf' | 'vitalsPrefillRef' | 'vitalsFlushRef' | 'bloodTestHistory' | 'onUnitSwitch'
   | 'isSavingLongitudinal' | 'setShowUploadModal' | 'hasApiResponse' | 'bloodTestFlushRef'
-  | 'bloodTestPrefillRef' | 'labValues' | 'onLabValueAdded'> & {
+  | 'bloodTestPrefillRef' | 'labValues'> & {
+  addTest: React.ReactNode;
   tableShown: boolean;
   showTable: (shown: boolean) => void;
   move: ReturnType<typeof useMoveTest>;
@@ -32,7 +33,7 @@ export function MyDataTable({
   vitalsHistory, unitSystem, onSaveBloodTestBatch, onCorrectValue, unitOverrides,
   onToggleFieldUnit, startUnitOf, vitalsPrefillRef, vitalsFlushRef, bloodTestHistory, onUnitSwitch,
   isSavingLongitudinal, setShowUploadModal, hasApiResponse, bloodTestFlushRef,
-  bloodTestPrefillRef, labValues, onLabValueAdded,
+  bloodTestPrefillRef, labValues, addTest,
 }: MyDataTableProps) {
   // One function while the page lives: with BloodTestTimeline's other props, a keystroke elsewhere leaves the grid as drawn.
   const onUploadClick = useCallback((e: MouseEvent<HTMLButtonElement>) => setShowUploadModal?.({ opener: e.currentTarget }), [setShowUploadModal]);
@@ -86,7 +87,7 @@ export function MyDataTable({
       {renderVitalsMatrix()}
       {renderBloodTests()}
       {move.panel}
-      <AdditionalLabRows labValues={labValues} coreValues={bloodTestHistory} onAdded={onLabValueAdded} onCorrect={onCorrectValue} move={move.headers}/>
+      <AdditionalLabRows addTest={addTest} labValues={labValues} onCorrect={onCorrectValue} move={move.headers}/>
     </div>
   );
 }

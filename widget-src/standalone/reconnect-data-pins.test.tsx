@@ -650,7 +650,7 @@ describe('US-09 AC49 (lead A28, owner ruling): exit (a) at load time when this b
       expect(next.reconnect).toBeUndefined();
       expect(localStorage.getItem(cloud === 'dropbox' ? DROPBOX_TOKENS : DRIVE_TOKENS)).toBeNull();
       expect(next.data.loadAllHistorySync()).toEqual([]);
-      expect(await next.data.loadAllHistory()).toEqual([]);
+      expect(next.data.loadAllHistorySync()).toEqual([]);
       expect(await deviceWeights()).toEqual({});
       expect(cloudWeights(cloud)).toEqual(SAVED); // the record sits only in the cloud
     },

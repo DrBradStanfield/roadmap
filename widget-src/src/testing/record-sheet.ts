@@ -6,6 +6,7 @@ export function recordButton(view: RenderResult, label: RegExp) {
 
 export function openRecordSheet(view: RenderResult, label: RegExp) {
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function () { this.open = false; };
   const button = recordButton(view, label);
   if (!button) throw Error('Missing record row');
   fireEvent.click(button);

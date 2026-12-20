@@ -32,7 +32,6 @@ import { RecordSession, saveRecordInto, type EraseResult, type EraseSteps } from
 import { documentView, writtenLabRows } from '@roadmap/health-core/document-save';
 import { setReminderRow, setScreening, type ReminderRowFields, stampProfile, upsertMedication, upsertSupplement } from '@roadmap/health-core/state-edits';
 import { screenReader } from './record-screen';
-import { medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { computeReminderSchedule, type ReminderScheduleItem } from '@roadmap/health-core/reminder-schedule';
 import { diffInputsToMeasurements, measurementsToInputs, PREFILL_FIELDS, type ApiMeasurement, type ApiMedication } from '@roadmap/health-core/mappings';
 import { fileProfileToApi, fileScreeningRows } from '@roadmap/health-core/file-inputs';
@@ -67,7 +66,7 @@ export { PENDING_MIRROR_KEY, SYNC_PENDING_EVENT, SAVE_STATUS_EVENT, REMOTE_CHANG
 export { ERASE_UNREACHABLE } from '@roadmap/health-core/record-session';
 
 // App-facing view shapes: one home, lib/api-types.ts (untangle W2-4).
-import type { AddMeasurementResult, ApiLabValue, ApiMedicationHistory, ApiSupplement, BulkSaveResult, LatestMeasurementsResult } from '../lib/api-types';
+import type { AddMeasurementResult, ApiLabValue, ApiSupplement, BulkSaveResult, LatestMeasurementsResult } from '../lib/api-types';
 import type { BirthRefusal, CorrectStatus, MoveOutcome, ProfileRangeRefusal, ProfileSave, BulkMeasurementInput } from './store-value-saves';
 import { applyProfileChanges, valueView } from './store-value-saves';
 import { tapFirstRead, writeMovedRecord, type BloodTableReport } from './store-open-migration';
@@ -196,10 +195,6 @@ export class RoadmapStore {
    *  `metricType` (US-66 AC7). */
   loadAllHistory(): ApiMeasurement[] {
     return currentValueRows(this.view).map(valueView);
-  }
-
-  loadMedicationHistory(): ApiMedicationHistory[] {
-    return medicationChanges(this.view.medicationHistory);
   }
 
   /** The active extra lab rows. A core row is a blood test the history

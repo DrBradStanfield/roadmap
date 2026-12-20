@@ -13,7 +13,6 @@ vi.mock('chart.js', () => {
   class Chart { static register() {} destroy() {} update() {} }
   return { Chart, LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {} };
 });
-vi.mock('chartjs-plugin-annotation', () => ({ default: {} }));
 vi.mock('chartjs-adapter-date-fns', () => ({}));
 
 import { TimeSeriesChart } from './HistoryPanel';
@@ -74,23 +73,19 @@ describe('US-09 AC7l: a medicine select holding an answer off its list', () => {
 });
 
 describe('US-09 AC7l: a chart of a test the catalogue does not know', () => {
-  it('names the chart and its events list in the same words, with the name in no attribute', () => {
+  it('names the chart from its title, with the name in no attribute', () => {
     const { container } = render(
-      <TimeSeriesChart title={TEST} showTitle={false} data={[{ x: Date.UTC(2026, 9, 1), y: 4 }]} unit="U/L" color="#000"
-        annotations={[{ id: 'a1', date: Date.UTC(2026, 8, 1), label: 'Recorded start: atorvastatin' }]}/>,
+      <TimeSeriesChart title={TEST} showTitle={false} data={[{ x: Date.UTC(2026, 9, 1), y: 4 }]} unit="U/L" color="#000"/>,
     );
     expect(screen.getByRole('img', { name: `${TEST} chart` })).toBeTruthy();
-    expect(screen.getByRole('list', { name: `${TEST} recorded medication changes` })).toBeTruthy();
     expect(recordTextInAttributes(container, [TEST])).toEqual([]);
   });
 
-  it('with its own heading, the events list is still named after it', () => {
+  it('the chart heading shows the test name', () => {
     const { container } = render(
-      <TimeSeriesChart title={TEST} data={[{ x: Date.UTC(2026, 9, 1), y: 4 }]} unit="U/L" color="#000"
-        annotations={[{ id: 'a1', date: Date.UTC(2026, 8, 1), label: 'Recorded start: atorvastatin' }]}/>,
+      <TimeSeriesChart title={TEST} data={[{ x: Date.UTC(2026, 9, 1), y: 4 }]} unit="U/L" color="#000"/>,
     );
     expect(screen.getByRole('heading', { name: TEST })).toBeTruthy();
-    expect(screen.getByRole('list', { name: `${TEST} recorded medication changes` })).toBeTruthy();
     expect(recordTextInAttributes(container, [TEST])).toEqual([]);
   });
 });

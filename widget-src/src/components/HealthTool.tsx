@@ -340,10 +340,11 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   };
   // The reasons open on screen are the PDF's too (US-62 AC28).
   const myHealth = (form: FormSlots) => (
-    <OpenEvidenceContext.Provider value={plan.evidence}><MyHealth shownErase={shownErase} form={form} {...myHealthProps}/></OpenEvidenceContext.Provider>
+    <OpenEvidenceContext.Provider value={plan.evidence}><MyHealth form={form} {...myHealthProps}/></OpenEvidenceContext.Provider>
   );
 
   const inputPanelProps = {
+    shownErase, medicationHistory: readableRecordSync()?.medicationHistory,
     inputs,
     onChange: handleInputChange,
     errors: birthRefused ? { ...errors, birthMonth: birthRefused } : errors,
@@ -357,6 +358,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     labValues: labValueHistory,
     // Refresh additional lab rows after a manual addition (US-21).
     onLabValueAdded: refreshLabValues,
+    offersPsa: screen?.myData.planRows.offersPsa,
     onSaveBloodTestBatch: handleSaveLongitudinal,
     onCorrectValue: handleCorrectValue,
     moveTest,

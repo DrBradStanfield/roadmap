@@ -14,7 +14,7 @@ import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter'
 import { ROADMAP_FILE_NAME, type WriteResult } from '@roadmap/health-core/adapter';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import {
-  addMeasurement, flushRoadmapStore, initRoadmapStore, loadAllHistory, loadLatestMeasurements, saveChangedMeasurements, saveMedication, saveScreening,
+  addMeasurement, flushRoadmapStore, initRoadmapStore, loadAllHistorySync, loadLatestMeasurements, saveChangedMeasurements, saveMedication, saveScreening,
   saveSupplement, getShownErase,
 } from '../lib/roadmap-data';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
@@ -121,7 +121,7 @@ describe('US-06 AC13: a list change made just before the tab goes away is saved'
     act(() => leave[event]());
     view.unmount();
     await act(async () => { await flushRoadmapStore(); });
-    await waitFor(async () => expect((await loadAllHistory()).filter(m => m.metricType === 'weight').map(m => m.value)).toEqual([82]));
+    await waitFor(() => expect(loadAllHistorySync().filter(m => m.metricType === 'weight').map(m => m.value)).toEqual([82]));
   });
 
   it('a hidden page that comes back runs each flushed save once: a stop made after it stays', async () => {
