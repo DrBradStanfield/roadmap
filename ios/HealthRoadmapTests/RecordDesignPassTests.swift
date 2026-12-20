@@ -99,6 +99,23 @@ final class RecordDesignPassTests: XCTestCase {
         XCTAssertNil(try chart(record).history.singleReadingLine)
     }
 
+    /// US-77 AC47: the page reads the engine's line as it is sent. Absent, null or wrong-typed, the line reads as nil,
+    /// so the page draws the chart as before, and the rest of the history answer still reads.
+    func testSingleReadingLineReadsLeniently_US77_AC47() throws {
+        let row = #"{"id":"r1","value":"43","day":"2026-08-10","status":"active","current":true,"correction":false}"#
+        let history = { (extra: String) throws -> MetricHistory in
+            let json = #"{"metric":"hba1c","label":"HbA1c","unit":"mmol/mol","rows":[\#(row)],"excluded":false\#(extra)}"#
+            return try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8))
+        }
+        XCTAssertEqual(try history(#","singleReadingLine":"A trend shows once there is another value.""#).singleReadingLine?.value,
+                       "A trend shows once there is another value.", "present: the engine's exact line")
+        XCTAssertNil(try history("").singleReadingLine?.value, "absent: the chart path")
+        XCTAssertNil(try history(#","singleReadingLine":null"#).singleReadingLine?.value, "null: the chart path")
+        let wrong = try history(#","singleReadingLine":5"#)
+        XCTAssertNil(wrong.singleReadingLine?.value, "wrong-typed: the chart path")
+        XCTAssertEqual(wrong.rows.map(\.day), ["2026-08-10"], "the rest of the answer still reads")
+    }
+
     /// US-73 AC22: blood pressure's two chart lines differ in stroke, solid then dashed, not only in two related reds;
     /// a one-line chart stays solid.
     func testBloodPressuresTwoLinesDifferInStroke_US73_AC22() {
