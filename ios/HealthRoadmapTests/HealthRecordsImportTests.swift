@@ -77,6 +77,31 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertTrue(S.imported(1, names: []).lines.isEmpty)
     }
 
+    /// AC22: the page draws the engine's lines as sent. An engine before them, or a field Swift cannot
+    /// read, gives the count with no list, and the save's answer still decodes.
+    func testThePageDrawsTheEnginesLinesAndAnOlderEngineGivesTheCountAlone_US72_AC22() throws {
+        func ended(_ fields: String) throws -> S.Ended {
+            let json = #"{"ok":true,"healthRecords":{"added":2,"corrected":1,"withdrawn":0,"alreadyInRecord":0,"notRead":0"# + fields + "}}"
+            return S.Ended(saved: try JSONDecoder().decode(EditOutcome.self, from: Data(json.utf8)).healthRecords)
+        }
+        let lines = (1...7).map { "Ferritin · \($0) Oct 2026" }
+        let sent = try ended(#","held":true,"lines":"# + String(decoding: try JSONEncoder().encode(lines), as: UTF8.self))
+        XCTAssertEqual(sent.outcome, .imported(7, names: lines))
+        XCTAssertEqual(sent.outcome.lines, Array(lines.prefix(6)) + ["and 1 more"])
+        XCTAssertEqual(try ended(#","held":true,"lines":[]"#).outcome, .upToDate)
+        XCTAssertEqual(try ended(#","held":false,"lines":[]"#).outcome, .noneAdded)
+        let table: [(String, S)] = [
+            ("", .imported(3, names: [])),
+            (#","held":"yes","lines":[1,2]"#, .imported(3, names: [])),
+            (#","held":true,"lines":{"a":1}"#, .imported(3, names: [])),
+        ]
+        for (fields, expected) in table {
+            XCTAssertEqual(try ended(fields).outcome, expected, fields)
+            XCTAssertTrue(try ended(fields).outcome.lines.isEmpty)
+        }
+        XCTAssertEqual(S.Ended(saved: nil).outcome, .noneAdded)
+    }
+
     // MARK: The page's words, state by state
 
     func testEachStateSaysItsWords_US72_AC20() {

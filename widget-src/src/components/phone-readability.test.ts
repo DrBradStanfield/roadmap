@@ -88,7 +88,7 @@ it('AC62 keeps the latest pressure intact and gives the tile padding to its cont
 it.each([320, 390, 1200, 1440])('AC62 My health gate controls at %ipx', width => {
   const screen = { width, hover: width > 768 };
   for (const path of [[width > 768 ? 'a|mh-nav-link' : 'button|mh-pill'], ['button|md-row'],
-    ['button|mh-head-text-btn'], ['button|mh-record-row'], ['button|hr-guides-row'],
+    ['button|mh-head-text-btn'], ['button|mh-record-row'], ['button|mh-question-row'],
     ['button|suggestion-dismiss'], ['button|supplement-remove'], ['button|md-back'],
     ['mh-add-test', 'button|alr-add-btn'], ['mh-add-test', 'button|supplement-dropdown-item'],
     ['mh-add-test', 'button|alr-add-save'], ['mh-add-test', 'button|alr-add-cancel'],

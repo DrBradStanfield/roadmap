@@ -1163,6 +1163,14 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   one per institution account; seen on the simulator 2026-11-02): Apple says a FHIR id is
   unique only per type and source. The institution's name stays out of the record. The engine (health-core) reads the JSON and decides what lands, with its counts
   (`added`, `corrected`, `withdrawn`, `alreadyInRecord`, `notRead`, and the optional `undated`).
+- **What the import page lists comes with the save (US-72 AC22, 2026-12-20):** the same answer carries two
+  optional fields from health-core `healthRecordsSummary`, computed from the save's own record before and after
+  the batch: `lines`, each new active Health Records row as drawn ("HbA1c · 1 Oct 2026"), and `held`, whether
+  any active Health Records row is in the record. Until then Swift decoded the record before and after the save,
+  filtered by source and status, picked a catalogue and formatted dates; all of that is gone, and
+  `RecordStore.applyNow` captures only the revision. No named type, so the bridge id stays; both decode as
+  `Lenient<>`, so a field Swift cannot read is nil and the save still stands. An engine without them gives the
+  count (`added` + `corrected`) and no list.
 - **A bad date skips the result and says so (US-72 AC18, H35, Brad's rulings 2026-11-27):** a
   malformed date is kept as '' (present, unreadable), so the first present of `effectiveDateTime`,
   `effectivePeriod.start` and `issued` is the one date judged; a bad one (malformed, unreal, future,

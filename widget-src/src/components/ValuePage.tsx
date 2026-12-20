@@ -35,7 +35,7 @@ import { useRangeWait } from '../lib/useRangeWait';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
-import type { OpenReading } from './library/LibraryIndex';
+import { ReadingLink } from './library/ReadingLink';
 import { isLabEgfr, libraryMetric, pressureText, tintOf, type RowContext } from './MyDataRows';
 import { subjectKey } from '../lib/my-data-rows';
 import { PlanTile } from './PlanCards';
@@ -59,7 +59,6 @@ interface ValuePageProps {
   onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>;
   onCorrect?: CorrectFn;
   onLabAdded?: () => void;
-  onRead?: OpenReading;
   onClose: () => void;
   /** Opens another value's page: creatinine's and the lab eGFR's link to each other (US-73 AC7). */
   onOpen: (subject: ValueSubject) => void;
@@ -69,7 +68,7 @@ interface ValuePageProps {
   onWeightAnswered?: () => void;
 }
 
-export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages = {}, onSave, onCorrect, onLabAdded, onClose, onOpen, onRead, dirtyRef, onWeightAnswered }: ValuePageProps) {
+export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages = {}, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   // The page opens at its own top (Back), clear of the theme's sticky header, with its title
@@ -87,7 +86,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
   const metric = subject.kind === 'core' ? subject.metric : null;
   const unit = metric ? ctx.unitOf(metric) : 'si';
   // Its About page, then any guide health-core links beside it (US-77 AC44: urgent care on blood pressure's).
-  const links = [aboutPage(libraryMetric(subject)), guideLink('value', libraryMetric(subject))].filter(link => link !== null);
+  const key = libraryMetric(subject);
   const pageKey = subjectKey(subject);
   const pageTiles = (tilePages[pageKey] ?? []).flatMap(key => tiles.filter(t => t.key === key));
   // A lab eGFR can always be reached and corrected, whichever eGFR the row shows (US-73 AC7).
@@ -217,11 +216,8 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
         </ul>
       )}
       {subject.kind !== 'lab' && <p className="md-page-hint">To change units, use {unitsHome} or All results as a table.</p>}
-      {onRead && links.length > 0 && <div className="hr-library no-print">
-        {links.map(link => <button key={link.id} type="button" className="hr-guide" onClick={e => onRead(link.id, e.currentTarget)}>
-          {link.label}
-        </button>)}
-      </div>}
+      <ReadingLink link={aboutPage(key)}/>
+      <ReadingLink link={guideLink('value', key)}/>
       {messages}
     </section>
   );

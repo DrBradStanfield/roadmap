@@ -68,3 +68,12 @@ struct Lenient<Value: Decodable & Sendable>: Decodable, Sendable {
 }
 
 extension Lenient: Equatable where Value: Equatable {}
+extension Lenient: Hashable where Value: Hashable {}
+
+/// A save's answer is Codable (US-72 AC22): a lenient field writes its value as it read.
+extension Lenient: Encodable where Value: Encodable {
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
+}

@@ -1,3 +1,5 @@
+import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
+import { ReadingLink } from './library/ReadingLink';
 import { Fragment, useId, type ReactNode } from 'react';
 import type { ScreeningHistoryEntry } from '@roadmap/health-core/screening-history';
 import { SCREENING_RULES } from '@roadmap/health-core/screening-rules';
@@ -13,6 +15,7 @@ import type { recordScreen } from '../lib/roadmap-data';
 import { LibrarySources } from './library/LibrarySources';
 import { ReadingText } from './library/ReadingText';
 import { PlanCardList } from './PlanCards';
+import type { FormSlots } from './MyHealth';
 import type { PlanView } from './ResultsPanel';
 
 type Screen = NonNullable<ReturnType<typeof recordScreen>>;
@@ -49,18 +52,25 @@ export function sheetTransition(state: Sheet, event: Action): Sheet {
   }
 }
 
-function Dialog({ title, opener, send, children, actions }: {
-  title: string; opener: HTMLElement; send: Send; children: ReactNode; actions?: ReactNode;
+function Dialog({ reading, title, opener, send, children, actions }: {
+  reading?: FormSlots['reading']; title: string; opener: HTMLElement; send: Send; children: ReactNode; actions?: ReactNode;
 }) {
   const id = useId();
   const ref = useModalDialog(opener);
   const close = () => send({ kind: 'closed' });
-  return <dialog className="mh-sheet" ref={ref} aria-labelledby={id} onCancel={close}>
-    <div className="mh-settings-head">
-      <h3 id={id} data-initial-focus tabIndex={-1}>{title}</h3>
-      <button type="button" className="md-back" onClick={close}>{actions ? 'Cancel' : 'Done'}</button>
+  return <dialog className="mh-sheet" ref={ref} aria-labelledby={id} onCancel={event => {
+    if (!reading) return close();
+    event.preventDefault();
+    reading.back();
+  }}>
+    {reading?.reader}
+    <div hidden={!!reading}>
+      <div className="mh-settings-head">
+        <h3 id={id} data-initial-focus tabIndex={-1}>{title}</h3>
+        <button type="button" className="md-back" onClick={close}>{actions ? 'Cancel' : 'Done'}</button>
+      </div>
+      {children}
     </div>
-    {children}
     {actions}
   </dialog>;
 }
@@ -69,7 +79,7 @@ export function Questions({ ids, cards, send }: { ids?: string[]; cards?: Questi
   if (!ids?.length) return null;
   return <div className="section-card mh-rows-card">{ids.map(id => {
     const card = cards?.find(c => c.id === id);
-    return card && <button key={id} type="button" className="hr-guides-row" aria-haspopup="dialog"
+    return card && <button key={id} type="button" className="mh-question-row" aria-haspopup="dialog"
       onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><span aria-hidden="true" className="mh-chevron"/></button>;
   })}</div>;
 }
@@ -188,7 +198,7 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
   </div><p className="mh-card-foot">{section.intro}</p></Fragment>)}</>;
 }
 
-export function RecordSheet({ state, send, screen, plan, save, fields }: {
+export function RecordSheet({ reading, state, send, screen, plan, save, fields }: Pick<FormSlots, 'reading'> & {
   state: Sheet; send: Send; screen: Screen; plan: PlanView; save: (answer: RecordMedicationSave) => void;
   fields: (section: FormSection) => ReactNode;
 }) {
@@ -197,13 +207,14 @@ export function RecordSheet({ state, send, screen, plan, save, fields }: {
   const { id, opener } = state;
   if (state.kind === 'question') {
     const card = screen.plan.questions?.cards.find(c => c.id === id);
-    return card && <Dialog title={card.label} opener={opener} send={send}>
+    return card && <Dialog reading={reading} title={card.label} opener={opener} send={send}>
       <article className="hr-library">
         <p className="hr-summary">{card.lead}</p>
         {card.intro && <p>{card.intro}</p>}
         <ReadingText sections={card.sections.map(s => ({ heading: s.heading, pieces: pieces(s.blocks) }))}/>
         <LibrarySources sources={card.sources} fold={card.foldSources}/>
       </article>
+      <ReadingLink link={guideLink('question', id)}/>
     </Dialog>;
   }
   const section = screen.myData.screenings.find(s => s.groups.some(g => g.id === id));
@@ -212,7 +223,7 @@ export function RecordSheet({ state, send, screen, plan, save, fields }: {
   const suggestions = plan.layout?.screenings.find(g => g.group === id)?.suggestions ?? [];
   const view = 'sections' in screen.plan && screen.plan.screeningViews.find(v => v.screening === id);
   const past = Object.entries(screen.myData.screeningHistory).find(([key]) => key === id)?.[1].filter(entry => !entry.current);
-  return <Dialog title={group.title || section.title} opener={opener} send={send}>
+  return <Dialog reading={reading} title={group.title || section.title} opener={opener} send={send}>
     <PlanCardList cards={suggestions.map(s => ({ ...s, suggestions: [s] }))} ids={suggestions.map((_, i) => 'mh-test-' + i)} plan={plan}/>
     {suggestions.map(s => authority(s) && <p key={s.id} className="md-row-meta">{authority(s)}</p>)}
     {fields({ ...section, groups: [group] })}
@@ -220,5 +231,6 @@ export function RecordSheet({ state, send, screen, plan, save, fields }: {
       {past.map(entry => <p key={entry.id}>{testLine(group, entry, true)}</p>)}
     </section>}
     {view && <section><h4>{view.label}</h4>{view.paragraphs.map(p => <p key={p}>{p}</p>)}</section>}
+    <ReadingLink link={aboutPage(id)}/>
   </Dialog>;
 }

@@ -294,7 +294,8 @@ describe('Health Records (US-72)', () => {
   it('AC2: lands a result as a health_records row, shown in My data, and answers the counts', () => {
     const outcome = applyEdit(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'healthRecords', records: [record] }, NOW);
     if (!outcome.ok) throw new Error(outcome.message);
-    expect(outcome.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0 });
+    // AC22: and the row it added as the import page lists it, never its value.
+    expect(outcome.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0, held: true, lines: ['LDL cholesterol · 20 Oct 2026'] });
     expect(outcome.file.labValues[0]).toMatchObject({ metricName: 'ldl', core: true, value: 2.6, source: 'health_records' });
     expect(myData(outcome.file).bloodTests.find((row) => row.metric === 'ldl')?.latest).toMatchObject({ day: '2026-10-20' });
   });
@@ -302,7 +303,7 @@ describe('Health Records (US-72)', () => {
   it('AC5: hands back the record it was given when nothing is new, so the app writes nothing', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'healthRecords', records: [record] });
     const again = applyEdit(file, { kind: 'healthRecords', records: [record] }, LATER);
-    expect(again).toEqual({ ok: true, file, healthRecords: { added: 0, corrected: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 0 } });
+    expect(again).toEqual({ ok: true, file, healthRecords: { added: 0, corrected: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 0, held: true, lines: [] } });
     if (again.ok) expect(again.file).toBe(file);
   });
 
@@ -328,7 +329,7 @@ describe('Health Records (US-72)', () => {
     const recordJson = JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
     const answer = JSON.parse(applyEditJson(recordJson, JSON.stringify({ kind: 'healthRecords', records: [record] }), NOW, 'phone'));
     expect(Object.keys(answer)).toEqual(['ok', 'record', 'healthRecords']);
-    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0 });
+    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0, held: true, lines: ['LDL cholesterol · 20 Oct 2026'] });
     expect(JSON.parse(answer.record).labValues[0].source).toBe('health_records');
     const units = JSON.parse(applyEditJson(recordJson, JSON.stringify({ kind: 'units', unitSystem: 'conventional' }), NOW, 'phone'));
     expect(Object.keys(units)).toEqual(['ok', 'record']);

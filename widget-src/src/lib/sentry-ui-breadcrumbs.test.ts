@@ -125,7 +125,7 @@ it('US-09 AC7d, US-79 AC29: My health clicks send no finding or value', async ()
   fireEvent.click(evidence.closest('.mh-card')!.querySelector('.suggestion-desc')!);
   fireEvent.click(evidence);
   fireEvent.click(root.querySelector('.mh-nav-link')!);
-  fireEvent.click(root.querySelector('.hr-guides-row')!);
+  fireEvent.click(root.querySelector('.mh-question-row')!);
   expect(root.querySelector('dialog .hr-library')).toBeTruthy();
   fireEvent.click(root.querySelector('dialog .md-back')!);
   fireEvent.click(root.querySelector('[data-topic="screening"] .mh-record-row')!);
