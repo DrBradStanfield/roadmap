@@ -69,6 +69,10 @@ for (const path of MUST_BE_REAL_FILE) {
   } catch {
     continue // not tracked in this checkout — nothing to guard
   }
+  if (!entry && !SYNCED[path]) { // a synced file is named by the check below
+    failed = true
+    console.error(`\n✖ ${path} is not in the index (commit it): chat is disabled without it (US-15 AC72).\n`)
+  }
   if (!entry) continue
 
   const mode = entry.split(/\s+/)[0]
