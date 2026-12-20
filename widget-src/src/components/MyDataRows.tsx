@@ -53,7 +53,8 @@ export const isLabEgfr = (s: ValueSubject) => s.kind === 'lab' && s.seriesKey ==
  *  `Sparkline`): the metric's colour, a fading fill under it and a dot on the
  *  newest day. Nothing for fewer than two days. */
 function RowTrend({ points, tint, width = TREND_WIDTH, height = 18, band }: { points: number[]; tint: string; width?: number; height?: number; band?: TrendBand }) {
-  const fill = `md-fill${useId().replace(/:/g, '')}`; // one gradient per row
+  // One gradient per row. The id carries no digits, so a render counter can never read as a value (US-09 AC7l).
+  const fill = `md-fill${useId().replace(/:/g, '').replace(/\d/g, d => 'abcdefghij'[Number(d)])}`;
   if (points.length < 2) return <span className="md-row-trend" aria-hidden="true">{' '}</span>;
   const { top = 0, height: drawn = height } = band ?? {};
   const { coords, line, area } = trendGeometry(points, undefined, width, drawn, drawn);
@@ -197,7 +198,7 @@ export function TopicHeading({ title, icon, id, action }: { title: string; icon:
 export function recordRows(screen: RecordScreen<unknown> | undefined, series: DerivedSeries, withoutWeight: boolean) {
   const rows: Partial<Record<TopicId, RowModel[]>> = {};
   if (!screen) return rows;
-  const { vitals, bloodTests, labTests, planRows, egfr } = screen.myData;
+  const { vitals, bloodTests, psa, labTests, planRows, egfr } = screen.myData;
   const pages = new Map<string, RowModel>();
   function add(r: MyDataRow) {
     const subject: ValueSubject = r.series === 'lab' ? { kind: 'lab', seriesKey: r.metric }
@@ -211,7 +212,8 @@ export function recordRows(screen: RecordScreen<unknown> | undefined, series: De
     return row;
   }
   vitals.forEach(add);
-  const blood = bloodTests.map(add);
+  // A saved PSA is a plain row here while no prostate question shows it, as on the iPhone (planRows.listsPsa, US-77 AC48).
+  const blood = [...bloodTests, ...planRows.listsPsa ? [psa] : []].map(add);
   const labs = labTests.map(add);
   const row = (key: string) => pages.get(key)!;
   const tiles = 'tiles' in screen.plan ? screen.plan.tiles : [];

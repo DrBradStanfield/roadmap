@@ -8,8 +8,8 @@ extension MyDataView {
     /// breaks ("Supplem-ents", TextSizeLayoutTests, US-25 AC26).
     /// Tour tip 3 (US-57 AC7) rides on Blood tests' heading; its action, the lab upload, is the tour's (`tourList`).
     /// "Upload labs" sits on the topics `uploadLabsEvent` names (US-73 AC14) and opens the lab upload.
-    private func heading(_ topic: HealthTopic) -> some View {
-        TopicHeading(topic.title, anchor: topic.anchor, tourTip: topic == .bloodTests) {
+    private func heading(_ topic: HealthTopic, _ page: HealthPage) -> some View {
+        TopicHeading(page.title(topic), anchor: topic.anchor, tourTip: topic == .bloodTests) {
             if let event = topic.uploadLabsEvent {
                 Button("Upload labs") {
                     analytics?.event(event)
@@ -30,7 +30,7 @@ extension MyDataView {
         let cards = page[topic].cards
         let above = Array(cards.prefix(questions.cardsAbove))
         let below = Array(cards.dropFirst(questions.cardsAbove))
-        heading(topic)
+        heading(topic, page)
         rows()
         questionCards(questions.underRows, topic)
         cardSection(above, page: page, heading: cardsHeading, footer: below.isEmpty ? footer : nil)
@@ -46,7 +46,7 @@ extension MyDataView {
         LiveCardsSection(metrics: topic.liveMetrics, bands: bands, keepsReconnect: topic == .fitness, hasCards: !page[topic].isEmpty) {
             liveDetail = $0
         } header: {
-            heading(topic)
+            heading(topic, page)
         } footer: {
             cardSection(page[topic].cards, page: page)
         }

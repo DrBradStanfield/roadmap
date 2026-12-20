@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 9a22c9eb9136e5ce
+// contractHash: b1b9a373dac61e78
 
 import Foundation
 
@@ -190,6 +190,7 @@ struct MyData: Decodable, Equatable, Sendable {
     var documents: Lenient<ShelfDocuments>?
     var alcoholAnswers: Lenient<AlcoholAnswers>?
     var planRows: Lenient<PhonePlanRows>?
+    var topicLabels: Lenient<[TopicLabel]>?
 }
 
 struct MyDataProfile: Decodable, Equatable, Sendable {
@@ -223,6 +224,8 @@ struct PhonePlanRows: Decodable, Equatable, Sendable {
     var egfrHides: String?
     var egfrOnPage: Lenient<String>?
     let tilePages: [String: [String]]
+    var listsPsa: Lenient<Bool>?
+    var offersPsa: Lenient<Bool>?
 }
 
 struct PlacedSuggestions: Decodable, Equatable, Sendable {
@@ -390,6 +393,12 @@ struct SupplementsView: Decodable, Equatable, Sendable {
 
 struct TileStatus: Decodable, Equatable, Sendable {
     let label: String
+}
+
+struct TopicLabel: Decodable, Equatable, Sendable {
+    let topic: String
+    let title: String
+    let shortcut: String
 }
 
 struct TopicLayout: Decodable, Equatable, Sendable {

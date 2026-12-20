@@ -89,10 +89,10 @@ struct AddBloodTestSheet: View {
 
     private var held: [MyData.Row] { Self.held(data) }
 
-    /// The record's tests: the core ones, PSA, then its lab tests. PSA only with a value or
-    /// with the prostate screening group on screen, where the plan asks for it (review R9).
+    /// The record's tests: the core ones, PSA, then its lab tests. PSA where the engine offers it
+    /// (`planRows.offersPsa`, US-77 AC48: a PSA saved, or the prostate group on screen); none without it.
     static func held(_ data: MyData) -> [MyData.Row] {
-        data.bloodTests + (data.psa.latest != nil || HealthPage.asksProstate(data) ? [data.psa] : []) + (data.labTests ?? [])
+        data.bloodTests + (data.planRows?.value?.offersPsa?.value == true ? [data.psa] : []) + (data.labTests ?? [])
     }
 
     private var items: [Item] { Self.items(typed: typed, held: held, found: found, searches: searches) }

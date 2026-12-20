@@ -126,7 +126,7 @@ struct MyDataView: View {
             }
             .sheet(isPresented: showing(.sheet(.addSupplement)), onDismiss: { gone(asksOffer: true) }) {
                 if let supplements = store.myData?.supplements {
-                    AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? []) { edit in saved(await store.apply(.form(edit))) }
+                    AddSupplementSheet(choices: supplements.choices, taken: supplements.takenNames ?? [], engine: store.engine) { edit in saved(await store.apply(.form(edit))) }
                 } else {
                     Color.clear.onAppear { send(.closed(.sheet(.addSupplement))) }
                 }
@@ -295,7 +295,7 @@ struct MyDataView: View {
     @ViewBuilder
     func questionCards(_ cards: [QuestionCard], _ topic: HealthTopic) -> some View {
         if !cards.isEmpty {
-            QuestionCardButton(cards: cards, tint: topic.title.tint) { send(.show(.questionCard($0))) }
+            QuestionCardButton(cards: cards, tint: topic.style.tint) { send(.show(.questionCard($0))) }
         }
     }
 

@@ -15,7 +15,7 @@ import { LIBRARY_READING } from './contract-library-reading';
 import { LIBRARY_FIGURE } from './contract-library-figure';
 import { libraryLink } from './contract-library';
 import { ONBOARDING_PLAN } from './contract-onboarding-plan';
-import { SUPPLEMENT_DOSE_SAVE } from './contract-supplement-dose';
+import { SUPPLEMENT_DOSE_SAVE, SUPPLEMENT_SEARCH } from './contract-supplement-dose';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -211,5 +211,13 @@ export const OPTIONAL_DOORS = {
     args: [['ask', text]],
     result: SUPPLEMENT_DOSE_SAVE,
     returns: "US-06 AC35: what the iPhone's supplement sheet sends on Save, health-core supplementDoseSave, as JSON {dose} (a number, or null for no dose): the stored dose as stored when the box still shows the text it was filled with, else the typed dose read. A typed dose the rule does not allow is refused (reason invalid-value) with health-core's words, SUPPLEMENT_DOSE_REFUSED. ask is JSON {text (the box as typed), stored (the stored dose or null), shown (the text the box was filled with)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule.",
+  },
+  supplementSearchJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['ask', text]],
+    result: SUPPLEMENT_SEARCH,
+    returns: "US-06 AC36: the iPhone's add-a-supplement search, health-core supplementSearchOptions, as JSON {state, options}: state is empty, listed (the typed name is a choice's), recorded (a supplement taken now, so no add) or new; options are the rows in the order drawn, each choice whose name holds the typed name ({kind: \"choice\", key, name}, every choice while nothing is typed), then the typed name last when state is new ({kind: \"custom\", key: null, name}, the name an add saves). ask is JSON {search (the box as typed), choices ([{key, name}], the choices offered), taken (takenNames)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet lists nothing, never its own copy of the rule.",
   },
 } satisfies Record<string, Door>;

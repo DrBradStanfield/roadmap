@@ -46,10 +46,14 @@ final class WebWordsTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.form(.customSupplement(name: "Taurine"))))
         let supplements = try XCTUnwrap(store.myData?.supplements)
         let taken = try XCTUnwrap(supplements.takenNames)
-        XCTAssertFalse(AddSupplementSheet.canAdd("taurine", choices: supplements.choices, taken: taken))
-        XCTAssertTrue(AddSupplementSheet.canAdd("Glycine", choices: supplements.choices, taken: taken))
+        let rows = { (search: String, taken: [String]) in
+            AddSupplementSheet.rows(try store.engine.blocking { try $0.supplementSearch(search: search, choices: supplements.choices, taken: taken) },
+                                    choices: supplements.choices)
+        }
+        XCTAssertFalse(try rows("taurine", taken).contains(.custom("taurine")))
+        XCTAssertEqual(try rows("Glycine", taken).last, .custom("Glycine"))
         // With no list from the engine, Add shows as before.
-        XCTAssertTrue(AddSupplementSheet.canAdd("taurine", choices: supplements.choices, taken: []))
+        XCTAssertEqual(try rows("taurine", []).last, .custom("taurine"))
     }
 
     /// US-25 AC45: a US height shows as the web prints it, 5'10", and VoiceOver says "5 ft 10 in".
