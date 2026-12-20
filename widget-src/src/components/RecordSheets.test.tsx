@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
-import { recordMedicineRows } from '@roadmap/health-core/record-medicine-rows';
+import { recordMedicineRows, recordMedicineWrite } from '@roadmap/health-core/record-medicine-rows';
 import { render } from '@testing-library/react';
-import { Screenings, sheetTransition, type Sheet } from './RecordSheets';
+import fixture from '../../../packages/health-core/src/__fixtures__/medicine-sheet-cases.json';
+import { sheetStart, sheetPickMedicine, medicineSheet, type SheetAnswers } from '@roadmap/health-core/record-medicine-sheet';
+
+import { medicineDecision, Screenings, sheetTransition, type Sheet } from './RecordSheets';
 
 const opener = document.createElement('button');
 const closed: Sheet = { kind: 'closed' };
@@ -30,9 +33,9 @@ it.each([
   [closed, open, { kind: 'medicine', status: 'taking', drug: 'atorvastatin', dose: { kind: 'listed', mg: 20 } }],
   [medicine, { kind: 'status', status: 'notTaking' }, { status: 'notTaking' }],
   [medicine, { kind: 'drug', drug: 'rosuvastatin' }, { drug: 'rosuvastatin', dose: { kind: 'listed', mg: 20 } }],
-  [medicine, { kind: 'drug', drug: 'pitavastatin' }, { drug: 'pitavastatin', dose: { kind: 'empty' } }],
+  [medicine, { kind: 'drug', drug: 'pitavastatin' }, { drug: 'pitavastatin', dose: null }],
   [medicine, { kind: 'dose', dose: { kind: 'typed', text: '12' } }, { dose: { kind: 'typed', text: '12' } }],
-  [question, { kind: 'dose', dose: { kind: 'unknown' } }, question],
+  [question, { kind: 'dose', dose: { kind: 'notSure' } }, question],
   [screening, closed, closed],
   [medicine, closed, closed],
   [question, closed, closed],
@@ -48,4 +51,44 @@ it('US-79 AC29 shows only the first plan line on a screening row', () => {
   const view = render(<Screenings screen={screen} plan={plan} send={() => {}}/>);
   expect(view.getByRole('button').textContent).toBe('LungFirstAdd');
   view.unmount();
+});
+
+it('US-79 AC35 uses the shared layout and Save decision throughout the medicine table', () => {
+  const rows = recordMedicineRows([]);
+  const rowOf = (key: string) => rows.find(r => r.key === key)!;
+  function check(state: Sheet, answers: SheetAnswers) {
+    if (state.kind !== 'medicine') throw Error('Expected an open medicine sheet');
+    expect(state).toMatchObject(answers);
+    const sheet = medicineSheet(state.row, answers);
+    const write = sheet.answer && sheet.answer !== 'unchanged' ? recordMedicineWrite(sheet.answer) : sheet.answer;
+    expect(medicineDecision(state)).toEqual({ ...sheet, write });
+  }
+  for (const { key, held } of fixture.cases) {
+    check({ ...open, row: rowOf(key), ...held as SheetAnswers }, held as SheetAnswers);
+  }
+  for (const { key, record } of fixture.openings) {
+    const row = { ...rowOf(key), ...record as Pick<typeof open.row, 'status' | 'drug' | 'dose'> };
+    check(sheetTransition(closed, { ...open, row }), sheetStart(row));
+  }
+  for (const { key, held, drug } of fixture.medicineChanges) {
+    const row = rowOf(key);
+    check(sheetTransition({ ...open, row, ...held as SheetAnswers }, { kind: 'drug', drug }),
+      sheetPickMedicine(row, held as SheetAnswers, drug));
+  }
+  for (const entry of fixture.heldDoses) {
+    const { key, drug, dose } = entry;
+    const row = { ...rowOf(key), status: 'taking' as const, drug, dose };
+    let state = sheetTransition(closed, { ...open, row });
+    let answers = sheetStart(row);
+    check(state, answers);
+    if (entry.change) {
+      state = sheetTransition(state, { kind: 'drug', drug: entry.change });
+      answers = sheetPickMedicine(row, answers, entry.change);
+      check(state, answers);
+    }
+    if (entry.listed) {
+      const listed = { kind: 'listed' as const, mg: entry.listed };
+      check(sheetTransition(state, { kind: 'dose', dose: listed }), { ...answers, dose: listed });
+    }
+  }
 });

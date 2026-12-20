@@ -28,6 +28,8 @@ export interface MedicineRow {
   summary: string | null;
   drug: string | null;
   dose: number | null;
+  /** Recorded unit for a held dose. Defaults to mg. */
+  doseUnit?: string;
   /** The medicines the sheet offers when taking; more than one shows a picker. */
   choices: MedicineChoice[];
   /** Whether a typed dose can be saved: false for a class whose dose is fixed (ezetimibe, bempedoic acid) or has none (PCSK9). */
@@ -60,9 +62,7 @@ const MEDICINE_CLASSES: readonly Spec[] = [
     values: { notTaking: 'none', notTolerated: 'not_tolerated' } },
 ];
 
-const mg = (dose: number) => `${dose} mg`;
-
-type MedicineFields = Pick<FileMedication, 'medicationKey' | 'drugName' | 'doseValue'>;
+type MedicineFields = Pick<FileMedication, 'medicationKey' | 'drugName' | 'doseValue'> & Partial<Pick<FileMedication, 'doseUnit'>>;
 
 /** A class's row from the record's medication rows. A stored value no status names (a legacy 'not_yet') reads "Add". */
 function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
@@ -79,8 +79,9 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   // One-medicine classes show the dose alone ("10 mg"), or "Taking" with none; others the medicine, then its dose.
   // The row names the generic alone ("Semaglutide injection 1 mg"); the sheet lists the brands in brackets.
   const name = spec.choices.length > 1 || value === 'other' ? choice.label.replace(/\s*\(.*\)$/, '') : null;
-  const summary = [name, dose == null ? null : mg(dose)].filter(Boolean).join(' ') || 'Taking';
-  return { ...base, status: 'taking', summary, drug: stored, dose };
+  const unit = spec.typedDose ? 'mg' : held?.doseUnit || 'mg';
+  const summary = [name, dose == null ? null : `${dose} ${unit}`].filter(Boolean).join(' ') || 'Taking';
+  return { ...base, status: 'taking', summary, drug: stored, dose, ...(unit !== 'mg' && { doseUnit: unit }) };
 }
 
 /** Every class row for the record's medication rows, the same classes for every adult. */
