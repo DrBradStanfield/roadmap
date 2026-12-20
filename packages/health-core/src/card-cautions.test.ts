@@ -1,7 +1,7 @@
 // US-73 AC25: a card whose text holds a safety line for a named group carries `caution`, from one table
 // (card-cautions.ts), and the protein card from the kidney band that picks its words. The guard keeps the table honest:
 // every flagged card's shipped text names a doctor or says "must not", and every unflagged card whose text holds a
-// safety-shaped sentence is in an allow-list with its reason, so a new safety sentence cannot ship unflagged unnoticed.
+// safety-shaped sentence is in an allow-list with its reason, so a new sentence in one of the listed shapes cannot ship unflagged unnoticed.
 import { describe, expect, it } from 'vitest';
 import { CAUTION_CARD_IDS, CAUTION_WORDS, withCautions } from './card-cautions';
 import { planSections } from './plan-sections';
@@ -39,12 +39,13 @@ function shippedCards(): Suggestion[] {
 const CARDS = shippedCards();
 const sentences = (text: string) => text.split(/(?<=[.!?])\s+/);
 const SAFETY_SENTENCE = /\bdoctor\b|\bmust not\b/i;
-const SAFETY_SHAPED = /check with your doctor|speak to their doctor|must not|ask your doctor|discuss\b[^.]*?\bwith your doctor/i;
+const SAFETY_SHAPED = /(?:check|speak|talk) (?:to|with) (?:your|their) doctor|ask your doctor|discuss\b[^.]*?\bwith your doctor|consult|pharmacist|must not|should not|do not (?:take|use)|avoid (?:if|during)|pregnan|blood thinner/i;
 
 /** The unflagged cards whose text holds a safety-shaped sentence, each with the reason it carries no caution. A card
  *  that newly matches fails the guard until someone flags it (CAUTION_CARD_IDS) or adds it here with a reason. */
 const UNFLAGGED_ALLOWED: Record<string, string> = {
-  'lipid-diet': 'names which foods suit a person with IBS or IBD and suggests a talk about psyllium; no group must hold back',
+  'adults-only': 'the notice shown to a person under 18; it is the whole card, not a line inside a suggestion',
+  'lipid-diet': 'its IBS and IBD line narrows food choices and it suggests a talk about psyllium; the owner left it unmarked (2026-12-21)',
   'skin-advanced': 'lists treatments to talk over with a doctor; no named group must hold back',
   'screening-colorectal': 'a screening decision made with a doctor, not a safety line for a group',
   'screening-breast': 'a screening decision made with a doctor, not a safety line for a group',
