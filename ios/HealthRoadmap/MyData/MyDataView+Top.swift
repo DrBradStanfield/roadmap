@@ -37,7 +37,7 @@ extension MyDataView {
                         withAnimation { proxy.scrollTo(topic.anchor, anchor: .top) }
                     } label: {
                         // One line, shrunk at the largest sizes rather than cut to "Blood te…" (TextSizeLayoutTests).
-                        Text(topic.pillLabel).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                        Text(page.shortcut(topic)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(JumpPillStyle(tint: .accentColor))
                 }

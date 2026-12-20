@@ -70,7 +70,9 @@ const document = z.object({
 }).check(z.meta({ id: 'ShelfDocument' }));
 const planRows = z.object({
   weightTarget: word, cholesterol: strings, nonHdlOpens: word, egfrOpens: word, egfrHides: word, egfrOnPage: word, tilePages: map(strings),
+  listsPsa: maybe(flag), offersPsa: maybe(flag),
 }).check(z.meta({ id: 'PhonePlanRows' }));
+const topicLabel = z.object({ topic: text, title: text, shortcut: text }).check(z.meta({ id: 'TopicLabel' }));
 const documents = z.object({ scans: z.array(document), others: z.array(document) }).check(z.meta({ id: 'ShelfDocuments' }));
 const data = z.object({
   unitSystem: text, lpaUnit: word, eraseEpoch: maybe(integer), unreadableNote: word, profile,
@@ -81,7 +83,7 @@ const data = z.object({
   months: z.object({ past: strings, future: strings }).check(z.meta({ id: 'ScreeningMonths' })),
   vo2Bands: maybe(bands), inputRanges: maybe(map(map(range))), documents: maybe(documents),
   alcoholAnswers: maybe(z.object({ unanswered: text, options: z.array(option) }).check(z.meta({ id: 'AlcoholAnswers' }))),
-  planRows: maybe(planRows),
+  planRows: maybe(planRows), topicLabels: maybe(z.array(topicLabel)),
 }).check(z.meta({ id: 'MyData' }));
 
 const reference = z.object({ label: text, url: text }).check(z.meta({ id: 'PlanReference' }));

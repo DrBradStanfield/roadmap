@@ -44,8 +44,8 @@ import { medicationEdit, medicationView } from './medication-doors';
 import { uploadSaveRun, type OriginalReader } from './upload-save-door';
 import { onboardingSteps } from '../../packages/health-core/src/onboarding-steps';
 import { ONBOARDING_PLAN_ASK } from './contract-onboarding-plan';
-import { SUPPLEMENT_DOSE_ASK } from './contract-supplement-dose';
-import { supplementDoseSave } from '../../packages/health-core/src/supplement-sheet';
+import { SUPPLEMENT_DOSE_ASK, SUPPLEMENT_SEARCH_ASK } from './contract-supplement-dose';
+import { supplementDoseSave, supplementSearchOptions } from '../../packages/health-core/src/supplement-sheet';
 import { SUPPLEMENT_DOSE_REFUSED } from '../../packages/health-core/src/supplement-dose';
 
 // Swift supplies the cloud adapters’ web APIs (shim.ts). Node runs the parity goldens without them.
@@ -261,6 +261,16 @@ export function supplementDoseSaveJson(ask: string): string {
   const save = supplementDoseSave(text, stored, shown);
   if (save.kind === 'refused') throw new Refusal('invalid-value', SUPPLEMENT_DOSE_REFUSED);
   return JSON.stringify({ dose: save.dose });
+}
+
+/** The add search's rows in order, as JSON {state, options} (health-core supplementSearchOptions, US-06 AC36): the matching
+ *  choices by key, then the typed name last when it is new. Optional, like labSearchJson. */
+export function supplementSearchJson(ask: string): string {
+  checkArgs('supplementSearchJson', arguments);
+  const { search, choices, taken } = SUPPLEMENT_SEARCH_ASK.parse(JSON.parse(ask));
+  const { state, options } = supplementSearchOptions(search, choices, taken);
+  return JSON.stringify({ state, options: options.map((o) => (o.kind === 'choice'
+    ? { kind: 'choice', key: o.choice.key, name: o.choice.name } : { kind: 'custom', key: null, name: o.name })) });
 }
 
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):

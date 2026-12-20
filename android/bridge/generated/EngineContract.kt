@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 9a22c9eb9136e5ce
+// contractHash: b1b9a373dac61e78
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -20,7 +20,7 @@ object EngineBridge {
     /** The native bridge: the first 16 hex digits of the SHA-256 of ios/engine/bridge-contract.json. */
     const val BRIDGE = "7f19eeb6cad4bb11"
     /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */
-    const val CONTRACT_HASH = "9a22c9eb9136e5ce"
+    const val CONTRACT_HASH = "b1b9a373dac61e78"
     /** Every door the engine must have (the contract's doors). */
     val DOORS: List<String> = listOf(
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",

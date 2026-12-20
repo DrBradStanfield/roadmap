@@ -102,7 +102,8 @@ export interface MyHealthProps {
 
 /** The phone's jump pills, the iPhone's set (US-79 AC29): ids only. */
 const PILLS: readonly TopicId[] = ['bloodTests', 'screening', 'supplements'];
-const titleOf = (id: TopicId) => TOPICS.find(t => t.topic === id)!.title;
+// The shortcut's word is the shared table's (US-73 AC23), as on the iPhone.
+const shortcutOf = (id: TopicId) => TOPICS.find(t => t.topic === id)!.shortcut;
 
 /** App Review 1.4.1 (US-73 AC13), the iPhone's `EducationNote.myHealth`. Words: Brad, 2026-11-15.
  *  Desktop: on the title's row, after it; a phone: under the (hidden) title. */
@@ -309,7 +310,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
             {/* The PDF box above the pills (Brad 2026-11-09); on desktop, atop the topics. */}
             {plan.pdf}
             <div className="mh-pills no-print">
-              {PILLS.map(id => <button key={id} type="button" className="mh-pill" onClick={() => jump(id)}>{id === 'screening' ? 'Screening' : titleOf(id)}</button>)}
+              {PILLS.map(id => <button key={id} type="button" className="mh-pill" onClick={() => jump(id)}>{shortcutOf(id)}</button>)}
             </div>
             {topics.map(topicSection)}
             {/* In the topics' column, so the desktop list beside it reaches it (US-62 AC33). */}

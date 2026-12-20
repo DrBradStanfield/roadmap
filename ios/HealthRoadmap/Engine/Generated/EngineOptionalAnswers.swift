@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 9a22c9eb9136e5ce
+// contractHash: b1b9a373dac61e78
 
 import Foundation
 
@@ -159,10 +159,6 @@ struct OnboardingPlanStep: Codable, Equatable, Hashable, Sendable {
     let step: OnboardingPlanPage
     let next: OnboardingPlanPage?
     let previous: OnboardingPlanPage?
-}
-
-struct SupplementDoseSave: Codable, Equatable, Hashable, Sendable {
-    let dose: Double?
 }
 
 enum UploadEffect: Codable, Equatable, Hashable, Sendable {

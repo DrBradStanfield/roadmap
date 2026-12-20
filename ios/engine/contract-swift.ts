@@ -21,6 +21,7 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
     'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading') + libraryDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
+    'HealthRoadmap/Engine/Generated/EngineSupplements.swift': answerFile('supplements'),
   };
 }
 
@@ -98,7 +99,7 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'libraryReading';
+export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'libraryReading' | 'supplements';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
@@ -110,9 +111,11 @@ export function typeGroup(schema: Schema) {
   const library = reached(['LibraryReading'], schema.types);
   // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
   const documents = reached(['ShelfDocuments'], schema.types);
+  // US-06 AC36: the supplement sheets' answers in a file of their own, so the optional answers stay under the size cap.
+  const supplements = reached(['SupplementDoseSave', 'SupplementSearch'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
-    if (optional.has(name)) return move.has(name) ? 'moveTest' : library.has(name) ? 'libraryReading' : 'optional';
+    if (optional.has(name)) return move.has(name) ? 'moveTest' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : 'optional';
     if (screen.has(name)) return documents.has(name) ? 'documents' : 'screen';
     return 'answers';
   };
@@ -175,7 +178,7 @@ const native: Record<string, string> = {
   // US-72 AC22: a later field of a save's answer reads as nil when it does not read, never failing the save.
   'HealthRecordCounts.held': 'Lenient<Bool>', 'HealthRecordCounts.lines': 'Lenient<[String]>',
 };
-const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows']);
+const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows', 'topicLabels']);
 function answerStruct(name: string, fields: WireField[]): string[] {
   const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments', 'USProduct'].includes(name);
   const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
@@ -183,9 +186,9 @@ function answerStruct(name: string, fields: WireField[]): string[] {
   const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem'].includes(name) ? 'Codable' : 'Decodable',
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
-    // US-73 AC19, US-77 AC46: a later field inside a required shape reads as nil when it does not read, never failing its shape.
+    // US-73 AC19, AC23, US-77 AC46, AC48: a later field inside a required shape reads as nil when it does not read, never failing its shape.
     const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && field.name === 'alcoholQuestion'
-      || name === 'SupplementsView' && field.name === 'layout' || name === 'PhonePlanRows' && field.name === 'egfrOnPage';
+      || name === 'SupplementsView' && field.name === 'layout' || name === 'PhonePlanRows' && ['egfrOnPage', 'listsPsa', 'offersPsa'].includes(field.name);
     const type = native[`${name}.${field.name}`] ?? (lenient ? `Lenient<${swiftType(field)}>` : swiftType(field));
     const fallback = name === 'CloudEraseAnswer' && field.type === 'bool';
     return `    ${field.optional ? 'var' : 'let'} ${field.name}: ${type}${!fallback && (field.optional || field.nullable) ? '?' : ''}`;
