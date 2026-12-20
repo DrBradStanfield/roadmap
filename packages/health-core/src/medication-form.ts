@@ -54,14 +54,6 @@ export const lipidCascadeOn = (marker: LipidMarker | null | undefined): marker i
 /** The weight cascade runs while the plan's weight-medicine trigger is on (US-06 AC5). */
 export const weightCascadeOn = (trigger: WeightMedicationTrigger | null | undefined): trigger is WeightMedicationTrigger & { on: true } => !!trigger?.on;
 
-const WEIGHT_FIELDS = ['glp1', 'glp1_dose', 'glp1_escalation', 'sglt2i', 'sglt2i_dose', 'metformin'];
-/** Whether an answer to `field` (a key of `medicationForm`'s fields) runs its drug's cascade, the flag
- *  `medicationWrites` takes: a weight question's while the weight trigger is on, a cholesterol one's while
- *  the lipid marker is elevated. */
-export function answerCascadeOn(field: string, basis: { lipidMarker?: LipidMarker | null; weightMedTrigger?: WeightMedicationTrigger } | null): boolean {
-  return WEIGHT_FIELDS.includes(field) ? weightCascadeOn(basis?.weightMedTrigger) : lipidCascadeOn(basis?.lipidMarker);
-}
-
 /** The cholesterol questions' intro. It recommends only while the plan shows a step's card: with every
  *  step answered the marker stays elevated and the plan shows none. */
 function lipidIntro(marker: LipidMarker | null | undefined, suggest: readonly LipidStep[], unitFor: (metric: MetricType) => UnitSystem): string {

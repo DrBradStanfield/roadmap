@@ -97,7 +97,7 @@ export async function sendReminderEmail(
   to: string,
   html: string,
   preferencesUrl: string,
-  subject = 'Health Reminders', // v1 default; v2 passes its own (Brad, 2026-06-10)
+  subject: string,
   signal?: AbortSignal,
 ): Promise<boolean> {
   if (!resend) {
