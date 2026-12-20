@@ -79,18 +79,66 @@ it.each(['ldl', 'apob', 'total_cholesterol', 'weight', 'triglycerides', 'hba1c',
       expect(button.textContent).toBe(formatShortDate(pin.xMin) + ': ' + expected[i].label);
       return localDay(new Date(pin.xMin));
     })).toEqual(expected.map(m => m.day));
-    if (metric === 'ldl') {
-      expect(buttons[0].textContent).toContain('Recorded start: Atorvastatin 20mg');
-      fireEvent.focus(buttons[0]);
-      expect(lines.med___proto__.label.display).toBe(true);
-      fireEvent.click(buttons[1]);
-      expect(lines.med___proto__.label.display).toBe(false);
-      expect(lines.med_constructor.label.display).toBe(true);
-      expect(charts).toHaveLength(1);
-    }
     expect(vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'medication_history_viewed'))
       .toEqual(expected.length ? [['medication_history_viewed']] : []);
   });
+
+async function renderLdlChanges(ids: string[]) {
+  const file = createEmptyFile({ deviceId: 'test', now: '2026-09-15T00:00:00Z' });
+  for (const day of ['2026-09-01', '2026-09-14']) {
+    file.labValues.push(createCoreRow({ id: day, metric: 'ldl', value: 3, recordedAt: day, createdAt: day }));
+  }
+  const rows = ids.map((id, i) => ({
+    id, medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20, doseUnit: 'mg', changeType: 'started' as const,
+    updatedAt: i < ids.length - 1 ? '2026-09-07T12:00:00Z' : '2026-09-13T12:00:00Z',
+  }));
+  const view = render(<ValuePage subject={{ kind: 'core', metric: 'ldl' }} history={currentValueRows(file)}
+    medicationHistory={rows} tiles={[]} labValues={[]} ctx={{ unitOf: () => 'si' }}
+    onOpen={vi.fn()} onSave={vi.fn()} onClose={vi.fn()} dirtyRef={{ current: false }}/>);
+  const buttons = await waitFor(() => {
+    const entries = view.container.querySelectorAll('.metric-chart-events button');
+    expect(entries).toHaveLength(ids.length);
+    return entries;
+  });
+  const pins = Object.values(charts[0].options.plugins.annotation.annotations) as Array<{
+    xMin: number; label: { display: boolean; content: string; z: number };
+  }>;
+  return { buttons, rows, shown: () => pins.filter(pin => pin.label.display) };
+}
+
+it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
+  'US-06 AC4c selects only the number for %s by click or focus', async id => {
+    vi.mocked(trackProductEvent).mockClear();
+    const { buttons, shown } = await renderLdlChanges([id, 'other']);
+    const numbers = () => shown().map(pin => pin.label.content);
+    expect(buttons[0].textContent).toContain('Recorded start: Atorvastatin 20mg');
+    expect(numbers()).toEqual([]);
+    fireEvent.click(buttons[0]);
+    expect(numbers()).toEqual(['1']);
+    fireEvent.click(buttons[1]);
+    expect(numbers()).toEqual(['2']);
+    fireEvent.click(buttons[0]);
+    expect(numbers()).toEqual(['1']);
+    fireEvent.click(buttons[1]);
+    expect(numbers()).toEqual(['2']);
+    fireEvent.focus(buttons[0]);
+    expect(numbers()).toEqual(['1']);
+    expect(charts).toHaveLength(1);
+    expect(vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'medication_history_viewed'))
+      .toEqual([['medication_history_viewed']]);
+  });
+
+it('US-06 AC4 keeps 99 simultaneous changes readable and the chosen number above other lines', async () => {
+  const { buttons, rows, shown } = await renderLdlChanges(Array.from({ length: 100 }, (_, i) => `dense-${i}`));
+  for (const index of [0, 8, 98, 99]) {
+    fireEvent.click(buttons[index]);
+    expect(shown().map(pin => [pin.xMin, pin.label.content])).toEqual([
+      [Date.parse(rows[index].updatedAt), String(index + 1)],
+    ]);
+    expect(shown()[0].label.z).toBeGreaterThan(0);
+    expect([...buttons].filter(button => button.getAttribute('aria-pressed') === 'true')).toEqual([buttons[index]]);
+  }
+});
 
 it('US-77 AC47 one plotted day lists the change without a chart or a pin control', async () => {
   vi.mocked(trackProductEvent).mockClear();
