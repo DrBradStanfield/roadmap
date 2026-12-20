@@ -63,8 +63,7 @@ describe('US-06 AC5: weightCascade agrees with the plan on every medication comb
         // The plan suggests one step at a time, in order, so the steps it has
         // reached are the current one and those before it.
         const current = cascade.suggest[0] ?? null;
-        expect(cascade.sglt2iReached, label).toBe(['sglt2i', 'metformin', null].includes(current));
-        expect(cascade.metforminReached, label).toBe(['metformin', null].includes(current));
+        expect(cascade.sglt2iReached, label).toBe(['sglt2i', null].includes(current));
         // The escalation question applies when the plan, with it unanswered, asks it.
         const unanswered = steps({ glp1 });
         expect(cascade.escalation, label).toBe(unanswered.includes('glp1-increase') ? 'increase'
@@ -130,7 +129,7 @@ describe('US-06 AC5: lipidCascade agrees with the plan on every medication combi
 // switch, or the next drug. Before, the plan skipped straight to the next drug.
 describe('US-06 AC8: a listed GLP-1 or statin with no dose recorded asks for the dose', () => {
   const answers = withUnset(['not_yet', 'not_tolerated', 'yes'] as MedicationInputs['glp1Escalation'][]);
-  const asksForGlp1Dose = { escalation: null, sglt2iReached: false, metforminReached: false, suggest: ['glp1-dose'] };
+  const asksForGlp1Dose = { escalation: null, sglt2iReached: false, suggest: ['glp1-dose'] };
 
   it.each(Object.keys(GLP1_DRUGS))('%s with no dose: the GLP-1 dose step, whatever the escalation answer', (drug) => {
     for (const glp1Escalation of answers) {
@@ -151,12 +150,12 @@ describe('US-06 AC8: a listed GLP-1 or statin with no dose recorded asks for the
 
   it("'Other GLP-1' with no dose is still the switch step", () => {
     expect(weightCascade({ glp1: { drug: 'other', dose: null } }))
-      .toEqual({ escalation: 'switch', sglt2iReached: false, metforminReached: false, suggest: ['glp1-switch'] });
+      .toEqual({ escalation: 'switch', sglt2iReached: false, suggest: ['glp1-switch'] });
   });
 
   it('an unlisted name such as liraglutide, which the form cannot give a dose, still moves on to the SGLT2 inhibitor', () => {
     expect(weightCascade({ glp1: { drug: 'liraglutide', dose: null } }))
-      .toEqual({ escalation: null, sglt2iReached: true, metforminReached: false, suggest: ['sglt2i'] });
+      .toEqual({ escalation: null, sglt2iReached: true, suggest: ['sglt2i'] });
   });
 
   const statinAnswers = withUnset(['not_yet', 'not_tolerated', 'yes'] as MedicationInputs['statinEscalation'][]);

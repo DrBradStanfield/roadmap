@@ -75,7 +75,7 @@ it.each([
 });
 
 it('US-79 AC35 uses the shared layout and Save decision throughout the medicine table', () => {
-  const rows = recordMedicineRows([]);
+  const rows = recordMedicineRows([{ medicationKey: 'metformin', drugName: 'xr_1000', doseValue: null }]);
   const rowOf = (key: string) => rows.find(r => r.key === key)!;
   function check(state: Sheet, answers: SheetAnswers) {
     if (state.kind !== 'medicine') throw Error('Expected an open medicine sheet');

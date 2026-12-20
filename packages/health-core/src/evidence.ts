@@ -78,16 +78,18 @@ const REFS_WHTR: SuggestionReference[] = [
 ];
 
 /**
- * References roadmap_text.html cites that no suggestion or card uses yet: the metric
- * guides cite them (metric-guides.ts, US-58). Titles as roadmap_text.html gives them.
- * Only Cannon's DOI is in roadmap_text.html; every DOI here was checked against
- * Crossref (title, journal, first author, year) on 2026-10-26.
+ * References listed in roadmap_text.html that support the app’s metric
+ * guides (metric-guides.ts, US-58). Titles as roadmap_text.html gives them.
+ * Every DOI here was checked against Crossref (title, journal, first author, year) on 2026-10-26.
+ * The Metformin guide cites Knowler 2002 [122] for prevention and Lee 2021 for mortality.
  */
 export const GUIDE_REFERENCES: SuggestionReference[] = [
   { label: 'Cannon 2015 – IMPROVE-IT: ezetimibe added to statin therapy after acute coronary syndromes (NEJM)', url: 'https://doi.org/10.1056/NEJMoa1410489' },
   { label: 'He 2022 – GLP-1 receptor agonist use & risk of gallbladder and biliary diseases (JAMA Intern Med)', url: 'https://doi.org/10.1001/jamainternmed.2022.0338' },
   { label: 'Konopka 2019 – Metformin inhibits mitochondrial adaptations to aerobic exercise training in older adults (Aging Cell)', url: 'https://doi.org/10.1111/acel.12880' },
   { label: 'Moreno-Cabanas 2022 – Chronic metformin treatment & training adaptations with hyperglycemia (Obesity)', url: 'https://doi.org/10.1002/oby.23410' },
+  { label: 'Knowler 2002 – Diabetes Prevention Program: lifestyle or metformin & incidence of type 2 diabetes (NEJM)', url: 'https://doi.org/10.1056/NEJMoa012512' },
+  { label: 'Lee 2021 – Metformin & mortality in Diabetes Prevention Program (Diabetes Care)', url: 'https://doi.org/10.2337/dc21-1046' },
   // The Apple Health guides (US-58 AC7; docs/drafts/live-metric-guides.md, Brad 2026-10-31).
   // DOIs checked against Crossref on 2026-10-30 and 2026-10-31. Apple's pages back only how
   // its devices measure, never a clinical claim (Brad's decision 2).

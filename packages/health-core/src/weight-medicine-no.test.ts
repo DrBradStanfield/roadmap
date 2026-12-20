@@ -16,6 +16,14 @@ const fields = (meds: MedicationInputs) => recordMedicationForm(meds).flatMap((s
 const GLP1_NO: MedicationInputs = { glp1: { drug: 'no', dose: null } };
 const SGLT2I_NO: MedicationInputs = { ...GLP1_NO, sglt2i: { drug: 'no', dose: null } };
 
+it.each(METFORMIN_OPTIONS)('US-06 AC38: Metformin $value leaves cards and the medicine questions unchanged', ({ value }) => {
+  for (const basis of [{}, GLP1_NO, SGLT2I_NO]) {
+    const meds = { ...basis, metformin: value };
+    expect(cards(meds)).toEqual(cards(basis));
+    expect(recordMedicationForm(meds)).toEqual(recordMedicationForm(basis));
+  }
+});
+
 describe('US-06 AC22: "No" in weight and diabetes options', () => {
   it.each([['glp1', GLP1_NAMES], ['sglt2i', SGLT2I_NAMES], ['metformin', METFORMIN_OPTIONS]] as const)(
     'US-06 AC22: %s options include "No" just before "Not tolerated"', (key, options) => {
@@ -33,14 +41,16 @@ describe('US-06 AC22: "No" in weight and diabetes options', () => {
     expect(cards(GLP1_NO)).toEqual(['weight-med-sglt2i']);
   });
 
-  it('US-06 AC22: SGLT2 inhibitor "No" moves on to metformin; metformin "No" leaves no card', () => {
-    expect(cards(SGLT2I_NO)).toEqual(['weight-med-metformin']);
+  it('US-06 AC22: SGLT2 inhibitor "No" ends the weight steps', () => {
+    expect(cards(SGLT2I_NO)).toEqual([]);
     expect(cards({ ...SGLT2I_NO, metformin: 'no' })).toEqual([]);
+    expect(recordMedicationForm({ ...SGLT2I_NO, metformin: 'no' }).find((s) => s.id === 'weight-medications')?.groups
+      .flatMap((g) => g.fields).flatMap((f) => ('key' in f ? [f.key] : []))).toEqual(['glp1', 'sglt2i']);
   });
 
   it('US-06 AC22: after "No", "Haven\'t tried yet" brings the card back', () => {
     const all = { ...SGLT2I_NO, metformin: 'no' as const };
-    expect(cards({ ...all, metformin: 'none' })).toEqual(['weight-med-metformin']);
+    expect(fields(all).find((f) => f.key === 'sglt2i')?.value).toBe('no');
     expect(cards({ ...all, sglt2i: { drug: 'none', dose: null } })).toEqual(['weight-med-sglt2i']);
     expect(cards({ ...all, glp1: { drug: 'none', dose: null } })).toEqual(['weight-med-glp1']);
   });
@@ -73,7 +83,7 @@ describe('US-06 AC22: "No" in weight and diabetes options', () => {
     expect(countsForMedicationReview({ medicationKey: 'sglt2i', drugName: 'no' })).toBe(true);
   });
 
-  it.each(['glp1', 'sglt2i', 'metformin'])('US-06 AC22: the chat saves "no" and "not taking" for %s as no', (medicationKey) => {
+  it.each(['glp1', 'sglt2i'])('US-06 AC22: the chat saves "no" and "not taking" for %s as no', (medicationKey) => {
     const saved = (drugName: string) =>
       (parseProposedEdit(PROPOSE_MEDICATION_EDIT_TOOL.name, { medicationKey, drugName }) as ProposedMedicationEdit | null)?.drugName ?? null;
     expect(saved('no')).toBe('no');
@@ -83,7 +93,7 @@ describe('US-06 AC22: "No" in weight and diabetes options', () => {
 
   // Deliberate: a weight medicine's own "Haven't tried yet" value is 'none', so the chat's "none" keeps it;
   // ezetimibe and the PCSK9 inhibitor have no 'none' answer, and their "none" means "no" (US-16 AC3).
-  it.each([['glp1', 'none'], ['sglt2i', 'none'], ['metformin', 'none'], ['ezetimibe', 'no'], ['pcsk9i', 'no']])(
+  it.each([['glp1', 'none'], ['sglt2i', 'none'], ['ezetimibe', 'no'], ['pcsk9i', 'no']])(
     'US-06 AC22: the chat saves "none" for %s as %s', (medicationKey, value) => {
       expect((parseProposedEdit(PROPOSE_MEDICATION_EDIT_TOOL.name, { medicationKey, drugName: 'none' }) as ProposedMedicationEdit | null)?.drugName)
         .toBe(value);

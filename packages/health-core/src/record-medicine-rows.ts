@@ -2,14 +2,14 @@
  * The record profile's medicines as one pattern (Brad 2026-12-09, US-77): each class a row, its name and what the
  * record holds, and one sheet that records a status (not taking, taking, not tolerated), the medicine when the class
  * has more than one, and a dose from the repo's dose list, typed, or not sure. No file-schema change: every state
- * maps onto the medication rows the record already holds and is written through saveRecordMedication. The same rows
- * for every adult, revealed by no value; no hint and no step.
+ * maps onto the medication rows the record already holds and is written through saveRecordMedication. Six standard rows and
+ * a recorded Metformin formulation and dose only while taking it (US-06 AC38).
  */
 import type { FileMedication } from './roadmap-file';
 import type { RecordDrugKey } from './record-writes';
 import type { MedicationSave } from './state-edits';
 import { MEDICATION_TEXT as T } from './medication-fields';
-import { BEMPEDOIC_ACID_OPTIONS, GLP1_DRUGS, GLP1_NAMES, SGLT2I_DRUGS, SGLT2I_NAMES, STATIN_DRUGS, STATIN_NAMES } from './types';
+import { BEMPEDOIC_ACID_OPTIONS, GLP1_DRUGS, GLP1_NAMES, METFORMIN_OPTIONS, SGLT2I_DRUGS, SGLT2I_NAMES, STATIN_DRUGS, STATIN_NAMES } from './types';
 
 export type MedicineStatus = 'notTaking' | 'taking' | 'notTolerated';
 
@@ -60,6 +60,9 @@ const MEDICINE_CLASSES: readonly Spec[] = [
     values: { notTaking: 'none', notTolerated: 'not_tolerated' } },
   { key: 'sglt2i', topic: 'weight', label: 'SGLT2 inhibitor', choices: drugs(SGLT2I_NAMES, SGLT2I_DRUGS), typedDose: true,
     values: { notTaking: 'none', notTolerated: 'not_tolerated' } },
+  // Each option already includes the dose. The sheet needs only the medicine picker.
+  { key: 'metformin', topic: 'weight', label: 'Metformin', choices: drugs(METFORMIN_OPTIONS, {}), typedDose: false,
+    values: { notTaking: 'no', notTolerated: 'not_tolerated' } },
 ];
 
 export function medicineClassLabel(key: string): string | undefined {
@@ -77,8 +80,9 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   if (value === 'none' || value === 'no') return { ...base, status: 'notTaking', summary: 'Not taking', drug: null, dose: null };
   if (value === spec.values.notTolerated) return { ...base, status: 'notTolerated', summary: 'Not tolerated', drug: null, dose: null };
   const stored = value === 'yes' && spec.key === 'ezetimibe' ? 'ezetimibe' : value;
-  const choice = spec.choices.find((c) => c.value === stored) ?? (value === 'other' ? { value, label: 'Other GLP-1', doses: [] } : undefined);
+  const choice = spec.choices.find((c) => c.value === stored) ?? (spec.key === 'glp1' && value === 'other' ? { value, label: 'Other GLP-1', doses: [] } : undefined);
   if (!choice) return nothing;
+  if (spec.key === 'metformin') return { ...base, status: 'taking', summary: choice.label, drug: stored, dose: null };
   const dose = held?.doseValue ?? null;
   // One-medicine classes show the dose alone ("10 mg"), or "Taking" with none; others the medicine, then its dose.
   // The row names the generic alone ("Semaglutide injection 1 mg"); the sheet lists the brands in brackets.
@@ -88,9 +92,10 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   return { ...base, status: 'taking', summary, drug: stored, dose, ...(unit !== 'mg' && { doseUnit: unit }) };
 }
 
-/** Every class row for the record's medication rows, the same classes for every adult. */
+/** Metformin is editable only when a formulation and dose are recorded. */
 export function recordMedicineRows(medications: readonly MedicineFields[]): MedicineRow[] {
-  return MEDICINE_CLASSES.map((spec) => rowOf(spec, medications.find((m) => m.medicationKey === spec.key)));
+  return MEDICINE_CLASSES.map((spec) => rowOf(spec, medications.find((m) => m.medicationKey === spec.key)))
+    .filter(row => row.key !== 'metformin' || row.status === 'taking');
 }
 
 /** The sheet's answer. `drug` names a choice when taking (ignored for a one-medicine class); `dose` in mg, or null for "not sure". */

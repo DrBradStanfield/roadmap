@@ -868,6 +868,81 @@
         "dose": 25
       },
       "written": true
+    },
+    {
+      "name": "metformin: taking",
+      "key": "metformin",
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": false,
+        "words": "medicine"
+      },
+      "choice": "xr_1000",
+      "needsDose": false,
+      "answer": {
+        "key": "metformin",
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "metformin: notTaking",
+      "key": "metformin",
+      "held": {
+        "status": "notTaking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": "xr_1000",
+      "needsDose": false,
+      "answer": {
+        "key": "metformin",
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "metformin: notTolerated",
+      "key": "metformin",
+      "held": {
+        "status": "notTolerated",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": "xr_1000",
+      "needsDose": false,
+      "answer": {
+        "key": "metformin",
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
     }
   ],
   "openings": [
@@ -1062,6 +1137,52 @@
         "dose": null
       },
       "written": true
+    },
+    {
+      "name": "metformin: XR 1000mg/day",
+      "key": "metformin",
+      "record": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "answer": {
+        "key": "metformin",
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "metformin: XR 1000mg/day with 1000 mg stored",
+      "key": "metformin",
+      "record": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "answer": {
+        "key": "metformin",
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "written": true
     }
   ],
   "medicineChanges": [
@@ -1160,6 +1281,44 @@
         "status": "taking",
         "drug": "other",
         "dose": null
+      }
+    },
+    {
+      "name": "metformin: XR 1000mg/day to IR 500mg/day",
+      "key": "metformin",
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "drug": "ir_500",
+      "next": {
+        "status": "taking",
+        "drug": "ir_500",
+        "dose": {
+          "kind": "notSure"
+        }
+      }
+    },
+    {
+      "name": "metformin: XR 1000mg/day with 1000 mg stored to IR 500mg/day",
+      "key": "metformin",
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "drug": "ir_500",
+      "next": {
+        "status": "taking",
+        "drug": "ir_500",
+        "dose": {
+          "kind": "notSure"
+        }
       }
     }
   ],
