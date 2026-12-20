@@ -40,7 +40,7 @@ import { MY_HEALTH_PROPS } from '../testing/my-health-props';
 const row = (id: string, metricType: string, value: number, day: string) =>
   ({ id, metricType, value, recordedAt: `${day}T00:00:00.000Z`, createdAt: `${day}T00:00:00.000Z`, source: 'manual' }) as ApiMeasurement;
 const LDL = [row('l2', 'ldl', 3.1, '2026-07-01'), row('l1', 'ldl', 2.8, '2026-06-01')];
-const WEIGHT = [row('w1', 'weight', 80, '2026-06-01')];
+const WEIGHT = [row('w2', 'weight', 80, '2026-07-01'), row('w1', 'weight', 80, '2026-06-01')];
 const inputs = { sex: 'male' as const, heightCm: 180, weightKg: 80, birthYear: 1980, birthMonth: 1 };
 
 /** InputPanel's props as HealthTool builds them: a fresh object, with fresh callbacks, every render. */
@@ -101,7 +101,7 @@ describe('US-62 AC10c: the value page chart is drawn again only when what it sho
 
   it('the weight page reads the vitals list and keeps its chart the same way', async () => {
     const view = render(<InputPanel {...panelProps(LDL, WEIGHT)} />);
-    await openPage(view, 'Weight', 1);
+    await openPage(view, 'Weight', 2);
     view.rerender(<InputPanel {...panelProps(LDL, WEIGHT)} />);
     await settled();
     expect(chart.made).toHaveLength(1);

@@ -53,7 +53,7 @@ const PINNED: Record<string, string> = {
   'typical/screen': '6220c26b745ce555e622cc0d56c5af72ffb6cbe824c56954b5453ea71f5dc0aa',
   'typical/screen-units-us': '7f0fc5412c339f9f537849536a75b865ad0f60e633817e8580f377ea3dfca06f',
   'typical/plan': '3665648117e1a89f24fd7a4ca2fad583d012b2cc7ec5beefa7f5c37c84bc0013',
-  'typical/bp-history': '2d043b4692e5b5068a1126fbc81a6dca848403d17200e32b4923c089b241a675',
+  'typical/bp-history': 'c57d2dcfc0b153aa6eaf4bd614444d15d4e584d28c01acabf516135c3a3a6946',
   'typical/statin-edit': '9942493f71da23a20a620d985c4b5c27879c1b37f04990aa1590e9667585b0d7',
   'tenYears/screen': '760ece63f9d49af5f2e7a94a9a649e33920ff07b4014a2e21a29ddbe301af574',
   'tenYears/screen-units-us': '559f7776f4527d05c2075a229b31732df9018465011ea9465fc18e9169c56b5f',

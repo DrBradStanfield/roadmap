@@ -50,7 +50,7 @@ it.each([320, 390])('AC62 text and jump row at %ipx', width => {
 it.each([320, 390])('AC62 real control boxes at %ipx', width => {
   for (const path of [['mh-pdf', 'button|action-btn'], ['button|btn-primary upload-lab-btn'],
     ['button|chat-embed-threads-btn'], ['mh-sheet', 'button|md-back'],
-    ['suggestion-evidence-row', 'span|evidence-toggle'], ['stat-card stat-card-clickable', 'span|stat-summary']]) {
+    ['suggestion-evidence-row evidence-toggle'], ['stat-card stat-card-clickable', 'span|stat-summary']]) {
     const el = nest('health-tool', ...path);
     expect(cascaded(el, 'min-height', width), path.join(' ')).toBe('44px');
     if (el.matches('.md-back, .stat-summary, .evidence-toggle')) {
@@ -130,5 +130,19 @@ it.each([320, 390])('US-62 AC62 sentence links and value forms at %ipx', width =
     const button = nest('md-page', ...path);
     expect(cascaded(button, 'font-size', width)).toBe('16px');
     expect(cascaded(button, 'min-height', width)).toBe('44px');
+  }
+});
+
+it('US-77 leaves keyboard focus clear of both sticky sheet headers', () => {
+  for (const path of [['mh-settings-head'], ['hr-library', 'button|md-back']]) {
+    const header = nest('health-tool', 'dialog|mh-sheet', ...path);
+    expect(cascaded(header, 'position', 390)).toBe('sticky');
+    expect(cascaded(header.closest('.mh-sheet')!, 'padding-top', 390)).toBe('0');
+    expect(cascaded(header, 'top', 390)).toBe('0');
+    expect(cascaded(header, 'background', 390)).toBe('white');
+    expect(cascaded(header, 'padding-top', 390)).toBe('var(--sheet-pad)');
+    expect(cascaded(header, 'margin-inline', 390)).toBe('calc(-1 * var(--sheet-pad))');
+    expect(cascaded(header, 'width', 390)).toBe('calc(100% + 2 * var(--sheet-pad))');
+    expect(cascaded(header.closest<HTMLElement>('.mh-sheet')!, 'scroll-padding-top', 390)).toBe('calc(var(--sheet-pad) + 48px)');
   }
 });

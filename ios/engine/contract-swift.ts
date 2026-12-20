@@ -169,6 +169,7 @@ const native: Record<string, string> = {
   'HealthWrite.version': 'Int64',
   'MyDataProfile.alcohol': 'Lenient<MyData.Alcohol>', 'RecordMedicineRow.status': 'MyData.MedicineStatus',
   'Vo2MaxBand.band': 'Vo2MaxBand.Key', 'ShelfDocument.blocks': 'SentBlocks',
+  'MetricHistory.singleReadingLine': 'Lenient<String>',
   'MetricHistory.markers': 'Lenient<[Lenient<HistoryMarker>]>',
   'Suggestion.link': 'URL', 'USProduct.url': 'URL', 'PlanReference.url': 'URL',
   // US-72 AC22: a later field of a save's answer reads as nil when it does not read, never failing the save.

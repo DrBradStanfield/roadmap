@@ -193,14 +193,6 @@ struct MetricDetailView: View {
         return ("Lab eGFR results", lab)
     }
 
-    /// A chart and its range picker need two reading days; one day shows the value alone (US-77 AC47).
-    static func drawsChart(_ chart: ChartData) -> Bool { Set(chart.days).count >= 2 }
-
-    /// Under a single value: "reading" for blood pressure, "value" for every other saved number (glossary G18).
-    static func oneReading(_ metric: String) -> String {
-        "A trend shows once there is another \(metric == MyData.bloodPressure ? "reading" : "value")."
-    }
-
     /// Why a page with values draws no line: units that vary between reports, as the web says it
     /// (HistoryPanel.tsx MixedUnitsNote), or no value to draw yet.
     nonisolated static func noChart(_ history: MetricHistory) -> String {
@@ -227,14 +219,12 @@ struct MetricDetailView: View {
         let latest = chart.history.rows.first(where: \.isActive)
         return Section {
             VStack(alignment: .leading, spacing: 12) {
-                if let newest = chart.last, Self.drawsChart(chart) {
-                    rangedChart(chart, newest: newest, latest: latest)
-                } else if chart.last != nil {
-                    // One reading day: the value, its unit and day, and when a trend shows; no empty chart or range picker
-                    // (US-77 AC47). Any recorded medication change still shows.
+                if chart.last != nil, let line = chart.history.singleReadingLine?.value {
                     headline(latest, unit: chart.history.unit)
-                    Text(Self.oneReading(row.metric)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(line).font(.subheadline).foregroundStyle(.secondary)
                     MedicationMarkerList(markers: chart.markers)
+                } else if let newest = chart.last {
+                    rangedChart(chart, newest: newest, latest: latest)
                 } else {
                     headline(latest, unit: latest?.unit ?? chart.history.unit)
                     Text(Self.noChart(chart.history)).font(.subheadline).foregroundStyle(.secondary)
