@@ -211,8 +211,8 @@ export function historyJson(recordJson: string, metric: string, nowIso: string, 
   const history = page?.history ?? (series === 'whtr' ? derivedHistory(file, nowIso, metric === 'whtr-summary')
     : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson)));
   const readings = series === 'whtr' ? history.rows : valueReadings(page ? page.lab : currentValueRows(file), metric);
-  const state = chartState(readings, history.metric, page?.lab?.mixedUnits);
-  return JSON.stringify(state.kind === 'single' ? { ...history, singleReadingLine: state.line } : history);
+  const state = chartState(readings, history.metric, page?.lab?.mixedUnits, history.rows.some(row => row.status === 'active'));
+  return JSON.stringify('line' in state ? { ...history, singleReadingLine: state.line } : history);
 }
 
 /** The core and catalogue blood tests a typed name finds, best first, as JSON (health-core labSearch,

@@ -8,14 +8,11 @@ export function valueReadings(history: readonly DayRow[] | LabSeries | undefined
   return metric === 'blood_pressure' ? pressureReadings(history) : readingsOf(history, metric);
 }
 
-/** US-77 AC47. A hollow limit marker alone adds no trend day. Pressure readings already pair both halves. */
-export function chartState(readings: readonly Pick<DayReading, 'day' | 'comparator'>[], metric: string, mixedUnits = false) {
-  const days = new Set<string>();
-  if (!mixedUnits) for (const r of readings) {
-    if (metric === 'blood_pressure' || !r.comparator) days.add(r.day);
-  }
-  if (!days.size) return { kind: 'empty' } as const;
-  if (days.size > 1) return { kind: 'chart' } as const;
+/** US-77 AC47. Limits plot at their bounds. The phone also lists unpaired pressure halves for editing. */
+export function chartState(readings: readonly Pick<DayReading, 'day'>[], metric: string, mixedUnits = false, hasActiveRow = false) {
+  if (mixedUnits || (!readings.length && !hasActiveRow)) return { kind: 'empty' } as const;
+  if (new Set(readings.map(r => r.day)).size > 1) return { kind: 'chart' } as const;
   const word = metric === 'blood_pressure' ? 'reading' : 'value';
-  return { kind: 'single', line: `A trend shows once there is another ${word}.` } as const;
+  const line = `A trend shows once there is another ${word}.`;
+  return readings.length ? { kind: 'single', line } as const : { kind: 'empty', line } as const;
 }

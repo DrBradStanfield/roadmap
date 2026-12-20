@@ -116,6 +116,20 @@ final class RecordDesignPassTests: XCTestCase {
         XCTAssertEqual(wrong.rows.map(\.day), ["2026-08-10"], "the rest of the answer still reads")
     }
 
+    func testLimitAndHalfPressureTakeSingleReadingBranch_US77_AC47() throws {
+        for (metric, fields, word) in [
+            ("ldl", #""value":"< 5","bound":5"#, "value"),
+            ("blood_pressure", #""value":"138/–","systolic":"138","systolicValue":138"#, "reading")
+        ] {
+            let row = #"{"id":"r1","day":"2026-08-10","status":"active","current":true,"correction":false,\#(fields)}"#
+            let line = "A trend shows once there is another \(word)."
+            let json = #"{"metric":"\#(metric)","label":"\#(metric)","unit":"","rows":[\#(row)],"excluded":false,"singleReadingLine":"\#(line)"}"#
+            let chart = ChartData(try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8)))
+            XCTAssertNotNil(chart.last, metric)
+            XCTAssertEqual(chart.history.singleReadingLine?.value, line)
+        }
+    }
+
     /// US-73 AC22: blood pressure's two chart lines differ in stroke, solid then dashed, not only in two related reds;
     /// a one-line chart stays solid.
     func testBloodPressuresTwoLinesDifferInStroke_US73_AC22() {
