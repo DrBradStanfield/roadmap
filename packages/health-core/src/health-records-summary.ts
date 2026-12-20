@@ -5,6 +5,7 @@
  * never a value.
  */
 import type { FileLabValue, RoadmapFile } from './roadmap-file';
+import { isActive } from './blood-tests';
 import { isCoreRow } from './core-rows';
 import { resolveLabCatalogEntry } from './lab-catalog';
 import { labValueLabel } from './lab-series';
@@ -18,7 +19,7 @@ export interface HealthRecordsSummary {
   lines: string[];
 }
 
-const activeImport = (row: FileLabValue) => row.source === 'health_records' && row.status === 'active';
+const activeImport = (row: FileLabValue) => row.source === 'health_records' && isActive(row);
 
 /** A row's name as My health lists it: a blood test's own label, else the lab test's catalogue label. */
 function nameOf(row: FileLabValue): string {
