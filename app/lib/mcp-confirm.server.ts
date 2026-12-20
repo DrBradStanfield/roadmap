@@ -40,7 +40,7 @@ export function splitConfirm(args: unknown): { args: Record<string, unknown>; co
  * The identity of a call, for the receipt: the tool and its arguments as the
  * tool declares them canonical (`report_feedback`: the PREPARED text, so a
  * small model that re-emits its report with different spacing still
- * confirms, review 2.2), keys sorted at every depth. Whether this server files
+ * confirms while the title fits the cut, review 2.2), keys sorted at every depth. Whether this server files
  * is the same test the call makes, so the title is cut only where it is shown cut.
  */
 function callIdentity(token: AccessPayload, name: string, args: Record<string, unknown>): string {
