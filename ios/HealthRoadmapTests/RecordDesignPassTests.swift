@@ -23,11 +23,22 @@ final class RecordDesignPassTests: XCTestCase {
 
     /// The sample record with more lab rows, drawn by the engine.
     private func drawn(labs: [[String: Any]]) throws -> MyData {
+        try JSONDecoder().decode(MyData.self, from: JSONSerialization.data(withJSONObject: try screenMyData(labs: labs)))
+    }
+
+    /// The screen answer's `myData` as sent, for the sample with more lab and supplement rows.
+    private func screenMyData(labs: [[String: Any]] = [], supplements: [[String: Any]] = []) throws -> [String: Any] {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         record["labValues"] = (record["labValues"] as? [[String: Any]] ?? []) + labs
+        record["supplements"] = (record["supplements"] as? [[String: Any]] ?? []) + supplements
         let json = String(decoding: try JSONSerialization.data(withJSONObject: record), as: UTF8.self)
-        return try HealthEngine().blocking { try $0.screen(recordJSON: json, now: .now, deviceId: "test") }.myData
+        let raw = try HealthEngine().blocking { try $0.call("screenJson", [json, Date.now.formatted(HealthEngine.iso), "test", "{}"]) }
+        return try XCTUnwrap((JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])?["myData"] as? [String: Any])
+    }
+
+    private func decoded(_ myData: [String: Any]) throws -> MyData {
+        try JSONDecoder().decode(MyData.self, from: JSONSerialization.data(withJSONObject: myData))
     }
 
     /// US-77 AC46: a calculated eGFR's row opens creatinine's page, and that page shows the eGFR: its value, unit, day,
@@ -54,6 +65,15 @@ final class RecordDesignPassTests: XCTestCase {
         older.planRows = nil
         XCTAssertNil(MetricDetailView.egfrShown(on: creatinine, in: older), "an engine without the field: no eGFR on the page")
 
+        // A later engine's egfrOnPage of the wrong type reads as none; the rest of the plan rows still read.
+        var raw = try screenMyData(labs: creatinines)
+        var rows = try XCTUnwrap(raw["planRows"] as? [String: Any])
+        rows["egfrOnPage"] = 7
+        raw["planRows"] = rows
+        let odd = try decoded(raw)
+        XCTAssertNotNil(odd.planRows?.value, "the plan rows still read")
+        XCTAssertNil(MetricDetailView.egfrShown(on: creatinine, in: odd))
+
         let lab = try drawn(labs: creatinines + [ReviewFixesTests.lab("e1", "egfr", 72, "mL/min/1.73m²", "2026-09-01")])
         XCTAssertEqual(lab.egfr?.value?.source, "lab")
         XCTAssertNil(MetricDetailView.egfrShown(on: try XCTUnwrap(lab.bloodTests.first { $0.metric == "creatinine" }), in: lab),
@@ -75,7 +95,9 @@ final class RecordDesignPassTests: XCTestCase {
         }
         record = try add("2026-08-10", 43, record)
         XCTAssertFalse(MetricDetailView.drawsChart(try chart(record)), "one reading: no chart, no range picker")
-        XCTAssertEqual(MetricDetailView.oneReading, "A trend shows once there is another reading.")
+        // Glossary G18: "reading" for blood pressure, "value" for every other saved number.
+        XCTAssertEqual(MetricDetailView.oneReading("hba1c"), "A trend shows once there is another value.")
+        XCTAssertEqual(MetricDetailView.oneReading(MyData.bloodPressure), "A trend shows once there is another reading.")
         record = try add("2026-10-01", 41, record)
         XCTAssertTrue(MetricDetailView.drawsChart(try chart(record)), "two reading days: the chart returns")
     }
@@ -127,16 +149,38 @@ final class RecordDesignPassTests: XCTestCase {
         XCTAssertGreaterThan(probe.log.lines, 2, "the description runs past two lines")
     }
 
-    /// US-73 AC19: the engine's Supplements layout reaches the app; an engine without it sends none, and the app draws
-    /// the cards first and "Add another supplement", as before.
-    func testSupplementsComeLaidOutByTheEngine_US73_AC19() throws {
-        let layout = try XCTUnwrap(try drawn(labs: []).supplements.layout)
-        XCTAssertEqual(layout.order, ["taking", "cards"])
-        XCTAssertEqual(layout.taking, "What you take")
-        XCTAssertEqual(layout.cards, "About supplements")
-        XCTAssertTrue(["Add a supplement", "Add another supplement"].contains(layout.add))
-        let older = try JSONDecoder().decode(SupplementsView.self, from: Data(#"{"active":[],"stopped":[],"choices":[],"units":["mg"]}"#.utf8))
-        XCTAssertNil(older.layout)
+    /// US-73 AC19: My health draws what the person takes and the add control first, under "What you take", then the
+    /// general cards under "About supplements", in `SupplementParts`' order, which the topic is drawn from. The add reads
+    /// "Add a supplement" with none taken and "Add another supplement" with one. A layout that does not read (a string,
+    /// or an object missing a key) leaves the rest of the screen readable and draws the earlier order.
+    func testSupplementsAreDrawnYoursFirst_US73_AC19() throws {
+        let none = SupplementParts(try XCTUnwrap(try decoded(try screenMyData()).supplements.layout?.value))
+        XCTAssertEqual(none, SupplementParts(SupplementLayout(order: ["taking", "cards"], taking: "What you take", cards: "About supplements", add: "Add a supplement")))
+        XCTAssertTrue(none.takingFirst, "the list and the add control before the cards")
+        XCTAssertEqual(none.takingHeading, "What you take")
+        XCTAssertEqual(none.cardsHeading, "About supplements")
+        XCTAssertEqual(none.add, "Add a supplement")
+
+        let omega = ["id": "omega3-1", "supplementKey": "omega3", "supplementName": "Omega-3", "doseValue": 1, "doseUnit": "g", "status": "active",
+                     "startedAt": "2026-08-01", "changeType": "started", "updatedAt": "2026-08-01T08:00:00Z", "lamport": 1] as [String: Any]
+        let one = try decoded(try screenMyData(supplements: [omega]))
+        XCTAssertEqual(one.supplements.active.count, 1)
+        XCTAssertEqual(SupplementParts(one.supplements.layout?.value).add, "Add another supplement")
+
+        let earlier = SupplementParts(nil)
+        XCTAssertFalse(earlier.takingFirst, "no layout: the cards, then the list")
+        XCTAssertNil(earlier.takingHeading)
+        XCTAssertNil(earlier.cardsHeading)
+        XCTAssertEqual(earlier.add, "Add another supplement")
+        for odd: Any in ["What you take", ["order": ["taking", "cards"], "taking": "What you take", "add": "Add a supplement"]] {
+            var raw = try screenMyData()
+            var supplements = try XCTUnwrap(raw["supplements"] as? [String: Any])
+            supplements["layout"] = odd
+            raw["supplements"] = supplements
+            let data = try decoded(raw)
+            XCTAssertNil(data.supplements.layout?.value, "\(odd): does not read")
+            XCTAssertEqual(SupplementParts(data.supplements.layout?.value), earlier, "\(odd): the earlier order")
+        }
     }
 
     /// US-73 AC20: a card's description is drawn in the primary ink, not faint grey: in light appearance its darkest

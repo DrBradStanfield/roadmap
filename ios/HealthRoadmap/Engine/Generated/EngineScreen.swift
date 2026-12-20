@@ -221,7 +221,7 @@ struct PhonePlanRows: Decodable, Equatable, Sendable {
     var nonHdlOpens: String?
     var egfrOpens: String?
     var egfrHides: String?
-    var egfrOnPage: String?
+    var egfrOnPage: Lenient<String>?
     let tilePages: [String: [String]]
 }
 
@@ -385,7 +385,7 @@ struct SupplementsView: Decodable, Equatable, Sendable {
     let choices: [SupplementChoice]
     let units: [String]
     var takenNames: [String]?
-    var layout: SupplementLayout?
+    var layout: Lenient<SupplementLayout>?
 }
 
 struct TileStatus: Decodable, Equatable, Sendable {

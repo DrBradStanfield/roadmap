@@ -2669,18 +2669,21 @@ app" (Brad 2026-11-23). Pinned by
 
 ### D20 · My health's first design pass (orchestrator, 2026-12-20, US-73 AC18 to AC22, US-77 AC45 to AC47)
 
-From a design review of real screenshots. What changed and where it is decided:
+What changed and where it is decided:
 - **Plain values say more.** The blood pressure card shows and says the reading before it, as the rows do
   (`CardValue.previous`). The page a calculated eGFR's row opens (creatinine's) shows the eGFR, plain: health-core names
   that page (`phonePlanRows` `egfrOnPage`, an optional field), and the page draws `MyDataView.egfrValueRow`, the row My
   health draws. An engine without the field shows no eGFR there; Swift keeps no rule.
 - **One reading, no empty chart.** A value page with one reading day shows the headline and "A trend shows once there is
-  another reading." (`MetricDetailView.drawsChart`, `oneReading`); the chart and range picker need two days.
+  another value." ("reading" on blood pressure's page, glossary G18; `MetricDetailView.drawsChart`, `oneReading`); the
+  chart and range picker need two days.
 - **Whole words, readable ink.** A plan card shows its whole description (no two-line cut that dropped a qualification);
   the description and the reason are primary ink; the Sources mark is caption, not caption 2.
 - **Supplements: yours first.** health-core's `supplementLayout` (optional `myData.supplements.layout`) orders the topic:
   "What you take" with the add control, then "About supplements" over the general cards; the add reads "Add a supplement"
-  until one is taken. Without it, the old order and words. The web follows from the same function (its own change).
+  until one is taken; `SupplementParts` turns it into the drawing order. The field and `egfrOnPage` are `Lenient`: one that
+  does not read is nil, never failing the screen, and gives the old order and words. The web follows from the same
+  function (its own change).
 - **Targets.** Reference links, jump pills and the Settings and Sync icons are at least 44 points tall (icons 44 wide),
   the pills drawn as before inside a transparent target (`TopIcon`, `JumpPillStyle`).
 - **Blood pressure's chart** draws diastolic dashed (`MetricChart.lineStyles`), so the two lines differ beyond two reds.

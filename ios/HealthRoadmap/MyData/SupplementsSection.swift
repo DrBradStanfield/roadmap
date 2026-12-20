@@ -12,8 +12,8 @@ struct SupplementsSection: View {
     let supplements: SupplementsView
     /// Over the list, the engine's ("What you take"); none from an engine without the layout.
     var heading: String?
-    /// The add control's words, the engine's ("Add a supplement" until one is taken); an engine without them says as before.
-    var add: String?
+    /// The add control's words (`SupplementParts.add`).
+    var add = SupplementParts.earlierAdd
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     /// Opens a supplement's sheet or the add sheet, held by MyDataView (US-73 AC17).
     let show: (MyDataView.Up) -> Void
@@ -26,7 +26,7 @@ struct SupplementsSection: View {
                 Button { show(.supplement(row)) } label: { SupplementRow(row: row) }
                     .tint(.primary)
             }
-            Button { show(.sheet(.addSupplement)) } label: { Label(add ?? "Add another supplement", systemImage: "plus.circle.fill") }
+            Button { show(.sheet(.addSupplement)) } label: { Label(add, systemImage: "plus.circle.fill") }
         } header: {
             if let heading { PartHeading(text: heading) }
         }
@@ -94,5 +94,22 @@ struct PartHeading: View {
 
     var body: some View {
         Text(text).font(.headline).foregroundStyle(Color.primary).textCase(nil).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The Supplements topic's parts in drawing order (US-73 AC19), from the engine's layout: what the person takes with the
+/// add control under `takingHeading`, and the general cards under `cardsHeading`. With no layout, or one that does not
+/// read, the earlier order: the cards, then the list with "Add another supplement", no headings.
+struct SupplementParts: Equatable {
+    static let earlierAdd = "Add another supplement"
+    let takingFirst: Bool
+    let takingHeading: String?
+    let cardsHeading: String?
+    let add: String
+
+    init(_ layout: SupplementLayout?) {
+        takingFirst = layout?.order.first == "taking"
+        (takingHeading, cardsHeading) = (layout?.taking, layout?.cards)
+        add = layout?.add ?? Self.earlierAdd
     }
 }

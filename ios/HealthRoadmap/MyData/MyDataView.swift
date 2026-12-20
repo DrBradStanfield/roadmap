@@ -218,9 +218,10 @@ struct MyDataView: View {
             }
             if !page[.skin].isEmpty { topicSection(.skin, page) }
             topicSection(.bloodTests, page, rows: { bloodTestRows(page) })
-            supplementsTopic(page, layout: data.supplements.layout) {
-                SupplementsSection(store: store, supplements: data.supplements, heading: data.supplements.layout?.taking,
-                                   add: data.supplements.layout?.add, saved: saved, show: { send(.show($0)) })
+            let parts = SupplementParts(data.supplements.layout?.value)
+            supplementsTopic(page, parts: parts) {
+                SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
+                                   saved: saved, show: { send(.show($0)) })
             }
             if !page[.other].isEmpty { topicSection(.other, page) }
             if let documents = data.documents?.value { DocumentSections(store: store, documents: documents) }

@@ -106,15 +106,13 @@ extension MyDataView {
         return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
     }
 
-    /// Supplements as the engine lays them out (`myData.supplements.layout`, US-73 AC19): what the person takes and the
-    /// add control under its heading, then the general cards under theirs, in the engine's order. An engine without
-    /// the layout draws the cards first, then the list, as before.
+    /// Supplements as the engine lays them out (`myData.supplements.layout`, US-73 AC19), in `SupplementParts`' order:
+    /// what the person takes and the add control under its heading, then the general cards under theirs.
     @ViewBuilder
-    func supplementsTopic(_ page: HealthPage, layout: SupplementLayout?, @ViewBuilder taking: () -> some View) -> some View {
-        let first = layout?.order.first == "taking"
+    func supplementsTopic(_ page: HealthPage, parts: SupplementParts, @ViewBuilder taking: () -> some View) -> some View {
         let list = taking()
-        topicSection(.supplements, page, cardsHeading: layout?.cards, footer: page.ownershipLine,
-                     rows: { if first { list } }, after: { if !first { list } })
+        topicSection(.supplements, page, cardsHeading: parts.cardsHeading, footer: page.ownershipLine,
+                     rows: { if parts.takingFirst { list } }, after: { if !parts.takingFirst { list } })
     }
 
     /// Weight & diabetes (Brad, round 2): waist-to-height, weight with its BMI, HbA1c.
