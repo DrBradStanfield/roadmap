@@ -186,7 +186,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
 function focusEnd(dialog: HTMLElement, end: 'first' | 'last'): void {
   const stops = [...dialog.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')]
     .filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && getComputedStyle(el).display !== 'none' && el.checkVisibility?.() !== false);
-  stops[end === 'first' ? 0 : stops.length - 1].focus();
+  stops[end === 'first' ? 0 : stops.length - 1]?.focus();
 }
 
 /** US-12 AC4a: opening the window moves the focus to its title. Hiding or removing it gives
