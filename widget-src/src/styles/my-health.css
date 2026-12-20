@@ -294,8 +294,8 @@
   margin: 0 0 12px;
 }
 /* Callouts keep one 16px gap below them. */
-.mh-topics .screening-notice,
-.mh-topics .screening-age-message {
+.mh-sheet .screening-notice,
+.mh-sheet .screening-age-message {
   margin: 0 0 16px;
 }
 
