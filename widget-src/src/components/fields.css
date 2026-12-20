@@ -13,7 +13,7 @@
      because native <select> chrome and the flex-parent `content-box`
      default (iOS WebKit) otherwise render the same padding at different
      heights. Pair every control rule with `box-sizing: border-box`. */
-  --control-height: 42px;
+  --control-height: 44px;
   --control-padding-x: 12px;
   --control-radius: 8px;
   --control-border: 1px solid var(--color-gray-border);
@@ -144,6 +144,8 @@ input[type="number"] {
      so "Starting info" never wraps beside it. */
   .health-tool .unit-toggle-pill {
     position: relative;
+    margin-block: 12px;
+    font-size: 13px;
   }
   .unit-pill-detail {
     display: none;

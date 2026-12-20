@@ -25,7 +25,7 @@ function currentTopic(topics: NavTopic[]): string | undefined {
   return current;
 }
 
-export function SectionNav({ topics, onJump }: { topics: NavTopic[]; onJump: (id: string) => void }) {
+export function SectionNav({ topics, onJump, tableShown }: { tableShown?: boolean; topics: NavTopic[]; onJump: (id: string) => void }) {
   const [active, setActive] = useState<string | undefined>(topics[0]?.id);
   const isMobile = useIsMobile();
   const key = topics.map(t => t.id).join(' ');
@@ -35,6 +35,7 @@ export function SectionNav({ topics, onJump }: { topics: NavTopic[]; onJump: (id
   useEffect(() => {
     if (isMobile) return;
     const update = () => setActive(currentTopic(topics));
+    update();
     const stops = topics.flatMap(t => {
       const heading = headingOf(t.id);
       // The band ends at the reading line, so a heading fires as it crosses it, not short of it.
@@ -42,7 +43,7 @@ export function SectionNav({ topics, onJump }: { topics: NavTopic[]; onJump: (id
       return heading ? [observeVisibility(heading, update, { rootMargin })] : [];
     });
     return () => { for (const stop of stops) stop(); };
-  }, [key, isMobile]);
+  }, [key, isMobile, tableShown]);
   if (isMobile) return null;
   return (
     <nav className="mh-nav no-print" aria-label="My health sections">

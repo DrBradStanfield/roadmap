@@ -28,9 +28,9 @@ useHealthToolLifecycle();
 async function open() {
   await seedGuest({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, [['weight', 80]]);
   const view = render(<HealthTool />);
-  const add = await waitFor(() => view.getByRole('button', { name: '+ Add another supplement' }));
+  const add = await waitFor(() => view.getByRole('button', { name: /^\+ Add (a|another) supplement$/ }));
   const box = add.closest<HTMLElement>('.supplement-add')!;
-  const row = () => within(box).queryByRole('button', { name: '+ Add another supplement' });
+  const row = () => within(box).queryByRole('button', { name: /^\+ Add (a|another) supplement$/ });
   const search = () => box.querySelector<HTMLInputElement>('input');
   const list = () => box.querySelector('.supplement-dropdown');
   const option = (name: string) => [...box.querySelectorAll<HTMLElement>('.supplement-dropdown-item')].find(b => b.textContent === name);

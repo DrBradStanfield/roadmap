@@ -254,10 +254,10 @@ describe('US-62 AC10: the value page', () => {
     const page = view.container.querySelector<HTMLElement>('.mh-page-host .md-page')!;
     expect(page.querySelector('.md-page-range')!.textContent).toBe('Ref: 135–145');
     fireEvent.click(within(page).getByRole('button', { name: '+ Add a value' }));
-    expect(within(page).queryByLabelText('Test')).toBeNull();
-    fireEvent.change(within(page).getByLabelText('Value'), { target: { value: '141' } });
-    fireEvent.change(within(page).getByLabelText('Date'), { target: { value: '2026-10-12' } });
-    fireEvent.click(within(page).getByRole('button', { name: 'Save' }));
+    expect(within(page).queryByLabelText('Blood test')).toBeNull();
+    fireEvent.change(within(page).getByLabelText('Result'), { target: { value: '141' } });
+    fireEvent.change(within(page).getByLabelText('Day of the test'), { target: { value: '2026-10-12' } });
+    fireEvent.click(within(page).getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(page.textContent).toContain('That test already has 139 mmol/L for that date.'));
     expect(within(page).getByRole('button', { name: /^Replace 139 mmol\/L with 141$/ })).toBeTruthy();
   });

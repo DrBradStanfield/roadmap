@@ -231,6 +231,7 @@ export function AboutRows(props: AboutRowsProps) {
               <button type="button" id={`about-${row.key}`} className="about-row" onClick={() => open(row.key)}>
                 <span className="about-row-label">{row.label}</span>
                 {row.value ? <span className="about-row-value">{row.value}</span> : <span className="md-row-add">Add</span>}
+                <span aria-hidden="true" className="mh-chevron"/>
               </button>
             )}
           </li>

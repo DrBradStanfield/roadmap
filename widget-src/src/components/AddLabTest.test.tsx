@@ -62,26 +62,26 @@ describe('US-21 phase 2 — AddLabTest', () => {
   it('starts as a single "+ Add a blood test" button (no form)', () => {
     const { queryByLabelText, getByRole } = render(<AddLabTest onAdded={vi.fn()} />);
     expect(getByRole('button', { name: /add a blood test/i })).toBeTruthy();
-    expect(queryByLabelText('Test')).toBeNull();
+    expect(queryByLabelText('Blood test')).toBeNull();
   });
 
   it('US-16 AC2d: a save the record refuses with its erase unchanged keeps the form and the value, and asks for a retry', async () => {
     addLabValue.mockResolvedValue(null);
     const { getByLabelText, getByRole, findByText, onAdded } = openForm();
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'ggt' } });
-    fireEvent.change(getByLabelText('Value'), { target: { value: '30' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'ggt' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '30' } });
     fireEvent.click(getByRole('button', { name: /^save$/i }));
     expect(await findByText('Could not save — please try again.')).toBeTruthy();
-    expect((getByLabelText('Value') as HTMLInputElement).value).toBe('30');
+    expect((getByLabelText('Result') as HTMLInputElement).value).toBe('30');
     expect(onAdded).not.toHaveBeenCalled();
   });
 
   it('a catalogued test fixes its canonical unit and saves under the stable key', async () => {
     const { getByLabelText, getByRole, onAdded, container } = openForm();
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'ggt' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'ggt' } });
     // Canonical unit shown as a fixed chip, not an editable input.
     expect(container.querySelector('.bt-unit-chip')?.textContent).toBe('U/L');
-    fireEvent.change(getByLabelText('Value'), { target: { value: '30' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '30' } });
     fireEvent.click(getByRole('button', { name: /^save$/i }));
     await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
     expect(addLabValue).toHaveBeenCalledWith({ metricName: 'ggt', unit: 'U/L', value: 30, day: todayIso() }, 'erase-1');
@@ -90,10 +90,10 @@ describe('US-21 phase 2 — AddLabTest', () => {
 
   it('an "Other" test takes a free-form name and unit', async () => {
     const { getByLabelText, getByRole, onAdded } = openForm();
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'custom' } });
     fireEvent.change(getByLabelText('Test name'), { target: { value: 'Amylase' } });
     fireEvent.change(getByLabelText('Unit'), { target: { value: 'U/L' } });
-    fireEvent.change(getByLabelText('Value'), { target: { value: '55' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '55' } });
     fireEvent.click(getByRole('button', { name: /^save$/i }));
     await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
     expect(addLabValue).toHaveBeenCalledWith({ metricName: 'Amylase', unit: 'U/L', value: 55, day: todayIso() }, 'erase-1');
@@ -102,8 +102,8 @@ describe('US-21 phase 2 — AddLabTest', () => {
   it('a duplicate (same test, same day) shows a notice instead of silently doing nothing', async () => {
     holding({ id: 's1', metricName: 'sodium', value: 138, unit: 'mmol/L', referenceLow: null, referenceHigh: null, recordedAt: `${todayIso()}T00:00:00.000Z`, createdAt: `${todayIso()}T08:00:00.000Z`, source: 'manual' });
     const { getByLabelText, getByRole, onAdded, findByText } = openForm();
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'sodium' } });
-    fireEvent.change(getByLabelText('Value'), { target: { value: '140' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'sodium' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '140' } });
     fireEvent.click(getByRole('button', { name: /^save$/i }));
     expect(await findByText('That test already has 138 mmol/L for that date.')).toBeTruthy();
     expect(onAdded).not.toHaveBeenCalled();
@@ -124,8 +124,8 @@ describe('US-21 phase 2 — AddLabTest', () => {
       const onAdded = vi.fn();
       const utils = render(<AddLabTest onAdded={onAdded} labValues={[held]} onCorrect={onCorrect} />);
       fireEvent.click(utils.getByRole('button', { name: /add a blood test/i }));
-      fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'ferritin' } });
-      fireEvent.change(utils.getByLabelText('Value'), { target: { value } });
+      fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'ferritin' } });
+      fireEvent.change(utils.getByLabelText('Result'), { target: { value } });
       fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
       return { ...utils, onCorrect, onAdded };
     }
@@ -135,7 +135,7 @@ describe('US-21 phase 2 — AddLabTest', () => {
       fireEvent.click(await findByRole('button', { name: 'Replace 45 µg/L with 54' }));
       expect(getByText('That test already has 45 µg/L for that date.')).toBeTruthy();
       await waitFor(() => expect(onCorrect).toHaveBeenCalledWith('held1', 54, 'erase-1'));
-      await waitFor(() => expect(queryByLabelText('Test')).toBeNull()); // the form closes
+      await waitFor(() => expect(queryByLabelText('Blood test')).toBeNull()); // the form closes
       expect(addLabValue).toHaveBeenCalledTimes(1); // no second row was tried
     });
 
@@ -158,7 +158,7 @@ describe('US-21 phase 2 — AddLabTest', () => {
       onCorrect.mockResolvedValue('changed'); // corrected on another device meanwhile
       fireEvent.click(await findByRole('button', { name: 'Replace 45 µg/L with 54' }));
       expect(await findByText('This value changed on another device, so your edit was not saved.')).toBeTruthy();
-      expect(getByLabelText('Test')).toBeTruthy(); // the form stays open
+      expect(getByLabelText('Blood test')).toBeTruthy(); // the form stays open
     });
 
     // US-21 AC13a: a Replace refused as `changed` names a value another device replaced (45 corrected
@@ -177,7 +177,7 @@ describe('US-21 phase 2 — AddLabTest', () => {
     it('US-21 AC13a: once the page shows 60, the offer is gone and the next Save offers to replace 60', async () => {
       const { getByRole, queryByRole, findByRole, getByText, getByLabelText, onCorrect } = await replacedElsewhere([theirs]);
       expect(queryByRole('button', { name: /^Replace/ })).toBeNull();
-      expect((getByLabelText('Value') as HTMLInputElement).value).toBe('54');
+      expect((getByLabelText('Result') as HTMLInputElement).value).toBe('54');
       onCorrect.mockResolvedValue('ok');
       fireEvent.click(getByRole('button', { name: 'Save' }));
       fireEvent.click(await findByRole('button', { name: 'Replace 60 µg/L with 54' }));
@@ -231,10 +231,10 @@ describe('US-21 phase 2 — AddLabTest', () => {
       const onCorrect = vi.fn().mockResolvedValue('ok');
       const utils = render(<AddLabTest onAdded={vi.fn()} labValues={[held]} onCorrect={onCorrect} />);
       fireEvent.click(utils.getByRole('button', { name: /add a blood test/i }));
-      fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'custom' } });
+      fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'custom' } });
       fireEvent.change(utils.getByLabelText('Test name'), { target: { value: 'Feritin' } });
       fireEvent.change(utils.getByLabelText('Unit'), { target: { value: 'ug/L' } });
-      fireEvent.change(utils.getByLabelText('Value'), { target: { value: '54' } });
+      fireEvent.change(utils.getByLabelText('Result'), { target: { value: '54' } });
       fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
       await utils.findByRole('button', { name: 'Replace 45 µg/L with 54' });
       return { ...utils, onCorrect };
@@ -270,10 +270,10 @@ describe('US-21 phase 2 — AddLabTest', () => {
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const utils = render(<AddLabTest onAdded={vi.fn()} labValues={[there]} onCorrect={onCorrect} />);
     fireEvent.click(utils.getByRole('button', { name: /add a blood test/i }));
-    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'custom' } });
     fireEvent.change(utils.getByLabelText('Test name'), { target: { value: 'Ferritin' } });
     fireEvent.change(utils.getByLabelText('Unit'), { target: { value: 'ng/mL' } });
-    fireEvent.change(utils.getByLabelText('Value'), { target: { value: '54' } });
+    fireEvent.change(utils.getByLabelText('Result'), { target: { value: '54' } });
     fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
     fireEvent.click(await utils.findByRole('button', { name: 'Replace 45 µg/L with 54' }));
     await waitFor(() => expect(onCorrect).toHaveBeenCalledWith('held3', 54, 'erase-1'));
@@ -286,10 +286,10 @@ describe('US-21 phase 2 — AddLabTest', () => {
       // The refusal the record would give, in health-core's words (labUnitRefusalLine, tested in lab-series-labels.test.ts).
       addLabValue.mockResolvedValue({ ok: false, reason: 'unknown-unit', message: labUnitRefusalLine(refused.key, refused.unit, refused.fault), refused });
       const utils = openForm();
-      fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'custom' } });
+      fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'custom' } });
       fireEvent.change(utils.getByLabelText('Test name'), { target: { value: name } });
       fireEvent.change(utils.getByLabelText('Unit'), { target: { value: unit } });
-      fireEvent.change(utils.getByLabelText('Value'), { target: { value } });
+      fireEvent.change(utils.getByLabelText('Result'), { target: { value } });
       fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
       return utils;
     }
@@ -297,10 +297,10 @@ describe('US-21 phase 2 — AddLabTest', () => {
     // US-21 AC28 (Brad 2026-11-15): Lymphocytes in % is its own test, saved through the real rule.
     it('US-21 AC28 — Lymphocytes in % under "Other" saves as Lymphocytes (%), not refused', async () => {
       const utils = openForm();
-      fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'custom' } });
+      fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'custom' } });
       fireEvent.change(utils.getByLabelText('Test name'), { target: { value: 'Lymphocytes' } });
       fireEvent.change(utils.getByLabelText('Unit'), { target: { value: '%' } });
-      fireEvent.change(utils.getByLabelText('Value'), { target: { value: '30' } });
+      fireEvent.change(utils.getByLabelText('Result'), { target: { value: '30' } });
       fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
       await waitFor(() => expect(utils.onAdded).toHaveBeenCalled());
       const saved = await addLabValue.mock.results[0].value;
@@ -310,7 +310,7 @@ describe('US-21 phase 2 — AddLabTest', () => {
 
     it('US-21 AC28 — the test picker lists the eight shares from the catalogue', () => {
       const utils = openForm();
-      const labels = [...(utils.getByLabelText('Test') as HTMLSelectElement).options].map((o) => o.textContent);
+      const labels = [...(utils.getByLabelText('Blood test') as HTMLSelectElement).options].map((o) => o.textContent);
       for (const label of ['Neutrophils (%)', 'Lymphocytes (%)', 'Monocytes (%)', 'Eosinophils (%)', 'Basophils (%)', 'Immature granulocytes (%)', 'Reticulocytes (%)', 'NRBC (per 100 WBC)']) {
         expect(labels, label).toContain(label);
       }
@@ -352,8 +352,8 @@ describe('US-21 phase 2 — AddLabTest', () => {
 
   it('US-21 AC26 — a catalogued value past its plausible range shows why and saves nothing', async () => {
     const { getByLabelText, getByRole, onAdded, findByText } = openForm();
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'potassium' } });
-    fireEvent.change(getByLabelText('Value'), { target: { value: '42' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'potassium' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '42' } });
     fireEvent.click(getByRole('button', { name: /^save$/i }));
     expect(await findByText('Potassium above 20 mmol/L is almost certainly a typing or unit mistake: check the number and its unit.')).toBeTruthy();
     expect(onAdded).not.toHaveBeenCalled();
@@ -363,21 +363,21 @@ describe('US-21 phase 2 — AddLabTest', () => {
     const { getByLabelText, getByRole } = openForm();
     const save = getByRole('button', { name: /^save$/i }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'ggt' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'ggt' } });
     expect(save.disabled).toBe(true);
-    fireEvent.change(getByLabelText('Value'), { target: { value: 'abc' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: 'abc' } });
     expect(save.disabled).toBe(true);
-    fireEvent.change(getByLabelText('Value'), { target: { value: '30' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '30' } });
     expect(save.disabled).toBe(false);
   });
 
   it('US-21 AC2: "Choose a test…" after an Other test saves nothing; the name and unit it hides are not used', async () => {
     const { getByLabelText, getByRole, queryByLabelText, onAdded } = openForm();
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'custom' } });
     fireEvent.change(getByLabelText('Test name'), { target: { value: 'Amylase ' } });
     fireEvent.change(getByLabelText('Unit'), { target: { value: 'U/L' } });
-    fireEvent.change(getByLabelText('Value'), { target: { value: '55' } });
-    fireEvent.change(getByLabelText('Test'), { target: { value: '' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '55' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: '' } });
     expect(queryByLabelText('Test name')).toBeNull();
     const save = getByRole('button', { name: /^save$/i }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
@@ -386,7 +386,7 @@ describe('US-21 phase 2 — AddLabTest', () => {
     expect(addLabValue).not.toHaveBeenCalled();
     expect(onAdded).not.toHaveBeenCalled();
     // Other again: what was typed is still there, and saves as before.
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'custom' } });
     expect((getByLabelText('Test name') as HTMLInputElement).value).toBe('Amylase ');
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
@@ -396,11 +396,11 @@ describe('US-21 phase 2 — AddLabTest', () => {
 
   it('US-21 AC2: a catalogue test picked after an Other test saves the catalogue test, not the typed name', async () => {
     const { getByLabelText, getByRole, onAdded } = openForm();
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'custom' } });
     fireEvent.change(getByLabelText('Test name'), { target: { value: 'Amylase' } });
     fireEvent.change(getByLabelText('Unit'), { target: { value: 'U/L' } });
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'ggt' } });
-    fireEvent.change(getByLabelText('Value'), { target: { value: '30' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'ggt' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '30' } });
     fireEvent.click(getByRole('button', { name: /^save$/i }));
     await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
     expect(addLabValue).toHaveBeenCalledWith({ metricName: 'ggt', unit: 'U/L', value: 30, day: todayIso() }, 'erase-1');
@@ -411,13 +411,13 @@ describe('US-21 phase 2 — AddLabTest', () => {
   it('asks about "1,050" and saves nothing until it is retyped', async () => {
     const { getByLabelText, getByRole, getByText, onAdded } = openForm();
     const save = getByRole('button', { name: /^save$/i }) as HTMLButtonElement;
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'ferritin' } });
-    fireEvent.change(getByLabelText('Value'), { target: { value: '1,050' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'ferritin' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '1,050' } });
     expect(getByText('Did you mean 1050 or 1.05?')).toBeTruthy();
     expect(save.disabled).toBe(true);
     fireEvent.click(save);
     expect(addLabValue).not.toHaveBeenCalled();
-    fireEvent.change(getByLabelText('Value'), { target: { value: '1,05' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '1,05' } });
     fireEvent.click(save);
     await waitFor(() => expect(onAdded).toHaveBeenCalledTimes(1));
     expect(addLabValue).toHaveBeenCalledWith(expect.objectContaining({ metricName: 'ferritin', value: 1.05 }), 'erase-1');
@@ -426,8 +426,8 @@ describe('US-21 phase 2 — AddLabTest', () => {
   // Codex R2: no range checks grouped thousands here, so they are refused.
   it('refuses "1,234,567" and asks for the number without commas', () => {
     const { getByLabelText, getByRole, getByText } = openForm();
-    fireEvent.change(getByLabelText('Test'), { target: { value: 'ferritin' } });
-    fireEvent.change(getByLabelText('Value'), { target: { value: '1,234,567' } });
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'ferritin' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value: '1,234,567' } });
     expect(getByText('Type the number without commas.')).toBeTruthy();
     expect((getByRole('button', { name: /^save$/i }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -461,10 +461,10 @@ describe('US-66 AC6 — a core test typed under "Other"', () => {
     const onCorrect = vi.fn().mockResolvedValue('ok');
     const utils = render(<AddLabTest onAdded={vi.fn()} labValues={[]} coreValues={coreValues} onCorrect={onCorrect} />);
     fireEvent.click(utils.getByRole('button', { name: /add a blood test/i }));
-    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'custom' } });
     fireEvent.change(utils.getByLabelText('Test name'), { target: { value: 'LDL-C' } });
     fireEvent.change(utils.getByLabelText('Unit'), { target: { value: 'mg/dL' } });
-    fireEvent.change(utils.getByLabelText('Value'), { target: { value } });
+    fireEvent.change(utils.getByLabelText('Result'), { target: { value } });
     fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
     return { ...utils, onCorrect };
   }
@@ -495,10 +495,10 @@ describe('US-66 AC6 — a core test typed under "Other"', () => {
   it('an out-of-range Lp(a) in mg/L names its mg/L range, never the mg/dL one', async () => {
     const utils = render(<AddLabTest onAdded={vi.fn()} labValues={[]} coreValues={[]} onCorrect={vi.fn()} />);
     fireEvent.click(utils.getByRole('button', { name: /add a blood test/i }));
-    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'custom' } });
     fireEvent.change(utils.getByLabelText('Test name'), { target: { value: 'Lp(a)' } });
     fireEvent.change(utils.getByLabelText('Unit'), { target: { value: 'mg/L' } });
-    fireEvent.change(utils.getByLabelText('Value'), { target: { value: '5000' } });
+    fireEvent.change(utils.getByLabelText('Result'), { target: { value: '5000' } });
     fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
     expect(await utils.findByText('Max 3000 mg/L')).toBeTruthy();
   });
@@ -517,8 +517,8 @@ describe('US-25 AC25: a value page adds to its own series', () => {
     const onAdded = vi.fn();
     const { getByText, getByLabelText } = render(<AddLabTest onAdded={onAdded} labValues={[]} coreValues={[]} preset={{ metricName: 'INR', unit: '' }} />);
     fireEvent.click(getByText('+ Add a value'));
-    fireEvent.change(getByLabelText(/value/i), { target: { value: '1.2' } });
-    fireEvent.click(getByText(/^save$/i));
+    fireEvent.change(getByLabelText('Result'), { target: { value: '1.2' } });
+    fireEvent.click(getByText('Add'));
     await waitFor(() => expect(onAdded).toHaveBeenCalled());
     expect(addLabValue).toHaveBeenCalledWith({ metricName: 'INR', unit: '', value: 1.2, day: todayIso(), existingSeries: true }, 'erase-1');
   });
@@ -528,8 +528,8 @@ describe('US-25 AC25: a value page adds to its own series', () => {
     const onAdded = vi.fn();
     const { getByText, getByLabelText } = render(<AddLabTest onAdded={onAdded} labValues={[]} coreValues={[]} preset={{ metricName: 'Weight', unit: 'kg' }} />);
     fireEvent.click(getByText('+ Add a value'));
-    fireEvent.change(getByLabelText(/value/i), { target: { value: '71' } });
-    fireEvent.click(getByText(/^save$/i));
+    fireEvent.change(getByLabelText('Result'), { target: { value: '71' } });
+    fireEvent.click(getByText('Add'));
     await waitFor(() => expect(onAdded).toHaveBeenCalled());
   });
 });
@@ -538,8 +538,8 @@ describe('US-66 AC5: a value page for a kept-apart core-named row', () => {
   it('never adds a core value from the page of an old "Creatinine" lab row', async () => {
     const { getByText, getByLabelText, findByText } = render(<AddLabTest onAdded={() => {}} labValues={[]} coreValues={[]} preset={{ metricName: 'Creatinine', unit: 'µmol/L' }} />);
     fireEvent.click(getByText('+ Add a value'));
-    fireEvent.change(getByLabelText(/value/i), { target: { value: '90' } });
-    fireEvent.click(getByText(/^save$/i));
+    fireEvent.change(getByLabelText('Result'), { target: { value: '90' } });
+    fireEvent.click(getByText('Add'));
     expect(await findByText('Add this test from its row in Blood tests.')).toBeTruthy();
     expect(addLabValue).not.toHaveBeenCalled();
   });
@@ -554,8 +554,8 @@ describe('US-21 AC27: a save never leaves the form stuck, and a late answer chan
     return { promise, resolve };
   };
   const typeGgt = (utils: ReturnType<typeof openForm>, value = '30') => {
-    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'ggt' } });
-    fireEvent.change(utils.getByLabelText('Value'), { target: { value } });
+    fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'ggt' } });
+    fireEvent.change(utils.getByLabelText('Result'), { target: { value } });
   };
   const settle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -604,8 +604,8 @@ describe('US-21 AC27: a save never leaves the form stuck, and a late answer chan
     const onCorrect = vi.fn().mockRejectedValue(new Error('read failed'));
     const utils = render(<AddLabTest onAdded={vi.fn()} labValues={[there]} onCorrect={onCorrect} />);
     fireEvent.click(utils.getByRole('button', { name: /add a blood test/i }));
-    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'ferritin' } });
-    fireEvent.change(utils.getByLabelText('Value'), { target: { value: '54' } });
+    fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'ferritin' } });
+    fireEvent.change(utils.getByLabelText('Result'), { target: { value: '54' } });
     fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
     fireEvent.click(await utils.findByRole('button', { name: 'Replace 45 µg/L with 54' }));
     expect(await utils.findByText('Could not save — please try again.')).toBeTruthy();
@@ -637,7 +637,7 @@ describe('US-21 AC27: a save never leaves the form stuck, and a late answer chan
     answer.resolve(realAdd({ metricName: 'ggt', unit: 'U/L', value: 30, day: todayIso() }));
     await waitFor(() => expect(utils.onAdded).toHaveBeenCalledTimes(1)); // the first value did save: the page re-reads
     await settle();
-    expect((utils.getByLabelText('Value') as HTMLInputElement).value).toBe('31');
+    expect((utils.getByLabelText('Result') as HTMLInputElement).value).toBe('31');
     expect((utils.getByRole('button', { name: /^save$/i }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
@@ -653,8 +653,8 @@ describe('US-21 AC28: the add form routes a % to its share', () => {
     const onAdded = vi.fn();
     const { getByText, getByLabelText } = render(<AddLabTest onAdded={onAdded} labValues={[]} coreValues={[]} preset={{ metricName: 'neutrophils', unit: '%' }} />);
     fireEvent.click(getByText('+ Add a value'));
-    fireEvent.change(getByLabelText(/value/i), { target: { value: '56' } });
-    fireEvent.click(getByText(/^save$/i));
+    fireEvent.change(getByLabelText('Result'), { target: { value: '56' } });
+    fireEvent.click(getByText('Add'));
     await waitFor(() => expect(onAdded).toHaveBeenCalled());
     expect(addLabValue).toHaveBeenCalledWith({ metricName: 'neutrophils', unit: '%', value: 56, day: todayIso(), existingSeries: true }, 'erase-1');
     expect(await addLabValue.mock.results[0].value).toMatchObject({ ok: true, row: { metricName: 'neutrophils_pct', value: 56, unit: '%' } });
@@ -671,10 +671,10 @@ describe('US-21 AC28: the add form routes a % to its share', () => {
     });
     const utils = render(<AddLabTest onAdded={vi.fn()} labValues={held} onCorrect={onCorrect} />);
     fireEvent.click(utils.getByRole('button', { name: /add a blood test/i }));
-    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'custom' } });
     fireEvent.change(utils.getByLabelText('Test name'), { target: { value: 'NRBC' } });
     fireEvent.change(utils.getByLabelText('Unit'), { target: { value: '%' } });
-    fireEvent.change(utils.getByLabelText('Value'), { target: { value: '0.5' } });
+    fireEvent.change(utils.getByLabelText('Result'), { target: { value: '0.5' } });
     fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
     fireEvent.click(await utils.findByRole('button', { name: /^Replace 0\.4/ }));
     await waitFor(() => expect(onCorrect).toHaveBeenCalledWith('r1', 0.5, 'erase-1'));
@@ -687,8 +687,8 @@ describe('US-21 AC28: the add form routes a % to its share', () => {
 // US-21 AC27a: what Save or Replace refuses is an alert; the comma question asked while typing is not.
 describe('US-21 AC27a: a refused or failed save under the form is announced', () => {
   const typeGgt = (utils: ReturnType<typeof render>, value = '30') => {
-    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'ggt' } });
-    fireEvent.change(utils.getByLabelText('Value'), { target: { value } });
+    fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'ggt' } });
+    fireEvent.change(utils.getByLabelText('Result'), { target: { value } });
   };
   const press = (utils: ReturnType<typeof render>) => fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
   const heldGgt = { id: 'g1', metricName: 'ggt', value: 28, unit: 'U/L', referenceLow: null, referenceHigh: null, recordedAt: `${todayIso()}T00:00:00.000Z`, source: 'manual', createdAt: `${todayIso()}T08:00:00.000Z` };
@@ -708,10 +708,10 @@ describe('US-21 AC27a: a refused or failed save under the form is announced', ()
 
   it('a value past the record\'s bounds: the range line is an alert', async () => {
     const utils = openForm();
-    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(utils.getByLabelText('Blood test'), { target: { value: 'custom' } });
     fireEvent.change(utils.getByLabelText('Test name'), { target: { value: 'LDL-C' } });
     fireEvent.change(utils.getByLabelText('Unit'), { target: { value: 'mg/dL' } });
-    fireEvent.change(utils.getByLabelText('Value'), { target: { value: '99999' } });
+    fireEvent.change(utils.getByLabelText('Result'), { target: { value: '99999' } });
     press(utils);
     expect((await utils.findByRole('alert')).textContent).toBe(validateTypedValue('ldl', '99999', 'conventional').error);
   });
@@ -719,8 +719,8 @@ describe('US-21 AC27a: a refused or failed save under the form is announced', ()
   it('a value page that refuses a core test before any write: the refusal is an alert', async () => {
     const utils = render(<AddLabTest onAdded={() => {}} preset={{ metricName: 'Creatinine', unit: 'µmol/L' }} />);
     fireEvent.click(utils.getByText('+ Add a value'));
-    fireEvent.change(utils.getByLabelText('Value'), { target: { value: '90' } });
-    fireEvent.click(utils.getByText(/^save$/i));
+    fireEvent.change(utils.getByLabelText('Result'), { target: { value: '90' } });
+    fireEvent.click(utils.getByText('Add'));
     expect((await utils.findByRole('alert')).textContent).toBe('Add this test from its row in Blood tests.');
   });
 
@@ -741,7 +741,7 @@ describe('US-21 AC27a: a refused or failed save under the form is announced', ()
     typeGgt(utils);
     press(utils);
     expect((await utils.findByRole('alert')).textContent).toBe(RECORD_CHANGED);
-    expect(utils.queryByLabelText('Value')).toBeNull(); // the form closed
+    expect(utils.queryByLabelText('Result')).toBeNull(); // the form closed
     expect(utils.container.querySelector('.alr-add-notice[role="alert"]')).toBe(utils.getByRole('alert'));
   });
 
@@ -764,4 +764,21 @@ describe('US-21 AC27a: a refused or failed save under the form is announced', ()
     typeGgt(utils, '31');
     expect(utils.queryByRole('alert')).toBeNull();
   });
+});
+
+it('AC62 Ferritin tabs from Result to Day and back (probeLabFocusRing)', () => {
+  const view = render(<AddLabTest onAdded={() => {}} preset={{ metricName: 'Ferritin', unit: 'ug/L' }} />);
+  fireEvent.click(view.getByText('+ Add a value'));
+  const result = view.getByLabelText('Result');
+  const day = view.getByLabelText('Day of the test');
+  // jsdom has no native Tab traversal. Check the rendered sequential focus order.
+  const stops = [...view.container.querySelectorAll<HTMLElement>('input, select, button, [tabindex]')]
+    .filter(el => el.tabIndex >= 0 && !el.matches(':disabled'));
+  result.focus();
+  for (const [shiftKey, target] of [[false, day], [true, result]] as const) {
+    const current = document.activeElement as HTMLElement;
+    expect(fireEvent.keyDown(current, { key: 'Tab', shiftKey })).toBe(true);
+    stops[stops.indexOf(current) + (shiftKey ? -1 : 1)]?.focus();
+    expect(document.activeElement).toBe(target);
+  }
 });

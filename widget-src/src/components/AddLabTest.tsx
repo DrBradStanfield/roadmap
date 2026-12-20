@@ -213,25 +213,37 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
     }
   };
 
+  const dayField = (
+    <label className="md-add-field alr-day">Day of the test
+      <input
+        className="alr-add-input alr-add-date"
+        type="date"
+        value={date}
+        max={localDay(new Date())}
+        onChange={e => { setDate(e.target.value); clearNotice(); }}
+      />
+    </label>
+  );
   return (
     <div className="alr-add-form">
       <div className="alr-add-fields">
-        {!preset && <select
-          aria-label="Test"
-          className="alr-add-select"
-          value={testKey}
-          onChange={e => { setTestKey(e.target.value); clearNotice(); }}
-        >
-          <option value="">Choose a test…</option>
-          {LAB_GROUPS.map(g => (
-            <optgroup key={g.id} label={g.label}>
-              {LAB_CATALOG.filter(e => e.group === g.id).map(e => (
-                <option key={e.key} value={e.key}>{e.label}</option>
-              ))}
-            </optgroup>
-          ))}
-          <option value="custom">Other test…</option>
-        </select>}
+        {!preset && <label className="md-add-field">Blood test
+          <select
+            className="alr-add-select"
+            value={testKey}
+            onChange={e => { setTestKey(e.target.value); clearNotice(); }}
+          >
+            <option value="">Choose a test…</option>
+            {LAB_GROUPS.map(g => (
+              <optgroup key={g.id} label={g.label}>
+                {LAB_CATALOG.filter(e => e.group === g.id).map(e => (
+                  <option key={e.key} value={e.key}>{e.label}</option>
+                ))}
+              </optgroup>
+            ))}
+            <option value="custom">Other test…</option>
+          </select>
+        </label>}
         {testKey === 'custom' && !preset && (
           <input
             aria-label="Test name"
@@ -242,15 +254,15 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
             onChange={e => { setCustomName(e.target.value); clearNotice(); }}
           />
         )}
-        <input
-          aria-label="Value"
-          className="alr-add-input alr-add-value"
-          type="text"
-          inputMode="decimal"
-          placeholder="Value"
-          value={valueStr}
-          onChange={e => { setValueStr(e.target.value); clearNotice(); }}
-        />
+        <label className="md-add-field">Result
+          <input
+            className="alr-add-input alr-add-value"
+            type="text"
+            inputMode="decimal"
+            value={valueStr}
+            onChange={e => { setValueStr(e.target.value); clearNotice(); }}
+          />
+        </label>
         {entry
           ? <UnitChip label={entry.unit} title="Recorded in this unit"/>
           : testKey === 'custom' && (preset ? <UnitChip label={customUnit} title="Recorded in this unit"/> :
@@ -263,21 +275,14 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
                 onChange={e => { setCustomUnit(e.target.value); clearNotice(); }}
               />
             )}
-        <input
-          aria-label="Date"
-          className="alr-add-input alr-add-date"
-          type="date"
-          value={date}
-          max={localDay(new Date())}
-          onChange={e => { setDate(e.target.value); clearNotice(); }}
-        />
+        {dayField}
       </div>
       {/* A refusal is an alert (US-21 AC27a); the comma question asked while typing is not. */}
       {(notice ?? question) && <div className="alr-add-notice" role={notice ? 'alert' : undefined}>{notice ?? question}</div>}
       <div className="alr-add-actions">
         <button type="button" className="alr-add-save" disabled={!canSave}
                 onClick={() => void (held ? replace(held) : save())}>
-          {held ? `Replace ${labelOf(held)} with ${valueStr}` : 'Save'}
+          {held ? `Replace ${labelOf(held)} with ${valueStr}` : preset ? 'Add' : 'Save'}
         </button>
         <button type="button" className="alr-add-cancel" onClick={() => send({ type: 'cancel' })}>
           Cancel
