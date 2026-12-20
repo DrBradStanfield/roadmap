@@ -15,6 +15,7 @@ export function generatedFiles(): Record<string, string> {
     'engine/contract.schema.json': contractSchemaJson(),
     'HealthRoadmap/Engine/Generated/EngineContract.swift': engineContractSwift(),
     'HealthRoadmap/Engine/Generated/EngineScreen.swift': answerFile('screen'),
+    'HealthRoadmap/Engine/Generated/EngineDocuments.swift': answerFile('documents'),
     'HealthRoadmap/Engine/Generated/EngineAnswers.swift': answerFile('answers'),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
@@ -97,7 +98,7 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'answers' | 'optional' | 'moveTest' | 'libraryReading';
+export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'libraryReading';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
@@ -107,10 +108,13 @@ export function typeGroup(schema: Schema) {
   const move = reached(['MoveTestAnswer'], schema.types);
   // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
   const library = reached(['LibraryReading'], schema.types);
+  // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
+  const documents = reached(['ShelfDocuments'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
     if (optional.has(name)) return move.has(name) ? 'moveTest' : library.has(name) ? 'libraryReading' : 'optional';
-    return screen.has(name) ? 'screen' : 'answers';
+    if (screen.has(name)) return documents.has(name) ? 'documents' : 'screen';
+    return 'answers';
   };
 }
 
@@ -129,7 +133,7 @@ function swiftTypes(schema: Schema, group: Group): string[] {
   return Object.entries(schema.types).filter(([name]) => file(name) === group).flatMap(([name, shape]) => {
     if (shape.type === 'enum') return ['', ...swiftEnum(name, shape.values, shape.open, shape.names)];
     if (shape.type === 'union') return ['', ...swiftUnion(name, shape, read.has(name), hashable(name))];
-    if (group === 'screen' || group === 'answers') return ['', ...answerStruct(name, shape.fields)];
+    if (group === 'screen' || group === 'documents' || group === 'answers') return ['', ...answerStruct(name, shape.fields)];
     return ['', ...swiftStruct(name, shape.fields, hashable(name))];
   });
 }
@@ -176,7 +180,9 @@ function answerStruct(name: string, fields: WireField[]): string[] {
   const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem'].includes(name) ? 'Codable' : 'Decodable',
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
-    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && field.name === 'alcoholQuestion';
+    // US-73 AC19, US-77 AC46: a later field inside a required shape reads as nil when it does not read, never failing its shape.
+    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && field.name === 'alcoholQuestion'
+      || name === 'SupplementsView' && field.name === 'layout' || name === 'PhonePlanRows' && field.name === 'egfrOnPage';
     const type = native[`${name}.${field.name}`] ?? (lenient ? `Lenient<${swiftType(field)}>` : swiftType(field));
     const fallback = name === 'CloudEraseAnswer' && field.type === 'bool';
     return `    ${field.optional ? 'var' : 'let'} ${field.name}: ${type}${!fallback && (field.optional || field.nullable) ? '?' : ''}`;

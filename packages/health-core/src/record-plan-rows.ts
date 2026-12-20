@@ -14,6 +14,9 @@ export interface PhonePlanRows {
   egfrOpens: string | null;
   /** The lab test the eGFR row stands for, listed nowhere else while it shows. */
   egfrHides: string | null;
+  /** The page the eGFR row opens when that page is not the eGFR's own history (creatinine's, for a calculated eGFR):
+   *  it shows the eGFR row's value there, plain (US-77 AC46). Null when the row opens the lab eGFR's page, or shows none. */
+  egfrOnPage: string | null;
   /** The tiles each row's page shows, by row id. */
   tilePages: Record<string, string[]>;
 }
@@ -26,12 +29,14 @@ export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } 
   const bmi = tiles.find(t => t.key === 'bmi');
   const nonHdl = tiles.some(t => t.key === 'nonHdl');
   const labEgfrHeld = data.labTests.some((r) => r.series === 'lab' && r.metric === LAB_EGFR);
+  const opens = data.egfr && egfrSubject(data.egfr.source === 'lab', labEgfrHeld);
   return {
     weightTarget: bmi ? `${bmi.label} ${bmi.value}` : null,
     cholesterol: cholesterolRows(nonHdl).map((r) => (r.kind === 'core' ? r.metric : r.kind)),
     nonHdlOpens: nonHdl ? idOf({ kind: 'core', metric: 'total_cholesterol' }) : null,
-    egfrOpens: data.egfr && idOf(egfrSubject(data.egfr.source === 'lab', labEgfrHeld)),
+    egfrOpens: opens && idOf(opens),
     egfrHides: data.egfr && idOf({ kind: 'lab', seriesKey: LAB_EGFR }),
+    egfrOnPage: opens?.kind === 'core' ? idOf(opens) : null,
     tilePages: {
       [idOf({ kind: 'core', metric: 'weight' })]: ['bmi', 'ibw', 'protein'],
       [idOf({ kind: 'core', metric: 'waist' })]: ['whtr'],

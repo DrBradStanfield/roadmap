@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 33b79d9def20b470
+// contractHash: e332351e3f3bb50f
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -41,13 +41,6 @@ data class AlcoholWords(
     val stillDrinks: String,
     val choices: List<AlcoholChoice>? = null,
     val dismiss: String? = null
-)
-
-@Serializable
-data class DocumentFile(
-    val name: String,
-    val mimeType: String,
-    val previewName: String? = null
 )
 
 @Serializable
@@ -278,6 +271,7 @@ data class PhonePlanRows(
     val nonHdlOpens: String? = null,
     val egfrOpens: String? = null,
     val egfrHides: String? = null,
+    val egfrOnPage: String? = null,
     val tilePages: Map<String, List<String>>
 )
 
@@ -398,82 +392,6 @@ data class ScreenPlan(
     val questions: QuestionCards? = null
 )
 
-@Serializable(with = ShelfBlockSerializer::class)
-sealed interface ShelfBlock {
-
-    @Serializable
-    @SerialName("heading")
-    data class Heading(
-        val level: Long,
-        val text: String
-    ) : ShelfBlock
-
-    @Serializable
-    @SerialName("paragraph")
-    data class Paragraph(
-        val text: String
-    ) : ShelfBlock
-
-    @Serializable
-    @SerialName("bullets")
-    data class Bullets(
-        val items: List<String>
-    ) : ShelfBlock
-
-    @Serializable
-    @SerialName("numbered")
-    data class Numbered(
-        val items: List<ShelfNumberedItem>
-    ) : ShelfBlock
-
-    @Serializable
-    @SerialName("table")
-    data class Table(
-        val rows: List<List<String>>
-    ) : ShelfBlock
-
-    /** A case this build does not list (a later engine added it), by its tag. */
-    @Serializable
-    data class Unknown(val kind: String) : ShelfBlock
-}
-
-/** ShelfBlock read by its "kind": a tag this build does not list reads as Unknown. */
-object ShelfBlockSerializer : JsonContentPolymorphicSerializer<ShelfBlock>(ShelfBlock::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<ShelfBlock> =
-        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
-            "heading" -> ShelfBlock.Heading.serializer()
-            "paragraph" -> ShelfBlock.Paragraph.serializer()
-            "bullets" -> ShelfBlock.Bullets.serializer()
-            "numbered" -> ShelfBlock.Numbered.serializer()
-            "table" -> ShelfBlock.Table.serializer()
-            else -> ShelfBlock.Unknown.serializer()
-        }
-}
-
-@Serializable
-data class ShelfDocument(
-    val id: String,
-    val title: String,
-    val typeLabel: String,
-    val day: String? = null,
-    val content: String,
-    val blocks: List<ShelfBlock>? = null,
-    val sourceFileName: String? = null,
-    val original: DocumentFile? = null
-)
-
-@Serializable
-data class ShelfDocuments(
-    val scans: List<ShelfDocument>,
-    val others: List<ShelfDocument>
-)
-
-@Serializable
-data class ShelfNumberedItem(
-    val marker: String,
-    val text: String
-)
-
 @Serializable
 data class StatTile(
     val key: String,
@@ -521,12 +439,21 @@ data class SupplementEntry(
 )
 
 @Serializable
+data class SupplementLayout(
+    val order: List<String>,
+    val taking: String,
+    val cards: String,
+    val add: String
+)
+
+@Serializable
 data class SupplementsView(
     val active: List<SupplementEntry>,
     val stopped: List<SupplementEntry>,
     val choices: List<SupplementChoice>,
     val units: List<String>,
-    val takenNames: List<String>? = null
+    val takenNames: List<String>? = null,
+    val layout: SupplementLayout? = null
 )
 
 @Serializable
