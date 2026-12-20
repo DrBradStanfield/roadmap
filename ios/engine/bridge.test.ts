@@ -435,3 +435,9 @@ describe('bridge contract (US-25 AC18)', () => {
     expect(returns).toContain('can exceed p50');
   });
 });
+
+it('AC47 history carries the optional single-day line for blood pressure', () => {
+  expect(JSON.parse(entry.historyJson(SAMPLE, 'blood_pressure', NOW, 'phone'))).toMatchObject({
+    singleReadingLine: 'A trend shows once there is another reading.',
+  });
+});

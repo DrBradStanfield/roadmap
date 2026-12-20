@@ -275,7 +275,8 @@
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  padding: 8px 14px;
+  box-sizing: border-box;
+  padding: 6px 14px;
   border-radius: 10px;
   color: var(--color-text-secondary);
   font-size: 15px;

@@ -381,15 +381,17 @@ export function PlanPdf({ mode, formStage, capture, print, onPrint, onCapturePri
   if (!box && !mode.save) return null;
   return (
     <div className="mh-pdf">
-      {box}
-      {mode.save && (
-        <div className="report-actions no-print">
-          <button type="button" className="action-btn" onClick={() => onPrint('bottom')} disabled={saving} title="Save your plan as a PDF">
-            {printLabel}
-          </button>
-        </div>
-      )}
-      <ReadingLink link={guideLink('record', 'export')}/>
+      <div className="mh-export">
+        {box}
+        {mode.save && (
+          <div className="report-actions no-print">
+            <button type="button" className="action-btn" onClick={() => onPrint('bottom')} disabled={saving} title="Save your plan as a PDF">
+              {printLabel}
+            </button>
+          </div>
+        )}
+        <ReadingLink link={guideLink('record', 'export')}/>
+      </div>
       {/* Mounted from the start, empty, so filling it is announced. It names Save as PDF, so it says
           anything only while that button shows, a refused capture's window too (lead P10). */}
       <PdfNote show={mode.save && (pdfBlocked === 'bottom' || pdfBlocked === 'capture')} />

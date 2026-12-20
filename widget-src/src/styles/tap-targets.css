@@ -29,7 +29,7 @@
     min-height: 44px;
     box-sizing: border-box;
   }
-  .evidence-toggle, .evidence-refs a, .guideline-tag-clickable {
+  .evidence-toggle, .evidence-refs a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;

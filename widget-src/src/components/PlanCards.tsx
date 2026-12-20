@@ -61,7 +61,7 @@ function StatCard({ openKey, label, value, status, evidence }: {
           <p className="stat-detail-text">{evidence.reason}</p>
           {evidence.guidelines.length > 0 && (
             <div className="stat-detail-guidelines">
-              {evidence.guidelines.map(g => <span key={g} className="guideline-tag">{g}</span>)}
+              {evidence.guidelines.map(g => <span key={g} className="guideline-tag"><span>{g}</span></span>)}
             </div>
           )}
           {evidence.references.length > 0 && (
@@ -91,7 +91,7 @@ function SuggestionEvidence({ suggestion, open, onToggle }: { suggestion: Sugges
     <div className="suggestion-evidence-section">
       <div className="suggestion-evidence-row">
         {hasGuidelines && suggestion.guidelines!.map(g => (
-          <span key={g} className={`guideline-tag${hasEvidence ? ' guideline-tag-clickable' : ''}`} onClick={hasEvidence ? onToggle : undefined}>{g}</span>
+          <span key={g} className={`guideline-tag${hasEvidence ? ' guideline-tag-clickable' : ''}`} onClick={hasEvidence ? onToggle : undefined}><span>{g}</span></span>
         ))}
         {hasEvidence && (
           <span className="evidence-toggle" {...evidenceToggle(open, onToggle)}>{open ? '▾' : '▸'} {WHY_THIS_SUGGESTION}</span>

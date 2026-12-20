@@ -110,7 +110,7 @@ function inkOf(text: Element): { capTop: number; baseline: number } | null {
 }
 
 /** One row. Screen readers hear "81, previous 74": brackets alone say nothing out loud. */
-const MetricRow = memo(function MetricRow({ row, onOpen }: { row: RowModel; onOpen: (subject: ValueSubject, from?: Element) => void }) {
+const MetricRow = memo(function MetricRow({ row, onOpen }: { row: RowModel; onOpen?: (subject: ValueSubject, from?: Element) => void }) {
   const date = row.day && monthYear(row.day);
   // The trend is as tall as the name block and drawn over its ink, the title's cap height to the
   // date line's baseline, as the iPhone's row (US-62 AC8a).
@@ -140,9 +140,10 @@ const MetricRow = memo(function MetricRow({ row, onOpen }: { row: RowModel; onOp
     document.fonts?.ready.then(() => { if (live) measure(); });
     return () => { live = false; watch.disconnect(); };
   }, []);
+  const Container = onOpen ? 'button' : 'div';
   return (
     <li>
-      <button type="button" className={row.subject.kind === 'bp' ? 'md-row md-row-pressure' : 'md-row'} onClick={e => onOpen(row.subject, e.currentTarget)}>
+      <Container type={onOpen ? 'button' : undefined} className={row.subject.kind === 'bp' ? 'md-row md-row-pressure' : 'md-row'} onClick={onOpen && (e => onOpen(row.subject, e.currentTarget))}>
         <span className="md-row-name" ref={name}>
           <span className="md-row-label">{row.label}</span>
           {(row.detail || date) && (
@@ -164,7 +165,7 @@ const MetricRow = memo(function MetricRow({ row, onOpen }: { row: RowModel; onOp
             </>
           ) : <span className="md-row-add">Add</span>}
         </span>
-      </button>
+      </Container>
     </li>
   );
 });
@@ -172,7 +173,7 @@ const MetricRow = memo(function MetricRow({ row, onOpen }: { row: RowModel; onOp
 export const libraryMetric = (s: ValueSubject) => s.kind === 'bp' ? 'blood_pressure' : s.kind === 'lab' ? s.seriesKey : s.metric;
 
 /** A list of rows, the iPhone's ValueRow list. */
-export function MetricRows({ rows, onOpen }: { rows: RowModel[]; onOpen: (s: ValueSubject, from?: Element) => void }) {
+export function MetricRows({ rows, onOpen }: { rows: RowModel[]; onOpen?: (s: ValueSubject, from?: Element) => void }) {
   if (rows.length === 0) return null;
   return (
     <ul className="md-rows">

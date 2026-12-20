@@ -302,3 +302,9 @@ describe('US-25 AC51: the upload\'s Promise doors and the settle doors answer th
     expect((engine.chatListJson as (...a: unknown[]) => unknown)(42, NOW, 'phone')).toMatchObject({ kind: 'failed', ok: false, reason: 'engine-error' });
   });
 });
+
+it('AC47 carries the single value line inside the history success envelope', () => {
+  expect(call(engine.historyJson, [SAMPLE, 'weight', NOW, 'phone'])).toMatchObject({
+    ok: true, value: expect.stringContaining('"singleReadingLine":"A trend shows once there is another value."'),
+  });
+});

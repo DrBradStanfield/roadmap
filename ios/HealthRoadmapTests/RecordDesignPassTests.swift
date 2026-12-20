@@ -94,12 +94,9 @@ final class RecordDesignPassTests: XCTestCase {
             ChartData(try engine.blocking { [now] in try $0.history(recordJSON: record, metric: "hba1c", now: now, deviceId: "test") })
         }
         record = try add("2026-08-10", 43, record)
-        XCTAssertFalse(MetricDetailView.drawsChart(try chart(record)), "one reading: no chart, no range picker")
-        // Glossary G18: "reading" for blood pressure, "value" for every other saved number.
-        XCTAssertEqual(MetricDetailView.oneReading("hba1c"), "A trend shows once there is another value.")
-        XCTAssertEqual(MetricDetailView.oneReading(MyData.bloodPressure), "A trend shows once there is another reading.")
+        XCTAssertEqual(try chart(record).history.singleReadingLine?.value, "A trend shows once there is another value.")
         record = try add("2026-10-01", 41, record)
-        XCTAssertTrue(MetricDetailView.drawsChart(try chart(record)), "two reading days: the chart returns")
+        XCTAssertNil(try chart(record).history.singleReadingLine)
     }
 
     /// US-73 AC22: blood pressure's two chart lines differ in stroke, solid then dashed, not only in two related reds;

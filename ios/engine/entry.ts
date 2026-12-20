@@ -23,6 +23,7 @@ import { editPhoneRecord } from './phone-edit';
 import { moveTestAnswer } from './move-test-door';
 import { movedRecord, idOf, newRecord, readRecord, readView, Refusal } from './my-data';
 import { newerRecord } from './contract-reminder-refusal';
+import { chartState } from '../../packages/health-core/src/chart-state';
 import { labHistory, metricHistory } from './my-data-forms';
 import { derivedHistory } from '../../packages/health-core/src/record-derived-rows';
 import { chatEditsPreview } from './chat-edits';
@@ -205,8 +206,10 @@ export function healthWritesJson(recordJson: string, nowIso: string, deviceId: s
 export function historyJson(recordJson: string, metric: string, nowIso: string, deviceId: string, unitsJson?: string, series?: string): string {
   checkArgs('historyJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
-  if (series === 'whtr') return JSON.stringify(derivedHistory(file, nowIso, metric === 'whtr-summary'));
-  return JSON.stringify(series === 'lab' ? labHistory(file, metric) : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson)));
+  const history = series === 'whtr' ? derivedHistory(file, nowIso, metric === 'whtr-summary')
+    : series === 'lab' ? labHistory(file, metric) : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson));
+  const state = chartState(history.rows.filter(row => row.status === 'active').map(row => row.day), history.metric);
+  return JSON.stringify(state.kind === 'single' ? { ...history, singleReadingLine: state.line } : history);
 }
 
 /** The core and catalogue blood tests a typed name finds, best first, as JSON (health-core labSearch,

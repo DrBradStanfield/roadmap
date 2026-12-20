@@ -31,11 +31,14 @@ it('a heading entering the band is the current section', () => {
     vi.spyOn(h, 'getBoundingClientRect').mockImplementation(() => ({ top: tops[id] } as DOMRect));
   }
   const view = render(<SectionNav topics={[{ id: 'skin', title: 'Skin' }, { id: 'bloodTests', title: 'Blood tests' }]} onJump={() => {}}/>);
+  const frame = vi.fn().mockReturnValue(1);
+  vi.stubGlobal('requestAnimationFrame', frame);
   const watched = observers.find(o => o.el.id === 'mh-topic-bloodTests')!;
   // The band's bottom edge, from the observer's own rootMargin: "0px 0px -<n>px 0px".
   const bottom = 900 + parseFloat(watched.options!.rootMargin!.split(' ')[2]) * (watched.options!.rootMargin!.split(' ')[2].endsWith('%') ? 9 : 1);
   tops.bloodTests = bottom - 1; // scrolling up, it just entered the band
   act(() => { watched.cb([{ isIntersecting: true, target: watched.el } as IntersectionObserverEntry], {} as IntersectionObserver); });
+  act(() => frame.mock.calls[0][0]());
   expect(view.container.querySelector('[aria-current="location"]')!.textContent).toBe('Blood tests');
 });
 
@@ -54,4 +57,29 @@ it('rechecks the section when opening the table shifts a heading past the whole 
   top = -100;
   view.rerender(nav(true));
   expect(current()).toBe('Blood tests');
+});
+
+it('tracks a long wrapper scroll and resize in one frame per burst', () => {
+  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  const frame = vi.fn();
+  vi.stubGlobal('requestAnimationFrame', frame.mockReturnValue(1));
+  const wrapper = document.body.appendChild(document.createElement('div'));
+  const heading = wrapper.appendChild(document.createElement('h3'));
+  heading.id = 'mh-topic-supplements';
+  let top = 4000;
+  vi.spyOn(heading, 'getBoundingClientRect').mockImplementation(() => ({ top } as DOMRect));
+  const view = render(<SectionNav topics={[{ id: 'weight', title: 'Weight' }, { id: 'supplements', title: 'Supplements' }]} onJump={() => {}}/>);
+  const current = () => view.container.querySelector('[aria-current]')?.textContent;
+  expect(current()).toBe('Weight');
+  top = -600;
+  wrapper.dispatchEvent(new Event('scroll'));
+  wrapper.dispatchEvent(new Event('scroll'));
+  expect(frame).toHaveBeenCalledTimes(1);
+  act(() => frame.mock.calls[0][0]());
+  expect(current()).toBe('Supplements');
+  top = 600;
+  window.dispatchEvent(new Event('resize'));
+  act(() => frame.mock.calls[1][0]());
+  expect(current()).toBe('Weight');
 });

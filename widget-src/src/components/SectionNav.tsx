@@ -36,13 +36,28 @@ export function SectionNav({ topics, onJump, tableShown }: { tableShown?: boolea
     if (isMobile) return;
     const update = () => setActive(currentTopic(topics));
     update();
+    // A long scroll can skip the observer band entirely. Capture wrapper scrolls too.
+    let frame: number | undefined;
+    const schedule = () => {
+      frame ??= window.requestAnimationFrame(() => {
+        frame = undefined;
+        update();
+      });
+    };
     const stops = topics.flatMap(t => {
       const heading = headingOf(t.id);
       // The band ends at the reading line, so a heading fires as it crosses it, not short of it.
       const rootMargin = `0px 0px ${-Math.round(window.innerHeight - readingLine())}px 0px`;
-      return heading ? [observeVisibility(heading, update, { rootMargin })] : [];
+      return heading ? [observeVisibility(heading, schedule, { rootMargin })] : [];
     });
-    return () => { for (const stop of stops) stop(); };
+    window.addEventListener('scroll', schedule, true);
+    window.addEventListener('resize', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+      for (const stop of stops) stop();
+    };
   }, [key, isMobile, tableShown]);
   if (isMobile) return null;
   return (

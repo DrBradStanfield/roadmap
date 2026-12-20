@@ -11,6 +11,9 @@ import { trackProductEvent } from '../lib/server-api';
 describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
   it('Weight & diabetes, Sleep, Fitness, Blood pressure, Cholesterol, Cancer screening, Skin, Blood tests, Supplements, Other; an empty one hidden, Blood tests never', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
+    const controls = view.container.querySelector('.supplement-name + .supplement-controls')!;
+    expect([...controls.children].map(el => el.className)).toEqual(['supplement-dose', 'supplement-unit', 'supplement-remove']);
+    expect(view.container.querySelector('.suggestion-evidence-row .guideline-tag-clickable > span')?.textContent).toBeTruthy();
     const ORDER = ['weight', 'sleep', 'fitness', 'bloodPressure', 'cholesterol', 'screening', 'skin', 'bloodTests', 'supplements', 'other'];
     const shown = topics(view);
     expect(shown).toEqual(ORDER.filter(t => shown.includes(t)));
@@ -210,6 +213,12 @@ describe('US-62 AC21: the rows', () => {
       expect(egfr.querySelector('.md-row-meta')!.textContent).toMatch(/Calculated · Oct 2026$/);
       expect(egfr.querySelector('.md-row-prev')).not.toBeNull();
     }
+    const source = rowNamed(view, '[data-topic="bloodTests"]', 'eGFR')!;
+    fireEvent.click(source);
+    const shown = view.container.querySelector('.md-page .md-row');
+    expect(shown?.textContent).toBe(source.textContent);
+    expect(shown?.matches('button')).toBe(false);
+    expect(!!shown?.querySelector('svg')).toBe(!!source.querySelector('svg'));
   });
 
   it('a lab eGFR the plan uses: the one row says "Lab result" and opens the lab\'s page, which links to creatinine; no second eGFR row', async () => {
@@ -223,6 +232,7 @@ describe('US-62 AC21: the rows', () => {
     const page = view.container.querySelector<HTMLElement>('.md-page')!;
     expect(within(page).getByRole('button', { name: 'Creatinine' })).toBeTruthy();
     expect(page.querySelector('.md-page-latest-value')?.textContent).toBe('38');
+    expect(page.querySelector('.md-row')).toBeNull();
   });
 
   it('Cholesterol leads with ApoB, LDL, total, HDL, then non-HDL when the plan works it out, triglycerides and Lp(a)', async () => {

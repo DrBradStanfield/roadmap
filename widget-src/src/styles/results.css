@@ -365,12 +365,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 
 .guideline-tag {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   font-size: 13px;
+  min-width: 0;
+}
+
+.guideline-tag > span {
   color: var(--color-gray-medium);
   background: var(--color-gray-bg, #f5f5f5);
   border: 1px solid var(--color-gray-border);
@@ -382,9 +387,11 @@
 
 .guideline-tag-clickable {
   cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
 }
 
-.guideline-tag-clickable:hover {
+.guideline-tag-clickable:hover > span {
   background: var(--color-gray-border);
 }
 

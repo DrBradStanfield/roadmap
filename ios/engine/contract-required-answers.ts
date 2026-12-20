@@ -126,7 +126,7 @@ const historyRow = z.object({
 const marker = z.object({ id: text, day: text, label: text }).check(z.meta({ id: 'HistoryMarker' }));
 export const HISTORY = z.object({
   metric: text, label: text, unit: text, rows: z.array(historyRow), unitsNote: word,
-  trend: maybe(numbers), excluded: flag, markers: maybe(z.array(marker)),
+  trend: maybe(numbers), excluded: flag, markers: maybe(z.array(marker)), singleReadingLine: word,
 }).check(z.meta({ id: 'MetricHistory' }));
 
 // Undo and seen go back to the engine unchanged.
