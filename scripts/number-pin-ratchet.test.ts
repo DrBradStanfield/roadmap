@@ -56,8 +56,8 @@ const HELP =
   'not a substring of JSON.stringify or of stored text (parse it and check the value): a timestamp or an id holds the digits now and then (docs/gotchas.md, 2026-11-11).';
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
-// Stored text is serialized JSON too. A raw `localStorage.getItem(...)`, `sessionStorage.getItem(...)`,
-// `readFileSync(...)` or `await res.text()` holds timestamps and ids exactly as JSON.stringify does (docs/gotchas.md 2026-12-17, 0e9bbe645).
+// Stored text and response bodies are often serialized JSON. A raw `localStorage.getItem(...)`, `sessionStorage.getItem(...)`,
+// `readFileSync(...)` or `await res.text()` then holds timestamps and ids the same way (docs/gotchas.md 2026-12-17, 0e9bbe645).
 const SERIALIZED_CALLEE = /^(JSON\.stringify|(?:window\.)?(?:localStorage|sessionStorage)\.getItem|(?:fs\.)?readFileSync|.+\.text)$/;
 const unwrap = (e: ts.Expression): ts.Expression => {
   let x = e;
