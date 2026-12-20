@@ -2,7 +2,7 @@
 // sections the page holds, in order, sticky beside them; the one being read
 // is marked (aria-current).
 // Not drawn on a phone, where the three jump pills stay (iPhone parity; no room for more, US-62 AC33).
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { observeVisibility } from '../lib/observe-visibility';
 import { useIsMobile } from '../lib/useIsMobile';
 
@@ -25,8 +25,19 @@ function currentTopic(topics: NavTopic[]): string | undefined {
   return current;
 }
 
+type NavState = { mode: 'following'; id?: string } | { mode: 'going-to'; id: string };
+type NavEvent = { kind: 'jump'; id: string } | { kind: 'read' | 'resume'; id?: string };
+
+export function transition(state: NavState, event: NavEvent): NavState {
+  if (event.kind === 'jump') return { mode: 'going-to', id: event.id };
+  if (event.kind === 'read' && state.mode === 'going-to') return state;
+  if (state.mode === 'following' && state.id === event.id) return state;
+  return { mode: 'following', id: event.id };
+}
+
 export function SectionNav({ topics, onJump, tableShown }: { tableShown?: boolean; topics: NavTopic[]; onJump: (id: string) => void }) {
-  const [active, setActive] = useState<string | undefined>(topics[0]?.id);
+  const [state, dispatch] = useReducer(transition, { mode: 'following', id: topics[0]?.id });
+  const active = state.id;
   const isMobile = useIsMobile();
   const key = topics.map(t => t.id).join(' ');
   // A heading crossing the band near the top of the screen (the viewport, whatever element
@@ -34,7 +45,7 @@ export function SectionNav({ topics, onJump, tableShown }: { tableShown?: boolea
   // Desktop only: a phone shows the pills, and its list does no work.
   useEffect(() => {
     if (isMobile) return;
-    const update = () => setActive(currentTopic(topics));
+    const update = () => dispatch({ kind: 'read', id: currentTopic(topics) });
     update();
     // A long scroll can skip the observer band entirely. Capture wrapper scrolls too.
     let frame: number | undefined;
@@ -59,6 +70,32 @@ export function SectionNav({ topics, onJump, tableShown }: { tableShown?: boolea
       for (const stop of stops) stop();
     };
   }, [key, isMobile, tableShown]);
+  useEffect(() => {
+    if (state.mode !== 'going-to') return;
+    const resume = () => dispatch({ kind: 'resume', id: currentTopic(topics) });
+    if (isMobile || !topics.some(t => t.id === state.id)) return resume();
+
+    // No movement means no scrollend. Once movement starts, trust native scrollend
+    // or wait for a quiet interval on older browsers.
+    let settle = window.setTimeout(resume, 150);
+    const scrolling = () => {
+      window.clearTimeout(settle);
+      if (document.onscrollend === undefined) settle = window.setTimeout(resume, 150);
+    };
+    const keyDown = (event: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) resume();
+    };
+    const events = ['scrollend', 'wheel', 'touchmove', 'pointerdown'];
+    for (const name of events) window.addEventListener(name, resume, true);
+    window.addEventListener('keydown', keyDown, true);
+    window.addEventListener('scroll', scrolling, true);
+    return () => {
+      window.clearTimeout(settle);
+      for (const name of events) window.removeEventListener(name, resume, true);
+      window.removeEventListener('keydown', keyDown, true);
+      window.removeEventListener('scroll', scrolling, true);
+    };
+  }, [state, key, isMobile]);
   if (isMobile) return null;
   return (
     <nav className="mh-nav no-print" aria-label="My health sections">
@@ -69,7 +106,7 @@ export function SectionNav({ topics, onJump, tableShown }: { tableShown?: boolea
               href={`#mh-topic-${t.id}`}
               className={`mh-nav-link${active === t.id ? ' mh-nav-link--active' : ''}`}
               aria-current={active === t.id ? 'location' : undefined}
-              onClick={e => { e.preventDefault(); setActive(t.id); onJump(t.id); }}
+              onClick={e => { e.preventDefault(); dispatch({ kind: 'jump', id: t.id }); onJump(t.id); }}
             >
               <span className="mh-nav-title">{t.title}</span>
             </a>

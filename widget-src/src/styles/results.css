@@ -385,24 +385,19 @@
   overflow-wrap: anywhere;
 }
 
-.guideline-tag-clickable {
-  cursor: pointer;
+/* Pills and label open the same evidence. Reserve tap space once around the row. */
+.evidence-toggle {
+  box-sizing: border-box;
   min-height: 44px;
   min-width: 44px;
-}
-
-.guideline-tag-clickable:hover > span {
-  background: var(--color-gray-border);
-}
-
-.evidence-toggle {
+  padding-block: 10px;
   font-size: 13px;
   color: var(--color-brand-text);
   cursor: pointer;
   user-select: none;
 }
 
-.evidence-toggle:hover {
+.evidence-toggle:hover .evidence-label {
   text-decoration: underline;
 }
 

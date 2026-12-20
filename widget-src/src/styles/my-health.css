@@ -390,7 +390,7 @@
   max-height: 88dvh;
   margin: auto;
   --sheet-pad: clamp(14px, 4vw, 24px);
-  padding: var(--sheet-pad);
+  padding: 0 var(--sheet-pad) var(--sheet-pad);
   border: 0;
   border-radius: 18px;
   color: inherit;
@@ -402,14 +402,17 @@
   overscroll-behavior: contain;
 }
 .mh-sheet::backdrop { background: rgb(0 0 0 / 38%); }
-.mh-sheet > .hr-library > .md-back { width: 100%; text-align: start; }
+.mh-sheet > .hr-library > .md-back { text-align: start; }
 .mh-sheet .mh-settings-head,
 .mh-sheet > .hr-library > .md-back {
   position: sticky;
   top: 0;
   z-index: 2;
   background: white;
-  margin-top: calc(-1 * var(--sheet-pad));
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--sheet-pad));
+  margin-inline: calc(-1 * var(--sheet-pad));
+  padding-inline: var(--sheet-pad);
   padding-top: var(--sheet-pad);
 }
 .mh-sheet .mh-settings-head {

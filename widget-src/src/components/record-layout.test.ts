@@ -54,11 +54,15 @@ it('ignores hidden labels and draws the divider only after active or stopped sup
   expect(cascaded(nest('mh-topic', 'mh-taken-title'), 'margin-bottom', 390)).toBe('0');
 });
 
-it('paints only the inner citation while preserving the 44px target', () => {
-  const pill = nest('health-tool', 'suggestion-card--calm', 'suggestion-evidence-row', 'span|guideline-tag guideline-tag-clickable', 'span|');
-  const target = pill.parentElement!;
-  expect(cascaded(pill, 'background', 390)).toBe('var(--bt-ink-50)');
-  expect(cascaded(target, 'font-size', 390)).toBe('13px');
-  expect(cascaded(target, 'min-height', 390)).toBe('44px');
-  expect(cascaded(target.parentElement!, 'gap', 390)).toBe('8px');
+it.each([320, 390, 1280])('US-62 AC62 wraps visible evidence inside one tap target at %ipx', width => {
+  const pill = nest('health-tool', 'suggestion-card--calm', 'suggestion-evidence-row evidence-toggle', 'span|guideline-tag', 'span|');
+  const row = pill.parentElement!.parentElement!;
+  const label = row.appendChild(document.createElement('span'));
+  label.className = 'evidence-label';
+  expect(cascaded(pill, 'background', width)).toBe('var(--bt-ink-50)');
+  expect(cascaded(pill.parentElement!, 'font-size', width)).toBe('13px');
+  expect(cascaded(row, 'min-height', width)).toBe('44px');
+  expect(cascaded(row, 'flex-wrap', width)).toBe('wrap');
+  expect(cascaded(row, 'gap', width)).toBe('8px');
+  for (const child of row.children) expect(cascaded(child, 'min-height', width)).toBeUndefined();
 });

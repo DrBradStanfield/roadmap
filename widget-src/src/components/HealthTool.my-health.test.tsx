@@ -13,7 +13,12 @@ describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const controls = view.container.querySelector('.supplement-name + .supplement-controls')!;
     expect([...controls.children].map(el => el.className)).toEqual(['supplement-dose', 'supplement-unit', 'supplement-remove']);
-    expect(view.container.querySelector('.suggestion-evidence-row .guideline-tag-clickable > span')?.textContent).toBeTruthy();
+    const evidence = view.container.querySelector('.suggestion-evidence-row[role="button"]:has(.guideline-tag)')!;
+    expect(evidence.querySelector('.evidence-label')?.textContent).toContain('Why this suggestion?');
+    const citation = evidence.querySelector('.guideline-tag > span')!;
+    expect(citation.textContent).toBeTruthy();
+    fireEvent.click(citation);
+    expect(evidence.getAttribute('aria-expanded')).toBe('true');
     const ORDER = ['weight', 'sleep', 'fitness', 'bloodPressure', 'cholesterol', 'screening', 'skin', 'bloodTests', 'supplements', 'other'];
     const shown = topics(view);
     expect(shown).toEqual(ORDER.filter(t => shown.includes(t)));
