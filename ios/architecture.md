@@ -2637,7 +2637,12 @@ app" (Brad 2026-11-23). Pinned by
   widens with the breath and settles snug, which a scale says in one track where moving every point would not.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
-  divider under the heading, one hairline between rows, none after the last.
+  divider under the heading, one hairline between rows, none after the last. **One card (US-73 AC24, 2026-12-21):**
+  every plan card is a `PlanCardView` of `SuggestionRow`s; each topic's runs of one category and priority join into
+  one card (`PlanCard.grouped`, in `cardSection`); no card or card heading draws an icon, the topic's heading does.
+  A row is closed to its title, Sources mark and chevron (US-73 AC18, 2026-12-21); its `expanded` state opens
+  `SuggestionDetails` (the description first), then the product block and Dismiss. A card's `anchor` is its first
+  suggestion's, so a joined run keeps tour tip 2's target.
 - **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows
   (`record-medicine-rows.ts`) and edit in one sheet. Step-up answers stay in the file untouched.
   **Amendment (2026-12-21, US-06 AC38).** A recorded Metformin formulation and dose adds an editable row below

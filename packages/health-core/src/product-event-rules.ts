@@ -54,6 +54,7 @@ const rules: Partial<Record<ProductEventName, Rule>> = {
   signin_opened: { required: ['placement'], words: { placement: SIGNIN_PLACEMENTS } },
   guide_opened: { optional: ['placement'], words: { placement: GUIDE_PLACEMENTS } },
   upload_labs_opened: { required: ['placement'], words: { placement: UPLOAD_LABS_PLACEMENTS } },
+  suggestion_opened: nameOnly,
   record_unreadable_kept: { optional: ['count'] },
   blood_tests_unified: { optional: ['moved', 'folded', 'keptApart'] },
   measurement_added: { required: ['measure'] },

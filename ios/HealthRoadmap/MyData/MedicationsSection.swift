@@ -15,7 +15,7 @@ struct MedicationsSection: View {
             Section {
                 // One card, as the Nutrition card: its heading row, then the class rows with a hairline between each (Brad 2026-12-09).
                 VStack(alignment: .leading, spacing: 0) {
-                    CardHeading(category: "medication", title: "Medications") { EmptyView() }
+                    CardHeading(title: "Medications") { EmptyView() }
                     CardRows(rows) { row in
                         Button { show(row) } label: { MedicineRowView(row: row).padding(.horizontal, 16).padding(.vertical, 14) }
                             .buttonStyle(.plain)

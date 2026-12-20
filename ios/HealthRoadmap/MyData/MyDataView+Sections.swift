@@ -73,14 +73,14 @@ extension MyDataView {
         }
     }
 
-    /// Plan cards in the plan's own card style. A card on screen is the plan shown, which the
-    /// review prompt waits for (US-25 AC10); the first Weight & diabetes card carries tour tip 2.
-    /// The missing-waist card has a row under it to the measuring steps.
+    /// Plan cards in the plan's own card style, each run of one category and priority as one card (`PlanCard.grouped`).
+    /// A card on screen is the plan shown, which the review prompt waits for (US-25 AC10); the first Weight & diabetes
+    /// card carries tour tip 2. The missing-waist card has a row under it to the measuring steps.
     @ViewBuilder
     private func cardSection(_ cards: [PlanCard], page: HealthPage, heading: String? = nil, footer: String? = nil) -> some View {
         if !cards.isEmpty {
             Section {
-                ForEach(cards, id: \.anchor) { card in
+                ForEach(PlanCard.grouped(cards), id: \.anchor) { card in
                     let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion), footer: cardFoot(for: card))
                         .onAppear { planCard(.cardAppeared(card.anchor)) }
                         .onDisappear { planCard(.cardDisappeared(card.anchor)) }

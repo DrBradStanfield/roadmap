@@ -142,11 +142,12 @@ final class RecordDesignPassTests: XCTestCase {
 
     // MARK: Layout (US-73)
 
-    /// A plan card whose description runs to several lines, with sources behind its tap.
-    private func longCard() throws -> PlanCard {
+    /// A plan card whose description runs to several lines, with sources behind its tap (none with `evidence` false).
+    private func longCard(evidence: Bool = true) throws -> PlanCard {
         let description = "About 89g of protein a day (based on 73.8 kg). With lower kidney function, protein needs are often lower, "
             + "so ask your doctor before you raise it. Spread it across the day's meals."
-        let json = #"{"id":"protein-target","category":"nutrition","priority":"info","title":"Daily protein: 89g","description":"\#(description)","reason":"Why","references":[{"label":"Ref A","url":"https://example.org/a"}]}"#
+        let sources = evidence ? #","reason":"Why","references":[{"label":"Ref A","url":"https://example.org/a"}]"# : ""
+        let json = #"{"id":"protein-target","category":"nutrition","priority":"info","title":"Daily protein: 89g","description":"\#(description)"\#(sources)}"#
         return PlanCard(category: "nutrition", priority: "info", suggestions: [try JSONDecoder().decode(Suggestion.self, from: Data(json.utf8))])
     }
 
@@ -165,16 +166,49 @@ final class RecordDesignPassTests: XCTestCase {
         return window
     }
 
-    /// US-73 AC18: a closed card shows its whole description; nothing ends in "…".
-    func testAClosedCardShowsItsWholeDescription_US73_AC18() throws {
+    /// US-73 AC18: a card is closed to its title, which keeps the person's number ("Daily protein: 89g"), and shows none of
+    /// its description; opened, it shows the whole description, nothing ending in "…".
+    func testACardIsClosedToItsTitleAndOpensToItsWholeDescription_US73_AC18() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
-        let probe = CutProbe()
-        let card = PlanCardView(card: try longCard()).frame(width: 343).textRenderer(probe)
-        let shown = try window(card.fixedSize(horizontal: false, vertical: true), size: CGSize(width: 375, height: 800))
-        defer { shown.isHidden = true }
-        XCTAssertGreaterThan(probe.log.drawn, 0)
-        XCTAssertEqual(probe.log.cut, 0, "no text cut short")
-        XCTAssertGreaterThan(probe.log.lines, 2, "the description runs past two lines")
+        let closed = CutProbe()
+        let card = PlanCardView(card: try longCard()).frame(width: 343).textRenderer(closed)
+        let shownClosed = try window(card.fixedSize(horizontal: false, vertical: true), size: CGSize(width: 375, height: 800))
+        defer { shownClosed.isHidden = true }
+        XCTAssertGreaterThan(closed.log.drawn, 0)
+        XCTAssertEqual(closed.log.cut, 0, "the title is not cut short")
+        XCTAssertEqual(closed.log.lines, 1, "closed: the title's one line, no description")
+
+        let open = CutProbe()
+        let opened = SuggestionDetails(suggestion: try XCTUnwrap(try longCard().suggestions.first)).frame(width: 343).textRenderer(open)
+        let shownOpen = try window(opened.fixedSize(horizontal: false, vertical: true), size: CGSize(width: 375, height: 800))
+        defer { shownOpen.isHidden = true }
+        XCTAssertEqual(open.log.cut, 0, "no text cut short")
+        XCTAssertGreaterThan(open.log.lines, 2, "opened: the description runs past two lines")
+    }
+
+    /// US-73 AC25: a closed card whose text holds a safety line says "Read before starting" under its title, drawn in the
+    /// closed row as more text than the title alone; a card without the mark, or with one that does not read, says nothing more.
+    func testAClosedCardWithACautionSaysSoUnderItsTitle_US73_AC25() throws {
+        func suggestion(_ caution: String?) throws -> Suggestion {
+            let mark = caution.map { #","caution":\#($0)"# } ?? ""
+            let json = #"{"id":"supplement-omega3","category":"supplements","priority":"info","title":"Omega-3","description":"Text."\#(mark)}"#
+            return try JSONDecoder().decode(Suggestion.self, from: Data(json.utf8))
+        }
+        XCTAssertEqual(try suggestion("true").cautionLine, "Read before starting")
+        XCTAssertNil(try suggestion("false").cautionLine)
+        XCTAssertNil(try suggestion(nil).cautionLine, "no mark (an older engine): no line")
+        XCTAssertNil(try suggestion(#""yes""#).cautionLine, "a mark that does not read: no line, and the card still reads")
+
+        guard #available(iOS 18, *) else { throw XCTSkip("the drawn check needs iOS 18's TextRenderer") }
+        func drawnTexts(_ s: Suggestion) throws -> Int {
+            let probe = CutProbe()
+            let card = PlanCardView(card: PlanCard(category: "supplements", priority: "info", suggestions: [s])).frame(width: 343).textRenderer(probe)
+            let shown = try window(card.fixedSize(horizontal: false, vertical: true), size: CGSize(width: 375, height: 800))
+            defer { shown.isHidden = true }
+            XCTAssertEqual(probe.log.cut, 0, "nothing cut short")
+            return probe.log.drawn
+        }
+        XCTAssertGreaterThan(try drawnTexts(try suggestion("true")), try drawnTexts(try suggestion(nil)), "closed: the title, then the caution line drawn too")
     }
 
     /// US-73 AC19: My health draws what the person takes and the add control first, under "What you take", then the
@@ -211,11 +245,12 @@ final class RecordDesignPassTests: XCTestCase {
         }
     }
 
-    /// US-73 AC20: a card's description is drawn in the primary ink, not faint grey: in light appearance its darkest
-    /// strokes are near black, in dark near white. Read from the drawn pixels of the description's last line.
+    /// US-73 AC20: an opened card's description is drawn in the primary ink, not faint grey: in light appearance its
+    /// darkest strokes are near black, in dark near white. Read from the drawn pixels of the description's last line.
     func testACardsDescriptionIsDrawnInThePrimaryInk_US73_AC20() throws {
+        let suggestion = try XCTUnwrap(try longCard(evidence: false).suggestions.first)
         for style in [UIUserInterfaceStyle.light, .dark] {
-            let view = PlanCardView(card: try longCard()).frame(width: 343).fixedSize(horizontal: false, vertical: true)
+            let view = SuggestionDetails(suggestion: suggestion).frame(width: 343).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color(.systemGroupedBackground))
             let shown = try window(view, size: CGSize(width: 375, height: 500), style: style)
             defer { shown.isHidden = true }
@@ -229,7 +264,7 @@ final class RecordDesignPassTests: XCTestCase {
             let (stride, step) = (cg.bytesPerRow, cg.bitsPerPixel / 8)
             let grey = { (x: Int, y: Int) in (0..<3).map { Int(bytes[y * stride + x * step + $0]) }.reduce(0, +) / 3 }
             let ground = grey(cg.width / 2, 2) // the card's own ground, above its words
-            // The last row with ink is the description's last line (the card ends with it while closed).
+            // The last row with ink is the description's last line (with no evidence, the opened part ends with it).
             let inked = (0..<cg.height).filter { y in (0..<cg.width).contains { abs(grey($0, y) - ground) > 60 } }
             let last = try XCTUnwrap(inked.last)
             let band = inked.filter { $0 > last - Int(12 * image.scale) }

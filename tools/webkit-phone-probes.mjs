@@ -113,7 +113,7 @@ const probeControlFonts = (page, where, log) => advisory(where, 'control fonts',
 export async function probeMyHealthTargets(page, where, log = console.log) {
   await probeControlFonts(page, where, log);
   await advisory(where, 'tap targets', log, async () => {
-    const areas = await page.evaluate(collectHitAreas, ['.evidence-toggle', '.hr-storage-link', '.source-code-link', '.privacy-notice-link a']);
+    const areas = await page.evaluate(collectHitAreas, ['.suggestion-head', '.hr-storage-link', '.source-code-link', '.privacy-notice-link a']);
     assertHitAreas(areas);
     return areas;
   });

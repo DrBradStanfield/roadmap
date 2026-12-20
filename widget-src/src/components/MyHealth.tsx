@@ -211,7 +211,7 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
       {section?.ownershipLine && <p className="us-ownership no-print">{section.ownershipLine}</p>}
     </>;
     return (
-      <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`} ref={id === 'supplements' ? plan.supplementsRef : undefined}>
+      <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
         <TopicHeading title={title} icon={id} id={`mh-topic-${id}`} action={upload}/>
         {id === 'bloodTests' ? (
           <div className="section-card section-card--bt mh-rows-card">

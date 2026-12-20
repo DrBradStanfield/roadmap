@@ -137,6 +137,19 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         XCTAssertEqual(grouped[0].suggestions.count, 2)
     }
 
+    /// US-73 AC24: grouping runs in every topic, so an engine-grouped card that draws its heading (Nutrition) keeps it
+    /// when a card of its category and priority joins it; a run that starts with a single card has none, as before.
+    func testAHeadedGroupKeepsItsHeadingWhenACardJoinsIt_US73_AC24() throws {
+        let one = try JSONDecoder().decode(Suggestion.self, from: JSONSerialization.data(withJSONObject: Self.suggestion))
+        let headed = PlanCard(category: "nutrition", priority: "info", suggestions: [one, one])
+        let single = PlanCard(category: "nutrition", priority: "info", suggestions: [one])
+        let joined = PlanCard.grouped([headed, single])
+        XCTAssertEqual(joined.count, 1)
+        XCTAssertEqual(joined[0].suggestions.count, 3)
+        XCTAssertFalse(joined[0].hidesHeading, "Nutrition's heading stays")
+        XCTAssertTrue(PlanCard.grouped([single, headed])[0].hidesHeading, "a run led by a single card has no heading")
+    }
+
     func testCloudEraseRequiresOnlySuccessAndErased() throws {
         for json in [
             #"{"success":false,"erased":true}"#,

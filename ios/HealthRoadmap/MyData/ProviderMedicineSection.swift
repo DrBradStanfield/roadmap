@@ -39,7 +39,7 @@ struct ProviderMedicineSection: View {
         if case .listed(let current, let past) = page.list {
             Section {
                 VStack(alignment: .leading, spacing: 0) {
-                    CardHeading(category: "medication", title: "From Health Records") { EmptyView() }
+                    CardHeading(title: "From Health Records") { EmptyView() }
                     if let title = page.review.rowTitle {
                         Button { page.send(.open) } label: {
                             HStack(spacing: 12) {

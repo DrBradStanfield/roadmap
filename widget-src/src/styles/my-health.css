@@ -101,6 +101,7 @@
 }
 .mh-person-btn:focus-visible,
 .mh-pill:focus-visible,
+.suggestion-card--calm .suggestion-head:focus-visible,
 .mh-head-text-btn:focus-visible,
 .health-tool .hr-library :is(button, summary, a):focus-visible,
 .health-tool .mh-nav-link:focus-visible {
@@ -231,54 +232,65 @@
   border: 0;
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-  padding: 16px;
+  padding: 2px 16px;
   transform: none;
   animation: none;
 }
-.suggestion-card--calm .suggestion-header {
+/* A card's title is a disclosure (US-73 AC18): the heading holds the button, which holds the title, "Sources" and the
+   chevron, at least 44px to press. */
+.suggestion-card--calm .suggestion-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 6px;
-  min-height: 0;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.suggestion-card--calm .suggestion-title,
-.suggestion-card--calm .suggestion-title a,
-.suggestion-card--calm .suggestion-body:hover .suggestion-title {
+.suggestion-card--calm .suggestion-title-text,
+.suggestion-card--calm .suggestion-head-text { flex: 1; }
+/* A closed card with a safety line: a quiet second line under the title (US-73 AC25), in the amber grade text. */
+.suggestion-card--calm .suggestion-caution {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-grade-warn-text);
+}
+.suggestion-card--calm .suggestion-title {
   color: var(--color-text);
   font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
-  margin: 0 0 4px;
+  margin: 0;
 }
+.suggestion-card--calm .suggestion-sources,
+.suggestion-card--calm .suggestion-chevron { flex-shrink: 0; font-size: 13px; color: var(--color-text-secondary); }
+.suggestion-card--calm .suggestion-open { padding-bottom: 6px; }
+.suggestion-card--calm .suggestion-open > * + * { margin-top: 10px; }
 .suggestion-card--calm .suggestion-desc {
   color: var(--color-text-secondary);
   font-size: 15px;
   line-height: 1.5;
   margin: 0;
 }
-.suggestion-card--calm .evidence-toggle {
-  color: var(--color-brand-text);
-}
+.suggestion-card--calm .suggestion-link { display: inline-block; font-size: 15px; font-weight: 500; color: var(--color-brand-text); }
+.suggestion-card--calm .evidence-label { margin: 0; font-size: 15px; font-weight: 600; color: var(--color-text); }
 .suggestion-card--calm .guideline-tag > span {
   background: var(--bt-ink-50);
   border-color: transparent;
   color: var(--color-text-secondary);
 }
-.suggestion-card--calm .suggestion-subsection {
-  border: 0;
-  border-top: 1px solid var(--bt-ink-100);
-  border-radius: 0;
-  background: none;
-  padding: 12px 0 0;
-  margin: 12px 0 0;
-}
-.suggestion-card--calm .grouped-subsections > .suggestion-subsection:first-child {
-  border-top: 0;
-  padding-top: 0;
-  margin-top: 0;
-}
+.suggestion-card--calm .suggestion-subsection { border-top: 1px solid var(--bt-ink-100); }
+.suggestion-card--calm > .mh-card:first-child > .suggestion-subsection:first-child { border-top: 0; }
 
 /* Medicines: a plain group under the section's own title (AC20, AC28). */
 .mh-group-label {
