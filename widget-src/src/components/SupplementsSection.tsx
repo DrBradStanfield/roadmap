@@ -9,7 +9,7 @@ import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { supplementLayout, SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
-import { canAddTypedSupplement, supplementDoseSave, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
+import { supplementDoseSave, supplementSearchOptions, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
 import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
@@ -105,26 +105,23 @@ useEffect(() => {
   const allOptions = available.filter(
     opt => !activeSupplements.some(s => s.supplementKey === opt.key),
   );
-  // The name is the search trimmed and cut to 100 code points, as on the iPhone, whose search box has no limit either (US-06 AC31).
-  const trimmedSearch = typedSupplementName(supplementSearch);
-  const filteredOptions = trimmedSearch
-    ? allOptions.filter(opt => supplementNameKey(opt.name).includes(supplementNameKey(trimmedSearch)))
-    : allOptions;
-  // A typed name with no exact preset match can always be added as a custom
-  // supplement — this must NOT be gated on filteredOptions having matches, or
-  // a supplement matching no preset can never be added.
-  // A name already taken is hidden too, as a preset is: re-adding it would clear its dose (US-06 AC1a).
-  const canAddCustomSupplement = canAddTypedSupplement(trimmedSearch, allOptions.map(o => o.name), takenSupplementNames(supplements));
-
+  // The search's rows, health-core's on both clients (US-06 AC36): the matches in list order, then the typed name last
+  // when it is new. The name is the search trimmed and cut to 100 code points (AC31); a name already taken gets no row (AC1a).
+  const { options } = supplementSearchOptions(supplementSearch, allOptions, takenSupplementNames(supplements));
+  // At most eight matches show; the typed name's row is never cut.
+  const shownOptions = options.filter((o, i) => o.kind === 'custom' || i < 8);
   const addSupplement = (key: string, name: string, defaultDose?: number, defaultUnit?: string) => {
     setSupplementDoseDrafts(prev => ({ ...prev, [key]: undefined }));
     onSupplementChange(key, name, defaultDose ?? null, defaultUnit ?? null);
     closeSupplementAdd({ type: 'added' }); // the focus back on the row, not lost to the page (AC30c)
   };
-  const addCustomSupplement = () => {
-    const { supplementKey, supplementName } = customSupplementAdd(trimmedSearch, supplements);
+  const addCustomSupplement = (name: string) => {
+    const { supplementKey, supplementName } = customSupplementAdd(name, supplements);
     addSupplement(supplementKey, supplementName);
   };
+  const choose = (option: typeof options[number]) => option.kind === 'choice'
+    ? addSupplement(option.choice.key, option.choice.name, option.choice.defaultDose, option.choice.defaultUnit)
+    : addCustomSupplement(option.name);
 
   return (
     <div className="section-card">
@@ -240,14 +237,14 @@ useEffect(() => {
             onChange={e => send({ type: 'typed', query: e.target.value })}
             onKeyDown={e => {
               // Return adds the exact match, else the list's first option, else the typed name (AC30e).
-              if (e.key !== 'Enter' || e.nativeEvent.isComposing || !trimmedSearch) return;
+              const typed = typedSupplementName(supplementSearch);
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing || !typed) return;
               e.preventDefault();
-              const pick = filteredOptions.find(o => supplementNameKey(o.name) === supplementNameKey(trimmedSearch)) ?? filteredOptions[0];
-              if (pick) addSupplement(pick.key, pick.name, pick.defaultDose, pick.defaultUnit);
-              else if (canAddCustomSupplement) addCustomSupplement();
+              const pick = options.find(o => o.kind === 'choice' && supplementNameKey(o.choice.name) === supplementNameKey(typed)) ?? options[0];
+              if (pick) choose(pick);
             }}
           />
-          {showSupplementDropdown && (filteredOptions.length > 0 || canAddCustomSupplement) && (
+          {showSupplementDropdown && shownOptions.length > 0 && (
             // A press in the list keeps the focus in the search, so its blur never closes it first.
             // A tap chooses from its touchend, whose target is the option under the finger. Its
             // default prevented, no mousedown or click follows to land where WebKit's tap
@@ -262,25 +259,16 @@ useEffect(() => {
                 e.preventDefault();
                 option.click();
               }}>
-              {filteredOptions.slice(0, 8).map(opt => (
+              {shownOptions.map(option => (
                 <button
-                  key={opt.key}
+                  key={option.kind === 'choice' ? option.choice.key : 'custom'}
                   type="button"
-                  className="supplement-dropdown-item"
-                  onClick={() => addSupplement(opt.key, opt.name, opt.defaultDose, opt.defaultUnit)}
+                  className={option.kind === 'choice' ? 'supplement-dropdown-item' : 'supplement-dropdown-item supplement-custom'}
+                  onClick={() => choose(option)}
                 >
-                  {opt.name}
+                  {option.kind === 'choice' ? option.choice.name : `+ Add "${option.name}"`}
                 </button>
               ))}
-              {canAddCustomSupplement && (
-                <button
-                  type="button"
-                  className="supplement-dropdown-item supplement-custom"
-                  onClick={addCustomSupplement}
-                >
-                  + Add "{trimmedSearch}"
-                </button>
-              )}
             </div>
           )}
           </>)}

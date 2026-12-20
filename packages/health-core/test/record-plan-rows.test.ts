@@ -1,8 +1,13 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { buildRecordScreen } from '../src/record-screen';
+import { createEmptyFile, type RoadmapFile } from '../src/roadmap-file';
 import { phonePlanRows } from '../src/record-plan-rows';
 
+/** No PSA saved and no screening question: the rows below do not turn on them. */
+const none = { psa: { latest: null }, screenings: [], screeningNote: null };
+
 it('uses caller ids for tile pages and both eGFR links', () => {
-  const rows = phonePlanRows({ labTests: [{ series: 'lab', metric: 'egfr' }], egfr: { source: 'lab' } }, [],
+  const rows = phonePlanRows({ ...none, labTests: [{ series: 'lab', metric: 'egfr' }], egfr: { source: 'lab' } }, [],
     subject => subject.kind === 'core' ? 'page-' + subject.metric : 'test-' + subject.kind);
   expect(rows.tilePages).toHaveProperty('page-waist', ['whtr']);
   expect(rows.tilePages).not.toHaveProperty('waist');
@@ -14,12 +19,62 @@ it('uses caller ids for tile pages and both eGFR links', () => {
 // shows it as an extra.
 it('names the page that shows the eGFR value when the row opens creatinine', () => {
   const idOf = (subject: { kind: string; metric?: string }) => subject.kind === 'core' ? 'page-' + subject.metric : 'test-' + subject.kind;
-  const calculated = phonePlanRows({ labTests: [], egfr: { source: 'calculated' } }, [], idOf);
+  const calculated = phonePlanRows({ ...none, labTests: [], egfr: { source: 'calculated' } }, [], idOf);
   expect(calculated.egfrOpens).toBe('page-creatinine');
   expect(calculated.egfrOnPage).toBe('page-creatinine');
-  const lab = phonePlanRows({ labTests: [{ series: 'lab', metric: 'egfr' }], egfr: { source: 'lab' } }, [], idOf);
+  const lab = phonePlanRows({ ...none, labTests: [{ series: 'lab', metric: 'egfr' }], egfr: { source: 'lab' } }, [], idOf);
   expect(lab.egfrOnPage).toBeNull();
   // A lab eGFR the record holds no lab row for opens creatinine, which then shows it.
-  expect(phonePlanRows({ labTests: [], egfr: { source: 'lab' } }, [], idOf).egfrOnPage).toBe('page-creatinine');
-  expect(phonePlanRows({ labTests: [], egfr: null }, [], idOf).egfrOnPage).toBeNull();
+  expect(phonePlanRows({ ...none, labTests: [], egfr: { source: 'lab' } }, [], idOf).egfrOnPage).toBe('page-creatinine');
+  expect(phonePlanRows({ ...none, labTests: [], egfr: null }, [], idOf).egfrOnPage).toBeNull();
+});
+
+// US-77 AC48: whether Blood tests lists the saved PSA is decided once, here, for both clients (listsPsa): the pure table,
+// then the record screen both clients read, for a man the prostate question is asked of and a woman it is not.
+const NOW = '2026-12-15T00:00:00.000Z';
+const prostate = [{ groups: [{ id: 'colorectal' }, { id: 'prostate' }] }];
+const other = [{ groups: [{ id: 'colorectal' }] }];
+const latest = { id: 'psa-1', value: '1.2', day: '2026-11-01' };
+
+describe('phonePlanRows listsPsa (US-77 AC48)', () => {
+  it.each([
+    ['a saved PSA with no prostate question', latest, other, null, true],
+    ['a saved PSA with no screening question at all', latest, [], null, true],
+    ['a saved PSA while the prostate question shows it', latest, prostate, null, false],
+    ['a saved PSA while the screening note stands in for every question', latest, prostate, 'No screening applies.', true],
+    ['no PSA saved, no prostate question', null, other, null, false],
+    ['no PSA saved, the prostate question asks for one', null, prostate, null, false],
+  ])('%s', (_name, psa, screenings, screeningNote, lists) => {
+    const rows = phonePlanRows({ labTests: [], egfr: null, psa: { latest: psa }, screenings, screeningNote }, [], () => 'id');
+    expect(rows.listsPsa).toBe(lists);
+  });
+});
+
+function record(sex: 'male' | 'female', psa: boolean): RoadmapFile {
+  const file = createEmptyFile({ deviceId: 'test', now: NOW });
+  file.profile = { ...file.profile, sex, birthYear: 1970, birthMonth: 1, heightCm: 175 };
+  if (psa) {
+    file.measurements = [{
+      id: 'psa-1', recordedAt: '2026-11-01', metricType: 'psa', value: 1.2, createdAt: NOW,
+      source: 'manual', status: 'active', correctsId: null, externalId: null,
+    } as RoadmapFile['measurements'][number]];
+  }
+  return file;
+}
+
+const screen = (file: RoadmapFile) => buildRecordScreen(file, NOW, {}, {
+  idOf: (s) => JSON.stringify(s), documentShelf: () => null, products: null,
+}).myData;
+
+describe('the record screen both clients read (US-77 AC48)', () => {
+  it('a man of 56 is asked the prostate question, so his saved PSA is not listed again under Blood tests', () => {
+    const data = screen(record('male', true));
+    expect(data.screenings.some((s) => s.groups.some((g) => g.id === 'prostate'))).toBe(true);
+    expect(data.planRows.listsPsa).toBe(false);
+  });
+
+  it('a woman of 56 is not, so her saved PSA is listed under Blood tests; with none saved, nothing is', () => {
+    expect(screen(record('female', true)).planRows.listsPsa).toBe(true);
+    expect(screen(record('female', false)).planRows.listsPsa).toBe(false);
+  });
 });

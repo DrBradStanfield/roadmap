@@ -92,7 +92,12 @@ struct AddBloodTestSheet: View {
     /// The record's tests: the core ones, PSA, then its lab tests. PSA only with a value or
     /// with the prostate screening group on screen, where the plan asks for it (review R9).
     static func held(_ data: MyData) -> [MyData.Row] {
-        data.bloodTests + (data.psa.latest != nil || HealthPage.asksProstate(data) ? [data.psa] : []) + (data.labTests ?? [])
+        data.bloodTests + (data.psa.latest != nil || asksProstate(data) ? [data.psa] : []) + (data.labTests ?? [])
+    }
+
+    /// Whether the screening questions include prostate, where PSA is asked for and shown.
+    private static func asksProstate(_ data: MyData) -> Bool {
+        data.screeningNote == nil && data.screenings.contains { $0.groups.contains { $0.id == "prostate" } }
     }
 
     private var items: [Item] { Self.items(typed: typed, held: held, found: found, searches: searches) }

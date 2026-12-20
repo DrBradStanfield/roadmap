@@ -58,6 +58,7 @@ const CALLS: Record<string, unknown[]> = {
   moveTestJson: [JSON.stringify({ kind: 'eligible', record: SAMPLE, deviceId: 'phone', now: NOW, choicesJson: '{}', units: 'si', lpaUnit: 'nmol/L' })],
   bpSysAdvance: ['120', ''],
   supplementDoseSaveJson: [JSON.stringify({ text: '5', stored: null, shown: '' })],
+  supplementSearchJson: [JSON.stringify({ search: 'm', choices: [{ key: 'magnesium', name: 'Magnesium' }], taken: [] })],
   uploadVerdictsJson: [JSON.stringify({ files: [{ name: 'a.pdf', bytes: 1 }] })],
   cloudOnline: [],
   phoneUnitSystem: ['en-US', 'America/New_York', 'ussystem', 'ussystem'],

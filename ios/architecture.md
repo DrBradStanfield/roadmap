@@ -282,6 +282,15 @@ three forms; a later Android app follows the same three:
   dose to send or refuses in that sentence; an engine without the door saves nothing and shows the
   generic engine failure (US-25 AC74). The typing guard's widths stay native constants: they run per
   keystroke.
+  **Three more moves to the engine (2026-12-20).** The add-a-supplement search's rows come from the optional
+  door `supplementSearchJson` (health-core `supplementSearchOptions`, US-06 AC36), asked in `.task(id:)` as the
+  blood test search asks `labSearchJson`: matches first, the typed name last, on both clients; Swift's name
+  filter and compare rules are deleted, and without the door the list is empty. My health's heading and shortcut
+  words come from the screen answer's optional `myData.topicLabels` (health-core `TOPICS`, US-73 AC23); Swift keeps
+  each topic's symbol and tint (`HealthTopic.style`). Blood tests lists a saved PSA where the optional
+  `myData.planRows.listsPsa` says so (US-77 AC48); without it, no PSA there. Both fields read leniently and keep the
+  bridge id; the supplement sheets' answer types moved to `EngineSupplements.swift` so the optional answers stay
+  under the size cap.
 
 ### D3 · Clinical fixes ship over the air, signed (Brad, 2026-10-21; built 2026-10-22, US-25 AC18)
 

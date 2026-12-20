@@ -19,13 +19,21 @@ export interface PhonePlanRows {
   egfrOnPage: string | null;
   /** The tiles each row's page shows, by row id. */
   tilePages: Record<string, string[]>;
+  /** Whether Blood tests lists the saved PSA as a plain row (US-77 AC48): it has a value and no prostate screening
+   *  question shows it. Both clients read it; PSA is never graded. */
+  listsPsa: boolean;
 }
 
 type Row = { metric: string; series?: string | null };
+type Screenings = { psa: { latest: unknown }; screenings: ReadonlyArray<{ groups: ReadonlyArray<{ id: string }> }>; screeningNote: string | null };
+
+/** Whether the screening questions shown include prostate's, where PSA is asked for and shown. */
+const asksProstate = ({ screenings, screeningNote }: Screenings) =>
+  screeningNote === null && screenings.some((section) => section.groups.some((group) => group.id === 'prostate'));
 
 /** The plan rows for one screen answer: its My health rows and, while the plan has sections, its tiles.
  *  The caller supplies the page ids, including the lab row hidden by eGFR. */
-export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } | null }, tiles: readonly StatTile[], idOf: (subject: ValueSubject) => string): PhonePlanRows {
+export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } | null } & Screenings, tiles: readonly StatTile[], idOf: (subject: ValueSubject) => string): PhonePlanRows {
   const bmi = tiles.find(t => t.key === 'bmi');
   const nonHdl = tiles.some(t => t.key === 'nonHdl');
   const labEgfrHeld = data.labTests.some((r) => r.series === 'lab' && r.metric === LAB_EGFR);
@@ -42,5 +50,6 @@ export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } 
       [idOf({ kind: 'core', metric: 'waist' })]: ['whtr'],
       [idOf({ kind: 'core', metric: 'total_cholesterol' })]: ['nonHdl'],
     },
+    listsPsa: data.psa.latest !== null && !asksProstate(data),
   };
 }
