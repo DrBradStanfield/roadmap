@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 process.env.KLAVIYO_API_KEY = 'pk_test_dummy';
 process.env.KLAVIYO_LIST_ID = 'TESTLIST';
 
+import * as Sentry from '@sentry/react-router';
 import {
   computeCaptureTrend,
   getKlaviyoCaptureStats,
@@ -190,6 +191,25 @@ describe('Klaviyo failure logging keeps the address off the console', () => {
     for (const call of warn.mock.calls) {
       expect(JSON.stringify(call)).not.toContain(ADDRESS);
     }
+  });
+
+  it.each([190, 195, 199, 200])('sends Sentry an error text with no part of the address when it starts at character %i', async (start) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const capture = vi.spyOn(Sentry, 'captureException').mockImplementation(() => '');
+    failWith('x'.repeat(start - 1) + ' ' + ADDRESS + ' is not valid');
+    await subscribeToKlaviyo({ email: ADDRESS });
+    const extra = capture.mock.calls[0][1] as { extra: { errorText: string } };
+    expect(extra.extra.errorText.length).toBeLessThanOrEqual(200);
+    expect(extra.extra.errorText.startsWith('x'.repeat(start - 1) + ' ')).toBe(true);
+    expect(extra.extra.errorText.slice(start)).not.toMatch(/synth|example|invalid/);
+  });
+
+  it('sends Sentry an error text unchanged when it holds no address', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const capture = vi.spyOn(Sentry, 'captureException').mockImplementation(() => '');
+    failWith('list is closed');
+    await subscribeToKlaviyo({ email: ADDRESS });
+    expect((capture.mock.calls[0][1] as { extra: { errorText: string } }).extra.errorText).toBe('list is closed');
   });
 
   it('logs status only when a suppression fails', async () => {
