@@ -27,7 +27,7 @@ describe('US-03 AC2a: a synchronous throw from the save', () => {
         .mockImplementationOnce(() => { throw new Error('test sync throw'); })
         .mockImplementation(async () => new Map());
       render(<ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'waist' }} history={[]} labValues={[]}
-        ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
+        ctx={{ unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
       const add = screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement;
       fireEvent.change(screen.getByRole('textbox'), { target: { value: '90' } });
       await act(async () => { fireEvent.click(add); });
@@ -53,7 +53,7 @@ describe('US-03 AC2a: a synchronous throw from the save', () => {
       const onSave = vi.fn(async () => new Map());
       const onWeightAnswered = vi.fn().mockImplementationOnce(() => { throw new Error('test answer failed'); });
       render(<ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'weight' }} history={[]} labValues={[]}
-        ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}
+        ctx={{ unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}
         onWeightAnswered={onWeightAnswered}/>);
       const add = screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement;
       fireEvent.change(screen.getByRole('textbox'), { target: { value: '84' } });

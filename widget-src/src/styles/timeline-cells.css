@@ -211,14 +211,7 @@
   line-height: 1.1;
 }
 
-.bt-status-tick {
-  width: 14px;
-  height: 2.5px;
-  border-radius: 2px;
-  background: transparent;
-  opacity: 0.85;
-}
-/* Min-height slot so swapping a tick for an error message doesn't shift the
+/* Min-height slot so showing an error message doesn't shift the
    input above. Min (not fixed) so a wrapped error message can extend down. */
 .bt-cell-foot {
   min-height: var(--bt-foot-h);
@@ -229,10 +222,6 @@
 }
 /* Both blood pressure halves wrong: each error on its own line (US-13 AC10). */
 .bt-vitals-bp-inputs + .bt-cell-foot { flex-direction: column; }
-.bt-status-tick.bt-status-ok    { background: var(--bt-ok); }
-.bt-status-tick.bt-status-warn  { background: var(--bt-warn); }
-.bt-status-tick.bt-status-bad   { background: var(--bt-bad); }
-.bt-status-tick.bt-status-none  { background: transparent; }
 
 .bt-cell-input {
   border-left: 2px solid var(--color-brand);

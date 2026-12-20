@@ -41,7 +41,7 @@ let ValuePage: typeof import('./ValuePage').ValuePage;
 let HistoryLightboxHost: typeof import('../../standalone/history-lightbox').HistoryLightboxHost;
 const page = () => (
   <ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} history={[ldl('l2', 3.1, '2026-07-01'), ldl('l1', 2.8, '2026-06-01')]} labValues={[]}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>
+    ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>
 );
 
 beforeEach(async () => {

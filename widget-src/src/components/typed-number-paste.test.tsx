@@ -75,11 +75,11 @@ function Cell() {
 function Bp() {
   const [sys, setSys] = useState('');
   const [dia, setDia] = useState('');
-  return <BpInputCell sys={sys} dia={dia} previewStatus={null} onSysChange={setSys} onDiaChange={setDia} onEnter={() => {}}/>;
+  return <BpInputCell sys={sys} dia={dia} onSysChange={setSys} onDiaChange={setDia} onEnter={() => {}}/>;
 }
 const valuePage = (subject: { kind: 'core'; metric: 'waist' } | { kind: 'bp' }) => {
   const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={[] as ApiMeasurement[]} labValues={[]}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
+    ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
   return [...view.container.querySelectorAll('form.md-add input[type="text"]')] as HTMLInputElement[];
 };
 

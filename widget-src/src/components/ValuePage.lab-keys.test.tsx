@@ -28,7 +28,7 @@ const LABS = [lab('a1', 50, 'U/L', T1), lab('a2', 60, 'U/L', T2), lab('a3', 70, 
 function page(labValues: ApiLabValue[]) {
   const props = (l: ApiLabValue[]) => ({
     tiles: [], onOpen: () => {}, subject: { kind: 'lab' as const, seriesKey: 'ferritin' }, history: [], labValues: l,
-    ctx: { grading: { sex: 'male' as const }, plan: null, unitOf: () => 'si' as const }, onSave: vi.fn(), onCorrect: vi.fn(),
+    ctx: { unitOf: () => 'si' as const }, onSave: vi.fn(), onCorrect: vi.fn(),
     onClose: () => {}, dirtyRef: { current: false },
   });
   const view = render(<ValuePage {...props(labValues)}/>);

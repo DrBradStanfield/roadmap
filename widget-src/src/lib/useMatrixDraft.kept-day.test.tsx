@@ -27,7 +27,7 @@ const keptDate = (key: string) => JSON.parse(localStorage.getItem(key)!).value.d
 function bloodGrid() {
   const onSaveBatch: Mock = vi.fn().mockResolvedValue(new Map());
   const view = render(<BloodTestTimeline bloodTestHistory={[]} unitSystem="si" unitOverrides={{}} onToggleFieldUnit={() => ({ from: 'si', to: 'conventional' })}
-    onSaveBatch={onSaveBatch} onCorrectValue={vi.fn()} isSaving={false} grading={{}} hasApiResponse/>);
+    onSaveBatch={onSaveBatch} onCorrectValue={vi.fn()} isSaving={false} hasApiResponse/>);
   return { view, onSaveBatch, date: view.getByLabelText('Choose draft batch date') as HTMLInputElement };
 }
 
@@ -73,7 +73,7 @@ describe('US-03 AC5a: a kept draft whose day the calendar does not have comes ba
     keep(VITALS_DRAFT_KEY, '2025-02-29', { weight: '80' });
     const onSave: Mock = vi.fn().mockResolvedValue(new Map());
     const view = render(<StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={onSave} onCorrectValue={vi.fn()} formStage={4}
-      plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
+      unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
     const weight = draftCell(view.container, 'Weight');
     expect([(view.getByLabelText('Choose draft date') as HTMLInputElement).value, header(view.container), weight.value]).toEqual([TODAY, '26 Nov', '80']);
     expect(keptDate(VITALS_DRAFT_KEY)).toBeUndefined();

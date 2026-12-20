@@ -32,12 +32,12 @@ const draftDay = (root: HTMLElement) => root.querySelector<HTMLInputElement>('in
 
 function bloodGrid() {
   return render(<BloodTestTimeline bloodTestHistory={[row('r1', 'ldl', 3.2)]} unitSystem="si" unitOverrides={{}}
-    onToggleFieldUnit={turnFrom('si')} onSaveBatch={async () => new Map()} onCorrectValue={async () => 'ok'} isSaving={false} grading={{}} hasApiResponse/>);
+    onToggleFieldUnit={turnFrom('si')} onSaveBatch={async () => new Map()} onCorrectValue={async () => 'ok'} isSaving={false} hasApiResponse/>);
 }
 
 function vitalsGrid() {
   return render(<StartingInfoVitals vitalsHistory={[row('w1', 'weight', 80)]} unitSystem="si" onSave={vi.fn(async () => new Map())}
-    onCorrectValue={vi.fn(async () => 'ok' as const)} formStage={4} plan={null} unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
+    onCorrectValue={vi.fn(async () => 'ok' as const)} formStage={4} unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
 }
 
 describe('US-03 AC19: the grids name each typed cell by its test and day', () => {

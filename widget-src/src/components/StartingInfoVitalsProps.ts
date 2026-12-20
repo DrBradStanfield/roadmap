@@ -4,7 +4,6 @@ import type { MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, type FormStage, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
-import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import type { CorrectFn, Refused, SaveTask } from '../lib/matrix-save';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
 
@@ -26,12 +25,6 @@ export interface StartingInfoVitalsProps {
   onCorrectValue?: CorrectFn;
   /** At stage 1 the weight draft cell pulses until it holds a valid weight (US-62 AC13). */
   formStage: FormStage;
-  /** What the plan was computed from (US-06 AC5): its age sets the
-   *  blood-pressure target, its weight target (kg) the weight line and its
-   *  validated height (cm) the waist line. Null until there is a plan. */
-  plan: Pick<PlanBasis, 'age' | 'idealBodyWeight' | 'heightCm'> | null;
-  /** A known minor, plan or no plan: no adult weight or BP target or colour (US-07 AC6). */
-  knownMinor?: boolean;
   /** The weight cell's answer (`neverLands`: a past day's), its ref, and its rest: the landing (US-62 AC25b). */
   onWeightAnswered?: (neverLands?: boolean) => void;
   weightRef?: (el: HTMLInputElement | null) => void;
@@ -67,7 +60,7 @@ type SimpleRowConfig = {
   label: string;
 };
 type BpRowConfig = { kind: 'bp'; label: string };
-export type RowConfig = SimpleRowConfig | BpRowConfig;
+type RowConfig = SimpleRowConfig | BpRowConfig;
 
 export const ROWS: RowConfig[] = [
   { kind: 'simple', metric: 'weight', field: 'weightKg', label: 'Weight' },
