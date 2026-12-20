@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { beforeAll, expect, it, vi } from 'vitest';
-import { act, fireEvent, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import { libraryIndex } from '@roadmap/health-core/library/catalogue';
 import { libraryLabels } from '@roadmap/health-core/library/labels';
 import { RECORDS, show, rowNamed } from './HealthTool.my-health.test-helpers';
+import { HealthTool } from './HealthTool';
+import { seedGuest } from '../testing/health-tool-harness';
 import { recordScreen } from '../lib/roadmap-data';
 
 vi.mock('./HistoryPanel', () => ({ TimeSeriesChart: () => null, MixedUnitsNote: () => null }));
@@ -113,4 +115,31 @@ it.each([
   expect(view.container.querySelector('.hr-library article')).toBeNull();
   expect(link.closest('[hidden]')).toBeNull();
   if (place === 'screening sheet') expect(sheet?.open).toBe(true);
+});
+
+it('US-79 AC33 shows closed questions on an empty record and returns to ApoB on dialog cancel', async () => {
+  await seedGuest({});
+  const view = render(<HealthTool/>);
+  const name = 'How do I lower my ApoB?';
+  const button = await view.findByRole('button', { name });
+  const topics = view.container.querySelector('.mh-topics')!;
+  expect(topics.previousElementSibling?.matches('.about-card')).toBe(true);
+  expect(topics.nextElementSibling?.matches('.plan-empty-preview')).toBe(true);
+  expect([...topics.querySelectorAll('h3')].map(h => h.textContent)).toEqual(['Weight & blood sugar', 'Blood pressure', 'Cholesterol']);
+  expect(topics.querySelectorAll('.mh-question-row')).toHaveLength(4);
+  expect(topics.querySelector('input, select, .md-row, .suggestion-card, .mh-head-text-btn')).toBeNull();
+  expect(view.queryByRole('dialog')).toBeNull();
+  fireEvent.click(button);
+  const sheet = view.getByRole('dialog', { name });
+  expect(sheet.querySelector('.hr-summary')?.textContent).toBeTruthy();
+  fireEvent(sheet, new Event('cancel', { cancelable: true }));
+  expect(view.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(button);
+
+  vi.stubGlobal('scrollTo', vi.fn());
+  fireEvent.click(view.getByText('How much protein do I need?'));
+  const link = view.getByText('Read the full guide');
+  fireEvent.click(link);
+  fireEvent.click(await within(view.getByRole('dialog')).findByText(/Back/));
+  await waitFor(() => expect(document.activeElement).toBe(link));
 });

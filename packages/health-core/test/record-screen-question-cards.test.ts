@@ -8,6 +8,7 @@ import { cardsAboveQuestions } from '../src/library/question-cards';
 import { TOPICS } from '../src/plan-sections';
 import { recordGoldenRecords, recordGrid } from '../src/record-plan.fixtures';
 import { screenCallers } from './record-screen.test-helpers';
+import { newRecord } from '../../../ios/engine/my-data';
 import { parityFixtures } from '../../../ios/engine/fixtures.mjs';
 
 const NOW = '2026-10-21T08:00:00.000Z';
@@ -61,4 +62,15 @@ it.each(callers)('$name US-77 AC32: a known minor with no height is offered the 
   const { plan: shown } = draw(JSON.stringify(minorNoHeight));
   expect(shown.questions?.topics.weight?.amongCards).toEqual(['protein']);
   expect(shown.questions?.cards.map(card => card.id)).toEqual(['protein']);
+});
+
+const allQuestions = ['weight-sugar', 'protein', 'apob', 'blood-pressure'];
+describe.each(callers)('$name US-79 AC33', ({ draw }) => {
+  it.each([
+    ['empty record', newRecord(NOW, DEVICE, 'en-NZ', 'Pacific/Auckland'), allQuestions],
+    ['full adult record', sample, allQuestions],
+    ['known minor', minorNoHeight, ['protein']],
+  ] as const)('offers the question cards for %s', (_, record, expected) => {
+    expect(draw(JSON.stringify(record)).plan.questions?.cards.map(card => card.id)).toEqual(expected);
+  });
 });
