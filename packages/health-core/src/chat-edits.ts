@@ -62,8 +62,8 @@ type MedicationKey = (typeof MEDICATION_KEYS)[number];
 
 /** Each medication question's own answers, as its form saves them, with the form's words. */
 export const MEDICATION_ANSWERS: Record<MedicationKey, ReadonlyArray<{ value: string; label: string }>> = {
-  statin: STATIN_NAMES, ezetimibe: EZETIMIBE_OPTIONS, statin_escalation: escalationOptions(null), pcsk9i: PCSK9I_OPTIONS,
-  bempedoic_acid: BEMPEDOIC_ACID_OPTIONS, glp1: GLP1_NAMES, glp1_escalation: escalationOptions(null), sglt2i: SGLT2I_NAMES,
+  statin: STATIN_NAMES, ezetimibe: EZETIMIBE_OPTIONS, statin_escalation: escalationOptions(), pcsk9i: PCSK9I_OPTIONS,
+  bempedoic_acid: BEMPEDOIC_ACID_OPTIONS, glp1: GLP1_NAMES, glp1_escalation: escalationOptions(), sglt2i: SGLT2I_NAMES,
   metformin: METFORMIN_OPTIONS,
 };
 /** The drug names a drug question takes that the form does not list (Brad 2026-11-02): drug-shaped by the class's

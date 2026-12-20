@@ -376,6 +376,11 @@ describe('recordMedicationForm', () => {
     expect(field(form, 'statin').hint).toBeUndefined();
   });
 
+  it('shows no dose question when the GLP-1 answer is No', () => {
+    const form = recordMedicationForm({ glp1: { drug: 'no', dose: null } });
+    expect(keys(form)).not.toContain('glp1_dose');
+  });
+
   it('shows an unrecorded dose as "Add dose", not pickable', () => {
     const form = recordMedicationForm({ statin: { drug: 'atorvastatin', dose: null } });
     expect(field(form, 'statin_dose').options![0]).toEqual({ value: '', label: 'Add dose', disabled: true });

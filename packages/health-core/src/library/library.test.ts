@@ -209,6 +209,7 @@ describe('the library imports no engine module', () => {
     });
     const inputs = Object.keys(result.metafile.inputs).map((path) => relative(ROOT, resolve(ROOT, path)));
     expect(inputs.length).toBeGreaterThan(1);
+    // Keep medication-form.ts on the list to catch its reintroduction into the bundle.
     const banned = ['suggestions.ts', 'plan.ts', 'calculations.ts', 'medication-form.ts', 'medication-cascades.ts', 'evidence-medicines.ts', 'evidence-flags.ts'];
     expect(inputs.filter((path) => banned.some((b) => path.endsWith(`/${b}`)))).toEqual([]);
     expect(inputs.filter((path) => !path.startsWith('packages/health-core/src/library/'))).toEqual([]);

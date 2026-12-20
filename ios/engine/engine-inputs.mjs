@@ -79,6 +79,7 @@ export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = ['psa-schedule.ts', 'reminder-sch
  *  screening-inputs.ts import them, as data the engine never runs for a card. */
 export const EXCLUDED_INPUTS = [
   ...RECORD_PLAN_EXCLUDED.filter((path) => !PLAN_EXCLUDED_THE_IPHONE_ALLOWS.includes(path)),
+  // Keep medication-hints.ts on the list to catch its reintroduction into the bundle.
   'egfr-links.ts', 'medication-hints.ts', 'reference-hints.ts',
 ];
 

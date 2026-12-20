@@ -14,7 +14,7 @@ import { formatGradedReading, getDisplayLabel } from './units-display';
 export { joinWithAnd, medicinesShown } from './suggestions-context';
 export { REDUCE_ALCOHOL_ID } from './suggestions-lifestyle';
 export { weightMedicationTrigger, type WeightMedicationTrigger } from './suggestions-metabolic';
-export { lipidMarkerFor, lipidTargetSentence, type LipidMarker } from './suggestions-lipids';
+export { lipidMarkerFor, type LipidMarker } from './suggestions-lipids';
 export { US_SUPPLEMENT_DESCRIPTIONS } from './suggestions-supplements';
 
 /**
