@@ -17,6 +17,7 @@ import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
 import { useDebouncedSave } from '../lib/useDebouncedSave';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
+import { useOnPageHide } from '../lib/page-hide';
 import { blockBadNumericKeys, refuseTypedPast } from '../lib/blood-test-cell';
 import { HeightBoxes } from '../components/HeightField';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
@@ -97,6 +98,12 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
   // The weight and waist commit as the vitals grid's cells do: on leaving their boxes. A height
   // still waiting on its timer goes with them (live check 2026-11-18).
   useSaveOnLeave(dayRow, () => { heightTimer.cancel(); void save(FIELDS); });
+  // A closing tab fires no leave. Before the page-hide write: a height waiting on its timer on any hide, as About
+  // you's; the weight and waist in their boxes on a close only, as the full app's weight box (US-74 AC4a).
+  useOnPageHide((closing) => {
+    const waiting = heightTimer.take();
+    if (closing || waiting) void save(closing ? FIELDS : ['height'], true);
+  });
   // The next step waits for every valid entry to be kept: a height typed a moment ago is saved first (review R6).
   const follow = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();

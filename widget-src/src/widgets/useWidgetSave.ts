@@ -24,7 +24,7 @@ export function useWidgetSave(args: {
   now: MutableRefObject<{ boxes: Boxes; system: UnitSystem }>;
   setBoxes: Dispatch<SetStateAction<Boxes>>;
   setDays: Dispatch<SetStateAction<Days>>;
-}): (fields: readonly Field[]) => Promise<boolean> {
+}): (fields: readonly Field[], atOnce?: boolean) => Promise<boolean> {
   const { now, setBoxes, setDays } = args;
   // The erase this tree was mounted under: every save it asks, queued or not, writes under it or not at all (US-75 AC8).
   const erase = useTreeErase();
@@ -35,7 +35,8 @@ export function useWidgetSave(args: {
   // Saves run one after another: the queue's tail, as useLongitudinalSave's savesRef, not a mode.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  return (fields) => {
+  // `atOnce`: run now, not behind the queue, so the store holds its writes before the caller returns (a page hide's write).
+  const save = (fields: readonly Field[], atOnce = false): Promise<boolean> => {
     const { boxes: snapshot, system: unit } = now.current;
     const { values, entered } = readBoxes(snapshot, unit);
     const asked = new Set([...fields, ...state.current!.unsaved].filter((f) => entered.has(f) && values[INPUT_OF[f]] !== undefined));
@@ -54,7 +55,9 @@ export function useWidgetSave(args: {
         step({ type: 'failed', chosen, seen: seenAfterFailure(state.current!.seen, values, chosen, outcome.staged) });
         return false;
       }
-      const refused = new Set(outcome.refused);
+      // At once, a field found changed may be an earlier save's own row, its write unanswered: not marked a conflict, asked again behind it.
+      const again = atOnce ? outcome.changed : [];
+      const refused = new Set([...outcome.refused, ...again]);
       const settled = new Set([...chosen].filter((f) => !refused.has(f)));
       // Each settled box now holds the record's value, with its day, unless it
       // was typed in since this save began: that box is newer than the save (C6, R5).
@@ -69,18 +72,20 @@ export function useWidgetSave(args: {
         for (const f of ['weight', 'waist'] as const) if (settled.has(f)) out[f] = days[f];
         return out;
       });
-      const { waistKept } = step({ type: 'stored', settled, saved: outcome.saved, changed: outcome.changed, seen: seenWith(state.current!.seen, settled) });
+      const { waistKept } = step({ type: 'stored', settled, saved: outcome.saved, changed: outcome.changed.filter((f) => !again.includes(f)), seen: seenWith(state.current!.seen, settled) });
       // waist_widget_saved goes once per page view, once a waist is kept and a ratio exists (Brad 2026-11-18, review R9).
       if (waistKept && !pageView.savedCounted && resultsFor(record, unit)?.whtr) {
         pageView.savedCounted = true;
         trackProductEvent('waist_widget_saved');
       }
+      if (again.length > 0) void save(again);
       // A refused entry is not kept (one typed under an older erase among them): the next step stays (US-74 AC4).
       return refused.size === 0 && state.current!.unsaved.size === 0;
     };
-    const next = queue.current.then(run);
-    queue.current = next.catch(() => undefined);
+    const next = atOnce ? run() : queue.current.then(run);
+    queue.current = (atOnce ? Promise.all([queue.current, next]) : next).catch(() => undefined);
     return next.catch(() => false);
   };
+  return save;
 }
 

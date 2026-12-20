@@ -5051,6 +5051,63 @@
    "whole:object threw erasePhoneJson: recordText is not the contract's type"
   ]
  },
+ "checkArgs.guideLinkFor": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw guideLinkFor: place is not the contract's type",
+   "0/0:null threw guideLinkFor: place is not the contract's type",
+   "0/0:undefined threw guideLinkFor: place is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw guideLinkFor: place is not the contract's type",
+   "0/0:minus threw guideLinkFor: place is not the contract's type",
+   "0/0:half threw guideLinkFor: place is not the contract's type",
+   "0/0:huge threw guideLinkFor: place is not the contract's type",
+   "0/0:nan threw guideLinkFor: place is not the contract's type",
+   "0/0:inf threw guideLinkFor: place is not the contract's type",
+   "0/0:true threw guideLinkFor: place is not the contract's type",
+   "0/0:array threw guideLinkFor: place is not the contract's type",
+   "0/0:object threw guideLinkFor: place is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "0/1:delete threw guideLinkFor: key is not the contract's type",
+   "0/1:null threw guideLinkFor: key is not the contract's type",
+   "0/1:undefined threw guideLinkFor: key is not the contract's type",
+   "0/1:empty returned \"accepted\"",
+   "0/1:word returned \"accepted\"",
+   "0/1:digits returned \"accepted\"",
+   "0/1:zero threw guideLinkFor: key is not the contract's type",
+   "0/1:minus threw guideLinkFor: key is not the contract's type",
+   "0/1:half threw guideLinkFor: key is not the contract's type",
+   "0/1:huge threw guideLinkFor: key is not the contract's type",
+   "0/1:nan threw guideLinkFor: key is not the contract's type",
+   "0/1:inf threw guideLinkFor: key is not the contract's type",
+   "0/1:true threw guideLinkFor: key is not the contract's type",
+   "0/1:array threw guideLinkFor: key is not the contract's type",
+   "0/1:object threw guideLinkFor: key is not the contract's type",
+   "0/1:long returned \"accepted\"",
+   "0/1:padded returned \"accepted\"",
+   "whole:undefined threw guideLinkFor: place is not the contract's type",
+   "whole:null threw guideLinkFor: place is not the contract's type",
+   "whole:string threw guideLinkFor: place is not the contract's type",
+   "whole:number threw guideLinkFor: place is not the contract's type",
+   "whole:array threw guideLinkFor: place is not the contract's type",
+   "whole:object threw guideLinkFor: place is not the contract's type"
+  ]
+ },
  "checkArgs.healthWritesJson": {
   "edges": [
    "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\",\"__proto__\":\"abc\"}]",

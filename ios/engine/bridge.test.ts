@@ -140,6 +140,7 @@ describe('bridge contract (US-25 AC18)', () => {
       args: ['id'], call: ['waistHeight'], envelope: true,
       shape: { scene: { version: 'number', layers: [{ name: 'string' }] }, palette: 'object', contrastWeight: 'number', minimumStroke: 'number', miterLimit: 'number', figureLabel: 'string', replayLabel: 'string' },
     },
+    guideLinkFor: { args: ['place', 'key'], call: ['value', 'blood_pressure'], envelope: true, shape: { id: 'string', title: 'string', label: 'string' } }, // US-77 AC44
     onboardingPlanJson: { // US-54 AC14
       args: ['ask'], envelope: true,
       call: [JSON.stringify({ profile: { sex: true, birth: false, height: false }, hasWeight: false, weightDay: null, today: '2026-10-26', healthAsked: false, onlyMissing: false, fromHealth: ['sex'] })],

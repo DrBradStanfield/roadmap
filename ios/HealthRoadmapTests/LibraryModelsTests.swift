@@ -94,4 +94,39 @@ final class LibraryModelsTests: XCTestCase {
                        "the page is the engine's answer, whatever it names")
         XCTAssertNil(ScreeningInfo.link("endometrial", about: LibraryLink(id: "x", title: "X")), "no question, no row")
     }
+
+    /// US-77 AC44: the three guides no measure owns are linked where they belong, as health-core decides: protein at
+    /// the foot of its question card, urgent care on blood pressure's page, questions to ask beside the record's export.
+    /// Each opens a page the engine holds; no other value page or card carries one.
+    func testEachGuideInContextIsTheEnginesAnswer_US77_AC44() throws {
+        let engine = try HealthEngine()
+        let links = engine.blocking { engine in
+            [GuidePlace.question("protein"), .value("blood_pressure"), .recordExport].map { engine.guideLink($0) }
+        }
+        XCTAssertEqual(links, [
+            LibraryLink(id: "protein", title: "Protein", label: "Read the full guide"),
+            LibraryLink(id: "urgent-care", title: "When to seek urgent care", label: "When to seek urgent care"),
+            LibraryLink(id: "questions-for-doctor", title: "Questions to ask your doctor", label: "Questions to ask your doctor"),
+        ])
+        for link in links.compactMap({ $0 }) {
+            XCTAssertEqual(engine.blocking { $0.libraryRead(id: link.id) }?.page.id, link.id, "\(link.id) opens")
+        }
+        let none = engine.blocking { engine in
+            [GuidePlace.value("apob"), .value("weight"), .question("apob"), .question("blood-pressure"), .value("constructor")].map { engine.guideLink($0) }
+        }
+        XCTAssertEqual(none, [nil, nil, nil, nil, nil], "only the places health-core names carry a guide")
+    }
+
+    /// US-25 AC74, US-77 AC44: Swift keeps no copy of the places. An engine without the door links no guide anywhere.
+    func testWithoutTheDoorNoGuideIsLinked_US77_AC44() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let older = """
+            HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.guideLinkFor; return o; })(HealthEngine);
+            """
+        let without = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + older, sourceURL: nil)
+        let links = without.blocking { engine in
+            [GuidePlace.question("protein"), .value("blood_pressure"), .recordExport].map { engine.guideLink($0) }
+        }
+        XCTAssertEqual(links, [nil, nil, nil])
+    }
 }

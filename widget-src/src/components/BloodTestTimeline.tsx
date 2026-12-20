@@ -23,7 +23,7 @@ import {
   cellToSI,
   readTypedValue,
 } from '../lib/blood-test-cell';
-import { BackfillCell, DraftCell, SAME_SLOT } from './MatrixInputCells';
+import { BackfillCell, DraftCell, SAME_SLOT, cellName } from './MatrixInputCells';
 export { SAME_SLOT } from './MatrixInputCells';
 import { CommitTickButton } from './CommitTickButton';
 import { DraftDateCell } from './DraftDateCell';
@@ -373,6 +373,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                       <DraftCell
                         key={cellId}
                         metric={row.metric}
+                        name={cellName(row.label, c.date, true)}
                         display={display}
                         value={shownText(null, row.metric, row.field, typed)}
                         validationResult={checkOf(null, row.metric, row.field, typed)}
@@ -393,6 +394,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                       <BackfillCell
                         key={cellId}
                         metric={row.metric}
+                        name={cellName(row.label, c.date)}
                         display={display}
                         value={shownText(c.date, row.metric, row.field, typed)}
                         validationResult={checkOf(c.date, row.metric, row.field, typed)}
@@ -413,6 +415,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     <ValueCell
                       key={cellId}
                       metric={row.metric}
+                      name={cellName(row.label, c.date)}
                       display={display}
                       value={v}
                       comparator={comparator}

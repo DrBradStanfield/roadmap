@@ -250,3 +250,41 @@ describe('US-04 AC5: the panel', () => {
     expect(onMove).toHaveBeenCalledWith(FROM, TO, ['ldl1', 'psa1', 'fer1', 'lpa1'], {}, getShownErase());
   });
 });
+
+// US-04 AC5d: a Move that fails or is refused says why in an alert; one that lands or finds the test changed does not.
+describe('US-04 AC5d: a failed or refused Move is announced', () => {
+  it.each([
+    ['the write throws', () => vi.fn().mockRejectedValue(new Error('store threw')), () => SAVE_ERRORS.error],
+    ['the write answers an error', () => vi.fn().mockResolvedValue({ status: 'error' }), () => SAVE_ERRORS.error],
+    ['the record refuses the move', () => vi.fn().mockResolvedValue({ status: 'invalid', refusal: { ok: false, reason: 'future-date', message: 'x' } }), () => 'That day has not happened yet.'],
+  ])('%s: the panel\'s line is an alert', async (_case, onMove, words) => {
+    const { pick, moveButton, panel } = matrix(onMove());
+    pick(FROM, TO);
+    expect(within(panel()!).queryByRole('alert')).toBeNull(); // nothing to say before the press
+    fireEvent.click(moveButton());
+    await wait(0);
+    const alert = within(panel()!).getByRole('alert');
+    expect([alert.textContent, alert.className]).toEqual([words(), 'alr-add-notice']);
+  });
+
+  it.each([['lands', { status: 'ok' }], ['finds the test changed', { status: 'changed' }]])('a move that %s raises no alert', async (_case, outcome) => {
+    const { pick, moveButton, view } = matrix(vi.fn().mockResolvedValue(outcome));
+    pick(FROM, TO);
+    fireEvent.click(moveButton());
+    await wait(0);
+    expect(view.container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('a second failure is a new alert', async () => {
+    const { pick, moveButton, panel } = matrix(vi.fn().mockRejectedValue(new Error('store threw')));
+    pick(FROM, TO);
+    fireEvent.click(moveButton());
+    await wait(0);
+    const first = within(panel()!).getByRole('alert');
+    fireEvent.click(moveButton());
+    expect(within(panel()!).queryByRole('alert')).toBeNull(); // gone while the write runs
+    await wait(0);
+    expect(within(panel()!).getByRole('alert')).not.toBe(first);
+    expect(within(panel()!).getByRole('alert').textContent).toBe(SAVE_ERRORS.error);
+  });
+});

@@ -33,7 +33,7 @@ import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { usePrefillRef } from '../lib/usePrefillRef';
 import { withClaim } from '../lib/sync-claim';
 import { Sparkline, ValueCell, BatchDateCell, saveErrorText, SAVE_FAILED, useLiveRegion } from './MatrixSavedCells';
-import { BackfillCell, SAME_SLOT } from './MatrixInputCells';
+import { BackfillCell, SAME_SLOT, cellName } from './MatrixInputCells';
 import { NumericInputCell } from './NumericInputCell';
 import { DraftDateCell } from './DraftDateCell';
 import { BpInputCell } from './BpInputCell';
@@ -312,7 +312,7 @@ export function StartingInfoVitals({
                             value={shownText(null, row.metric)}
                             validationResult={typedError(null, row.metric)}
                             externalError={clashes(row.metric) || taken(row.metric) ? SAME_SLOT : refusal([null, row.metric])}
-                            placeholder="—"
+                            placeholder="—" ariaLabel={cellName(row.label, draft.date, true)}
                             wrapperClass={`bt-cell-input bt-cell-draft${formStage === 1 && row.metric === 'weight' && (!draft.values.weight || typedError(null, 'weight')) ? ' field-attention' : ''}`}
                             active={activeCell === cellId}
                             onChange={v => setSimpleDraft(row.metric, v)}
@@ -332,7 +332,7 @@ export function StartingInfoVitals({
                         // this past date via the validated save path.
                         return (
                           <BackfillCell
-                            key={cellId}
+                            key={cellId} name={cellName(row.label, c.col.date)}
                             metric={row.metric}
                             display={display}
                             value={shownText(c.col.date, row.metric)}
@@ -350,7 +350,7 @@ export function StartingInfoVitals({
                       const comparator = c.col.limits?.[row.metric];
                       return (
                         <ValueCell
-                          key={cellId}
+                          key={cellId} name={cellName(row.label, c.col.date)}
                           metric={row.metric}
                           display={display}
                           value={v}

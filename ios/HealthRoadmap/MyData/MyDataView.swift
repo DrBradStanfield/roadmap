@@ -136,7 +136,7 @@ struct MyDataView: View {
                     .partSheetDetents([.medium, .large])
             }
             .sheet(item: shown(.questionCard) { if case .questionCard(let card) = $0 { card } else { nil } }, onDismiss: { send(.gone) }) { card in
-                NavigationStack { QuestionCardSheet(card: card) }
+                NavigationStack { QuestionCardSheet(card: card, engine: store.engine) }
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
