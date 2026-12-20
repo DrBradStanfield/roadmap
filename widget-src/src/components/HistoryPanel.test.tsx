@@ -74,6 +74,7 @@ it.each([
   ['ng/mL', [30, 300], 0], ['mmol/L', [0.5, 5], 1], ['ng/mL', [0, 301], 0],
   ['kg', [72.5, 72.5], 1], ['mmHg', [80, 120], 0],
   ['mmHg', [124, 131], 0], ['mmHg', [80, 82], 0], ['kg', [72], 0],
+  ['mmol/L', [2.9, 3], 1],
   ['kg', [72.1, 72.2], 1], ['mmol/L', [1.23, 1.28], 2],
 ] as const)('AC62 %s readings %j have nice distinct ticks within reading precision', async (unit, values, places) => {
   render(<TimeSeriesChart title="History" unit={unit} color="#000000" data={values.map((y, x) => ({ x, y }))}/>);
@@ -89,5 +90,7 @@ it.each([
   expect([1, 2, 2.5, 5]).toContain(+step.toExponential(8).split('e')[0]);
   const labels = Array.from({ length: ticks.count }, (_, i) => ticks.callback(min + i * step));
   expect(new Set(labels).size).toBe(ticks.count);
-  for (const label of labels) expect(label).toBe(String(Number(Number(label).toFixed(places))));
+  const decimals = labels[0].split('.')[1]?.length ?? 0;
+  expect(decimals).toBeLessThanOrEqual(places);
+  labels.forEach((label, i) => expect(label).toBe((min + i * step).toFixed(decimals)));
 });

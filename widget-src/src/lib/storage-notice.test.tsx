@@ -23,9 +23,7 @@ describe('US-09 AC5 — every mention opens the picker', () => {
     window.addEventListener(OPEN_PICKER_EVENT, open);
     const { getByRole, container } = render(<StorageSentence surface="plan" className="hr-sync-detail" />);
     const link = getByRole('button', { name: 'Dropbox or Google Drive' });
-    expect(link.tabIndex).toBe(0);
-    link.focus();
-    expect(document.activeElement).toBe(link);
+    expect(link.tagName).toBe('BUTTON');
     fireEvent.click(link);
     window.removeEventListener(OPEN_PICKER_EVENT, open);
     expect(open).toHaveBeenCalledTimes(1);

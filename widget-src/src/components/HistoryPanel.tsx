@@ -106,7 +106,7 @@ function readingAxis(points: ChartPoint[], maxDecimals: number) {
   const count = intervals === 0 ? 5 : Math.max(4, intervals + 1);
   const start = first - Math.floor((count - 1 - intervals) / 2);
   const min = (low >= 0 ? Math.max(0, start) : start) * step;
-  return { min: min / scale, max: (min + (count - 1) * step) / scale, count };
+  return { min: min / scale, max: (min + (count - 1) * step) / scale, count, places };
 }
 
 // Generic time-series line chart — used for both core metrics and additional lab values.
@@ -155,7 +155,7 @@ export function TimeSeriesChart({
     labelsRef.current = labels;
     const keep = <T extends { display: boolean }>(id: string, label: T) => (labels.set(id, label), label);
 
-    const { min, max, count } = readingAxis(sorted, unit === 'mmHg' ? 0 : maxDecimals);
+    const { min, max, count, places } = readingAxis(sorted, unit === 'mmHg' ? 0 : maxDecimals);
     chartRef.current = new Chart(canvasRef.current, {
       type: 'line',
       data: {
@@ -252,7 +252,7 @@ export function TimeSeriesChart({
             ticks: {
               font: { size: 13 },
               count, autoSkip: false,
-              callback: (value) => `${+Number(value).toPrecision(10)}`,
+              callback: (value) => Number(value).toFixed(places),
             },
             title: { display: true, text: unit, font: { size: 13 } },
           },

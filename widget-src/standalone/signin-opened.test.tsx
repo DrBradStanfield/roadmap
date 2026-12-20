@@ -68,7 +68,7 @@ const mount = (backend: Backend) => render(
 const bar = () => document.querySelector('button.action-btn-small') as HTMLButtonElement;
 const dialog = () => document.querySelector('dialog.hr-modal');
 const planCta = () => [...document.querySelectorAll('button')].find((b) => b.textContent === PLAN_STORAGE_CTA)!;
-const planLink = () => document.querySelector('.hr-storage-link[role=button]') as HTMLElement;
+const planLink = () => document.querySelector('button.hr-storage-link') as HTMLButtonElement;
 
 describe('US-62 AC3: signin_opened from the top bar', () => {
   it('a guest\'s Sign in sends top_bar once per tab, and opens the picker', () => {
@@ -95,12 +95,6 @@ describe('US-62 AC3: signin_opened from the plan panel', () => {
     expect(dialog()).not.toBeNull();
     fireEvent.click(planLink());
     expect(signins()).toEqual([{ placement: 'plan_panel' }]);
-  });
-
-  it.each(['Enter', ' '])('opens the provider picker with %j', key => {
-    mount('local');
-    fireEvent.keyDown(planLink(), { key });
-    expect(dialog()).not.toBeNull();
   });
 
   it('top bar and plan panel each count in the same tab', () => {

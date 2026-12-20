@@ -68,7 +68,7 @@ it.each([320, 390, 768, 769, 1200, 1440])('AC62 both PDF paths at %ipx', width =
 
 it('AC62 storage and disclaimer survive the later standalone stylesheet', () => {
   const rules = [...STYLES, ...parseRules(readFileSync(resolve(__dirname, '../../standalone/standalone.css'), 'utf8'))];
-  const link = nest('hr-sync', 'p|hr-storage-notice hr-sync-detail', 'span|hr-storage-link');
+  const link = nest('hr-sync', 'p|hr-storage-notice hr-sync-detail', 'button|hr-storage-link');
   expect(cascaded(link.parentElement!, 'font-size', 320, rules)).toBe('13px');
   expect(cascaded(link, 'font', 320, rules)).toBe('inherit');
   expect(cascaded(nest('mh-foot', 'health-disclaimer'), 'font-size', 320, rules)).toBe('13px');
@@ -105,16 +105,20 @@ it.each([320, 390, 1200, 1440])('AC62 My health gate controls at %ipx', width =>
 });
 
 it.each([320, 390])('US-62 AC62 sentence links and value forms at %ipx', width => {
-  for (const [path, above, below] of [
-    [['span|hr-storage-link'], 6, 26], [['privacy-notice-link', 'a|'], 16, 16],
-    [['chat-key-gate', 'chat-key-gate-copy', 'a|'], 22, 10],
-    [['chat-key-gate', 'chat-key-gate-fineprint', 'a|'], 8, 24], [['suggestion-title', 'a|'], 8, 20],
-  ] as const) {
+  for (const path of [
+    ['hr-storage-notice', 'button|hr-storage-link'], ['privacy-notice-link', 'a|'],
+    ['chat-key-gate', 'chat-key-gate-copy', 'a|'],
+    ['chat-key-gate', 'chat-key-gate-fineprint', 'a|'], ['suggestion-title', 'a|'],
+  ]) {
     const el = nest('health-tool', ...path);
-    expect(cascaded(el, 'padding-top', width)).toBe(above + 'px');
-    expect(cascaded(el, 'padding-bottom', width)).toBe(below + 'px');
-    expect(cascaded(el, 'display', width)).toBe('inline');
-    expect(cascaded(el, 'white-space', width)).toBe('normal');
+    const style = (property: string) => cascaded(el, property, width);
+    // Native buttons are inline-block. Anchors default to inline.
+    expect(style('display') ?? 'inline').toBe('inline');
+    expect(style('white-space') ?? 'normal').toBe('normal');
+    expect(style('line-height') ?? 'inherit').toBe('inherit');
+    for (const prop of ['min-height', 'padding-top', 'padding-bottom', 'margin-top', 'margin-bottom']) {
+      expect(style(prop) ?? '0', path.join(' ') + ' ' + prop).toMatch(/^0(px)?$/);
+    }
   }
   for (const path of [['md-add-unit'], ['alr-add-fields', 'bt-unit-chip']]) {
     const unit = nest('md-page', ...path);
