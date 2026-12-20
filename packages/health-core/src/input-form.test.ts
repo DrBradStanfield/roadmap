@@ -378,6 +378,7 @@ describe('recordMedicationForm', () => {
 
   it('shows no dose question when the GLP-1 answer is No', () => {
     const form = recordMedicationForm({ glp1: { drug: 'no', dose: null } });
+    expect(keys(form)).toContain('glp1');
     expect(keys(form)).not.toContain('glp1_dose');
   });
 
