@@ -92,6 +92,9 @@ describe('US-13 AC3b: a conflict whose two sides would read the same shows one m
     ['3.401 over a saved 3.4 still reads the same one place finer, "3.40" twice, and goes no further', holding('ldl', 3.4, 'si'), ldl(3.401), 'si', both('3.40', '3.40 mmol/L', ['3.401', '3.4 mmol/L'])],
     ['a pair that differs at the display step keeps the grid\'s format: "3.1" beside "2.0 mmol/L"', holding('ldl', 2, 'si'), ldl(3.1), 'si', both('3.1', '2.0 mmol/L')],
     ['in US units: "120" beside "77 mg/dL"; the iPhone "3.1" (mmol/L) beside "77 mg/dL"', holding('ldl', 2, 'conventional'), ldl(3.1), 'conventional', both('120', '77 mg/dL', ['3.1', '77 mg/dL'])],
+    ['a printed unit spelt "mmol/l" is the grid\'s mmol/L: "3.40" beside "3.39 mmol/L" on the iPhone too', holding('ldl', ldl131, 'si'), ldl(3.4, { displayUnit: 'mmol/l' }), 'si', both('3.40', '3.39 mmol/L')],
+    ['a printed unit with a trailing space, "mmol/L ": "3.40" beside "3.39 mmol/L"', holding('ldl', ldl131, 'si'), ldl(3.4, { displayUnit: 'mmol/L ' }), 'si', both('3.40', '3.39 mmol/L')],
+    ['US units, printed "131" "mg/dl" over a saved 131.4 mg/dL: "131.0" beside "131.4 mg/dL"', holding('ldl', toCanonicalValue('ldl', 131.4, 'conventional'), 'conventional'), ldl(ldl131, { displayValue: 131, displayUnit: 'mg/dl', displaySystem: 'conventional' }), 'conventional', both('131.0', '131.4 mg/dL')],
   ] as const)('%s', (_, record, value, unit, want) => {
     expect(pairs(sides(record, value, unit))).toEqual(want);
   });

@@ -2,7 +2,7 @@
 import { UNIT_DEFS, toCanonicalValue, fromCanonicalValue, type MetricType, type UnitSystem } from './units';
 
 /** Normalise a unit string for comparison: lowercase, strip spaces + micro sign variants. */
-function normaliseUnit(raw: string): string {
+export function normaliseUnit(raw: string): string {
   return raw
     .trim()
     .toLowerCase()

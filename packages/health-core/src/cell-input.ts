@@ -96,6 +96,8 @@ export function printedNote(v: Pick<ExtractedValue, 'metric' | 'valueSI' | 'disp
  * no number (the text stays in its row, explained, and blocks Save); `same` when it is the row's shown text again (a printed
  * limit's "< 0.6" too), the shown number, or the exact value, and that value is in range, so nothing changes (US-03 AC3);
  * else `edit`, a core value in SI, a lab in its own unit.
+ * The shown text is the grid's: on a conflict row showing one more decimal (US-13 AC3b), retyping that finer number of a
+ * converted value is an edit ("131.5" over a report's 3.4 mmol/L in mg/dL; "3.39" over a printed 131 mg/dL in mmol/L).
  * Retyping the rounded display of an out-of-range value corrects it to the typed number (AC5: LDL 12.94 shown "12.9").
  * The typed number is never rounded: "3.12" over a shown "3.1" is an edit. `unit`: the one typed in (a core value's; null for
  * a lab); null, no change, when the unit does not fit the value (a system unit for a core value, an Lp(a) unit for Lp(a)
