@@ -155,3 +155,12 @@ it.each([320, 390])('US-77 AC48 saved PSA and weight history controls at %ipx', 
     expect(cascaded(button, 'letter-spacing', width)).toBe('normal');
   }
 });
+
+it.each([320, 390])('US-06 AC4 the medication list keeps each number beside its line, 44px rows at %ipx', width => {
+  const item = nest('ol|metric-chart-events', 'li|');
+  expect(cascaded(item, 'display', width)).toBe('grid');
+  expect(cascaded(item, 'grid-template-columns', width)).toBe('2em minmax(0, 1fr)');
+  expect(cascaded(nest('ol|metric-chart-events'), 'list-style', width)).toBe('none');
+  expect(cascaded(nest('ol|metric-chart-events', 'li|', 'button|'), 'min-height', width)).toBe('44px');
+  expect(cascaded(nest('ol|metric-chart-events'), 'font-size', width)).toBe('13px');
+});

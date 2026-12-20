@@ -96,7 +96,8 @@
    theme's list margins, bullets and paragraph spacing. Numbers match the
    on-canvas pin labels. */
 .metric-chart-events.metric-chart-events {
-  list-style: decimal inside;
+  list-style: none;
+  counter-reset: chart-event;
   margin: 8px 0 0;
   padding: 0;
   font-size: 13px;
@@ -104,8 +105,16 @@
   color: var(--color-text-secondary);
 }
 .metric-chart-events.metric-chart-events li {
+  /* The number sits beside its line at every width; a wide line wraps in its own column. */
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr);
+  align-items: center;
+  counter-increment: chart-event;
   margin: 0;
   padding: 0;
+}
+.metric-chart-events.metric-chart-events li::before {
+  content: counter(chart-event) ".";
 }
 .metric-chart-events.metric-chart-events button {
   appearance: none;
@@ -117,7 +126,8 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  max-width: 100%;
+  width: 100%;
+  min-height: 44px;
   overflow-wrap: anywhere;
 }
 .metric-chart-events.metric-chart-events button[aria-pressed="true"],
