@@ -13,10 +13,10 @@ import XCTest
 final class MedicineSheetTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Rows of each section this replay was checked against; a table with more or fewer fails.
-    private let checkedCounts = ["cases": 41, "openings": 10, "medicineChanges": 6]
+    private let checkedCounts = ["cases": 41, "openings": 11, "medicineChanges": 7]
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "e2f0553d0bb3172c8503e0138233dd4311d1e7bc7f6973e924b96acda8d5bcbe"
+    static let tableSHA256 = "bf1cab250c59e45274c92b7470630794f79a4d8cd0ef88e2a9fe967f8c02aa60"
 
     private enum Unknown: Error { case name(String) }
 

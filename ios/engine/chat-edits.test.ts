@@ -2,6 +2,7 @@
 // (chat-edits.ts) by health-core's own writes. The proposals are built by the
 // server's own parser (parseProposedEdit), so these run the path a real reply takes.
 import { describe, expect, it } from 'vitest';
+import { applyFormEdit } from './my-data-forms';
 import { applyEdit, newRecord } from './my-data';
 import { screenJson, chatEditsJson, applyEditJson } from './entry';
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -518,6 +519,18 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
     // A list that is not one is said once, by the review part.
     expect(preview(metric(), 'garbage').medications).toBeNull();
   });
+});
+
+it('US-06 AC38: chat records metformin XR 1000 mg as one option', () => {
+  const file = saved(metric(), 'medications', [med('metformin', 'xr_1000', 1000)]);
+  expect(med$(file, 'metformin')).toMatchObject({ drugName: 'xr_1000', doseValue: null, doseUnit: null });
+});
+
+it('US-06 AC38: the engine accepts Metformin IR 500mg/day as one option', () => {
+  const result = applyFormEdit(metric(), { kind: 'medicine', key: 'metformin', status: 'taking', drug: 'ir_500', dose: null }, NOW);
+  expect(result).toMatchObject({ ok: true, file: { medications: [
+    { medicationKey: 'metformin', drugName: 'ir_500', doseValue: null, doseUnit: null },
+  ] } });
 });
 
 it('US-06 AC38: screenJson places chat-recorded Metformin after SGLT2 only while taking it', () => {

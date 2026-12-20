@@ -2642,8 +2642,9 @@ app" (Brad 2026-11-23). Pinned by
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
   divider under the heading, one hairline between rows, none after the last.
 - **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows
-  (`record-medicine-rows.ts`) and edit in one sheet. An answer the record build does not ask (a held metformin row, a
-  step-up answer) stays in the file untouched.
+  (`record-medicine-rows.ts`) and edit in one sheet. Step-up answers stay in the file untouched.
+  **Amendment (2026-12-21, US-06 AC38).** A recorded Metformin formulation and dose adds an editable row below
+  the SGLT2 inhibitor. The sheet offers one choice for formulation and daily dose together.
 - **Health Records medicines and schema version 5 (US-78).** The phone and cloud session carry provider versions
   (`medicationRecords`) and choices (`medicationDecisions`) inside the record. The first row in either log requires
   version 5. Both stay out of chat and connector answers. The required bridge and its id stay unchanged. Hold this

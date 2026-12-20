@@ -1160,6 +1160,29 @@
         "dose": null
       },
       "written": true
+    },
+    {
+      "name": "metformin: XR 1000mg/day with 1000 mg stored",
+      "key": "metformin",
+      "record": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "answer": {
+        "key": "metformin",
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "written": true
     }
   ],
   "medicineChanges": [
@@ -1262,6 +1285,25 @@
     },
     {
       "name": "metformin: XR 1000mg/day to IR 500mg/day",
+      "key": "metformin",
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "drug": "ir_500",
+      "next": {
+        "status": "taking",
+        "drug": "ir_500",
+        "dose": {
+          "kind": "notSure"
+        }
+      }
+    },
+    {
+      "name": "metformin: XR 1000mg/day with 1000 mg stored to IR 500mg/day",
       "key": "metformin",
       "held": {
         "status": "taking",

@@ -19,7 +19,8 @@ export type RecordDrugKey = Exclude<(typeof MEDICATION_KEYS)[number], (typeof ES
 export const RECORD_DRUG_KEYS = MEDICATION_KEYS.filter((k): k is RecordDrugKey => !isEscalationKey(k));
 
 /**
- * Save one drug's row. A save that matches the held row (drug, dose and unit)
+ * Metformin's option includes its dose, so the option alone determines a match.
+ * For other medicines, a save that matches the held row (drug, dose and unit)
  * writes nothing, as the iPhone's chat edit skips one; a unit change alone is
  * written but resets no answer, as the reset reads drug and dose. A new drug or dose of a
  * statin or GLP-1 first resets that drug's held escalation answer to
@@ -29,7 +30,8 @@ export const RECORD_DRUG_KEYS = MEDICATION_KEYS.filter((k): k is RecordDrugKey =
  */
 export function saveRecordMedication(file: RoadmapFile, save: MedicationSave & { medicationKey: RecordDrugKey }, now: string): StateEditResult {
   const held = file.medications.find((m) => m.medicationKey === save.medicationKey);
-  const same = held && held.drugName === save.drugName && held.doseValue === save.doseValue && held.doseUnit === save.doseUnit;
+  const same = held && held.drugName === save.drugName &&
+    (save.medicationKey === 'metformin' || (held.doseValue === save.doseValue && held.doseUnit === save.doseUnit));
   if (same || isEscalationKey(save.medicationKey)) return { file, changeType: null };
   const { reset } = chatMedicationChange({ kind: 'medication', ...save }, file.medications, new Set());
   const answered = reset !== null && file.medications.some((m) => m.medicationKey === reset && m.drugName !== 'not_yet');

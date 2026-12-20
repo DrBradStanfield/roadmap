@@ -101,6 +101,9 @@ describe('the medicine sheet table (US-77, AC19)', () => {
     if (process.env.REGENERATE_MEDICINE_SHEET === '1') {
       const key = 'metformin';
       const held = sheetStart(rowOf(key));
+      const stored = recordMedicineRows([{ medicationKey: key, drugName: 'xr_1000', doseValue: 1000, doseUnit: 'mg' }])
+        .find(row => row.key === key)!;
+      const { status, drug, dose } = stored;
       const generated = [
         ...cases.filter(c => c.key !== key),
         ...(['taking', 'notTaking', 'notTolerated'] as const).map(status => ({
@@ -113,6 +116,7 @@ describe('the medicine sheet table (US-77, AC19)', () => {
       const starts = [
         ...openings.filter(o => o.key !== key),
         { name: 'metformin: XR 1000mg/day', key, record: { status: 'taking' as const, drug: 'xr_1000', dose: null } },
+        { name: 'metformin: XR 1000mg/day with 1000 mg stored', key, record: { status, drug, dose } },
       ].map(({ name, key, record }) => {
         const row = { ...rowOf(key), ...record };
         const held = sheetStart(row);
@@ -122,6 +126,7 @@ describe('the medicine sheet table (US-77, AC19)', () => {
       const changes = [
         ...medicineChanges.filter(c => c.key !== key),
         { name: 'metformin: XR 1000mg/day to IR 500mg/day', key, held, drug: 'ir_500' },
+        { name: 'metformin: XR 1000mg/day with 1000 mg stored to IR 500mg/day', key, held: sheetStart(stored), drug: 'ir_500' },
       ].map(c => ({ ...c, next: sheetPickMedicine(rowOf(c.key), c.held, c.drug) }));
       writeFileSync(path, JSON.stringify({ ...table, cases: generated, openings: starts, medicineChanges: changes, heldDoses }, null, 2) + '\n');
     } else expect(table.heldDoses).toEqual(heldDoses);

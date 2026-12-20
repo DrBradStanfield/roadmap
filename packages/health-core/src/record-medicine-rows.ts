@@ -78,12 +78,13 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   const stored = value === 'yes' && spec.key === 'ezetimibe' ? 'ezetimibe' : value;
   const choice = spec.choices.find((c) => c.value === stored) ?? (spec.key === 'glp1' && value === 'other' ? { value, label: 'Other GLP-1', doses: [] } : undefined);
   if (!choice) return nothing;
+  if (spec.key === 'metformin') return { ...base, status: 'taking', summary: choice.label, drug: stored, dose: null };
   const dose = held?.doseValue ?? null;
   // One-medicine classes show the dose alone ("10 mg"), or "Taking" with none; others the medicine, then its dose.
   // The row names the generic alone ("Semaglutide injection 1 mg"); the sheet lists the brands in brackets.
   const name = spec.choices.length > 1 || value === 'other' ? choice.label.replace(/\s*\(.*\)$/, '') : null;
   const unit = spec.typedDose ? 'mg' : held?.doseUnit || 'mg';
-  const summary = spec.key === 'metformin' ? choice.label : [name, dose == null ? null : `${dose} ${unit}`].filter(Boolean).join(' ') || 'Taking';
+  const summary = [name, dose == null ? null : `${dose} ${unit}`].filter(Boolean).join(' ') || 'Taking';
   return { ...base, status: 'taking', summary, drug: stored, dose, ...(unit !== 'mg' && { doseUnit: unit }) };
 }
 
