@@ -6,6 +6,7 @@ import type { SuggestionEvidence } from './evidence';
 import { BP_MEASURE_EVIDENCE, GUIDELINES_BP, REFS_BP_LIFESTYLE, SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
 import { getProteinKidneyStatus } from './kidney';
 import { proteinText, recordProteinText } from './card-wording-general';
+import { PROTEIN_CAUTION_BANDS } from './card-cautions';
 import { limitOf } from './lab-limits';
 import { EGFR_THRESHOLDS, type UnitSystem } from './units';
 import { fmtMetric, type SuggestionContext } from './suggestions-context';
@@ -55,19 +56,22 @@ type ProteinContext = Pick<SuggestionContext, 'inputs' | 'us'> & { results: Pick
 /** The protein-target card, when the plan has an ideal body weight, in the full plan's words. */
 export const proteinTargetCards = (ctx: ProteinContext): Suggestion[] => proteinCards(ctx, (g) => `Daily protein target: ${g}g`, proteinText);
 
-/** The record plan's protein card: the same grams and kidney step, in its own words (recordProteinText). */
-export const recordProteinCards = (ctx: ProteinContext): Suggestion[] => proteinCards(ctx, (g) => `Daily protein: ${g}g`, recordProteinText);
+/** The record plan's protein card: the same grams and kidney step, in its own words (recordProteinText), with a
+ *  caution in the kidney bands whose words name a doctor (US-73 AC25), read from the band that picks the words. */
+export const recordProteinCards = (ctx: ProteinContext): Suggestion[] => proteinCards(ctx, (g) => `Daily protein: ${g}g`, recordProteinText, true);
 
-function proteinCards({ inputs, results, us }: ProteinContext, title: (grams: number) => string, text: typeof proteinText): Suggestion[] {
+function proteinCards({ inputs, results, us }: ProteinContext, title: (grams: number) => string, text: typeof proteinText, cautions = false): Suggestion[] {
   const suggestions: Suggestion[] = [];
   // Protein target (core recommendation, adjusted for CKD). Needs sex, as ideal body weight does (US-07 AC8).
   if (results.idealBodyWeight !== undefined && results.proteinTarget !== undefined) {
+    const kidney = getProteinKidneyStatus(results.eGFR, !!limitOf(inputs, 'labEgfr'));
     suggestions.push({
       id: 'protein-target',
       category: 'nutrition',
       priority: 'info',
       title: title(results.proteinTarget),
-      description: text(getProteinKidneyStatus(results.eGFR, !!limitOf(inputs, 'labEgfr')), results.proteinTarget, fmtWeight(results.idealBodyWeight, us('weight'))),
+      description: text(kidney, results.proteinTarget, fmtWeight(results.idealBodyWeight, us('weight'))),
+      ...(cautions && PROTEIN_CAUTION_BANDS.includes(kidney) ? { caution: true } : {}),
     });
   }
   return suggestions;

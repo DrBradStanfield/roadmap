@@ -54,15 +54,16 @@ it('ignores hidden labels and draws the divider only after active or stopped sup
   expect(cascaded(nest('mh-topic', 'mh-taken-title'), 'margin-bottom', 390)).toBe('0');
 });
 
-it.each([320, 390, 1280])('US-62 AC62 wraps visible evidence inside one tap target at %ipx', width => {
-  const pill = nest('health-tool', 'suggestion-card--calm', 'suggestion-evidence-row evidence-toggle', 'span|guideline-tag', 'span|');
+it.each([320, 390, 1280])('US-62 AC62 an opened card wraps its guideline tags, and its title row is one 44px tap target at %ipx', width => {
+  const pill = nest('health-tool', 'suggestion-card--calm', 'suggestion-evidence-row', 'span|guideline-tag', 'span|');
   const row = pill.parentElement!.parentElement!;
-  const label = row.appendChild(document.createElement('span'));
-  label.className = 'evidence-label';
   expect(cascaded(pill, 'background', width)).toBe('var(--bt-ink-50)');
   expect(cascaded(pill.parentElement!, 'font-size', width)).toBe('13px');
-  expect(cascaded(row, 'min-height', width)).toBe('44px');
   expect(cascaded(row, 'flex-wrap', width)).toBe('wrap');
   expect(cascaded(row, 'gap', width)).toBe('8px');
-  for (const child of row.children) expect(cascaded(child, 'min-height', width)).toBeUndefined();
+  const head = nest('health-tool', 'suggestion-card--calm', 'h4|suggestion-title', 'button|suggestion-head');
+  expect(cascaded(head, 'min-height', width)).toBe('44px');
+  for (const child of [nest('health-tool', 'suggestion-card--calm', 'h4|suggestion-title', 'button|suggestion-head', 'span|suggestion-title-text')]) {
+    expect(cascaded(child, 'min-height', width)).toBeUndefined();
+  }
 });

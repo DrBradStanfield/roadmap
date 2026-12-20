@@ -162,6 +162,9 @@ export const PRODUCT_EVENT_NAMES = [
   'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', // US-74, US-75: a widget block mounted / saved; the names alone, never a value, grade or unit
   'save_retry', // US-09 AC30: a retry of a failed cloud save; metadata { trigger, outcome } (save-retry-words.ts) only
   'upload_labs_opened', // US-73 AC14: an "Upload labs" heading button pressed; metadata { placement } (UPLOAD_LABS_PLACEMENTS) only
+  // US-73 AC18: a visitor opened a suggestion card on My health (never its close, never a render), once per tab.
+  // The name alone: a card's category, title or id can hint at a health state.
+  'suggestion_opened',
   // US-09 AC67: whether the cloud account id can be read, and how many record copies Drive lists as owned.
   // Closed words only (cloud-identity.ts): never an id, an email, a file id or a body.
   'cloud_identity_read', 'drive_record_copies',

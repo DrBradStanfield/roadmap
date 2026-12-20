@@ -58,7 +58,8 @@ it.each(['ldl', 'apob', 'total_cholesterol', 'weight', 'triglycerides', 'hba1c',
     const start = { id: '__proto__', drugName: 'atorvastatin', medicationKey: 'statin', changeType: 'started' as const,
       updatedAt: '2026-07-01T00:00:00Z', doseValue: 20, doseUnit: 'mg' };
     file.medicationHistory.push(start, { ...start, id: 'constructor', changeType: 'dose_changed', doseValue: 40 },
-      { ...start, id: 'other', drugName: 'yes', medicationKey: 'glp1', doseValue: null });
+      { ...start, id: 'other', drugName: 'yes', medicationKey: 'glp1', doseValue: null },
+      { ...start, id: 'stop', drugName: 'none', medicationKey: 'glp1', changeType: 'stopped', updatedAt: '2026-07-15', doseValue: null });
     for (const [i, day] of ['2026-06-01', '2026-08-01'].entries()) {
       const reading = { id: day, value: 3 + i, recordedAt: day, createdAt: day };
       if (metric === 'weight') file.measurements.push({ ...reading, metricType: metric, source: 'manual',
@@ -72,6 +73,11 @@ it.each(['ldl', 'apob', 'total_cholesterol', 'weight', 'triglycerides', 'hba1c',
     const lines = charts[0].options.plugins.annotation?.annotations ?? {};
     const buttons = [...view.container.querySelectorAll('.metric-chart-events button')];
     const expected = metricHistory(file, metric, now).markers ?? [];
+    if (metric === 'weight') {
+      const list = view.getByRole('list', { name: /recorded medication changes/ });
+      expect(list.textContent).toContain('Recorded stop: GLP-1');
+      expect(expected.find(marker => marker.id === 'stop')?.label).toBe('Recorded stop: GLP-1');
+    }
     expect(Object.keys(lines)).toEqual(expected.map(m => 'med_' + m.id));
     expect(buttons.map((button, i) => {
       const pin = lines['med_' + expected[i].id];
@@ -148,7 +154,7 @@ it('US-77 AC47 one plotted day lists the change without a chart or a pin control
       updatedAt: '2026-08-01', doseValue: null, doseUnit: null }]}
     tiles={[]} labValues={[]} ctx={{ unitOf: () => 'si' }} onOpen={vi.fn()} onSave={vi.fn()} onClose={vi.fn()} dirtyRef={{ current: false }}/>);
   const list = await view.findByRole('list', { name: /recorded medication changes/ });
-  expect(list.textContent).toContain('Recorded stop: Glp1');
+  expect(list.textContent).toContain('Recorded stop: GLP-1');
   expect(list.querySelector('button')).toBeNull();
   expect(charts).toHaveLength(0);
   expect(trackProductEvent).toHaveBeenCalledWith('medication_history_viewed');

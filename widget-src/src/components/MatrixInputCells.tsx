@@ -12,46 +12,6 @@ export const SAME_SLOT = 'This test already has a value on that day in another c
 /** A grid cell's spoken name: its row's test, "New" in the draft column, its day in words; never a value (US-03 AC19, US-13 AC10). */
 export const cellName = (test: string, day: string, draft = false) => [test, draft && 'New', longDate(day)].filter(Boolean).join(', ');
 
-interface DraftCellProps {
-  metric: MetricType;
-  /** The cell's spoken name (`cellName`). */
-  name: string;
-  display: CellUnit;
-  value: string;
-  /** Why the typed value cannot be saved as it stands (`SAME_SLOT`). */
-  error?: string | null;
-  /** As BackfillCell's. */
-  validationResult?: string | null;
-  active: boolean;
-  onFocus: () => void;
-  onBlur: () => void;
-  onEnter: () => void;
-  onChange: (v: string) => void;
-}
-
-export function DraftCell({ metric, name, display, value, error, validationResult, active, onFocus, onBlur, onEnter, onChange }: DraftCellProps) {
-  return (
-    <NumericInputCell
-      metric={metric}
-      display={display}
-      value={value}
-      externalError={error}
-      validationResult={validationResult}
-      onChange={onChange}
-      wrapperClass="bt-cell-input bt-cell-draft"
-      active={active}
-      placeholder="—"
-      ariaLabel={name}
-      onFocus={onFocus}
-      onBlur={onBlur}
-      onKeyDown={e => {
-        blockBadNumericKeys(e);
-        if (e.key === 'Enter') { e.preventDefault(); onEnter(); }
-      }}
-    />
-  );
-}
-
 interface BackfillCellProps {
   metric: MetricType;
   /** The cell's spoken name (`cellName`). */
@@ -71,11 +31,12 @@ interface BackfillCellProps {
   /** Appends `bt-cell-pinned` (the 2nd-from-right column highlight). The
    *  blood-test matrix never pins a backfill cell; the vitals matrix does. */
   pinned?: boolean;
+  draft?: boolean;
 }
 
 // StartingInfoVitals reuses the identical empty-slot input cell
 // (one source of truth for backfill styling + key handling across both matrices).
-export function BackfillCell({ metric, name, display, value, error, validationResult, active, onFocus, onBlur, onEnter, onChange, pinned }: BackfillCellProps) {
+export function BackfillCell({ metric, name, display, value, error, validationResult, active, onFocus, onBlur, onEnter, onChange, pinned, draft }: BackfillCellProps) {
   return (
     <NumericInputCell
       metric={metric}
@@ -84,8 +45,8 @@ export function BackfillCell({ metric, name, display, value, error, validationRe
       externalError={error}
       validationResult={validationResult}
       onChange={onChange}
-      wrapperClass={`bt-cell-backfill${pinned ? ' bt-cell-pinned' : ''}`}
-      inputClass="bt-input bt-input-backfill"
+      wrapperClass={draft ? 'bt-cell-input bt-cell-draft' : `bt-cell-backfill${pinned ? ' bt-cell-pinned' : ''}`}
+      inputClass={draft ? undefined : 'bt-input bt-input-backfill'}
       active={active}
       placeholder="—"
       ariaLabel={name}

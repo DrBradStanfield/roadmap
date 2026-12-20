@@ -10,7 +10,6 @@ import { MyHealth, type FormSlots, type MyHealthProps } from '../components/MyHe
 export const NO_PLAN: PlanView = {
   planned: false,
   evidence: { opened: new Set(), toggle: () => {} },
-  supplementsRef: { current: null },
   pdf: null,
   foot: null,
   attention: false,

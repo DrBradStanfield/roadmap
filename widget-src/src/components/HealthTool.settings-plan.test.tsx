@@ -148,9 +148,9 @@ describe('US-62 AC28: Save as PDF prints the plan as it always has', () => {
     const written: string[] = [];
     vi.spyOn(window, 'open').mockImplementation(() => ({ document: { write: (h: string) => written.push(h), close() {} }, print() {} }) as unknown as Window);
     // A reason opened on a card, independent of printing.
-    const card = [...view.container.querySelectorAll('.mh-card')].find(c => c.querySelector('.evidence-toggle'))!;
+    const card = [...view.container.querySelectorAll('.mh-card')].find(c => c.querySelector('.suggestion-sources'))!;
 
-    fireEvent.click(card.querySelector('.evidence-toggle')!);
+    fireEvent.click(card.querySelector('.suggestion-head')!);
     expect(card.querySelector('.evidence-reason')!.textContent).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
     await waitFor(() => expect(written).toHaveLength(1));
@@ -204,17 +204,17 @@ describe('US-09 AC19, US-62 AC28: any erase the screen shows closes the reasons 
       await flushRoadmapStore();
       window.dispatchEvent(new Event(REMOTE_CHANGED_EVENT));
     });
-    await waitFor(() => expect(view.container.querySelector('.mh-card .evidence-toggle')).not.toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(view.container.querySelector('.mh-card .suggestion-head')).not.toBeNull(), { timeout: 3000 });
   }
   /** A reason opened on the first card that has one; its title. */
   function openReason(view: RenderResult): string {
-    const card = [...view.container.querySelectorAll('.mh-card')].find(c => c.querySelector('.evidence-toggle'))!;
-    fireEvent.click(card.querySelector('.evidence-toggle')!);
+    const card = [...view.container.querySelectorAll('.mh-card')].find(c => c.querySelector('.suggestion-sources'))!;
+    fireEvent.click(card.querySelector('.suggestion-head')!);
     expect(card.querySelector('.evidence-content')).not.toBeNull();
-    return card.querySelector('.suggestion-title')!.textContent!;
+    return card.querySelector('.suggestion-title-text')!.textContent!;
   }
   const cardTitled = (view: RenderResult, title: string) =>
-    [...view.container.querySelectorAll('.mh-card')].find(c => c.querySelector('.suggestion-title')?.textContent === title);
+    [...view.container.querySelectorAll('.mh-card')].find(c => c.querySelector('.suggestion-title-text')?.textContent === title);
 
   it("this tab's Delete all my data: the same plan comes back with its reason closed", async () => {
     const view = await show(() => seedGuest(record, values, [], DAY));
@@ -222,10 +222,10 @@ describe('US-09 AC19, US-62 AC28: any erase the screen shows closes the reasons 
     vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', () => {});
     fireEvent.click(await waitFor(() => deleteButton()));
-    await waitFor(() => expect(view.container.querySelector('.mh-card .evidence-toggle')).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(view.container.querySelector('.mh-card .suggestion-head')).toBeNull(), { timeout: 3000 });
     await refill(view);
     const card = cardTitled(view, title)!;
-    expect(card.querySelector('.evidence-toggle')!.getAttribute('aria-expanded')).toBe('false');
+    expect(card.querySelector('.suggestion-head')!.getAttribute('aria-expanded')).toBe('false');
     expect(view.container.querySelector('.evidence-content')).toBeNull();
   });
 
@@ -237,10 +237,10 @@ describe('US-09 AC19, US-62 AC28: any erase the screen shows closes the reasons 
     // the page learns of it through its re-read.
     await act(async () => { await deleteUserData(); });
     act(() => { window.dispatchEvent(new Event(REMOTE_CHANGED_EVENT)); });
-    await waitFor(() => expect(view.container.querySelector('.mh-card .evidence-toggle')).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(view.container.querySelector('.mh-card .suggestion-head')).toBeNull(), { timeout: 3000 });
     await refill(view);
     const card = cardTitled(view, title)!;
-    expect(card.querySelector('.evidence-toggle')!.getAttribute('aria-expanded')).toBe('false');
+    expect(card.querySelector('.suggestion-head')!.getAttribute('aria-expanded')).toBe('false');
     expect(view.container.querySelector('.evidence-content')).toBeNull();
   });
 });
@@ -285,6 +285,9 @@ describe('US-62 live fixes (2026-11-06): jumps clear the theme\'s sticky header;
     view.getByRole('button', { name: 'Settings' }).focus(); // focus elsewhere, as WebKit leaves it on a tap
     const weight = rowNamed(view, '[data-topic="weight"]', 'Weight')!;
     fireEvent.click(weight);
+    // The page's chart chunk loads first: its evaluation holds the thread for 0.4 s here and over 1 s on a loaded
+    // CI runner, which ran out the focus wait below before the frame that focuses the row (flaked in shard 6).
+    await waitFor(() => expect(view.container.querySelector('.md-page .history-loading')).toBeNull(), { timeout: 5000 });
     fireEvent.click(view.getByRole('button', { name: '‹ Back' }));
     await waitFor(() => expect(document.activeElement).toBe(weight));
     expect(scrolled.at(-1)).toBe(weight);

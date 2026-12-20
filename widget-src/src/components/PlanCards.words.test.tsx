@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // AC29 keeps the evidence control and removes priority words.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { Suggestion } from '@roadmap/health-core/types';
 import { SuggestionCard } from './PlanCards';
 
@@ -26,8 +26,10 @@ describe('US-60 AC9: the plan card words on the web', () => {
     expect(view.container.querySelector('.mh-status')).toBeNull();
   });
 
-  it('the evidence control reads "Why this suggestion?"', () => {
+  it('the opened card heads its evidence "Why this suggestion?"', () => {
     const view = render(<SuggestionCard suggestion={card('info')}/>);
-    expect(view.getByRole('button', { name: /Why this suggestion\?/ })).toBeTruthy();
+    expect(view.queryByText('Why this suggestion?')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'A step', expanded: false }));
+    expect(view.getByText('Why this suggestion?')).toBeTruthy();
   });
 });

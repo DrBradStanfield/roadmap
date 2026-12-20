@@ -18,7 +18,7 @@ vi.mock('chartjs-adapter-date-fns', () => ({}));
 import { TimeSeriesChart } from './HistoryPanel';
 import { ChatThreadList } from './ChatThreadList';
 import { fieldChoice, type ChoiceField } from './form-kit';
-import { medicationForm } from '@roadmap/health-core/medication-form';
+import { recordMedicationForm } from '@roadmap/health-core/record-medication-form';
 import { labRead, letterRead, mount, open, openAll } from '../testing/upload-list-kit';
 
 const TEST = 'Quillmarrow Index';
@@ -49,10 +49,7 @@ describe('US-09 AC7l: the helper exempts only a form field\'s own value', () => 
 });
 
 describe('US-09 AC7l: a medicine select holding an answer off its list', () => {
-  // The statin question as health-core's form describes it for the recorded drug (US-30 AC15).
-  const statin = (drug: string) => medicationForm({ statin: { drug, dose: null } }, {
-    lipidMarker: null, weightMedTrigger: { on: false, reasons: [] }, bmi: undefined, hasLipidInput: true, hasWeightInput: false, unitFor: () => 'si',
-  })[0].groups[0].fields[0] as ChoiceField;
+  const statin = (drug: string) => recordMedicationForm({ statin: { drug, dose: null } })[0].groups[0].fields[0] as ChoiceField;
 
   it('shows "Other (recorded)", the answer in no attribute; picking it writes nothing, a listed one writes', () => {
     const pick = vi.fn();

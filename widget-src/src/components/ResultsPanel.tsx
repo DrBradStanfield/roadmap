@@ -1,12 +1,10 @@
-import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import type { TopicLayout } from '@roadmap/health-core/plan-sections';
-import type { UsProduct, UsSuggestion } from '@roadmap/health-core/us-products';
-import { trackProductEvent } from '../lib/server-api';
+import type { UsSuggestion } from '@roadmap/health-core/us-products';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
 import { GuideLink } from './GuideLink';
 import { FeedbackForm } from './FeedbackForm';
 import type { AlcoholQuestion } from './AlcoholQuestion';
-import { observeVisibility } from '../lib/observe-visibility';
 import { DoctorVisitReport, type ReportReader } from './DoctorVisitReport';
 import { type OpenEvidence } from './PlanCards';
 import { pdfBox, PlanPdf, storagePulse, useEmailCaptureState, usePlanPrint } from './PlanPdf';
@@ -16,8 +14,6 @@ export interface PlanView {
   alcoholQuestion?: AlcoholQuestion;
   /** The reasons open on screen (US-62 AC28). Provide it as OpenEvidenceContext. */
   evidence: OpenEvidence;
-  /** US-61 AC8: on the Supplements section, so its products count once it is on screen. */
-  supplementsRef: React.RefObject<HTMLElement>;
   /** The PDF box: the email box or Save as PDF, above the pills (Brad 2026-11-09, US-62 AC26). */
   pdf: React.ReactNode;
   /** The foot: the disclaimer, feedback, Supercharge, privacy. */
@@ -54,12 +50,10 @@ interface PlanViewOptions {
   onSaveLongitudinal?: () => Promise<unknown>;
   showEmailCapture?: boolean;
   formStage?: number;
-  /** The plan's cards are on screen (the onboarding hides them until the whole form opens). */
-  cardsShown: boolean;
   alcoholQuestion?: AlcoholQuestion;
 }
 
-export function usePlanView({ layout, planned, knownMinor, shownErase, readReport, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, cardsShown, alcoholQuestion }: PlanViewOptions): PlanView {
+export function usePlanView({ layout, planned, knownMinor, shownErase, readReport, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, alcoholQuestion }: PlanViewOptions): PlanView {
   const { print, handlePrint, forget } = usePlanPrint(planned, hasUnsavedLongitudinal, onSaveLongitudinal);
 
   const capture = useEmailCaptureState();
@@ -87,21 +81,6 @@ export function usePlanView({ layout, planned, knownMinor, shownErase, readRepor
     capture.reset();
   }
 
-  // US-61 AC8: once the Supplements section is on screen, one count per product
-  // (trackProductEvent keeps one per product per tab session).
-  const supplementsRef = useRef<HTMLElement>(null);
-  const usProducts = useMemo(() => [...new Set(layout?.sections.flatMap((section) => section.cards.flatMap((card) => card.suggestions.flatMap((s) => s.usProduct?.product ?? []))))].join(' '), [layout]);
-  useEffect(() => {
-    const el = supplementsRef.current;
-    if (!cardsShown || !el || !usProducts) return;
-    let counted = false; // without IntersectionObserver the callback runs before observeVisibility returns
-    return observeVisibility(el, (visible) => {
-      if (!visible || counted) return;
-      counted = true;
-      for (const product of usProducts.split(' ') as UsProduct[]) trackProductEvent('us_product_shown', { product });
-    });
-  }, [usProducts, cardsShown]);
-
   // US-09 AC19: the storage button's pulse.
   const attention = storagePulse({ shopify: SHOPIFY_SURFACE, state: capture.state, gateSkipped: capture.gateSkipped, knownMinor, pdfOpened: print.opened });
 
@@ -116,7 +95,7 @@ export function usePlanView({ layout, planned, knownMinor, shownErase, readRepor
   );
   const foot = <PlanFoot planned={planned}/>;
 
-  return { layout, planned, alcoholQuestion, evidence, supplementsRef, pdf, foot, attention, report };
+  return { layout, planned, alcoholQuestion, evidence, pdf, foot, attention, report };
 }
 
 /** My health's foot (US-62 AC26): the disclaimer, feedback, Supercharge and the privacy link. */

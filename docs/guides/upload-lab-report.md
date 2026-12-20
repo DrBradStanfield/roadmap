@@ -20,7 +20,7 @@ Some files will not read. An old Word .doc file cannot be opened, so save it as 
 
 2. Find the Blood tests section. It appears once you have answered the first questions: your height, weight, sex and birth date.
 
-3. Press the + button beside the Blood tests heading. It is labelled Upload lab results. If you have the full table open (All results as a table), its Upload your lab results button does the same.
+3. Press Upload labs beside the Blood tests heading. If you have the full table open (All results as a table), its Upload labs button does the same.
 
 4. The window first shows what the upload does. If you have not connected a cloud folder yet, it also asks whether to keep the original files. Press Choose where to keep it to connect Dropbox or Google Drive. Or press Continue without keeping the files. What we read from each file is still saved that way, but the file itself is not kept.
 

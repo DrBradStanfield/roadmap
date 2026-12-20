@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// A topic's medicines (Brad 2026-12-09, US-77): a "Medications" block of class rows, the same for every adult and
-/// revealed by no value. Each row shows the class and what the record holds ("Rosuvastatin 5 mg", "Not taking"), or a
-/// quiet "Add"; a tap opens one sheet for every class. The rows and every write are health-core's
-/// (record-medicine-rows.ts); Swift draws them. A metformin answer already in the record shows as one recorded line.
+/// A topic's medicines (Brad 2026-12-09, US-77): a "Medications" block of class rows.
+/// A recorded Metformin formulation and dose adds a row. Each row shows the class and what the record holds
+/// ("Rosuvastatin 5 mg", "Not taking"), or a quiet "Add". A tap opens one sheet for every class.
+/// Health-core supplies the rows and writes (record-medicine-rows.ts). Swift draws them.
 /// No web twin yet: the web keeps its full form (InputPanel.tsx renderMedications).
 struct MedicationsSection: View {
     let rows: [MyData.MedicineRow]
@@ -15,7 +15,7 @@ struct MedicationsSection: View {
             Section {
                 // One card, as the Nutrition card: its heading row, then the class rows with a hairline between each (Brad 2026-12-09).
                 VStack(alignment: .leading, spacing: 0) {
-                    CardHeading(category: "medication", title: "Medications") { EmptyView() }
+                    CardHeading(title: "Medications") { EmptyView() }
                     CardRows(rows) { row in
                         Button { show(row) } label: { MedicineRowView(row: row).padding(.horizontal, 16).padding(.vertical, 14) }
                             .buttonStyle(.plain)

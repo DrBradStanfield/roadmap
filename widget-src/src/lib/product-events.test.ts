@@ -49,6 +49,16 @@ describe('trackProductEvent on the Shopify surface', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('US-73 AC18: suggestion_opened goes once per tab, with no metadata', async () => {
+    const { trackProductEvent } = await import('./server-api');
+    trackProductEvent('suggestion_opened');
+    trackProductEvent('suggestion_opened');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.eventName).toBe('suggestion_opened');
+    expect(body.metadata).toBeUndefined();
+  });
+
   it('POSTs the event with the visitor id', async () => {
     const { trackProductEvent } = await import('./server-api');
     trackProductEvent('chat_opened');

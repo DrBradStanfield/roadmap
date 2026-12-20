@@ -1,6 +1,7 @@
 // A page that draws the unmounted web upload list over the real engine, for screenshots and real-WebKit checks (web
 // list PR 2). Not shipped: no build entry names upload-list-harness.html; serve it with Vite (the PR body says how).
 // `?s=` picks a scenario; `window.uploadListHost` sends engine events. Synthetic values only.
+import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { core, DAY, EMPTY, extra, NOW } from '@roadmap/health-core/import-review.test-helpers';
@@ -69,7 +70,7 @@ createRoot(document.getElementById('root')!).render(
   <div className="health-tool">
     {createPortal(
       <div className="upload-modal" style={{ margin: '0 auto', maxHeight: 'none', boxShadow: 'none', fontFamily: 'var(--font-family-base)' }}>
-        <div className="upload-modal-header"><h3>Upload Health Records</h3></div>
+        <div className="upload-modal-header"><h3>{UPLOAD_LABS_LABEL}</h3></div>
         <div className="upload-modal-body">
           <UploadListHost initial={scenario.s} record={scenario.record} now={NOW} host={host} unitOf={scenario.unitOf} />
         </div>

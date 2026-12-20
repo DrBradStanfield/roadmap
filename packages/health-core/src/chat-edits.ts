@@ -62,8 +62,8 @@ type MedicationKey = (typeof MEDICATION_KEYS)[number];
 
 /** Each medication question's own answers, as its form saves them, with the form's words. */
 export const MEDICATION_ANSWERS: Record<MedicationKey, ReadonlyArray<{ value: string; label: string }>> = {
-  statin: STATIN_NAMES, ezetimibe: EZETIMIBE_OPTIONS, statin_escalation: escalationOptions(null), pcsk9i: PCSK9I_OPTIONS,
-  bempedoic_acid: BEMPEDOIC_ACID_OPTIONS, glp1: GLP1_NAMES, glp1_escalation: escalationOptions(null), sglt2i: SGLT2I_NAMES,
+  statin: STATIN_NAMES, ezetimibe: EZETIMIBE_OPTIONS, statin_escalation: escalationOptions(), pcsk9i: PCSK9I_OPTIONS,
+  bempedoic_acid: BEMPEDOIC_ACID_OPTIONS, glp1: GLP1_NAMES, glp1_escalation: escalationOptions(), sglt2i: SGLT2I_NAMES,
   metformin: METFORMIN_OPTIONS,
 };
 /** The drug names a drug question takes that the form does not list (Brad 2026-11-02): drug-shaped by the class's
@@ -214,11 +214,11 @@ export const PROPOSE_MEDICATION_EDIT_TOOL = {
       },
       doseValue: {
         type: 'number' as const,
-        description: 'Numeric dose, if the user stated one (e.g. 20 for 20mg). Omit for status tokens.',
+        description: 'Numeric dose, if the user stated one (e.g. 20 for 20mg). Omit for status tokens and metformin. The metformin option includes the dose.',
       },
       doseUnit: {
         type: 'string' as const,
-        description: "Dose unit, usually 'mg'. Omit when no dose.",
+        description: "Dose unit, usually 'mg'. Omit for metformin or when there is no dose.",
       },
     },
     required: ['medicationKey', 'drugName'],
@@ -427,6 +427,9 @@ export function parseProposedEdit(toolName: string, rawInput: unknown): Proposed
     const { medicationKey, doseValue, doseUnit } = parsed.data;
     const answer = savedAnswer(medicationKey, parsed.data.drugName);
     if (answer === null) return null;
+    if (medicationKey === 'metformin') {
+      return { kind: 'medication', medicationKey, drugName: answer.drugName, doseValue: null, doseUnit: null };
+    }
     // A dose stated after the name is the dose, unless the model gave one.
     const statedDose = doseValue == null ? answer.dose : null;
     return {

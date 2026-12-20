@@ -8,6 +8,7 @@ import { getPlan } from './mcp-read-tools';
 import { computePlan } from './plan';
 import { planSections } from './plan-sections';
 import { computeRecordPlan } from './record-plan';
+import { withCautions } from './card-cautions';
 import { addLabEgfr, baseRecord } from './record-plan.fixtures';
 import type { Suggestion } from './types';
 import { usProductSections } from './us-products';
@@ -19,8 +20,9 @@ const supplements = (s: Pick<Suggestion, 'category'>) => s.category === 'supplem
 describe('US-07 AC35: supplement guide', () => {
   it.each([1970, undefined, 2016])('both plans and their sections agree for birth year %s with low eGFR', birthYear => {
     const file = addLabEgfr(baseRecord({ birthYear }), 30);
-    for (const plan of [computePlan(file, now).results, computeRecordPlan(file, now)!]) {
-      const expected = birthYear === 2016 ? [] : cards;
+    // The record plan marks the cards whose text holds a safety line (US-73 AC25); the full plan carries no mark.
+    for (const [plan, marked] of [[computePlan(file, now).results, cards], [computeRecordPlan(file, now)!, withCautions(cards)]] as const) {
+      const expected = birthYear === 2016 ? [] : marked;
       expect(plan.suggestions.filter(supplements)).toEqual(expected);
       const sections = planSections(plan.suggestions);
       expect(sections.filter(s => s.key === 'supplements').flatMap(s => s.cards.map(c => c.suggestions))).toEqual(expected.map(c => [c]));

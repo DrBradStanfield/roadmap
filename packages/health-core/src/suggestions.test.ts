@@ -2075,7 +2075,7 @@ describe('generateSuggestions', () => {
       expect(suggestions.find(s => s.id === 'weight-med-glp1')).toBeDefined();
     });
 
-    // Cascade progression (GLP-1 at max potency → SGLT2i → Metformin)
+    // Cascade progression (GLP-1 at max potency → SGLT2i)
     it('shows SGLT2i when on GLP-1 at max potency', () => {
       const { inputs, results } = createTestData(
         { hba1c: hba1c(5.8) },
@@ -2109,30 +2109,16 @@ describe('generateSuggestions', () => {
       expect(suggestions.find(s => s.id === 'weight-med-sglt2i')).toBeUndefined();
     });
 
-    it('shows metformin when on GLP-1 at max potency and SGLT2i', () => {
-      const { inputs, results } = createTestData(
-        { hba1c: hba1c(5.8) },
-        { bmi: 28 },
-      );
-      const meds: MedicationInputs = {
-        glp1: { drug: 'tirzepatide', dose: 15 },
-        sglt2i: { drug: 'empagliflozin', dose: 10 },
-      };
-      const suggestions = generateSuggestions(inputs, results, 'si', meds);
-      expect(suggestions.find(s => s.id === 'weight-med-metformin')).toBeDefined();
-    });
-
-    it('shows metformin when SGLT2i not tolerated', () => {
-      const { inputs, results } = createTestData(
-        { hba1c: hba1c(5.8) },
-        { bmi: 28 },
-      );
-      const meds: MedicationInputs = {
-        glp1: { drug: 'tirzepatide', dose: 15 },
-        sglt2i: { drug: 'not_tolerated', dose: null },
-      };
-      const suggestions = generateSuggestions(inputs, results, 'si', meds);
-      expect(suggestions.find(s => s.id === 'weight-med-metformin')).toBeDefined();
+    it.each([undefined, 35, 40, 50])('weight steps end at the SGLT2 inhibitor for HbA1c %s', (hba1c) => {
+      const { inputs, results } = createTestData({ hba1c }, { bmi: 32 });
+      for (const drug of ['empagliflozin', 'no', 'not_tolerated']) {
+        const meds = {
+          glp1: { drug: 'tirzepatide', dose: 15 },
+          sglt2i: { drug, dose: drug === 'empagliflozin' ? 10 : null },
+        };
+        const cards = generateSuggestions(inputs, results, 'si', meds);
+        expect(cards.filter(s => s.id.startsWith('weight-med-')), drug).toEqual([]);
+      }
     });
 
     it('no weight-med suggestions when all cascade steps completed', () => {
@@ -3959,11 +3945,6 @@ describe('US-25 AC28a: guideline-voice wording', () => {
       title: 'Consider discussing your GLP-1 dose with your doctor',
       description: 'Consider discussing a higher dose of your GLP-1 medicine with your doctor, including its pros and cons.',
     });
-  });
-
-  it('the Metformin step is titled as a discussion', () => {
-    const meds: MedicationInputs = { glp1: { drug: 'tirzepatide', dose: 15 }, sglt2i: { drug: 'empagliflozin', dose: 10 } };
-    expect(weightCard(meds, 'weight-med-metformin')?.title).toBe('Consider discussing Metformin with your doctor');
   });
 
   it('the statin step-up titles name the doctor', () => {

@@ -34,20 +34,18 @@ function escalationOpen(escalation: 'increase' | 'switch' | null, answer: string
 }
 
 /** A weight-medication step card; the plan's id is `weight-med-<step>`. */
-export type WeightStep = 'glp1' | 'glp1-dose' | 'glp1-increase' | 'glp1-switch' | 'sglt2i' | 'metformin';
+export type WeightStep = 'glp1' | 'glp1-dose' | 'glp1-increase' | 'glp1-switch' | 'sglt2i';
 
 export interface WeightCascade {
   /** How the recorded GLP-1 could step up, answered or not; null until a GLP-1 is answered, or when it cannot. */
   escalation: 'increase' | 'switch' | null;
   /** The SGLT2 inhibitor step is open. */
   sglt2iReached: boolean;
-  /** The metformin step is open. */
-  metforminReached: boolean;
   /** The step the plan suggests now, one at most; empty once every step is answered. */
   suggest: WeightStep[];
 }
 
-/** GLP-1 → its dose, when not recorded → a higher dose or tirzepatide → SGLT2 inhibitor → metformin. */
+/** GLP-1 → its dose, when not recorded → a higher dose or tirzepatide → SGLT2 inhibitor. */
 export function weightCascade(meds: MedicationInputs): WeightCascade {
   const glp1 = meds.glp1;
   const glp1Drug = glp1?.drug;
@@ -66,16 +64,13 @@ export function weightCascade(meds: MedicationInputs): WeightCascade {
 
   const sglt2iReached = glp1Answered && !escalating && !doseMissing;
   const sglt2iAnswered = !!meds.sglt2i?.drug && meds.sglt2i.drug !== 'none';
-  const metforminReached = sglt2iReached && sglt2iAnswered;
-  const metforminAnswered = !!meds.metformin && meds.metformin !== 'none';
 
   const step: WeightStep | null = !glp1Answered ? 'glp1'
     : doseMissing ? 'glp1-dose'
     : escalating ? (escalation === 'increase' ? 'glp1-increase' : 'glp1-switch')
     : !sglt2iAnswered ? 'sglt2i'
-    : !metforminAnswered ? 'metformin'
     : null;
-  return { escalation, sglt2iReached, metforminReached, suggest: step ? [step] : [] };
+  return { escalation, sglt2iReached, suggest: step ? [step] : [] };
 }
 
 /** A cholesterol-medication step card; the plan's id is `med-<step>`. */

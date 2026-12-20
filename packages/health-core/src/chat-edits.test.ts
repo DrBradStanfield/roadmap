@@ -541,10 +541,10 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
     expect(plan(saved('pcsk9i', 'none')!).suggest).toEqual(['pcsk9i']);
   });
 
-  it('US-16 AC3 R3: an SGLT2 inhibitor or metformin sent as not yet keeps the plan on that step', () => {
+  it('US-16 AC3 R3: an SGLT2 inhibitor sent as not yet keeps the plan on that step', () => {
     const plan = (rows: Array<[string, string]>) => weightCascade(medicationsToInputs(rows.map(([medicationKey, drugName]) => ({ medicationKey, drugName, doseValue: null }))));
     expect(plan([['glp1', 'not_tolerated'], ['sglt2i', saved('sglt2i', 'not yet')!]]).suggest).toEqual(['sglt2i']);
-    expect(plan([['glp1', 'not_tolerated'], ['sglt2i', 'not_tolerated'], ['metformin', saved('metformin', 'not_yet')!]]).suggest).toEqual(['metformin']);
+    expect(plan([['glp1', 'not_tolerated'], ['sglt2i', 'not_tolerated'], ['metformin', saved('metformin', 'not_yet')!]]).suggest).toEqual([]);
   });
 
   // Re-check F3: the plan tests above would pass on a null, so the values themselves.
