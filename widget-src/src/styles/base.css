@@ -292,7 +292,6 @@
 .weight-still-counts button {
   background: none;
   border: 0;
-  font: inherit;
   cursor: pointer;
   display: inline-block;
   padding: 13px 0;

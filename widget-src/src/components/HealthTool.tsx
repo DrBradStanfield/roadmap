@@ -340,10 +340,11 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   };
   // The reasons open on screen are the PDF's too (US-62 AC28).
   const myHealth = (form: FormSlots) => (
-    <OpenEvidenceContext.Provider value={plan.evidence}><MyHealth shownErase={shownErase} form={form} {...myHealthProps}/></OpenEvidenceContext.Provider>
+    <OpenEvidenceContext.Provider value={plan.evidence}><MyHealth form={form} {...myHealthProps}/></OpenEvidenceContext.Provider>
   );
 
   const inputPanelProps = {
+    shownErase, activeTab: isMobile ? activeTab : 'health' as const,
     inputs,
     onChange: handleInputChange,
     errors: birthRefused ? { ...errors, birthMonth: birthRefused } : errors,

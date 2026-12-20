@@ -10,7 +10,8 @@ import type { ChatEditTarget } from '../hooks/useChatState';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
-import { addMeasurement, flushRoadmapStore, initRoadmapStore, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
+import { openRecordSheet } from '../testing/record-sheet';
+import { saveScreening, addMeasurement, flushRoadmapStore, initRoadmapStore, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
 
 import { aboutPage } from '@roadmap/health-core/library/catalogue';
 import { trackProductEvent } from '../lib/server-api';
@@ -70,6 +71,21 @@ const page = (view: View) => view.container.querySelector<HTMLElement>('.mh-page
 const table = (view: View) => view.container.querySelector<HTMLElement>('.md-table')!;
 const messages = (view: View) => view.container.querySelector('.md-panel-messages')!.textContent;
 const chatLdl = () => act(() => chat.proposeEdit!([{ kind: 'field', field: 'ldlC', displayValue: 3.2, unitSystem: 'si', date: null }]));
+
+it.each(['chat reveal', 'tab switch'])('US-77 AC48 a %s drops both the PSA page and Prostate sheet', async reason => {
+  await saveScreening('prostate_discussion', 'will_screen', getShownErase());
+  await addMeasurement('psa', 6.5, '2026-09-01', getShownErase());
+  const view = await renderTool();
+  const sheet = openRecordSheet(view, /prostate/i);
+  fireEvent.click(sheet.getByText(/6\.5 ng\/mL/));
+  expect(page(view)).toBeTruthy();
+  if (reason === 'chat reveal') chatLdl();
+  else fireEvent.click(view.getByRole('tab', { name: 'Chat' }));
+  await waitFor(() => expect(page(view)).toBeNull());
+  expect(view.container.querySelector('dialog.mh-sheet')).toBeNull();
+  await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());
+  if (reason === 'chat reveal') expect(table(view).hidden).toBe(false);
+});
 
 describe('US-16 AC2: a chat edit over an open value page', () => {
   it('with nothing typed, the page closes without a word, its history entry goes, and the grid cell shows', async () => {

@@ -54,7 +54,7 @@ export type AddMode =
 export type AddEvent =
   | { type: 'open'; form: symbol; openAt: string }
   | { type: 'edit' }                     // any change to the form withdraws the notice and the offer
-  | { type: 'refuse'; notice: string | null; held?: Held }   // refused before any write
+  | { type: 'refuse'; notice: string; held?: Held }   // refused before any write
   | { type: 'save' }                     // a new value: the old notice goes
   | { type: 'replace' }                  // a correction: the offer stays named while it writes
   | { type: 'failed'; form: symbol; notice: string; held?: Held | null }
@@ -196,7 +196,8 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
       if (fault) { send({ type: 'refuse', notice: fault }); return; }
       const there = activeRowIndex(coreValues).get(slotOf(date, 'psa'));
       if (there && !held) {
-        send({ type: 'refuse', notice: null, held: heldOf(there.id) });
+        const existing = heldOf(there.id);
+        send({ type: 'refuse', notice: `That test already has ${existing ? labelOf(existing) : 'a value'} for that date.`, held: existing });
         return;
       }
     }
@@ -205,8 +206,10 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
       if (psa) {
         const refused = await psa([{ date, unit: 'si', values: { psa: value! }, expected: { psa: held?.id ?? null } }], openAt);
         const status = refused.get(slotOf(date, 'psa'));
-        if (!status) send({ type: 'saved', form });
-        else if (openAt !== getEraseIdentity()) send({ type: 'recordChanged', form });
+        if (!status) {
+          if (!held) trackProductEvent('lab_row_added');
+          send({ type: 'saved', form });
+        } else if (openAt !== getEraseIdentity()) send({ type: 'recordChanged', form });
         else send({ type: 'failed', form, notice: saveErrorText(status), held: status === 'changed' ? null : undefined });
         return;
       }

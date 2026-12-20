@@ -4,7 +4,7 @@ import { changeDose, openRecordSheet } from '../testing/record-sheet';
 import { describe, it, expect, vi } from 'vitest';
 import { render, waitFor, fireEvent, act } from '@testing-library/react';
 import type { ProposedEdit, ProposedMedicationEdit } from '@roadmap/health-core/chat-edits';
-import { addMeasurement, saveMedication, deleteUserData, flushRoadmapStore, initRoadmapStore, loadLatestMeasurements, loadMedicationHistory, getShownErase } from '../lib/roadmap-data';
+import { addMeasurement, saveMedication, deleteUserData, flushRoadmapStore, initRoadmapStore, loadLatestMeasurements, recordFileSync, getShownErase } from '../lib/roadmap-data';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { seedGuest, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
@@ -60,7 +60,7 @@ async function recorded(): Promise<Record<string, string>> {
 /** How many start, stop, switch and dose-change rows each key holds. */
 async function rowCounts(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
-  for (const row of await loadMedicationHistory()) counts[row.medicationKey] = (counts[row.medicationKey] ?? 0) + 1;
+  for (const row of recordFileSync()!.medicationHistory) counts[row.medicationKey] = (counts[row.medicationKey] ?? 0) + 1;
   return counts;
 }
 

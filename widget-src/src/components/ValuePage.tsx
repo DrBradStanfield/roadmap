@@ -1,6 +1,6 @@
 // A value's page (US-62 AC10), opened from its My health row: the
 // chart, the full history, Add and Correct. Built on what exists: the chart
-// is the history panel's (lazy, as the lightbox loads it), each saved value
+// loads lazily, each saved value
 // is the grids' saved-value editor (ValueCell), a core Add goes through the
 // grids' save (`SaveTask` → HealthTool → matrix-save), and a lab test's Add
 // is the grid's own AddLabTest. No save path of its own.
@@ -43,7 +43,7 @@ import { PlanTile } from './PlanCards';
 import { historyLazy } from './history-chunk';
 import type { ApiLabValue } from '../lib/api-types';
 
-// The chart library loads with the chart, never with the form (as the history lightbox loads it).
+// The chart library loads with the chart, never with the form.
 const timeSeriesChart = historyLazy('TimeSeriesChart');
 const mixedUnitsNote = historyLazy('MixedUnitsNote');
 

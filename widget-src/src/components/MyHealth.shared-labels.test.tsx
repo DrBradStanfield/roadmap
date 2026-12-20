@@ -6,9 +6,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, waitFor, within } from '@testing-library/react';
 import { openRecordSheet } from '../testing/record-sheet';
-import { addMeasurement, saveScreening, getShownErase, loadAllHistory } from '../lib/roadmap-data';
+import { addMeasurement, saveScreening, getShownErase, loadAllHistorySync } from '../lib/roadmap-data';
 import { DAY, RECORDS, rowNamed, show } from './HealthTool.my-health.test-helpers';
 import { seedGuest } from '../testing/health-tool-harness';
+import { trackProductEvent } from '../lib/server-api';
 
 const flip = vi.hoisted(() => ({ psa: false, offer: false }));
 vi.mock('@roadmap/health-core/plan-sections', async (original) => {
@@ -63,7 +64,7 @@ const willScreen = async () => {
   await saveScreening('prostate_discussion', 'will_screen', getShownErase());
 };
 
-it('US-77 AC48: the saved PSA opens its value page and Back focuses it in the sheet', async () => {
+it.each(['Back', 'browser Back', 'Escape'])('US-77 AC48: %s returns focus to the saved PSA in the sheet', async action => {
   const view = await show(man);
   const sheet = openRecordSheet(view, /prostate/i);
   const previous = sheet.getByText(/6\.5 ng\/mL/);
@@ -73,7 +74,9 @@ it('US-77 AC48: the saved PSA opens its value page and Back focuses it in the sh
   expect(view.container.querySelector('dialog[open]')).toBeNull();
   expect(page.querySelector('.md-page-empty')?.textContent).toBe('A trend shows once there is another value.');
   expect(within(page).getByText('Correct')).toBeTruthy();
-  fireEvent.click(within(page).getByText(/Back/));
+  if (action === 'Escape') fireEvent.keyDown(page, { key: 'Escape' });
+  else if (action === 'browser Back') history.back();
+  else fireEvent.click(within(page).getByText(/Back/));
   await waitFor(() => expect(document.activeElement === previous).toBe(true));
   expect(previous.closest('dialog')?.open).toBe(true);
 });
@@ -111,16 +114,22 @@ it.each([false, true])('US-73 AC8: the PSA option follows offersPsa with the ans
 
 it.each([false, true])('US-73 AC8: one PSA per day in one place, will screen %s', async screening => {
   const view = await show(screening ? willScreen : full);
+  const added = () => vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'lab_row_added');
+  vi.mocked(trackProductEvent).mockClear();
   for (const result of ['2.1', '2.4']) {
     const form = addForm(view);
     fireEvent.change(form.getByRole('combobox'), { target: { value: 'psa' } });
     expect(form.getByText('ng/mL')).toBeTruthy();
     fireEvent.change(form.getByLabelText('Result'), { target: { value: result } });
     fireEvent.click(form.getByText('Save'));
-    if (result === '2.4') fireEvent.click(await form.findByText(/Replace 2.1 ng\/mL/));
+    if (result === '2.4') {
+      expect(form.getByRole('alert').textContent).toBe('That test already has 2.1 ng/mL for that date.');
+      fireEvent.click(await form.findByText(/Replace 2.1 ng\/mL/));
+    }
     await form.findByText('+ Add a blood test');
+    expect(added()).toEqual([['lab_row_added']]);
   }
-  expect((await loadAllHistory()).filter(m => m.metricType === 'psa').map(m => m.value)).toEqual([2.4]);
+  expect(loadAllHistorySync().filter(m => m.metricType === 'psa').map(m => m.value)).toEqual([2.4]);
   const row = rowNamed(view, '[data-topic="bloodTests"]', 'PSA');
   expect(!!row).toBe(!screening);
   openRecordSheet(view, /prostate/i);

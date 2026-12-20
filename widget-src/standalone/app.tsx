@@ -23,7 +23,6 @@ import { RemindersEnrolledNotice } from './reminders-control';
 import { LocalSaveAlert, StorageBar, SyncControl, RemindersSection } from './sync-control';
 import { ConnectRefusedNotice } from './connect-refused';
 import { EmailLandingNotice, emailLandingApplies } from './email-landing';
-import { HistoryLightboxHost } from './history-lightbox';
 import { boot } from './boot';
 import { storageState } from './connect';
 import { resolveBackend } from './resolve-backend';
@@ -72,7 +71,6 @@ async function main() {
             syncAlert={<StorageBar backend={backend} problemsOnly />}
           />
         </GuestContext.Provider>
-        <HistoryLightboxHost />
         {/* US-09 AC67: a measurement only, started after the first commit; it changes nothing a person sees. */}
         <CloudIdentityObserver adapter={adapter} />
       </CrashBoundary>

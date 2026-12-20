@@ -8,7 +8,7 @@ import { readableRecordSync } from '../lib/roadmap-data';
 import type { recordScreen } from '../lib/roadmap-data';
 import { supplementLayout, type FormSection } from '@roadmap/health-core/input-form';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
-import { Medicines, Questions, RecordSheet, Screenings, sheetTransition } from './RecordSheets';
+import { Medicines, Questions, RecordSheet, Screenings, type Sheet, type Send } from './RecordSheets';
 import { UPLOAD_LABS_PLACEMENTS } from '@roadmap/health-core/product-events';
 import type { UploadOpen } from './UploadModal';
 import { UPLOAD_INTENT } from '../lib/upload-loader';
@@ -39,6 +39,8 @@ export interface FormSlots {
   unitPill: ReactNode;
   fullForm: boolean;
   planReady: boolean;
+  sheet: Sheet;
+  send: Send;
   pageOpen: boolean;
   reading: { reader: ReactNode; back: () => void } | null;
   renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>, egfrPage?: { page: string; row: RowModel }) => ReactNode;
@@ -61,7 +63,6 @@ export interface MyHealthProps {
   tiles: StatTile[];
   /** The worked-out rows' series: waist-to-height and eGFR (US-62 AC21). */
   series: DerivedSeries;
-  shownErase?: string;
   screen?: ReturnType<typeof recordScreen>;
   /** US-09 AC30: the storage button, on the title line (US-62 AC24). */
   storageBar?: ReactNode;
@@ -156,19 +157,14 @@ function ProviderMedicineCard() {
   );
 }
 
-export function MyHealth({ form, plan, tiles, series, screen, shownErase, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
+export function MyHealth({ form, plan, tiles, series, screen, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
   sectionsRef, healthDocuments, onDocumentDeleted, setShowUploadModal, onPlanReadyDismiss, titleRef, readyTitleRef }: MyHealthProps) {
   // The form's row opener changes every render; the rows take a stable one, so memo'd rows stay put.
   const openRef = useRef(form.rows.open);
   openRef.current = form.rows.open;
   const onOpen = useCallback((s: ValueSubject, from?: Element) => openRef.current(s, from), []);
 
-  const [sheet, send] = useReducer(sheetTransition, { kind: 'closed' });
-  const [sheetErase, setSheetErase] = useState(shownErase);
-  if (sheetErase !== shownErase) {
-    setSheetErase(shownErase);
-    send({ kind: 'closed' });
-  }
+  const { sheet, send } = form;
   const { withoutWeight } = form.rows;
   const egfrPage = screen?.myData.planRows.egfrOnPage;
   const rowsOf = useMemo(() => recordRows(screen, series, withoutWeight), [screen, series, withoutWeight]);
@@ -315,7 +311,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
             {topics.map(topicSection)}
             {/* In the topics' column, so the desktop list beside it reaches it (US-62 AC33). */}
             {documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
-            {screen && <RecordSheet pageOpen={form.pageOpen} reading={form.pageOpen ? null : form.reading} state={sheet} screen={screen} plan={plan} send={send} fields={form.screening} save={form.saveMedicine}/>}
+            {screen && <RecordSheet reading={form.pageOpen ? null : form.reading} state={sheet} screen={screen} plan={plan} send={send} fields={form.screening} save={form.saveMedicine}/>}
           </div>
         </div>
       )}

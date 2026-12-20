@@ -146,3 +146,12 @@ it('US-77 leaves keyboard focus clear of both sticky sheet headers', () => {
     expect(cascaded(header.closest<HTMLElement>('.mh-sheet')!, 'scroll-padding-top', 390)).toBe('calc(var(--sheet-pad) + 48px)');
   }
 });
+
+it.each([320, 390])('US-77 AC48 saved PSA and weight history controls at %ipx', width => {
+  for (const button of [nest('health-tool', 'button|previous-value'), nest('health-tool', 'weight-still-counts', 'nowrap', 'button|')]) {
+    expect(cascaded(button, 'min-height', width)).toBe('44px');
+    expect(cascaded(button, 'font-size', width)).toBe('13px');
+    expect(cascaded(button, 'text-transform', width)).toBe('none');
+    expect(cascaded(button, 'letter-spacing', width)).toBe('normal');
+  }
+});
