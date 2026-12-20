@@ -88,11 +88,26 @@ function showSelectedEvent(labels: Map<string, { display: boolean }>, selectedId
  *  it reads ("> 1.55"); `y` is its bound (US-12 AC20). */
 export interface ChartPoint { x: number; y: number; limit?: string }
 
+// Five equally spaced ticks in whole increments of the finest displayed reading.
+// Expand a narrow or flat range instead of rounding neighbouring ticks to the same label.
+function readingAxis(points: ChartPoint[], maxDecimals: number) {
+  const values = points.map(p => p.y);
+  const places = Math.max(...values.map(y =>
+    y.toFixed(maxDecimals).split('.')[1]?.replace(/0+$/, '').length ?? 0));
+  const scale = 10 ** places;
+  const low = Math.floor(Math.min(...values) * scale);
+  const high = Math.ceil(Math.max(...values) * scale);
+  const step = Math.max(1, Math.ceil((high - low) / 4));
+  const middle = Math.floor((low + high) / 2);
+  return { min: (middle - 2 * step) / scale, max: (middle + 2 * step) / scale };
+}
+
 // Generic time-series line chart — used for both core metrics and additional lab values.
 // A limit is a hollow dot at its bound, left out of the line (US-12 AC20).
 export function TimeSeriesChart({
   title,
   showTitle = true,
+  maxDecimals = 10,
   data,
   unit,
   color,
@@ -101,6 +116,7 @@ export function TimeSeriesChart({
   title: string;
   /** False where a heading above already names the chart (the value page, US-62 AC14). */
   showTitle?: boolean;
+  maxDecimals?: number;
   data: ChartPoint[];
   unit: string;
   color: string;
@@ -223,10 +239,11 @@ export function TimeSeriesChart({
             },
           },
           y: {
-            beginAtZero: false,
+            ...readingAxis(sorted, unit === 'mmHg' ? 0 : maxDecimals),
             grid: { color: '#f0f0f0' },
             ticks: {
               font: { size: 13 },
+              count: 5, autoSkip: false,
               callback: (value) => `${+Number(value).toPrecision(10)}`,
             },
             title: { display: true, text: unit, font: { size: 13 } },
@@ -241,7 +258,7 @@ export function TimeSeriesChart({
         chartRef.current = null;
       }
     };
-  }, [data, title, unit, color, annotations]);
+  }, [data, title, unit, color, annotations, maxDecimals]);
 
   useEffect(() => showSelectedEvent(labelsRef.current, selectedEventId, chartRef.current), [selectedEventId]);
 

@@ -7,7 +7,7 @@
 
 import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
-import { cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
+import { cellDecimalPlaces, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
 import { type StatTile } from '@roadmap/health-core/stat-tiles';
 import { sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
@@ -178,7 +178,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
         }>
           <Suspense fallback={<p className="history-loading">Loading chart…</p>}>
             {lab?.mixedUnits && <MixedUnitsNote label={label} units={[...new Set(lab.points.map(p => p.unit))]}/>}
-            {charts.map(c => <TimeSeriesChart key={c.title} title={c.title} showTitle={c.title !== label} data={c.data} unit={c.unit} color={c.color}/>)}
+            {charts.map(c => <TimeSeriesChart key={c.title} title={c.title} showTitle={c.title !== label} data={c.data} maxDecimals={metric ? cellDecimalPlaces(metric, unit) : undefined} unit={c.unit} color={c.color}/>)}
           </Suspense>
         </ErrorBoundary>
       )}

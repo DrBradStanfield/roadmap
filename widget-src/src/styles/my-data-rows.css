@@ -80,6 +80,7 @@
   min-width: 0;
 }
 .md-row-label {
+  overflow-wrap: anywhere;
   font-size: 15px;
   line-height: 1.25;
 }
@@ -98,9 +99,17 @@
 @media (max-width: 389px) {
   .md-row {
     grid-template-columns: minmax(0, 1fr) 44px 104px;
+    column-gap: 6px;
   }
   .md-row-trend {
     width: 44px;
+  }
+}
+/* Borrow space from the gaps for paired pressures. Longer pairs still break between readings. */
+@media (min-width: 390px) and (max-width: 768px) {
+  .md-row-pressure {
+    grid-template-columns: minmax(0, 1fr) 56px 120px;
+    column-gap: 6px;
   }
 }
 .md-row-reading {

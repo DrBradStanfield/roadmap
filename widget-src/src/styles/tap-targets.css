@@ -1,33 +1,16 @@
-/* A phone: every control a 44px target (Brad 2026-11-06). These small text links keep their look;
-   a transparent area laid over each one, centred on it, takes a press 44px tall (and at least
-   44px wide), as the unit pills' does (fields.css). Layout does not move. */
 @media (max-width: 768px) {
-  .health-tool .evidence-toggle,
-  .health-tool .hr-storage-link,
-  .health-tool .source-code-link,
-  .health-tool .privacy-notice-link a {
-    position: relative;
-  }
-  .health-tool .evidence-toggle::after,
-  .health-tool .hr-storage-link::after,
-  .health-tool .source-code-link::after,
-  .health-tool .privacy-notice-link a::after {
+  .health-tool .source-code-link { position: relative; }
+  .health-tool .source-code-link::after {
     content: '';
     position: absolute;
-    top: calc(50% - 22px);
-    bottom: calc(50% - 22px);
     left: min(0px, calc(50% - 22px));
     right: min(0px, calc(50% - 22px));
-  }
-  /* "View source code" sits 12px under the feedback form's Send and Cancel: its area reaches 10px up,
-     so it never covers them, and the rest of the 44px down. */
-  .health-tool .source-code-link::after {
+    /* Stop short of Send and Cancel 12px above. */
     top: -10px;
     bottom: min(0px, calc(100% - 34px));
   }
-}
 
-@media (max-width: 768px) {
+  .mh-pdf .action-btn, .upload-lab-btn,
   .chat-threads-btn, .chat-key-gate-form input, .chat-key-gate-form button,
   .upload-connect-skip, .upload-btn-primary, .alr-add-fields input,
   .alr-add-fields select, .alr-add-actions button, .bt-input.bt-input,
@@ -35,6 +18,7 @@
     min-height: 44px;
     box-sizing: border-box;
   }
+  .evidence-toggle, .hr-storage-link, .privacy-notice-link a,
   .chat-key-gate a, .suggestion-title a, .evidence-refs a, .guideline-tag-clickable {
     display: inline-flex;
     align-items: center;
@@ -42,7 +26,7 @@
     min-width: 44px;
     box-sizing: border-box;
   }
-  .suggestion-evidence-row { min-height: 44px; }
+  .mh-sheet .md-back { min-width: 44px; }
   .upload-modal-close {
     box-sizing: border-box;
     flex: none;

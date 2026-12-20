@@ -408,6 +408,7 @@
 
 /* Threads button — mobile only */
 .chat-embed-threads-btn {
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 6px;

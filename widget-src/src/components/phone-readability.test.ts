@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { cascaded, nest } from '../testing/css-cascade';
+import { cascaded, nest, parseRules, STYLES } from '../testing/css-cascade';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -31,4 +31,32 @@ it('US-62 AC62 phone control heights and upload close width', () => {
     expect(cascaded(nest(...path), 'min-height', 375), path.join(' ')).toBe('44px');
   }
   for (const dim of ['width', 'height']) expect(cascaded(nest('upload-modal-close'), dim, 375)).toBe('44px');
+});
+
+it.each([320, 390])('AC62 text and jump row at %ipx', width => {
+  const rules = [...STYLES, ...parseRules(readFileSync(resolve(__dirname, 'UploadExplainer.css'), 'utf8'))];
+  for (const path of [['button|suggestion-dismiss'], ['p|hr-storage-notice hr-sync-detail'],
+    ['span|upload-explainer-label'], ['span|upload-explainer-chip'], ['button|btn-primary upload-lab-btn']]) {
+    expect(cascaded(nest('health-tool', ...path), 'font-size', width, rules), path.join(' ')).toBe('13px');
+  }
+  const pill = nest('health-tool', 'mh-pills', 'button|mh-pill');
+  expect(cascaded(pill, 'font-size', width)).toBe('clamp(13px, 4vw - 1px, 14px)');
+  expect(cascaded(pill, 'white-space', width)).toBe('nowrap');
+  expect(cascaded(pill.parentElement!, 'overflow-x', width)).toBe('auto');
+  expect(cascaded(pill.parentElement!, 'grid-template-columns', width)).toBe('repeat(3, minmax(max-content, 1fr))');
+  expect(cascaded(nest('md-row-label'), 'overflow-wrap', width)).toBe('anywhere');
+});
+
+it.each([320, 390])('AC62 real control boxes at %ipx', width => {
+  for (const path of [['mh-pdf', 'button|action-btn'], ['button|btn-primary upload-lab-btn'],
+    ['button|chat-embed-threads-btn'], ['mh-sheet', 'button|md-back'],
+    ['suggestion-evidence-row', 'span|evidence-toggle'], ['button|hr-storage-link'],
+    ['privacy-notice-link', 'a|'], ['stat-card stat-card-clickable', 'span|stat-summary']]) {
+    const el = nest('health-tool', ...path);
+    expect(cascaded(el, 'min-height', width), path.join(' ')).toBe('44px');
+    if (el.matches('.md-back, .stat-summary, .evidence-toggle, .hr-storage-link, a')) {
+      expect(cascaded(el, 'min-width', width)).toBe('44px');
+    }
+    if (el.matches('span, .hr-storage-link, a')) expect(cascaded(el, 'display', width)).toMatch(/^(inline-)?flex$/);
+  }
 });

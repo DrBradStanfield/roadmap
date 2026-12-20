@@ -150,7 +150,8 @@
 /* Three pills of one width under the title, a phone's only; they scroll with the page (US-62 AC17). */
 .mh-pills {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  overflow-x: auto;
   gap: 8px;
 }
 .mh-pill {
@@ -160,12 +161,10 @@
   border-radius: 22px;
   background: #fff;
   color: var(--color-text);
-  font: inherit;
-  font-size: clamp(12px, 4vw - 1px, 14px); /* shrinks rather than cuts a word at 320px, as the iPhone's pills */
+  font-family: inherit;
+  font-size: clamp(13px, 4vw - 1px, 14px);
   font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
 }
 .mh-topic {
