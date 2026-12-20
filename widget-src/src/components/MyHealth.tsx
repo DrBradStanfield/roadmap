@@ -279,7 +279,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
   // Desktop: the doctor line on the title's row (Brad 2026-11-23); a phone: under it, as before (US-73 AC13).
   const education = <p className="mh-education">{EDUCATION_LINE}</p>;
   // A modal makes the rest of the document inert. Keep its reader inside it.
-  const pageReader = sheet.kind === 'closed' && form.reading?.reader;
+  const pageReader = (sheet.kind === 'closed' || form.pageOpen) && form.reading?.reader;
   return (
     <div ref={form.panelRef} className={`health-input-panel mh-page${form.pageOpen || pageReader || settingsOpen ? ' md-page-open' : ''}`}>
       <div className="mh-header">
@@ -315,7 +315,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
             {topics.map(topicSection)}
             {/* In the topics' column, so the desktop list beside it reaches it (US-62 AC33). */}
             {documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
-            {screen && <RecordSheet reading={form.reading} state={sheet} screen={screen} plan={plan} send={send} fields={form.screening} save={form.saveMedicine}/>}
+            {screen && <RecordSheet pageOpen={form.pageOpen} reading={form.pageOpen ? null : form.reading} state={sheet} screen={screen} plan={plan} send={send} fields={form.screening} save={form.saveMedicine}/>}
           </div>
         </div>
       )}

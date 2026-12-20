@@ -1,32 +1,18 @@
-/* Previous Value Label (longitudinal fields) */
-.previous-value {
+.health-tool button.previous-value {
   display: block;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
   font-size: 13px;
   color: var(--color-brand-text);
-  margin-top: 4px;
-  font-style: italic;
-  text-decoration: none;
-}
-
-.field-meta .previous-value {
-  display: inline;
-  margin-top: 0;
-  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .field-meta .field-hint {
   font-size: inherit;
-}
-
-.field-meta .field-hint + .previous-value::before {
-  content: '|';
-  margin-right: 8px;
-  color: #ccc;
-  font-style: normal;
-}
-
-.previous-value:hover {
-  text-decoration: underline;
 }
 
 /* A saved value's reference under the weight box */

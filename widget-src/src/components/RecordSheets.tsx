@@ -52,11 +52,11 @@ export function sheetTransition(state: Sheet, event: Action): Sheet {
   }
 }
 
-function Dialog({ reading, title, opener, send, children, actions }: {
-  reading?: FormSlots['reading']; title: string; opener: HTMLElement; send: Send; children: ReactNode; actions?: ReactNode;
+function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
+  pageOpen?: boolean; reading?: FormSlots['reading']; title: string; opener: HTMLElement; send: Send; children: ReactNode; actions?: ReactNode;
 }) {
   const id = useId();
-  const ref = useModalDialog(opener);
+  const ref = useModalDialog(opener, { suspended: pageOpen });
   const close = () => send({ kind: 'closed' });
   return <dialog className="mh-sheet" ref={ref} aria-labelledby={id} onCancel={event => {
     if (!reading) return close();
@@ -198,7 +198,7 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
   </div><p className="mh-card-foot">{section.intro}</p></Fragment>)}</>;
 }
 
-export function RecordSheet({ reading, state, send, screen, plan, save, fields }: Pick<FormSlots, 'reading'> & {
+export function RecordSheet({ pageOpen, reading, state, send, screen, plan, save, fields }: Pick<FormSlots, 'reading' | 'pageOpen'> & {
   state: Sheet; send: Send; screen: Screen; plan: PlanView; save: (answer: RecordMedicationSave) => void;
   fields: (section: FormSection) => ReactNode;
 }) {
@@ -223,7 +223,7 @@ export function RecordSheet({ reading, state, send, screen, plan, save, fields }
   const suggestions = plan.layout?.screenings.find(g => g.group === id)?.suggestions ?? [];
   const view = 'sections' in screen.plan && screen.plan.screeningViews.find(v => v.screening === id);
   const past = Object.entries(screen.myData.screeningHistory).find(([key]) => key === id)?.[1].filter(entry => !entry.current);
-  return <Dialog reading={reading} title={group.title || section.title} opener={opener} send={send}>
+  return <Dialog pageOpen={pageOpen} reading={reading} title={group.title || section.title} opener={opener} send={send}>
     <PlanCardList cards={suggestions.map(s => ({ ...s, suggestions: [s] }))} ids={suggestions.map((_, i) => 'mh-test-' + i)} plan={plan}/>
     {suggestions.map(s => authority(s) && <p key={s.id} className="md-row-meta">{authority(s)}</p>)}
     {fields({ ...section, groups: [group] })}

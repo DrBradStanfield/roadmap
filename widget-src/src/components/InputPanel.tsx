@@ -70,6 +70,7 @@ export interface InputPanelProps {
    *  beneath the matrix (US-21 phase 1). */
   labValues: ApiLabValue[];
   /** US-21 phase 2: present = manual add enabled; called after a saved add. */
+  offersPsa?: boolean;
   onLabValueAdded?: () => void;
   /** `erase`: the erase the values were typed under (US-16 AC2a); the page's shown one by default. */
   onSaveBloodTestBatch: (tasks: SaveTask[], erase?: string) => Promise<Refused>;
@@ -120,7 +121,7 @@ export interface InputPanelProps {
 export function InputPanel({
   children, inputs, onChange: updateField, errors: allErrors, unitSystem, lpaUnit, onUnitSwitch,
   unitOverrides, onToggleFieldUnit, startUnitOf,
-  previousMeasurements, bloodTestHistory, vitalsHistory, labValues, onLabValueAdded, onSaveBloodTestBatch,
+  previousMeasurements, bloodTestHistory, vitalsHistory, labValues, onLabValueAdded, offersPsa, onSaveBloodTestBatch,
   onCorrectValue, moveTest,
   onMedicationChange,
   screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit,
@@ -362,6 +363,7 @@ export function InputPanel({
     const props = { screenings, section, writeScreening, renderScreeningDateInput };
     return section.id === 'bone-density' ? <BoneDensity {...props}/> :
       <ScreeningQuestions {...props} form={form} onScreeningChange={onScreeningChange}
+        openPsa={from => openPage({ kind: 'core', metric: 'psa' }, from)}
         psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}/>;
   };
 
@@ -371,6 +373,8 @@ export function InputPanel({
     </div>
   );
 
+  const addTest = onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues}
+    coreValues={bloodTestHistory} onCorrect={onCorrectValue} savePsa={offersPsa ? onSaveBloodTestBatch : undefined}/>;
   const panel = children({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
     pageOpen: !!pageShown,
@@ -389,15 +393,15 @@ export function InputPanel({
     // The grids stay mounted, hidden under the rows: their drafts, the chat's
     // prefill (US-16 AC2) and the save before an upload keep working (US-62 AC11).
     table: (
-      <MyDataTable tableShown={tableShown} showTable={showTable} move={move} setDraftedVitals={setDraftedVitals} setDraftedBlood={setDraftedBlood}
+      <MyDataTable addTest={addTest} tableShown={tableShown} showTable={showTable} move={move} setDraftedVitals={setDraftedVitals} setDraftedBlood={setDraftedBlood}
         formStage={formStage} answered={answered} rested={rested} weightRef={weightRef} weightInProfile={weightInProfile}
         vitalsHistory={vitalsHistory} unitSystem={unitSystem} onSaveBloodTestBatch={onSaveBloodTestBatch} onCorrectValue={onCorrectValue}
         unitOverrides={unitOverrides} onToggleFieldUnit={onToggleFieldUnit} startUnitOf={startUnitOf}
         vitalsPrefillRef={vitalsPrefillRef} vitalsFlushRef={vitalsFlushRef} bloodTestHistory={bloodTestHistory} onUnitSwitch={onUnitSwitch}
         isSavingLongitudinal={isSavingLongitudinal} setShowUploadModal={setShowUploadModal} hasApiResponse={hasApiResponse}
-        bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues} onLabValueAdded={onLabValueAdded}/>
+        bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues}/>
     ),
-    addTest: onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues} coreValues={bloodTestHistory} onCorrect={onCorrectValue}/>,
+    addTest,
     saveMedicine: onMedicationChange,
     screening: renderScreening,
     supplements: view => <SupplementsSection view={view} supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,

@@ -48,7 +48,7 @@ vi.mock('../src/components/HistoryPanel', () => ({
 import { SyncControl } from './sync-control';
 import { HistoryLightboxHost } from './history-lightbox';
 import { openBackendPicker } from '../src/lib/storage-notice';
-import { interceptHistory } from '../src/components/form-kit';
+import { openHistoryLightbox } from '../src/lib/roadmap-data';
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -62,9 +62,9 @@ afterEach(() => { cleanup(); });
 const dialog = () => document.querySelector('dialog') as HTMLDialogElement | null;
 const closeButton = () => dialog()!.querySelector('button.hr-modal-close') as HTMLButtonElement;
 
-/** "View history" as InputPanel renders it: a link that fires hr:open-history. */
+/** The history host returns focus to the control named by hr:open-history. */
 function HistoryLink() {
-  return <a href="#history" onClick={interceptHistory('weight')}>View history</a>;
+  return <button onClick={e => openHistoryLightbox('weight', e.currentTarget)}>View history</button>;
 }
 
 async function openHistory() {

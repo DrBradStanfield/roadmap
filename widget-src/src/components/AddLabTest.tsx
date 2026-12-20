@@ -11,7 +11,8 @@ import { useEffect, useReducer, useState, type MutableRefObject } from 'react';
 import { canonicalToReported } from '@roadmap/health-core/units-reported';
 import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { displayLabUnit, LAB_CATALOG, LAB_GROUPS, labNameForUnit, resolveLabCatalogEntry } from '@roadmap/health-core/lab-catalog';
-import { labRangeMessage } from '@roadmap/health-core/cell-unit';
+import { inputRangeFault } from '@roadmap/health-core/validation';
+import { cellLabel, labRangeMessage } from '@roadmap/health-core/cell-unit';
 import { localDay } from '@roadmap/health-core/merge';
 import { savedLabText } from '@roadmap/health-core/lab-series';
 import { slotKey } from '@roadmap/health-core/record-edit-rules';
@@ -22,7 +23,7 @@ import { UnitChip } from './UnitChip';
 import { SAVE_ERRORS, saveErrorText } from './MatrixSavedCells';
 import { addLabValue, getEraseIdentity, getShownErase } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
-import type { CorrectFn } from '../lib/matrix-save';
+import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import type { ApiLabValue } from '../lib/api-types';
 
 /** A saved value the form names: `value` in the unit typed, `stored` in the unit the row keeps. */
@@ -53,7 +54,7 @@ export type AddMode =
 export type AddEvent =
   | { type: 'open'; form: symbol; openAt: string }
   | { type: 'edit' }                     // any change to the form withdraws the notice and the offer
-  | { type: 'refuse'; notice: string }   // refused before any write
+  | { type: 'refuse'; notice: string | null; held?: Held }   // refused before any write
   | { type: 'save' }                     // a new value: the old notice goes
   | { type: 'replace' }                  // a correction: the offer stays named while it writes
   | { type: 'failed'; form: symbol; notice: string; held?: Held | null }
@@ -66,7 +67,7 @@ export function addTransition(state: AddMode, event: AddEvent): AddMode {
     case 'open': return state.kind === 'closed' ? { kind: 'open', form: event.form, openAt: event.openAt, notice: null, held: null } : state;
     case 'cancel': return state.kind === 'closed' ? state : { kind: 'closed', notice: null };
     case 'edit': return state.kind === 'closed' ? state : { ...state, notice: null, held: null };
-    case 'refuse': return state.kind === 'open' ? { ...state, notice: event.notice } : state;
+    case 'refuse': return state.kind === 'open' ? { ...state, notice: event.notice, held: event.held ?? null } : state;
     case 'save': return state.kind === 'open' ? { ...state, kind: 'saving', notice: null, held: null } : state;
     case 'replace': return state.kind === 'open' ? { ...state, kind: 'saving' } : state;
   }
@@ -78,7 +79,11 @@ export function addTransition(state: AddMode, event: AddEvent): AddMode {
   return { ...state, kind: 'open', notice: event.notice, held: event.held === undefined ? state.held : event.held };
 }
 
-export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect, preset, dirtyRef }: {
+/** The longitudinal writer is supplied only when planRows offers PSA. */
+type SavePsa = (tasks: SaveTask[], erase: string) => Promise<Refused>;
+
+export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], onCorrect, preset, dirtyRef }: {
+  savePsa?: SavePsa;
   onAdded: () => void;
   /** The saved values, to name the one a duplicate collides with. */
   labValues?: ApiLabValue[];
@@ -124,14 +129,15 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
   }
   const { form, openAt, notice, held } = mode;
 
+  const psa = testKey === 'psa' && savePsa;
   const entry = LAB_CATALOG.find(e => e.key === testKey);
   // A catalogued test has no input range, only the record's typing-mistake bounds checked on save
   // (US-21 AC26), so "1,050" is always asked about (US-02 AC7).
   const value = parseLocalisedNumber(valueStr);
   const question = commaQuestion(valueStr);
   // An "Other test" typed as a count's name in % is the share's test, as the record files it (US-21 AC28).
-  const metricName = entry ? entry.key : labNameForUnit(otherName(testKey, customName), customUnit.trim());
-  const unit = entry ? entry.unit : customUnit.trim();
+  const metricName = psa ? 'psa' : entry ? entry.key : labNameForUnit(otherName(testKey, customName), customUnit.trim());
+  const unit = psa ? cellLabel('psa', 'si') : entry ? entry.unit : customUnit.trim();
   // As health-core's writer reads the name: a core test's is its core slot, the value converted (US-66 AC6).
   const core = bloodTestKeyOf(metricName);
   const slot = core ? slotKey('measurement', core, date) : slotKey('lab', metricName, date);
@@ -185,8 +191,25 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
     // A value page for a kept-apart row named like a core test (an old "creatinine" may be urine,
     // US-12 AC11): the add would write the core value, which this page never shows (US-66 AC5).
     if (preset && core) { send({ type: 'refuse', notice: CORE_ON_LAB_PAGE }); return; }
-    send({ type: 'save' });
+    if (psa) {
+      const fault = inputRangeFault('psa', value);
+      if (fault) { send({ type: 'refuse', notice: fault }); return; }
+      const there = activeRowIndex(coreValues).get(slotOf(date, 'psa'));
+      if (there && !held) {
+        send({ type: 'refuse', notice: null, held: heldOf(there.id) });
+        return;
+      }
+    }
+    send({ type: held ? 'replace' : 'save' });
     try {
+      if (psa) {
+        const refused = await psa([{ date, unit: 'si', values: { psa: value! }, expected: { psa: held?.id ?? null } }], openAt);
+        const status = refused.get(slotOf(date, 'psa'));
+        if (!status) send({ type: 'saved', form });
+        else if (openAt !== getEraseIdentity()) send({ type: 'recordChanged', form });
+        else send({ type: 'failed', form, notice: saveErrorText(status), held: status === 'changed' ? null : undefined });
+        return;
+      }
       // health-core's one lab add (US-25 AC25): it files the test, refuses a unit the catalogue does
       // not take in the upload summary's words (US-21 AC15), and names a held value on that day.
       // A value page adds to its own series, whatever its name or unit (US-25 AC25).
@@ -234,6 +257,7 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
             onChange={e => { setTestKey(e.target.value); clearNotice(); }}
           >
             <option value="">Choose a test…</option>
+            {savePsa && <option value="psa">PSA</option>}
             {LAB_GROUPS.map(g => (
               <optgroup key={g.id} label={g.label}>
                 {LAB_CATALOG.filter(e => e.group === g.id).map(e => (
@@ -263,8 +287,8 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
             onChange={e => { setValueStr(e.target.value); clearNotice(); }}
           />
         </label>
-        {entry
-          ? <UnitChip label={entry.unit} title="Recorded in this unit"/>
+        {entry || psa
+          ? <UnitChip label={unit} title="Recorded in this unit"/>
           : testKey === 'custom' && (preset ? <UnitChip label={customUnit} title="Recorded in this unit"/> :
               <input
                 aria-label="Unit"
@@ -281,7 +305,7 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
       {(notice ?? question) && <div className="alr-add-notice" role={notice ? 'alert' : undefined}>{notice ?? question}</div>}
       <div className="alr-add-actions">
         <button type="button" className="alr-add-save" disabled={!canSave}
-                onClick={() => void (held ? replace(held) : save())}>
+                onClick={() => void (held && !psa ? replace(held) : save())}>
           {held ? `Replace ${labelOf(held)} with ${valueStr}` : preset ? 'Add' : 'Save'}
         </button>
         <button type="button" className="alr-add-cancel" onClick={() => send({ type: 'cancel' })}>

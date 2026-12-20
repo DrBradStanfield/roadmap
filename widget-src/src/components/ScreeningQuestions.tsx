@@ -5,7 +5,7 @@
 import { screeningNumberError } from '@roadmap/health-core/screening-inputs';
 import { Fragment, useState } from 'react';
 import { CommitTickButton } from './CommitTickButton';
-import { errorAria, interceptHistory, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
+import { errorAria, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
 import { refuseTypedNumber, blockBadNumericKeys, blockNonIntegerKeys } from '../lib/blood-test-cell';
 import { formatShortDate } from '../lib/constants';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
@@ -19,6 +19,7 @@ interface ScreeningQuestionsProps extends ScreeningDraw {
   form: FormKit;
   screenings: ApiScreening[];
   onScreeningChange: (screeningKey: string, value: string) => void;
+  openPsa: (from: HTMLElement) => void;
   psaDate: string | null;
   onPsaDateChange: (day: string) => void;
   onPsaCommit: (now: boolean) => void;
@@ -152,16 +153,12 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
         {(unreadable.psa || errors.psa || psaDayError) && <span className="field-error" id="psa-error">{unreadable.psa ? 'Enter a number' : errors.psa ?? psaDayError}</span>}
         <div className="field-meta">
           <span className="field-hint">{SCREENING_TEXT.psaHint}</span>
-          {psaPreviousLabel && (
-            <a
-              className="previous-value"
-              href="#health-history"
-              onClick={interceptHistory('psa')}
-              target="_blank"
-              rel="noopener noreferrer"
-            >{psaPreviousLabel}</a>
-          )}
         </div>
+        {psaPreviousLabel && (
+          <button type="button" className="previous-value" onClick={e => props.openPsa(e.currentTarget)}>
+            {psaPreviousLabel}
+          </button>
+        )}
       </div>
     );
   };

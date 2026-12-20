@@ -357,6 +357,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     labValues: labValueHistory,
     // Refresh additional lab rows after a manual addition (US-21).
     onLabValueAdded: refreshLabValues,
+    offersPsa: screen?.myData.planRows.offersPsa,
     onSaveBloodTestBatch: handleSaveLongitudinal,
     onCorrectValue: handleCorrectValue,
     moveTest,
