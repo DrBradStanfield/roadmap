@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, expect, it, vi } from 'vitest';
-import { fireEvent, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import { libraryIndex } from '@roadmap/health-core/library/catalogue';
 import { libraryLabels } from '@roadmap/health-core/library/labels';
@@ -72,3 +72,37 @@ it('US-79 AC32 opens the shared answer at every card, screening and export', asy
   }
   expect(libraryIndex().groups.flatMap(g => g.pages).filter(p => !reached.has(p.id)).map(p => p.id)).toEqual([]);
 }, 20000);
+
+it.each([
+  ['Escape', 'screening sheet', aboutPage('breast')!],
+  ['browser Back', 'screening sheet', aboutPage('breast')!],
+  ['browser Back', 'PDF box', guideLink('record', 'export')!],
+  ['browser Back', 'measure-waist card', aboutPage('waist')!],
+] as const)('US-79 AC32 %s returns from the reader to the link in the %s', async (action, place, guide) => {
+  vi.stubGlobal('scrollTo', vi.fn());
+  const view = await show(RECORDS['a woman of 52 with her screenings answered']);
+  if (place === 'screening sheet') {
+    const groups = recordScreen(new Date(), {})!.myData.screenings.flatMap(s => s.groups);
+    const rows = view.container.querySelectorAll('[data-topic="screening"] .mh-record-row');
+    fireEvent.click(rows[groups.findIndex(group => group.id === 'breast')]);
+  }
+  const sheet = view.container.querySelector<HTMLDialogElement>('dialog.mh-sheet');
+  const scope = place === 'screening sheet' ? sheet!
+    : place === 'PDF box' ? view.container.querySelector('.mh-pdf')!
+    : view.getByText('Measure your waist circumference').closest('.mh-card')!;
+  const link = scope.querySelector<HTMLButtonElement>('.hr-guide')!;
+  expect(link.textContent).toBe(guide.label);
+  fireEvent.click(link);
+  await waitFor(() => expect(document.activeElement?.textContent).toBe(guide.title));
+
+  if (action === 'Escape') {
+    // jsdom does not turn Escape into the native dialog's cancel event.
+    expect(fireEvent(sheet!, new Event('cancel', { cancelable: true }))).toBe(false);
+  } else {
+    act(() => history.back());
+  }
+  await waitFor(() => expect(document.activeElement).toBe(link));
+  expect(view.container.querySelector('.hr-library article')).toBeNull();
+  expect(link.closest('[hidden]')).toBeNull();
+  if (place === 'screening sheet') expect(sheet?.open).toBe(true);
+});
