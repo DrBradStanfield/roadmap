@@ -149,12 +149,13 @@ extension HealthEngine {
     /// My health's rows and the plan for `record`, drawn first, then the record written: one that cannot be
     /// drawn is never written. `marking`: set the pending marker before the write, in
     /// this same step, so an app killed between the two never leaves an unmarked edit;
+    /// a marker that cannot be set refuses the edit, with nothing written (US-09 AC4);
     /// a refused write puts back the generation it found (none, or the earlier one an
     /// opening session holds and can still clear).
     func drawAndWrite(_ record: String, units: String, to file: URL, marking: PhoneFiles?, deviceId: String) throws -> Drawn {
         let shown = try screen(recordJSON: record, now: .now, deviceId: deviceId, units: units)
         let before = marking?.pending("get") ?? 0
-        let generation = marking?.pending("set") ?? 0
+        let generation = try marking?.setPending() ?? 0
         do {
             try RecordStore.write(record, to: file)
         } catch {
