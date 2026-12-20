@@ -144,6 +144,13 @@ struct MetricChart: View {
         "steps": [Color(light: 0xD9480F, dark: 0xF0985E)],
     ]
 
+    /// Each series' stroke, in the colours' order: blood pressure's second line is dashed, so its two lines differ in
+    /// more than two related reds (US-73 AC22); the legend draws the same strokes.
+    nonisolated static func lineStyles(for metric: String) -> [StrokeStyle] {
+        let solid = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+        return metric == MyData.bloodPressure ? [solid, StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: [6, 4])] : [solid]
+    }
+
     /// An exact value's dot, and a limit's hollow ring at its bound (US-12 AC20).
     nonisolated static let valueSymbol = AnyChartSymbolShape(BasicChartSymbolShape.circle)
     nonisolated static let limitSymbol = AnyChartSymbolShape(BasicChartSymbolShape.circle.strokeBorder(lineWidth: 2))
@@ -157,6 +164,7 @@ struct MetricChart: View {
             ForEach(chart.points.filter { !$0.limit }) { point in
                 LineMark(x: .value("Day", point.date, unit: .day), y: .value(chart.history.unit, point.value))
                     .foregroundStyle(by: .value("Reading", point.series))
+                    .lineStyle(by: .value("Reading", point.series))
                     .interpolationMethod(.linear)
             }
             ForEach(chart.points) { point in
@@ -182,6 +190,7 @@ struct MetricChart: View {
             }
         }
         .chartForegroundStyleScale(range: Self.colors(for: chart.history.metric))
+        .chartLineStyleScale(range: Self.lineStyles(for: chart.history.metric))
         .chartLegend(chart.history.metric == MyData.bloodPressure ? .visible : .hidden)
         .chartYScale(domain: .automatic(includesZero: false))
         // Aligned, so the newest month's label stays inside the card.

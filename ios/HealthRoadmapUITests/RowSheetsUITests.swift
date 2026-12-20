@@ -36,7 +36,7 @@ final class RowSheetsUITests: XCTestCase {
     @MainActor
     func testAddAnotherSupplementOpensItsSheetFirstTime_US73_AC17() throws {
         let app = launch()
-        firstOpenStays(app.buttons["Add another supplement"].firstMatch, sheet: app.navigationBars.firstMatch, in: app, "add supplement")
+        firstOpenStays(app.buttons.matching(NSPredicate(format: "label IN %@", ["Add a supplement", "Add another supplement"])).firstMatch, sheet: app.navigationBars.firstMatch, in: app, "add supplement")
     }
 
     @MainActor

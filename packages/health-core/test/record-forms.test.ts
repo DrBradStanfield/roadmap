@@ -24,6 +24,17 @@ describe('forms (AC8)', () => {
     expect(myData(man60(), NOW).months.past.at(-1)).toBe('2026-10');
   });
 
+  // US-73 AC19: My health's Supplements topic lists what the person takes and the add control first, under "What you
+  // take", then the general cards under their own heading; the add reads "Add a supplement" until one is taken.
+  it('lays out the Supplements topic: what you take first, then the cards; the add words follow what is taken', () => {
+    const none = myData(man60(), NOW).supplements.layout;
+    expect(none).toEqual({ order: ['taking', 'cards'], taking: 'What you take', cards: 'About supplements', add: 'Add a supplement' });
+    const taking = edited(man60(), { kind: 'supplement', supplementKey: 'omega3', supplementName: 'Omega-3', doseValue: 1, doseUnit: 'g', status: 'active' });
+    expect(myData(taking, NOW).supplements.layout.add).toBe('Add another supplement');
+    const stopped = edited(taking, { kind: 'supplement', supplementKey: 'omega3', supplementName: 'Omega-3', doseValue: 1, doseUnit: 'g', status: 'stopped' });
+    expect(myData(stopped, NOW).supplements.layout.add, 'a stopped one is not taken').toBe('Add a supplement');
+  });
+
   it('the record screening footer names where schedules come from; the web form keeps its own (Brad 2026-12-10)', () => {
     expect(myData(man60(), NOW).screenings.find((s) => s.id === 'cancer-screening')?.intro)
       .toBe('Schedules follow published guidelines, named on each test. Discuss all screening decisions with your doctor.');

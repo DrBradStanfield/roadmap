@@ -27,6 +27,7 @@ const supplement = z.object({
 const choice = z.object({ key: text, name: text, featured: flag, dose: maybe(number), unit: word }).check(z.meta({ id: 'SupplementChoice' }));
 const supplements = z.object({
   active: z.array(supplement), stopped: z.array(supplement), choices: z.array(choice), units: strings, takenNames: maybe(strings),
+  layout: maybe(z.object({ order: strings, taking: text, cards: text, add: text }).check(z.meta({ id: 'SupplementLayout' }))),
 }).check(z.meta({ id: 'SupplementsView' }));
 const medicineChoice = z.object({ value: text, label: text, doses: numbers }).check(z.meta({ id: 'RecordMedicineChoice' }));
 const medicine = z.object({
@@ -68,7 +69,7 @@ const document = z.object({
   id: text, title: text, typeLabel: text, day: word, content: text, blocks: maybe(z.array(block)), sourceFileName: word, original: maybe(original),
 }).check(z.meta({ id: 'ShelfDocument' }));
 const planRows = z.object({
-  weightTarget: word, cholesterol: strings, nonHdlOpens: word, egfrOpens: word, egfrHides: word, tilePages: map(strings),
+  weightTarget: word, cholesterol: strings, nonHdlOpens: word, egfrOpens: word, egfrHides: word, egfrOnPage: word, tilePages: map(strings),
 }).check(z.meta({ id: 'PhonePlanRows' }));
 const documents = z.object({ scans: z.array(document), others: z.array(document) }).check(z.meta({ id: 'ShelfDocuments' }));
 const data = z.object({
