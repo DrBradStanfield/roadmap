@@ -53,6 +53,7 @@ before deploying.
 ## Shared Data with claude_business
 
 Shared data with claude_business (products.md master (`scripts/check-symlinks.mjs`), generated `docs/chatbot/`, blog cache, the customer-service gateway and replying to brad@microvitamin.com, private chatbot docs): [docs/reference.md](docs/reference.md) § Shared Data with claude_business.
+**Product facts:** before any statement or question about a Dr Brad product (ingredients, markets, prices, claims rules), read `docs/products.md`. Never answer from memory.
 
 ## Anti-Entropy & Writing Style
 
