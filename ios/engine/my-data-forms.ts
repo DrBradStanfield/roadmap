@@ -121,14 +121,14 @@ export function applyFormEdit(file: RoadmapFile, edit: Extract<FormEdit, { kind:
  * bound (US-12 AC20). A lab test is never graded, so no row is "used" and none has a limit note.
  * A series whose active rows were reported in more than one unit lists each row's unit (US-21 AC3a).
  */
-export function labHistory(file: RoadmapFile, seriesKey: string): MetricHistory {
+export function labPage(file: RoadmapFile, seriesKey: string) {
   // A core row is a core test's, never a lab page's (US-66 AC8).
   const rows = file.labValues.filter((row) => !isCoreRow(row) && labSlotKey(row.metricName) === seriesKey);
   const [series] = groupLabValues(rows).flatMap((group) => group.series);
   const entry = resolveLabCatalogEntry(rows[0]?.metricName ?? seriesKey);
   const unitOf = (row: { unit?: string | null }) => displayLabUnit(row.unit ?? '', entry);
   const listed = [...rows].sort(newestFirst);
-  return {
+  const history: MetricHistory = {
     metric: seriesKey,
     label: series?.label ?? labValueLabel(rows[0]?.metricName ?? seriesKey),
     unit: series?.unit ?? (listed.length ? unitOf(listed[0]) : ''),
@@ -150,6 +150,7 @@ export function labHistory(file: RoadmapFile, seriesKey: string): MetricHistory 
     }),
     ...(series?.mixedUnits ? { unitsNote: mixedUnitsNote([...new Set(series.points.map((p) => p.unit))]) } : null),
   };
+  return { history, lab: series };
 }
 
 /** A metric's or a lab test's rows as a history lists them: newest day first; within a day,

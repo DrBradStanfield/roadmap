@@ -132,3 +132,11 @@ it.each([320, 390])('US-62 AC62 sentence links and value forms at %ipx', width =
     expect(cascaded(button, 'min-height', width)).toBe('44px');
   }
 });
+
+it('US-77 leaves keyboard focus clear of both sticky sheet headers', () => {
+  for (const path of [['mh-settings-head'], ['hr-library', 'button|md-back']]) {
+    const header = nest('health-tool', 'dialog|mh-sheet', ...path);
+    expect(cascaded(header, 'position', 390)).toBe('sticky');
+    expect(cascaded(header.closest<HTMLElement>('.mh-sheet')!, 'scroll-padding-top', 390)).toBe('calc(var(--sheet-pad) + 48px)');
+  }
+});

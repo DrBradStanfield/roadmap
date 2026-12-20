@@ -395,6 +395,8 @@
   border-radius: 18px;
   color: inherit;
   background: white;
+  /* The settings header and the guide's Back both stick to this scroll container. */
+  scroll-padding-top: calc(var(--sheet-pad) + 48px);
   overflow: auto;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;

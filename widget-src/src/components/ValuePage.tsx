@@ -5,7 +5,7 @@
 // grids' save (`SaveTask` → HealthTool → matrix-save), and a lab test's Add
 // is the grid's own AddLabTest. No save path of its own.
 
-import { chartState } from '@roadmap/health-core/chart-state';
+import { chartState, valueReadings } from '@roadmap/health-core/chart-state';
 import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { cellDecimalPlaces, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
@@ -20,7 +20,7 @@ import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
 import { LAB_EGFR, type ValueSubject } from '@roadmap/health-core/plan-rows';
 import { blockBadNumericKeys, mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
-import { pressureReadings, readingsOf, type DayReading } from '@roadmap/health-core/day-readings';
+import type { DayReading } from '@roadmap/health-core/day-readings';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
 import { getShownErase } from '../lib/roadmap-data';
 import { withClaim } from '../lib/sync-claim';
@@ -97,9 +97,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
   const latestLab = lab && labValues.find(v => v.id === lab.points[lab.points.length - 1].id);
   const range = latestLab && printedRange(latestLab.referenceLow ?? null, latestLab.referenceHigh ?? null);
 
-  const readings: DayReading[] = subject.kind === 'bp' ? pressureReadings(history)
-    : metric ? readingsOf(history, metric)
-    : [...(lab?.points ?? [])].reverse().map(p => ({ day: p.recordedAt.slice(0, 10), id: p.id, value: p.value, comparator: p.comparator }));
+  const readings = valueReadings(subject.kind === 'lab' ? lab : history, key);
 
   // The chart's points, oldest first, in the units shown; a pressure draws both halves.
   const charts = useMemo(() => {
@@ -147,7 +145,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
   const unitOfPoint = (id: string) => (lab?.mixedUnits ? labPoints.get(id)?.unit : lab?.unit);
   const labKey = (id: string) => labPoints.get(id)?.key ?? id;
   const shownUnit = (r: DayReading) => (subject.kind === 'bp' ? 'mmHg' : metric ? cellLabel(metric, unit) : unitOfPoint(r.id));
-  const chart = chartState(readings.map(r => r.day), key);
+  const chart = chartState(readings, key, lab?.mixedUnits);
   const latest = readings[0];
   const latestText = latest && (subject.kind === 'bp' ? pressureText(latest)
     : metric ? savedCellText(metric, latest.value, unit, latest.comparator) : savedLabText(latest.value, latest.comparator));
@@ -175,7 +173,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
       )}
 
       {chart.kind === 'single' && <p className="md-page-empty">{chart.line}</p>}
-      {chart.kind === 'chart' && (
+      {(lab?.mixedUnits || chart.kind === 'chart') && (
         // A chart that cannot load (offline, its chunk refused) or throws while drawing says so in its place only (US-62 AC37).
         <ErrorBoundary feature="value_page_chart" fallback={
           <p className="md-page-empty">The chart could not load. Check your connection, then reload the page to see it.</p>

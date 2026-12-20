@@ -60,13 +60,17 @@ it('US-12 AC20: a core and a lab limit plot hollow, off the line, and read with 
 it('US-12 AC20: a value page lists a limit with its symbol and charts it hollow, off the line', async () => {
   const ldl = (id: string, value: number, day: string, comparator?: '<') =>
     ({ id, metricType: 'ldl', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'lab_import', ...(comparator ? { comparator } : {}) }) as any;
-  const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} history={[ldl('l1', 2.8, '2026-06-01'), ldl('l2', 1.5, '2026-07-01', '<')]}
-    labValues={[]} ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
+  const rows = [ldl('l1', 2.8, '2026-06-01'), ldl('l2', 1.5, '2026-07-01', '<')];
+  const page = (history: typeof rows) => <ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} history={history}
+    labValues={[]} ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>;
+  const view = render(page(rows));
+  expect(view.getByText('A trend shows once there is another value.')).toBeTruthy(); // US-77 AC47
   const shown = [...view.container.querySelectorAll('.md-history .bt-value-num')].map(n => n.textContent);
   expect(shown).toEqual(['< 1.5mmol/L', '2.8mmol/L']); // each with its unit (design review 2026-11-06)
+  view.rerender(page([...rows, ldl('l3', 2.1, '2026-08-01')]));
   await waitFor(() => expect(charts.length).toBeGreaterThan(0), { timeout: 10_000 });
   const [line, limits] = charts.at(-1).data.datasets;
-  expect(line.data.map((p: { y: number }) => p.y)).toEqual([2.8]);
+  expect(line.data.map((p: { y: number }) => p.y)).toEqual([2.8, 2.1]);
   expect(limits.data.map((p: { y: number; limit: string }) => [p.y, p.limit])).toEqual([[1.5, '< 1.5']]);
 });
 

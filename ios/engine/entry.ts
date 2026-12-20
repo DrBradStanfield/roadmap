@@ -23,8 +23,9 @@ import { editPhoneRecord } from './phone-edit';
 import { moveTestAnswer } from './move-test-door';
 import { movedRecord, idOf, newRecord, readRecord, readView, Refusal } from './my-data';
 import { newerRecord } from './contract-reminder-refusal';
-import { chartState } from '../../packages/health-core/src/chart-state';
-import { labHistory, metricHistory } from './my-data-forms';
+import { currentValueRows } from '../../packages/health-core/src/blood-tests';
+import { chartState, valueReadings } from '../../packages/health-core/src/chart-state';
+import { labPage, metricHistory } from './my-data-forms';
 import { derivedHistory } from '../../packages/health-core/src/record-derived-rows';
 import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices } from './unit-choices';
@@ -206,9 +207,11 @@ export function healthWritesJson(recordJson: string, nowIso: string, deviceId: s
 export function historyJson(recordJson: string, metric: string, nowIso: string, deviceId: string, unitsJson?: string, series?: string): string {
   checkArgs('historyJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
-  const history = series === 'whtr' ? derivedHistory(file, nowIso, metric === 'whtr-summary')
-    : series === 'lab' ? labHistory(file, metric) : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson));
-  const state = chartState(history.rows.filter(row => row.status === 'active').map(row => row.day), history.metric);
+  const page = series === 'lab' ? labPage(file, metric) : undefined;
+  const history = page?.history ?? (series === 'whtr' ? derivedHistory(file, nowIso, metric === 'whtr-summary')
+    : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson)));
+  const readings = series === 'whtr' ? history.rows : valueReadings(page ? page.lab : currentValueRows(file), metric);
+  const state = chartState(readings, history.metric, page?.lab?.mixedUnits);
   return JSON.stringify(state.kind === 'single' ? { ...history, singleReadingLine: state.line } : history);
 }
 
