@@ -24,7 +24,7 @@ import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { Sentry } from '../lib/sentry';
 import { trackProductEvent } from '../lib/server-api';
 import type { SaveRetry } from '@roadmap/health-core/save-retry-words';
-import { failureTags, recordFailure, storageCauseClass, storageFailureClass } from '../lib/error-diagnostics';
+import { failureTags, recordFailure, storageCauseClass, storageFailureClass, type OpTag } from '../lib/error-diagnostics';
 
 /**
  * Set while the on-device copy may hold changes a cloud backend hasn't seen
@@ -192,14 +192,14 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
       // A save landed, or an erase was taken in; upkeep after it failed.
       if (at.op === 'clear-off-file' || at.op === 'after-save') {
         console.warn('Record upkeep failed');
-        if (!at.repeat) Sentry.captureException(recordFailure(error, 'Record upkeep failed'), { tags: { area: 'cloud-sync', op: at.op } });
+        if (!at.repeat) Sentry.captureException(recordFailure(error, 'Record upkeep failed'), { tags: { area: 'cloud-sync', op: at.op satisfies OpTag } });
         return;
       }
       console.warn('Cloud sync failed');
       if (at.repeat) return;
       Sentry.captureException(recordFailure(error, 'Cloud sync failed'), {
         tags: {
-          area: 'cloud-sync', op: at.op, backend: store.id, ...(at.cause ? { cause: at.cause } : {}),
+          area: 'cloud-sync', op: at.op satisfies OpTag, backend: store.id, ...(at.cause ? { cause: at.cause } : {}),
           ...failureTags(error), causeClass: storageCauseClass(error), // US-09 AC66: httpStatus too
         },
       });

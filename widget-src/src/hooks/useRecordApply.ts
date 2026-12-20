@@ -8,6 +8,7 @@ import type { LatestMeasurementsResult } from '../lib/api-types';
 import { getBackendKind, getEraseIdentity } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { Sentry } from '../lib/sentry';
+import type { OpTag } from '../lib/error-diagnostics';
 import { tabMirror } from '../lib/storage';
 import { createRemoteChangeRelay, type ProfileForm } from '../lib/remote-replay';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
@@ -99,7 +100,7 @@ interface Later {
 /** A chat waist or pressure that waits in the form until it opens (ChatEdits' hand-over, US-16 AC1). */
 const WAITING: readonly string[] = VITALS_INPUT_FIELDS.filter(field => field !== 'weightKg');
 /** A record read that failed, tagged so the strict scrubber strips its text (lib/sentry.ts scrubEvent): it can quote the record. */
-const reportReadFailure = (error: unknown) => { Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'load' } }); };
+const reportReadFailure = (error: unknown) => { Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'load' satisfies OpTag } }); };
 
 export function useRecordApply(args: {
   setInputs: Dispatch<SetStateAction<Partial<HealthInputs>>>;
