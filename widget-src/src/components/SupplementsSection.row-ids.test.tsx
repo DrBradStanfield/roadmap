@@ -48,8 +48,8 @@ describe('US-09 AC7k: My data rows', () => {
 
   it('puts a lab test the catalogue does not know in the visible text and in no attribute', () => {
     const row: RowModel = {
-      subject: { kind: 'lab', seriesKey: labSlotKey(NAME) }, label: NAME, target: null, day: '2026-05-10',
-      latest: '4.2', previous: null, unit: 'U/L', trend: [4.2], tint: '#e5484d', status: null, graded: NAME,
+      subject: { kind: 'lab', seriesKey: labSlotKey(NAME) }, label: NAME, detail: null, day: '2026-05-10',
+      latest: '4.2', previous: null, unit: 'U/L', trend: [4.2], tint: '#e5484d',
     };
     const { container } = render(<MetricRows rows={[row]} onOpen={() => {}}/>);
     expect(container.textContent).toContain(NAME);

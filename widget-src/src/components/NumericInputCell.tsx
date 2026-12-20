@@ -1,6 +1,5 @@
 // Numeric input cell shared by BloodTestTimeline (live matrix) and
-// ReviewTable (upload review matrix). Fixed-height footer (status tick or
-// error message) prevents the input from shifting when state changes.
+// ReviewTable (upload review matrix). Space for an error message prevents the input from shifting when state changes.
 //
 // Visual is driven by .bt-cell-* classes — the parent passes wrapperClass
 // to position the cell + signal mode (input / correcting / draft / review).
@@ -8,14 +7,12 @@
 import { useId } from 'react';
 import type React from 'react';
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
-import { LIMIT_NOT_GRADED, type Comparator } from '@roadmap/health-core/lab-limits';
-import { limitUngraded, savedStatus } from '@roadmap/health-core/row-grade';
+import { type Comparator } from '@roadmap/health-core/lab-limits';
 import type { MetricType } from '@roadmap/health-core/units';
 import { describedBy } from '../lib/aria';
 import { useRangeWait } from '../lib/useRangeWait';
 import {
   type CellUnit,
-  type Grading,
   blockBadNumericKeys,
   refuseTypedPast,
   numericCellText,
@@ -25,7 +22,6 @@ import {
   readNumericCell,
   NUMERIC_SYNTAX_GUIDANCE,
   comparatorSymbol,
-  previewStatus,
   validateTypedValue,
 } from '../lib/blood-test-cell';
 
@@ -48,23 +44,16 @@ export function insertedText(value: string, onText: (text: string) => void) {
 
 export interface NumericInputCellProps {
   /** Omit for free-form rows (lab values not in the algorithm). Without a
-   *  metric the cell has no range or status preview; it only asks about an
+   *  metric the cell has no range check; it only asks about an
    *  ambiguous comma ("1,234", US-02 AC7). */
   metric?: MetricType;
   display?: CellUnit;
   value: string;
-  /** Grade this SI value instead of the typed text: a review cell saves the
-   *  extracted value while untouched, not one re-derived from its rounded
-   *  display, and after a unit toggle the number typed in the other unit. */
-  valueSI?: number;
   onChange: (v: string) => void;
   /** Outer wrapper class (appended to bt-cell-value). */
   wrapperClass: string;
   /** Inner input class. Defaults to "bt-input". */
   inputClass?: string;
-  /** Whom the live status preview grades the value for. Omit it, or pass
-   *  null (a known minor, US-07 AC6), for no preview. */
-  grading?: Grading;
   active?: boolean;
   autoFocus?: boolean;
   disabled?: boolean;
@@ -86,21 +75,19 @@ export interface NumericInputCellProps {
   /** Shown under the input, inside the cell (a review cell's own unit, US-35 AC6). */
   note?: React.ReactNode;
   /** The value is a printed limit, its bound in the input: the symbol shows
-   *  before it, and it is graded only when the bound decides (US-12 AC20).
+   *  before it (US-12 AC20).
    *  The caller drops it once the text is edited, which makes it exact. */
   comparator?: Comparator;
 }
 
 export function NumericInputCell({
-  metric, display, value, valueSI, onChange,
+  metric, display, value, onChange,
   wrapperClass, inputClass = 'bt-input',
-  grading,
   active, autoFocus, disabled, placeholder, ariaLabel, ariaDescribedBy, externalError, validationResult,
   onFocus, onBlur, onKeyDown = blockBadNumericKeys, inputRef, note, comparator,
 }: NumericInputCellProps) {
   const errorId = useId();
   const limitId = useId();
-  const ungradedId = useId();
   const checked = metric && display ? validateTypedValue(metric, value, display) : null;
   const validationError = validationResult !== undefined ? validationResult
     : value !== '' && !hasNumericSyntax(value) ? NUMERIC_SYNTAX_GUIDANCE
@@ -110,11 +97,6 @@ export function NumericInputCell({
   const rangeWait = useRangeWait();
   const waits = !!validationError && rangeWait.waits('cell', value);
   const error = externalError ?? (waits ? null : validationError);
-  const status = !grading || error || waits || !metric || !display
-    ? null
-    : valueSI !== undefined ? savedStatus(metric, valueSI, comparator, grading)
-    : comparator ? null : previewStatus(metric, value, display, grading);
-  const ungraded = !!metric && valueSI !== undefined && limitUngraded(metric, status, { grading: grading ?? null, plan: null }, { value: valueSI, comparator });
   const input = (
     <input
       ref={inputRef}
@@ -145,14 +127,14 @@ export function NumericInputCell({
       aria-label={ariaLabel}
       aria-invalid={!!error}
       // The visible error, not a title: a title is captured with the page (US-13 AC10).
-      aria-describedby={describedBy(comparator && limitId, ariaDescribedBy, ungraded && ungradedId, error && errorId)}
+      aria-describedby={describedBy(comparator && limitId, ariaDescribedBy, error && errorId)}
       autoFocus={autoFocus}
       disabled={disabled}
       className={`${inputClass}${active ? ` ${ACTIVE_CELL}` : ''}${error ? ' bt-input-error' : ''}`}
     />
   );
   return (
-    <div className={`bt-cell-value ${wrapperClass}`} title={ungraded ? LIMIT_NOT_GRADED : undefined}>
+    <div className={`bt-cell-value ${wrapperClass}`}>
       {/* A printed limit's symbol before its bound (US-12 AC20). One tree
           either way, so the edit that drops the symbol keeps the input, and its focus. */}
       <span className={comparator ? 'bt-cell-limit-row' : 'bt-cell-input-row'}>
@@ -160,11 +142,8 @@ export function NumericInputCell({
         {input}
       </span>
       {note}
-      {ungraded && <span id={ungradedId} className="hr-sr-only">{LIMIT_NOT_GRADED}</span>}
       <div className="bt-cell-foot">
-        {error
-          ? <span id={errorId} className="bt-input-error-text">{error}</span>
-          : <span className={`bt-status-tick bt-status-${status ?? 'none'}`}/>}
+        {error && <span className="bt-input-error-text" id={errorId}>{error}</span>}
       </div>
     </div>
   );

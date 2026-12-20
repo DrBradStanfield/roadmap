@@ -396,18 +396,15 @@ final class RecordStore {
         // its unit and the typed number, so a second Save would store that number
         // in a record or units it never showed (re-check R1). On the phone both
         // erases are nil: the epoch and erase count tell an erase apart (AC11g).
-        guard shows(seen) else {
-            return .refused(message: Self.recordChanged, existingId: nil)
-        }
         // An erase held with no drawing (showErased) takes no edit until it is drawn: an Apple Health
         // pass that cannot see the erase without a drawing adds nothing to it (US-25 AC16f).
         // A record an erase replaced, its draw failed, takes none either (lead S52), nor one not yet loaded.
-        switch hold {
-        case .predatesErase, .heldUndrawn, .empty: return .refused(message: Self.recordChanged, existingId: nil)
-        case .readable, .unreadable: break
+        switch admission(.edit, pinHolds: shows(seen)) {
+        case .recordChanged: return .refused(message: Self.recordChanged, existingId: nil)
+        case .unreadable(let problem): return .refused(message: problem.words, existingId: nil)
+        case .allowed: break
         }
         if let erase = seen.erase { return await applyInCloud(edit, erase: erase, seen: seen) }
-        if let problem { return .refused(message: problem.words, existingId: nil) }
         do {
             // The master switch clears every choice, published only with the record it
             // changed: a failed write keeps both as they were (Codex R1).

@@ -4,6 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { toOldShape } from '@roadmap/health-core/blood-tests';
 import { getShownErase, saveScreening } from '../lib/roadmap-data';
 import { recordOnDisk, seedGuest, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
+import { openRecordSheet } from '../testing/record-sheet';
 import { HealthTool } from './HealthTool';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -21,7 +22,12 @@ async function box(id: string) {
   await seedGuest({ sex: 'male', birthYear: 1960, birthMonth: 1, heightCm: 178, unitSystem: 'si' });
   if (id === 'psa-input') await saveScreening('prostate_discussion', 'will_screen', getShownErase());
   if (id === 'lung-pack-years') await saveScreening('lung_smoking_history', 'former_smoker', getShownErase());
-  const { container } = render(<HealthTool />);
+  const view = render(<HealthTool />);
+  const { container } = view;
+  if (id === 'psa-input' || id === 'lung-pack-years') {
+    await waitFor(() => expect(container.querySelector('[data-topic="screening"] .mh-record-row')).toBeTruthy());
+    openRecordSheet(view, id === 'psa-input' ? /prostate/i : /lung/i);
+  }
   const input = await waitFor(() => {
     const element = container.querySelector<HTMLInputElement>('#' + id);
     expect(element?.type).toBe('number');
@@ -48,7 +54,7 @@ describe('US-25 AC67 number inputs', () => {
     expect(input.value).toBe('1234567');
   });
 
-  it.each(['6.523', '6.5234'])('typing %s saves one PSA on the chosen day at the accepted precision', async typed => {
+  it.each(['6.523', '6.5234'])('typing %s saves one PSA at the accepted precision and allows a same-day correction', async typed => {
     const input = await box('psa-input');
     const date = input.parentElement!.querySelector('input[type=date]')!;
     fireEvent.change(date, { target: { value: '2025-01-14' } });
@@ -58,5 +64,14 @@ describe('US-25 AC67 number inputs', () => {
     await wait(700);
     const rows = toOldShape(await recordOnDisk()).measurements.filter(row => row.metricType === 'psa');
     expect(rows.map(row => [row.value, row.recordedAt.slice(0, 10), row.status])).toEqual([[6.523, '2025-01-14', 'active']]);
+    act(() => input.focus());
+    fireEvent.change(date, { target: { value: '2025-01-14' } });
+    insert(input, '4');
+    act(() => input.blur());
+    await wait(700);
+    const corrected = toOldShape(await recordOnDisk()).measurements.filter(row => row.metricType === 'psa');
+    expect(corrected.sort((a, b) => a.status.localeCompare(b.status)).map(r => [r.value, r.recordedAt.slice(0, 10), r.status])).toEqual([
+      [4, '2025-01-14', 'active'], [6.523, '2025-01-14', 'entered-in-error'],
+    ]);
   });
 });

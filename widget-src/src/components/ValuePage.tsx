@@ -7,17 +7,16 @@
 
 import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
-import { type CellUnit, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
+import { cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
-import { RANGE_NOT_DIAGNOSIS, rangeShown, type StatTile } from '@roadmap/health-core/stat-tiles';
+import { type StatTile } from '@roadmap/health-core/stat-tiles';
 import { sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
 import { localDay } from '@roadmap/health-core/merge';
 import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
-import { limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
-import { limitUngraded, pressureStatus, valueStatus } from '@roadmap/health-core/row-grade';
-import { rowTarget } from '@roadmap/health-core/row-target';
+import { limitText } from '@roadmap/health-core/lab-limits';
+import { printedRange } from '@roadmap/health-core/printed-range';
 import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
-import { LAB_EGFR, TILE_PAGES, type ValueSubject } from '@roadmap/health-core/plan-rows';
+import { LAB_EGFR, type ValueSubject } from '@roadmap/health-core/plan-rows';
 import { blockBadNumericKeys, mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import { pressureReadings, readingsOf, type DayReading } from '@roadmap/health-core/day-readings';
@@ -35,7 +34,7 @@ import { bpPairForSave } from '../lib/vitals-cells';
 import { useRangeWait } from '../lib/useRangeWait';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
 import { AddLabTest } from './AddLabTest';
-import { aboutPage } from '@roadmap/health-core/library/links';
+import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import type { OpenReading } from './library/LibraryIndex';
 import { isLabEgfr, libraryMetric, pressureText, tintOf, type RowContext } from './MyDataRows';
 import { subjectKey } from '../lib/my-data-rows';
@@ -55,6 +54,7 @@ interface ValuePageProps {
   ctx: RowContext;
   /** The plan's tiles: each one's explainer shows on its row's page (US-62 AC26). */
   tiles: StatTile[];
+  tilePages?: Record<string, string[]>;
   /** The grids' save: one task per cell, refused slots answered (matrix-save). */
   onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>;
   onCorrect?: CorrectFn;
@@ -69,7 +69,7 @@ interface ValuePageProps {
   onWeightAnswered?: () => void;
 }
 
-export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onCorrect, onLabAdded, onClose, onOpen, onRead, dirtyRef, onWeightAnswered }: ValuePageProps) {
+export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages = {}, onSave, onCorrect, onLabAdded, onClose, onOpen, onRead, dirtyRef, onWeightAnswered }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   // The page opens at its own top (Back), clear of the theme's sticky header, with its title
@@ -86,17 +86,15 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
   const lab = subject.kind === 'lab' ? series.find(s => s.seriesKey === subject.seriesKey) : undefined;
   const metric = subject.kind === 'core' ? subject.metric : null;
   const unit = metric ? ctx.unitOf(metric) : 'si';
-  const link = aboutPage(libraryMetric(subject));
+  // Its About page, then any guide health-core links beside it (US-77 AC44: urgent care on blood pressure's).
+  const links = [aboutPage(libraryMetric(subject)), guideLink('value', libraryMetric(subject))].filter(link => link !== null);
   const pageKey = subjectKey(subject);
-  const pageTiles = (TILE_PAGES[pageKey] ?? []).flatMap(key => tiles.filter(t => t.key === key));
+  const pageTiles = (tilePages[pageKey] ?? []).flatMap(key => tiles.filter(t => t.key === key));
   // A lab eGFR can always be reached and corrected, whichever eGFR the row shows (US-73 AC7).
   const labEgfrHeld = series.some(s => s.seriesKey === LAB_EGFR);
   const label = subject.kind === 'bp' ? BLOOD_PRESSURE_LABEL : metric ? METRIC_LABELS[metric] ?? metric : lab?.label ?? '';
   const latestLab = lab && labValues.find(v => v.id === lab.points[lab.points.length - 1].id);
-  const target = subject.kind === 'bp' ? rowTarget('blood_pressure', 'si', ctx.grading, ctx.plan)
-    : metric ? rowTarget(metric, unit, ctx.grading, ctx.plan)
-    : latestLab ? rowTarget({ referenceLow: latestLab.referenceLow, referenceHigh: latestLab.referenceHigh }, 'si', null, null)
-    : null;
+  const range = latestLab && printedRange(latestLab.referenceLow ?? null, latestLab.referenceHigh ?? null);
 
   const readings: DayReading[] = subject.kind === 'bp' ? pressureReadings(history)
     : metric ? readingsOf(history, metric)
@@ -151,8 +149,6 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
   const latest = readings[0];
   const latestText = latest && (subject.kind === 'bp' ? pressureText(latest)
     : metric ? savedCellText(metric, latest.value, unit, latest.comparator) : savedLabText(latest.value, latest.comparator));
-  // The ideal weight tile says the weight page's target: the line would say it twice.
-  const targetShown = target?.bare && !pageTiles.some(t => t.key === 'ibw');
   const pointer = window.matchMedia?.('(pointer: fine)').matches ? 'Click' : 'Tap';
   // A phone has no Settings button: its Account tab holds the units (US-62 AC34).
   const unitsHome = useIsMobile() ? 'Account' : 'Settings';
@@ -167,9 +163,8 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
           <span className="md-page-latest-day">{formatShortDate(latest.day)}</span>
         </p>
       )}
-      {targetShown && <p className="md-page-target">{target.full}</p>}
+      {range && <p className="md-page-range">{range.full}</p>}
       {pageTiles.length > 0 && <div className="stats-grid md-page-tiles">{pageTiles.map(tile => <PlanTile key={tile.key} tile={tile}/>)}</div>}
-      {pageTiles.some(rangeShown) && <p className="md-page-range">{RANGE_NOT_DIAGNOSIS}</p>}
       {pageKey === 'creatinine' && labEgfrHeld && (
         <button type="button" className="md-foot-btn md-page-link" onClick={() => onOpen({ kind: 'lab', seriesKey: LAB_EGFR })}>Lab eGFR results</button>
       )}
@@ -207,16 +202,16 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
               <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
               {subject.kind === 'bp' ? (
                 <span className="md-history-bp">
-                  <PressureValue reading={r} ctx={ctx}/>
+                  <span className="md-history-value">{pressureText(r)} mmHg</span>
                   <button type="button" className="md-history-correct" onClick={() => sendDraft({ type: 'opened', reading: r, rows: dayRows(history, PAIR, r.day), erase: getShownErase() })}
                           ref={el => { if (el) correctButtons.current.set(r.day, el); else correctButtons.current.delete(r.day); }}
                           aria-labelledby={`${titleId}correct ${titleId}day${i}`}>Correct</button>
                 </span>
               ) : metric ? (
-                <CoreValue metric={metric} unit={unit} reading={r} ctx={ctx} onCorrect={onCorrect} say={say}/>
+                <ValueCell metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
               ) : (
                 <ValueCell value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)}
-                           rowId={r.id} status={null} pinned={false} onCorrect={onCorrect} say={say}/>
+                           rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
               )}
             </li>
           ))}
@@ -224,34 +219,13 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, onSave, onC
       )}
       {metric && readings.length > 0 && <p className="md-page-hint">{pointer} a value to correct it.</p>}
       {subject.kind !== 'lab' && <p className="md-page-hint">To change units, use {unitsHome} or All results as a table.</p>}
-      {onRead && link && <div className="hr-library no-print">
-        <button type="button" className="hr-guide" onClick={e => onRead(link.id, e.currentTarget)}>
+      {onRead && links.length > 0 && <div className="hr-library no-print">
+        {links.map(link => <button key={link.id} type="button" className="hr-guide" onClick={e => onRead(link.id, e.currentTarget)}>
           {link.label}
-        </button>
+        </button>)}
       </div>}
       {messages}
     </section>
-  );
-}
-
-/** A history row's core value: its grade, and the limit note only when the plan's rule leaves a
- *  limit ungraded, so the colour and the note always agree (US-12 AC21). */
-function CoreValue({ metric, unit, reading, ctx, onCorrect, say }: {
-  metric: MetricType; unit: CellUnit; reading: DayReading; ctx: RowContext; onCorrect?: CorrectFn; say: (m: string) => void;
-}) {
-  const status = valueStatus(metric, reading.value, ctx, reading.comparator);
-  return <ValueCell metric={metric} display={unit} unit={cellLabel(metric, unit)} grading={ctx.grading} value={reading.value} comparator={reading.comparator} rowId={reading.id}
-                    status={status} ungraded={limitUngraded(metric, status, ctx, reading)} pinned={false} onCorrect={onCorrect} say={say}/>;
-}
-
-/** A history row's blood pressure, coloured as graded; a limit pair the rule leaves ungraded says why. */
-function PressureValue({ reading, ctx }: { reading: DayReading; ctx: RowContext }) {
-  const status = pressureStatus(reading, ctx);
-  const ungraded = limitUngraded('blood_pressure', status, ctx, reading);
-  return (
-    <span className={`md-history-value md-status-${status ?? 'none'}`} title={ungraded ? LIMIT_NOT_GRADED : undefined}>
-      {pressureText(reading)} mmHg{ungraded && <span className="hr-sr-only">, {LIMIT_NOT_GRADED}</span>}
-    </span>
   );
 }
 

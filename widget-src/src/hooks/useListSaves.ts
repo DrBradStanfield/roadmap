@@ -1,5 +1,6 @@
+import { ESCALATION_KEY_OF } from '@roadmap/health-core/upsert-schemas';
 import { useCallback, useEffect, useRef } from 'react';
-import { saveMedication, saveScreening, saveSupplement, deleteSupplementApi, getShownErase, loadLatestMeasurementsSync } from '../lib/roadmap-data';
+import { saveMedicine, saveMedication, saveScreening, saveSupplement, deleteSupplementApi, getShownErase, loadLatestMeasurementsSync } from '../lib/roadmap-data';
 import { writeMirror } from '../lib/chat-mirror';
 import * as listSaves from '../lib/list-saves';
 import type { ListSaves } from '../lib/list-saves';
@@ -32,9 +33,10 @@ type RecordPatches = Pick<ReturnType<typeof useRecordState>, 'patchMedication' |
  *  form's: a failed save would leave a row the record lacks, and a re-read
  *  inside the debounce would put the old list back with nothing to undo it.
  *  The PSA flag is worked out again from them (US-34 AC11). */
-function mirrorSavedLists(): void {
+function mirrorSavedLists() {
   const result = loadLatestMeasurementsSync();
   if (result) writeMirror({ medications: result.medications, screenings: result.screenings, latest: result.previousMeasurements, history: result.history });
+  return result?.medications;
 }
 export function useListSaves(record: RecordPatches, writeRefused: (erase?: string) => void) {
   const { patchMedication, patchScreening, patchSupplement, stopSupplement } = record;
@@ -59,6 +61,7 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
     drugName: string,
     doseValue: number | null,
     doseUnit: string | null,
+    answer?: Parameters<typeof saveMedicine>[0],
   ) => {
     // Shown at once, ahead of the save.
     patchMedication(medicationKey, old => ({
@@ -69,9 +72,27 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
       doseUnit,
       updatedAt: new Date().toISOString(),
     }));
-    listSaves.debounceSave(medSaves.current, medicationKey,
-      (erase) => void saveMedication(medicationKey, drugName, doseValue, doseUnit, erase).then(saved => afterListSave(saved, erase)));
+    listSaves.debounceSave(medSaves.current, medicationKey, erase => {
+      if (!answer) {
+        void saveMedication(medicationKey, drugName, doseValue, doseUnit, erase).then(saved => afterListSave(saved, erase));
+        return;
+      }
+      void saveMedicine(answer, erase).then(saved => {
+        const held = afterListSave(saved, erase);
+        // Reflect any reset made by the record writer without overwriting a waiting chat edit.
+        const key = answer.medicationKey;
+        if (saved && (key === 'statin' || key === 'glp1')) {
+          const hidden = ESCALATION_KEY_OF[key];
+          const row = held?.find(m => m.medicationKey === hidden);
+          if (row && !medSaves.current.has(hidden)) patchMedication(hidden, () => row);
+        }
+      });
+    });
   }, [afterListSave, patchMedication]);
+
+  const handleMedicineSave = useCallback((answer: Parameters<typeof saveMedicine>[0]) => {
+    handleMedicationChange(answer.medicationKey, answer.drugName, answer.doseValue, answer.doseUnit, answer);
+  }, [handleMedicationChange]);
 
   // `erase`: a caller that asked before now, such as an upload (US-16 AC2a).
   const handleScreeningChange = useCallback((screeningKey: string, value: string, erase?: string) => {
@@ -115,7 +136,7 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
   }, [writeRefused, stopSupplement]);
 
   return {
-    handleMedicationChange, handleScreeningChange, handleSupplementChange, handleSupplementDelete,
+    handleMedicineSave, handleMedicationChange, handleScreeningChange, handleSupplementChange, handleSupplementDelete,
     flushListSaves, dropListSaves, medicationWaiting,
   };
 }

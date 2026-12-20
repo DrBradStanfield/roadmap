@@ -17,7 +17,7 @@ const waist = (id: string, value: number, day: string) =>
   ({ id, metricType: 'waist', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'manual' }) as any;
 const page = (history: any[]) => (
   <ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'waist' }} history={history} labValues={[]}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>
+    ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>
 );
 
 afterEach(cleanup);
@@ -47,7 +47,7 @@ describe('US-62 AC10a (H82): the correct-it hint needs a value to tap', () => {
         return new Map();
       };
       return <ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'waist' }} history={history} labValues={[]}
-        ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>;
+        ctx={{ unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>;
     }
     render(<Host/>);
     expect(screen.getByText('No values yet.')).toBeDefined();

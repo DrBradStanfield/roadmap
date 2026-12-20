@@ -1,33 +1,28 @@
 // My health's rows (US-62 AC8, AC21), the iPhone's layout (ValueRow.swift):
-// the name with "target · date" under it, the recent trend, and the latest
+// the name with "detail · date" under it, the recent trend, and the latest
 // value with the previous one in brackets over its unit. A tap opens the
 // value's page (ValuePage). Phone and desktop alike.
 
 import { memo, useId, useLayoutEffect, useRef, useState } from 'react';
-import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
-import { type CellUnit, cellLabel } from '@roadmap/health-core/cell-unit';
-import type { TopicRow } from '@roadmap/health-core/plan-topics';
-import { LAB_EGFR, planRows, type ValueSubject } from '@roadmap/health-core/plan-rows';
-import type { FormSlots, MyHealthProps } from './MyHealth';
-import { type Comparator, limitText, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
-import { type GradeStatus, gradeWords, limitUngraded, pressureStatus, valueStatus } from '@roadmap/health-core/row-grade';
-import { type Grading, type RowTargetPlan, rowTarget } from '@roadmap/health-core/row-target';
+import type { CellUnit } from '@roadmap/health-core/cell-unit';
+import { LAB_EGFR, egfrSourceLabels, type ValueSubject } from '@roadmap/health-core/plan-rows';
+import type { RecordScreen } from '@roadmap/health-core/record-screen';
+import type { DerivedSeries } from '../storage/roadmap-store';
+import { type Comparator, limitText } from '@roadmap/health-core/lab-limits';
+import type { MyDataRow } from '@roadmap/health-core/record-rows';
+import { recentTrend } from '@roadmap/health-core/recent-trend';
+import type { TopicId } from '@roadmap/health-core/plan-sections';
 import type { MetricType } from '@roadmap/health-core/units';
-import { labSeriesRows } from '@roadmap/health-core/lab-series';
 import { LAB_TINT, METRIC_TINT as TINT } from '@roadmap/health-core/metric-tint';
-import { pressureReadings, readingsOf, trendReadings, type DayReading } from '@roadmap/health-core/day-readings';
-import { savedCellText, trendGeometry } from '../lib/blood-test-cell';
+import { type DayReading } from '@roadmap/health-core/day-readings';
+import { trendGeometry } from '../lib/blood-test-cell';
 import { monthYear, subjectKey } from '../lib/my-data-rows';
 import { SectionIcon, type SectionKey } from './icons';
-import type { ApiLabValue } from '../lib/api-types';
 
 /** A metric's line colour on its row and its page's chart; a lab test's (null) is one shared slate. */
 export const tintOf = (metric: string | null) => (metric && TINT[metric]) || LAB_TINT;
 
-/** Everything the rows and value pages read to grade and print a value. */
 export interface RowContext {
-  grading: Grading;
-  plan: RowTargetPlan | null;
   /** The unit a core metric shows in: its own toggle, Lp(a)'s three-way control, else the page's. */
   unitOf: (metric: MetricType) => CellUnit;
 }
@@ -42,94 +37,27 @@ export interface RowModel {
   key?: string;
   subject: ValueSubject;
   label: string;
-  target: string | null;
+  detail: string | null;
   day: string | null;
   latest: string | null;
   previous: string | null;
   unit: string;
   trend: number[];
-  /** Which trend points were printed as a limit: hollow, off the line (US-12 AC20). */
-  trendLimits?: boolean[];
-  /** Said beside a latest value the plan cannot grade (`LIMIT_NOT_GRADED`). */
-  note?: string;
   tint: string;
-  status: GradeStatus;
-  /** The metric the grade is read for (`gradeWords`). */
-  graded: string;
 }
 
-/** A row's trend points, and which were printed as a limit. */
-function trendOf(readings: DayReading[], isLimit = (r: DayReading) => !!r.comparator): Pick<RowModel, 'trend' | 'trendLimits'> {
-  const recent = trendReadings(readings, new Date(), false);
-  return { trend: recent.map(r => r.value), trendLimits: recent.map(isLimit) };
-}
-
-/** A blood pressure day is a limit when either half was printed as one, as the desktop vitals trend reads it (US-12 AC20a). */
-const pressureLimit = (r: DayReading) => !!r.comparator || !!r.dia?.comparator;
-
-export function coreRow(metric: MetricType, history: ApiMeasurement[], ctx: RowContext): RowModel {
-  const unit = ctx.unitOf(metric);
-  const readings = readingsOf(history, metric);
-  const [latest, previous] = readings;
-  const status = latest ? valueStatus(metric, latest.value, ctx, latest.comparator) : null;
-  return {
-    subject: { kind: 'core', metric },
-    label: METRIC_LABELS[metric] ?? metric,
-    target: rowTarget(metric, unit, ctx.grading, ctx.plan)?.[latest ? 'bare' : 'alone'] ?? null,
-    day: latest?.day ?? null,
-    latest: latest ? savedCellText(metric, latest.value, unit, latest.comparator) : null,
-    previous: previous ? savedCellText(metric, previous.value, unit, previous.comparator) : null,
-    unit: cellLabel(metric, unit),
-    ...trendOf(readings),
-    ...(latest && limitUngraded(metric, status, ctx, latest) ? { note: LIMIT_NOT_GRADED } : {}),
-    tint: TINT[metric] ?? LAB_TINT,
-    status,
-    graded: metric,
-  };
-}
-
-export function pressureRow(history: ApiMeasurement[], ctx: RowContext): RowModel {
-  const readings = pressureReadings(history);
-  const [latest, previous] = readings;
-  const status = latest ? pressureStatus(latest, ctx) : null;
-  return {
-    subject: { kind: 'bp' },
-    label: BLOOD_PRESSURE_LABEL,
-    target: rowTarget('blood_pressure', 'si', ctx.grading, ctx.plan)?.[latest ? 'bare' : 'alone'] ?? null,
-    day: latest?.day ?? null,
-    latest: latest ? pressureText(latest) : null,
-    previous: previous ? pressureText(previous) : null,
-    unit: 'mmHg',
-    ...trendOf(readings, pressureLimit),
-    ...(latest && limitUngraded('blood_pressure', status, ctx, latest) ? { note: LIMIT_NOT_GRADED } : {}),
-    tint: TINT.blood_pressure,
-    status,
-    graded: 'blood_pressure',
-  };
-}
-
-/** The lab tests beyond the core ones, one row per series, as the grid groups them (health-core's `labSeriesRows`). */
 /** A row or page subject that is the lab's eGFR series. */
 export const isLabEgfr = (s: ValueSubject) => s.kind === 'lab' && s.seriesKey === LAB_EGFR;
 
-function labRows(labValues: ApiLabValue[]): RowModel[] {
-  return labSeriesRows(labValues).map(({ seriesKey, label, target, latest, previous, unit, trend, trendLimits }): RowModel => ({
-    subject: { kind: 'lab', seriesKey }, label, target, day: latest.day, latest: latest.value, previous, unit,
-    trend, ...(trendLimits && { trendLimits }), tint: LAB_TINT, status: null, graded: '',
-  }));
-}
-
 /** A value's recent days as a small line, as the iPhone draws it (ValueRow.swift
  *  `Sparkline`): the metric's colour, a fading fill under it and a dot on the
- *  newest day. Nothing for fewer than two days. A day printed as a limit
- *  (`limits[i]`) is a hollow dot at its bound, off the line (US-12 AC20). */
-export function RowTrend({ points, limits, tint, width = TREND_WIDTH, height = 18, band }: { points: number[]; limits?: boolean[]; tint: string; width?: number; height?: number; band?: TrendBand }) {
+ *  newest day. Nothing for fewer than two days. */
+function RowTrend({ points, tint, width = TREND_WIDTH, height = 18, band }: { points: number[]; tint: string; width?: number; height?: number; band?: TrendBand }) {
   const fill = `md-fill${useId().replace(/:/g, '')}`; // one gradient per row
   if (points.length < 2) return <span className="md-row-trend" aria-hidden="true">{' '}</span>;
   const { top = 0, height: drawn = height } = band ?? {};
-  const { coords, exact, line, area } = trendGeometry(points, limits, width, drawn, drawn);
+  const { coords, line, area } = trendGeometry(points, undefined, width, drawn, drawn);
   const [lastX, lastY] = coords[coords.length - 1];
-  const lastLimit = !!limits?.[coords.length - 1];
   return (
     <svg className="md-row-trend" width={width} height={height} aria-hidden="true" focusable="false">
       <defs>
@@ -141,11 +69,7 @@ export function RowTrend({ points, limits, tint, width = TREND_WIDTH, height = 1
       <g transform={`translate(0,${top})`}>
       {area && <path d={area} fill={`url(#${fill})`}/>}
       {area && <path d={line} fill="none" stroke={tint} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>}
-      {exact.length === 1 && exact[0] !== coords[coords.length - 1] && <circle cx={exact[0][0]} cy={exact[0][1]} r="1.75" fill={tint}/>}
-      {coords.map(([x, y], i) => limits?.[i] && i < coords.length - 1 && (
-        <circle key={i} className="md-trend-limit" cx={x} cy={y} r="1.75" fill="none" stroke={tint} strokeWidth="1"/>
-      ))}
-      <circle className={lastLimit ? 'md-trend-limit' : undefined} cx={lastX} cy={lastY} r="2" fill={lastLimit ? 'none' : tint} stroke={lastLimit ? tint : undefined} strokeWidth={lastLimit ? 1 : undefined}/>
+      <circle cx={lastX} cy={lastY} r="2" fill={tint}/>
       </g>
     </svg>
   );
@@ -221,21 +145,21 @@ const MetricRow = memo(function MetricRow({ row, onOpen }: { row: RowModel; onOp
       <button type="button" className="md-row" onClick={e => onOpen(row.subject, e.currentTarget)}>
         <span className="md-row-name" ref={name}>
           <span className="md-row-label">{row.label}</span>
-          {(row.target || date) && (
+          {(row.detail || date) && (
             // The date is one unit, so a wrap falls only at the "·" (H104, US-62 AC8a).
-            <span className="md-row-meta">{row.target && date ? `${row.target} · ` : row.target}{date && <span className="md-row-date">{date}</span>}</span>
+            <span className="md-row-meta">{row.detail && date ? `${row.detail} · ` : row.detail}{date && <span className="md-row-date">{date}</span>}</span>
           )}
         </span>
-        <RowTrend points={row.trend} limits={row.trendLimits} tint={row.tint} width={fit?.width} height={fit?.height} band={fit?.band}/>
+        <RowTrend points={row.trend} tint={row.tint} width={fit?.width} height={fit?.height} band={fit?.band}/>
         <span className="md-row-reading">
           {row.latest ? (
             <>
               <span className="md-row-value" aria-hidden="true">
-                <span className={`md-row-latest md-status-${row.status ?? 'none'}`} title={row.note}>{row.latest}</span>
+                <span className="md-row-latest">{row.latest}</span>
                 {/* The value breaks only at this space, so it stays in its 104px track (H108, US-62 AC28). */}
                 {row.previous && <>{' '}<span className="md-row-prev">({row.previous})</span></>}
               </span>
-              <span className="hr-sr-only">{[row.latest, gradeWords(row.status, row.graded) ?? row.note, row.previous && `previous ${row.previous}`].filter(Boolean).join(', ')}</span>
+              <span className="hr-sr-only">{[row.latest, row.previous && `previous ${row.previous}`].filter(Boolean).join(', ')}</span>
               <span className="md-row-unit">{row.unit}</span>
             </>
           ) : <span className="md-row-add">Add</span>}
@@ -268,23 +192,46 @@ export function TopicHeading({ title, icon, id, action }: { title: string; icon:
   );
 }
 
-/** A row `planTopics` names, as the web draws it (US-62 AC21, AC40); a lab row's limits stay hollow on its trend (US-12 AC20). */
-export function rowModels(src: Omit<FormSlots['rows'], 'open' | 'withoutWeight'> & Pick<MyHealthProps, 'tiles' | 'series' | 'egfrCurrent'>): (row: TopicRow) => RowModel | null {
-  const labs = new Map(labRows(src.labs).map(r => [subjectKey(r.subject), r]));
-  const plan = planRows({
-    tiles: src.tiles, series: src.series, egfrCurrent: src.egfrCurrent, labEgfrHeld: labs.has(`lab:${LAB_EGFR}`),
-    totalCholesterolDay: readingsOf(src.blood, 'total_cholesterol')[0]?.day ?? null,
+// The screen names the pages for derived rows, including which lab eGFR to replace.
+export function recordRows(screen: RecordScreen<unknown> | undefined, series: DerivedSeries, withoutWeight: boolean) {
+  const rows: Partial<Record<TopicId, RowModel[]>> = {};
+  if (!screen) return rows;
+  const { vitals, bloodTests, labTests, planRows, egfr } = screen.myData;
+  const pages = new Map<string, RowModel>();
+  function add(r: MyDataRow) {
+    const subject: ValueSubject = r.series === 'lab' ? { kind: 'lab', seriesKey: r.metric }
+      : r.metric === 'blood_pressure' ? { kind: 'bp' } : { kind: 'core', metric: r.metric as MetricType };
+    const row = {
+      subject, label: r.label, unit: r.unit, latest: r.latest?.value ?? null, day: r.latest?.day ?? null,
+      previous: r.previous, trend: r.trend, tint: tintOf(r.series ? null : r.metric),
+      detail: r.metric === 'weight' && !r.series ? planRows.weightTarget : r.target,
+    };
+    pages.set(subjectKey(subject), row);
+    return row;
+  }
+  vitals.forEach(add);
+  const blood = bloodTests.map(add);
+  const labs = labTests.map(add);
+  const row = (key: string) => pages.get(key)!;
+  const tiles = 'tiles' in screen.plan ? screen.plan.tiles : [];
+  const [latest, previous] = series.whtr;
+  const waist = latest ? {
+    ...row('waist'), key: 'whtr', label: 'Waist-to-height', detail: null, unit: '', day: latest.day,
+    latest: latest.ratio.toFixed(2), previous: previous?.ratio.toFixed(2) ?? null,
+    trend: recentTrend(series.whtr, new Date()).map(p => p.ratio),
+  } : row('waist');
+  rows.weight = [waist, ...withoutWeight ? [] : [row('weight')], row('hba1c')];
+  const kidney = egfr && planRows.egfrOpens ? [{
+    ...row(planRows.egfrOpens), key: 'egfr', label: 'eGFR', latest: egfr.value, day: egfr.day,
+    previous: egfr.previous, unit: egfr.unit, detail: egfrSourceLabels[egfr.source], trend: egfr.trend, tint: tintOf('creatinine'),
+  }] : [];
+  rows.bloodPressure = [row('bp'), row('creatinine'), ...kidney];
+  rows.bloodTests = [...blood.flatMap(r => subjectKey(r.subject) === 'creatinine' ? [r, ...kidney] : [r]),
+    ...labs.filter(r => subjectKey(r.subject) !== planRows.egfrHides)];
+  rows.cholesterol = planRows.cholesterol.map(key => {
+    if (key !== 'nonHdl') return row(key);
+    const tile = tiles.find(t => t.key === key)!;
+    return { ...row(planRows.nonHdlOpens!), key, label: tile.label, latest: tile.value, unit: tile.unit, previous: null, trend: [] };
   });
-  return row => {
-    switch (row.kind) {
-      case 'core': {
-        const core = coreRow(row.metric as MetricType, row.metric === 'waist' || row.metric === 'weight' ? src.vitals : src.blood, src.ctx);
-        return row.metric === 'weight' && plan.weightTarget ? { ...core, target: plan.weightTarget } : core;
-      }
-      case 'bp': return pressureRow(src.vitals, src.ctx);
-      case 'whtr': case 'nonHdl': case 'egfr': return plan[row.kind];
-      case 'lab': return labs.get(`lab:${row.seriesKey}`) ?? null;
-      case 'deviceHealth': return null;
-    }
-  };
+  return rows;
 }

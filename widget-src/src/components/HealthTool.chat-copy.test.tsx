@@ -18,7 +18,7 @@ import { loadFromLocalStorage, loadGuestInputs, MIRROR_CHANGED_EVENT } from '../
 import { seedGuest, useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
-import { initRoadmapStore, loadLatestMeasurements, saveChangedMeasurements, saveMedication, saveScreening, getShownErase } from '../lib/roadmap-data';
+import { initRoadmapStore, loadLatestMeasurements, saveChangedMeasurements, saveMedicine, saveScreening, getShownErase } from '../lib/roadmap-data';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', async (importOriginal) => ({
@@ -29,7 +29,7 @@ vi.mock('../lib/chat-api', () => ({ listConversations: () => Promise.resolve(nul
 // The real saves, which a test can make fail once.
 vi.mock('../lib/roadmap-data', async (importOriginal) => {
   const real = await importOriginal<typeof import('../lib/roadmap-data')>();
-  return { ...real, saveMedication: vi.fn(real.saveMedication), saveScreening: vi.fn(real.saveScreening) };
+  return { ...real, saveMedicine: vi.fn(real.saveMedicine), saveScreening: vi.fn(real.saveScreening) };
 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const chat = vi.hoisted(() => ({ props: null as null | Record<string, any> }));
@@ -44,6 +44,8 @@ vi.mock('./InputPanel', () => ({
 }));
 
 import { HealthTool } from './HealthTool';
+
+const STATIN = { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' } as const;
 
 /** A returning guest: a saved profile and a saved weight of 82 kg. The
  *  page has read the record once `previousMeasurements` reaches the form. */
@@ -60,7 +62,7 @@ describe('US-15 AC10: the chat copy holds what is saved, never an unsaved typed 
   it('US-15 AC10: a medication change writes the saved profile, not the half-typed form', async () => {
     await returningGuest();
     act(() => panel.props!.onChange('weightKg', 80)); // typed, not saved
-    act(() => panel.props!.onMedicationChange('statin', 'atorvastatin', 10, 'mg'));
+    act(() => panel.props!.onMedicationChange(STATIN));
 
     await waitFor(() => expect(loadGuestInputs()).toMatchObject({ weightKg: 82, medications: [expect.objectContaining({ medicationKey: 'statin' })] }));
     expect(loadFromLocalStorage()!.inputs).toEqual({ sex: 'male', heightCm: 178, birthYear: 1970 });
@@ -107,7 +109,7 @@ describe('US-15 AC10: the chat copy holds what is saved, never an unsaved typed 
   it('US-15 AC11: the widget chat reads the context through one reader, which stays the same across renders', async () => {
     await returningGuest();
     const reader = chat.props!.guestInputs as () => Record<string, unknown>;
-    act(() => panel.props!.onMedicationChange('statin', 'atorvastatin', 10, 'mg'));
+    act(() => panel.props!.onMedicationChange(STATIN));
     expect(chat.props!.guestInputs).toBe(reader);
     await waitFor(() => expect(reader()).toMatchObject({
       weightKg: 82,
@@ -119,7 +121,7 @@ describe('US-15 AC10: the chat copy holds what is saved, never an unsaved typed 
 
   it('US-15 AC11: the widget chat\'s payload carries no row id, update time or lamport clock', async () => {
     await returningGuest();
-    act(() => panel.props!.onMedicationChange('statin', 'atorvastatin', 10, 'mg'));
+    act(() => panel.props!.onMedicationChange(STATIN));
     const reader = chat.props!.guestInputs as () => Record<string, unknown>;
     await waitFor(() => expect(reader().medications).toEqual([
       { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10 },
@@ -139,7 +141,7 @@ describe('US-15 AC10: the chat copy holds what is saved, never an unsaved typed 
     await waitFor(() => expect(loadFromLocalStorage()?.inputs).toEqual({ sex: 'male', heightCm: 178 }), { timeout: 2000 });
 
     act(() => panel.props!.onChange('weightKg', 80)); // typed, not saved
-    act(() => panel.props!.onMedicationChange('statin', 'atorvastatin', 10, 'mg'));
+    act(() => panel.props!.onMedicationChange(STATIN));
 
     await waitFor(() => expect(loadFromLocalStorage()).toMatchObject({
       inputs: { sex: 'male', heightCm: 178 },
@@ -187,11 +189,11 @@ describe('US-15 AC10: the chat copy holds what is saved, never an unsaved typed 
 
   it('US-15 AC10: a medication or screening save that fails leaves no row in the chat copy', async () => {
     await returningGuest();
-    vi.mocked(saveMedication).mockResolvedValueOnce(false);
+    vi.mocked(saveMedicine).mockResolvedValueOnce(false);
     vi.mocked(saveScreening).mockResolvedValueOnce(false);
-    act(() => panel.props!.onMedicationChange('statin', 'atorvastatin', 10, 'mg'));
+    act(() => panel.props!.onMedicationChange(STATIN));
     act(() => panel.props!.onScreeningChange('colorectal_method', 'colonoscopy'));
-    await waitFor(() => expect(saveMedication).toHaveBeenCalled());
+    await waitFor(() => expect(saveMedicine).toHaveBeenCalled());
     await waitFor(() => expect(saveScreening).toHaveBeenCalled());
     await act(async () => { await new Promise(r => setTimeout(r, 50)); }); // the saves resolve
 
@@ -201,7 +203,7 @@ describe('US-15 AC10: the chat copy holds what is saved, never an unsaved typed 
 
   it('US-15 AC10: a re-read while a medication save waits does not leave the chat copy without it', async () => {
     await returningGuest();
-    act(() => panel.props!.onMedicationChange('statin', 'atorvastatin', 10, 'mg'));
+    act(() => panel.props!.onMedicationChange(STATIN));
     // Another device writes inside the 300 ms before the save: the page
     // re-reads the record, which has no statin yet.
     act(() => { window.dispatchEvent(new Event(REMOTE_CHANGED_EVENT)); });

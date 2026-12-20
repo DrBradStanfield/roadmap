@@ -83,7 +83,7 @@
   --bt-trend-w: 54px;
   --bt-h-pad: 8px;
   --bt-row-min: 56px;
-  /* Status-tick foot height. Also reused as the BP cell's top spacer so the
+  /* Input error footer height. Also reused as the BP cell's top spacer so the
      sys/dia group stays optically centred — the two MUST match (see
      .bt-cell-foot + .bt-cell-value:has(>.bt-vitals-bp-inputs)::before). */
   --bt-foot-h: 14px;
@@ -94,7 +94,6 @@
   --bt-ink-500: #5b6670;
   --bt-ink-700: #2b3036;
   --bt-ink-900: #111417;
-  --bt-ok: #2f9e75;
   --bt-warn: #c58b2a;
   --bt-bad: #c65454;
   --bt-brand-tint: rgba(0, 163, 139, 0.08);

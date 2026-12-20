@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { UNIT_DEFS } from '@roadmap/health-core/units';
 import { InputPanel } from './InputPanel';
-import { withForms } from '../testing/panel-forms';
-import { MY_HEALTH_PROPS } from '../testing/my-health-props';
+import { fieldProps } from '../testing/my-health-props';
+
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -24,7 +24,7 @@ describe('US-35 AC17 — the PSA input takes the unit table range', () => {
     const inputs = { sex: 'male' as const, heightCm: 180, birthYear: 1960, birthMonth: 1, psa };
     const onChange = vi.fn();
     const props = {
-    ...MY_HEALTH_PROPS,
+
       inputs, onChange, errors: {}, unitSystem,
       // The page's blood-test history holds every saved row, the newest among them.
       unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements, bloodTestHistory: previousMeasurements, vitalsHistory: [],
@@ -32,9 +32,9 @@ describe('US-35 AC17 — the PSA input takes the unit table range', () => {
       onMedicationChange: vi.fn(), screenings: [{ id: 's1', screeningKey: 'prostate_discussion', value: 'will_screen', updatedAt: '' }],
       onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
       scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-      hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 66, screeningAge: 66 }, grading: {},
+      hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 66, screeningAge: 66 },
     };
-    const { container } = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
+    const { container } = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
     return { psa: container.querySelector<HTMLInputElement>('#psa-input'), onChange, container };
   };
 
@@ -74,16 +74,16 @@ it('on a phone too, the PSA input keeps the unit table range', () => {
   phone = true;
   const inputs = { sex: 'male' as const, heightCm: 180, birthYear: 1960, birthMonth: 1 };
   const props = {
-    ...MY_HEALTH_PROPS,
+
     inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
     onMedicationChange: vi.fn(), screenings: [{ id: 's1', screeningKey: 'prostate_discussion', value: 'will_screen', updatedAt: '' }],
     onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 66, screeningAge: 66 }, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 66, screeningAge: 66 },
   };
-  const { container } = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
-  expect(container.querySelector('.md-row')).not.toBeNull(); // the phone layout is the one rendered
+  const { container } = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
+  expect(container.querySelector('.psa-inline-row')).not.toBeNull(); // the phone layout is the one rendered
   expect(container.querySelector<HTMLInputElement>('#psa-input')!.max).toBe(String(UNIT_DEFS.psa.validationRange.si.max));
 });

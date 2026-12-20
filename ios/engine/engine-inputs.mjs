@@ -59,7 +59,7 @@ export const IPHONE_INPUTS = {
     'chart-days.ts', 'health-records-medication-fhir.ts', 'health-records-medications.ts', 'medication-digest.ts',
     'medication-offers.ts', 'medication-recognition.ts', 'medication-review.ts',
     'input-form.ts', 'medication-annotations.ts', 'medication-change.ts', 'medication-fields.ts',
-    'medication-options.ts', 'lpa-check.ts', 'move-test-view.ts', 'metric-tint.ts', 'one-line.ts', 'phone-units.ts', 'plan-rows.ts', 'plan-sections.ts', 'plan-series.ts', 'plan-topics.ts',
+    'medication-options.ts', 'lpa-check.ts', 'move-test-view.ts', 'one-line.ts', 'phone-units.ts', 'plan-rows.ts', 'plan-sections.ts', 'plan-series.ts', 'plan-topics.ts',
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',
     ...RECORD_SCREEN_INPUTS,
     'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-test-sheet.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
@@ -79,7 +79,7 @@ export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = ['psa-schedule.ts', 'reminder-sch
  *  screening-inputs.ts import them, as data the engine never runs for a card. */
 export const EXCLUDED_INPUTS = [
   ...RECORD_PLAN_EXCLUDED.filter((path) => !PLAN_EXCLUDED_THE_IPHONE_ALLOWS.includes(path)),
-  'plan-forms.ts', 'egfr-links.ts', 'medication-hints.ts', 'reference-hints.ts',
+  'egfr-links.ts', 'medication-hints.ts', 'reference-hints.ts',
 ];
 
 /** Text only an excluded part writes: the record plan's shared text (card ids, grade and eGFR stage words), plus

@@ -3,10 +3,9 @@
 // BloodTestTimeline.tsx, which re-exports them.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
-import { type Comparator, LIMIT_NOT_GRADED } from '@roadmap/health-core/lab-limits';
+import { type Comparator } from '@roadmap/health-core/lab-limits';
 import type { MetricType } from '@roadmap/health-core/units';
 import { formatLabValue, savedLabText } from '@roadmap/health-core/lab-series';
-import { type GradeStatus, limitUngraded } from '@roadmap/health-core/row-grade';
 import { headerDay, MOVE_TITLE } from '@roadmap/health-core/move-test-view';
 import type { CorrectFn } from '../lib/matrix-save';
 import { getShownErase } from '../lib/roadmap-data';
@@ -15,7 +14,6 @@ import { focusDropped } from '../lib/dropped-focus';
 import { CLOSED, WAIT_MS, type ValueCellEvent, type ValueCellState, type Verdict, isOpen, messageOf, transition } from '../lib/value-cell-state';
 import {
   type CellUnit,
-  type Grading,
   blockBadNumericKeys,
   cellText,
   cellToSI,
@@ -57,9 +55,6 @@ interface ValueCellProps {
    *  lab value, which is edited in the unit it is stored in. */
   metric?: MetricType;
   display?: CellUnit;
-  /** Whom the editor's status preview grades for. Omit it, or pass null (a
-   *  known minor, US-07 AC6), for no preview. */
-  grading?: Grading;
   /** As stored: SI for a core metric, the stored unit for a lab value. */
   value: number;
   /** The value was printed as a limit, `value` its bound: shown with its
@@ -69,16 +64,14 @@ interface ValueCellProps {
    *  than one unit). */
   unit?: string;
   rowId?: string;
-  status: GradeStatus;
-  /** The value is a limit the rule leaves ungraded, from a caller that knows the plan (weight, waist,
-   *  US-12 AC21); omitted, a blood test's (`limitUngraded` with the grading alone). */
-  ungraded?: boolean;
   pinned: boolean;
   onActivate?: () => void;
   onDeactivate?: () => void;
   onCorrect?: CorrectFn;
   /** Says a message in the matrix's live region (`useLiveRegion`). */
   say?: (message: string) => void;
+  /** The correction editor's spoken name (`cellName`, US-03 AC19). */
+  name?: string;
 }
 
 /** A polite live region (`role="status"`, a p) that says every message, a
@@ -113,7 +106,7 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 // are one named state (lib/value-cell-state.ts): this cell sends the events,
 // measuring each one's facts as it sends it, and runs the effects.
 export function ValueCell({
-  metric, display, grading, value, comparator, unit, rowId, status, ungraded: callerUngraded, pinned, onActivate, onDeactivate, onCorrect, say,
+  metric, display, value, comparator, unit, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name,
 }: ValueCellProps) {
   const [state, setState] = useState<ValueCellState>(CLOSED);
   // The machine's own copy, read by listeners and timers between renders.
@@ -206,10 +199,7 @@ export function ValueCell({
 
   const core = metric && display ? { metric, display } : null;
   const initialDisplay = core ? cellText(core.metric, value, core.display) : formatLabValue(value);
-  // What the cell shows: a limit with its symbol; a core limit its bound
-  // decides nothing about is not graded, and says so (US-12 AC20).
   const shownValue = core ? savedCellText(core.metric, value, core.display, comparator) : savedLabText(value, comparator);
-  const ungraded = callerUngraded ?? (!!core && limitUngraded(core.metric, status, { grading: grading ?? null, plan: null }, { value, comparator }));
   const canCorrect = !!(rowId && onCorrect);
 
   // Leaving for a unit control that governs this editor (US-05 AC2, US-04
@@ -273,7 +263,6 @@ export function ValueCell({
       <NumericInputCell
         metric={core?.metric}
         display={core?.display}
-        grading={grading}
         value={state.typed}
         validationResult={state.typed === initialDisplay ? null : undefined}
         onChange={text => send({ type: 'typed', text })}
@@ -283,6 +272,7 @@ export function ValueCell({
         autoFocus
         disabled={state.kind === 'saving'}
         inputRef={inputRef}
+        ariaLabel={name}
         onKeyDown={e => {
           blockBadNumericKeys(e);
           if (e.key === 'Enter') { e.preventDefault(); send({ type: 'submitted', how: 'enter', verdict: verdict('enter') }); }
@@ -306,15 +296,12 @@ export function ValueCell({
         {shownValue}
         {unit && <span className="alr-cell-unit">{unit}</span>}
       </span>
-      {ungraded && <span className="hr-sr-only">{LIMIT_NOT_GRADED}</span>}
-      {message
-        ? <span className="bt-input-error-text">{message}</span>
-        : <span className={`bt-status-tick bt-status-${status ?? 'none'}`}/>}
+      {message && <span className="bt-input-error-text">{message}</span>}
     </>
   );
 
   if (!canCorrect) {
-    return <div className={`bt-cell-value${pinned ? ' bt-cell-pinned' : ''}`} title={ungraded ? LIMIT_NOT_GRADED : undefined}>{shown}</div>;
+    return <div className={`bt-cell-value${pinned ? ' bt-cell-pinned' : ''}`}>{shown}</div>;
   }
 
   return (
@@ -324,8 +311,8 @@ export function ValueCell({
         if (el && state.kind === 'closed' && state.refocus) { el.focus(); send({ type: 'refocused' }); }
       }}
       className={`bt-cell-value bt-cell-clickable${pinned ? ' bt-cell-pinned' : ''}`}
+      title="Click to correct this value"
       onClick={() => send({ type: 'opened', row: rowId!, unit: display, openAt: getShownErase(), text: initialDisplay })}
-      title={ungraded ? `${LIMIT_NOT_GRADED} Click to correct this value` : 'Click to correct this value'}
     >
       {shown}
     </button>

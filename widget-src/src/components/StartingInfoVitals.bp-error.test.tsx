@@ -21,7 +21,7 @@ function renderVitals(vitalsHistory: ApiMeasurement[] = []) {
   return render(
     <StartingInfoVitals vitalsHistory={vitalsHistory} unitSystem="si"
       onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={4}
-      plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
+      unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
   );
 }
 
@@ -99,7 +99,7 @@ describe('US-02 AC8: a blood pressure the wrong way up is the pair\'s error', ()
     const view = render(
       <StartingInfoVitals vitalsHistory={[]} unitSystem="si"
         onSave={onSave} onCorrectValue={vi.fn()} formStage={4}
-        plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
+        unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
     );
     fireEvent.change(view.getByRole('textbox', { name: 'Systolic blood pressure' }), { target: { value: '80' } });
     const dia = view.getByRole('textbox', { name: 'Diastolic blood pressure' });

@@ -25,19 +25,17 @@ describe('US-62 AC41: the screening note', () => {
     expect(screeningNote(55, 'female', screenings)).toBeNull();
   });
 
-  // US-62 AC42 (lead W1-5b): both clients read this one copy; neither keeps its own words. Since US-30 AC11
-  // the one caller is health-core's planForms, which both clients build their questions with.
-  it('US-62 AC42: planForms reads screeningNote and holds no copy of the words', () => {
-    const source = readFileSync(new URL('./plan-forms.ts', import.meta.url), 'utf8');
-    expect(source).toMatch(/import \{ screeningNote \} from '[^']*screening-note';/);
-    expect(source).toMatch(/screeningNote\([\w.]+, [\w.]+, \w+\)/);
-    for (const note of [NO_AGE, NO_SEX, NONE_APPLY]) expect(source).not.toContain(note);
-  });
-  it('US-62 AC42: the web builds its questions with planForms and holds no copy of the words', () => {
-    const source = readFileSync(new URL('../../../widget-src/src/components/HealthTool.tsx', import.meta.url), 'utf8');
-    expect(source).toMatch(/import \{[^}]*\bplanForms\b[^}]*\} from '[^']*plan-forms';/);
-    expect(source).toMatch(/\bplanForms\(/);
-    for (const note of [NO_AGE, NO_SEX, NONE_APPLY]) expect(source).not.toContain(note);
+  it('US-62 AC42: the web reads the shared screening questions and note', () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const page = read('../../../widget-src/src/components/HealthTool.tsx');
+    const rows = read('../../../widget-src/src/components/RecordSheets.tsx');
+    const screen = read('./record-screen.ts');
+    const form = read('./record-screening-form.ts');
+    expect(page).toContain('recordScreen(');
+    expect(rows).toContain('screeningNote, screenings } = screen.myData');
+    expect(screen).toContain('recordScreeningForms(');
+    expect(form).toContain('screeningNote(age, inputs.sex, sections)');
+    for (const note of [NO_AGE, NO_SEX, NONE_APPLY]) expect(page + rows + screen + form).not.toContain(note);
   });
   // US-77: the iPhone's record build asks the record's own questions. Its screening questions and note are the web
   // form's (recordScreeningForms over input-form.ts screeningForm and screeningNote), its medicine questions health-core's

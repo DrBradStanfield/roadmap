@@ -18,7 +18,7 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineAnswers.swift': answerFile('answers'),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
-    'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading'),
+    'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading') + libraryDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
   };
 }
@@ -277,7 +277,16 @@ function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, deco
   return lines;
 }
 
-/** EngineDoors.swift: one typed method per door on HealthEngine, the app's only way to a door. */
+/** The library's optional doors, generated beside its reading types so EngineDoors.swift stays under the size cap. */
+const LIBRARY_DOORS: readonly string[] = ['libraryReadingJson', 'libraryFigureJson', 'guideLinkFor'];
+
+/** The library's optional doors' methods, an extension of HealthEngine at the end of EngineLibraryReading.swift. */
+function libraryDoorsSwift(schema = contractSchema()): string {
+  return ['', 'extension HealthEngine {', ...LIBRARY_DOORS.flatMap((name) => swiftDoor(name, schema.doors[name])), '}'].join('\n') + '\n';
+}
+
+/** EngineDoors.swift: one typed method per door on HealthEngine, the app's only way to a door (the library's
+ *  optional doors are in EngineLibraryReading.swift). */
 export function engineDoorsSwift(schema = contractSchema()): string {
   const lines = [HEADER(contractHash()), 'import Foundation', 'import JavaScriptCore', '', 'extension HealthEngine {'];
   // The manual import needs the whole medicine flow, including the list and choice save.
@@ -288,7 +297,7 @@ export function engineDoorsSwift(schema = contractSchema()): string {
   }
   lines.push('', '    static func medicineDoorsAvailable(_ optionalCall: (String) -> Bool) -> Bool {',
     ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }');
-  for (const [name, door] of Object.entries(schema.doors)) lines.push(...swiftDoor(name, door));
+  for (const [name, door] of Object.entries(schema.doors)) if (!LIBRARY_DOORS.includes(name)) lines.push(...swiftDoor(name, door));
   for (const [name, payload] of Object.entries(schema.eventPayloads)) {
     const method = `read${name[0].toUpperCase()}${name.slice(1)}Event`;
     const type = swiftType(payload);

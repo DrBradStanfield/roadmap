@@ -34,7 +34,7 @@ const props = (aboutYouLow: boolean, stage: 3 | 4, profileLeft: () => boolean) =
   labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
   onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],
   onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-  hasApiResponse: true, planBasis: { age: 66 }, grading: {},
+  hasApiResponse: true, planBasis: { age: 66 },
   onboarding: { stage, reached: stage, fullForm: true, aboutYouLow, profileLeft },
 }) as unknown as Parameters<typeof InputPanel>[0];
 

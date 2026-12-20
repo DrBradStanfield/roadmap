@@ -181,3 +181,12 @@ splitter; this tool's counts are the trend line from here.
 `metrics.csv` rows `lint_*` (from `--append-metrics`) and the queue's open
 and regressed counts fall quarter over quarter. If the queue grows for a
 quarter with no batch fixing it, say so and propose the fleet review.
+
+## Known failure modes (facts, dated)
+
+- **A renamed algorithm heading stops the lint** (W51, 2026-12-20): `knowledge-lint: algorithm heading
+  not found: "<heading>"` and nothing runs. Commit 9b2c513 renamed "Supplements (always shown)". Fix:
+  repoint that topic's `headings` in `lint-topics.json` to the new name, then re-run.
+- **source-stale jumps in steps** (W51: 78 → 2,222 findings, 100 entries): it fires on any source line
+  checked over 35 days ago (`knowledge-lint.ts`, `age > 35`) and counts each line, so a batch checked
+  on one day crosses together. Read the entries column, not the findings.

@@ -21,8 +21,9 @@ const trackProductEvent = vi.fn();
 vi.mock('../lib/roadmap-data', () => ({
   addLabValue: (...args: unknown[]) => addLabValue(...args),
   getShownErase: () => 'erase-1',
-  getEraseIdentity: () => 'erase-1',
+  getEraseIdentity: () => eraseIdentity,
 }));
+let eraseIdentity = 'erase-1'; // the record's erase now; the form opened on 'erase-1'
 const realAdd = (input: Parameters<typeof addRecordLabValue>[1]) =>
   addRecordLabValue({ ...createEmptyFile({ deviceId: 'test', now: new Date().toISOString() }), labValues: held }, input, new Date().toISOString());
 const holding = (...rows: Array<Record<string, unknown>>) => held.splice(0, held.length, ...rows.map((r) => ({ status: 'active', correctsId: null, ...r }) as FileLabValue));
@@ -39,6 +40,7 @@ import { saveErrorText } from '../lib/value-cell-state';
 
 beforeEach(() => {
   held.splice(0);
+  eraseIdentity = 'erase-1';
   addLabValue.mockReset().mockImplementation(async (input) => realAdd(input));
   trackProductEvent.mockReset();
 });
@@ -679,5 +681,87 @@ describe('US-21 AC28: the add form routes a % to its share', () => {
     expect(corrected).toMatchObject({ ok: true, row: { metricName: 'nrbc_per_100_wbc', value: 0.5, correctsId: 'r1' } });
     const file = (corrected as { file: { labValues: Array<{ id: string; status: string }> } }).file;
     expect(file.labValues.find((l) => l.id === 'r1')?.status).toBe('entered-in-error');
+  });
+});
+
+// US-21 AC27a: what Save or Replace refuses is an alert; the comma question asked while typing is not.
+describe('US-21 AC27a: a refused or failed save under the form is announced', () => {
+  const typeGgt = (utils: ReturnType<typeof render>, value = '30') => {
+    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'ggt' } });
+    fireEvent.change(utils.getByLabelText('Value'), { target: { value } });
+  };
+  const press = (utils: ReturnType<typeof render>) => fireEvent.click(utils.getByRole('button', { name: /^save$/i }));
+  const heldGgt = { id: 'g1', metricName: 'ggt', value: 28, unit: 'U/L', referenceLow: null, referenceHigh: null, recordedAt: `${todayIso()}T00:00:00.000Z`, source: 'manual', createdAt: `${todayIso()}T08:00:00.000Z` };
+
+  it.each([
+    ['the record answers nothing', () => { addLabValue.mockResolvedValue(null); }, 'Could not save — please try again.'],
+    ['the save throws', () => { addLabValue.mockRejectedValue(new Error('store threw')); }, 'Could not save — please try again.'],
+    ['the day already holds the test', () => { holding(heldGgt); }, 'That test already has 28 U/L for that date.'],
+  ])('%s: the notice is an alert', async (_case, arrange, words) => {
+    arrange();
+    const utils = openForm();
+    expect(utils.queryByRole('alert')).toBeNull(); // nothing to say while the form is open and untouched
+    typeGgt(utils);
+    press(utils);
+    expect((await utils.findByRole('alert')).textContent).toBe(words);
+  });
+
+  it('a value past the record\'s bounds: the range line is an alert', async () => {
+    const utils = openForm();
+    fireEvent.change(utils.getByLabelText('Test'), { target: { value: 'custom' } });
+    fireEvent.change(utils.getByLabelText('Test name'), { target: { value: 'LDL-C' } });
+    fireEvent.change(utils.getByLabelText('Unit'), { target: { value: 'mg/dL' } });
+    fireEvent.change(utils.getByLabelText('Value'), { target: { value: '99999' } });
+    press(utils);
+    expect((await utils.findByRole('alert')).textContent).toBe(validateTypedValue('ldl', '99999', 'conventional').error);
+  });
+
+  it('a value page that refuses a core test before any write: the refusal is an alert', async () => {
+    const utils = render(<AddLabTest onAdded={() => {}} preset={{ metricName: 'Creatinine', unit: 'µmol/L' }} />);
+    fireEvent.click(utils.getByText('+ Add a value'));
+    fireEvent.change(utils.getByLabelText('Value'), { target: { value: '90' } });
+    fireEvent.click(utils.getByText(/^save$/i));
+    expect((await utils.findByRole('alert')).textContent).toBe('Add this test from its row in Blood tests.');
+  });
+
+  it('a Replace whose correction throws: the notice is an alert', async () => {
+    holding(heldGgt);
+    const utils = render(<AddLabTest onAdded={vi.fn()} labValues={held} onCorrect={vi.fn().mockRejectedValue(new Error('read failed'))} />);
+    fireEvent.click(utils.getByRole('button', { name: /add a blood test/i }));
+    typeGgt(utils);
+    press(utils);
+    fireEvent.click(await utils.findByRole('button', { name: 'Replace 28 U/L with 30' }));
+    await waitFor(() => expect(utils.getByRole('alert').textContent).toBe('Could not save — please try again.'));
+  });
+
+  it('a record that changed since the form opened: the line under the closed button is an alert', async () => {
+    addLabValue.mockResolvedValue(null);
+    eraseIdentity = 'erase-2';
+    const utils = openForm();
+    typeGgt(utils);
+    press(utils);
+    expect((await utils.findByRole('alert')).textContent).toBe(RECORD_CHANGED);
+    expect(utils.queryByLabelText('Value')).toBeNull(); // the form closed
+    expect(utils.container.querySelector('.alr-add-notice[role="alert"]')).toBe(utils.getByRole('alert'));
+  });
+
+  it('the comma question asked while typing is shown but is not an alert', () => {
+    const utils = openForm();
+    typeGgt(utils, '1,050');
+    expect(utils.getByText('Did you mean 1050 or 1.05?').className).toBe('alr-add-notice');
+    expect(utils.queryByRole('alert')).toBeNull();
+  });
+
+  it('a Save that fails again is a new alert, and typing withdraws it', async () => {
+    addLabValue.mockResolvedValue(null);
+    const utils = openForm();
+    typeGgt(utils);
+    press(utils);
+    const first = await utils.findByRole('alert');
+    press(utils);
+    await waitFor(() => expect(utils.getByRole('alert')).not.toBe(first));
+    expect(utils.getByRole('alert').textContent).toBe('Could not save — please try again.');
+    typeGgt(utils, '31');
+    expect(utils.queryByRole('alert')).toBeNull();
   });
 });

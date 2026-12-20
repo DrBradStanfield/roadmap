@@ -22,7 +22,7 @@ let ValuePage: typeof import('./ValuePage').ValuePage;
 let Sentry: typeof import('../lib/sentry').Sentry;
 const page = (history: any[]) => (
   <ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} history={history} labValues={[]}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>
+    ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>
 );
 
 beforeEach(async () => {
