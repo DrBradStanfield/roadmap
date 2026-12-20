@@ -2,7 +2,7 @@ import Foundation
 
 /// Moving a saved blood test to another day (US-04 AC11), through the engine's optional door
 /// `moveTestJson`. Reads ask about the record on screen; the move runs in the record's turn (`chain`),
-/// on the record held then, behind the same erase and readable guards as every edit (`applyInTurn`),
+/// on the record held then, behind the one write rule every edit asks (`admission`),
 /// and lands as the other edits land: on the phone written and drawn (`commitPhoneDocument`), in the
 /// cloud drawn from the session's stamped record (`showSavedRecord`). A move writes lab rows only, so
 /// Apple Health gets nothing new (device-export.ts writes weight, waist and blood pressure).
@@ -55,8 +55,8 @@ extension RecordStore {
     }
 
     private func moveInTurn(_ ask: MoveAsk, rows: [String], keep: [String: MoveTestFlow.Keep], as seen: Screen) async -> MoveTestFlow.Landing {
-        // The guards every edit passes (applyInTurn): the record the sheet opened on, drawn and readable.
-        guard shows(seen), hold == .readable else { return .failed(.error) }
+        // The rule every edit asks (`admission`): the record the sheet opened on, drawn and readable.
+        guard admission(.edit, pinHolds: shows(seen)) == .allowed else { return .failed(.error) }
         let before = recordJSON
         var request = request(.move, on: ask.shown)
         (request.from, request.to, request.expectedIds) = (ask.from, ask.to, rows)
