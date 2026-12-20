@@ -259,7 +259,7 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
     const row = rowOf(review, v);
     const shown = unitOf && at ? shownValue(at, edit, at.kind === 'core' ? unitOf(at.value.metric as MetricType) : 'si', read?.status.choices.editUnits?.[v.ref]) : undefined;
     // US-13 AC3b: both sides one decimal finer when they would read the same: the person's unit's number, else the printed one.
-    const finer = finerSides(shown && at ? (read?.status.choices.typed?.[v.ref] ? null : shownSide(shown, at, edit)) : printedSide(facts, at, edit), heldSide(heldId ? rows.get(heldId) : undefined, record, unitOf));
+    const finer = finerSides(shown && at ? (read?.status.choices.typed?.[v.ref] ? null : shownSide(shown, at, edit)) : printedSide(at, edit, record), heldSide(heldId ? rows.get(heldId) : undefined, record, unitOf));
     return { ...facts, dayLine, ...row,
       ...(finer && !shown ? { value: finer.text } : {}),
       replace: heldId ? REVIEW_CELL_TEXT.replace : null,

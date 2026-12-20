@@ -17,7 +17,8 @@ import { uploadList } from './upload-list';
 import { moveTestView } from './move-test-view';
 import type { CellUnit } from './cell-unit';
 import type { FileLabValue, RoadmapFile } from './roadmap-file';
-import { toCanonicalValue, type MetricType, type UnitSystem } from './units';
+import { toCanonicalValue, UNIT_DEFS, type MetricType, type UnitSystem } from './units';
+import { reportedToCanonical, UNIT_ALIASES } from './units-reported';
 import { UNREADABLE_VALUE_TEXT } from './upload-text';
 import type { MovePlan } from './record-edits';
 
@@ -41,14 +42,16 @@ function sides(record: RoadmapFile, value: ExtractedValue, unit: CellUnit | ((m:
   const [view, phone] = [rows(uploadView(s, record, NOW, review, true, unitOf)), rows(uploadView(s, record, NOW, review, true))];
   const plan = { from: DAY, to: DAY, rows: [], matches: [], documentDated: false, clashes: [{ moving: saved(record, value.metric), held: saved(record, value.metric) }] } as unknown as MovePlan;
   return { list: list && [list.shown.text, list.held], view: view && [view.shown?.text, view.held], phone: phone && [phone.value, phone.held],
-    move: moveTestView(plan, { from: DAY, unitOf }).clashes[0].held.replace(/^keep (.*) \(already there\)$/, '$1'), printed: view?.value };
+    move: () => moveTestView(plan, { from: DAY, unitOf }).clashes[0].held.replace(/^keep (.*) \(already there\)$/, '$1'), printed: view?.value };
 }
-const heldBy = (x: ReturnType<typeof sides>) => [x.list?.[1], x.view?.[1], x.phone?.[1], x.move];
+const heldBy = (x: ReturnType<typeof sides>) => [x.list?.[1], x.view?.[1], x.phone?.[1], x.move()];
 const pairs = ({ list, view, phone }: ReturnType<typeof sides>) => ({ list, view, phone });
 
 const ldl131 = toCanonicalValue('ldl', 131, 'conventional'); // 3.3876389966382208 mmol/L as stored
 const ldl = (mmol: number, more = {}) => core({ valueSI: mmol, displayValue: mmol, ...more });
 const lpa = (nmol: number) => core({ metric: 'lpa', valueSI: nmol, displayValue: nmol, displayUnit: 'nmol/L' });
+/** A report's number as printed under `unit`, read into the record as the extractor reads it. */
+const printed = (metric: MetricType, n: number, unit: string) => core({ metric, valueSI: reportedToCanonical(metric, n, unit)!.valueSI, displayValue: n, displayUnit: unit });
 
 describe('US-13 AC3a: the saved value beside Replace reads at the display step, in the person\'s unit', () => {
   it('an LDL saved as 131 mg/dL reads "131 mg/dL" in US units, "3.4 mmol/L" in metric, not the stored 3.3876389966382208 mmol/L; the web follows a test\'s own unit chip, the iPhone the record\'s units', () => {
@@ -95,8 +98,21 @@ describe('US-13 AC3b: a conflict whose two sides would read the same shows one m
     ['a printed unit spelt "mmol/l" is the grid\'s mmol/L: "3.40" beside "3.39 mmol/L" on the iPhone too', holding('ldl', ldl131, 'si'), ldl(3.4, { displayUnit: 'mmol/l' }), 'si', both('3.40', '3.39 mmol/L')],
     ['a printed unit with a trailing space, "mmol/L ": "3.40" beside "3.39 mmol/L"', holding('ldl', ldl131, 'si'), ldl(3.4, { displayUnit: 'mmol/L ' }), 'si', both('3.40', '3.39 mmol/L')],
     ['US units, printed "131" "mg/dl" over a saved 131.4 mg/dL: "131.0" beside "131.4 mg/dL"', holding('ldl', toCanonicalValue('ldl', 131.4, 'conventional'), 'conventional'), ldl(ldl131, { displayValue: 131, displayUnit: 'mg/dl', displaySystem: 'conventional' }), 'conventional', both('131.0', '131.4 mg/dL')],
+    ['PSA saved 1.14, printed 1.1 "µg/L" (NZ/AU, the number of ng/mL): "1.10" beside "1.14 ng/mL" on the iPhone too', holding('psa', 1.14, 'si'), printed('psa', 1.1, 'µg/L'), 'si', both('1.10', '1.14 ng/mL')],
+    ['creatinine saved 80.4, printed 80 "micromol/L": "80.0" beside "80.4 µmol/L"', holding('creatinine', 80.4, 'si'), printed('creatinine', 80, 'micromol/L'), 'si', both('80.0', '80.4 µmol/L')],
+    ['creatinine printed 80 "umol/L", µ written u: "80.0" beside "80.4 µmol/L"', holding('creatinine', 80.4, 'si'), printed('creatinine', 80, 'umol/L'), 'si', both('80.0', '80.4 µmol/L')],
+    ['a whole printed "3" over a saved 2.96, the grid\'s "3.0": "3.00" beside "2.96 mmol/L"', holding('ldl', 2.96, 'si'), ldl(3), 'si', both('3.00', '2.96 mmol/L')],
+    ['Lp(a) printed 50 "mg/L" is 5 mg/dL, no match for a saved 50.0 mg/dL: the iPhone "50" beside "50.0 mg/dL"', holding('lpa', toCanonicalValue('lpa', 50, 'conventional'), 'conventional'), printed('lpa', 50, 'mg/L'), 'conventional', both('5.0', '50.0 mg/dL', ['50', '50.0 mg/dL'])],
   ] as const)('%s', (_, record, value, unit, want) => {
     expect(pairs(sides(record, value, unit))).toEqual(want);
+  });
+
+  // Every spelling the unit table reads as a system's own number: a saved value a third of a step above the printed one.
+  const aliases = Object.entries(UNIT_ALIASES).flatMap(([m, t]) => Object.entries(t!).filter(([, a]) => !a.scale).map(([u, a]) => [m as MetricType, u, a.system] as const));
+  it.each(aliases)('%s printed in "%s" (%s): the iPhone and the web both show one place finer', (metric, unit, system) => {
+    const { decimalPlaces: { [system]: dp }, validationRange: { [system]: r }, label } = UNIT_DEFS[metric];
+    const number = Number(((r.min + r.max) / 2).toFixed(dp)), held = number + 10 ** -dp / 3, record = holding(metric, toCanonicalValue(metric, held, system), system);
+    expect(pairs(sides(record, printed(metric, number, unit), system))).toEqual(both(number.toFixed(dp + 1), `${held.toFixed(dp + 1)} ${label[system]}`));
   });
 
   it('the web view\'s own `value` stays the printed number; its `shown`, like the list\'s input, is finer', () => {

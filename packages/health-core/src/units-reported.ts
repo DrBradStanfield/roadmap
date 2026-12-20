@@ -2,7 +2,7 @@
 import { UNIT_DEFS, toCanonicalValue, fromCanonicalValue, type MetricType, type UnitSystem } from './units';
 
 /** Normalise a unit string for comparison: lowercase, strip spaces + micro sign variants. */
-export function normaliseUnit(raw: string): string {
+function normaliseUnit(raw: string): string {
   return raw
     .trim()
     .toLowerCase()
@@ -35,7 +35,7 @@ const CONVENTIONAL: UnitAlias = { system: 'conventional' };
  * average (see `UNIT_DEFS.lpa`), so a candidate built from it keeps the
  * printed value and unit beside the converted one.
  */
-const UNIT_ALIASES: Partial<Record<MetricType, Record<string, UnitAlias>>> = {
+export const UNIT_ALIASES: Partial<Record<MetricType, Record<string, UnitAlias>>> = {
   creatinine: { 'umol/l': SI, 'micromol/l': SI },
   // Scales print "lbs"; people and their notes write "lb" and "pounds".
   weight: { lb: CONVENTIONAL, pound: CONVENTIONAL, pounds: CONVENTIONAL },
