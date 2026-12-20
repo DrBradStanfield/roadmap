@@ -1,5 +1,5 @@
-// US-27 AC5b: a 401 on any of the bot's reads drops the cached Google token, so the next tick fetches a
-// new one; any other failed read keeps it.
+// US-27 AC5b: a 401 on the list, thread or replies read drops the cached Google token, so the next tick
+// fetches a new one; any other failed read of these keeps it.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
