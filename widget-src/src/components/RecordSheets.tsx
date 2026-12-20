@@ -141,12 +141,10 @@ function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; sav
   </Dialog>;
 }
 
-function summaryText(summary: ScreeningRowSummary, past = false) {
+function summaryText(summary: ScreeningRowSummary) {
   if (!summary) return null;
   if (summary.kind === 'answer') return summary.valueKind === 'month' ? monthYear(summary.value + '-01') : summary.value;
-  const month = monthYear(summary.month + '-01');
-  const { methodLabel, resultLabel } = summary;
-  return [...(past ? [month, methodLabel] : [methodLabel, month]), resultLabel].filter(Boolean).join(' · ');
+  return summary.parts.map(part => part === summary.month ? monthYear(part + '-01') : part).join(' · ');
 }
 
 export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanView; send: Send }) {
@@ -205,7 +203,7 @@ export function RecordSheet({ reading, state, send, screen, plan, save, fields }
     })}
     {fields({ ...section, groups: [group] })}
     {!!past?.length && <section><h4>Past tests</h4>
-      {past.map(entry => <p key={entry.id}>{summaryText(screeningTestSummary(group, entry), true)}</p>)}
+      {past.map(entry => <p key={entry.id}>{summaryText(screeningTestSummary(group, entry, true))}</p>)}
     </section>}
     {view && <section><h4>{view.label}</h4>{view.paragraphs.map(p => <p key={p}>{p}</p>)}</section>}
     <ReadingLink link={aboutPage(id)}/>

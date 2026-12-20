@@ -84,9 +84,11 @@
       ],
       "expected": {
         "kind": "test",
-        "methodLabel": "FIT test (annual)",
         "month": "2025-10",
-        "resultLabel": null
+        "parts": [
+          "FIT test (annual)",
+          "2025-10"
+        ]
       }
     },
     {
@@ -183,9 +185,12 @@
       ],
       "expected": {
         "kind": "test",
-        "methodLabel": "FIT test (annual)",
         "month": "2025-10",
-        "resultLabel": "Normal"
+        "parts": [
+          "FIT test (annual)",
+          "2025-10",
+          "Normal"
+        ]
       }
     },
     {
@@ -271,9 +276,12 @@
       ],
       "expected": {
         "kind": "test",
-        "methodLabel": "FIT test (annual)",
         "month": "2025-09",
-        "resultLabel": "Normal"
+        "parts": [
+          "FIT test (annual)",
+          "2025-09",
+          "Normal"
+        ]
       }
     },
     {
@@ -370,9 +378,12 @@
       ],
       "expected": {
         "kind": "test",
-        "methodLabel": "FIT test (annual)",
         "month": "2025-09",
-        "resultLabel": "Normal"
+        "parts": [
+          "FIT test (annual)",
+          "2025-09",
+          "Normal"
+        ]
       }
     },
     {
@@ -469,9 +480,12 @@
       ],
       "expected": {
         "kind": "test",
-        "methodLabel": "FIT test (annual)",
         "month": "2025-09",
-        "resultLabel": "Normal"
+        "parts": [
+          "FIT test (annual)",
+          "2025-09",
+          "Normal"
+        ]
       }
     },
     {
@@ -536,6 +550,174 @@
         "valueKind": "text",
         "value": "FIT test (annual)"
       }
+    },
+    {
+      "name": "colorectal names the method past the ask age",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [
+          "Screening is individualized at your age. Discuss with your doctor whether continued screening is appropriate."
+        ],
+        "fields": []
+      },
+      "history": [
+        {
+          "id": "0",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "Sep 2025",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        }
+      ],
+      "expected": {
+        "kind": "test",
+        "month": "2025-09",
+        "parts": [
+          "FIT test (annual)",
+          "2025-09",
+          "Normal"
+        ]
+      }
+    },
+    {
+      "name": "cervical names the method past the ask age",
+      "group": {
+        "id": "cervical",
+        "title": "Cervical",
+        "notes": [
+          "Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor."
+        ],
+        "fields": []
+      },
+      "history": [
+        {
+          "id": "0",
+          "method": "hpv_every_5yr",
+          "methodLabel": "HPV test every 5 years (preferred)",
+          "date": "2025-09",
+          "dateLabel": "Sep 2025",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        }
+      ],
+      "expected": {
+        "kind": "test",
+        "month": "2025-09",
+        "parts": [
+          "HPV test every 5 years (preferred)",
+          "2025-09",
+          "Normal"
+        ]
+      }
+    },
+    {
+      "name": "current lung test after choosing Never smoked",
+      "group": {
+        "id": "lung",
+        "title": "Lung",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "lung_smoking_history",
+            "label": "Smoking history",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "never_smoked",
+                "label": "Never smoked"
+              },
+              {
+                "value": "former_smoker",
+                "label": "Former smoker"
+              },
+              {
+                "value": "current_smoker",
+                "label": "Current smoker"
+              }
+            ],
+            "value": "never_smoked"
+          }
+        ]
+      },
+      "history": [
+        {
+          "id": "0",
+          "method": "annual_ldct",
+          "methodLabel": "Annual low-dose CT",
+          "date": "2025-09",
+          "dateLabel": "Sep 2025",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        }
+      ],
+      "expected": {
+        "kind": "test",
+        "month": "2025-09",
+        "parts": [
+          "2025-09",
+          "Normal"
+        ]
+      }
+    },
+    {
+      "name": "a choice without a matching option has no summary",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "unlisted_method"
+          },
+          {
+            "kind": "month",
+            "key": "colorectal_last_date",
+            "label": "Date of last screening",
+            "value": "",
+            "when": "past"
+          }
+        ]
+      },
+      "history": [],
+      "expected": null
     },
     {
       "name": "nothing answered",
@@ -656,9 +838,10 @@
       ],
       "expected": {
         "kind": "test",
-        "methodLabel": null,
         "month": "2025-09",
-        "resultLabel": null
+        "parts": [
+          "2025-09"
+        ]
       }
     }
   ],

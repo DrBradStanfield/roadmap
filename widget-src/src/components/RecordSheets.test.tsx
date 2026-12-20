@@ -54,12 +54,13 @@ it('US-79 AC29 shows only the first plan line on a screening row', () => {
 });
 
 it.each([
-  [undefined, 'FIT test (annual) · Oct 2025'],
-  ['normal', 'FIT test (annual) · Oct 2025 · Normal'],
-] as const)('US-79 AC34 shows a stored day by month with result %s', (result, expected) => {
+  [80, 'normal', 'FIT test (annual) · Oct 2025 · Normal'],
+  [55, undefined, 'FIT test (annual) · Oct 2025'],
+  [55, 'normal', 'FIT test (annual) · Oct 2025 · Normal'],
+] as const)('US-79 AC34 shows the FIT method and month at age %i with result %s', (age, result, expected) => {
   const file = createEmptyFile({ deviceId: 'web', now: '2026-01-01T00:00:00Z' });
   Object.assign(file.screenings, { colorectalMethod: 'fit_annual', colorectalLastDate: '2025-10-15', colorectalResult: result });
-  const screenings = screeningForm(55, 'female', file.screenings);
+  const screenings = screeningForm(age, 'female', file.screenings);
   const screeningHistoryById = { colorectal: screeningHistory(file, 'colorectal') };
   type Props = Parameters<typeof Screenings>[0];
   const screen = { myData: { screenings, screeningHistory: screeningHistoryById } } as unknown as Props['screen'];
