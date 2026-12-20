@@ -9,6 +9,7 @@
 // protein card's words (same grams), and the retinoid card's words without the prescription medicine. No card here is
 // raised by a value or a symptom answer: the full plan's crisis, follow-up, raised-PSA and bleeding cards stay on the
 // web (US-77 AC15, AC16). Reminders are not composed here.
+import { withCautions } from './card-cautions';
 import { RECORD_RETINOID_TEXT } from './card-wording-general';
 import { BP_MEASURE_EVIDENCE, SCOPE_AND_LIFESTYLE_EVIDENCE, SUPPLEMENT_AND_SKIN_EVIDENCE, WAIST_EVIDENCE } from './evidence-general';
 import type { ApiMeasurement } from './mappings';
@@ -106,7 +107,8 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
     ...(inputs.pressureOrder ? { pressureOrder: true } : {}),
     measures: { heightCm: inputs.heightCm, ...adult, ...shown },
     // A screening card carries its authority's reason, which has no entry in RECORD_EVIDENCE, so attachEvidence keeps it.
-    suggestions: attachEvidence(cards, RECORD_EVIDENCE),
+    // A card whose text holds a safety line for a named group carries `caution` (US-73 AC25, card-cautions.ts).
+    suggestions: withCautions(attachEvidence(cards, RECORD_EVIDENCE)),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
 }

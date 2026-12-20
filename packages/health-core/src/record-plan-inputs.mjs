@@ -13,6 +13,7 @@
 export const RECORD_PLAN_INPUTS = [
   'blood-tests.ts',
   'calc-basic.ts',
+  'card-cautions.ts',
   'card-wording-general.ts',
   'colonoscopy-schedule.ts',
   'core-rows.ts',

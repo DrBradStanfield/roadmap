@@ -170,6 +170,15 @@ private struct SuggestionRow: View {
                             .rotationEffect(.degrees(expanded ? 180 : 0))
                             .accessibilityHidden(true)
                     }
+                    // A closed card whose text holds a safety line says so under its title, inside the button's label (US-73 AC25).
+                    if !expanded, let caution = suggestion.cautionLine {
+                        Text(caution)
+                            .font(.caption.weight(.medium))
+                            // The app's amber tone, AA as small text in light and dark (Color.status).
+                            .foregroundStyle(Color.status("info"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("plan.caution")
+                    }
                     // At accessibility sizes the mark goes under the title, so the title keeps its width.
                     if typeSize.isAccessibilitySize { sourcesMark }
                 }
@@ -345,10 +354,18 @@ private struct BulletLabelStyle: LabelStyle {
     }
 }
 
+extension Suggestion {
+    /// The line a closed card shows under its title when the engine marks its text as holding a safety line (US-73 AC25);
+    /// nil when the engine sends no mark, or one that does not read (an older engine).
+    var cautionLine: String? { caution?.value == true ? PlanCardWords.caution : nil }
+}
+
 /// The plan card's words, the web's (US-60 AC9): a copy of packages/health-core/src/plan-card-words.ts,
 /// pinned to it by ios/engine/plan-card-words.test.ts.
 enum PlanCardWords {
     static let why = "Why this suggestion?"
+    /// Under a closed card's title when its text holds a safety line (US-73 AC25, health-core card-cautions.ts CAUTION_WORDS).
+    static let caution = "Read before starting"
     static let priority = ["urgent": "Urgent", "attention": "Next step"]
 }
 

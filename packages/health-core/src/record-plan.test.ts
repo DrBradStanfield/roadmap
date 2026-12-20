@@ -19,6 +19,7 @@ import type { RoadmapFile } from './roadmap-file';
 import type { Suggestion } from './types';
 import { RECORD_ALCOHOL_EVIDENCE, RECORD_SLEEP_FITNESS_EVIDENCE, recordAlcoholCards, recordFitnessCards, recordSleepCards } from './suggestions-lifestyle-always';
 import { attachEvidence } from './suggestions-context';
+import { withCautions } from './card-cautions';
 import type { UnitSystem } from './units';
 
 const GOLDEN = `${__dirname}/record-plan.golden.json`;
@@ -35,9 +36,10 @@ const RECORD_OWN = [...RECORD_FITNESS, ...RECORD_SLEEP, 'reduce-alcohol', 'low-s
 const recordSwap = (s: Suggestion, unitSystem: UnitSystem): Suggestion[] =>
   s.id === 'exercise' ? attachEvidence(recordFitnessCards(), RECORD_SLEEP_FITNESS_EVIDENCE)
     : s.id === 'sleep' ? attachEvidence(recordSleepCards(unitSystem), RECORD_SLEEP_FITNESS_EVIDENCE) : [s];
-/** The protein card without its words, which the record plan writes its own way (same grams, same kidney step). */
+/** The protein card without its words, which the record plan writes its own way (same grams, same kidney step), nor
+ *  the caution its words carry in the reduced-kidney bands (US-73 AC25, card-cautions.test.ts). */
 const proteinWordsOut = (plan: RecordPlan | null) => plan && {
-  ...plan, suggestions: plan.suggestions.map((s) => (s.id === 'protein-target' ? { ...s, title: undefined, description: undefined } : s)),
+  ...plan, suggestions: plan.suggestions.map((s) => (s.id === 'protein-target' ? { ...s, title: undefined, description: undefined, caution: undefined } : s)),
 };
 
 const migrate = (raw: unknown) => migrateFile(raw, { deviceId: 'golden', now: GOLDEN_NOW.toISOString() });
@@ -81,12 +83,13 @@ function fullCounterpart(plan: Plan): RecordPlan {
     generatedAt: plan.generatedAt, today: plan.today, unitSystem: plan.unitSystem, currentRows: plan.currentRows, labs: plan.labs,
     excluded: plan.excluded, ...(plan.pressureOrder ? { pressureOrder: true } : {}),
     measures: measures as RecordPlan['measures'],
-    suggestions: withRecordAlcohol(plan.results.suggestions.filter((s: Suggestion) => KEPT(s.id)), plan.inputs.alcohol)
+    // The record plan marks the cards whose text holds a safety line (US-73 AC25); the full plan carries no mark.
+    suggestions: withCautions(withRecordAlcohol(plan.results.suggestions.filter((s: Suggestion) => KEPT(s.id)), plan.inputs.alcohol)
       .flatMap((s) => recordSwap(s, plan.unitSystem))
       // The record's blood pressure prompt has no goal sentence (Brad 2026-12-10).
       .map((s) => (s.id === 'measure-bp' ? { ...s, description: s.description.replace(' Dr Brad aims for below 120/80 (130/80 if you\'re frail).', ''), ...RECORD_SHORTER_REASONS['measure-bp'] } : s))
       // The record's retinoid card names no prescription medicine (US-77 AC8).
-      .map((s) => (s.id === 'skin-retinoid' ? { ...s, description: RECORD_RETINOID_TEXT, reason: s.reason?.replace(' A randomised trial found Adapalene 0.3% comparable in efficacy to Tretinoin 0.05% for treating photoaging, with a similar safety profile.', ''), references: s.references?.filter((r) => !r.label.startsWith('Bagatin')) } : s)),
+      .map((s) => (s.id === 'skin-retinoid' ? { ...s, description: RECORD_RETINOID_TEXT, reason: s.reason?.replace(' A randomised trial found Adapalene 0.3% comparable in efficacy to Tretinoin 0.05% for treating photoaging, with a similar safety profile.', ''), references: s.references?.filter((r) => !r.label.startsWith('Bagatin')) } : s))),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
 }
