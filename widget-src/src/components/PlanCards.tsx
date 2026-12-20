@@ -1,3 +1,5 @@
+import { aboutPage } from '@roadmap/health-core/library/links';
+import { ReadingLink } from './library/ReadingLink';
 import React, { createContext, useContext, useState, useId } from 'react';
 import type { Suggestion } from '@roadmap/health-core/types';
 import type { SuggestionEvidence } from '@roadmap/health-core/evidence';
@@ -185,6 +187,7 @@ export function PlanCardList({ cards, ids, plan }: { cards: ReadonlyArray<TopicC
       alcoholQuestion={plan.alcoholQuestion} usBlock={s.usProduct}/>);
     return <div key={id} id={id} className="mh-card">
       {grouped ? <div className="suggestion-card grouped-card suggestion-card--calm"><div className="grouped-subsections">{contents}</div></div> : contents}
+      {card.suggestions.some(s => s.id === 'measure-waist') && <ReadingLink link={aboutPage('waist')}/>}
     </div>;
   })}</>;
 }

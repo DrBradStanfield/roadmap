@@ -394,7 +394,8 @@
 .mh-sheet .section-card { padding: 0 !important; margin: 0; box-shadow: none; }
 .mh-sheet .health-section { padding-bottom: 0; }
 .mh-sections .md-back, .health-tool .mh-record-row { min-height: 44px; }
-.health-tool .mh-record-row {
+.health-tool .mh-record-row,
+.health-tool .mh-question-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -428,12 +429,12 @@
 .mh-sheet section h4 { margin: 20px 0 6px; font-size: 15px; }
 .mh-sheet section p { margin: 0 0 8px; font-size: 15px; line-height: 1.45; color: var(--color-text-secondary); }
 .mh-sheet .suggestion-card--calm { box-shadow: none; padding: 0; }
-.mh-sheet > .md-row-meta { display: block; margin: 6px 0 0; }
+.mh-sheet > div > .md-row-meta { display: block; margin: 6px 0 0; }
 /* The medicine sheet's Save: one full-width teal button under the fields. */
 .mh-sheet > .mh-ready-btn,
 .mh-sheet > .mh-ready-btn:hover { display: block; width: 100%; margin-top: 8px; border-radius: 10px; background: var(--color-brand-text); color: #fff; }
 .mh-sheet > .mh-ready-btn:disabled { opacity: 0.45; cursor: default; }
-.mh-topics .hr-guides-row { text-align: left; white-space: normal; }
+.health-tool .mh-question-row { min-height: 48px; padding: 0; white-space: normal; }
 /* A supplement's start day under its row, clear of the Add row's line. */
 .supplement-row + .md-row-meta { display: block; margin: -2px 0 10px; }
 /* The supplements list on the cards' one edge, with no extra band under its Add row. */

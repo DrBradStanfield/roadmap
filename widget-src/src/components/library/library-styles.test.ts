@@ -29,7 +29,7 @@ it('US-79 AC19: at 375px the tab supplies both gutters and the reader keeps full
     expect(cascaded(control, 'min-width', 375)).toBe('44px');
     expect(cascaded(control, 'min-height', 375)).toBe('44px');
   }
-  const row = nest('health-tool', 'section-card', 'hr-guides-row');
+  const row = nest('health-tool', 'section-card', 'mh-question-row');
   expect(cascaded(row, 'min-height', 375)).toBe('48px');
   expect(cascaded(row, 'width', 375)).toBe('100%');
   const guide = reader.appendChild(document.createElement('button'));

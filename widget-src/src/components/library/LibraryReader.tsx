@@ -1,7 +1,6 @@
 import { libraryPageOf } from '@roadmap/health-core/library/catalogue';
 import { libraryReading } from '@roadmap/health-core/library/reading';
 import { LibrarySources } from './LibrarySources';
-import { LibraryIndex, type OpenReading } from './LibraryIndex';
 import { ReadingBlocks } from './ReadingBlocks';
 import { focusHeading, Unavailable } from './LibraryRoute';
 
@@ -18,11 +17,4 @@ export function LibraryReader({ id }: { id: string }) {
   </article>;
 }
 
-export type Destination = { kind: 'guides' } | { kind: 'reading'; id: string };
-
-export default function Library({ destination, open }: { destination: Destination; open: OpenReading }) {
-  switch (destination.kind) {
-    case 'guides': return <LibraryIndex open={open}/>;
-    case 'reading': return <LibraryReader id={destination.id}/>;
-  }
-}
+export default LibraryReader;
