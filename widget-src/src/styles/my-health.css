@@ -33,7 +33,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 /* Sign in, or the reconnect: quiet teal text on the title's line (My health's on desktop,
    Account's on a phone, and a phone's My health while a reconnect waits), the iPhone's toolbar
@@ -393,6 +393,7 @@
 .mh-sheet :is(select, input) { display: block; width: 100%; min-width: 0; font-size: 16px; }
 .mh-sheet .section-card { padding: 0 !important; margin: 0; box-shadow: none; }
 .mh-sheet .health-section { padding-bottom: 0; }
+.mh-sections .md-back, .health-tool .mh-record-row { min-height: 44px; }
 .health-tool .mh-record-row {
   display: flex;
   justify-content: space-between;

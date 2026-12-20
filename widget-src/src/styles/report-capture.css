@@ -1,6 +1,6 @@
 /* Disclaimer */
 .health-disclaimer {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-gray-medium);
   background: #fff;
   padding: 16px;
@@ -84,7 +84,7 @@
 
 .action-btn-small {
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 10px;
   background: transparent;
   color: var(--color-brand-text);
@@ -138,6 +138,7 @@
 }
 
 .action-btn {
+  min-height: 44px;
   font-size: 14px;
   padding: 8px 20px;
   background: transparent;

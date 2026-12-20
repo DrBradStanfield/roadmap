@@ -10,7 +10,7 @@
     bottom: min(0px, calc(100% - 34px));
   }
 
-  .mh-pdf .action-btn, .upload-lab-btn,
+  .upload-lab-btn,
   .chat-threads-btn, .chat-key-gate-form input, .chat-key-gate-form button,
   .upload-connect-skip, .upload-btn-primary, .alr-add-fields input,
   .alr-add-fields select, .alr-add-actions button, .bt-input.bt-input,

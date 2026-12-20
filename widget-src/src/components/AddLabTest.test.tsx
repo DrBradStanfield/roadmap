@@ -765,3 +765,20 @@ describe('US-21 AC27a: a refused or failed save under the form is announced', ()
     expect(utils.queryByRole('alert')).toBeNull();
   });
 });
+
+it('AC62 Ferritin tabs from Result to Day and back (probeLabFocusRing)', () => {
+  const view = render(<AddLabTest onAdded={() => {}} preset={{ metricName: 'Ferritin', unit: 'ug/L' }} />);
+  fireEvent.click(view.getByText('+ Add a value'));
+  const result = view.getByLabelText('Result');
+  const day = view.getByLabelText('Day of the test');
+  // jsdom has no native Tab traversal. Check the rendered sequential focus order.
+  const stops = [...view.container.querySelectorAll<HTMLElement>('input, select, button, [tabindex]')]
+    .filter(el => el.tabIndex >= 0 && !el.matches(':disabled'));
+  result.focus();
+  for (const [shiftKey, target] of [[false, day], [true, result]] as const) {
+    const current = document.activeElement as HTMLElement;
+    expect(fireEvent.keyDown(current, { key: 'Tab', shiftKey })).toBe(true);
+    stops[stops.indexOf(current) + (shiftKey ? -1 : 1)]?.focus();
+    expect(document.activeElement).toBe(target);
+  }
+});

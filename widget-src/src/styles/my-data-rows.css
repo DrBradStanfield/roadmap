@@ -90,6 +90,7 @@
   color: var(--color-text-secondary);
 }
 .md-row-date, .md-row-latest, .md-row-prev { white-space: nowrap; }
+.md-row-pressure .md-row-latest { display: inline-block; }
 .md-row-trend {
   display: block;
   width: 56px;
@@ -382,7 +383,7 @@ button.md-history-correct { min-height: 44px; }
 .alr-add-fields .bt-unit-chip { align-self: flex-end; margin-bottom: 10px; }
 @media (max-width: 768px) {
   .md-page .alr-add-fields {
-    grid-template-columns: minmax(116px, 1fr) minmax(44px, 1fr) auto;
+    grid-template-columns: minmax(44px, 1fr) auto minmax(116px, 1fr);
   }
   .md-page .alr-add-input { min-width: 0; width: 100%; padding-inline: 4px; }
   .md-page .bt-unit-chip { max-width: 68px; white-space: normal; overflow-wrap: anywhere; }

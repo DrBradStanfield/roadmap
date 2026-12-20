@@ -254,7 +254,6 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
             onChange={e => { setCustomName(e.target.value); clearNotice(); }}
           />
         )}
-        {preset && dayField}
         <label className="md-add-field">Result
           <input
             className="alr-add-input alr-add-value"
@@ -276,7 +275,7 @@ export function AddLabTest({ onAdded, labValues = [], coreValues = [], onCorrect
                 onChange={e => { setCustomUnit(e.target.value); clearNotice(); }}
               />
             )}
-        {!preset && dayField}
+        {dayField}
       </div>
       {/* A refusal is an alert (US-21 AC27a); the comma question asked while typing is not. */}
       {(notice ?? question) && <div className="alr-add-notice" role={notice ? 'alert' : undefined}>{notice ?? question}</div>}

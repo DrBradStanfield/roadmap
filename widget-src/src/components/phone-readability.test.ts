@@ -60,3 +60,47 @@ it.each([320, 390])('AC62 real control boxes at %ipx', width => {
     if (el.matches('span, .hr-storage-link, a')) expect(cascaded(el, 'display', width)).toMatch(/^(inline-)?flex$/);
   }
 });
+
+it.each([320, 390, 768, 769, 1200, 1440])('AC62 both PDF paths at %ipx', width => {
+  for (const path of [['report-actions', 'button|action-btn'], ['email-capture-row', 'button|btn-primary']]) {
+    expect(cascaded(nest('health-tool', 'mh-sections', 'mh-pdf', ...path), 'min-height', width)).toBe('44px');
+  }
+});
+
+it('AC62 storage and disclaimer survive the later standalone stylesheet', () => {
+  const rules = [...STYLES, ...parseRules(readFileSync(resolve(__dirname, '../../standalone/standalone.css'), 'utf8'))];
+  const link = nest('hr-sync', 'p|hr-storage-notice hr-sync-detail', 'button|hr-storage-link');
+  expect(cascaded(link.parentElement!, 'font-size', 320, rules)).toBe('13px');
+  expect(cascaded(link, 'font', 320, rules)).toBe('inherit');
+  expect(cascaded(nest('mh-foot', 'health-disclaimer'), 'font-size', 320, rules)).toBe('13px');
+});
+
+it('AC62 keeps the latest pressure intact and gives the tile padding to its control', () => {
+  const latest = nest('button|md-row md-row-pressure', 'md-row-reading', 'md-row-value', 'span|md-row-latest');
+  expect(cascaded(latest, 'display', 320)).toBe('inline-block');
+  expect(cascaded(latest, 'white-space', 320)).toBe('nowrap');
+  const summary = nest('md-page', 'md-page-tiles', 'stat-card stat-card-clickable', 'span|stat-summary');
+  expect(cascaded(summary.parentElement!, 'padding-left', 320)).toBe('0');
+  expect(cascaded(summary, 'align-self', 320)).toBe('stretch');
+  expect(cascaded(summary, 'flex', 320)).toBe('auto');
+  expect(cascaded(summary, 'padding-top', 320)).toBe('8px');
+});
+
+it.each([320, 390, 1200, 1440])('AC62 My health gate controls at %ipx', width => {
+  const screen = { width, hover: width > 768 };
+  for (const path of [[width > 768 ? 'a|mh-nav-link' : 'button|mh-pill'], ['button|md-row'],
+    ['button|mh-head-text-btn'], ['button|mh-record-row'], ['button|hr-guides-row'],
+    ['button|suggestion-dismiss'], ['button|supplement-remove'], ['button|md-back'],
+    ['mh-add-test', 'button|alr-add-btn'], ['mh-add-test', 'button|supplement-dropdown-item'],
+    ['mh-add-test', 'button|alr-add-save'], ['mh-add-test', 'button|alr-add-cancel'],
+    ['md-foot', 'button|md-foot-btn']]) {
+    const el = nest('health-tool', 'mh-sections', 'mh-topics', ...path);
+    expect(parseFloat(cascaded(el, 'min-height', screen) ?? ''), path.join(' ')).toBeGreaterThanOrEqual(44);
+  }
+  expect(cascaded(nest('health-tool', 'mh-topics'), 'gap', screen)).toBe('16px');
+  const select = nest('health-tool', 'select|');
+  expect(cascaded(select, 'appearance', screen)).toBe('none');
+  expect(cascaded(select, 'background-image', screen)).toMatch(/^url/);
+  expect(cascaded(select, 'padding-right', screen)).toBe('36px');
+  expect(cascaded(nest('health-tool', 'select|supplement-unit'), 'padding-right', screen)).toBe('20px');
+});

@@ -329,7 +329,7 @@
 .bt-cell-printed,
 .bt-cell-question {
   display: block;
-  font-size: 0.7em;
+  font-size: 13px;
   text-align: center;
   color: var(--bt-ink-700);
   overflow-wrap: anywhere;

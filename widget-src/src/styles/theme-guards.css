@@ -47,3 +47,10 @@
   .health-tool .email-capture-row { flex-direction: column; }
   .health-tool .email-capture-row input[type="email"] { flex: none; }
 }
+
+/* Account and sign-in text in the later standalone.css shared by both builds. */
+span.hr-sync-detail, label.hr-sync-detail, p.hr-sync-detail,
+button.hr-sync-link, span.hr-sync-error,
+.hr-reminders span.hr-sync-status, .hr-reminders .hr-reminders-disclosure,
+.hr-modal .hr-opt-blurb, .hr-modal .hr-opt-note, .hr-modal .hr-opt-hint,
+.hr-modal .hr-opt-connected, .hr-modal .hr-opt-divider { font-size: 13px; }
