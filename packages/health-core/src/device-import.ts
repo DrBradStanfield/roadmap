@@ -203,7 +203,8 @@ export function importDeviceSamples(
     result.file = stampUpdatedAt({ ...file, measurements }, now);
   }
   if (height) {
-    if (file.profile.heightCm === undefined) {
+    // A height cleared on the website is a stamped null (US-10 AC9): empty, as My data reads it (US-25 AC13i).
+    if (file.profile.heightCm == null) {
       result.file = stampProfile(result.file, { heightCm: height.value }, now);
       result.heightSet = true;
     } else {
