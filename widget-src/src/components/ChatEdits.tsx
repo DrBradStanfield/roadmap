@@ -135,6 +135,9 @@ export function useChatEdits({
 
   const chatWeightRef = useRef(chatWeight); // the page's newest, without a new edit handler each render
   chatWeightRef.current = chatWeight;
+  // A chat blood test sent before the whole form, as stated, for the blood-test grid's hand-over (US-16 AC1).
+  // It has no place in `inputs`, whose values the plan reads. Only this page holds it: an erase or a reload drops it.
+  const waitingBloodTests = useRef(new Map<MetricType, ProposedFieldEdit>());
   /** Returns whether the edit filled a grid cell (the table then opens, US-62 AC11). */
   const applyFieldEdit = useCallback((edit: ProposedFieldEdit): boolean => {
     const metric = FIELD_TO_METRIC[edit.field] as MetricType | undefined;
@@ -154,11 +157,14 @@ export function useChatEdits({
       if (!filled) handleInputChange(edit.field, toCanonicalValue(metric, edit.displayValue, edit.unitSystem), edit.unitSystem, true);
       return filled;
     }
-    // Blood-test metrics → the timeline matrix's draft/backfill cell.
-    return (bloodTestPrefillRef.current?.(metric, edit.displayValue, edit.unitSystem, edit.date) ?? null) !== null;
+    // Blood-test metrics → the timeline matrix's draft/backfill cell. Before the whole form there is no
+    // matrix: the edit waits, one per test (the later wins), for the hand-over below.
+    if (!bloodTestPrefillRef.current) { waitingBloodTests.current.set(metric, edit); return false; }
+    return bloodTestPrefillRef.current(metric, edit.displayValue, edit.unitSystem, edit.date) !== null;
   }, [handleInputChange, vitalsPrefillRef, bloodTestPrefillRef]);
 
-  // The hand-over (US-16 AC1, R1): a chat waist or pressure sent before the whole form waited in `inputs`.
+  // The hand-over (US-16 AC1, R1): a chat waist or pressure sent before the whole form waited in `inputs`,
+  // a blood test in `waitingBloodTests`, which goes to the blood-test grid the same way.
   // This effect is the moment: the commit in which `fullForm` turns true (the grid mounts in it, and its
   // effect registers the prefill before this one runs), or the mount of a page whose form is already open.
   // Each waiting value moves into the grid's draft, flashed and unsaved, and leaves `inputs`. So once the
@@ -173,7 +179,11 @@ export function useChatEdits({
       prefill(FIELD_TO_METRIC[field] as MetricType, inputsRef.current[field] as number, 'si', null); // canonical: cm, mmHg
       handleInputChange(field, undefined);
     }
-  }, [fullForm, inputsRef, vitalsPrefillRef, handleInputChange]);
+    const bloodTest = bloodTestPrefillRef.current;
+    if (!bloodTest) return;
+    for (const [metric, edit] of waitingBloodTests.current) bloodTest(metric, edit.displayValue, edit.unitSystem, edit.date);
+    waitingBloodTests.current.clear();
+  }, [fullForm, inputsRef, vitalsPrefillRef, bloodTestPrefillRef, handleInputChange]);
 
   /** Apply one chat medication edit; returns the rows it wrote, as they were
    *  before, for Undo, or null when it replaces a row this build cannot read
@@ -285,6 +295,7 @@ export function useChatEdits({
 
   /** The screen moved to another erase: what the chat asked of the old record goes. */
   const clearChatEdits = useCallback(() => {
+    waitingBloodTests.current.clear();
     dispatch({ type: 'eraseShown', at: getEraseIdentity() });
   }, []);
   /** The user's own sex or height outranks a chat proposal for it (US-16 AC2). */
