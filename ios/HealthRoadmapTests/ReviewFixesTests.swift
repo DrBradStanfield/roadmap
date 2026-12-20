@@ -53,23 +53,26 @@ final class ReviewFixesTests: XCTestCase {
     }
 
 
-    /// US-73 AC8 (review R9): PSA is offered in Add blood test only to a record with a PSA value
-    /// or with the prostate screening group on screen.
+    /// US-73 AC8, US-77 AC48: PSA is offered in Add blood test where Blood tests is where a PSA lists: no screening
+    /// question shown holds its field (the engine's `offersPsa`).
     func testPSAIsOfferedOnlyWhereThePlanAsksForIt_US73_AC8() throws {
         let female = try XCTUnwrap(try store(try sample()).myData)
-        XCTAssertFalse(AddBloodTestSheet.held(female).contains { $0.id == female.psa.id }, "no prostate group, no PSA value: no PSA")
+        XCTAssertTrue(AddBloodTestSheet.held(female).contains { $0.id == female.psa.id }, "no PSA field on screen: PSA offered")
 
         var man = try sample()
         man["profile"] = (man["profile"] as? [String: Any] ?? [:]).merging(["sex": "male", "birthYear": 1960]) { $1 }
+        let unanswered = try XCTUnwrap(try store(man).myData)
+        XCTAssertTrue(unanswered.screenings.flatMap(\.groups).contains { $0.id == "prostate" })
+        XCTAssertTrue(AddBloodTestSheet.held(unanswered).contains { $0.id == unanswered.psa.id }, "the prostate question unanswered: no PSA field, PSA offered")
+        man["screenings"] = (man["screenings"] as? [String: Any] ?? [:]).merging(["prostateDiscussion": "will_screen"]) { $1 }
         let screened = try XCTUnwrap(try store(man).myData)
-        XCTAssertTrue(screened.screenings.flatMap(\.groups).contains { $0.id == "prostate" })
-        XCTAssertTrue(AddBloodTestSheet.held(screened).contains { $0.id == screened.psa.id }, "the prostate group: PSA")
+        XCTAssertFalse(AddBloodTestSheet.held(screened).contains { $0.id == screened.psa.id }, "will screen: the PSA field is on screen, not offered here")
 
         var held = try sample()
         held["labValues"] = (held["labValues"] as? [[String: Any]] ?? []) + [Self.lab("p1", "psa", 1.2, "ng/mL", "2026-05-01", core: true)]
         let valued = try XCTUnwrap(try store(held).myData)
         XCTAssertNotNil(valued.psa.latest)
-        XCTAssertTrue(AddBloodTestSheet.held(valued).contains { $0.id == valued.psa.id }, "a PSA value: PSA")
+        XCTAssertTrue(AddBloodTestSheet.held(valued).contains { $0.id == valued.psa.id }, "a PSA value with no field on screen: PSA")
     }
 
     /// US-73 AC2 (both reviews): Fitness keeps the reconnect row, but with only a sleep card held

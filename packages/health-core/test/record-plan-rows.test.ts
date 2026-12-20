@@ -29,34 +29,38 @@ it('names the page that shows the eGFR value when the row opens creatinine', () 
   expect(phonePlanRows({ ...none, labTests: [], egfr: null }, [], idOf).egfrOnPage).toBeNull();
 });
 
-// US-77 AC48: whether Blood tests lists the saved PSA is decided once, here, for both clients (listsPsa): the pure table,
-// then the record screen both clients read, for a man the prostate question is asked of and a woman it is not.
+// US-77 AC48: where a saved PSA shows is decided once, here, for both clients: under Blood tests (listsPsa) unless a
+// screening question shown holds its field. The pure rule first, then a table through the record screen both read.
 const NOW = '2026-12-15T00:00:00.000Z';
-const prostate = [{ groups: [{ id: 'colorectal' }, { id: 'prostate' }] }];
-const other = [{ groups: [{ id: 'colorectal' }] }];
+const field = { kind: 'measurement', metric: 'psa' };
+const asked = [{ groups: [{ fields: [{ kind: 'choice' }] }, { fields: [{ kind: 'choice' }, field] }] }];
+const noField = [{ groups: [{ fields: [{ kind: 'choice' }] }] }];
 const latest = { id: 'psa-1', value: '1.2', day: '2026-11-01' };
 
-describe('phonePlanRows listsPsa (US-77 AC48)', () => {
+describe('phonePlanRows listsPsa and offersPsa (US-77 AC48)', () => {
   it.each([
-    ['a saved PSA with no prostate question', latest, other, null, true],
-    ['a saved PSA with no screening question at all', latest, [], null, true],
-    ['a saved PSA while the prostate question shows it', latest, prostate, null, false],
-    ['a saved PSA while the screening note stands in for every question', latest, prostate, 'No screening applies.', true],
-    ['no PSA saved, no prostate question', null, other, null, false],
-    ['no PSA saved, the prostate question asks for one', null, prostate, null, false],
-  ])('%s', (_name, psa, screenings, screeningNote, lists) => {
+    ['a saved PSA, no screening question holds its field', latest, noField, null, true, true],
+    ['a saved PSA, no screening question at all', latest, [], null, true, true],
+    ['a saved PSA, a screening question shown holds its field', latest, asked, null, false, false],
+    ['a saved PSA, the screening note stands in for every question', latest, asked, 'No screening applies.', true, true],
+    ['no PSA saved, no screening question holds its field', null, noField, null, false, true],
+    ['no PSA saved, a screening question shown holds its field', null, asked, null, false, false],
+  ])('%s', (_name, psa, screenings, screeningNote, lists, offers) => {
     const rows = phonePlanRows({ labTests: [], egfr: null, psa: { latest: psa }, screenings, screeningNote }, [], () => 'id');
     expect(rows.listsPsa).toBe(lists);
+    expect(rows.offersPsa).toBe(offers);
   });
 });
 
-function record(sex: 'male' | 'female', psa: boolean): RoadmapFile {
+type Psa = 'active' | 'entered-in-error' | 'none';
+function record(sex: 'male' | 'female', age: number, answer: string | null, psa: Psa): RoadmapFile {
   const file = createEmptyFile({ deviceId: 'test', now: NOW });
-  file.profile = { ...file.profile, sex, birthYear: 1970, birthMonth: 1, heightCm: 175 };
-  if (psa) {
+  file.profile = { ...file.profile, sex, birthYear: 2026 - age, birthMonth: 1, heightCm: 175 };
+  if (answer) file.screenings = { ...file.screenings, prostateDiscussion: answer } as RoadmapFile['screenings'];
+  if (psa !== 'none') {
     file.measurements = [{
       id: 'psa-1', recordedAt: '2026-11-01', metricType: 'psa', value: 1.2, createdAt: NOW,
-      source: 'manual', status: 'active', correctsId: null, externalId: null,
+      source: 'manual', status: psa, correctsId: null, externalId: null,
     } as RoadmapFile['measurements'][number]];
   }
   return file;
@@ -66,15 +70,24 @@ const screen = (file: RoadmapFile) => buildRecordScreen(file, NOW, {}, {
   idOf: (s) => JSON.stringify(s), documentShelf: () => null, products: null,
 }).myData;
 
+const CASES = (['male', 'female'] as const).flatMap((sex) => [40, 56].flatMap((age) =>
+  [null, 'not_yet', 'elected_not_to', 'will_screen'].flatMap((answer) =>
+    (['active', 'entered-in-error', 'none'] as const).map((psa) => [`${sex} ${age}, ${answer ?? 'unanswered'}, PSA ${psa}`, sex, age, answer, psa] as const))));
+
 describe('the record screen both clients read (US-77 AC48)', () => {
-  it('a man of 56 is asked the prostate question, so his saved PSA is not listed again under Blood tests', () => {
-    const data = screen(record('male', true));
-    expect(data.screenings.some((s) => s.groups.some((g) => g.id === 'prostate'))).toBe(true);
-    expect(data.planRows.listsPsa).toBe(false);
+  it.each(CASES)('%s: a saved, active PSA shows in exactly one place; otherwise none lists', (_name, sex, age, answer, psa) => {
+    const data = screen(record(sex, age, answer, psa));
+    const inScreening = data.screeningNote === null && data.screenings.some((s) => s.groups.some((g) =>
+      g.fields.some((f) => f.kind === 'measurement' && f.metric === 'psa')));
+    const places = Number(data.planRows.listsPsa) + Number(inScreening && psa === 'active');
+    expect(places).toBe(psa === 'active' ? 1 : 0);
+    expect(data.planRows.offersPsa).toBe(!inScreening);
   });
 
-  it('a woman of 56 is not, so her saved PSA is listed under Blood tests; with none saved, nothing is', () => {
-    expect(screen(record('female', true)).planRows.listsPsa).toBe(true);
-    expect(screen(record('female', false)).planRows.listsPsa).toBe(false);
+  it('the table reaches both places: the field for a man of 56 who will screen, Blood tests otherwise', () => {
+    expect(screen(record('male', 56, 'will_screen', 'active')).planRows.listsPsa).toBe(false);
+    expect(screen(record('male', 56, 'not_yet', 'active')).planRows.listsPsa).toBe(true);
+    expect(screen(record('male', 56, null, 'active')).planRows.listsPsa).toBe(true);
+    expect(screen(record('female', 56, null, 'active')).planRows.listsPsa).toBe(true);
   });
 });

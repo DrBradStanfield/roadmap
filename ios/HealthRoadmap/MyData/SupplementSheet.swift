@@ -205,7 +205,7 @@ struct AddSupplementSheet: View {
                 }
             }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search or type a name")
-            .task(id: search) { await find() }
+            .task(id: ask) { await find(ask) }
             .navigationTitle("Add a supplement")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) } }
@@ -213,13 +213,20 @@ struct AddSupplementSheet: View {
         .interactiveDismissDisabled(state.busy)
     }
 
-    /// Asks the engine for the rows of the text typed. A failed ask, or an engine without the door, lists nothing.
-    private func find() async {
-        let text = search
-        let answer = try? await engine.supplementSearch(search: text, choices: choices, taken: taken)
-        // An answer for earlier text that lands late never replaces the newer one's.
-        guard !Task.isCancelled, text == search else { return }
-        rows = Self.rows(answer, choices: choices)
+    /// What the rows are asked for: the text typed and the record's choices and taken names, so a sync while the
+    /// sheet is open asks again.
+    private struct Ask: Equatable {
+        let search: String, choices: [SupplementsView.Choice], taken: [String]
+    }
+
+    private var ask: Ask { Ask(search: search, choices: choices, taken: taken) }
+
+    /// Asks the engine for the rows of `asked`. A failed ask, or an engine without the door, lists nothing.
+    private func find(_ asked: Ask) async {
+        let answer = try? await engine.supplementSearch(search: asked.search, choices: asked.choices, taken: asked.taken)
+        // An answer for an earlier ask that lands late never replaces the newer one's.
+        guard !Task.isCancelled, asked == ask else { return }
+        rows = Self.rows(answer, choices: asked.choices)
     }
 
     /// The engine's options as rows, in its order: a choice by its key, the typed name as given. An option this build

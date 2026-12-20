@@ -7,14 +7,20 @@ import XCTest
 /// a rule of its own, so an answer changed in the test changes what is drawn. Synthetic records.
 @MainActor
 final class SharedParityTests: XCTestCase {
-    /// The screen answer's `myData` as sent, for the sample made a man or woman born in 1970 with a PSA saved or not.
-    private func screenMyData(sex: String, psa: Bool) throws -> [String: Any] {
+    /// The screen answer's `myData` as sent, for the sample made a man or woman born in 1970 with a PSA saved or not, and
+    /// the prostate question answered `prostate` (nil: unanswered).
+    private func screenMyData(sex: String, psa: Bool, prostate: String? = nil) throws -> [String: Any] {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         var profile = try XCTUnwrap(record["profile"] as? [String: Any])
         profile["sex"] = sex
         profile["birthYear"] = 1970
         record["profile"] = profile
+        if let prostate {
+            var screenings = record["screenings"] as? [String: Any] ?? [:]
+            screenings["prostateDiscussion"] = prostate
+            record["screenings"] = screenings
+        }
         if psa {
             record["measurements"] = (record["measurements"] as? [[String: Any]] ?? []) + [[
                 "id": "psa-1", "metricType": "psa", "value": 1.2, "recordedAt": "2026-05-12", "createdAt": "2026-05-12T08:00:00Z",
@@ -43,15 +49,24 @@ final class SharedParityTests: XCTestCase {
         return raw
     }
 
-    /// US-77 AC48: Blood tests lists a saved PSA where the engine's `planRows.listsPsa` says so, and nowhere else.
+    private func offersPSA(_ data: MyData) -> Bool { AddBloodTestSheet.held(data).contains { $0.metric == "psa" } }
+
+    /// US-77 AC48: Blood tests lists a saved PSA where the engine's `planRows.listsPsa` says so (unless the screening
+    /// section shows its field), and the add sheet offers PSA where `offersPsa` says so.
     func testBloodTestsListASavedPSAWhereTheEngineSays_US77_AC48() throws {
         let woman = try screenMyData(sex: "female", psa: true)
         XCTAssertEqual(try decoded(woman).planRows?.value?.listsPsa?.value, true)
-        XCTAssertTrue(listsPSA(try decoded(woman)), "no prostate question asks a woman: her PSA is a plain row")
-        let man = try screenMyData(sex: "male", psa: true)
+        XCTAssertTrue(listsPSA(try decoded(woman)), "no screening question holds the PSA field for a woman: her PSA is a plain row")
+        XCTAssertTrue(offersPSA(try decoded(woman)))
+        let man = try screenMyData(sex: "male", psa: true, prostate: "will_screen")
         XCTAssertEqual(try decoded(man).planRows?.value?.listsPsa?.value, false)
-        XCTAssertFalse(listsPSA(try decoded(man)), "his prostate question shows it")
+        XCTAssertFalse(listsPSA(try decoded(man)), "his screening section shows the PSA field, so it lists there")
+        XCTAssertFalse(offersPSA(try decoded(man)), "and the add sheet does not offer it")
+        let unanswered = try decoded(try screenMyData(sex: "male", psa: true))
+        XCTAssertTrue(listsPSA(unanswered), "no answer yet: the field is not shown, so his PSA lists under Blood tests")
+        XCTAssertTrue(offersPSA(unanswered))
         XCTAssertFalse(listsPSA(try decoded(try screenMyData(sex: "female", psa: false))), "no PSA saved, none listed")
+        XCTAssertTrue(offersPSA(try decoded(try screenMyData(sex: "female", psa: false))), "but offered in the add sheet")
 
         // The page follows the field, not a rule of its own.
         XCTAssertTrue(listsPSA(try decoded(try withListsPsa(man, true))))
@@ -62,6 +77,14 @@ final class SharedParityTests: XCTestCase {
         XCTAssertNotNil(absent.planRows?.value)
         XCTAssertNil(absent.planRows?.value?.listsPsa)
         XCTAssertFalse(listsPSA(absent))
+        var noOffer = try withListsPsa(woman, nil)
+        var rows = try XCTUnwrap(noOffer["planRows"] as? [String: Any])
+        rows["offersPsa"] = nil
+        noOffer["planRows"] = rows
+        XCTAssertFalse(offersPSA(try decoded(noOffer)), "an engine without offersPsa: PSA not offered")
+        rows["offersPsa"] = "yes"
+        noOffer["planRows"] = rows
+        XCTAssertFalse(offersPSA(try decoded(noOffer)), "a wrong-typed offersPsa: PSA not offered")
         let odd = try decoded(try withListsPsa(woman, "yes"))
         XCTAssertNotNil(odd.planRows?.value, "the plan rows still read")
         XCTAssertNil(odd.planRows?.value?.listsPsa?.value)

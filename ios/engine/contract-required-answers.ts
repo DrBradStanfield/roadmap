@@ -70,7 +70,7 @@ const document = z.object({
 }).check(z.meta({ id: 'ShelfDocument' }));
 const planRows = z.object({
   weightTarget: word, cholesterol: strings, nonHdlOpens: word, egfrOpens: word, egfrHides: word, egfrOnPage: word, tilePages: map(strings),
-  listsPsa: maybe(flag),
+  listsPsa: maybe(flag), offersPsa: maybe(flag),
 }).check(z.meta({ id: 'PhonePlanRows' }));
 const topicLabel = z.object({ topic: text, title: text, shortcut: text }).check(z.meta({ id: 'TopicLabel' }));
 const documents = z.object({ scans: z.array(document), others: z.array(document) }).check(z.meta({ id: 'ShelfDocuments' }));
