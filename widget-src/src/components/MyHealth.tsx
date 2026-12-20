@@ -40,7 +40,7 @@ export interface FormSlots {
   fullForm: boolean;
   planReady: boolean;
   pageOpen: boolean;
-  guidesRow?: ReactNode;
+  reading: { reader: ReactNode; back: () => void } | null;
   renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>) => ReactNode;
   rows: { open: (s: ValueSubject, from?: Element) => void; withoutWeight: boolean };
   vitalsCue: ReactNode;
@@ -275,8 +275,10 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
   const title = <h2 ref={titleRef} className="mh-title" tabIndex={-1}>My health</h2>;
   // Desktop: the doctor line on the title's row (Brad 2026-11-23); a phone: under it, as before (US-73 AC13).
   const education = <p className="mh-education">{EDUCATION_LINE}</p>;
+  // A modal makes the rest of the document inert. Keep its reader inside it.
+  const pageReader = sheet.kind === 'closed' && form.reading?.reader;
   return (
-    <div ref={form.panelRef} className={`health-input-panel mh-page${form.pageOpen || settingsOpen ? ' md-page-open' : ''}`}>
+    <div ref={form.panelRef} className={`health-input-panel mh-page${form.pageOpen || pageReader || settingsOpen ? ' md-page-open' : ''}`}>
       <div className="mh-header">
         {inTab ? title : <div className="mh-heading">{title}{education}</div>}
         {!inTab && (personButton || storageBar) && <div className="mh-header-actions">{storageBar}{personButton}</div>}
@@ -287,7 +289,10 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
         ? settingsHost && createPortal(<SettingsSheet action={storageBar}>{settingsParts}</SettingsSheet>, settingsHost)
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}
       {/* Settings cover an open value page; it stays mounted, so its typing waits (US-62 AC10). */}
-      <div className="mh-page-host" hidden={settingsOpen}>{form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {})}</div>
+      <div className="mh-page-host" hidden={settingsOpen}>
+        {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {})}
+        {pageReader}
+      </div>
       {form.messages}
       {/* Where Starting info was, once the onboarding ends here (US-62 AC31). */}
       {onPlanReadyDismiss && <PlanReadyCard onDismiss={onPlanReadyDismiss} settled={form.aboutYouLow} titleRef={readyTitleRef}/>}
@@ -307,14 +312,13 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
             {topics.map(topicSection)}
             {/* In the topics' column, so the desktop list beside it reaches it (US-62 AC33). */}
             {documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
-            {screen && <RecordSheet state={sheet} screen={screen} plan={plan} send={send} fields={form.screening} save={form.saveMedicine}/>}
+            {screen && <RecordSheet reading={form.reading} state={sheet} screen={screen} plan={plan} send={send} fields={form.screening} save={form.saveMedicine}/>}
           </div>
         </div>
       )}
       {!form.fullForm && documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
       {!settingsOpen && storageCard && <div className="mh-foot-storage" hidden={!storageAtFoot}>{storageCard}</div>}
       {!form.fullForm && plan.pdf}
-      {form.guidesRow}
       {plan.foot}
       {plan.report}
     </div>

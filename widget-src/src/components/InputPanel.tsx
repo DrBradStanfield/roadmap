@@ -29,8 +29,8 @@ import { monthOptions } from '../lib/month-options';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import { useMoveTest, type MoveTestApi } from './MoveTestPanel';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
+import { ReadingContext } from './library/ReadingLink';
 import { LibraryRoute } from './library/LibraryRoute';
-import { libraryLabels } from '@roadmap/health-core/library/labels';
 import { useValuePage, type RevealCell } from '../lib/useValuePage';
 import { type RowContext } from './MyDataRows';
 import { ValuePage } from './ValuePage';
@@ -163,7 +163,7 @@ export function InputPanel({
   }), [lpaUnit, unitOverrides, unitSystem]);
   // My data's view state: the open value page, its history entry and the table (lib/useValuePage).
   const panelRef = useRef<HTMLDivElement>(null);
-  const { reading, guides, openReading, openGuides, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages } = useValuePage(revealCell, panelRef);
+  const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages } = useValuePage(revealCell, panelRef);
   // The value page's history, one array until the vitals or blood test lists change, so its chart is not drawn again (US-62 AC10c).
   const pageHistory = useMemo(() => [...vitalsHistory, ...bloodTestHistory], [vitalsHistory, bloodTestHistory]);
   // A grid's typed text not yet saved, valid or not (the plan and the chat
@@ -371,21 +371,15 @@ export function InputPanel({
     </div>
   );
 
-  return children({
+  const panel = children({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
-    pageOpen: !!pageShown || guides,
-    guidesRow: <div className="section-card mh-rows-card no-print">
-      <button type="button" className="hr-guides-row" onClick={e => openGuides(e.currentTarget)}>
-        <span className="md-row-label">{libraryLabels.guides}</span><span aria-hidden="true">›</span>
-      </button>
-    </div>,
+    pageOpen: !!pageShown,
+    reading: reading && { reader: <LibraryRoute id={reading.id} back={closePage}/>, back: closePage },
     renderPage: (tiles, tilePages) => <>
       {pageShown && <div hidden={!!reading}>
         <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} labValues={labValues}
-                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} onRead={openReading} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
+                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
       </div>}
-      {guides && <div hidden={!!reading}><LibraryRoute destination={{ kind: 'guides' }} open={openReading} back={closePage}/></div>}
-      {reading && <LibraryRoute destination={reading} open={openReading} back={closePage}/>}
     </>,
     rows: { open: openPage, withoutWeight: weightInProfile },
     vitalsCue: unsavedCue(draftedVitals),
@@ -408,5 +402,5 @@ export function InputPanel({
     screening: renderScreening,
     supplements: view => <SupplementsSection view={view} supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,
   });
+  return <ReadingContext.Provider value={openReading}>{panel}</ReadingContext.Provider>;
 }
-

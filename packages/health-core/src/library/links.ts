@@ -1,6 +1,6 @@
 import type { LibraryGroup, LibraryPageId } from './types';
 
-/** Titles for value pages. Summaries stay with the Guides list in the reader. */
+/** Page titles and groups for guides linked in context. */
 export const libraryLinks: Record<LibraryPageId, { title: string; group: LibraryGroup }> = {
   'cholesterol-apob': { title: 'Cholesterol and ApoB', group: 'Heart and metabolism' },
   'lpa': { title: 'Lp(a)', group: 'Heart and metabolism' },

@@ -2,8 +2,6 @@ import { lazy, Suspense, useState, type LazyExoticComponent } from 'react';
 import { libraryLabels } from '@roadmap/health-core/library/labels';
 import { retryingImport, retryUrl } from '../../lib/retrying-import';
 import { scrollToTop } from '../../lib/reveal';
-import type { OpenReading } from './LibraryIndex';
-import type { Destination } from './LibraryReader';
 
 const load = retryingImport<typeof import('./LibraryReader')>(() => import('./LibraryReader'), attempt =>
   import(/* @vite-ignore */ retryUrl(import.meta.url, 'health-plan-v2-LibraryReader.js', attempt)));
@@ -27,12 +25,10 @@ function takeLibrary() {
   }));
 }
 
-export function LibraryRoute({ destination, open, back }: {
-  destination: Destination; open: OpenReading; back: () => void;
-}) {
+export function LibraryRoute({ id, back }: { id: string; back: () => void }) {
   const [Library] = useState(takeLibrary);
   return <div className="hr-library no-print">
     <button type="button" className="md-back" onClick={back}>‹ {libraryLabels.back}</button>
-    <Suspense fallback={null}><Library destination={destination} open={open}/></Suspense>
+    <Suspense fallback={null}><Library id={id}/></Suspense>
   </div>;
 }

@@ -135,7 +135,7 @@ describe('US-79 AC29', () => {
     const view = await show(RECORDS[name]);
     const cards = recordScreen(new Date(), {})!.plan.questions!.cards;
     expect(cards.map(c => c.id).sort()).toEqual(name === 'a known minor' ? ['protein'] : ['apob', 'blood-pressure', 'protein', 'weight-sugar']);
-    expect(view.container.querySelectorAll('.mh-topic .hr-guides-row')).toHaveLength(cards.length);
+    expect(view.container.querySelectorAll('.mh-topic .mh-question-row')).toHaveLength(cards.length);
     if (name === 'a known minor') {
       expect(view.getByText('This plan is built for adults')).toBeTruthy();
       expect(view.container.querySelector('.email-capture, .us-product, .reminders-section')).toBeNull();

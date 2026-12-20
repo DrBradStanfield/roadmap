@@ -1,6 +1,8 @@
 // My health's PDF box (US-62 AC26, US-18, US-44): Save as PDF and the email capture
 // beside it, the print state (usePlanPrint), and the two rules that read the capture:
 // which box shows (pdfBox) and when the storage button pulses (storagePulse).
+import { guideLink } from '@roadmap/health-core/library/links';
+import { ReadingLink } from './library/ReadingLink';
 import React, { useId, useState, useRef, useReducer } from 'react';
 import { flushSync } from 'react-dom';
 import { getReportHtml, sendGuestReport, getReportEmailCaptured, markReportEmailCaptured, getShownErase } from '../lib/roadmap-data';
@@ -387,6 +389,7 @@ export function PlanPdf({ mode, formStage, capture, print, onPrint, onCapturePri
           </button>
         </div>
       )}
+      <ReadingLink link={guideLink('record', 'export')}/>
       {/* Mounted from the start, empty, so filling it is announced. It names Save as PDF, so it says
           anything only while that button shows, a refused capture's window too (lead P10). */}
       <PdfNote show={mode.save && (pdfBlocked === 'bottom' || pdfBlocked === 'capture')} />

@@ -8,15 +8,16 @@ import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('./HistoryPanel', () => ({ TimeSeriesChart: () => null, MixedUnitsNote: () => null }));
+import { ReadingContext } from './library/ReadingLink';
 import { ValuePage } from './ValuePage';
 
 afterEach(cleanup);
 
 function page(subject: ValueSubject) {
   const onRead = vi.fn();
-  render(<ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={[]} labValues={[]}
+  render(<ReadingContext.Provider value={onRead}><ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={[]} labValues={[]}
     ctx={{ unitOf: () => 'si' }} onSave={async () => new Map()}
-    onClose={() => {}} onRead={onRead} dirtyRef={{ current: false }}/>);
+    onClose={() => {}} dirtyRef={{ current: false }}/></ReadingContext.Provider>);
   return onRead;
 }
 const guides = () => [...document.querySelectorAll('.hr-library .hr-guide')].map((b) => b.textContent);
@@ -27,7 +28,7 @@ describe('US-77 AC44: guides in context on a value page (web)', () => {
     const urgent = guideLink('value', 'blood_pressure')!;
     expect(guides()).toEqual([aboutPage('blood_pressure')!.label, urgent.label]);
     fireEvent.click(screen.getByRole('button', { name: urgent.label }));
-    expect(onRead).toHaveBeenCalledWith('urgent-care', expect.any(HTMLElement));
+    expect(onRead).toHaveBeenCalledWith(urgent.id, expect.any(HTMLElement));
   });
 
   it('another value\'s page links its About page alone', () => {

@@ -41,7 +41,7 @@ function dropHostScroll() {
 export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>) {
   const [view, send] = useReducer(transition, ROWS);
   // A chat reveal closes the value page; only a filled grid cell opens the table (adversary R6).
-  const { revealing, reading, guides, page: pageShown, table: tableShown } = shown(view, revealCell);
+  const { revealing, reading, page: pageShown, table: tableShown } = shown(view, revealCell);
   const open = view.kind === 'rows' ? null : view;
   const level = depth(view);
   /** Written by the open page's form as it renders, while it holds typed, unsaved input. */
@@ -53,14 +53,13 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     el, y: window.scrollY,
     fallback: el?.closest('.mh-topic')?.querySelector<HTMLElement>('h3,h4') ?? panelRef.current?.querySelector('.mh-title'),
   });
-  const enter = (event: Extract<ValueViewEvent, { type: 'guides' | 'reading' | 'open' }>) => {
+  const enter = (event: Extract<ValueViewEvent, { type: 'reading' | 'open' }>) => {
     const next = transition(view, event);
     if (next === view) return;
     send(event);
     pushPageEntry(depth(next));
   };
-  const openGuides = (el: HTMLElement) => enter({ type: 'guides', from: origin(el), reveal: revealCell });
-  const openReading = (id: LibraryPageId, el: HTMLElement) => enter({ type: 'reading', id, from: origin(el) });
+  const openReading = (id: LibraryPageId, el: HTMLElement) => enter({ type: 'reading', id, from: origin(el), reveal: revealCell });
   const openPage = (subject: ValueSubject, from?: Element) =>
     enter({ type: 'open', subject, from: origin(from ?? document.activeElement), reveal: revealCell });
   /** From one page to another: asks first if the page holds typed input. */
@@ -146,7 +145,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     drop();
   }, [revealing]);
 
-  return { reading, guides, openReading, openGuides, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages };
+  return { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages };
 }
 
 /** Where a table's grid opens (US-62 AC11): at its right edge, or, given its date column's width, at the last whole

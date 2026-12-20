@@ -62,15 +62,13 @@ it('US-79 AC19: all fifteen pages keep the exact ordered words, layout and folde
 
 it('a missing page still offers Back', async () => {
   const back = vi.fn();
-  const view = render(<LibraryRoute destination={{ kind: 'reading', id: 'missing' }} open={vi.fn()} back={back}/>);
+  const view = render(<LibraryRoute id="missing" back={back}/>);
   expect(await view.findByRole('heading', { name: libraryLabels.unavailable })).toBe(document.activeElement);
   const button = view.getByRole('button', { name: '‹ Back' });
   expect(button.classList.contains('md-back')).toBe(true);
   fireEvent.click(button);
   expect(back).toHaveBeenCalledOnce();
   view.unmount();
-  const again = render(<LibraryRoute destination={{ kind: 'guides' }} open={vi.fn()} back={back}/>);
-  expect(again.getByRole('heading', { name: libraryLabels.guides })).toBe(document.activeElement);
 });
 
 it('keeps every label as text and links only HTTPS, without an opener or referrer', () => {
