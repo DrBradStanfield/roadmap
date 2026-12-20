@@ -202,10 +202,10 @@ describe('Klaviyo failure logging keeps the address off the console', () => {
     expect(errorText).toBe(('x'.repeat(start - 1) + ' [email] is not valid').slice(0, 200));
   });
 
-  it('removes a submitted address the scrub pattern would not recognise', async () => {
+  it('removes a submitted address the scrub pattern only partly matches', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const capture = vi.spyOn(Sentry, 'captureException').mockImplementation(() => '');
-    const malformed = 'synthetic@localhost';
+    const malformed = "o'synthetic@example.invalid";
     failWith(`Invalid email: ${malformed}`);
     await subscribeToKlaviyo({ email: malformed });
     expect((capture.mock.calls[0][1] as { extra: { errorText: string } }).extra.errorText).toBe('Invalid email: [email]');
