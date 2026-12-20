@@ -314,7 +314,8 @@ describe('bridge contract (US-25 AC18)', () => {
       '{"name":"healthRecords","type":"ref","ref":"HealthRecordCounts","optional":true}',
     ],
     EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}'],
-    HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}'],
+    HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}', '{"name":"held","type":"bool","optional":true}',
+      '{"name":"lines","type":"array","items":{"type":"string"},"optional":true}'],
   };
   it('every optional field of a typed answer is in bridge-optional.json and frozen, as it shipped', () => {
     const listed = Object.fromEntries(Object.entries(optional.optionalFields).map(([type, fields]) => [type, fields.map((f) => JSON.stringify(f))]));
@@ -404,7 +405,7 @@ describe('bridge contract (US-25 AC18)', () => {
       valueQuantity: { value: 3.1, unit: 'mmol/L' }, issued: '2026-10-02T09:00:00Z', ...date }) });
     const edit = { kind: 'healthRecords', records: [ldl('a', { effectiveDateTime: '2026-10-01' }), ldl('b', { effectivePeriod: { start: 20261001 } }), ldl('c', { effectiveDateTime: '2026-02-30' })] };
     const answer = EDIT_OUTCOME.parse(JSON.parse(entry.applyEditJson(record, JSON.stringify(edit), NOW, 'phone')));
-    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 2, undated: 2 });
+    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 2, undated: 2, held: true, lines: ['LDL cholesterol · 1 Oct 2026'] });
     expect(EDIT_OUTCOME.parse({ ok: true, healthRecords: { added: 0, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 1 } }).healthRecords?.undated).toBeUndefined();
   });
 

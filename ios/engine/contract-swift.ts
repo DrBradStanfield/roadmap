@@ -171,6 +171,8 @@ const native: Record<string, string> = {
   'Vo2MaxBand.band': 'Vo2MaxBand.Key', 'ShelfDocument.blocks': 'SentBlocks',
   'MetricHistory.markers': 'Lenient<[Lenient<HistoryMarker>]>',
   'Suggestion.link': 'URL', 'USProduct.url': 'URL', 'PlanReference.url': 'URL',
+  // US-72 AC22: a later field of a save's answer reads as nil when it does not read, never failing the save.
+  'HealthRecordCounts.held': 'Lenient<Bool>', 'HealthRecordCounts.lines': 'Lenient<[String]>',
 };
 const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows']);
 function answerStruct(name: string, fields: WireField[]): string[] {
@@ -206,7 +208,7 @@ function answerStruct(name: string, fields: WireField[]): string[] {
 
 function swiftStruct(name: string, fields: WireField[], hashable: boolean): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return [`struct ${name}: Codable, Equatable, ${hashable ? 'Hashable, ' : ''}Sendable {`, ...fields.map((field) => `    let ${field.name}: ${fieldType(field)}`), '}'];
+  return [`struct ${name}: Codable, Equatable, ${hashable ? 'Hashable, ' : ''}Sendable {`, ...fields.map((field) => `    let ${field.name}: ${native[`${name}.${field.name}`] ?? swiftType(field)}${field.optional || field.nullable ? '?' : ''}`), '}'];
 }
 
 const SWIFT_KEYWORDS = new Set(['associatedtype', 'break', 'case', 'catch', 'class', 'continue', 'default', 'defer', 'deinit', 'do', 'else',

@@ -257,6 +257,19 @@
         "name": "undated",
         "type": "int",
         "optional": true
+      },
+      {
+        "name": "held",
+        "type": "bool",
+        "optional": true
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "optional": true
       }
     ]
   }
