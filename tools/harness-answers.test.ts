@@ -1,6 +1,6 @@
 // Brad 2026-11-10: every paid harness run is priced first (--estimate).
 import { describe, it, expect } from 'vitest';
-import { estimateRunCost, CHARS_PER_TOKEN, ROUTER_OUT_TOKENS, ANSWER_OUT_TOKENS, type AnswerCallPlan } from './harness-answers';
+import { estimateRunCost, scoreAnswer, CHARS_PER_TOKEN, ROUTER_OUT_TOKENS, ANSWER_OUT_TOKENS, type AnswerCallPlan, type AnswerTurn } from './harness-answers';
 import { PRICES } from '../packages/health-core/src/models';
 
 const p = PRICES.sonnet55;
@@ -75,5 +75,31 @@ describe('estimateRunCost (US-15 AC24b)', () => {
       expect(cost.answer).toBeCloseTo(2 * each, 10);
       expect(cost.total).toBeCloseTo(cost.router + cost.answer, 10);
     }
+  });
+});
+
+// US-15 AC24e: production answers a turn with no text and no proposed edit with its fallback message, so the answer
+// check fails it, naming the stop reason, even on a fixture whose checks are all negative. Fake turns, no model call.
+describe('scoreAnswer: a turn with nothing to show fails (US-15 AC24e)', () => {
+  const negativeOnly = { must_not_match: ['call (?:911|000|999|111)'], must_not_mention: ['YouTube'], must_not_claim: ['cures'], max_length_chars: 400, max_words: 90 };
+  const turn = (blocks: AnswerTurn['final']['contentBlocks'], stopReason?: string, proposedEdits: AnswerTurn['proposedEdits'] = []): AnswerTurn =>
+    ({ final: { contentBlocks: blocks, stopReason }, proposedEdits });
+  const thinking = { type: 'thinking', thinking: 'synthetic' } as AnswerTurn['final']['contentBlocks'][number];
+
+  it.each([
+    ['only thinking, stop max_tokens', 'empty reply (max_tokens)', [thinking], 'max_tokens'],
+    ['only thinking, stop end_turn', 'empty reply (end_turn)', [thinking], 'end_turn'],
+    ['no blocks, no stop reason', 'empty reply (no stop reason)', [], undefined],
+    ['a text block of spaces and newlines', 'empty reply (end_turn)', [{ type: 'text', text: ' \n ' }], 'end_turn'],
+  ])('%s: fails with %s', (_, failure, blocks, stop) => {
+    expect(scoreAnswer(negativeOnly, turn(blocks as AnswerTurn['final']['contentBlocks'], stop))).toMatchObject({ passed: false, failures: [failure] });
+  });
+
+  it('a short text reply and a reply with only a proposed edit still pass the same fixture', () => {
+    expect(scoreAnswer(negativeOnly, turn([thinking, { type: 'text', text: 'See your doctor this week.' }], 'end_turn')).passed).toBe(true);
+    const edit = turn([thinking], 'end_turn', [{ kind: 'profile', sex: 'female', heightCm: null }]);
+    const r = scoreAnswer(negativeOnly, edit);
+    expect(r).toMatchObject({ passed: true, failures: [] });
+    expect(r.response.trim()).not.toBe('');
   });
 });
