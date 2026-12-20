@@ -23,8 +23,8 @@ export const RECORD_DRUG_KEYS = MEDICATION_KEYS.filter((k): k is RecordDrugKey =
  * writes nothing, as the iPhone's chat edit skips one; a unit change alone is
  * written but resets no answer, as the reset reads drug and dose. A new drug or dose of a
  * statin or GLP-1 first resets that drug's held escalation answer to
- * 'not_yet', by the chat edit's rule (`chatMedicationChange`); the web form
- * resets it only in cascade mode (medication-form.ts). An escalation key,
+ * 'not_yet', by the chat edit's rule (`chatMedicationChange`), regardless of plan targets.
+ * An escalation key,
  * which only an untyped caller can pass, writes nothing.
  */
 export function saveRecordMedication(file: RoadmapFile, save: MedicationSave & { medicationKey: RecordDrugKey }, now: string): StateEditResult {

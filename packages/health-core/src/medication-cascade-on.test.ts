@@ -1,23 +1,10 @@
-// US-30 AC12: the medicine questions' intros, written once in
-// health-core (medication-form.ts) for the web page and the iPhone engine. The callers' own view of it (each
-// answer's writes on both clients, the drawn intro against planForms') is
-// widget-src/src/components/medicine-answers-characterisation.test.tsx.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MEDICATION_TEXT, medicationForm, type MedicationBasis } from './medication-form';
 import { lipidCascade, weightCascade } from './medication-cascades';
 import type { MedicationInputs } from './types';
-import type { LipidMarker } from './suggestions';
 
-const marker = (elevated: boolean): LipidMarker => ({ kind: 'ldl', label: 'LDL-c', value: 4.6, target: 1.4, elevated });
-const trigger = (on: boolean) => ({ on, reasons: on ? ['elevated triglycerides'] : [] });
-
-describe('the medicine intros recommend only while the cascade runs and a step is suggested (US-30 AC12, AC13)', () => {
-  // What a caller sees: the intro medicationForm (so planForms) puts on each section.
-  const intro = (id: string, meds: MedicationInputs, basis: Partial<MedicationBasis>) => medicationForm(meds, {
-    lipidMarker: null, weightMedTrigger: trigger(false), bmi: undefined, hasLipidInput: true, hasWeightInput: true, unitFor: () => 'si', ...basis,
-  }).find((s) => s.id === id)?.intro;
+describe('completed medicine cascades', () => {
   // Every step answered, so the plan suggests none.
   const lipidDone: MedicationInputs = { statin: { drug: 'not_tolerated', dose: null }, pcsk9i: 'yes', ezetimibe: 'yes', bempedoicAcid: 'bempedoic_acid' };
   const weightDone: MedicationInputs = { glp1: { drug: 'other', dose: null }, glp1Escalation: 'not_tolerated', sglt2i: { drug: 'empagliflozin', dose: 10 }, metformin: 'xr_1000' };
@@ -25,25 +12,9 @@ describe('the medicine intros recommend only while the cascade runs and a step i
     expect(lipidCascade(lipidDone).suggest).toEqual([]);
     expect(weightCascade(weightDone).suggest).toEqual([]);
   });
-  it('cholesterol', () => {
-    const lipid = (meds: MedicationInputs, lipidMarker: LipidMarker | null) => intro('lipid-medications', meds, { lipidMarker });
-    expect(lipid({}, marker(true))).toMatch(/^Your LDL-c is 4\.6 mmol\/L\..* medications can be added in steps/);
-    expect(lipid(lipidDone, marker(true))).toBe(MEDICATION_TEXT.lipidNeutral);
-    expect(lipid({}, marker(false))).toBe(MEDICATION_TEXT.lipidNeutral);
-    expect(lipid({}, null)).toBe(MEDICATION_TEXT.lipidNeutral);
-  });
-  it('weight', () => {
-    const weight = (meds: MedicationInputs, on: boolean, bmi: number | undefined) => intro('weight-medications', meds, { weightMedTrigger: trigger(on), bmi });
-    expect(weight({}, true, 32)).toMatch(/^At a BMI of 32 and elevated triglycerides/);
-    expect(weight(weightDone, true, 32)).toBe(MEDICATION_TEXT.weightNeutral);
-    expect(weight({}, false, 32)).toBe(MEDICATION_TEXT.weightNeutral);
-    expect(weight({}, true, undefined)).toBe(MEDICATION_TEXT.weightNeutral);
-  });
 });
 
-// A text check only: the clients' files, comments stripped, hold none of the rule's old copies, nor (US-30 AC13) a
-// call to the intro builders: the record page uses plain medicine rows. It cannot see a copy written another way; the
-// characterisation above sees what each client does.
+// The clients record medicines without reproducing plan gates or guided intros.
 it('the web components and the engine hold no copy of the rule or the intros (US-30 AC12, AC13)', () => {
   const code = (path: string) => readFileSync(join(__dirname, '../../..', path), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
   expect(code('widget-src/src/components/RecordSheets.tsx')).toContain('recordMedicineWrite(');

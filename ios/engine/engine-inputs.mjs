@@ -75,7 +75,7 @@ export const ALLOWED_INPUTS = [...RECORD_PLAN_INPUTS, ...Object.values(IPHONE_IN
 export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = ['psa-schedule.ts', 'reminder-schedule.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts'];
 
 /** The full plan's parts, a second line behind ALLOWED_INPUTS: the record plan's, less what the iPhone allows, plus
- *  four the record plan never reaches (reference-hints.ts: the core rows' cut-offs, US-77 AC7). screening-rules.ts and colonoscopy-schedule.ts are not here: types.ts and
+ *  files the record plan never reaches (reference-hints.ts: the core rows' cut-offs, US-77 AC7). screening-rules.ts and colonoscopy-schedule.ts are not here: types.ts and
  *  screening-inputs.ts import them, as data the engine never runs for a card. */
 export const EXCLUDED_INPUTS = [
   ...RECORD_PLAN_EXCLUDED.filter((path) => !PLAN_EXCLUDED_THE_IPHONE_ALLOWS.includes(path)),
@@ -83,7 +83,7 @@ export const EXCLUDED_INPUTS = [
 ];
 
 /** Text only an excluded part writes: the record plan's shared text (card ids, grade and eGFR stage words), plus
- *  the full form's medicine intros and step-up hints (medication-hints.ts, Brad 2026-12-09). */
+ *  phrases kept as guards against reintroducing guided medicine hints. */
 export const EXCLUDED_TEXT = [
   ...RECORD_EXCLUDED_TEXT,
   'Are you currently taking any', 'may be more effective', 'A higher dose may', 'what to discuss with your doctor next',

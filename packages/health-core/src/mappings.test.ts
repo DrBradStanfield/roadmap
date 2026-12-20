@@ -15,7 +15,7 @@ import {
   type ApiMedication,
   type ApiScreening,
 } from './mappings';
-import { medicationWrites } from './medication-form';
+import { recordMedicationWrite } from './record-medication-form';
 
 describe('FIELD_TO_METRIC / METRIC_TO_FIELD', () => {
   it('are inverses of each other', () => {
@@ -221,7 +221,7 @@ describe('medicationsToInputs', () => {
   });
 
   it('US-06 AC24: the form\'s PCSK9 inhibitor "Yes" round-trips as "yes" with no dose', () => {
-    const [save] = medicationWrites({}, true, 'pcsk9i', 'yes');
+    const save = recordMedicationWrite({}, 'pcsk9i', 'yes')!;
     expect(save).toEqual({ medicationKey: 'pcsk9i', drugName: 'yes', doseValue: null, doseUnit: null });
     expect(medicationsToInputs([save]).pcsk9i).toBe('yes');
   });

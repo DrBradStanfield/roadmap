@@ -5,8 +5,7 @@ import {
   customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites, supplementTaken,
   type FormField, type FormSection,
 } from './input-form';
-import { medicationForm, medicationWrites, type MedicationBasis } from './medication-form';
-import { LIPID_MEDS_IN_STEPS } from './suggestions';
+import { recordMedicationForm, recordMedicationWrite } from './record-medication-form';
 import type { MedicationInputs, ScreeningInputs } from './types';
 
 // US-06 AC1a: additions share identity rules without changing explicit keyed edits.
@@ -163,14 +162,6 @@ describe('customSupplementAdd', () => {
 const keys = (sections: FormSection[]) => sections.flatMap((s) => s.groups.flatMap((g) => g.fields.map((f) => ('key' in f ? f.key : f.metric))));
 const field = (sections: FormSection[], key: string) =>
   sections.flatMap((s) => s.groups.flatMap((g) => g.fields)).find((f) => 'key' in f && f.key === key) as Extract<FormField, { key: string }> & { options?: { value: string; label: string; disabled?: boolean }[]; hint?: string };
-
-const flat: MedicationBasis = {
-  lipidMarker: null, weightMedTrigger: { on: false, reasons: [] }, bmi: 24, hasLipidInput: true, hasWeightInput: true, unitFor: () => 'si',
-};
-const elevated: MedicationBasis = {
-  ...flat, lipidMarker: { kind: 'apoB', label: 'ApoB', value: 1.2, target: 0.8, elevated: true },
-  weightMedTrigger: { on: true, reasons: ['an HbA1c in the prediabetes range'] }, bmi: 31,
-};
 
 describe('screeningForm', () => {
   it('shows nothing without the plan\'s age', () => {
@@ -377,76 +368,31 @@ describe('screeningMonths', () => {
   });
 });
 
-describe('medicationForm', () => {
-  it('shows every cholesterol and weight question, without hints, when no cascade is on', () => {
-    const form = medicationForm({}, flat);
-    expect(form.map((s) => s.title)).toEqual(['Your cholesterol medications', 'Your weight & blood sugar medications']);
-    expect(keys(form)).toEqual(['statin', 'ezetimibe', 'bempedoic_acid', 'pcsk9i', 'glp1', 'sglt2i', 'metformin']);
+describe('recordMedicationForm', () => {
+  it('shows the six record questions without guided hints', () => {
+    const form = recordMedicationForm({});
+    expect(form.map((s) => s.title)).toEqual(['Your cholesterol medications', 'Weight & blood sugar medications']);
+    expect(keys(form)).toEqual(['statin', 'ezetimibe', 'bempedoic_acid', 'pcsk9i', 'glp1', 'sglt2i']);
     expect(field(form, 'statin').hint).toBeUndefined();
   });
 
-  it('hides a section with no cascade and no values', () => {
-    expect(medicationForm({}, { ...flat, hasLipidInput: false, hasWeightInput: false })).toEqual([]);
-  });
-
-  it('in a cascade, opens the plan\'s steps one at a time, with its words', () => {
-    const form = medicationForm({}, elevated);
-    expect(keys(form)).toEqual(['statin', 'glp1']);
-    expect(form[0].intro).toMatch(/ApoB/);
-    expect(field(form, 'statin').hint).toBe('Guidelines name statins the first medicine to consider when cholesterol stays above target. They reduce cholesterol production in the liver.');
-    const onStatin: MedicationInputs = { statin: { drug: 'atorvastatin', dose: 10 } };
-    expect(keys(medicationForm(onStatin, elevated))).toEqual(['statin', 'statin_dose', 'ezetimibe', 'glp1']);
-    expect(field(medicationForm(onStatin, elevated), 'ezetimibe').hint).toMatch(/more ApoB reduction/);
-  });
-
-  // US-06 AC20 (Brad, 2026-11-02): with the statin not tolerated the form steps through the
-  // plan's order, PCSK9 inhibitor, then ezetimibe, then bempedoic acid; on a statin it never
-  // opens bempedoic acid.
-  it('statin not tolerated: the PCSK9 inhibitor first, then ezetimibe, then bempedoic acid (US-06 AC20)', () => {
-    const intolerant = { drug: 'not_tolerated', dose: null };
-    const lipidKeys = (meds: MedicationInputs) => keys(medicationForm(meds, elevated)).filter((k) => k !== 'glp1');
-    expect(lipidKeys({ statin: intolerant })).toEqual(['statin', 'pcsk9i']);
-    // Interim default, pending Brad: a PCSK9 inhibitor not tolerated still moves on to ezetimibe.
-    expect(lipidKeys({ statin: intolerant, pcsk9i: 'not_tolerated' })).toEqual(['statin', 'pcsk9i', 'ezetimibe']);
-    expect(lipidKeys({ statin: intolerant, pcsk9i: 'yes' })).toEqual(['statin', 'pcsk9i', 'ezetimibe']);
-    expect(lipidKeys({ statin: intolerant, pcsk9i: 'yes', ezetimibe: 'yes' })).toEqual(['statin', 'pcsk9i', 'ezetimibe', 'bempedoic_acid']);
-    expect(field(medicationForm({ statin: intolerant, pcsk9i: 'yes', ezetimibe: 'yes' }, elevated), 'bempedoic_acid').hint)
-      .toBe('Bempedoic acid lowers cholesterol production via a different pathway than statins. It is an option when a statin is not tolerated.');
-    // On a statin, every step answered: no bempedoic acid question, unless one is already recorded.
-    const allAnswered: MedicationInputs = { statin: { drug: 'rosuvastatin', dose: 40 }, ezetimibe: 'yes', pcsk9i: 'yes' };
-    expect(lipidKeys(allAnswered)).toEqual(['statin', 'statin_dose', 'ezetimibe', 'pcsk9i']);
-    expect(lipidKeys({ ...allAnswered, bempedoicAcid: 'bempedoic_acid' })).toEqual(['statin', 'statin_dose', 'ezetimibe', 'pcsk9i', 'bempedoic_acid']);
-  });
-
-  it('US-73 AC6: the cholesterol medicines intro is the target, then Brad\'s medicines sentence, no food list (Brad 2026-11-05)', () => {
-    const intro = medicationForm({}, elevated)[0].intro!;
-    expect(intro).toMatch(/ApoB/);
-    expect(intro.endsWith(`. ${LIPID_MEDS_IN_STEPS}`)).toBe(true);
-    expect(intro).not.toMatch(/oats|walnuts|psyllium/i);
-  });
-
   it('shows an unrecorded dose as "Add dose", not pickable', () => {
-    const form = medicationForm({ statin: { drug: 'atorvastatin', dose: null } }, flat);
+    const form = recordMedicationForm({ statin: { drug: 'atorvastatin', dose: null } });
     expect(field(form, 'statin_dose').options![0]).toEqual({ value: '', label: 'Add dose', disabled: true });
   });
 });
 
-describe('medicationWrites', () => {
-  it('a statin picks its first dose and resets its own escalation in a cascade', () => {
+describe('recordMedicationWrite', () => {
+  it('a statin picks its first dose', () => {
     const meds: MedicationInputs = { statin: { drug: 'atorvastatin', dose: 80 }, statinEscalation: 'not_tolerated' };
-    expect(medicationWrites(meds, true, 'statin', 'rosuvastatin')).toEqual([
-      { medicationKey: 'statin_escalation', drugName: 'not_yet', doseValue: null, doseUnit: null },
-      { medicationKey: 'statin', drugName: 'rosuvastatin', doseValue: 5, doseUnit: 'mg' },
-    ]);
-    expect(medicationWrites(meds, false, 'statin', 'none')).toEqual([{ medicationKey: 'statin', drugName: 'none', doseValue: null, doseUnit: null }]);
+    expect(recordMedicationWrite(meds, 'statin', 'rosuvastatin')).toEqual({ medicationKey: 'statin', drugName: 'rosuvastatin', doseValue: 5, doseUnit: 'mg' });
+    expect(recordMedicationWrite(meds, 'statin', 'none')).toEqual({ medicationKey: 'statin', drugName: 'none', doseValue: null, doseUnit: null });
   });
 
   it('"yes" records ezetimibe 10mg and a PCSK9 inhibitor with no dose (US-06 AC24); a dose keeps the drug', () => {
-    expect(medicationWrites({}, true, 'ezetimibe', 'yes')).toEqual([{ medicationKey: 'ezetimibe', drugName: 'ezetimibe', doseValue: 10, doseUnit: 'mg' }]);
-    expect(medicationWrites({}, true, 'pcsk9i', 'yes')).toEqual([{ medicationKey: 'pcsk9i', drugName: 'yes', doseValue: null, doseUnit: null }]);
-    expect(medicationWrites({ glp1: { drug: 'semaglutide_injection', dose: 0.5 } }, true, 'glp1_dose', '1.7')).toEqual([
-      { medicationKey: 'glp1', drugName: 'semaglutide_injection', doseValue: 1.7, doseUnit: 'mg' },
-    ]);
+    expect(recordMedicationWrite({}, 'ezetimibe', 'yes')).toEqual({ medicationKey: 'ezetimibe', drugName: 'ezetimibe', doseValue: 10, doseUnit: 'mg' });
+    expect(recordMedicationWrite({}, 'pcsk9i', 'yes')).toEqual({ medicationKey: 'pcsk9i', drugName: 'yes', doseValue: null, doseUnit: null });
+    expect(recordMedicationWrite({ glp1: { drug: 'semaglutide_injection', dose: 0.5 } }, 'glp1_dose', '1.7')).toEqual({ medicationKey: 'glp1', drugName: 'semaglutide_injection', doseValue: 1.7, doseUnit: 'mg' });
   });
 });
 
