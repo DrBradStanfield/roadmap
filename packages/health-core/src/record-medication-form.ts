@@ -56,7 +56,7 @@ export function recordMedicationForm(meds: MedicationInputs): FormSection[] {
 export type RecordMedicationSave = MedicationSave & { medicationKey: RecordDrugKey };
 
 /**
- * The row one answer writes: the full form's own rule (medicationWrites) less its
+ * The row one answer writes, less the
  * escalation resets, which saveRecordMedication applies. A drug on the dose table
  * picks its first dose; "yes" to ezetimibe records the 10mg its question states;
  * bempedoic acid records its 180mg. `field` is a key of `recordMedicationForm`'s fields.

@@ -1,28 +1,14 @@
-/**
- * The medication questions' words and option helpers, shared by the full form (medication-form.ts)
- * and the record form (record-medication-form.ts). Moved out of medication-form.ts word for word, so
- * the record form needs none of the cascades.
- */
+/** Labels and option helpers for recording medicines. */
 import type { FormOption } from './input-form';
-
-// ---------------------------------------------------------------------------
-// Medications (US-06): the cascades' questions, in the plan's own steps
-// ---------------------------------------------------------------------------
 
 export const MEDICATION_TEXT = {
   lipidTitle: 'Your cholesterol medications',
-  weightTitle: 'Your weight & blood sugar medications',
-  /** An escalation field's label when the plan asks no step-up question. */
-  escalationRecorded: 'Higher dose or switch (recorded answer)',
   statinLabel: 'Statin',
   ezetimibeLabel: 'On Ezetimibe 10mg?',
   bempedoicAcidLabel: 'Bempedoic acid',
   pcsk9iLabel: 'On a PCSK9 inhibitor?',
-  statinEscalationLabel: { increase: 'Tried increasing statin dose?', switch: 'Tried switching to a more potent statin?' },
   glp1Label: 'GLP-1 Medication',
-  glp1EscalationLabel: { increase: 'Tried increasing GLP-1 dose?', switch: 'Tried switching to Tirzepatide?' },
   sglt2iLabel: 'SGLT2 Inhibitor',
-  metforminLabel: 'Metformin',
   doseLabel: 'Dose',
 } as const;
 

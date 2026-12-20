@@ -7,8 +7,8 @@ import { SUPPLEMENT_GUIDE } from './card-wording-general';
 import { describe, expect, it } from 'vitest';
 import { calculateHealthResults } from './calculations';
 import { statTiles } from './stat-tiles';
-import { MEDICATION_TEXT, medicationForm } from './medication-form';
-import { lipidMarkerFor, weightMedicationTrigger } from './suggestions';
+import { recordMedicationForm } from './record-medication-form';
+import { recordMedicineRows } from './record-medicine-rows';
 import { METRIC_GUIDES } from './metric-guides';
 import { BP_TIER_LABEL } from './bp-tier';
 import { STAT_CARD_EVIDENCE, SUGGESTION_EVIDENCE } from './evidence';
@@ -71,10 +71,10 @@ const MEDS: MedicationInputs[] = [
 const sentences = (text: string): string[] =>
   text.split(/\n+|(?<=[.!?])\s+/).map((s) => s.replace(/^[^A-Za-z(]+/, '').trim()).filter(Boolean);
 
-interface Shown { formIntros: string[]; titles: string[]; text: string[]; tileWords: string[]; supplements: string[]; medicineTitles: string[]; medicineText: string[]; lpaCards: string[] }
+interface Shown { titles: string[]; text: string[]; tileWords: string[]; supplements: string[]; medicineTitles: string[]; medicineText: string[]; lpaCards: string[] }
 
 function shownText(): Shown {
-  const out: Shown = { formIntros: [], titles: [], text: [], tileWords: [], supplements: [], medicineTitles: [], medicineText: [], lpaCards: [] };
+  const out: Shown = { titles: [], text: [], tileWords: [], supplements: [], medicineTitles: [], medicineText: [], lpaCards: [] };
   const card = (s: Suggestion) => {
     out.titles.push(s.title);
     out.text.push(s.title, s.description, s.reason ?? '');
@@ -97,25 +97,21 @@ function shownText(): Shown {
         if (t.status) out.tileWords.push(t.status.label);
         out.text.push(t.about, t.evidence?.reason ?? '');
       }
-      const basis = {
-        lipidMarker: lipidMarkerFor(inputs, results), weightMedTrigger: weightMedicationTrigger(inputs, results), bmi: results.bmi,
-        hasLipidInput: true, hasWeightInput: true, unitFor: () => 'si' as const,
-      };
-      for (const section of medicationForm(meds, basis)) {
-        out.text.push(section.title, section.intro);
-        out.medicineText.push(section.intro);
-        out.formIntros.push(section.intro);
-        for (const f of section.groups.flatMap((g) => g.fields)) {
-          const hint = 'hint' in f ? f.hint ?? '' : '';
-          out.text.push(f.label, hint);
-          out.medicineText.push(hint);
-        }
+    }
+  }
+  // The guided intros and hints are retired. Scan record labels and choices on both surfaces.
+  const recordWords = recordMedicineRows([]).flatMap(row => [row.label, ...row.choices.map(c => c.label)]);
+  for (const meds of MEDS) {
+    for (const section of recordMedicationForm(meds)) {
+      recordWords.push(section.title);
+      for (const field of section.groups.flatMap(group => group.fields)) {
+        recordWords.push(field.label);
+        if ('options' in field) recordWords.push(...field.options.map(o => o.label));
       }
     }
   }
-  // No cascade on: the plain questions, under the neutral intro.
-  const flat = { lipidMarker: null, weightMedTrigger: { on: false, reasons: [] }, bmi: undefined, hasLipidInput: true, hasWeightInput: true, unitFor: () => 'si' as const };
-  for (const section of medicationForm({}, flat)) out.formIntros.push(section.intro);
+  out.text.push(...recordWords);
+  out.medicineText.push(...recordWords);
   for (const [key, g] of Object.entries(METRIC_GUIDES)) {
     const words = [g.title, g.whatItIs, g.whyItMatters, ...g.howTo.points];
     out.text.push(...words);
@@ -130,7 +126,7 @@ const shown = shownText();
 describe('US-07 AC17: doctor-discussion wording guard', () => {
   it('walks the medicine cards, the overlay and the Lp(a) checklist (the guard is not vacuous)', () => {
     expect(shown.titles).toContain('Consider discussing a statin with your doctor');
-    expect(shown.text).toContain(MEDICATION_TEXT.glp1Hint);
+    expect(shown.text).toContain('GLP-1 Medication');
     expect(shown.titles).toContain('Consider discussing your GLP-1 dose with your doctor');
     expect(shown.titles).toContain('Consider discussing a PCSK9 inhibitor with your doctor');
     expect(shown.titles).toContain('HbA1c in the diabetes range');
@@ -171,12 +167,6 @@ describe('US-07 AC17: doctor-discussion wording guard', () => {
     expect(shown.medicineText.flatMap(sentences).filter((s) => IMPERATIVE.test(s))).toEqual([]);
   });
 
-  // The weight intro's doctor line reads "Ask your doctor." (Brad 2026-11-30, US-07 AC24).
-  it('every medication form section, cascade or not, says once to discuss its medicines with a doctor', () => {
-    expect(shown.formIntros.length).toBeGreaterThan(0);
-    expect(shown.formIntros.filter((intro) => (intro.match(/with your doctor|Ask your doctor\./g) ?? []).length !== 1)).toEqual([]);
-  });
-
   it('a recommendation names who makes it, in shown text and in every "why" reason (one named exception)', () => {
     const reasons = Object.entries({ ...SUGGESTION_EVIDENCE, ...STAT_CARD_EVIDENCE }).filter(([, e]) => UNNAMED_RECOMMENDER.test(e.reason));
     expect(reasons.map(([id]) => id)).toEqual([UNNAMED_EXCEPTION_ID]);
@@ -202,7 +192,7 @@ describe('US-07 AC17: doctor-discussion wording guard', () => {
 // US-07 AC19 (Brad 2026-11-27, "Capitals everywhere. Every medicine name gets a capital, in titles and
 // sentences."): a specific medicine's name starts with a capital wherever the engine shows it, and no
 // sentence carries the "(listed first)" note. Drug classes ("a statin", "SGLT2 inhibitors") are not names.
-// The scan reads every title, card text, reason, tile, form title, intro, label, hint and option label
+// The scan reads every title, card text, reason, tile, record title, label and option label
 // and every metric guide the sweep above reaches, plus every "why" reason in the evidence tables.
 const MEDICINE_NAMES = [
   'tirzepatide', 'semaglutide', 'dulaglutide', 'liraglutide', 'exenatide',
@@ -215,13 +205,8 @@ const MEDICINE_NAMES = [
 const LOWER_CASE_NAME = new RegExp(`(?<![A-Za-z_])(?:${MEDICINE_NAMES.join('|')})(?![A-Za-z_])`);
 
 describe('US-07 AC19: medicine names start with a capital', () => {
-  const optionLabels = (meds: MedicationInputs) => {
-    const basis = { lipidMarker: null, weightMedTrigger: { on: true, reasons: [] }, bmi: 30, hasLipidInput: true, hasWeightInput: true, unitFor: () => 'si' as const };
-    return medicationForm(meds, basis).flatMap((s) => s.groups.flatMap((g) => g.fields))
-      .flatMap((f) => ('options' in f ? f.options.map((o) => o.label) : []));
-  };
   const reasons = Object.values({ ...SUGGESTION_EVIDENCE, ...STAT_CARD_EVIDENCE }).map((e) => e.reason);
-  const all = [...shown.text, ...reasons, ...MEDS.flatMap(optionLabels)];
+  const all = [...shown.text, ...reasons];
 
   it('walks the text that names a medicine (the scan is not vacuous)', () => {
     const joined = all.join('\n');

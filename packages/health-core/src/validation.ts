@@ -297,36 +297,6 @@ export type MeasurementSource = typeof MEASUREMENT_SOURCES[number];
 export const MEASUREMENT_STATUS = ['active', 'entered-in-error'] as const;
 export type MeasurementStatus = typeof MEASUREMENT_STATUS[number];
 
-/**
- * Schema for a single measurement record (used by API endpoints).
- * Value is always in SI canonical units.
- */
-export const measurementSchema = z.object({
-  metricType: z.enum(METRIC_TYPES),
-  value: z.number(),
-  recordedAt: z.optional(z.iso.datetime()), // defaults to now on server
-  source: z.optional(z.enum(MEASUREMENT_SOURCES)), // defaults to 'manual' in DB
-  externalId: z.optional(z.string().check(z.maxLength(200))), // external system ID (e.g. HealthKit sample UUID)
-});
-
-/**
- * Schema for updating profile demographics.
- * All fields are optional integers with the same encoding as the DB.
- */
-export const profileUpdateSchema = z.object({
-  sex: z.optional(z.number().check(z.int(), z.gte(1), z.lte(2))),
-  birthYear: z.optional(z.number().check(
-    z.int(),
-    z.gte(BIRTH_YEAR_MIN, `Birth year must be after ${BIRTH_YEAR_MIN}`),
-    z.refine(notFutureYear, 'Birth year cannot be in the future'),
-  )),
-  birthMonth: z.optional(z.number().check(z.int(), z.gte(1, 'Month must be between 1 and 12'), z.lte(12, 'Month must be between 1 and 12'))),
-  unitSystem: z.optional(z.number().check(z.int(), z.gte(1), z.lte(2))),
-  firstName: z.optional(z.string().check(z.maxLength(100))),
-  lastName: z.optional(z.string().check(z.maxLength(100))),
-  height: z.optional(z.number().check(z.gte(UNIT_DEFS.height.validationRange.si.min), z.lte(UNIT_DEFS.height.validationRange.si.max))),
-});
-
 // ---------------------------------------------------------------------------
 // Lab Import schemas
 // ---------------------------------------------------------------------------

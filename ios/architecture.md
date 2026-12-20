@@ -605,13 +605,10 @@ memory for no gain. Revisit when Apple Health import becomes a second writer (D6
 
 **The form's questions moved too (2026-10-21, US-25 AC8).** The medication, screening and
 supplement questions (labels, hints, option lists, show-when rules and what each answer
-writes) lived as JSX in `InputPanel.tsx`. They now live in health-core's `input-form.ts`
-as data (`medicationForm`, `screeningForm`, `medicationWrites`, `screeningWrites`); the web
-form imports the text and write rules (net -204 lines there, DOM unchanged, a parity test
-renders it against the descriptions) and the app renders the same descriptions natively.
-Decided in the night session because the alternative, Swift or a second TypeScript copy of
-the cascade steps, is the drift D2 exists to stop. The web still lays its fields out in
-JSX: rendering the web from the descriptions too is a possible follow-up, not needed for parity.
+writes) lived as JSX in `InputPanel.tsx`. Health-core builds the screening questions
+and writes with `screeningForm` and `screeningWrites`. Since 2026-12-21 the guided medicine
+form is retired. Both clients use record medicine rows and sheets. The engine saves
+medicine edits through `saveRecordMedication`.
 
 ### D5 · Storage: on the phone by default, Dropbox or Google Drive optional (Brad, 2026-10-21)
 
