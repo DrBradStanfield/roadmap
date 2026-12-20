@@ -35,7 +35,7 @@ describe('scrubEvent: only a fixed word rides in a step tag (US-09 AC6e)', () =>
   });
 
   // A value beside, inside or in place of a listed word, a case change and a padded word: each is dropped.
-  const offList = ['LDL 3.4 mmol/L', 'reread 5.1', 'commit:ldl=3.4', 'Reread', ' commit', 'after-save ', 'original-2', '7.2'];
+  const offList = ['LDL 3.4 mmol/L', 'reread 5.1', 'commit:ldl=3.4', 'Reread', 'After-Save', ' commit', 'after-save ', 'original-2', '7.2'];
   it.each(offList)('op %j is dropped and nothing else is kept', (value) => {
     const scrubbed = scrubEvent(event({ area: 'cloud-sync', op: value, branch: value }));
     expect(scrubbed?.tags).toEqual({ area: 'cloud-sync' });
