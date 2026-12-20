@@ -193,15 +193,22 @@ describe('Klaviyo failure logging keeps the address off the console', () => {
     }
   });
 
-  it.each([190, 195, 199, 200])('sends Sentry an error text with no part of the address when it starts at character %i', async (start) => {
+  it.each([190, 195, 199])('sends Sentry an error text with no part of the address when it starts at character %i', async (start) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const capture = vi.spyOn(Sentry, 'captureException').mockImplementation(() => '');
     failWith('x'.repeat(start - 1) + ' ' + ADDRESS + ' is not valid');
     await subscribeToKlaviyo({ email: ADDRESS });
-    const extra = capture.mock.calls[0][1] as { extra: { errorText: string } };
-    expect(extra.extra.errorText.length).toBeLessThanOrEqual(200);
-    expect(extra.extra.errorText.startsWith('x'.repeat(start - 1) + ' ')).toBe(true);
-    expect(extra.extra.errorText.slice(start)).not.toMatch(/synth|example|invalid/);
+    const { errorText } = (capture.mock.calls[0][1] as { extra: { errorText: string } }).extra;
+    expect(errorText).toBe(('x'.repeat(start - 1) + ' [email] is not valid').slice(0, 200));
+  });
+
+  it('removes a submitted address the scrub pattern would not recognise', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const capture = vi.spyOn(Sentry, 'captureException').mockImplementation(() => '');
+    const malformed = 'synthetic@localhost';
+    failWith(`Invalid email: ${malformed}`);
+    await subscribeToKlaviyo({ email: malformed });
+    expect((capture.mock.calls[0][1] as { extra: { errorText: string } }).extra.errorText).toBe('Invalid email: [email]');
   });
 
   it('sends Sentry an error text unchanged when it holds no address', async () => {

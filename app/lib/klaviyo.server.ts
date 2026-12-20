@@ -82,8 +82,10 @@ export async function subscribeToKlaviyo(data: KlaviyoProfileData): Promise<void
       Sentry.captureException(new Error(`Klaviyo subscription failed (${subResponse.status})`), {
         // 200, not 500: the Sentry scrub drops any `extra` string longer than
         // 200 characters outright, so a longer slice would reach ops as nothing.
-        // Scrubbed before the cut, so the cut never splits an address.
-        extra: { status: subResponse.status, errorText: scrubText(body).slice(0, 200) },
+        // The submitted address goes first, by its exact text, then the scrub,
+        // then the cut: the cut never splits an address, and a malformed one
+        // the scrub's pattern would miss is still removed.
+        extra: { status: subResponse.status, errorText: scrubText(data.email ? body.split(data.email).join('[email]') : body).slice(0, 200) },
         tags: { feature: 'klaviyo' },
       });
     }
