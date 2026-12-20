@@ -7,10 +7,11 @@ import { sexLabel } from './input-form';
 import * as z from './zod';
 import { type UnitSystem } from './units';
 import { formatHeightDisplay } from './units-display';
+import { MEDICATION_KEYS } from './validation';
 import { isCalendarDay } from './measurement-history';
 import { FIELD_TO_METRIC } from './mappings';
 import { asTyped } from './typed-number';
-import { EDITABLE_FIELDS, EDITABLE_MEDICATION_KEYS, type EditableField, type ProposedEdit, type ProposedProfileEdit } from './chat-edits';
+import { EDITABLE_FIELDS, type EditableField, type ProposedEdit, type ProposedProfileEdit } from './chat-edits';
 
 // ---------------------------------------------------------------------------
 // Applying a reply's edits: the rules the web widget and the iPhone engine share
@@ -60,7 +61,7 @@ const receivedEdit = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('medication'),
-    medicationKey: z.enum(EDITABLE_MEDICATION_KEYS),
+    medicationKey: z.enum(MEDICATION_KEYS),
     drugName: z.string().check(z.minLength(1), z.maxLength(64)),
     doseValue: z.nullable(z.number().check(z.positive())),
     doseUnit: z.nullable(z.string().check(z.maxLength(16))),

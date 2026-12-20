@@ -58,10 +58,11 @@ describe('forms (AC8)', () => {
     }
   });
 
-  it('a metformin row already in the record is not drawn, and saving another medicine leaves it byte-identical (Brad 2026-12-09)', () => {
+  it('US-06 AC38: a recorded Metformin row is editable and saving another medicine preserves it', () => {
     const held = upsertMedication(man60(), { medicationKey: 'metformin', drugName: 'ir_500', doseValue: null, doseUnit: null }, NOW).file;
     const data = myData(held, NOW);
-    expect(JSON.stringify([data.medications, data.medicines])).not.toMatch(/metformin/i);
+    expect(data.medicines.at(-1)).toMatchObject({ key: 'metformin', summary: 'IR 500mg/day' });
+    expect(JSON.stringify(data.medications)).not.toMatch(/metformin/i);
     const before = JSON.stringify(held.medications.find((m) => m.medicationKey === 'metformin'));
     const after = edited(held,
       { kind: 'medicine', key: 'glp1', status: 'taking', drug: 'tirzepatide', dose: 15 },

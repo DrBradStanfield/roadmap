@@ -78,10 +78,10 @@ const REFS_WHTR: SuggestionReference[] = [
 ];
 
 /**
- * References roadmap_text.html cites that no suggestion or card uses yet: the metric
- * guides cite them (metric-guides.ts, US-58). Titles as roadmap_text.html gives them.
+ * References listed in roadmap_text.html that support the app’s metric
+ * guides (metric-guides.ts, US-58). Titles as roadmap_text.html gives them.
  * Every DOI here was checked against Crossref (title, journal, first author, year) on 2026-10-26.
- * The DPP prevention and mortality papers support the Metformin guide.
+ * The Metformin guide cites Knowler 2002 [122] for prevention and Lee 2021 for mortality.
  */
 export const GUIDE_REFERENCES: SuggestionReference[] = [
   { label: 'Cannon 2015 – IMPROVE-IT: ezetimibe added to statin therapy after acute coronary syndromes (NEJM)', url: 'https://doi.org/10.1056/NEJMoa1410489' },

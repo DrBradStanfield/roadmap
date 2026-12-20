@@ -1169,7 +1169,9 @@ Status options: `'none'`, actual drug name, `'no'`, `'not_tolerated'`.
 
 ### Metformin
 
-**Stored values** in rows saved before 2026-12-21 are `'none'`, `'ir_500'` through `'ir_2000'`, `'xr_500'` through `'xr_2000'`, `'no'`, `'not_tolerated'`. IR = Immediate Release, XR = Extended Release. The plan reads these rows without showing a Metformin card.
+**2026-12-21 (Brad, US-06 AC38)** The plan never suggests Metformin or asks about it. Chat can record it. When someone takes Metformin, their recorded formulation and dose appear directly under the SGLT2 inhibitor. They can change them there or choose Not taking or Not tolerated to remove the row from view.
+
+**Stored values** for chat and the medicine row are `'none'`, `'ir_500'` through `'ir_2000'`, `'xr_500'` through `'xr_2000'`, `'no'`, `'not_tolerated'`. IR = Immediate Release, XR = Extended Release. The plan reads these rows without showing a Metformin card.
 
 ---
 
@@ -1468,7 +1470,7 @@ Automatic from `drug_name`:
 
 ### Medication Keys
 
-`statin`, `ezetimibe`, `statin_escalation`, `pcsk9i`, `glp1`, `glp1_escalation`, `sglt2i`, `metformin` (stored only: no step, no card, not asked on a form)
+`statin`, `ezetimibe`, `statin_escalation`, `pcsk9i`, `glp1`, `glp1_escalation`, `sglt2i`, `metformin` (chat and recorded medicine row only, no step, card or hint)
 
 Saved `metformin` rows stay in the record and map as before. They can mark changes on the HbA1c chart and affect no card.
 

@@ -19,7 +19,7 @@ import { lookupUnit } from './units-reported';
 import { FIELD_TO_METRIC, medicationsToInputs } from './mappings';
 import { lipidCascade, weightCascade } from './medication-cascades';
 import {
-  BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_NAMES, PCSK9I_OPTIONS, SGLT2I_NAMES, STATIN_NAMES,
+  BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_NAMES, METFORMIN_OPTIONS, PCSK9I_OPTIONS, SGLT2I_NAMES, STATIN_NAMES,
 } from './types';
 
 /** The system a stated unit names, as the chatbot's parser reads it. */
@@ -150,7 +150,6 @@ describe('parseProposedEdit — medication edits', () => {
   });
 
   it('rejects an unknown medication key', () => {
-    expect(parseProposedEdit(MED, { medicationKey: 'metformin', drugName: 'xr_1000' })).toBeNull();
     expect(parseProposedEdit(MED, { medicationKey: 'aspirin', drugName: 'aspirin' })).toBeNull();
   });
 
@@ -438,7 +437,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
     expect(plan(saved('ezetimibe', 'none')!).suggest).toEqual(['ezetimibe']);
   });
 
-  it.each(['statin', 'glp1', 'sglt2i'])('US-16 AC3: "not yet" for %s saves as none, its "haven’t tried yet"', (key) => {
+  it.each(['statin', 'glp1', 'sglt2i', 'metformin'])('US-16 AC3: "not yet" for %s saves as none, its "haven’t tried yet"', (key) => {
     expect(saved(key, 'not_yet')).toBe('none');
   });
 
@@ -457,7 +456,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
   });
 
   it('US-16 AC3: the question’s own answers save unchanged; a listed drug in another case saves as listed', () => {
-    for (const [key, name] of [['ezetimibe', 'not_tolerated'], ['pcsk9i', 'not_yet'], ['bempedoic_acid', 'none'],
+    for (const [key, name] of [['ezetimibe', 'not_tolerated'], ['pcsk9i', 'not_yet'], ['bempedoic_acid', 'none'], ['metformin', 'xr_1000'],
       ['statin_escalation', 'not_tolerated'], ['glp1', 'other'], ['sglt2i', 'empagliflozin'], ['statin', 'atorvastatin']]) {
       expect(saved(key, name)).toBe(name);
     }
@@ -471,7 +470,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
 
   it.each([
     ['ezetimibe', 'atorvastatin'], ['ezetimibe', 'constructor'], ['pcsk9i', 'ezetimibe'], ['bempedoic_acid', 'yes'],
-    ['statin_escalation', 'none'], ['statin', 'no'], ['glp1', 'yes'], ['statin', 'yes'],
+    ['metformin', 'yes'], ['statin_escalation', 'none'], ['statin', 'no'], ['glp1', 'yes'], ['statin', 'yes'],
     ['glp1', 'atorvastatin'], ['statin', 'ezetimibe'], ['sglt2i', 'ir_1000'], ['statin', 'other'],
   ])('US-16 AC3: %s answered "%s" is not saved, and the model is told to ask', (medicationKey, drugName) => {
     expect(parseProposedEdit(MED, { medicationKey, drugName })).toBeNull();
@@ -545,12 +544,14 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
   it('US-16 AC3 R3: an SGLT2 inhibitor sent as not yet keeps the plan on that step', () => {
     const plan = (rows: Array<[string, string]>) => weightCascade(medicationsToInputs(rows.map(([medicationKey, drugName]) => ({ medicationKey, drugName, doseValue: null }))));
     expect(plan([['glp1', 'not_tolerated'], ['sglt2i', saved('sglt2i', 'not yet')!]]).suggest).toEqual(['sglt2i']);
+    expect(plan([['glp1', 'not_tolerated'], ['sglt2i', 'not_tolerated'], ['metformin', saved('metformin', 'not_yet')!]]).suggest).toEqual([]);
   });
 
   // Re-check F3: the plan tests above would pass on a null, so the values themselves.
   it('US-16 AC3 F3: the mapped values themselves', () => {
     expect(saved('pcsk9i', 'none')).toBe('no');
     expect(saved('sglt2i', 'not yet')).toBe('none');
+    expect(saved('metformin', 'not_yet')).toBe('none');
   });
 
   // Re-check F1 (Brad 2026-11-02): an unlisted name is saved only when it is drug-shaped.
@@ -613,6 +614,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
   it.each([
     ['glp1', 'Other GLP-1', 'other'], ['statin', "Haven't tried yet", 'none'], ['ezetimibe', 'Haven’t tried yet', 'not_yet'],
     ['bempedoic_acid', 'Not taking', 'none'], ['statin_escalation', 'Not tried', 'not_yet'], ['glp1_escalation', "Didn't tolerate", 'not_tolerated'],
+    ['metformin', 'XR 1000mg/day', 'xr_1000'],
   ])('US-16 AC3 F1: %s answered with its option’s own label "%s" saves as %s', (key, name, value) => {
     expect(saved(key, name)).toBe(value);
   });
@@ -638,7 +640,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
     const text = PROPOSE_MEDICATION_EDIT_TOOL.input_schema.properties.drugName.description;
     const lists: Record<string, ReadonlyArray<{ value: string }>> = {
       statin: STATIN_NAMES, ezetimibe: EZETIMIBE_OPTIONS, pcsk9i: PCSK9I_OPTIONS, bempedoic_acid: BEMPEDOIC_ACID_OPTIONS,
-      glp1: GLP1_NAMES, sglt2i: SGLT2I_NAMES,
+      glp1: GLP1_NAMES, sglt2i: SGLT2I_NAMES, metformin: METFORMIN_OPTIONS,
       statin_escalation: [{ value: 'not_yet' }, { value: 'not_tolerated' }], glp1_escalation: [{ value: 'not_yet' }, { value: 'not_tolerated' }],
     };
     for (const [key, options] of Object.entries(lists)) {
@@ -646,7 +648,6 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
       expect(line, key).toBeDefined();
       for (const { value } of options) expect(line, `${key} ${value}`).toContain(`'${value}'`);
     }
-    expect(JSON.stringify(PROPOSE_MEDICATION_EDIT_TOOL)).not.toMatch(/metformin/i);
     expect(text).not.toMatch(/'none' \(not taking\)/);
   });
 });

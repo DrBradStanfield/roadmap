@@ -3,7 +3,7 @@
 // server's own parser (parseProposedEdit), so these run the path a real reply takes.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
-import { chatEditsJson, applyEditJson } from './entry';
+import { screenJson, chatEditsJson, applyEditJson } from './entry';
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { appendPressurePair } from '../../packages/health-core/src/record-edits-pressure';
@@ -510,13 +510,6 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
     expect(active(out.file, 'systolic_bp').map((r) => r.value)).toEqual([128]);
   });
 
-  it('US-67 AC3: a metformin proposal gets the unknown medicine refusal', () => {
-    const edits = [{ kind: 'medication', medicationKey: 'metformin', drugName: 'xr_1000', doseValue: null, doseUnit: null }];
-    const message = "The chat's medication change could not be read, so it was not saved.";
-    expect(preview(metric(), edits).medications).toEqual({ lines: [], undo: null, refusal: message });
-    expect(apply(metric(), 'medications', edits)).toMatchObject({ ok: false, message });
-  });
-
   it('Codex R2: a medication proposal that cannot be read shows a refusal, and its Edit refuses with the same words', () => {
     const broken = [{ kind: 'medication', medicationKey: 'statin', doseValue: 20, doseUnit: 'mg' }];
     const shown = preview(metric(), broken);
@@ -525,6 +518,22 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
     // A list that is not one is said once, by the review part.
     expect(preview(metric(), 'garbage').medications).toBeNull();
   });
+});
+
+it('US-06 AC38: screenJson places chat-recorded Metformin after SGLT2 only while taking it', () => {
+  const base = saved(metric(), 'review', [profile({ sex: 'male', height: { value: 178, unit: 'cm' } })]);
+  const screen = (file: RoadmapFile) => JSON.parse(screenJson(JSON.stringify(file), NOW, 'phone'));
+  const taking = saved(base, 'medications', [med('metformin', 'xr_1000')]);
+  expect(screen(taking).myData.medicines.slice(-2)).toMatchObject([
+    { key: 'sglt2i' }, { key: 'metformin', summary: 'XR 1000mg/day', topic: 'weight' },
+  ]);
+  for (const drug of ['no', 'not_tolerated']) {
+    const stopped = saved(taking, 'medications', [med('metformin', drug)]);
+    expect(med$(stopped, 'metformin')?.drugName).toBe(drug);
+    expect(screen(stopped).myData.medicines).toEqual(screen(base).myData.medicines);
+    expect(screen(stopped).plan.sections).toEqual(screen(base).plan.sections);
+  }
+  expect(screen(taking).plan.sections).toEqual(screen(base).plan.sections);
 });
 
 describe("US-67 AC3: the medication banner names each answer in its form's own words", () => {
@@ -555,6 +564,9 @@ describe("US-67 AC3: the medication banner names each answer in its form's own w
     ['sglt2i', 'none', "SGLT2 inhibitor: Haven't tried yet"],
     ['sglt2i', 'empagliflozin', 'SGLT2 inhibitor: Empagliflozin (Jardiance)'],
     ['sglt2i', 'not_tolerated', 'SGLT2 inhibitor: Not tolerated'],
+    ['metformin', 'none', "Metformin: Haven't tried yet"],
+    ['metformin', 'xr_1000', 'Metformin: XR 1000mg/day'],
+    ['metformin', 'not_tolerated', 'Metformin: Not tolerated'],
   ])('US-67 AC3: %s %s reads "%s"', (key, value, text) => {
     expect(preview(metric(), [med(key, value)]).medications!.lines).toEqual([{ text }]);
   });

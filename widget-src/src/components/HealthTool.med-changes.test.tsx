@@ -72,6 +72,30 @@ async function settle(): Promise<void> {
 
 
 describe('US-79 AC29 record medicine saves', () => {
+  it('US-06 AC38: chat adds Metformin below SGLT2 and Not taking restores six medicine rows without a Metformin card', async () => {
+    const view = await pageWith(WEIGHT, []);
+    const medicines = () => view.getAllByText('Medications', { selector: 'h4' })
+      .flatMap(h => [...h.parentElement!.querySelectorAll('.mh-record-row')].map(r => r.textContent));
+    const initial = medicines();
+    expect(initial).toHaveLength(6);
+    expect(initial.join()).not.toMatch(/metformin/i);
+    act(() => propose([{ kind: 'medication', medicationKey: 'metformin', drugName: 'xr_1000', doseValue: null, doseUnit: null }]));
+    await settle();
+    const index = medicines().indexOf('SGLT2 inhibitorAdd');
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(medicines()[index + 1]).toBe('MetforminXR 1000mg/day');
+    const sheet = openRecordSheet(view, /^Metformin/);
+    expect((sheet.getByLabelText('Medicine') as HTMLSelectElement).value).toBe('xr_1000');
+    fireEvent.change(sheet.getByLabelText('Status'), { target: { value: 'notTaking' } });
+    fireEvent.click(sheet.getByText('Save'));
+    await settle();
+    expect(await recorded()).toMatchObject({ metformin: 'no@null' });
+    expect(medicines()).toEqual(initial);
+    const cards = [...view.container.querySelectorAll('.suggestion-card')];
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.map(card => card.textContent).join()).not.toMatch(/metformin/i);
+  });
+
   it('saves a typed dose or an explicit unknown dose and refuses incomplete text', async () => {
     const view = await pageWith(WEIGHT, [['glp1', 'semaglutide_injection', 1]]);
     const sheet = openRecordSheet(view, /^GLP-1/);
@@ -97,7 +121,7 @@ describe('US-79 AC29 record medicine saves', () => {
     const view = await pageWith(WEIGHT, [[key, drug, dose], [held, 'not_tolerated'], ['metformin', 'xr_1000']]);
     const rows = [...view.container.querySelectorAll('.mh-record-row')];
     expect(rows.some(row => row.textContent?.includes('Statin'))).toBe(true);
-    expect(rows.some(row => /metformin/i.test(row.textContent ?? ''))).toBe(false);
+    expect(rows.some(row => row.textContent === 'MetforminXR 1000mg/day')).toBe(true);
     const before = await rowCounts();
     expect(view.getByRole('button', { name: label }).textContent).toContain(dose + ' mg');
     expect(view.container.querySelector('[id*=escalation]')).toBeNull();

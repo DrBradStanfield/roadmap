@@ -72,7 +72,7 @@ const SOURCED: Record<string, Array<{ says: string; in: Source; as: string }>> =
     { says: 'by about 25 to 30%', in: 'evidence', as: 'approximately 25–30%' },
   ],
   // Knowler 2002 (DPP): 31% fewer cases with metformin, 58% with lifestyle (Brad 2026-10-27, option A).
-  metformin: [{ says: 'by about a third', in: 'html', as: 'by about a third versus placebo, less than lifestyle change did [122]' }],
+  metformin: [],
   // The Apple Health guides (AC7): roadmap_text.html states each new number with its citation.
   resting_heart_rate: [
     { says: '46 studies, each 10 bpm higher was linked with about 9% higher risk of death', in: 'html',
@@ -215,6 +215,14 @@ describe('METRIC_GUIDES (US-58)', () => {
       for (const phrase of NOT_QUANTITIES[key] ?? []) {
         expect(text, `${key}: "${phrase}"`).toContain(phrase);
         text = text.split(phrase).join('');
+      }
+      if (key === 'metformin') {
+        const knowler = GUIDE_REFERENCES.find(r => r.url === 'https://doi.org/10.1056/NEJMoa012512')!;
+        expect(knowler.label).toContain('Knowler 2002');
+        expect(METRIC_GUIDES.metformin.sources).toContain(knowler);
+        expect(numberOf(knowler.url)).toBe(122);
+        expect(text).toContain('by about a third');
+        text = text.replace('by about a third', '');
       }
       for (const n of SOURCED[key] ?? []) {
         expect(text, `${key} lists "${n.says}" but does not say it`).toContain(n.says);

@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { calculateHealthResults } from './calculations';
-import { GLP1_NAMES, SGLT2I_NAMES, type MedicationInputs } from './types';
+import { GLP1_NAMES, SGLT2I_NAMES, METFORMIN_OPTIONS, type MedicationInputs } from './types';
 import { medicationForm, medicationWrites, type MedicationBasis } from './medication-form';
 import { medicationsToInputs } from './mappings';
 import { classifyMedicationChange, isTakingDrug } from './history-change';
@@ -26,6 +26,14 @@ const roundTrip = (meds: MedicationInputs, field: string, value: string): Medica
 
 const GLP1_NO: MedicationInputs = { glp1: { drug: 'no', dose: null } };
 const SGLT2I_NO: MedicationInputs = { ...GLP1_NO, sglt2i: { drug: 'no', dose: null } };
+
+it.each(METFORMIN_OPTIONS)('US-06 AC38: Metformin $value leaves cards, steps and hints unchanged', ({ value }) => {
+  for (const basis of [{}, GLP1_NO, SGLT2I_NO]) {
+    const meds = { ...basis, metformin: value };
+    expect(cards(meds)).toEqual(cards(basis));
+    expect(medicationForm(meds, cascadeOn)).toEqual(medicationForm(basis, cascadeOn));
+  }
+});
 
 describe('US-06 AC22: "No" on each weight and diabetes picker', () => {
   it.each([['glp1', GLP1_NAMES], ['sglt2i', SGLT2I_NAMES]] as const)(
