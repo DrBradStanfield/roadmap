@@ -57,9 +57,10 @@ it('US-12 AC20: a core and a lab limit plot hollow, off the line, and read with 
   expect(tooltip(lab, 1, 0)).toBe('< 0.5 U/L');
 });
 
-it('US-12 AC20: a value page lists a limit with its symbol and charts it hollow, off the line', async () => {
-  const ldl = (id: string, value: number, day: string, comparator?: '<') =>
+const ldl = (id: string, value: number, day: string, comparator?: '<') =>
     ({ id, metricType: 'ldl', value, recordedAt: `${day}T00:00:00.000Z`, createdAt: day, source: 'lab_import', ...(comparator ? { comparator } : {}) }) as any;
+
+it('US-12 AC20: a value page lists a limit with its symbol and charts it hollow, off the line', async () => {
   const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} history={[ldl('l1', 2.8, '2026-06-01'), ldl('l2', 1.5, '2026-07-01', '<')]}
     labValues={[]} ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>);
   const shown = [...view.container.querySelectorAll('.md-history .bt-value-num')].map(n => n.textContent);
@@ -68,6 +69,24 @@ it('US-12 AC20: a value page lists a limit with its symbol and charts it hollow,
   const [line, limits] = charts.at(-1).data.datasets;
   expect(line.data.map((p: { y: number }) => p.y)).toEqual([2.8]);
   expect(limits.data.map((p: { y: number; limit: string }) => [p.y, p.limit])).toEqual([[1.5, '< 1.5']]);
+});
+
+it('US-77 AC47: one limit day shows the line and two draw only hollow markers', async () => {
+  const rows = [ldl('l1', 2.8, '2026-06-01', '<'), ldl('l2', 1.5, '2026-07-01', '<')];
+  const page = (history: typeof rows) => <ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'core', metric: 'ldl' }} history={history}
+    labValues={[]} ctx={{ unitOf: () => 'si' }} onSave={vi.fn()} onClose={() => {}} dirtyRef={{ current: false }}/>;
+  const view = render(page(rows.slice(0, 1)));
+  const sentence = 'A trend shows once there is another value.';
+  expect(view.getByText(sentence)).toBeTruthy();
+  expect(view.container.querySelector('canvas')).toBeNull();
+  view.rerender(page(rows));
+  expect(view.queryByText(sentence)).toBeNull();
+  await waitFor(() => expect(charts.length).toBeGreaterThan(0), { timeout: 10_000 });
+  const [line, limits] = charts.at(-1).data.datasets;
+  expect(line.data).toEqual([]);
+  expect(limits.showLine).toBe(false);
+  expect(limits.pointBackgroundColor).toBe('transparent');
+  expect(limits.data.map((p: { y: number }) => p.y)).toEqual([2.8, 1.5]);
 });
 
 it('US-12 AC21: on the value page, limits keep their symbols without grades, including blood pressure', () => {

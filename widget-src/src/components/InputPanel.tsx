@@ -375,10 +375,10 @@ export function InputPanel({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
     pageOpen: !!pageShown,
     reading: reading && { reader: <LibraryRoute id={reading.id} back={closePage}/>, back: closePage },
-    renderPage: (tiles, tilePages) => <>
+    renderPage: (tiles, tilePages, egfrPage) => <>
       {pageShown && <div hidden={!!reading}>
         <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} labValues={labValues}
-                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
+                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
       </div>}
     </>,
     rows: { open: openPage, withoutWeight: weightInProfile },

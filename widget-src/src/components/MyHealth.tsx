@@ -41,7 +41,7 @@ export interface FormSlots {
   planReady: boolean;
   pageOpen: boolean;
   reading: { reader: ReactNode; back: () => void } | null;
-  renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>) => ReactNode;
+  renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>, egfrPage?: { page: string; row: RowModel }) => ReactNode;
   rows: { open: (s: ValueSubject, from?: Element) => void; withoutWeight: boolean };
   vitalsCue: ReactNode;
   bloodCue: ReactNode;
@@ -169,7 +169,9 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
     send({ kind: 'closed' });
   }
   const { withoutWeight } = form.rows;
+  const egfrPage = screen?.myData.planRows.egfrOnPage;
   const rowsOf = useMemo(() => recordRows(screen, series, withoutWeight), [screen, series, withoutWeight]);
+  const egfr = rowsOf.bloodTests?.find(row => row.key === 'egfr');
   const data = screen?.myData;
   const layout = data?.supplements.layout ?? supplementLayout(0);
   const questions = screen?.plan.questions;
@@ -290,7 +292,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}
       {/* Settings cover an open value page; it stays mounted, so its typing waits (US-62 AC10). */}
       <div className="mh-page-host" hidden={settingsOpen}>
-        {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {})}
+        {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {}, egfrPage && egfr ? { page: egfrPage, row: egfr } : undefined)}
         {pageReader}
       </div>
       {form.messages}

@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { seedGuest, useHealthToolLifecycle } from '../testing/health-tool-harness';
+import { addMeasurement, getShownErase } from '../lib/roadmap-data';
 import { openSettings, settingsShown } from '../testing/settings';
 
 const chart = vi.hoisted(() => ({ made: 0, destroyed: 0 }));
@@ -35,6 +36,7 @@ useHealthToolLifecycle();
 describe('US-62 AC10c: a widget render that changes nothing keeps the value page chart', () => {
   it('opening Settings leaves the LDL page chart as it was drawn', async () => {
     await seedGuest({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1, unitSystem: 'si' }, [['ldl', 3]]);
+    await addMeasurement('ldl', 2.9, '2026-08-01', getShownErase());
     const view = render(<HealthTool/>);
     const ldlRow = await waitFor(() => {
       const r = [...view.container.querySelectorAll<HTMLButtonElement>('.md-row')].find(b => b.querySelector('.md-row-label')?.textContent === 'LDL cholesterol');

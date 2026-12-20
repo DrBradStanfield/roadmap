@@ -94,12 +94,40 @@ final class RecordDesignPassTests: XCTestCase {
             ChartData(try engine.blocking { [now] in try $0.history(recordJSON: record, metric: "hba1c", now: now, deviceId: "test") })
         }
         record = try add("2026-08-10", 43, record)
-        XCTAssertFalse(MetricDetailView.drawsChart(try chart(record)), "one reading: no chart, no range picker")
-        // Glossary G18: "reading" for blood pressure, "value" for every other saved number.
-        XCTAssertEqual(MetricDetailView.oneReading("hba1c"), "A trend shows once there is another value.")
-        XCTAssertEqual(MetricDetailView.oneReading(MyData.bloodPressure), "A trend shows once there is another reading.")
+        XCTAssertEqual(try chart(record).history.singleReadingLine?.value, "A trend shows once there is another value.")
         record = try add("2026-10-01", 41, record)
-        XCTAssertTrue(MetricDetailView.drawsChart(try chart(record)), "two reading days: the chart returns")
+        XCTAssertNil(try chart(record).history.singleReadingLine)
+    }
+
+    /// US-77 AC47: the page reads the engine's line as it is sent. Absent, null or wrong-typed, the line reads as nil,
+    /// so the page draws the chart as before, and the rest of the history answer still reads.
+    func testSingleReadingLineReadsLeniently_US77_AC47() throws {
+        let row = #"{"id":"r1","value":"43","day":"2026-08-10","status":"active","current":true,"correction":false}"#
+        let history = { (extra: String) throws -> MetricHistory in
+            let json = #"{"metric":"hba1c","label":"HbA1c","unit":"mmol/mol","rows":[\#(row)],"excluded":false\#(extra)}"#
+            return try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8))
+        }
+        XCTAssertEqual(try history(#","singleReadingLine":"A trend shows once there is another value.""#).singleReadingLine?.value,
+                       "A trend shows once there is another value.", "present: the engine's exact line")
+        XCTAssertNil(try history("").singleReadingLine?.value, "absent: the chart path")
+        XCTAssertNil(try history(#","singleReadingLine":null"#).singleReadingLine?.value, "null: the chart path")
+        let wrong = try history(#","singleReadingLine":5"#)
+        XCTAssertNil(wrong.singleReadingLine?.value, "wrong-typed: the chart path")
+        XCTAssertEqual(wrong.rows.map(\.day), ["2026-08-10"], "the rest of the answer still reads")
+    }
+
+    func testLimitAndHalfPressureTakeSingleReadingBranch_US77_AC47() throws {
+        for (metric, fields, word) in [
+            ("ldl", #""value":"< 5","bound":5"#, "value"),
+            ("blood_pressure", #""value":"138/–","systolic":"138","systolicValue":138"#, "reading")
+        ] {
+            let row = #"{"id":"r1","day":"2026-08-10","status":"active","current":true,"correction":false,\#(fields)}"#
+            let line = "A trend shows once there is another \(word)."
+            let json = #"{"metric":"\#(metric)","label":"\#(metric)","unit":"","rows":[\#(row)],"excluded":false,"singleReadingLine":"\#(line)"}"#
+            let chart = ChartData(try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8)))
+            XCTAssertNotNil(chart.last, metric)
+            XCTAssertEqual(chart.history.singleReadingLine?.value, line)
+        }
     }
 
     /// US-73 AC22: blood pressure's two chart lines differ in stroke, solid then dashed, not only in two related reds;

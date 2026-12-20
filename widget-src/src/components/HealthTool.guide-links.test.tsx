@@ -91,10 +91,18 @@ it.each([
     : place === 'PDF box' ? view.container.querySelector('.mh-pdf')!
     : view.getByText('Measure your waist circumference').closest('.mh-card')!;
   const link = scope.querySelector<HTMLButtonElement>('.hr-guide')!;
+  if (place === 'PDF box') {
+    const group = link.closest('.mh-export');
+    expect(group?.querySelector('.action-btn, .email-capture')).toBeTruthy();
+  }
   expect(link.textContent).toBe(guide.label);
   fireEvent.click(link);
   await waitFor(() => expect(document.activeElement?.textContent).toBe(guide.title));
 
+  if (place === 'screening sheet') {
+    expect(sheet?.querySelector('.mh-settings-head')?.closest('[hidden]')).toBeTruthy();
+    expect(sheet?.querySelector('.hr-library .md-back')?.closest('[hidden]')).toBeNull();
+  }
   if (action === 'Escape') {
     // jsdom does not turn Escape into the native dialog's cancel event.
     expect(fireEvent(sheet!, new Event('cancel', { cancelable: true }))).toBe(false);

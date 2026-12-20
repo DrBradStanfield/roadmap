@@ -7,15 +7,21 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.supplement-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .supplement-name {
-  flex: 1;
+  flex: 1 1 auto;
   font-size: 14px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 /* The tool's own control box (fields.css), scoped so the theme's input border loses; 16px text,
