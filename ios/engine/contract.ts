@@ -150,10 +150,15 @@ export const EDIT = z.discriminatedUnion('kind', [
 
 // --- Answers the app decodes (typed; every other door's answer is still opaque) -------------
 
-/** What a Health Records batch did (US-72), counts only. `undated` (AC18): of `notRead`, those
- *  with a bad date; optional, so an engine before it still decodes. */
-const healthRecordCounts = z.object({ added: z.int(), corrected: z.int(), withdrawn: z.int(), alreadyInRecord: z.int(), notRead: z.int(), undated: z.optional(z.int()) })
-  .check(z.meta({ id: 'HealthRecordCounts' }));
+/** What a Health Records batch did (US-72). `undated` (AC18): of `notRead`, those
+ *  with a bad date; optional, so an engine before it still decodes. `held` and `lines` (AC22, health-core health-records-summary.ts): whether the record holds any active
+ *  Health Records row, and the rows the save added as the import page lists them ("HbA1c · 1 Oct 2026").
+ *  Optional, and no named type, so the bridge id stays: an engine before them sends neither, and the app
+ *  shows the count with no list. */
+const healthRecordCounts = z.object({
+  added: z.int(), corrected: z.int(), withdrawn: z.int(), alreadyInRecord: z.int(), notRead: z.int(), undated: z.optional(z.int()),
+  held: z.optional(z.boolean()), lines: z.optional(z.array(z.string())),
+}).check(z.meta({ id: 'HealthRecordCounts' }));
 
 /** applyEditJson's and cloudEdit's value: the new record; a refusal is their FAILURE (I-10).
  *  `erase`: in the cloud, the erase the new record is at. */

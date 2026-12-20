@@ -56,7 +56,7 @@ export const IPHONE_INPUTS = {
     'readable-rows.ts', 'record-edits-bulk.ts', 'record-edits-move.ts', 'record-edits.ts',
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
     'device-import.ts', 'health-records-fhir.ts', 'health-records-import.ts', 'history-change.ts',
-    'chart-days.ts', 'health-records-medication-fhir.ts', 'health-records-medications.ts', 'medication-digest.ts',
+    'chart-days.ts', 'health-records-medication-fhir.ts', 'health-records-medications.ts', 'health-records-summary.ts', 'medication-digest.ts',
     'medication-offers.ts', 'medication-recognition.ts', 'medication-review.ts',
     'input-form.ts', 'medication-annotations.ts', 'medication-change.ts', 'medication-fields.ts',
     'medication-options.ts', 'lpa-check.ts', 'move-test-view.ts', 'one-line.ts', 'phone-units.ts', 'plan-rows.ts', 'plan-sections.ts', 'plan-series.ts', 'plan-topics.ts',
