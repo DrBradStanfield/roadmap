@@ -219,15 +219,24 @@ struct MyDataView: View {
             if !page[.skin].isEmpty { topicSection(.skin, page) }
             topicSection(.bloodTests, page, rows: { bloodTestRows(page) })
             let parts = SupplementParts(data.supplements.layout?.value)
-            supplementsTopic(page, parts: parts) {
-                SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
-                                   saved: saved, show: { send(.show($0)) })
+            let list = data.supplements.list?.value
+            supplementsTopic(page, parts: parts, listed: list != nil) {
+                if let list {
+                    SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) })
+                } else {
+                    SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
+                                       saved: saved, show: { send(.show($0)) })
+                }
             }
             if !page[.other].isEmpty { topicSection(.other, page) }
             if let documents = data.documents?.value { DocumentSections(store: store, documents: documents) }
             Section {
             } footer: {
-                Text(PlanText.disclaimer)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(PlanText.disclaimer)
+                    // US-80 G1: the FDA line, the engine's words, for a US adult only (the engine sends it or not).
+                    if let fda = list?.fdaLine { Text(fda).accessibilityIdentifier("disclaimer.fda") }
+                }
             }
         }
         .listStyle(.insetGrouped)

@@ -3,7 +3,6 @@ import type { RoadmapFile } from './roadmap-file';
 import { derivePlanInputs, labEgfrOf, type PlanInputs } from './plan-inputs';
 import { planSections, TOPICS, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
 import type { StatTile } from './stat-tile-about';
-import type { UsPlanSection } from './us-products';
 import { shownSupplements, supplementMenu, type SupplementMenu } from './supplement-list';
 import type { Suggestion } from './types';
 import type { projectRecordDraft, RecordDraft } from './record-draft';
@@ -54,7 +53,6 @@ export interface RecordScreenOptions<Documents> {
   documentShelf: (file: RoadmapFile) => Documents;
   /** Session wording for the reduce-alcohol card, when present. */
   alcoholQuestion?: Parameters<typeof withAppAlcoholQuestion>[1];
-  products: ((sections: readonly PlanSection[], measures: RecordPlan['measures']) => UsPlanSection[] | null) | null;
   /** US-80: the suggested supplement list with products, when the caller may show them (us-products.ts
    *  productSupplementMenu); null or absent, or a null answer, gives the generic list. */
   supplementMenu?: ((suggestions: readonly Suggestion[], measures: RecordPlan['measures']) => SupplementMenu | null) | null;
@@ -118,11 +116,11 @@ function draftRows<Documents>({ file, nowIso, now, choices, saved, rows }: Prepa
 
 export function assembleRecordScreen<Documents>(
   prepared: Prepared<Documents>, draft: ProjectedDraft | undefined,
-  { idOf, alcoholQuestion, products, supplementMenu: productMenu, startTimer, movedRecord }: AssemblyOptions,
+  { idOf, alcoholQuestion, supplementMenu: productMenu, startTimer, movedRecord }: AssemblyOptions,
 ) {
   const { file, nowIso, choices, saved, inputMs, fixed } = prepared[state];
   const derived = draft ? { ...draft.derived, labs: saved?.labs } : saved;
-  let view: { sections: PlanSection[]; tiles: StatTile[]; usProducts?: UsPlanSection[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms?: number } | { error: string; planError: boolean };
+  let view: { sections: PlanSection[]; tiles: StatTile[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms?: number } | { error: string; planError: boolean };
   let menu: SupplementMenu | undefined;
   try {
     if (!derived) throw prepared[state].failure;
@@ -139,11 +137,10 @@ export function assembleRecordScreen<Documents>(
     const sections = planSections(alcoholQuestion === undefined
       ? plan.suggestions
       : withAppAlcoholQuestion(plan.suggestions, alcoholQuestion));
-    const usProducts = products?.(sections, plan.measures);
     const suggestions = sections.flatMap((section) => section.cards.flatMap((card) => card.suggestions));
     menu = productMenu?.(suggestions, plan.measures) ?? supplementMenu(suggestions);
     // Dr Brad's screening views: the same fixed notes on every plan, drawn after their screening's cards (US-77).
-    view = { sections, tiles, ...(usProducts && { usProducts }), screeningViews: plan.screeningViews, ...(elapsed && { ms: inputMs + elapsed() }) };
+    view = { sections, tiles, screeningViews: plan.screeningViews, ...(elapsed && { ms: inputMs + elapsed() }) };
   } catch (error) {
     view = { error: String(error), planError: error instanceof RecordPlanError };
   }
@@ -156,7 +153,7 @@ export function assembleRecordScreen<Documents>(
   };
   if ('sections' in view) {
     try {
-      view.topics = topicSections(view.usProducts ?? view.sections, data);
+      view.topics = topicSections(view.sections, data);
     } catch {
       // no topics: the app draws the sections
     }

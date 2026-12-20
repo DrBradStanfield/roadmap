@@ -1,12 +1,13 @@
 // US-80: the Supplements topic's suggested list, drawn as health-core gives it (supplement-list.ts shownSupplements,
 // over the US overlay's menu on the Shopify build). A row is a tick and a card: the tick saves or stops a supplement
 // row keyed by the row's key; the card opens the row's explainer, or a product's card. The web decides nothing.
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import type { ShownSupplementRow, ShownSupplements, SupplementProductCard } from '@roadmap/health-core/supplement-list';
 import type { Suggestion } from '@roadmap/health-core/types';
 import { typedSupplementName } from '@roadmap/health-core/supplement-sheet';
 import { SuggestionCard } from './PlanCards';
 import { trackProductEvent } from '../lib/server-api';
+import { scrollToTop, stickyTop } from '../lib/reveal';
 import type { UsProduct } from '@roadmap/health-core/us-products';
 
 /** A product's card body: photo, headline, sub-line, cited points, lines, its link, then what is inside. Never printed. */
@@ -18,10 +19,10 @@ function ProductBody({ product, inside }: { product: SupplementProductCard; insi
       {product.subline && <p className="supplement-product-subline">{product.subline}</p>}
       {product.points.length > 0 && <ul className="supplement-product-points">
         {product.points.map(point => <li key={point.text}>
-          {point.text}{' '}
-          <span className="evidence-refs supplement-product-sources">
+          {point.text}
+          {point.sources.length > 0 && <span className="evidence-refs">
             {point.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>)}
-          </span>
+          </span>}
         </li>)}
       </ul>}
       {product.lines.map(line => <p key={line} className="supplement-product-line">{line}</p>)}
@@ -34,10 +35,14 @@ function ProductBody({ product, inside }: { product: SupplementProductCard; insi
         <h5 className="supplement-inside-title">{inside}</h5>
         <div className="supplement-inside">
           {product.inside.map((row, i) => row.card
-            ? <SuggestionCard key={row.title} suggestion={{ ...row.card, title: row.title }} openKey={`${product.product}:${i}`}>
+            ? <SuggestionCard key={row.title} suggestion={{ ...row.card, title: row.title, caution: false }} openKey={`${product.product}:${i}`}>
               {row.note && <p className="supplement-inside-note">{row.note}</p>}
             </SuggestionCard>
-            : <p key={row.title} className="supplement-inside-label">{row.title}</p>)}
+            // A label-only row: the list's row, with nothing to open.
+            : <div key={row.title} className="suggestion-subsection">
+              <h4 className="suggestion-title supplement-inside-plain">{row.title}</h4>
+              {row.note && <p className="supplement-inside-note">{row.note}</p>}
+            </div>)}
         </div>
       </>}
     </div>
@@ -63,6 +68,13 @@ function WhichOne({ row, words, onName }: { row: ShownSupplementRow; words: Show
   );
 }
 
+/** A tick: a 22px box in a 44px target, named by the row's title (`labelledBy`), beside the row's open button, never in it. */
+export function SupplementTick({ checked, labelledBy, onChange }: { checked: boolean; labelledBy: string; onChange: (checked: boolean) => void }) {
+  return <label className="supplement-tick-target">
+    <input type="checkbox" className="supplement-tick" checked={checked} aria-labelledby={labelledBy} onChange={e => onChange(e.currentTarget.checked)}/>
+  </label>;
+}
+
 export interface SuggestedRowActions {
   /** Saves a ticked row: its key, name and the dose a new generic row starts with. */
   tick: (row: ShownSupplementRow) => void;
@@ -74,18 +86,26 @@ export interface SuggestedRowActions {
 
 function SuggestedRow({ row, words, actions }: { row: ShownSupplementRow; words: ShownSupplements['words']; actions: SuggestedRowActions }) {
   const titleId = useId();
-  const tick = <input type="checkbox" className="supplement-tick" checked={row.ticked} aria-labelledby={titleId}
-    onChange={e => (e.currentTarget.checked ? actions.tick(row) : actions.untick(row))}/>;
-  // A product opens its card; a generic row opens its explainer. The row's own title and caution are the table's.
+  const tick = <SupplementTick checked={row.ticked} labelledBy={titleId} onChange={on => (on ? actions.tick(row) : actions.untick(row))}/>;
+  // A product opens its card; a generic row opens its explainer. The row's own title is the table's. This list's closed
+  // rows carry no "Read before starting": the safety line is read in the open card (owner's ruling 2026-12-21).
   const card: Suggestion = row.card
-    ? { ...row.card, title: row.title, caution: row.caution }
-    : { id: `product-${row.key}`, category: 'supplements', priority: 'info', title: row.title, description: '', caution: row.caution };
+    ? { ...row.card, title: row.title, caution: false }
+    : { id: `product-${row.key}`, category: 'supplements', priority: 'info', title: row.title, description: '' };
   const product = row.product;
+  const ref = useRef<HTMLDivElement>(null);
+  // An open row's title row sticks under the theme's header, measured as it opens (supplements.css). Closed from
+  // there, the row comes back to the top of the screen, not left far above it as its card folds away.
+  const toggled = (opening: boolean) => {
+    const el = ref.current;
+    if (opening && product) trackProductEvent('us_product_shown', { product: product.product as UsProduct });
+    if (opening) el?.style.setProperty('--supplement-stick', `${stickyTop()}px`);
+    else if (el && el.getBoundingClientRect().top < stickyTop()) scrollToTop(el);
+  };
   return (
-    <div className="mh-card supplement-row-card">
+    <div ref={ref} className="mh-card supplement-row-card">
       <span hidden id={titleId}>{row.title}</span>
-      <SuggestionCard suggestion={card} line={row.line} lead={tick} openKey={`list:${row.key}`}
-        onOpen={product ? () => trackProductEvent('us_product_shown', { product: product.product as UsProduct }) : undefined}>
+      <SuggestionCard suggestion={card} line={row.line} lead={tick} openKey={`list:${row.key}`} onToggle={toggled}>
         {product && <ProductBody product={product} inside={words.inside}/>}
       </SuggestionCard>
       {row.ticked && row.dose && <div className="supplement-ticked">

@@ -43,17 +43,18 @@ final class WebWordsTests: XCTestCase {
     /// US-06 AC29: a typed name that is a supplement already taken offers no Add; another name does.
     func testNoAddForASupplementAlreadyTaken_US06_AC29() async throws {
         let store = try await usStore()
-        await XCTAssertSaved(await store.apply(.form(.customSupplement(name: "Taurine"))))
+        await XCTAssertSaved(await store.apply(.form(.customSupplement(name: "Ashwagandha"))))
         let supplements = try XCTUnwrap(store.myData?.supplements)
         let taken = try XCTUnwrap(supplements.takenNames)
         let rows = { (search: String, taken: [String]) in
             AddSupplementSheet.rows(try store.engine.blocking { try $0.supplementSearch(search: search, choices: supplements.choices, taken: taken) },
                                     choices: supplements.choices)
         }
-        XCTAssertFalse(try rows("taurine", taken).contains(.custom("taurine")))
-        XCTAssertEqual(try rows("Glycine", taken).last, .custom("Glycine"))
+        // US-80 made Taurine and Glycine listed choices, so the names here are ones the list does not hold.
+        XCTAssertFalse(try rows("ashwagandha", taken).contains(.custom("ashwagandha")))
+        XCTAssertEqual(try rows("Beetroot", taken).last, .custom("Beetroot"))
         // With no list from the engine, Add shows as before.
-        XCTAssertEqual(try rows("taurine", []).last, .custom("taurine"))
+        XCTAssertEqual(try rows("ashwagandha", []).last, .custom("ashwagandha"))
     }
 
     /// US-25 AC45: a US height shows as the web prints it, 5'10", and VoiceOver says "5 ft 10 in".

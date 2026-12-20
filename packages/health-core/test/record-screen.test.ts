@@ -3,7 +3,7 @@ import { screenCallers } from './record-screen.test-helpers';
 import { knownMinorOf } from '../src/calc-basic';
 import { appAlcoholQuestion } from '../src/alcohol-question-words';
 import { placeQuestionCards } from '../src/library/question-cards';
-import { productSupplementMenu, usProductSections } from '../src/us-products';
+import { productSupplementMenu } from '../src/us-products';
 import { buildRecordScreen, recordPlanOf, RecordPlanError } from '../src/record-screen';
 import { topicSections } from '../src/plan-sections';
 import * as recordPlanModule from '../src/record-plan';
@@ -34,7 +34,6 @@ describe('US-79 AC1: the same screen with the phone adapters', () => {
       const direct = buildRecordScreen(file, NOW, units ? JSON.parse(units) : {}, {
         idOf, documentShelf,
         alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, false),
-        products: (sections, measures) => usProductSections(sections, measures, isUS, 'ios'),
         // US-80: the phone's list, the US one for a US storefront.
         supplementMenu: (suggestions, results) => productSupplementMenu(suggestions, { results, market: isUS ? 'US' : null, posture: 'doctor', medium: 'ios' }),
         movedRecord: () => movedRecord(json, NOW, DEVICE),
@@ -49,7 +48,8 @@ describe('US-79 AC1: the same screen with the phone adapters', () => {
         expect(direct.plan).toMatchObject({ planError: true });
       }
       expect(direct.plan).not.toHaveProperty('ms');
-      if (!isUS) expect(direct.plan).not.toHaveProperty('usProducts');
+      // US-80: the products live in the supplement list; the plan carries no US-61 overlay in any country.
+      expect(direct.plan).not.toHaveProperty('usProducts');
       const phone = JSON.parse(screenJson(json, NOW, DEVICE, units, isUS));
       delete phone.plan.ms;
       expect(JSON.stringify(direct)).toBe(JSON.stringify(phone));

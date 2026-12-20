@@ -20,10 +20,10 @@ extension MyDataView {
         }
     }
 
-    /// One topic as every section draws it: its heading, its rows, its cards (with `footer` under
-    /// them), then anything after (a section's medicines), its question cards where `HealthPage.Questions` puts them.
+    /// One topic as every section draws it: its heading, its rows, its cards, then anything after (a section's
+    /// medicines), its question cards where `HealthPage.Questions` puts them.
     @ViewBuilder
-    func topicSection(_ topic: HealthTopic, _ page: HealthPage, cardsHeading: String? = nil, footer: String? = nil,
+    func topicSection(_ topic: HealthTopic, _ page: HealthPage, cardsHeading: String? = nil,
                               @ViewBuilder rows: () -> some View = { EmptyView() },
                               @ViewBuilder after: () -> some View = { EmptyView() }) -> some View {
         let questions = page.questions[topic] ?? HealthPage.Questions()
@@ -33,9 +33,9 @@ extension MyDataView {
         heading(topic, page)
         rows()
         questionCards(questions.underRows, topic)
-        cardSection(above, page: page, heading: cardsHeading, footer: below.isEmpty ? footer : nil)
+        cardSection(above, page: page, heading: cardsHeading)
         questionCards(questions.amongCards, topic)
-        cardSection(below, page: page, heading: above.isEmpty ? cardsHeading : nil, footer: footer)
+        cardSection(below, page: page, heading: above.isEmpty ? cardsHeading : nil)
         after()
         questionCards(questions.last, topic)
     }
@@ -77,7 +77,7 @@ extension MyDataView {
     /// A card on screen is the plan shown, which the review prompt waits for (US-25 AC10); the first Weight & diabetes
     /// card carries tour tip 2. The missing-waist card has a row under it to the measuring steps.
     @ViewBuilder
-    private func cardSection(_ cards: [PlanCard], page: HealthPage, heading: String? = nil, footer: String? = nil) -> some View {
+    private func cardSection(_ cards: [PlanCard], page: HealthPage, heading: String? = nil) -> some View {
         if !cards.isEmpty {
             Section {
                 ForEach(PlanCard.grouped(cards), id: \.anchor) { card in
@@ -93,8 +93,6 @@ extension MyDataView {
                 }
             } header: {
                 if let heading { PartHeading(text: heading) }
-            } footer: {
-                if let footer { Text(footer).accessibilityIdentifier("plan.ownershipLine") }
             }
             .listSectionSpacing(.compact)
         }
@@ -106,13 +104,20 @@ extension MyDataView {
         return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
     }
 
-    /// Supplements as the engine lays them out (`myData.supplements.layout`, US-73 AC19), in `SupplementParts`' order:
-    /// what the person takes and the add control under its heading, then the general cards under theirs.
+    /// Supplements as the engine lays them out. With the suggested list (`myData.supplements.list`, US-80 AC13) the list
+    /// holds the supplement cards, so the topic draws its heading and the list alone, as the web does. Without it (an
+    /// engine before US-80, or no plan), in `SupplementParts`' order (US-73 AC19): what the person takes and the add
+    /// control under its heading, then the general cards under theirs.
     @ViewBuilder
-    func supplementsTopic(_ page: HealthPage, parts: SupplementParts, @ViewBuilder taking: () -> some View) -> some View {
+    func supplementsTopic(_ page: HealthPage, parts: SupplementParts, listed: Bool, @ViewBuilder taking: () -> some View) -> some View {
         let list = taking()
-        topicSection(.supplements, page, cardsHeading: parts.cardsHeading, footer: page.ownershipLine,
-                     rows: { if parts.takingFirst { list } }, after: { if !parts.takingFirst { list } })
+        if listed {
+            heading(.supplements, page)
+            list
+        } else {
+            topicSection(.supplements, page, cardsHeading: parts.cardsHeading,
+                         rows: { if parts.takingFirst { list } }, after: { if !parts.takingFirst { list } })
+        }
     }
 
     /// Weight & diabetes (Brad, round 2): waist-to-height, weight with its BMI, HbA1c.

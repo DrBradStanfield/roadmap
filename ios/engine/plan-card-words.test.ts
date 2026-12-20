@@ -38,6 +38,8 @@ describe('US-73 AC25: a closed card\'s caution line says the shared words on the
     expect(CAUTION_WORDS).toBe('Read before starting');
     expect(caution).toBe(CAUTION_WORDS);
     expect(swift).toContain('caution?.value == true ? PlanCardWords.caution : nil');
-    expect(swift).toContain('if !expanded, let caution = suggestion.cautionLine');
+    // The closed row draws that copy; a plan card's flag comes from cautionLine, a supplement list row's from the engine's row (US-80).
+    expect(swift).toContain('if !expanded, caution {\n                        Text(PlanCardWords.caution)');
+    expect(swift).toContain('suggestion.cautionLine != nil');
   });
 });

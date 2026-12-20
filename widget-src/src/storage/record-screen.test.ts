@@ -191,7 +191,7 @@ it.each([
     const { supplementMenu: menu, ...shown } = store.recordScreen(at, {});
     expect(menu).toBeDefined();
     expect(shown).toEqual(buildRecordScreen(store.file, at.toISOString(), {}, {
-      idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }), products: null,
+      idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }),
     }));
   } finally {
     vi.unstubAllEnvs();

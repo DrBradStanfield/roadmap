@@ -180,7 +180,7 @@ const native: Record<string, string> = {
 };
 const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows', 'topicLabels']);
 function answerStruct(name: string, fields: WireField[]): string[] {
-  const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments', 'USProduct'].includes(name);
+  const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments'].includes(name);
   const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
     'RecordMedicineRow', 'ScreeningHistoryEntry', 'ScreeningView', 'Vo2MaxBand', 'ShelfNumberedItem'].includes(name);
   const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem'].includes(name) ? 'Codable' : 'Decodable',

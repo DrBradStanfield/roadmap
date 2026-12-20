@@ -178,12 +178,14 @@ type ReadonlyFields<T> = { readonly [K in keyof T]: ReadonlyFields<T[K]> };
 type Fits<Expected, Actual extends Expected> = Actual;
 // The phone reports elapsed plan time, which the required-answer schema omits.
 type ProducerOnlyPlanFields = 'ms';
+// US-61's overlay, declared and frozen for older apps but no longer sent (US-80).
+type RetiredPlanFields = 'usProducts';
 type Keys<T> = T extends unknown ? keyof T : never;
 export type ScreenCompatibility = [
   Fits<ReadonlyFields<Reader>, Screen>,
   Fits<keyof Screen, keyof Reader>,
   Fits<keyof Screen['myData'], keyof Reader['myData']>,
-  Fits<Keys<Screen['plan']>, keyof Reader['plan']>,
+  Fits<Keys<Screen['plan']>, Exclude<keyof Reader['plan'], RetiredPlanFields>>,
   Fits<keyof Reader, keyof Screen>,
   Fits<keyof Reader['myData'], keyof Screen['myData']>,
   Fits<keyof Reader['plan'] | ProducerOnlyPlanFields, Keys<Screen['plan']>>,

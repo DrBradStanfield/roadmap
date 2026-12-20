@@ -4,12 +4,11 @@
 // safety-shaped sentence is in an allow-list with its reason, so a new safety sentence cannot ship unflagged unnoticed.
 import { describe, expect, it } from 'vitest';
 import { CAUTION_CARD_IDS, CAUTION_WORDS, withCautions } from './card-cautions';
-import { planSections } from './plan-sections';
 import { computeRecordPlan } from './record-plan';
 import { addLabEgfr, baseRecord, recordGrid } from './record-plan.fixtures';
 import type { RoadmapFile } from './roadmap-file';
 import type { Suggestion } from './types';
-import { usProductSections } from './us-products';
+import { usListCards } from './us-list-cards.test-helpers';
 
 const NOW = new Date('2026-09-01T00:00:00Z');
 
@@ -26,13 +25,12 @@ function records(): RoadmapFile[] {
   return files;
 }
 
-/** Every card as shipped: the record plan's, and the US overlay's text on the same cards. */
+/** Every card as shipped: the record plan's, and the US supplement list's text on the same cards (US-80). */
 function shippedCards(): Suggestion[] {
   return records().flatMap((file) => {
     const plan = computeRecordPlan(file, NOW);
     if (!plan) return [];
-    const us = usProductSections(planSections(plan.suggestions), plan.measures, true, 'web') ?? [];
-    return [...plan.suggestions, ...us.flatMap((s) => s.cards.flatMap((c) => c.suggestions))];
+    return [...plan.suggestions, ...usListCards(plan.suggestions, plan.measures)];
   });
 }
 

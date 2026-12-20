@@ -30,7 +30,6 @@ function readerForSlot(file: RoadmapFile, slot: string, choices: UnitChoices) {
     let menu: SupplementMenu | undefined;
     const screen = assembleRecordScreen(prepared, draft && prepared.project(projectRecordDraft, draft), {
       idOf: subjectKey,
-      products: null,
       supplementMenu: (suggestions, results) => (menu = (SHOPIFY_SURFACE && productSupplementMenu(suggestions, { results, market, posture, medium: 'web' })) || supplementMenu(suggestions)),
     });
     const answer: typeof screen & { supplementMenu?: SupplementMenu } = menu ? { ...screen, supplementMenu: menu } : screen;

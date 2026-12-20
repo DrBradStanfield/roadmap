@@ -19,7 +19,7 @@ import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-a
 import type { ApiSupplement } from '../lib/api-types';
 import { shownSupplements, type SupplementMenu } from '@roadmap/health-core/supplement-list';
 import { trackProductEvent } from '../lib/server-api';
-import { SuggestedSupplements, type SuggestedRowActions } from './SuggestedSupplements';
+import { SuggestedSupplements, SupplementTick, type SuggestedRowActions } from './SuggestedSupplements';
 
 export function SupplementsSection({ view, menu, supplements, onSupplementChange, onSupplementDelete }: {
   view?: SupplementsView;
@@ -137,7 +137,7 @@ useEffect(() => {
   const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => (
     <Fragment key={s.supplementKey}>
       <div className="supplement-row">
-        {stop === 'tick' && <input type="checkbox" className="supplement-tick" checked aria-labelledby={nameId(row)} onChange={() => onSupplementDelete(s.supplementKey)}/>}
+        {stop === 'tick' && <SupplementTick checked labelledBy={nameId(row)} onChange={() => onSupplementDelete(s.supplementKey)}/>}
         <span className="supplement-name" id={nameId(row)} hidden={stop === 'row'}>{s.supplementName}</span>
         <div className="supplement-controls">
           <input

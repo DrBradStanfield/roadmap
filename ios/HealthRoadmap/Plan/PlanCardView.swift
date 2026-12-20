@@ -122,16 +122,34 @@ struct AlcoholQuestion {
 }
 
 /// A suggestion, closed to its title, the Sources mark and the chevron (owner's ruling 2026-12-21, US-73 AC18); a tap
-/// opens its whole description, the details, then any block or control it carries (the product, Dismiss), and a second
-/// tap closes it. Each row opens on its own.
-private struct SuggestionRow: View {
-    let suggestion: Suggestion
+/// opens its whole description, the details, then anything it carries (a supplement list's product card, Dismiss), and a
+/// second tap closes it. Each row opens on its own. The plan's cards and the suggested supplement list (US-80) draw it.
+struct SuggestionRow: View {
+    let title: String
+    /// One line under the closed title (a supplement list row's, US-80 AC8).
+    var line: String?
+    /// Whether the closed row says "Read before starting" (US-73 AC25).
+    let caution: Bool
+    /// The card it opens to; none for a product, which opens `extra` alone.
+    let details: Suggestion?
     /// Shown as a Dismiss button at the foot of the opened card when set.
-    let dismiss: AlcoholDismiss?
+    var dismiss: AlcoholDismiss?
+    /// Drawn under the details when opened (a product's card, an explainer's line).
+    var extra: AnyView?
     @State private var expanded = false
     /// Dismiss's question and "I still drink"'s line, changed only through `send`.
     @State private var dismissFlow = AlcoholDismissFlow.idle
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// A plan card's suggestion: its own title, caution mark and details.
+    init(suggestion: Suggestion, dismiss: AlcoholDismiss?) {
+        (title, caution, details, self.dismiss) = (suggestion.title, suggestion.cautionLine != nil, suggestion, dismiss)
+    }
+
+    /// A row whose title, line and caution mark are given apart from the card it opens (a supplement list row, US-80).
+    init(title: String, line: String? = nil, caution: Bool, details: Suggestion?, extra: AnyView? = nil) {
+        (self.title, self.line, self.caution, self.details, self.extra) = (title, line, caution, details, extra)
+    }
 
     /// Takes the next Dismiss state; a chosen answer goes to the dialog's own save.
     private func send(_ event: AlcoholDismissFlow.Event, save: ((MyData.Alcohol) -> Void)? = nil) {
@@ -143,7 +161,7 @@ private struct SuggestionRow: View {
     /// A quiet mark that the card cites sources (App Review 1.4.1), shown closed and open so nothing reflows.
     @ViewBuilder
     private var sourcesMark: some View {
-        if suggestion.hasSources {
+        if details?.hasSources == true {
             Text("Sources").font(.caption).foregroundStyle(.secondary).fixedSize()
                 .accessibilityLabel("Has sources")
                 .accessibilityIdentifier("plan.sourcesMark")
@@ -157,7 +175,7 @@ private struct SuggestionRow: View {
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(suggestion.title)
+                        Text(title)
                             .font(.headline)
                             .foregroundStyle(.primary)
                             // Its full height in a scrolling list, never clipped at the card's foot (Brad 2026-12-10).
@@ -170,9 +188,12 @@ private struct SuggestionRow: View {
                             .rotationEffect(.degrees(expanded ? 180 : 0))
                             .accessibilityHidden(true)
                     }
+                    if let line {
+                        Text(line).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     // A closed card whose text holds a safety line says so under its title, inside the button's label (US-73 AC25).
-                    if !expanded, let caution = suggestion.cautionLine {
-                        Text(caution)
+                    if !expanded, caution {
+                        Text(PlanCardWords.caution)
                             .font(.caption.weight(.medium))
                             // The app's amber tone, AA as small text in light and dark (Color.status).
                             .foregroundStyle(Color.status("info"))
@@ -193,8 +214,8 @@ private struct SuggestionRow: View {
 
             if expanded {
                 VStack(alignment: .leading, spacing: 12) {
-                    SuggestionDetails(suggestion: suggestion)
-                    if let product = suggestion.usProduct { USProductBlock(block: product) }
+                    if let details { SuggestionDetails(suggestion: details) }
+                    extra
                     if let dismiss { dismissButton(dismiss) }
                 }
                 // Fades in below the title, never sliding up over the card being read.
@@ -225,43 +246,19 @@ private struct SuggestionRow: View {
     }
 }
 
-/// Dr Brad's product for a supplement card (US-61), the engine's words and link: a quiet
-/// inset under the card's text, its link opening the product page in the browser, as every
-/// link in the plan does.
-private struct USProductBlock: View {
-    let block: USProduct
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(block.line)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            // The web's wording, "MicroVitamin+ ↗" (Brad 2026-11-01).
-            Link("\(block.name) ↗", destination: block.url)
-                .font(.footnote.weight(.medium))
-                .accessibilityLabel(block.name)
-                .accessibilityHint("Opens in your browser")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("plan.usProduct")
-    }
-}
-
 /// What a suggestion's tap opens: its whole description, never cut, as a cut line could drop its qualification
-/// (US-73 AC18), in the primary ink (AC20); then the product link, ingredients and evidence. Links open in the browser.
+/// (US-73 AC18), in the primary ink (AC20); then the link, ingredients and evidence. Links open in the browser.
 struct SuggestionDetails: View {
     let suggestion: Suggestion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(suggestion.description)
-                .font(.subheadline)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
+            if !suggestion.description.isEmpty {
+                Text(suggestion.description)
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let link = suggestion.link {
                 // The web links the title; a tap on the title here opens the card, so the link sits inside.
                 Link(destination: link) {

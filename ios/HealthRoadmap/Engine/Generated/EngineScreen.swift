@@ -468,7 +468,7 @@ struct TopicSection: Decodable, Equatable, Sendable {
     var ownershipLine: String?
 }
 
-struct USProduct: Equatable, Sendable {
+struct USProduct: Decodable, Equatable, Sendable {
     let name: String
     let line: String
     let url: URL

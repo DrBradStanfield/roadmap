@@ -11,8 +11,7 @@ import { screeningForm } from './input-form';
 import { MEDICATION_TEXT, medicationForm } from './medication-form';
 import { lipidMarkerFor, weightMedicationTrigger } from './suggestions';
 import { SUGGESTION_EVIDENCE } from './evidence';
-import { planSections } from './plan-sections';
-import { usProductSections } from './us-products';
+import { usListCards } from './us-list-cards.test-helpers';
 import { limitRepresentative } from './lab-limits';
 import { toCanonicalValue, type UnitSystem } from './units';
 import type { HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, Suggestion } from './types';
@@ -280,8 +279,7 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
     expect(general.description).toMatch(/compared with placebo\. If you take Warfarin /);
     expect(general.description).not.toMatch(/guideline|Dr Brad/i);
     expect(general.references!.map((r) => r.url)).toContain(USPSTF_2022);
-    const us = usProductSections(planSections(cards), results, true, 'web')!
-      .flatMap((s) => s.cards).flatMap((c) => c.suggestions).find((s) => s.id === 'supplement-micronutrient-base')!;
+    const us = usListCards(cards, results).find((s) => s.id === 'supplement-micronutrient-base')!;
     // US-80 AC9 (owner's ruling 2026-12-21, reverses US-61 AC2's 2026-12-18 amendment): no cognition finding beside a product.
     expect(general.description.startsWith(us.description.slice(0, us.description.indexOf(' If you take Warfarin')))).toBe(true);
     expect(us.description).toMatch(/or a placebo\. If you take Warfarin /);

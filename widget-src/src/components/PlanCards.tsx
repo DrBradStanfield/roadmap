@@ -82,19 +82,18 @@ function StatCard({ openKey, label, value, status, evidence }: {
  *  the details, then any control it carries (US-60's Dismiss) and `children`. Each row opens on its own.
  *  `shown`: drawn open with no control and no event, as a screening sheet draws its suggestions (the iPhone's too).
  *  The supplement list (US-80) adds a `line` under the closed title, a `lead` before the title (its tick), an
- *  `openKey` where one card shows in two places, and `onOpen`, called on each opening (a product's usage signal). */
-export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, line, lead, openKey, onOpen, children }: {
+ *  `openKey` where one card shows in two places, and `onToggle`, called on each press before the card opens or closes
+ *  (a product's usage signal, and the list's sticky title row). */
+export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, line, lead, openKey, onToggle, children }: {
   suggestion: Suggestion; alcoholQuestion?: AlcoholQuestion; shown?: boolean;
-  line?: string | null; lead?: React.ReactNode; openKey?: string; onOpen?: () => void; children?: React.ReactNode;
+  line?: string | null; lead?: React.ReactNode; openKey?: string; onToggle?: (opening: boolean) => void; children?: React.ReactNode;
 }) {
   const [opened, flip] = useOpenEvidence(openKey ?? suggestion.id);
   const open = shown || opened;
   // US-73 AC18's usage signal on an opening, never a close or a render: the name alone, once per tab (trackProductEvent).
   const toggle = () => {
-    if (!open) {
-      trackProductEvent('suggestion_opened');
-      onOpen?.();
-    }
+    if (!open) trackProductEvent('suggestion_opened');
+    onToggle?.(!open);
     flip();
   };
   const dismiss = alcoholDismiss(suggestion, alcoholQuestion);

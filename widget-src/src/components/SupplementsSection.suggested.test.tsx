@@ -54,6 +54,14 @@ describe('US-80 AC5, AC13: ticks save through the existing save path', () => {
     expect(onSupplementDelete).not.toHaveBeenCalled();
   });
 
+  it('a tick sits beside its row\'s open button, neither inside the other, in its own 44px target', () => {
+    draw(menu('US'));
+    const box = tick('Sleep');
+    const head = screen.getByRole('button', { name: /^Sleep/, expanded: false });
+    expect([head.contains(box), box.contains(head), box.parentElement!.className, box.parentElement!.contains(head)])
+      .toEqual([false, false, 'supplement-tick-target', false]);
+  });
+
   it('a product tick saves the product name and no dose', () => {
     const { onSupplementChange } = draw(menu('US'));
     fireEvent.click(tick('MicroVitamin+ Powder'));
@@ -91,13 +99,46 @@ describe('US-80 AC5, AC13: ticks save through the existing save path', () => {
 });
 
 describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => {
-  it('AC3, AC11: a US adult sees the five products, the caution mark on four, closed to their titles', () => {
+  it('AC3: a US adult sees the five products, closed to their titles, with no "Read before starting" (owner 2026-12-21)', () => {
     const { container } = draw(menu('US'));
     const titles = [...container.querySelectorAll('.supplement-list > .supplement-row-card .suggestion-title-text')].map(t => t.textContent);
     expect(titles).toEqual(['MicroVitamin+ Powder', 'MicroVitamin Capsules', 'Sleep', 'Omega-3 (WHC UnoCardio 1000)', 'Potassium Fiber Drink']);
-    expect(screen.getByRole('button', { name: /^MicroVitamin\+ Powder/ }).textContent).toContain('Read before starting');
-    expect(screen.getByRole('button', { name: /^Sleep/ }).textContent).not.toContain('Read before starting');
+    expect(container.textContent).not.toContain('Read before starting');
     expect(container.querySelector('.supplement-product')).toBeNull();
+  });
+
+  it('owner 2026-12-21: no closed row says "Read before starting": generic rows, "Not in the capsules", nor what\'s inside', () => {
+    const generic = draw(menu(null));
+    expect(generic.container.textContent).not.toContain('Read before starting');
+    cleanup();
+    const capsules = draw(menu('US'), [row('microvitamin_capsules', 'MicroVitamin Capsules')]);
+    expect(screen.getByText('Not in the capsules')).toBeTruthy();
+    expect(capsules.container.textContent).not.toContain('Read before starting');
+    cleanup();
+    const { container } = draw(menu('US'));
+    open(/^MicroVitamin\+ Powder/);
+    // The nested D3 and K2 and multivitamin rows carry a safety line in their text: closed, they still say nothing of it.
+    expect(within(container.querySelector('.supplement-inside') as HTMLElement).getByRole('button', { name: /^Multivitamin-mineral core/ })).toBeTruthy();
+    expect(container.textContent).not.toContain('Read before starting');
+  });
+
+  it('owner 2026-12-21: an open row measures the theme header for its sticky title; closed from up there, it comes back into view', () => {
+    const { container } = draw(menu('US'));
+    const card = container.querySelector('.supplement-list > .supplement-row-card') as HTMLElement;
+    const scrolled = vi.fn();
+    card.scrollIntoView = scrolled;
+    open(/^MicroVitamin\+ Powder/);
+    expect(card.style.getPropertyValue('--supplement-stick')).toBe('0px');
+    // The card's top is far above the screen, its title row stuck: closing brings the row back, not left off screen.
+    vi.spyOn(card, 'getBoundingClientRect').mockReturnValue({ top: -800 } as DOMRect);
+    const head = screen.getByRole('button', { name: /^MicroVitamin\+ Powder/, expanded: true });
+    fireEvent.click(head);
+    expect([head.getAttribute('aria-expanded'), scrolled.mock.calls]).toEqual(['false', [[{ behavior: 'instant', block: 'start' }]]]);
+    // A card closed in place, its top on screen, does not move.
+    open(/^MicroVitamin\+ Powder/);
+    vi.spyOn(card, 'getBoundingClientRect').mockReturnValue({ top: 40 } as DOMRect);
+    fireEvent.click(screen.getByRole('button', { name: /^MicroVitamin\+ Powder/, expanded: true }));
+    expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
   it('AC6: a ticked Powder hides the Capsules row; AC7: a ticked Capsules shows the generic "Not in the capsules" rows', () => {
@@ -122,6 +163,9 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
     expect(card.textContent).toContain('Doses chosen to match the research');
     expect(within(card as HTMLElement).getByRole('link', { name: /Kreider 2017/ }).getAttribute('href')).toBe('https://doi.org/10.1186/s12970-017-0173-z');
     expect(card.querySelector('.supplement-inside-title')!.textContent).toBe('What\'s inside, and why');
+    // An ingredient with no explainer is a row of the same list, a heading with nothing to open.
+    const plain = within(card as HTMLElement).getByRole('heading', { name: 'Psyllium husk, 2.5 g' });
+    expect([plain.closest('.supplement-inside') !== null, within(plain).queryByRole('button')]).toEqual([true, null]);
     expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['suggestion_opened'], ['us_product_shown', { product: 'microvitamin_plus' }]]);
     // An ingredient row opens its US explainer, and the multivitamin core its COSMOS line.
     fireEvent.click(within(card as HTMLElement).getByRole('button', { name: /^Multivitamin-mineral core/ }));

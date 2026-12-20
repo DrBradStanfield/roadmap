@@ -295,7 +295,12 @@ it('the synthetic records send every declared field at least once', async () => 
     : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields.map((f) => `${name}.${c.tag}.${f.name}`)) : []);
   const reached = new Set(Object.keys(JSON.parse(readFileSync(join(__dirname, '__fixtures__/required-answer-shapes.json'), 'utf8')).types));
   const sent = await sentFields();
-  expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path))).toEqual([]);
+  // US-80: US-61's product overlay is declared and frozen (required-answer-shapes.test.ts) but no longer sent; an
+  // older app still reads it as absent.
+  const retired = new Set(['ScreenPlan.usProducts', 'Suggestion.usProduct', 'PlanSection.ownershipLine', 'TopicSection.ownershipLine',
+    'USProduct.name', 'USProduct.line', 'USProduct.url']);
+  expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path) && !retired.has(path))).toEqual([]);
+  expect([...retired].filter((path) => sent.has(path)), 'a retired field is sent again: drop it from the list').toEqual([]);
 });
 
 it('aboutPageFor gives the measure’s link or null', () => {
@@ -309,7 +314,9 @@ it('screenJson keeps My health when the plan needs details', () => {
   expect(screens.map((s) => s.myData.unitSystem)).toEqual(['si', 'si', 'si', 'conventional', 'si', 'si', 'si', 'si', 'si']);
   expect(screens.map((s) => s.plan.planError === true)).toEqual([true, false, false, false, true, false, false, false, false]);
   expect(screens[1].plan.sections?.length).toBeGreaterThan(0);
-  expect(screens[3].plan.usProducts?.length).toBeGreaterThan(0);
+  // US-80: a US storefront's products are in the supplement list, not on the plan's cards.
+  expect(screens[3].plan.usProducts).toBeUndefined();
+  expect(screens[3].myData.supplements.list?.rows.some((row) => row.product)).toBe(true);
   expect(screens[4].myData.eraseEpoch).toBe(1);
 });
 

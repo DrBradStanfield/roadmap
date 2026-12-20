@@ -11,7 +11,7 @@ import { moveBloodMeasurements } from '../src/blood-tests';
 
 function report(file = full()) {
   const screen = buildRecordScreen(file, now, {}, {
-    documentShelf: () => [], idOf: s => s.kind === 'lab' ? 'lab:' + s.seriesKey : s.kind, products: null,
+    documentShelf: () => [], idOf: s => s.kind === 'lab' ? 'lab:' + s.seriesKey : s.kind,
   });
   const model = buildVisitReport(screen, { ...visitExtras(file, new Date(now)), day: '2026-12-14' });
   const tables = model.sections.flatMap(s => s.table ? [s.table] : []);

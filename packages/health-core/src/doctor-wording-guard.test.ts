@@ -12,8 +12,7 @@ import { lipidMarkerFor, weightMedicationTrigger } from './suggestions';
 import { METRIC_GUIDES } from './metric-guides';
 import { BP_TIER_LABEL } from './bp-tier';
 import { STAT_CARD_EVIDENCE, SUGGESTION_EVIDENCE } from './evidence';
-import { planSections } from './plan-sections';
-import { usProductSections } from './us-products';
+import { usListCards } from './us-list-cards.test-helpers';
 import { toCanonicalValue } from './units';
 import type { MedicationInputs, ScreeningInputs, Suggestion, SuggestionInputs } from './types';
 
@@ -89,10 +88,8 @@ function shownText(): Shown {
     for (const meds of MEDS) {
       const results = calculateHealthResults(inputs, 'si', meds);
       results.suggestions.forEach(card);
-      // The US overlay's supplement cards (US-61), as the US web and iPhone show them.
-      for (const section of usProductSections(planSections(results.suggestions), results, true, 'web') ?? []) {
-        if (section.key === 'supplements') for (const c of section.cards) out.supplements.push(...c.suggestions.map((s) => s.description));
-      }
+      // The US supplement list's cards (US-80), as the US web and iPhone show them.
+      out.supplements.push(...usListCards(results.suggestions, results).filter((s) => s.category === 'supplements').map((s) => s.description));
       for (const t of statTiles(results, { unitSystem: 'si', sex: 'male' })) {
         if (t.status) out.tileWords.push(t.status.label);
         out.text.push(t.about, t.evidence?.reason ?? '');

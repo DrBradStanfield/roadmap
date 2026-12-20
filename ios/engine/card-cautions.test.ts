@@ -1,5 +1,5 @@
 // US-73 AC25: the iPhone reads a card's caution from the engine, an optional field on each suggestion in plan.sections,
-// plan.usProducts and plan.topics: true on the cards in health-core's table (card-cautions.ts) and on the protein card in
+// plan.topics: true on the cards in health-core's table (card-cautions.ts) and on the protein card in
 // the reduced-kidney bands, absent on every other card.
 import { describe, expect, it } from 'vitest';
 import { CAUTION_CARD_IDS } from '../../packages/health-core/src/card-cautions';
@@ -9,12 +9,12 @@ import { DEVICE, NOW, RECORDS } from './screen-golden.test-helpers';
 
 type Sent = { id: string; caution?: unknown };
 type Card = { suggestions: Sent[] };
-type Plan = { sections?: { cards: Card[] }[]; usProducts?: { cards: Card[] }[]; topics?: { sections: { cards: Card[] }[]; screenings: Card[] } };
+type Plan = { sections?: { cards: Card[] }[]; topics?: { sections: { cards: Card[] }[]; screenings: Card[] } };
 
 /** Every suggestion the screen answer sends, wherever it sits. */
 function sent(record: unknown, isUS = false): Sent[] {
   const plan = (JSON.parse(screenJson(JSON.stringify(record), NOW, DEVICE, undefined, isUS)) as { plan: Plan }).plan;
-  const cards = [...plan.sections ?? [], ...plan.usProducts ?? [], ...plan.topics?.sections ?? []].flatMap((s) => s.cards);
+  const cards = [...plan.sections ?? [], ...plan.topics?.sections ?? []].flatMap((s) => s.cards);
   return [...cards, ...plan.topics?.screenings ?? []].flatMap((c) => c.suggestions);
 }
 
