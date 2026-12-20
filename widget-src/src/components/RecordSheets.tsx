@@ -1,10 +1,8 @@
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import { ReadingLink } from './library/ReadingLink';
 import { Fragment, useId, type ReactNode } from 'react';
-import type { ScreeningHistoryEntry } from '@roadmap/health-core/screening-history';
-import { SCREENING_RULES } from '@roadmap/health-core/screening-rules';
-import type { Suggestion } from '@roadmap/health-core/types';
-import type { FormGroup, FormSection } from '@roadmap/health-core/input-form';
+import { screeningRowLine, screeningRowSummary, screeningTestSummary, type ScreeningRowSummary } from '@roadmap/health-core/screening-row';
+import type { FormSection } from '@roadmap/health-core/input-form';
 import { pieces } from '@roadmap/health-core/library/pieces';
 import { monthYear } from '../lib/my-data-rows';
 import { recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
@@ -143,39 +141,12 @@ function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; sav
   </Dialog>;
 }
 
-// The form carries pending answers. Use the current record entry only while
-// it agrees with them, so a changed or cleared date never shows the old test.
-function testLine(group: FormGroup, entry: ScreeningHistoryEntry, past: boolean) {
-  const rule = SCREENING_RULES.find(r => r.id === group.id);
-  const method = group.fields.find(f => 'key' in f && f.key === rule?.choice.key);
-  const multiple = method?.kind === 'choice' && method.options.filter(o => o.value && o.value !== rule?.notStarted).length > 1;
-  const month = monthYear(entry.date + '-01');
-  const label = multiple ? entry.methodLabel : null;
-  return [...(past ? [month, label] : [label, month]), entry.resultLabel].filter(Boolean).join(' · ');
-}
-
-function summary(group: FormGroup, screen: Screen) {
-  const current = screen.myData.screeningHistory[group.id as keyof Screen['myData']['screeningHistory']]?.find(e => e.current);
-  if (current) {
-    const answer = (key: string) => {
-      const field = group.fields.find(f => 'key' in f && f.key === key);
-      return field && 'value' in field ? field.value : null;
-    };
-    const rule = SCREENING_RULES.find(r => r.id === group.id);
-    if (rule && answer(rule.choice.key) === current.method && answer(group.id + '_last_date') === current.date
-      && (answer(group.id + '_result') || null) === current.result) return testLine(group, current, false);
-  }
-  for (const field of group.fields) {
-    if (field.kind === 'measurement' || !field.value) continue;
-    if (field.kind === 'month') return monthYear(field.value.slice(0, 7) + '-01');
-    if (field.kind === 'choice') return field.options.find(o => o.value === field.value)?.label;
-    return field.value;
-  }
-  return undefined;
-}
-
-function authority(s: Suggestion) {
-  return 'authority' in s && typeof s.authority === 'string' ? s.authority : null;
+function summaryText(summary: ScreeningRowSummary, past = false) {
+  if (!summary) return null;
+  if (summary.kind === 'answer') return summary.valueKind === 'month' ? monthYear(summary.value + '-01') : summary.value;
+  const month = monthYear(summary.month + '-01');
+  const { methodLabel, resultLabel } = summary;
+  return [...(past ? [month, methodLabel] : [methodLabel, month]), resultLabel].filter(Boolean).join(' · ');
 }
 
 export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanView; send: Send }) {
@@ -186,14 +157,14 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
   return <>{screenings.map(section => <Fragment key={section.id}><div className="section-card mh-rows-card">
     {section.groups.map(group => {
       const first = plan.layout?.screenings.find(g => g.group === group.id)?.suggestions[0];
-      const recorded = summary(group, screen);
+      const line = first && screeningRowLine(first);
+      const history = screen.myData.screeningHistory;
+      const recorded = summaryText(screeningRowSummary(group, history[group.id as keyof typeof history] ?? [], group.fields));
       return <button key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
         onClick={e => send({ kind: 'screening', id: group.id, opener: e.currentTarget })}>
         <span>{group.title || section.title}
           {recorded && <span className="mh-record-summary">{recorded}</span>}
-          {first && <span className="md-row-meta">{[
-            first.id.endsWith('-overdue') || first.id.endsWith('-upcoming') ? first.description : first.title, authority(first),
-          ].filter(Boolean).join(' · ')}</span>}
+          {line && <span className="md-row-meta">{[line.text, line.authority].filter(Boolean).join(' · ')}</span>}
         </span>
         {!recorded && <span className="mh-record-add">Add</span>}
       </button>;
@@ -228,10 +199,13 @@ export function RecordSheet({ reading, state, send, screen, plan, save, fields }
   const past = Object.entries(screen.myData.screeningHistory).find(([key]) => key === id)?.[1].filter(entry => !entry.current);
   return <Dialog pageOpen={state.kind === 'released'} reading={reading} title={group.title || section.title} opener={opener} send={send}>
     <PlanCardList cards={suggestions.map(s => ({ ...s, suggestions: [s] }))} ids={suggestions.map((_, i) => 'mh-test-' + i)} plan={plan}/>
-    {suggestions.map(s => authority(s) && <p key={s.id} className="md-row-meta">{authority(s)}</p>)}
+    {suggestions.map(s => {
+      const { authority } = screeningRowLine(s);
+      return authority && <p key={s.id} className="md-row-meta">{authority}</p>;
+    })}
     {fields({ ...section, groups: [group] })}
     {!!past?.length && <section><h4>Past tests</h4>
-      {past.map(entry => <p key={entry.id}>{testLine(group, entry, true)}</p>)}
+      {past.map(entry => <p key={entry.id}>{summaryText(screeningTestSummary(group, entry), true)}</p>)}
     </section>}
     {view && <section><h4>{view.label}</h4>{view.paragraphs.map(p => <p key={p}>{p}</p>)}</section>}
     <ReadingLink link={aboutPage(id)}/>

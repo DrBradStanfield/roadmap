@@ -1,0 +1,703 @@
+{
+  "reference": "US-79 AC34 screeningRowSummary and screeningRowLine",
+  "cases": [
+    {
+      "name": "method and dated letter",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "fit_annual"
+          },
+          {
+            "kind": "month",
+            "key": "colorectal_last_date",
+            "label": "Date of last screening",
+            "value": "2025-10-15",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "colorectal_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "abnormal",
+                "label": "Abnormal"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "history": [
+        {
+          "id": null,
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-10",
+          "dateLabel": "Oct 2025",
+          "result": null,
+          "resultLabel": null,
+          "derived": true,
+          "current": true
+        }
+      ],
+      "expected": {
+        "kind": "test",
+        "methodLabel": "FIT test (annual)",
+        "month": "2025-10",
+        "resultLabel": null
+      }
+    },
+    {
+      "name": "result and later dated letter",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "fit_annual"
+          },
+          {
+            "kind": "month",
+            "key": "colorectal_last_date",
+            "label": "Date of last screening",
+            "value": "2025-10-15",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "colorectal_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "abnormal",
+                "label": "Abnormal"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": "normal"
+          }
+        ]
+      },
+      "history": [
+        {
+          "id": null,
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-10",
+          "dateLabel": "Oct 2025",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": true,
+          "current": true
+        },
+        {
+          "id": "1",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "Sep 2025",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": false
+        }
+      ],
+      "expected": {
+        "kind": "test",
+        "methodLabel": "FIT test (annual)",
+        "month": "2025-10",
+        "resultLabel": "Normal"
+      }
+    },
+    {
+      "name": "month alone dates the test",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "fit_annual"
+          },
+          {
+            "kind": "month",
+            "key": "colorectal_last_date",
+            "label": "Date of last screening",
+            "value": "2025-09",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "colorectal_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "abnormal",
+                "label": "Abnormal"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": "normal"
+          }
+        ]
+      },
+      "history": [
+        {
+          "id": "0",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "Sep 2025",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        }
+      ],
+      "expected": {
+        "kind": "test",
+        "methodLabel": "FIT test (annual)",
+        "month": "2025-09",
+        "resultLabel": "Normal"
+      }
+    },
+    {
+      "name": "newer normal after abnormal",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "fit_annual"
+          },
+          {
+            "kind": "month",
+            "key": "colorectal_last_date",
+            "label": "Date of last screening",
+            "value": "2025-09",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "colorectal_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "abnormal",
+                "label": "Abnormal"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": "normal"
+          }
+        ]
+      },
+      "history": [
+        {
+          "id": "0",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "Sep 2025",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        },
+        {
+          "id": "1",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2024-09",
+          "dateLabel": "Sep 2024",
+          "result": "abnormal",
+          "resultLabel": "Abnormal",
+          "derived": false,
+          "current": false
+        }
+      ],
+      "expected": {
+        "kind": "test",
+        "methodLabel": "FIT test (annual)",
+        "month": "2025-09",
+        "resultLabel": "Normal"
+      }
+    },
+    {
+      "name": "current test after a newer entry in the list",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "fit_annual"
+          },
+          {
+            "kind": "month",
+            "key": "colorectal_last_date",
+            "label": "Date of last screening",
+            "value": "2025-09",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "colorectal_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "abnormal",
+                "label": "Abnormal"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": "normal"
+          }
+        ]
+      },
+      "history": [
+        {
+          "id": "0",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-11",
+          "dateLabel": "Nov 2025",
+          "result": "abnormal",
+          "resultLabel": "Abnormal",
+          "derived": false,
+          "current": false
+        },
+        {
+          "id": "1",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "Sep 2025",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": true
+        }
+      ],
+      "expected": {
+        "kind": "test",
+        "methodLabel": "FIT test (annual)",
+        "month": "2025-09",
+        "resultLabel": "Normal"
+      }
+    },
+    {
+      "name": "first answer without current test",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "fit_annual"
+          },
+          {
+            "kind": "month",
+            "key": "colorectal_last_date",
+            "label": "Date of last screening",
+            "value": "",
+            "when": "past"
+          }
+        ]
+      },
+      "history": [
+        {
+          "id": "0",
+          "method": "fit_annual",
+          "methodLabel": "FIT test (annual)",
+          "date": "2025-09",
+          "dateLabel": "Sep 2025",
+          "result": "normal",
+          "resultLabel": "Normal",
+          "derived": false,
+          "current": false
+        }
+      ],
+      "expected": {
+        "kind": "answer",
+        "valueKind": "text",
+        "value": "FIT test (annual)"
+      }
+    },
+    {
+      "name": "nothing answered",
+      "group": {
+        "id": "colorectal",
+        "title": "Colorectal",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "history": [],
+      "expected": null
+    },
+    {
+      "name": "one method",
+      "group": {
+        "id": "dexa",
+        "title": "",
+        "notes": [],
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "dexa_screening",
+            "label": "DEXA scan status",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "dexa_scan",
+                "label": "Had a DEXA scan"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "dexa_scan"
+          },
+          {
+            "kind": "month",
+            "key": "dexa_last_date",
+            "label": "Date of last DEXA scan",
+            "value": "2025-09",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "dexa_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "osteopenia",
+                "label": "Osteopenia"
+              },
+              {
+                "value": "osteoporosis",
+                "label": "Osteoporosis"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": ""
+          }
+        ]
+      },
+      "history": [
+        {
+          "id": null,
+          "method": "dexa_scan",
+          "methodLabel": "Had a DEXA scan",
+          "date": "2025-09",
+          "dateLabel": "Sep 2025",
+          "result": null,
+          "resultLabel": null,
+          "derived": true,
+          "current": true
+        }
+      ],
+      "expected": {
+        "kind": "test",
+        "methodLabel": null,
+        "month": "2025-09",
+        "resultLabel": null
+      }
+    }
+  ],
+  "lines": [
+    {
+      "suggestion": {
+        "id": "screening-lung",
+        "title": "Title",
+        "description": "Description",
+        "authority": "Authority"
+      },
+      "expected": {
+        "text": "Title",
+        "authority": "Authority"
+      }
+    },
+    {
+      "suggestion": {
+        "id": "screening-lung-upcoming",
+        "title": "Title",
+        "description": "Description",
+        "authority": "Authority"
+      },
+      "expected": {
+        "text": "Description",
+        "authority": "Authority"
+      }
+    },
+    {
+      "suggestion": {
+        "id": "screening-lung-overdue",
+        "title": "Title",
+        "description": "Description",
+        "authority": "Authority"
+      },
+      "expected": {
+        "text": "Description",
+        "authority": "Authority"
+      }
+    }
+  ]
+}

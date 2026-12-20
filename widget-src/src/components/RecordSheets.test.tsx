@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
+import { screeningForm } from '@roadmap/health-core/input-form';
+import { screeningHistory } from '@roadmap/health-core/screening-history';
+import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 import { recordMedicineRows } from '@roadmap/health-core/record-medicine-rows';
 import { render } from '@testing-library/react';
 import { Screenings, sheetTransition, type Sheet } from './RecordSheets';
@@ -48,4 +51,21 @@ it('US-79 AC29 shows only the first plan line on a screening row', () => {
   const view = render(<Screenings screen={screen} plan={plan} send={() => {}}/>);
   expect(view.getByRole('button').textContent).toBe('LungFirstAdd');
   view.unmount();
+});
+
+it.each([
+  [undefined, 'FIT test (annual) · Oct 2025'],
+  ['normal', 'FIT test (annual) · Oct 2025 · Normal'],
+] as const)('US-79 AC34 shows a stored day by month with result %s', (result, expected) => {
+  const file = createEmptyFile({ deviceId: 'web', now: '2026-01-01T00:00:00Z' });
+  Object.assign(file.screenings, { colorectalMethod: 'fit_annual', colorectalLastDate: '2025-10-15', colorectalResult: result });
+  const screenings = screeningForm(55, 'female', file.screenings);
+  const screeningHistoryById = { colorectal: screeningHistory(file, 'colorectal') };
+  type Props = Parameters<typeof Screenings>[0];
+  const screen = { myData: { screenings, screeningHistory: screeningHistoryById } } as unknown as Props['screen'];
+  const view = render(<Screenings screen={screen} plan={{} as Props['plan']} send={() => {}}/>);
+  const button = view.getByRole('button', { name: /Colorectal/i });
+  const summary = button.querySelector('.mh-record-summary')?.textContent;
+  view.unmount();
+  expect(summary).toBe(expected);
 });
