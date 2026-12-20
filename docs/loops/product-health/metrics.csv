@@ -987,3 +987,7 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W51,pr_cycle_time_p90_h,13.2,13.2,0,github,nearest-rank p90
 2026-W51,pdf_email_submitted,12,0,,supabase,"new US-79 series; 11 visitors; first 12-18T12:36Z, deploy 12-18T06:26Z; 10 of 73 results_viewed visitors since deploy (all surfaces)"
 2026-W51,pdf_window_opened,22,0,,supabase,new US-79 series; 20 visitors; first 12-18T12:38Z; 18 of 73 results_viewed visitors since deploy
+2026-W51,mutation_score_calculations,93.0,93.5,-1,stryker,"383 killed, 27 survived, 2 nocov; group includes plan-measures (78.0%) so W50's split may differ; calculations.ts 86.4%; record-plan.ts:106 nocov; baseline 02ae5f5 (10-30) not re-taken; copy-only workarounds as W50"
+2026-W51,mutation_score_suggestions,92.6,92.5,0,stryker,"1408 killed, 112 survived; suggestions-lipids 86.2% (75 'new', string literals, 62bf9b8)"
+2026-W51,mutation_score_units,96.1,96.1,0,stryker,"428 killed + 18 timeouts, 18 survived"
+2026-W51,mutation_score_merge,94.4,93.7,1,stryker,"502 killed + 19 timeouts, 28 survived, 3 nocov; merge-rows.ts:119 unionRows and :28 slotKeeps uncovered, merge.ts:101/:141 regex anchors survive (0654efe, 12-13, US-78); :201-202 still survive"
