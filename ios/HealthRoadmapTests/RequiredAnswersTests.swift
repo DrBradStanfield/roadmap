@@ -21,7 +21,7 @@ final class RequiredAnswersTests: XCTestCase {
     }
 
     private func captures() throws -> [Capture] {
-        let data = try fixture("required-answers", hash: "f7ecbfebc4c2c9abbac5efa833a6b5ca871f4ed98616bb3c9b0c918492312497")
+        let data = try fixture("required-answers", hash: "dec9f7d06f366e084a0509b31882f487eba1dbaa6f6048e010c8f5e5e62de118")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows

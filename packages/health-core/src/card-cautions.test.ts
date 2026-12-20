@@ -45,7 +45,6 @@ const SAFETY_SHAPED = /(?:check|speak|talk) (?:to|with) (?:your|their) doctor|as
  *  that newly matches fails the guard until someone flags it (CAUTION_CARD_IDS) or adds it here with a reason. */
 const UNFLAGGED_ALLOWED: Record<string, string> = {
   'adults-only': 'the notice shown to a person under 18; it is the whole card, not a line inside a suggestion',
-  'lipid-diet': 'its IBS and IBD line narrows food choices and it suggests a talk about psyllium; the owner left it unmarked (2026-12-21)',
   'skin-advanced': 'lists treatments to talk over with a doctor; no named group must hold back',
   'screening-colorectal': 'a screening decision made with a doctor, not a safety line for a group',
   'screening-breast': 'a screening decision made with a doctor, not a safety line for a group',
@@ -71,9 +70,9 @@ describe('US-73 AC25: the caution table', () => {
     }
   });
 
-  it('melatonin, the lipid diet, lutein and zeaxanthin and the adults-only card carry none', () => {
+  it('melatonin, lutein and zeaxanthin and the adults-only card carry none', () => {
     const minor = computeRecordPlan(baseRecord({ birthYear: 2012, birthMonth: 5 }), NOW)!;
-    const ids = ['supplement-sleep', 'lipid-diet', 'supplement-lutein-zeaxanthin'];
+    const ids = ['supplement-sleep', 'supplement-lutein-zeaxanthin'];
     const cards = [...CARDS.filter((c) => ids.includes(c.id)), ...minor.suggestions.filter((c) => c.id === 'adults-only')];
     expect(new Set(cards.map((c) => c.id))).toEqual(new Set([...ids, 'adults-only']));
     for (const card of cards) expect(card.caution, card.id).toBeUndefined();
@@ -98,6 +97,12 @@ describe('US-73 AC25: the caution table', () => {
     const marked = withCautions([plain, { ...plain, id: 'fiber' }]);
     expect(marked[0]).toBe(plain);
     expect(marked[1]).toEqual({ ...plain, id: 'fiber', caution: true });
+  });
+
+  it('the lipid diet carries it, as fiber does: its text holds a line for people with IBS or IBD (owner\'s word 2026-12-21)', () => {
+    const lipid = CARDS.filter((c) => c.id === 'lipid-diet');
+    expect(lipid.length).toBeGreaterThan(0);
+    for (const card of lipid) expect(card.caution, card.description).toBe(true);
   });
 });
 

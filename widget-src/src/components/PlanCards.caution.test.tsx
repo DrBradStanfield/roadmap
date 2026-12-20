@@ -38,9 +38,17 @@ describe('US-73 AC25: the caution line on a closed card (web)', () => {
     expect(container.querySelector('.suggestion-caution')?.textContent?.trim()).toBe('Read before starting');
   });
 
+  it('a closed lipid-diet card says "Read before starting" under its title (owner\'s word 2026-12-21)', () => {
+    const lipid = planCard(baseRecord(), 'lipid-diet');
+    expect(lipid.caution).toBe(true);
+    const container = drawn([lipid]);
+    const head = within(container).getByRole('button', { name: /^Foods that lower cholesterol\s*Read before starting/, expanded: false });
+    expect(head.querySelector('.suggestion-head-text .suggestion-caution')?.textContent?.trim()).toBe('Read before starting');
+  });
+
   it('an unflagged card never shows it, closed or open', () => {
     const melatonin = planCard(baseRecord(), 'supplement-sleep');
-    const container = drawn([melatonin, planCard(baseRecord(), 'lipid-diet')]);
+    const container = drawn([melatonin, planCard(baseRecord(), 'low-salt')]);
     expect(container.textContent).not.toContain('Read before starting');
     for (const head of within(container).getAllByRole('button')) fireEvent.click(head);
     expect(container.textContent).not.toContain('Read before starting');

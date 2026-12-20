@@ -14,6 +14,7 @@ export const CAUTION_CARD_IDS: readonly string[] = [
   'supplement-omega3',
   'skin-retinoid',
   'fiber',
+  'lipid-diet',
 ];
 
 /** The protein card carries one only in the kidney bands whose words ask the person to check with a doctor. */
