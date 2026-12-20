@@ -20,7 +20,7 @@
 import * as z from './zod';
 import type { HealthInputs } from './types';
 import { toCanonicalValue, type MetricType, type UnitSystem } from './units';
-import { reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
+import { askUnit, reportedToCanonical } from './units-reported';
 import { FIELD_TO_METRIC } from './mappings';
 import { MEDICATION_KEYS, BIRTH_YEAR_MIN, healthInputSchemaAt, fieldBounds, inRange, PRESSURE_ORDER, pressureInverted, sanitizeInputs } from './validation';
 import { ISO_DATE, isDraftPoint } from './measurement-history';
@@ -71,12 +71,6 @@ const REASONS = {
 
 const BP_FIELDS: readonly string[] = ['systolicBp', 'diastolicBp'];
 const BODY_FIELDS: readonly string[] = ['weightKg', 'waistCm', 'heightCm'];
-/** HbA1c and creatinine under 20 in their SI unit (mmol/mol, µmol/L): likely a % or mg/dL number under the SI label. */
-const SI_ASK_UNIT_BELOW: Partial<Record<MetricType, number>> = { hba1c: 20, creatinine: 20 };
-/** A converted value that is a unit to ask about, not a result: under US-36 AC4's floors, or in the SI band above.
- *  run_roadmap refuses such a value; a proposed form edit holding one is not proposed (US-67 AC2, `unitSuspect`). */
-const askUnit = (metric: MetricType, r: { valueSI: number; system: UnitSystem }) =>
-  r.valueSI < (UNIT_SWAP_FLOORS[metric] ?? -Infinity) || (r.system === 'si' && r.valueSI < (SI_ASK_UNIT_BELOW[metric] ?? -Infinity));
 /** The day of a value whose date could not be read: later than any real day, so it outdates every stated value. */
 const UNKNOWN_DAY = '9999-12-31';
 const measured = z.object({ value: z.number(), unit: z.string().check(z.minLength(1), z.maxLength(32)) });
