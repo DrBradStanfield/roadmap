@@ -27,6 +27,7 @@ const KNOWN: Record<string, number> = {
   'widget-src/src/lib/chat-history-save-report.test.ts': 1,
   'widget-src/src/lib/sentry-ui-breadcrumbs.test.ts': 1,
   'widget-src/src/lib/upload-api.test.ts': 1,
+  'widget-src/src/components/HealthTool.journey.test.tsx': 1, // raw stored text (positive pin: it can pass by chance, never fail by one)
 };
 
 // The 17 pins KNOWN counts, copied from their files (a named one with the line that sets its name).
@@ -52,15 +53,24 @@ const TODAY = [
 
 const HELP =
   'Check a number with numberPaths(value, n) from packages/health-core/src/number-leak.test-helpers.ts, ' +
-  'not a substring of JSON.stringify: a timestamp or an id holds the digits now and then (docs/gotchas.md, 2026-11-11).';
+  'not a substring of JSON.stringify or of stored text (parse it and check the value): a timestamp or an id holds the digits now and then (docs/gotchas.md, 2026-11-11).';
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
-const isStringify = (e: ts.Expression): boolean => ts.isCallExpression(e) && e.expression.getText() === 'JSON.stringify';
+// Stored text is serialized JSON too. A raw `localStorage.getItem(...)`, `sessionStorage.getItem(...)`,
+// `readFileSync(...)` or `await res.text()` holds timestamps and ids exactly as JSON.stringify does (docs/gotchas.md 2026-12-17, 0e9bbe645).
+const SERIALIZED_CALLEE = /^(JSON\.stringify|(?:window\.)?(?:localStorage|sessionStorage)\.getItem|(?:fs\.)?readFileSync|.+\.text)$/;
+const unwrap = (e: ts.Expression): ts.Expression => {
+  let x = e;
+  while (ts.isNonNullExpression(x) || ts.isParenthesizedExpression(x) || ts.isAwaitExpression(x) || ts.isAsExpression(x)) x = x.expression;
+  return x;
+};
+const isStringify = (e: ts.Expression): boolean => { const x = unwrap(e); return ts.isCallExpression(x) && SERIALIZED_CALLEE.test(x.expression.getText()); };
 
 /** Pins in one file: `expect(<JSON>).toContain('<number>')` or `.not.toContain` (`expect.soft` too), where <JSON> is a
- * `JSON.stringify(...)` call or a name some declaration in the file sets to one. Words, dates and plain strings do not count. */
+ * `JSON.stringify(...)` call, a raw stored-text read (`getItem`, `readFileSync`, `.text()`), or a name some declaration in the
+ * file sets to one. Words, dates and plain strings do not count. */
 function countNumberPins(source: string, fileName: string): number {
-  if (!source.includes('JSON.stringify') || !source.includes('toContain')) return 0;
+  if (!/JSON\.stringify|getItem|readFileSync|\.text\(/.test(source) || !source.includes('toContain')) return 0;
   const kind = fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : /\.[cm]?ts$/.test(fileName) ? ts.ScriptKind.TS : ts.ScriptKind.JSX;
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, kind);
   const jsonNames = new Set<string>();
@@ -159,6 +169,12 @@ describe('number-pin ratchet (docs/gotchas.md 2026-11-11: use numberPaths)', () 
       ['a name not set from JSON.stringify', "const json = render(x);\nexpect(json).not.toContain('4.2');", 0],
       ['a template with a substitution', "expect(JSON.stringify(x)).toContain(`${n}`);", 0],
       ['numberPaths', 'expect(numberPaths(x, 4.2)).toEqual([]);', 0],
+      ['raw stored text', "expect(localStorage.getItem(KEY)).not.toContain('3.2');", 1],
+      ['raw stored text with ! and a name', "const raw = window.localStorage.getItem(KEY)!;\nexpect(raw).not.toContain('81');", 1],
+      ['a file read', "expect(readFileSync(p, 'utf8')).not.toContain('4.2');", 1],
+      ['a response body', "expect(await res.text()).not.toContain('4.2');", 1],
+      ['sessionStorage, in parentheses with a cast', "expect((sessionStorage.getItem(KEY) as string)).toContain('3.2');", 1],
+      ['a parsed value', "expect(JSON.parse(localStorage.getItem(KEY)!).value).not.toContain('3.2');", 0],
       ['an example inside a string', `const s = "expect(JSON.stringify(x)).toContain('4.2')";`, 0],
     ];
     for (const [name, source, n] of cases) {
