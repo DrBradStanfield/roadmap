@@ -95,7 +95,6 @@ const question = z.object({
 const suggestions = z.array(z.object({
   id: text, category: text, priority: text, title: text, description: text, link: word, reason: word, guidelines: maybe(strings),
   references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word,
-  caution: maybe(flag),
 }).check(z.meta({ id: 'Suggestion' })));
 const cards = z.array(z.object({ category: text, priority: text, suggestions }).check(z.meta({ id: 'PlanCard' })));
 export const sections = z.array(z.object({ key: text, title: text, cards, ownershipLine: word }).check(z.meta({ id: 'PlanSection' })));
