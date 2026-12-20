@@ -252,9 +252,9 @@ function titleSafe(text: string): string {
  * text with whitespace collapsed and case folded, so a small model that
  * re-emits its own report a turn later with different spacing still
  * confirms, while a different report does not. What is FILED is the confirm
- * call's own text; this is only the identity. A server that files shows the
- * title cut as filed (US-32 AC9d), so there the title is cut first, the same
- * way, and a confirm re-sending the shown title or the whole one matches.
+ * call's own text; this is only the identity. A server that files cuts the title as shown
+ * first (US-32 AC9d), before the fold, so the shown or whole title matches, while a title
+ * over the cut re-sent with spaces added or removed before the cut does not.
  */
 export function canonicalFeedback(request: Record<string, unknown>, canFile = false): Record<string, unknown> {
   // Runs before the schema does (the receipt is checked first), so a missing or non-string field is folded as itself, not thrown on.

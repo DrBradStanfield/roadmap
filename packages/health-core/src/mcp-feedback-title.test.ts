@@ -123,7 +123,7 @@ describe('US-32 AC9d: on a server that files, the receipt reads the title cut as
   it('the whole, shown and changed-tail titles share one identity; a title changed within the shown one does not', async () => {
     const { canonicalFeedback } = await feedback(true);
     const id = (title: unknown, canFile = true) => canonicalFeedback({ kind: 'bug', title, detail: DETAIL }, canFile);
-    for (const title of [LONG.slice(0, ROOM), `${LONG.slice(0, ROOM)}XXXXXX`, `  ${LONG}\n`]) expect(id(title)).toEqual(id(LONG));
+    for (const title of [LONG.slice(0, ROOM), `${LONG.slice(0, ROOM)}XXXXXX`, `  ${LONG}\n`, LONG.toUpperCase()]) expect(id(title)).toEqual(id(LONG));
     expect(id(LONG.slice(0, ROOM), false)).not.toEqual(id(LONG, false));
     expect(id(`Z${LONG.slice(1)}`)).not.toEqual(id(LONG));
     // "İ" folds to two code units: the cut comes before the fold, so the last shown letter still counts.
