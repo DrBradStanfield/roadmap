@@ -25,8 +25,9 @@ export interface Measured { heightCm?: number; weightKg?: number; waistCm?: numb
  *  beside it. `base`: the canonical value the box was filled with (the record,
  *  or a unit switch of the person's entry). `entered`: that value is the
  *  person's, not the record's. `unit`: the units its text was typed in; text
- *  that is no number keeps them through a switch, and is read only in them (review R4). */
-export interface Box { text: string; inches: string; base?: number; entered: boolean; unit?: UnitSystem }
+ *  that is no number keeps them through a switch, and is read only in them (review R4).
+ *  `typedIn`: the units an entered `base` was typed in, kept through switches (AC2a). */
+export interface Box { text: string; inches: string; base?: number; entered: boolean; unit?: UnitSystem; typedIn?: UnitSystem }
 export type Boxes = Record<Field, Box>;
 
 /** A canonical value's text as the full app's form shows it: converted, rounded, no trailing zeros. */
@@ -109,17 +110,19 @@ export function readBox(field: Field, box: Box, system: UnitSystem): Reading {
   return { kind: 'error', message, part: 'text' };
 }
 
-/** Why an entry is out of its range, in the units shown, or null: height by
- *  About you's rule (validateHealthInputs), weight and waist by the vitals
- *  grid's (its range and words in the unit shown, typedRangeError). Judged on the
- *  value's meaning, so a unit switch never changes what was typed (review C2). */
-function rangeError(field: Field, value: number, system: UnitSystem): string | null {
+/** Why an entry is out of its range, or null: height by About you's rule
+ *  (validateHealthInputs, words in the units shown), weight and waist by the
+ *  vitals grid's (typedRangeError) in the units `typedIn` they were typed in, as
+ *  the grid judges a typed cell (US-05 AC2a), so a unit switch never changes what
+ *  was typed (review C2, AC2a); the words are the units shown's where those refuse it too. */
+function rangeError(field: Field, value: number, system: UnitSystem, typedIn: UnitSystem): string | null {
   if (field === 'height') {
     const validation = validateHealthInputs({ heightCm: value });
     const fault = validation.errors ? getValidationErrors(validation.errors).heightCm : undefined;
     return fault ? convertValidationErrorsToUnits({ heightCm: fault }, system).heightCm : null;
   }
-  return typedRangeError(field, fromCanonicalValue(field, value, system), system);
+  const judged = (units: UnitSystem) => typedRangeError(field, fromCanonicalValue(field, value, units), units);
+  return judged(typedIn) && (judged(system) ?? judged(typedIn));
 }
 
 /** The boxes read: their values, which of them the person entered, each box's
@@ -137,7 +140,8 @@ export function readBoxes(boxes: Boxes, system: UnitSystem): {
       continue;
     }
     if (reading.kind === 'error') { errors[INPUT_OF[field]] = reading.message; parts[field] = reading.part; continue; }
-    const fault = reading.entered ? rangeError(field, reading.value, system) : null;
+    const box = boxes[field];
+    const fault = reading.entered ? rangeError(field, reading.value, system, (reading.value === box.base && box.typedIn) || system) : null;
     if (fault) { errors[INPUT_OF[field]] = fault; parts[field] = 'text'; continue; }
     values[INPUT_OF[field]] = reading.value;
     if (reading.entered) entered.add(field);
@@ -151,7 +155,9 @@ export function switchBoxes(boxes: Boxes, from: UnitSystem, to: UnitSystem): Box
   const out = { ...boxes };
   for (const field of FIELDS) {
     const reading = readBox(field, boxes[field], from);
-    if (reading.kind === 'value') out[field] = { ...render(field, reading.value, to), base: reading.value, entered: reading.entered, unit: to };
+    // An entry keeps the units it was typed in: its own, or those its base already came with (AC2a).
+    const typedIn = reading.kind === 'value' && reading.entered ? (reading.value === boxes[field].base && boxes[field].typedIn) || from : undefined;
+    if (reading.kind === 'value') out[field] = { ...render(field, reading.value, to), base: reading.value, entered: reading.entered, unit: to, typedIn };
   }
   return out;
 }
