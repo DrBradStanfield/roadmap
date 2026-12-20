@@ -47,6 +47,7 @@ it('US-09 AC78 counts each Drive check with only its outcome', () => {
 const base: Record<string, Record<string, unknown>> = {
   tool_opened: { device: 'phone' }, onboarding_step: { step: 'birth' },
   signin_opened: { placement: 'top_bar' }, upload_labs_opened: { placement: 'weight' },
+  suggestion_opened: { category: 'skin' },
   us_product_shown: { product: 'sleep' }, us_product_link_clicked: { product: 'sleep' },
   measurement_added: { measure: 'waist' }, save_retry: { trigger: 'online', outcome: 'landed' },
   upload_review: { saved: 1 }, reminder_cancel_many: { provider: 'dropbox', count: 2 },
@@ -57,7 +58,7 @@ const fields = {
   provider: 'dropbox', count: 2, tool: 'read_record', client: 'other', outcome: 'ok',
   grant: 'refreshable', tokenReply: 'no_id', owned: '1', notOwned: '1', trigger: 'online',
   route: 'dropbox', phase: 'extract', files: '1', fromNudge: true, placement: 'header',
-  device: 'phone', step: 'birth', backend: 'local', key: 'wbc', unit: 'mg/dL', from: 'mg/dL',
+  device: 'phone', step: 'birth', backend: 'local', key: 'wbc', unit: 'mg/dL', from: 'mg/dL', category: 'skin',
   answer: 'keep', metric: 'weight', refusal: 'invalid-value', field: 'sex', choice: 'shown',
   moved: 1, folded: 1, keptApart: 1, product: 'sleep', measure: 'waist', limitUngradedTests: [LIMIT_TEST_WORDS[0]],
   ...Object.fromEntries([...UPLOAD_OUTCOME_KEYS, ...UPLOAD_REVIEW_KEYS].map(key => [key, 1])),
@@ -97,6 +98,9 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
       ],
       "answer": [
         "lpa_check_answered",
+      ],
+      "category requires category": [
+        "suggestion_opened",
       ],
       "count": [
         "record_unreadable_kept",

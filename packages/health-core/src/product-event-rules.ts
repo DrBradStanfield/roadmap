@@ -1,7 +1,7 @@
 /** US-62 AC1, lead S-9: the metadata keys and closed words each product event may carry, held once
  *  for both server parsers (app/lib/product-events.server.ts). Never an id, free text or a health value. */
 import {
-  DRIVE_RECONNECT_OUTCOMES, EVENT_REASONS, GUIDE_PLACEMENTS, ONBOARDING_STEPS, SIGNIN_PLACEMENTS,
+  DRIVE_RECONNECT_OUTCOMES, EVENT_REASONS, GUIDE_PLACEMENTS, ONBOARDING_STEPS, SIGNIN_PLACEMENTS, SUGGESTION_CATEGORIES,
   UPLOAD_LABS_PLACEMENTS, UPLOAD_OUTCOME_KEYS, UPLOAD_REVIEW_KEYS, type ProductEventName,
 } from './product-events';
 import { COPIES_OUTCOMES, IDENTITY_OUTCOMES } from './cloud-identity';
@@ -54,6 +54,7 @@ const rules: Partial<Record<ProductEventName, Rule>> = {
   signin_opened: { required: ['placement'], words: { placement: SIGNIN_PLACEMENTS } },
   guide_opened: { optional: ['placement'], words: { placement: GUIDE_PLACEMENTS } },
   upload_labs_opened: { required: ['placement'], words: { placement: UPLOAD_LABS_PLACEMENTS } },
+  suggestion_opened: { required: ['category'], words: { category: SUGGESTION_CATEGORIES } },
   record_unreadable_kept: { optional: ['count'] },
   blood_tests_unified: { optional: ['moved', 'folded', 'keptApart'] },
   measurement_added: { required: ['measure'] },

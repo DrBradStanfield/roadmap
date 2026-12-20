@@ -205,24 +205,8 @@
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
 }
 
-/* Clickable suggestion body: entire title+description area toggles evidence */
-.suggestion-card-clickable .suggestion-body,
-.suggestion-subsection-clickable .suggestion-body {
-  cursor: pointer;
-}
-
-.suggestion-card-clickable .suggestion-body:hover .suggestion-title,
-.suggestion-subsection-clickable .suggestion-body:hover .suggestion-title {
-  color: var(--color-brand-text);
-}
-.skin-card .suggestion-body:hover .suggestion-title { color: #D63384; }
-
 .suggestion-card:last-child {
   margin-bottom: 0;
-}
-
-.suggestion-card.supplement-card {
-  border-left-color: var(--color-brand);
 }
 
 .suggestion-ingredients {
@@ -238,52 +222,7 @@
   margin: 2px 0;
 }
 
-.supplement-card .suggestion-title a {
-  color: var(--color-brand-text);
-}
-
-.supplement-card .suggestion-title a:hover {
-  color: var(--color-brand-text-hover);
-}
-
-.suggestion-card.skin-card {
-  border-left-color: #D63384;
-}
-
-.skin-card .suggestion-title a {
-  color: #D63384;
-}
-
-.skin-card .suggestion-title a:hover {
-  color: #b02a6e;
-}
-
-
-/* Grouped suggestion card subsections */
-.grouped-card .grouped-subsections {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.suggestion-subsection:not(:last-child) {
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.suggestion-subsection .suggestion-title {
-  margin-bottom: 0.25rem;
-}
-
-.suggestion-subsection .suggestion-desc {
-  margin: 0;
-}
-
 /* US-60: "Reduce alcohol intake"'s Dismiss, and its question. */
-.suggestion-subsection-actions {
-  float: right;
-  margin-left: 8px;
-}
 .suggestion-dismiss {
   background: none;
   border: 1px solid var(--color-gray-border);
@@ -356,11 +295,6 @@
   white-space: pre-line;
 }
 
-/* Evidence section: tags + toggle on one line, content below */
-.suggestion-evidence-section {
-  margin-top: 6px;
-}
-
 .suggestion-evidence-row {
   display: flex;
   flex-wrap: wrap;
@@ -383,22 +317,6 @@
   padding: 1px 8px;
   line-height: 1.6;
   overflow-wrap: anywhere;
-}
-
-/* Pills and label open the same evidence. Reserve tap space once around the row. */
-.evidence-toggle {
-  box-sizing: border-box;
-  min-height: 44px;
-  min-width: 44px;
-  padding-block: 10px;
-  font-size: 13px;
-  color: var(--color-brand-text);
-  cursor: pointer;
-  user-select: none;
-}
-
-.evidence-toggle:hover .evidence-label {
-  text-decoration: underline;
 }
 
 .evidence-reason {
@@ -427,8 +345,4 @@
 .evidence-refs a:hover {
   text-decoration: underline;
 }
-
-/* Evidence links inherit section color */
-.skin-card .evidence-toggle,
-.skin-card .evidence-refs a { color: #D63384; }
 

@@ -299,7 +299,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
   const plan = usePlanView({
     readReport: at => ({ screen: readScreen(at), file: readableRecordSync() }),
-    layout: ready?.topics, planned: !!ready, knownMinor, shownErase, cardsShown: fullForm,
+    layout: ready?.topics, planned: !!ready, knownMinor, shownErase,
     hasUnsavedLongitudinal: loaded && LONGITUDINAL_FIELDS.some(f => inputs[f] !== undefined),
     onSaveLongitudinal: handleSaveLongitudinal,
     showEmailCapture: emailCaptureActive,

@@ -5,12 +5,6 @@ import SwiftUI
 extension Suggestion: Identifiable {
     typealias Reference = PlanReference
 
-    /// Whether opening the card shows anything beyond its text: a reason, guideline tags, sources, ingredients, a link
-    /// or a product. A card with none draws its whole text and no chevron (the record's general sleep cards).
-    var hasDetails: Bool {
-        reason != nil || !(guidelines ?? []).isEmpty || hasSources || !(ingredients ?? []).isEmpty || link != nil || usProduct != nil
-    }
-
     /// Whether the card marks, before it is opened, that it cites sources (App Review 1.4.1).
     var hasSources: Bool { !(references ?? []).isEmpty }
 
@@ -49,8 +43,8 @@ extension PlanSection: Identifiable {
 extension PlanCard: Identifiable {
     var id: String { suggestions.map(\.id).joined(separator: "+") }
 
-    /// Runs of cards of one category and the same priority joined into one grouped card, in order: several cards
-    /// with one icon each draw as one card with a heading row, as Nutrition does.
+    /// Runs of cards of one category and the same priority joined into one card, in order, its rows divided as
+    /// Nutrition's, in every topic (owner's ruling 2026-12-21): Skin's or Supplements' several cards read as one.
     static func grouped(_ cards: [PlanCard]) -> [PlanCard] {
         cards.reduce(into: [PlanCard]()) { out, card in
             if let last = out.last, last.category == card.category, last.priority == card.priority {

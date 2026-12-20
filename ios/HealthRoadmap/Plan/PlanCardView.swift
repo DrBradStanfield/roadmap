@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One card of the plan: a single suggestion, or a grouped card holding two or
-/// more of one category (the web's `GroupedSuggestionCard` in ResultsPanel.tsx).
+/// One card of the plan, its suggestions as rows with a hairline between them, as Nutrition's; one suggestion is a
+/// card of one row. No card repeats an icon: its topic's heading carries it (owner's ruling 2026-12-21). The web's
+/// twin: `PlanCardList` in widget-src/src/components/PlanCards.tsx.
 struct PlanCardView: View {
     let card: PlanCard
     /// Opens "Do you drink alcohol?" (US-60); only the reduce-alcohol suggestion offers it.
@@ -11,17 +12,13 @@ struct PlanCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if card.suggestions.count > 1 {
-                if !card.hidesHeading {
-                    CardHeading(category: card.category, title: card.category.replacingOccurrences(of: "_", with: " ").capitalized) {
-                        PriorityBadge(priority: card.priority)
-                    }
+            if card.suggestions.count > 1, !card.hidesHeading {
+                CardHeading(title: card.category.replacingOccurrences(of: "_", with: " ").capitalized) {
+                    PriorityBadge(priority: card.priority)
                 }
-                CardRows(card.suggestions) { suggestion in
-                    SuggestionRow(suggestion: suggestion, showsIcon: false, dismiss: dismiss(for: suggestion))
-                }
-            } else if let suggestion = card.suggestions.first {
-                SuggestionRow(suggestion: suggestion, showsIcon: true, dismiss: dismiss(for: suggestion))
+            }
+            CardRows(card.suggestions) { suggestion in
+                SuggestionRow(suggestion: suggestion, dismiss: dismiss(for: suggestion))
             }
             footer
         }
@@ -36,16 +33,14 @@ struct PlanCardView: View {
     }
 }
 
-/// A grouped card's heading row: the category's icon square, the title, anything trailing (the priority badge).
-/// Nutrition, Medications and every other grouped card draw it here.
+/// A grouped card's heading row: the title, anything trailing (the priority badge); no icon, which the topic's heading
+/// carries. Nutrition, Medications and every other grouped card draw it here.
 struct CardHeading<Trailing: View>: View {
-    let category: String
     let title: String
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(spacing: 12) {
-            CategoryIcon(category: category)
             Text(title).font(.headline)
             Spacer()
             trailing
@@ -126,12 +121,12 @@ struct AlcoholQuestion {
     var hint: String { drinks ? "Asks whether you still drink alcohol" : "Asks whether you drink alcohol" }
 }
 
-/// A suggestion's title and its whole description; a tap opens everything else the web shows:
-/// ingredients, guideline tags, the reason and the references.
+/// A suggestion, closed to its title, the Sources mark and the chevron (owner's ruling 2026-12-21, US-73 AC18); a tap
+/// opens its whole description, the details, then any block or control it carries (the product, Dismiss), and a second
+/// tap closes it. Each row opens on its own.
 private struct SuggestionRow: View {
     let suggestion: Suggestion
-    let showsIcon: Bool
-    /// Shown as a Dismiss button under the text when set.
+    /// Shown as a Dismiss button at the foot of the opened card when set.
     let dismiss: AlcoholDismiss?
     @State private var expanded = false
     /// Dismiss's question and "I still drink"'s line, changed only through `send`.
@@ -160,79 +155,63 @@ private struct SuggestionRow: View {
             Button {
                 withAnimation(.spring(duration: 0.35, bounce: 0.2)) { expanded.toggle() }
             } label: {
-                HStack(alignment: .top, spacing: 14) {
-                    if showsIcon { CategoryIcon(category: suggestion.category) }
-                    VStack(alignment: .leading, spacing: 6) {
-                        // Only the title shares its line with the chevron (and the Sources mark), so the summary keeps the full width.
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(suggestion.title)
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                                // Its full height in a scrolling list, never clipped at the card's foot (Brad 2026-12-10).
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            if !typeSize.isAccessibilitySize { sourcesMark }
-                            if suggestion.hasDetails {
-                                Image(systemName: "chevron.down")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                                    .rotationEffect(.degrees(expanded ? 180 : 0))
-                            }
-                        }
-                        // The whole description, open or closed: a cut line could drop its qualification (US-73 AC18).
-                        // In the primary ink, as reading text (US-73 AC20).
-                        Text(suggestion.description)
-                            .font(.subheadline)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(suggestion.title)
+                            .font(.headline)
                             .foregroundStyle(.primary)
+                            // Its full height in a scrolling list, never clipped at the card's foot (Brad 2026-12-10).
                             .fixedSize(horizontal: false, vertical: true)
-                        // At accessibility sizes the mark goes under the summary, so the title keeps its width.
-                        if typeSize.isAccessibilitySize { sourcesMark }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !typeSize.isAccessibilitySize { sourcesMark }
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .rotationEffect(.degrees(expanded ? 180 : 0))
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // At accessibility sizes the mark goes under the title, so the title keeps its width.
+                    if typeSize.isAccessibilitySize { sourcesMark }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())
-            // Nothing more to open: the whole text shows and the row is not a button.
-            .disabled(!suggestion.hasDetails)
             .sensoryFeedback(.selection, trigger: expanded)
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             .accessibilityHint(expanded ? "Collapses the details" : "Shows the details")
             .accessibilityIdentifier("plan.suggestion")
 
-            if let product = suggestion.usProduct {
-                USProductBlock(block: product)
-                    .padding(.leading, showsIcon ? 54 : 0)
-            }
-
-            if let dismiss {
-                Button(dismiss.label) { send(.tap(save: dismiss.question.ask())) }
-                    .font(.subheadline.weight(.medium))
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .confirmationDialog(dismiss.words.title, isPresented: Binding(get: { dismissFlow.asking != nil }, set: { if !$0 { send(.dialogClosed) } }), titleVisibility: .visible, presenting: dismissFlow.asking) { save in
-                        ForEach(dismiss.choices, id: \.label) { choice in
-                            Button(choice.label) { send(.choose(choice.action, stillDrinks: dismiss.words.stillDrinks), save: save) }
-                        }
-                    } message: { _ in
-                        Text(dismiss.words.message)
-                    }
-                    .messageAlert("", Binding(get: { dismissFlow.telling }, set: { if $0 == nil { send(.alertClosed) } }))
-                    .padding(.leading, showsIcon ? 54 : 0)
-                    .accessibilityHint(dismiss.question.hint)
-                    .accessibilityIdentifier("plan.dismissAlcohol")
-            }
-
             if expanded {
-                SuggestionDetails(suggestion: suggestion)
-                    .padding(.leading, showsIcon ? 54 : 0)
-                    // Fades in below the text, never sliding up over the card being read.
-                    .transition(.opacity)
+                VStack(alignment: .leading, spacing: 12) {
+                    SuggestionDetails(suggestion: suggestion)
+                    if let product = suggestion.usProduct { USProductBlock(block: product) }
+                    if let dismiss { dismissButton(dismiss) }
+                }
+                // Fades in below the title, never sliding up over the card being read.
+                .transition(.opacity)
             }
         }
         .padding(16)
         // The rows below slide while this one grows: clipped to its own frame, the
         // opened text is revealed, never drawn over the next suggestion.
         .clipped()
+    }
+
+    private func dismissButton(_ dismiss: AlcoholDismiss) -> some View {
+        Button(dismiss.label) { send(.tap(save: dismiss.question.ask())) }
+            .font(.subheadline.weight(.medium))
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .confirmationDialog(dismiss.words.title, isPresented: Binding(get: { dismissFlow.asking != nil }, set: { if !$0 { send(.dialogClosed) } }), titleVisibility: .visible, presenting: dismissFlow.asking) { save in
+                ForEach(dismiss.choices, id: \.label) { choice in
+                    Button(choice.label) { send(.choose(choice.action, stillDrinks: dismiss.words.stillDrinks), save: save) }
+                }
+            } message: { _ in
+                Text(dismiss.words.message)
+            }
+            .messageAlert("", Binding(get: { dismissFlow.telling }, set: { if $0 == nil { send(.alertClosed) } }))
+            .accessibilityHint(dismiss.question.hint)
+            .accessibilityIdentifier("plan.dismissAlcohol")
     }
 }
 
@@ -262,12 +241,17 @@ private struct USProductBlock: View {
     }
 }
 
-/// The parts of a suggestion behind the tap. Links open in the browser.
+/// What a suggestion's tap opens: its whole description, never cut, as a cut line could drop its qualification
+/// (US-73 AC18), in the primary ink (AC20); then the product link, ingredients and evidence. Links open in the browser.
 struct SuggestionDetails: View {
     let suggestion: Suggestion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Text(suggestion.description)
+                .font(.subheadline)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
             if let link = suggestion.link {
                 // The web links the title; a tap on the title here opens the card, so the link sits inside.
                 Link(destination: link) {
@@ -374,36 +358,6 @@ private struct PriorityBadge: View {
     var body: some View {
         if let label = PlanCardWords.priority[priority] {
             StatusCapsule(label: label, tone: priority)
-        }
-    }
-}
-
-/// The category's symbol on a tinted square.
-struct CategoryIcon: View {
-    let category: String
-
-    var body: some View {
-        let (symbol, tint) = Self.style(for: category)
-        Image(systemName: symbol)
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(tint)
-            .frame(width: 40, height: 40)
-            .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .accessibilityHidden(true)
-    }
-
-    static func style(for category: String) -> (symbol: String, tint: Color) {
-        switch category {
-        case "nutrition": ("fork.knife", .green)
-        case "exercise": ("figure.run", .orange)
-        case "bloodwork": ("drop.fill", .red)
-        case "blood_pressure": ("heart.fill", .pink)
-        case "sleep": ("moon.zzz.fill", .indigo)
-        case "medication": ("pills.fill", .teal)
-        case "screening": ("stethoscope", .blue)
-        case "supplements": ("leaf.fill", .mint)
-        case "skin": ("sun.max.fill", .yellow)
-        default: ("sparkles", .purple)
         }
     }
 }

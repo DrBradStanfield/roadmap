@@ -107,6 +107,19 @@ final class ReviewScreenshots: XCTestCase {
     private func pageSweep() {
         scrollToTop()
         sweep("my health", limit: 45)
+        openedCard()
+    }
+
+    /// A card is closed to its title (US-73 AC18): the Skin topic with its first card opened, then closed again.
+    @MainActor
+    private func openedCard() {
+        scrollToTop()
+        let predicate = NSPredicate(format: "identifier == 'plan.suggestion' AND label BEGINSWITH 'Daily moisturizer'")
+        guard let card = scrollFind(predicate, in: app.buttons) else { return note("no Skin card to open") }
+        scrollUntil(card, isAbove: 0.3)
+        card.tap()
+        shoot("my health card open")
+        card.tap()
     }
 
     /// Every plan step whose words name a medicine, opened, title to sources; and every medication

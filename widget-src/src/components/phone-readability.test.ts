@@ -50,7 +50,7 @@ it.each([320, 390])('AC62 text and jump row at %ipx', width => {
 it.each([320, 390])('AC62 real control boxes at %ipx', width => {
   for (const path of [['mh-pdf', 'button|action-btn'], ['button|btn-primary upload-lab-btn'],
     ['button|chat-embed-threads-btn'], ['mh-sheet', 'button|md-back'],
-    ['suggestion-evidence-row evidence-toggle'], ['stat-card stat-card-clickable', 'span|stat-summary']]) {
+    ['suggestion-card--calm', 'suggestion-head evidence-toggle'], ['stat-card stat-card-clickable', 'span|stat-summary']]) {
     const el = nest('health-tool', ...path);
     expect(cascaded(el, 'min-height', width), path.join(' ')).toBe('44px');
     if (el.matches('.md-back, .stat-summary, .evidence-toggle')) {

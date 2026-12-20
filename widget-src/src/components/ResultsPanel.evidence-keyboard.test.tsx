@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * US-07 AC16: a card's evidence opens from the keyboard. "Why this suggestion?"
- * and a snapshot tile with evidence take the focus, say whether they are open,
- * and Enter or Space opens and closes them as a click does.
+ * US-07 AC16: a card's evidence opens from the keyboard. A card's title row (US-73 AC18: it opens the card,
+ * "Why this suggestion?" and its evidence included) and a snapshot tile with evidence take the focus, say whether
+ * they are open, and Enter or Space opens and closes them as a click does.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
@@ -32,15 +32,19 @@ function plan() {
   const view = render(<ResultsPanel results={results} isValid tiles={statTiles(results, { unitSystem: 'si' })} />);
   return view;
 }
+/** The title rows of the cards that cite sources: each opens its card's reason and references (US-73 AC18). */
+const sourcedHeads = (view: ReturnType<typeof render>) => Array.from(view.container.querySelectorAll<HTMLElement>('.suggestion-head'))
+  .filter((h) => h.querySelector('.suggestion-sources'));
 /** fireEvent returns false when a handler called preventDefault. */
 const key = (el: Element, k: string) => fireEvent.keyDown(el, { key: k });
 
-describe('US-07 AC16: "Why this suggestion?" from the keyboard', () => {
+describe("US-07 AC16: a card's evidence from the keyboard", () => {
   it('is a focusable control that says it is closed', () => {
     const view = plan();
-    const toggles = view.getAllByRole('button', { name: /Why this suggestion\?/ });
+    const toggles = sourcedHeads(view);
     expect(toggles.length).toBeGreaterThan(1);
     for (const t of toggles) {
+      expect(t.getAttribute('role')).toBe('button');
       expect(t.tabIndex).toBe(0);
       expect(t.getAttribute('aria-expanded')).toBe('false');
     }
@@ -48,8 +52,8 @@ describe('US-07 AC16: "Why this suggestion?" from the keyboard', () => {
 
   it('Enter opens the reason and references, Space closes them, and both keep their default from the page', () => {
     const view = plan();
-    const toggle = view.getAllByRole('button', { name: /Why this suggestion\?/ })[0];
-    const section = toggle.closest('.suggestion-evidence-section') as HTMLElement;
+    const toggle = sourcedHeads(view)[0];
+    const section = toggle.closest('.suggestion-subsection') as HTMLElement;
     expect(section.querySelector('.evidence-content')).toBeNull();
     expect(key(toggle, 'Enter')).toBe(false);
     expect(section.querySelector('.evidence-content')).not.toBeNull();
@@ -61,8 +65,8 @@ describe('US-07 AC16: "Why this suggestion?" from the keyboard', () => {
 
   it('another key does nothing, and a click still opens it', () => {
     const view = plan();
-    const toggle = view.getAllByRole('button', { name: /Why this suggestion\?/ })[0];
-    const section = toggle.closest('.suggestion-evidence-section') as HTMLElement;
+    const toggle = sourcedHeads(view)[0];
+    const section = toggle.closest('.suggestion-subsection') as HTMLElement;
     expect(key(toggle, 'a')).toBe(true);
     expect(key(toggle, 'Tab')).toBe(true);
     expect(section.querySelector('.evidence-content')).toBeNull();
@@ -188,7 +192,7 @@ describe('US-07 AC16: the printed plan keeps them', () => {
     expect(printed.querySelector('header .disclaimer + .privacy-notice-link a')?.getAttribute('href')).toBe('https://drstanfield.com/pages/connector-privacy');
     expect(printed.querySelector('h1 + p + p + .disclaimer')?.textContent?.includes('Disclaimer:')).toBe(true);
     // The browser returns from print() on cancellation too. Printing again after opening a reason is identical.
-    fireEvent.click(view.getAllByRole('button', { name: /Why this suggestion\?/ })[0]);
+    fireEvent.click(sourcedHeads(view)[0]);
     const first = html;
     html = '';
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
@@ -201,7 +205,7 @@ describe('US-07 AC16: the printed plan keeps them', () => {
 it('Delete all my data closes every opened reason', async () => {
   const results = calculateHealthResults(inputs)!;
   const view = render(<ResultsPanel results={results} isValid tiles={statTiles(results, { unitSystem: 'si' })} onDeleteData={async () => true}/>);
-  fireEvent.click(view.getAllByRole('button', { name: /Why this suggestion\?/ })[0]);
+  fireEvent.click(sourcedHeads(view)[0]);
   expect(view.container.querySelectorAll('.evidence-content')).toHaveLength(1);
   fireEvent.click(view.getByRole('button', { name: 'Delete all my data' }));
   await waitFor(() => expect(view.container.querySelectorAll('.evidence-content')).toHaveLength(0));
@@ -213,7 +217,7 @@ it('an erase the screen shows without a Delete here closes every opened reason',
   const results = calculateHealthResults(inputs)!;
   const tiles = statTiles(results, { unitSystem: 'si' });
   const view = render(<ResultsPanel results={results} isValid tiles={tiles} shownErase="e1"/>);
-  fireEvent.click(view.getAllByRole('button', { name: /Why this suggestion\?/ })[0]);
+  fireEvent.click(sourcedHeads(view)[0]);
   view.rerender(<ResultsPanel results={results} isValid tiles={tiles} shownErase="e1"/>);
   expect(view.container.querySelectorAll('.evidence-content')).toHaveLength(1);
   view.rerender(<ResultsPanel results={results} isValid tiles={tiles} shownErase="e2"/>);

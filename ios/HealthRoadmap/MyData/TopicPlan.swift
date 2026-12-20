@@ -43,7 +43,7 @@ enum HealthTopic: String, CaseIterable, Identifiable {
         case .sleep: ("bed.double.fill", .cyan)
         case .fitness: ("figure.run", .orange)
         case .bloodPressure: ("heart.fill", .red)
-        // The plan's bloodwork icon (CategoryIcon), in the lipid cards' red.
+        // The bloodwork drop, in the lipid cards' red.
         case .cholesterol: ("drop.fill", .red)
         case .screening: ("stethoscope", .indigo)
         case .skin: ("sun.max.fill", .orange)
@@ -148,10 +148,7 @@ struct HealthPage {
                 cards[.other] = sections.flatMap(\.cards)
                 ownershipLine = sections.compactMap(\.ownershipLine).first
             }
-            for (topic, all) in cards {
-                // Sleep's and Fitness's several general cards read as one, as Nutrition does (Brad 2026-12-09).
-                topics[topic] = Topic(cards: [.sleep, .fitness].contains(topic) ? PlanCard.grouped(all) : all)
-            }
+            for (topic, all) in cards { topics[topic] = Topic(cards: all) }
             if let data, let layout {
                 // Only where a row draws them: a screening group with a question. No row draws a medicine suggestion (US-77).
                 let groups = data.screeningNote == nil ? Set(data.screenings.flatMap(\.groups).filter { !$0.fields.isEmpty }.map(\.id)) : []
@@ -256,8 +253,9 @@ extension MyData {
 
 extension PlanCard {
     /// The card's scroll id on My health, and its List identity: a `.id` on a ForEach row is not
-    /// what List scrolls by, so the banner's scroll found nothing (seen 2026-11-05).
-    var anchor: String { "card.\(id)" }
+    /// what List scrolls by, so the banner's scroll found nothing (seen 2026-11-05). By its first suggestion, so a run of
+    /// cards drawn as one (`PlanCard.grouped`) keeps its first card's anchor, tour tip 2's.
+    var anchor: String { "card.\(suggestions.first?.id ?? "")" }
 
     /// The reduce-alcohol card's question (US-60) goes only to the card holding it; the rest get nil.
     func asking(_ question: AlcoholQuestion) -> AlcoholQuestion? {

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { statTiles } from '@roadmap/health-core/stat-tiles';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { US_SUPPLEMENT_DESCRIPTIONS } from '@roadmap/health-core/suggestions';
 import { US_SUPPLEMENT_REFERENCES } from '@roadmap/health-core/evidence';
@@ -50,40 +50,28 @@ const unknownAge = calculateHealthResults({ heightCm: 175, sex: 'male', weightKg
 const PRODUCT_CARDS = Object.keys(US_PRODUCT_LINES) as (keyof typeof US_PRODUCT_LINES)[];
 const WHO_SENTENCE = "WHO's 2026 dementia guideline";
 
-function show(results = adult) {
-  return render(<ResultsPanel results={results} isValid tiles={results ? statTiles(results, { unitSystem: 'si' }) : []} />);
+/** The plan with every card opened, since a card is closed to its title (US-73 AC18); `closed` leaves them shut. */
+function show(results = adult, closed = false) {
+  const view = render(<ResultsPanel results={results} isValid tiles={results ? statTiles(results, { unitSystem: 'si' }) : []} />);
+  if (!closed) for (const head of view.container.querySelectorAll('.suggestion-head')) fireEvent.click(head);
+  return view;
 }
 function cardById(container: HTMLElement, id: string): HTMLElement {
   const title = adult.suggestions.find((s) => s.id === id)!.title;
-  const card = Array.from(container.querySelectorAll<HTMLElement>('[data-topic="supplements"] .suggestion-card'))
+  const card = Array.from(container.querySelectorAll<HTMLElement>('[data-topic="supplements"] .suggestion-subsection'))
     .find((c) => c.querySelector('.suggestion-title')?.textContent === title);
   if (!card) throw new Error(`no card for ${id}`);
   return card;
 }
 function blockedCardTitles(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('.us-product'))
-    .map((b) => b.closest('.suggestion-card')?.querySelector('.suggestion-title')?.textContent ?? '');
-}
-
-/** A controllable IntersectionObserver: nothing is on screen until `reveal()`. */
-let observed: { cb: IntersectionObserverCallback; el: Element }[] = [];
-class FakeObserver {
-  constructor(private cb: IntersectionObserverCallback) {}
-  observe(el: Element) { observed.push({ cb: this.cb, el }); }
-  disconnect() { observed = observed.filter((o) => o.cb !== this.cb); }
-}
-function reveal() {
-  act(() => {
-    for (const { cb, el } of [...observed]) cb([{ isIntersecting: true, target: el } as IntersectionObserverEntry], {} as IntersectionObserver);
-  });
+    .map((b) => b.closest('.suggestion-subsection')?.querySelector('.suggestion-title')?.textContent ?? '');
 }
 
 beforeEach(() => {
   mocks.shopify.value = true;
   mocks.country.value = 'US';
   mocks.overlay.value = null;
-  observed = [];
-  vi.stubGlobal('IntersectionObserver', FakeObserver);
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
@@ -96,8 +84,8 @@ describe('US-61 AC4/AC5: blocks for a known adult in the US, on the Shopify buil
     for (const id of ['omega3', 'vitamin-d3-k2', 'lycopene', 'hyaluronic-acid', 'taurine', 'glycine', 'magnesium']) {
       expect(cardById(container, 'supplement-' + id).querySelector('.us-product')).toBeNull();
     }
-    // Fiber sits in the grouped Nutrition card, which the overlay never touches.
-    expect(container.querySelector('.grouped-card .us-product')).toBeNull();
+    // Fiber sits in the Nutrition card, which the overlay never touches.
+    expect(container.querySelector('[data-topic="weight"] .us-product')).toBeNull();
     expect(container.querySelectorAll('.us-ownership')).toHaveLength(1);
     expect(container.querySelector('.mh-status, .suggestion-urgent')).toBeNull();
   });
@@ -146,7 +134,6 @@ describe('US-61 AC2: the US card text replaces the base text on the US cards onl
     for (const id of ['supplement-creatine', 'supplement-lutein-zeaxanthin'] as const) {
       const card = cardById(container, id);
       expect(card.querySelector('.suggestion-desc')?.textContent).toBe(US_SUPPLEMENT_DESCRIPTIONS[id]);
-      fireEvent.click(card.querySelector('.evidence-toggle')!);
       const refs = Array.from(card.querySelectorAll('.evidence-refs a')).map((a) => a.getAttribute('href'));
       expect(refs).toEqual(US_SUPPLEMENT_REFERENCES[id]!.map((r) => r.url));
     }
@@ -166,7 +153,6 @@ describe('US-61 AC2: the US card text replaces the base text on the US cards onl
   };
   const whyPanel = (container: HTMLElement, id: string) => {
     const card = cardById(container, id);
-    fireEvent.click(card.querySelector('.evidence-toggle')!);
     return card.querySelector('.evidence-content')!;
   };
 
@@ -210,7 +196,7 @@ describe('US-61 AC7: one ownership line', () => {
     // My health's Supplements section (US-62 AC23): the line after its last card.
     const group = container.querySelector('[data-topic="supplements"]')!;
     expect(group.lastElementChild).toBe(lines[0]);
-    expect(lines[0].previousElementSibling?.querySelector('.suggestion-card')).not.toBeNull();
+    expect(lines[0].previousElementSibling?.matches('.suggestion-card')).toBe(true);
   });
 
   it('the blocks and the line are never printed, on paper or in the PDF clone', () => {
@@ -247,7 +233,7 @@ describe('US-61: placement is us-products.ts\'s alone', () => {
     const blocks = container.querySelectorAll('.us-product');
     expect(blocks).toHaveLength(1);
     expect(blocks[0].closest('[data-topic]')?.getAttribute('data-topic')).not.toBe('supplements');
-    expect(blocks[0].closest('.suggestion-card')?.querySelector('.suggestion-desc')?.textContent).toBe('Stand-in text.');
+    expect(blocks[0].closest('.suggestion-subsection')?.querySelector('.suggestion-desc')?.textContent).toBe('Stand-in text.');
     expect(container.querySelector('[data-topic="supplements"] .us-product')).toBeNull();
     expect(Array.from(container.querySelectorAll('.us-ownership')).map((l) => l.textContent)).toEqual(['Owner line.']);
     expect(container.querySelector('[data-topic="supplements"] .us-ownership')).not.toBeNull();
@@ -255,16 +241,17 @@ describe('US-61: placement is us-products.ts\'s alone', () => {
 });
 
 describe('US-61 AC8: the usage signal carries the product alone', () => {
-  it('counts each product once the Supplements section comes into view, never before', () => {
-    show();
-    expect(mocks.trackProductEvent).not.toHaveBeenCalledWith('us_product_shown', expect.anything());
-    reveal();
-    reveal();
-    const shown = mocks.trackProductEvent.mock.calls.filter(([name]) => name === 'us_product_shown');
-    expect(shown).toEqual([
-      ['us_product_shown', { product: 'microvitamin_plus' }],
-      ['us_product_shown', { product: 'sleep' }],
-    ]);
+  it('counts a product when the card holding its block opens, never on render or on its close', () => {
+    const { container } = show(adult, true);
+    const shown = () => mocks.trackProductEvent.mock.calls.filter(([name]) => name === 'us_product_shown');
+    expect(shown()).toEqual([]);
+    const head = cardById(container, 'supplement-sleep').querySelector('.suggestion-head')!;
+    fireEvent.click(head);
+    expect(shown()).toEqual([['us_product_shown', { product: 'sleep' }]]);
+    fireEvent.click(head);
+    expect(shown()).toHaveLength(1);
+    fireEvent.click(cardById(container, 'supplement-omega3').querySelector('.suggestion-head')!);
+    expect(shown()).toHaveLength(1); // a card with no block counts no product
   });
 
   it('counts a click with the product alone', () => {
@@ -281,7 +268,6 @@ describe('US-61 AC8: the usage signal carries the product alone', () => {
   it('sends nothing outside the US', () => {
     mocks.country.value = 'AU';
     show();
-    reveal();
     expect(mocks.trackProductEvent.mock.calls.filter(([name]) => String(name).startsWith('us_product'))).toEqual([]);
   });
 });

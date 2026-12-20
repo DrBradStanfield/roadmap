@@ -13,12 +13,17 @@ describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const controls = view.container.querySelector('.supplement-name + .supplement-controls')!;
     expect([...controls.children].map(el => el.className)).toEqual(['supplement-dose', 'supplement-unit', 'supplement-remove']);
-    const evidence = view.container.querySelector('.suggestion-evidence-row[role="button"]:has(.guideline-tag)')!;
-    expect(evidence.querySelector('.evidence-label')?.textContent).toContain('Why this suggestion?');
-    const citation = evidence.querySelector('.guideline-tag > span')!;
-    expect(citation.textContent).toBeTruthy();
-    fireEvent.click(citation);
-    expect(evidence.getAttribute('aria-expanded')).toBe('true');
+    // A card opens from its title row (US-73 AC18) to its guideline tags and "Why this suggestion?".
+    const tagged = [...view.container.querySelectorAll<HTMLElement>('.suggestion-head')].find(head => {
+      fireEvent.click(head);
+      const found = !!head.closest('.suggestion-subsection')!.querySelector('.guideline-tag');
+      if (!found) fireEvent.click(head);
+      return found;
+    })!;
+    expect(tagged.getAttribute('aria-expanded')).toBe('true');
+    const opened = tagged.closest('.suggestion-subsection')!;
+    expect(opened.querySelector('.evidence-label')?.textContent).toContain('Why this suggestion?');
+    expect(opened.querySelector('.guideline-tag > span')?.textContent).toBeTruthy();
     const ORDER = ['weight', 'sleep', 'fitness', 'bloodPressure', 'cholesterol', 'screening', 'skin', 'bloodTests', 'supplements', 'other'];
     const shown = topics(view);
     expect(shown).toEqual(ORDER.filter(t => shown.includes(t)));

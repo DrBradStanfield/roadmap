@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+// Owner's rulings 2026-12-21 (US-73 AC24, AC18): every topic's suggestion cards are one component with one look. A run
+// of cards of one category and priority is one card, its suggestions rows divided by a line, and no card carries an
+// icon. A row is closed to its title, "Sources" and the chevron; a press opens the whole description and the rest.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import type { Suggestion } from '@roadmap/health-core/types';
+import type { UsSuggestion } from '@roadmap/health-core/us-products';
+import { PlanCardList } from './PlanCards';
+import { trackProductEvent } from '../lib/server-api';
+import { NO_PLAN } from '../testing/my-health-props';
+
+vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
+afterEach(() => { cleanup(); vi.mocked(trackProductEvent).mockClear(); });
+
+const s = (id: string, category: Suggestion['category'], extra: Partial<UsSuggestion> = {}): UsSuggestion =>
+  ({ id, category, priority: 'info', title: `${id} title`, description: `${id} text`, reason: 'Because.',
+    references: [{ label: 'A source', url: 'https://example.org/a' }], ...extra });
+const card = (x: UsSuggestion) => ({ category: x.category, priority: x.priority, suggestions: [x] });
+
+function drawn(cards: UsSuggestion[]) {
+  const { container } = render(<PlanCardList cards={cards.map(card)} ids={cards.map(c => `mh-card-${c.id}`)} plan={NO_PLAN}/>);
+  return container;
+}
+
+const skin = [s('moisturizer', 'skin'), s('sunscreen', 'skin')];
+const supplements = [s('creatine', 'supplements', { usProduct: { product: 'microvitamin_plus', name: 'MicroVitamin+', line: 'A line.', url: 'https://microvitamin.com/x' } }),
+  s('omega3', 'supplements')];
+
+describe('US-73 AC24: one suggestion card on the web', () => {
+  it.each([['Skin', skin], ['Supplements', supplements]] as const)('%s draws its cards as one card of rows', (_, cards) => {
+    const container = drawn([...cards]);
+    const outer = container.querySelectorAll(':scope > .suggestion-card');
+    expect(outer).toHaveLength(1);
+    expect(outer[0].className).toBe('suggestion-card suggestion-card--calm');
+    const rows = [...outer[0].querySelectorAll('.suggestion-subsection')];
+    expect(rows.map(r => r.querySelector('.suggestion-title')?.textContent)).toEqual(cards.map(c => c.title));
+    // Each card keeps its own DOM id (US-09 AC7d) inside the one card.
+    expect([...outer[0].querySelectorAll('.mh-card')].map(el => el.id)).toEqual(cards.map(c => `mh-card-${c.id}`));
+  });
+
+  it('a Skin row and a Supplements row are the same component, with the same classes and no icon', () => {
+    const classes = (cards: UsSuggestion[]) => {
+      const container = drawn(cards);
+      const rows = [...container.querySelectorAll('.suggestion-subsection')];
+      for (const row of rows) expect(row.querySelector('svg, img, .section-icon, [data-icon]')).toBeNull();
+      const result = rows.map(r => r.className);
+      cleanup();
+      return result;
+    };
+    const skinRows = classes(skin);
+    expect(skinRows[0]).toBe('suggestion-subsection');
+    expect(classes(supplements)).toEqual(skinRows);
+  });
+
+  it('the supplement row carries its product block as content of the same row, shown once it is opened', () => {
+    const container = drawn(supplements);
+    expect(container.querySelector('.us-product')).toBeNull();
+    fireEvent.click(within(container).getByRole('button', { name: 'creatine title' }));
+    const block = container.querySelector('.us-product')!;
+    expect(block.closest('.suggestion-subsection')?.querySelector('.suggestion-title')?.textContent).toBe('creatine title');
+  });
+
+  it('a change of category or priority starts a new card, in order', () => {
+    const container = drawn([s('fiber', 'nutrition'), s('protein', 'nutrition'), s('walk', 'exercise'),
+      s('check', 'exercise', { priority: 'attention' })]);
+    const outer = [...container.querySelectorAll(':scope > .suggestion-card')];
+    expect(outer.map(c => [...c.querySelectorAll('.suggestion-title')].map(t => t.textContent)))
+      .toEqual([['fiber title', 'protein title'], ['walk title'], ['check title']]);
+  });
+
+  it.each([['Skin', skin], ['Supplements', supplements]] as const)('%s: closed by default to the title and "Sources"; a press opens all of it, a second closes it', (_, cards) => {
+    const container = drawn([...cards]);
+    const first = cards[0];
+    // Closed: the title, the Sources mark and the chevron; none of the description.
+    expect(container.textContent).not.toContain(first.description);
+    expect(container.querySelector('.suggestion-desc, .evidence-content, .us-product')).toBeNull();
+    const head = within(container).getByRole('button', { name: first.title, expanded: false });
+    expect(head.querySelector('.suggestion-sources')?.textContent).toBe('Sources');
+    fireEvent.click(head);
+    const row = head.closest('.suggestion-subsection')!;
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(row.querySelector('.suggestion-desc')?.textContent).toBe(first.description);
+    expect(row.querySelector('.evidence-reason')?.textContent).toBe('Because.');
+    expect([...row.querySelectorAll('.evidence-refs a')].map(a => a.getAttribute('href'))).toEqual(['https://example.org/a']);
+    // Each row opens on its own: the next stays closed.
+    expect(container.querySelectorAll('.suggestion-open')).toHaveLength(1);
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(row.querySelector('.suggestion-desc, .evidence-content')).toBeNull();
+  });
+
+  it('a card with nothing beyond its description is closed too, and opens to it', () => {
+    const container = drawn([s('plain', 'sleep', { reason: undefined, references: undefined })]);
+    expect(container.querySelector('.suggestion-desc')).toBeNull();
+    expect(container.querySelector('.suggestion-sources')).toBeNull();
+    fireEvent.keyDown(within(container).getByRole('button', { name: 'plain title' }), { key: 'Enter' });
+    expect(container.querySelector('.suggestion-desc')?.textContent).toBe('plain text');
+    expect(container.querySelector('.evidence-content')).toBeNull();
+  });
+
+  it("sends suggestion_opened with the card's category on each opening: never on render or close, never a title or id", () => {
+    const container = drawn([s('moisturizer', 'skin'), s('omega3', 'supplements')]);
+    const opened = () => vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'suggestion_opened');
+    expect(opened()).toEqual([]);
+    const head = within(container).getByRole('button', { name: 'moisturizer title' });
+    fireEvent.click(head);
+    expect(opened()).toEqual([['suggestion_opened', { category: 'skin' }]]);
+    fireEvent.click(head);
+    expect(opened()).toHaveLength(1);
+    fireEvent.keyDown(head, { key: 'Enter' });
+    fireEvent.click(within(container).getByRole('button', { name: 'omega3 title' }));
+    expect(opened()).toEqual([['suggestion_opened', { category: 'skin' }], ['suggestion_opened', { category: 'skin' }],
+      ['suggestion_opened', { category: 'supplements' }]]);
+  });
+});

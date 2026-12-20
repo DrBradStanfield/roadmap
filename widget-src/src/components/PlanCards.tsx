@@ -77,46 +77,6 @@ function StatCard({ openKey, label, value, status, evidence }: {
   );
 }
 
-function suggestionHasEvidence(suggestion: Suggestion): boolean {
-  return !!(suggestion.reason || (suggestion.references && suggestion.references.length > 0));
-}
-
-function SuggestionEvidence({ suggestion, open, onToggle }: { suggestion: Suggestion; open: boolean; onToggle: () => void }) {
-  const hasEvidence = suggestionHasEvidence(suggestion);
-  const label = useId();
-  const hasGuidelines = suggestion.guidelines && suggestion.guidelines.length > 0;
-
-  if (!hasGuidelines && !hasEvidence) return null;
-
-  return (
-    <div className="suggestion-evidence-section">
-      <div className={`suggestion-evidence-row${hasEvidence ? ' evidence-toggle' : ''}`}
-        {...evidenceToggle(open, hasEvidence ? onToggle : undefined, label)}>
-        {hasGuidelines && suggestion.guidelines!.map(g => (
-          <span key={g} className="guideline-tag"><span>{g}</span></span>
-        ))}
-        {hasEvidence && (
-          <span id={label} className="evidence-label">{open ? '▾' : '▸'} {WHY_THIS_SUGGESTION}</span>
-        )}
-      </div>
-      {open && hasEvidence && (
-        <div className="evidence-content">
-          {suggestion.reason && <p className="evidence-reason">{suggestion.reason}</p>}
-          {suggestion.references && suggestion.references.length > 0 && (
-            <div className="evidence-refs">
-              {suggestion.references.map(ref => (
-                <a key={ref.url} href={ref.url} target="_blank" rel="noopener noreferrer">
-                  {ref.label}
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** US-61 AC4: Brad's product on a US adult's supplement card, at the card's foot. Never printed. */
 function UsProductBlockView({ block }: { block: UsProductBlock }) {
   return (
@@ -135,40 +95,55 @@ function UsProductBlockView({ block }: { block: UsProductBlock }) {
   );
 }
 
-export function SuggestionCard({ suggestion, alcoholQuestion, usBlock, grouped }: {
-  suggestion: Suggestion; alcoholQuestion?: AlcoholQuestion; usBlock?: UsProductBlock; grouped?: boolean;
+/** One suggestion, a row of its card, the same for every topic (owner's rulings 2026-12-21). Closed, it shows its title,
+ *  a quiet "Sources" when it cites any, and the chevron; the title row opens it (US-73 AC18): the whole description,
+ *  the details, then any block or control it carries (US-61's product, US-60's Dismiss). Each row opens on its own. */
+export function SuggestionCard({ suggestion, alcoholQuestion, usBlock }: {
+  suggestion: Suggestion; alcoholQuestion?: AlcoholQuestion; usBlock?: UsProductBlock;
 }) {
-  const [evidenceOpen, toggleOpen] = useOpenEvidence(suggestion.id);
+  const [open, flip] = useOpenEvidence(suggestion.id);
+  // US-73 AC18's usage signal on each opening, never a close or a render: the category alone. US-61 AC8: the product
+  // block counts as seen when its card opens (trackProductEvent keeps one per product per tab session).
+  const toggle = () => {
+    if (!open) {
+      trackProductEvent('suggestion_opened', { category: suggestion.category });
+      if (usBlock) trackProductEvent('us_product_shown', { product: usBlock.product });
+    }
+    flip();
+  };
   const dismiss = alcoholDismiss(suggestion, alcoholQuestion);
-  const hasEvidence = suggestionHasEvidence(suggestion);
-  const isSupplementCard = suggestion.category === 'supplements';
-  const isSkinCard = suggestion.category === 'skin';
-  const toggleEvidence = hasEvidence ? toggleOpen : undefined;
-  const base = grouped ? 'suggestion-subsection' : 'suggestion-card';
+  const title = useId();
+  const references = suggestion.references ?? [];
+  const guidelines = suggestion.guidelines ?? [];
   return (
-    <div className={`${base} suggestion-card--calm${isSupplementCard ? ' supplement-card' : ''}${isSkinCard ? ' skin-card' : ''}${hasEvidence ? ' ' + base + '-clickable' : ''}`}>
-      {dismiss && <div className={grouped ? 'suggestion-subsection-actions' : 'suggestion-header'}>{dismiss}</div>}
-      <div className="suggestion-body" onClick={toggleEvidence}>
-        <h4 className="suggestion-title">
-          {suggestion.link ? (
-            <a href={suggestion.link} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}>
-              {suggestion.title}
-            </a>
-          ) : (
-            suggestion.title
-          )}
-        </h4>
+    <div className="suggestion-subsection">
+      {/* The control holds only text, never a link (US-07 AC16a). */}
+      <div className="suggestion-head evidence-toggle" {...evidenceToggle(open, toggle, title)}>
+        <h4 className="suggestion-title" id={title}>{suggestion.title}</h4>
+        {references.length > 0 && <span className="suggestion-sources">Sources</span>}
+        <span className="suggestion-chevron" aria-hidden="true">{open ? '▴' : '▾'}</span>
+      </div>
+      {open && <div className="suggestion-open">
         <p className="suggestion-desc">{suggestion.description}</p>
+        {suggestion.link && <a className="suggestion-link" href={suggestion.link} target="_blank" rel="noopener noreferrer">View product</a>}
         {suggestion.ingredients && suggestion.ingredients.length > 0 && (
           <ul className="suggestion-ingredients">
-            {suggestion.ingredients.map(ing => (
-              <li key={ing}>{ing}</li>
-            ))}
+            {suggestion.ingredients.map(ing => <li key={ing}>{ing}</li>)}
           </ul>
         )}
-      </div>
-      {hasEvidence && <SuggestionEvidence suggestion={suggestion} open={evidenceOpen} onToggle={toggleEvidence!} />}
-      {usBlock && <UsProductBlockView block={usBlock} />}
+        {guidelines.length > 0 && <div className="suggestion-evidence-row">
+          {guidelines.map(g => <span key={g} className="guideline-tag"><span>{g}</span></span>)}
+        </div>}
+        {(suggestion.reason || references.length > 0) && <div className="evidence-content">
+          <p className="evidence-label">{WHY_THIS_SUGGESTION}</p>
+          {suggestion.reason && <p className="evidence-reason">{suggestion.reason}</p>}
+          {references.length > 0 && <div className="evidence-refs">
+            {references.map(ref => <a key={ref.url} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.label}</a>)}
+          </div>}
+        </div>}
+        {usBlock && <UsProductBlockView block={usBlock} />}
+        {dismiss}
+      </div>}
     </div>
   );
 }
@@ -180,18 +155,23 @@ export function cardIdAt(ids: readonly string[], i: number): string {
   return `mh-card-at-${i}`;
 }
 
-/** One topic's cards, each with its DOM id (`ids`, in the same order); a grouped card as one card (US-62 AC18). */
+/** One topic's cards, each with its DOM id (`ids`, in the same order). Each run of one category and priority is one
+ *  card, its suggestions as rows with a line between, in every topic (owner's ruling 2026-12-21; the iPhone's
+ *  `PlanCard.grouped`). No card carries an icon: the topic's heading does. */
 export function PlanCardList({ cards, ids, plan }: { cards: ReadonlyArray<TopicCard<UsSuggestion>>; ids: readonly string[]; plan: PlanView }) {
-  return <>{cards.map((card, i) => {
-    const id = cardIdAt(ids, i);
-    const grouped = card.suggestions.length > 1;
-    const contents = card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} grouped={grouped}
-      alcoholQuestion={plan.alcoholQuestion} usBlock={s.usProduct}/>);
-    return <div key={id} id={id} className="mh-card">
-      {grouped ? <div className="suggestion-card grouped-card suggestion-card--calm"><div className="grouped-subsections">{contents}</div></div> : contents}
+  const runs: { card: TopicCard<UsSuggestion>; id: string }[][] = [];
+  cards.forEach((card, i) => {
+    const run = runs.at(-1);
+    const entry = { card, id: cardIdAt(ids, i) };
+    if (run && run[0].card.category === card.category && run[0].card.priority === card.priority) run.push(entry);
+    else runs.push([entry]);
+  });
+  return <>{runs.map(run => <div key={run[0].id} className="suggestion-card suggestion-card--calm">
+    {run.map(({ card, id }) => <div key={id} id={id} className="mh-card">
+      {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} usBlock={s.usProduct}/>)}
       {card.suggestions.some(s => s.id === 'measure-waist') && <ReadingLink link={aboutPage('waist')}/>}
-    </div>;
-  })}</>;
+    </div>)}
+  </div>)}</>;
 }
 
 /** The plan's tiles (US-25 AC22), under the onboarding while it runs (US-62 AC25). */
