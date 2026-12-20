@@ -92,6 +92,11 @@ struct MetricDetailView: View {
             case .guideOnly:
                 EmptyView()
             }
+            // The eGFR row's value on the page it opens, when that is not its own history: a calculated eGFR on creatinine's,
+            // plain, with its day, source and the value before it (US-77 AC46, the engine's `myData.planRows.egfrOnPage`).
+            if let egfr = Self.egfrShown(on: row, in: store.myData) {
+                Section { MyDataView.egfrValueRow(egfr) }
+            }
             // eGFR's two histories, each a link from the other's page, so a lab eGFR is always
             // reachable for correction (US-73 AC7, US-25 AC9).
             if let other = Self.otherEgfr(row, in: store.myData) {
@@ -175,12 +180,24 @@ struct MetricDetailView: View {
             ?? (data.psa.id == row.id ? data.psa : nil) ?? data.labTests?.first { $0.id == row.id }
     }
 
+    /// The eGFR this page shows, on the page the engine names (`planRows.egfrOnPage`); none from an engine without it.
+    static func egfrShown(on row: MyData.Row, in data: MyData?) -> EgfrRow? {
+        guard let data, let page = data.planRows?.value?.egfrOnPage, page == row.id else { return nil }
+        return data.egfr?.value
+    }
+
     /// Creatinine's page links to the lab's printed eGFR results, when the record holds them (US-73 AC7).
     static func otherEgfr(_ row: MyData.Row, in data: MyData?) -> (title: String, row: MyData.Row)? {
         guard let data, row.metric == "creatinine", row.series == nil,
               let lab = data.labTests?.first(where: { $0.series == "lab" && $0.metric == "egfr" }) else { return nil }
         return ("Lab eGFR results", lab)
     }
+
+    /// A chart and its range picker need two reading days; one day shows the value alone (US-77 AC47).
+    static func drawsChart(_ chart: ChartData) -> Bool { Set(chart.days).count >= 2 }
+
+    /// Under a single reading's value.
+    static let oneReading = "A trend shows once there is another reading."
 
     /// Why a page with values draws no line: units that vary between reports, as the web says it
     /// (HistoryPanel.tsx MixedUnitsNote), or no value to draw yet.
@@ -208,8 +225,14 @@ struct MetricDetailView: View {
         let latest = chart.history.rows.first(where: \.isActive)
         return Section {
             VStack(alignment: .leading, spacing: 12) {
-                if let newest = chart.last {
+                if let newest = chart.last, Self.drawsChart(chart) {
                     rangedChart(chart, newest: newest, latest: latest)
+                } else if chart.last != nil {
+                    // One reading day: the value, its unit and day, and when a trend shows; no empty chart or range picker
+                    // (US-77 AC47). Any recorded medication change still shows.
+                    headline(latest, unit: chart.history.unit)
+                    Text(Self.oneReading).font(.subheadline).foregroundStyle(.secondary)
+                    MedicationMarkerList(markers: chart.markers)
                 } else {
                     headline(latest, unit: latest?.unit ?? chart.history.unit)
                     Text(Self.noChart(chart.history)).font(.subheadline).foregroundStyle(.secondary)

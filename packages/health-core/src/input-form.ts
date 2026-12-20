@@ -290,6 +290,23 @@ export const SUPPLEMENT_TEXT = {
   addPlaceholder: 'Add another supplement...',
 } as const;
 
+/** My health's Supplements topic, the same on both clients (US-73 AC19): the parts in order, what the person takes
+ *  (with the add control) before the general supplement cards, each under its own heading; and the add control's words,
+ *  "Add a supplement" until one is taken, then "Add another supplement". */
+export interface SupplementLayout {
+  order: Array<'taking' | 'cards'>;
+  taking: string;
+  cards: string;
+  add: string;
+}
+
+export function supplementLayout(takingCount: number): SupplementLayout {
+  return {
+    order: ['taking', 'cards'], taking: 'What you take', cards: 'About supplements',
+    add: takingCount === 0 ? 'Add a supplement' : 'Add another supplement',
+  };
+}
+
 /** The dose units a supplement row offers. */
 export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop'] as const;
 

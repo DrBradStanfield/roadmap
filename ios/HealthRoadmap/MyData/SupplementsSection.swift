@@ -5,11 +5,15 @@ import SwiftUI
 /// Stopping is a soft stop (status "stopped", a history row), never a
 /// removal, and a stopped one can be taken again. The list, its names and its
 /// units come from health-core. The web twin is InputPanel.tsx renderSupplements.
-/// On My health, under the Supplements heading and its cards, with no intro or quick-add
-/// chips (US-73 AC10); the add sheet lists the same featured ones.
+/// On My health, with no intro or quick-add chips (US-73 AC10), before the general cards under the engine's heading
+/// (US-73 AC19); the add sheet lists the same featured ones.
 struct SupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
+    /// Over the list, the engine's ("What you take"); none from an engine without the layout.
+    var heading: String?
+    /// The add control's words, the engine's ("Add a supplement" until one is taken); an engine without them says as before.
+    var add: String?
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     /// Opens a supplement's sheet or the add sheet, held by MyDataView (US-73 AC17).
     let show: (MyDataView.Up) -> Void
@@ -22,7 +26,9 @@ struct SupplementsSection: View {
                 Button { show(.supplement(row)) } label: { SupplementRow(row: row) }
                     .tint(.primary)
             }
-            Button { show(.sheet(.addSupplement)) } label: { Label("Add another supplement", systemImage: "plus.circle.fill") }
+            Button { show(.sheet(.addSupplement)) } label: { Label(add ?? "Add another supplement", systemImage: "plus.circle.fill") }
+        } header: {
+            if let heading { PartHeading(text: heading) }
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
 
@@ -78,5 +84,15 @@ private struct SupplementRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A heading inside a topic, over one part of it (Supplements' "What you take"): sentence case, in the primary ink
+/// (`Color.primary`: a section header turns the hierarchical `.primary` grey).
+struct PartHeading: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.headline).foregroundStyle(Color.primary).textCase(nil).accessibilityAddTraits(.isHeader)
     }
 }

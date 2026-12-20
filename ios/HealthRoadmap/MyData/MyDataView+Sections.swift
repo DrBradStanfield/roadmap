@@ -23,18 +23,19 @@ extension MyDataView {
     /// One topic as every section draws it: its heading, its rows, its cards (with `footer` under
     /// them), then anything after (a section's medicines), its question cards where `HealthPage.Questions` puts them.
     @ViewBuilder
-    func topicSection(_ topic: HealthTopic, _ page: HealthPage, footer: String? = nil,
+    func topicSection(_ topic: HealthTopic, _ page: HealthPage, cardsHeading: String? = nil, footer: String? = nil,
                               @ViewBuilder rows: () -> some View = { EmptyView() },
                               @ViewBuilder after: () -> some View = { EmptyView() }) -> some View {
         let questions = page.questions[topic] ?? HealthPage.Questions()
         let cards = page[topic].cards
+        let above = Array(cards.prefix(questions.cardsAbove))
         let below = Array(cards.dropFirst(questions.cardsAbove))
         heading(topic)
         rows()
         questionCards(questions.underRows, topic)
-        cardSection(Array(cards.prefix(questions.cardsAbove)), page: page, footer: below.isEmpty ? footer : nil)
+        cardSection(above, page: page, heading: cardsHeading, footer: below.isEmpty ? footer : nil)
         questionCards(questions.amongCards, topic)
-        cardSection(below, page: page, footer: footer)
+        cardSection(below, page: page, heading: above.isEmpty ? cardsHeading : nil, footer: footer)
         after()
         questionCards(questions.last, topic)
     }
@@ -76,7 +77,7 @@ extension MyDataView {
     /// review prompt waits for (US-25 AC10); the first Weight & diabetes card carries tour tip 2.
     /// The missing-waist card has a row under it to the measuring steps.
     @ViewBuilder
-    private func cardSection(_ cards: [PlanCard], page: HealthPage, footer: String? = nil) -> some View {
+    private func cardSection(_ cards: [PlanCard], page: HealthPage, heading: String? = nil, footer: String? = nil) -> some View {
         if !cards.isEmpty {
             Section {
                 ForEach(cards, id: \.anchor) { card in
@@ -90,6 +91,8 @@ extension MyDataView {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
+            } header: {
+                if let heading { PartHeading(text: heading) }
             } footer: {
                 if let footer { Text(footer).accessibilityIdentifier("plan.ownershipLine") }
             }
@@ -101,6 +104,17 @@ extension MyDataView {
     private func cardFoot(for card: PlanCard) -> AnyView? {
         guard card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) else { return nil }
         return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
+    }
+
+    /// Supplements as the engine lays them out (`myData.supplements.layout`, US-73 AC19): what the person takes and the
+    /// add control under its heading, then the general cards under theirs, in the engine's order. An engine without
+    /// the layout draws the cards first, then the list, as before.
+    @ViewBuilder
+    func supplementsTopic(_ page: HealthPage, layout: SupplementLayout?, @ViewBuilder taking: () -> some View) -> some View {
+        let first = layout?.order.first == "taking"
+        let list = taking()
+        topicSection(.supplements, page, cardsHeading: layout?.cards, footer: page.ownershipLine,
+                     rows: { if first { list } }, after: { if !first { list } })
     }
 
     /// Weight & diabetes (Brad, round 2): waist-to-height, weight with its BMI, HbA1c.
@@ -163,9 +177,13 @@ extension MyDataView {
     /// The eGFR row under creatinine, as main draws it: label "eGFR", "Lab result" or "Calculated" before the date, the
     /// previous value and trend, in creatinine's tint; no stage word, colour or range (Brad 2026-12-09).
     func egfrRow(_ egfr: (data: EgfrRow, page: MyData.Row), column: ValueRow.Column) -> some View {
-        metric(egfr.page, label: ValueRow(label: "eGFR", value: egfr.data.value, unit: egfr.data.unit, day: egfr.data.day,
-                                          target: egfr.data.source == "lab" ? "Lab result" : "Calculated", previous: egfr.data.previous,
-                                          trend: egfr.data.trend, tint: MetricChart.colors(for: "creatinine")[0], column: column))
+        metric(egfr.page, label: Self.egfrValueRow(egfr.data, column: column))
+    }
+
+    /// The eGFR as a row, on My health and on the page its row opens (US-77 AC46).
+    static func egfrValueRow(_ egfr: EgfrRow, column: ValueRow.Column? = nil) -> ValueRow {
+        ValueRow(label: "eGFR", value: egfr.value, unit: egfr.unit, day: egfr.day, target: egfr.source == "lab" ? "Lab result" : "Calculated",
+                 previous: egfr.previous, trend: egfr.trend, tint: MetricChart.colors(for: "creatinine")[0], column: column)
     }
 
     /// The reduce-alcohol card's question (US-60), as the plan cards ask it. The engine's plan decides
