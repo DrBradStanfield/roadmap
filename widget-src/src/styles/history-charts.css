@@ -1,32 +1,16 @@
-/* Previous Value Label (longitudinal fields) */
-.previous-value {
+.health-tool button.previous-value {
   display: block;
-  font-size: 13px;
+  margin-top: 6px;
+  padding: 0;
+  background: none;
+  border: 0;
   color: var(--color-brand-text);
-  margin-top: 4px;
-  font-style: italic;
-  text-decoration: none;
-}
-
-.field-meta .previous-value {
-  display: inline;
-  margin-top: 0;
-  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .field-meta .field-hint {
   font-size: inherit;
-}
-
-.field-meta .field-hint + .previous-value::before {
-  content: '|';
-  margin-right: 8px;
-  color: #ccc;
-  font-style: normal;
-}
-
-.previous-value:hover {
-  text-decoration: underline;
 }
 
 /* A saved value's reference under the weight box */
@@ -80,68 +64,6 @@
   flex: 1;
 }
 
-/* Save button in account status area */
-/* History Panel */
-.history-panel {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
-    Ubuntu, Cantarell, sans-serif;
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 24px;
-  color: var(--color-text);
-}
-
-.history-panel h2 {
-  font-size: 24px;
-  font-weight: 600;
-  margin: 0 0 20px;
-  color: var(--color-text-heading);
-}
-
-.history-section-title {
-  font-size: 20px;
-  font-weight: 600;
-  margin: 32px 0 16px;
-  padding-top: 24px;
-  border-top: 1px solid var(--color-gray-border);
-  color: var(--color-text-heading);
-}
-
-.metric-selector {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-bottom: 24px;
-  padding: 16px;
-  background: #f8f9fa;
-  border-radius: 8px;
-}
-
-.metric-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-gray-dark);
-  cursor: pointer;
-  user-select: none;
-}
-
-.metric-checkbox input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-}
-
-.metric-color-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
 .metric-chart-container {
   margin-bottom: 24px;
   padding: 16px;
@@ -162,8 +84,7 @@
   height: 250px;
 }
 
-.history-loading,
-.history-empty {
+.history-loading {
   text-align: center;
   padding: 48px 24px;
   color: var(--color-gray-medium);
@@ -175,7 +96,8 @@
    theme's list margins, bullets and paragraph spacing. Numbers match the
    on-canvas pin labels. */
 .metric-chart-events.metric-chart-events {
-  list-style: decimal inside;
+  list-style: none;
+  counter-reset: chart-event;
   margin: 8px 0 0;
   padding: 0;
   font-size: 13px;
@@ -183,8 +105,16 @@
   color: var(--color-text-secondary);
 }
 .metric-chart-events.metric-chart-events li {
+  /* The number sits beside its line at every width; a wide line wraps in its own column. */
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr);
+  align-items: center;
+  counter-increment: chart-event;
   margin: 0;
   padding: 0;
+}
+.metric-chart-events.metric-chart-events li::before {
+  content: counter(chart-event) ".";
 }
 .metric-chart-events.metric-chart-events button {
   appearance: none;
@@ -196,7 +126,8 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  max-width: 100%;
+  width: 100%;
+  min-height: 44px;
   overflow-wrap: anywhere;
 }
 .metric-chart-events.metric-chart-events button[aria-pressed="true"],

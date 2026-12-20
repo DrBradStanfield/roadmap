@@ -1,7 +1,6 @@
 // The lines about a saved reading under an open field: "Previous:" or "Replaces"
 // over a typed value, and, under the onboarding's height and weight row, what
 // the plan still uses once a saved weight is cleared from its box (US-62 AC38).
-import type { MouseEvent } from 'react';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { formatShortDate } from '../lib/constants';
@@ -27,14 +26,13 @@ export function WeightStillCounts({ previous, shown, onOpen }: {
   onOpen: (subject: ValueSubject, from?: Element) => void;
 }) {
   if (!previous) return null;
-  const open = (e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); onOpen({ kind: 'core', metric: 'weight' }, e.currentTarget); };
   return (
     <p id={WEIGHT_STILL_COUNTS_ID} className="weight-still-counts">
       {savedToday(previous.recordedAt)
         ? `Your plan still uses today's ${shown}. Type a new weight, or correct it in `
         : <>Your plan still uses {shown} from <span className="nowrap">{formatShortDate(previous.recordedAt)}</span>. Type a new weight, or correct this one in </>}
       {/* Kept together, so the link never ends a line alone. */}
-      <span className="nowrap">your <a href="#health-history" onClick={open}>weight history</a>.</span>
+      <span className="nowrap">your <button type="button" onClick={e => onOpen({ kind: 'core', metric: 'weight' }, e.currentTarget)}>weight history</button>.</span>
     </p>
   );
 }

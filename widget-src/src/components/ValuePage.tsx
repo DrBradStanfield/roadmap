@@ -1,10 +1,12 @@
 // A value's page (US-62 AC10), opened from its My health row: the
 // chart, the full history, Add and Correct. Built on what exists: the chart
-// is the history panel's (lazy, as the lightbox loads it), each saved value
+// loads lazily, each saved value
 // is the grids' saved-value editor (ValueCell), a core Add goes through the
 // grids' save (`SaveTask` → HealthTool → matrix-save), and a lab test's Add
 // is the grid's own AddLabTest. No save path of its own.
 
+import type { FileMedication } from '@roadmap/health-core/roadmap-file';
+import { medicationAnnotations, medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { chartState, valueReadings } from '@roadmap/health-core/chart-state';
 import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
@@ -43,13 +45,14 @@ import { PlanTile } from './PlanCards';
 import { historyLazy } from './history-chunk';
 import type { ApiLabValue } from '../lib/api-types';
 
-// The chart library loads with the chart, never with the form (as the history lightbox loads it).
+// The chart library loads with the chart, never with the form.
 const timeSeriesChart = historyLazy('TimeSeriesChart');
 const mixedUnitsNote = historyLazy('MixedUnitsNote');
 
 interface ValuePageProps {
   subject: ValueSubject;
   /** The vitals and blood-test rows, as the grids read them. */
+  medicationHistory?: FileMedication[];
   history: ApiMeasurement[];
   labValues: ApiLabValue[];
   ctx: RowContext;
@@ -70,7 +73,7 @@ interface ValuePageProps {
   onWeightAnswered?: () => void;
 }
 
-export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered }: ValuePageProps) {
+export function ValuePage({ subject, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   // The page opens at its own top (Back), clear of the theme's sticky header, with its title
@@ -97,6 +100,9 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
   const latestLab = lab && labValues.find(v => v.id === lab.points[lab.points.length - 1].id);
   const range = latestLab && printedRange(latestLab.referenceLow ?? null, latestLab.referenceHigh ?? null);
 
+  const annotations = useMemo(() => metric && medicationHistory?.length
+    ? medicationAnnotations(medicationChanges(medicationHistory))[metric] : undefined,
+    [metric, medicationHistory, medicationHistory?.length]);
   const readings = valueReadings(subject.kind === 'lab' ? lab : history, key);
 
   // The chart's points, oldest first, in the units shown; a pressure draws both halves.
@@ -173,14 +179,15 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
       )}
 
       {chart.kind === 'single' && <p className="md-page-empty">{chart.line}</p>}
-      {(lab?.mixedUnits || chart.kind === 'chart') && (
+      {(lab?.mixedUnits || chart.kind === 'chart' || (chart.kind === 'single' && !!annotations?.length)) && (
         // A chart that cannot load (offline, its chunk refused) or throws while drawing says so in its place only (US-62 AC37).
         <ErrorBoundary feature="value_page_chart" fallback={
           <p className="md-page-empty">The chart could not load. Check your connection, then reload the page to see it.</p>
         }>
           <Suspense fallback={<p className="history-loading">Loading chart…</p>}>
             {lab?.mixedUnits && <MixedUnitsNote label={label} units={[...new Set(lab.points.map(p => p.unit))]}/>}
-            {charts.map(c => <TimeSeriesChart key={c.title} title={c.title} showTitle={c.title !== label} data={c.data} maxDecimals={metric ? cellDecimalPlaces(metric, unit) : undefined} unit={c.unit} color={c.color}/>)}
+            {charts.map(c => <TimeSeriesChart key={c.title} title={c.title} showTitle={c.title !== label} data={c.data}
+              annotations={annotations} single={chart.kind === 'single'} maxDecimals={metric ? cellDecimalPlaces(metric, unit) : undefined} unit={c.unit} color={c.color}/>)}
           </Suspense>
         </ErrorBoundary>
       )}

@@ -22,13 +22,16 @@ type Screen = NonNullable<ReturnType<typeof recordScreen>>;
 type Question = NonNullable<Screen['plan']['questions']>['cards'][number];
 type Dose = { kind: 'empty' } | { kind: 'listed'; mg: number } | { kind: 'typed'; text: string } | { kind: 'unknown' };
 type Medicine = { kind: 'medicine'; row: MedicineRow; status: MedicineStatus; drug: string | null; dose: Dose; opener: HTMLElement };
-export type Sheet = { kind: 'closed' } | Medicine | { kind: 'question' | 'screening'; id: string; opener: HTMLElement };
-type Action = Exclude<Sheet, Medicine> | { kind: 'medicine'; row: MedicineRow; opener: HTMLElement }
+export type Sheet = { kind: 'closed' } | Medicine | { kind: 'released'; id: string; opener: HTMLElement } | { kind: 'question' | 'screening'; id: string; opener: HTMLElement };
+type Action = Exclude<Sheet, Medicine | { kind: 'released' }> | { kind: 'open' | 'close' | 'drop' } | { kind: 'medicine'; row: MedicineRow; opener: HTMLElement }
   | { kind: 'status'; status: MedicineStatus } | { kind: 'drug'; drug: string } | { kind: 'dose'; dose: Dose };
-type Send = (event: Action) => void;
+export type Send = (event: Action) => void;
 
 export function sheetTransition(state: Sheet, event: Action): Sheet {
   switch (event.kind) {
+    case 'open': return state.kind === 'screening' ? { ...state, kind: 'released' } : state;
+    case 'close': return state.kind === 'released' ? { ...state, kind: 'screening' } : state;
+    case 'drop': return state.kind === 'released' ? { kind: 'closed' } : state;
     case 'question': case 'screening': case 'closed': return event;
     case 'medicine': {
       const { row } = event;
@@ -52,11 +55,11 @@ export function sheetTransition(state: Sheet, event: Action): Sheet {
   }
 }
 
-function Dialog({ reading, title, opener, send, children, actions }: {
-  reading?: FormSlots['reading']; title: string; opener: HTMLElement; send: Send; children: ReactNode; actions?: ReactNode;
+function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
+  pageOpen?: boolean; reading?: FormSlots['reading']; title: string; opener: HTMLElement; send: Send; children: ReactNode; actions?: ReactNode;
 }) {
   const id = useId();
-  const ref = useModalDialog(opener);
+  const ref = useModalDialog(opener, { suspended: pageOpen });
   const close = () => send({ kind: 'closed' });
   return <dialog className="mh-sheet" ref={ref} aria-labelledby={id} onCancel={event => {
     if (!reading) return close();
@@ -223,7 +226,7 @@ export function RecordSheet({ reading, state, send, screen, plan, save, fields }
   const suggestions = plan.layout?.screenings.find(g => g.group === id)?.suggestions ?? [];
   const view = 'sections' in screen.plan && screen.plan.screeningViews.find(v => v.screening === id);
   const past = Object.entries(screen.myData.screeningHistory).find(([key]) => key === id)?.[1].filter(entry => !entry.current);
-  return <Dialog reading={reading} title={group.title || section.title} opener={opener} send={send}>
+  return <Dialog pageOpen={state.kind === 'released'} reading={reading} title={group.title || section.title} opener={opener} send={send}>
     <PlanCardList cards={suggestions.map(s => ({ ...s, suggestions: [s] }))} ids={suggestions.map((_, i) => 'mh-test-' + i)} plan={plan}/>
     {suggestions.map(s => authority(s) && <p key={s.id} className="md-row-meta">{authority(s)}</p>)}
     {fields({ ...section, groups: [group] })}

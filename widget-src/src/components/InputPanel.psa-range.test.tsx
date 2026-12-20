@@ -51,7 +51,7 @@ describe('US-35 AC17 — the PSA input takes the unit table range', () => {
   it('US-12 AC20: the previous PSA reads as its printed limit', () => {
     const saved = { id: 'p1', metricType: 'psa', value: 0.01, recordedAt: '2026-07-01T00:00:00.000Z', createdAt: '2026-07-01', source: 'lab_import', comparator: '<' };
     const { container } = renderPanel('si', undefined, [saved]);
-    const previous = [...container.querySelectorAll('a')].find(a => a.textContent?.includes('ng/mL ·'));
+    const previous = container.querySelector('button.previous-value');
     expect(previous?.textContent).toMatch(/^< 0\.01 ng\/mL · /);
   });
 

@@ -36,7 +36,7 @@ import {
   correctValue,
   flushRoadmapStore,
   initRoadmapStore,
-  loadAllHistory,
+  loadAllHistorySync,
   saveChangedMeasurements,
   setPreEraseHook, getShownErase,
 } from '../lib/roadmap-data';
@@ -465,7 +465,7 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
     await waitFor(async () => expect(await activeOn('ldl')).toEqual([[3.2, localToday()]]));
 
     // The connector corrects the value; the store takes it in and the page re-reads.
-    const [saved] = (await loadAllHistory()).filter((m) => m.metricType === 'ldl');
+    const [saved] = loadAllHistorySync().filter((m) => m.metricType === 'ldl');
     expect(await correctValue(saved.id, 2.1, getShownErase())).toBe('ok');
     remoteChange();
 
@@ -1032,7 +1032,7 @@ describe('US-03 AC5: a matrix commits what is typed when you leave it; the page 
     adapter.hang = true;
     hidePage();
     await wait(5000);
-    expect((await loadAllHistory()).filter((m) => m.metricType === 'ldl')).toEqual([]);
+    expect(loadAllHistorySync().filter((m) => m.metricType === 'ldl')).toEqual([]);
     expect(adapter.writes).toBe(0);
     const inCloud = JSON.parse(cloud.files.get(ROADMAP_FILE_NAME)!.json) as RoadmapFile;
     expect(toOldShape(inCloud).measurements.filter((m) => m.metricType === 'ldl')).toEqual([]);
@@ -1330,7 +1330,7 @@ describe('another writer changes a value the user is working on', () => {
     const editor = openEditor(row(bloodMatrix(view.container), 'LDL cholesterol'));
     expect(editor.value).toBe('3.0');
 
-    const [saved] = (await loadAllHistory()).filter((m) => m.metricType === 'ldl');
+    const [saved] = loadAllHistorySync().filter((m) => m.metricType === 'ldl');
     expect(await correctValue(saved.id, 2.5, getShownErase())).toBe('ok'); // a connector, meanwhile
     remoteChange();
     await wait(500);
@@ -1458,7 +1458,7 @@ describe('another writer changes a value the user is working on', () => {
     const ldl = () => draftInput(bloodMatrix(view.container), 'LDL cholesterol');
     typeInto(ldl(), '3.2');
     editHeight(view.container);
-    const [shownRow] = (await loadAllHistory()).filter((m) => m.metricType === 'ldl');
+    const [shownRow] = loadAllHistorySync().filter((m) => m.metricType === 'ldl');
     expect(await correctValue(shownRow.id, 2.8, getShownErase())).toBe('ok'); // a connector, meanwhile
     remoteChange();
     typeInto(ldl(), '');
@@ -1813,7 +1813,7 @@ describe('US-11: an erase made here', () => {
       vi.spyOn(window, 'alert').mockImplementation(() => {});
       fireEvent.click(deleteButton());
       await waitFor(() => expect(window.alert).toHaveBeenCalledWith(eraseDone('erased')));
-      expect(await loadAllHistory()).toEqual([]);
+      expect(loadAllHistorySync()).toEqual([]);
     } finally {
       setPreEraseHook(async () => null);
     }

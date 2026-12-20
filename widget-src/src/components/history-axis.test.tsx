@@ -21,7 +21,6 @@ vi.mock('chart.js', () => ({
   },
   LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {},
 }));
-vi.mock('chartjs-plugin-annotation', () => ({ default: {} }));
 vi.mock('chartjs-adapter-date-fns', () => ({}));
 afterEach(() => { cleanup(); charts.length = 0; });
 

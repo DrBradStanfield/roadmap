@@ -54,3 +54,15 @@ button.hr-sync-link, span.hr-sync-error,
 .hr-reminders span.hr-sync-status, .hr-reminders .hr-reminders-disclosure,
 .hr-modal .hr-opt-blurb, .hr-modal .hr-opt-note, .hr-modal .hr-opt-hint,
 .hr-modal .hr-opt-connected, .hr-modal .hr-opt-divider { font-size: 13px; }
+
+/* Saved readings keep the widget's type and tap target under storefront button rules. */
+.health-tool button.previous-value,
+.health-tool .weight-still-counts button {
+  font-family: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  font-size: 13px;
+  min-height: 44px;
+  text-transform: none;
+  letter-spacing: normal;
+}

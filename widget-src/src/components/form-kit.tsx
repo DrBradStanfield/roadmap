@@ -1,18 +1,12 @@
 // The form's shared helpers and state: what InputPanel hands each of its
 // sections (screening first; more to follow as InputPanel splits).
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { openHistoryLightbox } from '../lib/roadmap-data';
 import { describedBy } from '../lib/aria';
 import type { useRangeWait } from '../lib/useRangeWait';
 import type { HealthInputs, ScreeningInputs } from '@roadmap/health-core/types';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import type { FormField } from '@roadmap/health-core/input-form';
 import { OFF_LIST_LABEL } from '@roadmap/health-core/medication-form';
-
-/** Every surface opens metric history in the local lightbox. */
-export const interceptHistory = (metric: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
-  if (openHistoryLightbox(metric, e.currentTarget)) e.preventDefault();
-};
 
 /** Focuses an element by id on the next frame, once React has drawn it. */
 export const focusById = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());

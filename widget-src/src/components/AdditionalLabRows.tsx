@@ -7,14 +7,12 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { groupLabValues, type LabRowsIcon, type LabValueGroup } from '@roadmap/health-core/lab-series';
 import { countLabValuePoints, labGroupMatrix } from '../lib/lab-rows';
-import { AddLabTest } from './AddLabTest';
 import { UnitChip } from './UnitChip';
 import { BatchDateCell, ValueCell, useLiveRegion } from './MatrixSavedCells';
 import type { MoveHeaders } from './MoveTestPanel';
 import { trackProductEvent } from '../lib/server-api';
 import type { CorrectFn } from '../lib/matrix-save';
 import type { ApiLabValue } from '../lib/api-types';
-import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 
 function GroupIcon({ icon }: { icon: LabRowsIcon }) {
   const common = { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true } as const;
@@ -172,10 +170,8 @@ function LabGroupSection({ group, expanded, onToggle, onCorrect, move }: { group
   );
 }
 
-export function AdditionalLabRows({ labValues, coreValues, onAdded, onCorrect, move }: {
-  labValues: ApiLabValue[]; onAdded?: () => void; onCorrect?: CorrectFn; move?: MoveHeaders;
-  /** The core blood values, for the add form's same-day check only: never listed here (US-66 AC8). */
-  coreValues?: ApiMeasurement[];
+export function AdditionalLabRows({ labValues, addTest, onCorrect, move }: {
+  labValues: ApiLabValue[]; addTest?: React.ReactNode; onCorrect?: CorrectFn; move?: MoveHeaders;
 }) {
   const groups = useMemo(() => groupLabValues(labValues), [labValues]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
@@ -188,7 +184,7 @@ export function AdditionalLabRows({ labValues, coreValues, onAdded, onCorrect, m
   // With no data AND no add affordance there is nothing to show. When adding
   // is available (US-21 phase 2) the section renders so a user can record
   // their first test without uploading a report.
-  if (groups.length === 0 && !onAdded) return null;
+  if (groups.length === 0 && !addTest) return null;
 
   const toggle = (id: string) => {
     setExpandedIds(prev => {
@@ -204,7 +200,7 @@ export function AdditionalLabRows({ labValues, coreValues, onAdded, onCorrect, m
       {groups.map(g => (
         <LabGroupSection key={g.id} group={g} expanded={expandedIds.has(g.id)} onToggle={() => toggle(g.id)} onCorrect={onCorrect} move={move}/>
       ))}
-      {onAdded && <AddLabTest onAdded={onAdded} labValues={labValues} coreValues={coreValues} onCorrect={onCorrect}/>}
+      {addTest}
     </div>
   );
 }

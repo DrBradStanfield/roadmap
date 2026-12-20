@@ -1,4 +1,4 @@
-/* Standalone chrome: hero, sync control, picker + history lightboxes.
+/* Standalone chrome: hero, sync control, storage picker.
    Shared by the Pages build (index.html) and the production Shopify block
    (extensions/health-tool-widget) via the app.tsx import. */
 /* Hero header — mirrors the drstanfield.com/pages/roadmap page header. */
@@ -135,7 +135,6 @@ html[data-hr-tab="account"] .hr-hero { display: none; }
   color: #1c2b33;
 }
 .hr-modal::backdrop { background: rgba(28, 43, 51, 0.45); }
-.hr-modal--wide { max-width: 960px; }
 .hr-modal-inner { position: relative; padding: 24px 24px 20px; }
 .hr-modal h2 { font-size: 19px; margin: 0 48px 6px 0; }
 .hr-modal h2:focus { outline: none; }

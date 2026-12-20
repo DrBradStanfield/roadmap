@@ -38,7 +38,8 @@ function dropHostScroll() {
   window.history.replaceState(kept, '');
 }
 
-export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>) {
+export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>,
+  sendSheet: (event: { kind: 'open' | 'close' | 'drop' }) => void) {
   const [view, send] = useReducer(transition, ROWS);
   // A chat reveal closes the value page; only a filled grid cell opens the table (adversary R6).
   const { revealing, reading, page: pageShown, table: tableShown } = shown(view, revealCell);
@@ -56,6 +57,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   const enter = (event: Extract<ValueViewEvent, { type: 'reading' | 'open' }>) => {
     const next = transition(view, event);
     if (next === view) return;
+    if (event.type === 'open') sendSheet({ kind: 'open' });
     send(event);
     pushPageEntry(depth(next));
   };
@@ -66,7 +68,10 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   const switchPage = (subject: ValueSubject) => { if (mayLeave()) openPage(subject); };
   /** Restore the previous level after it becomes visible. */
   const finishClose = ({ el, y, fallback }: CameFrom) => {
-    if (!reading) pageDirty.current = false;
+    if (!reading) {
+      pageDirty.current = false;
+      sendSheet({ kind: 'close' });
+    }
     send({ type: 'close' });
     requestAnimationFrame(() => {
       window.scrollTo?.({ top: y, behavior: 'instant' });
@@ -79,6 +84,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   };
   /** Closed from outside (an erase, a chat reveal): what it held goes, with its entry. */
   const drop = () => {
+    sendSheet({ kind: 'drop' });
     send({ type: 'drop' });
     pageDirty.current = false;
     const steps = Math.min(level, entryDepth());
@@ -136,11 +142,11 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     };
   }, [open]);
   const [sayPanel, panelMessages] = useLiveRegion('md-panel-messages');
-  // A chat edit closes any open page, so the field it filled shows (US-16 AC2).
+  // A reveal drops every level. Switching tabs keeps the page and its released sheet (US-77 AC48).
   // Read as the reveal renders: the page unmounts in this commit, and its form clears the mark as it goes.
   const revealDropsTyping = revealing && !!open && pageDirty.current;
   useEffect(() => {
-    if (!revealing || !open) return;
+    if (!open || !revealing) return;
     if (revealDropsTyping) sayPanel(TYPED_NOT_SAVED);
     drop();
   }, [revealing]);
