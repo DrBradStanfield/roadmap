@@ -183,6 +183,7 @@ describe('US-20 AC6: the bottom tab bar', () => {
     const root = view.container.querySelector<HTMLElement>('.health-tool')!;
     expect(root.style.getPropertyValue('--hr-chat-top')).toBe('17px'); // no theme header here: the card's own inset
     expect(root.style.getPropertyValue('--hr-tabbar-h')).toBe('60px');
+    for (const width of [320, 390]) expect(cascaded(panel.querySelector('.chat-embed')!, 'min-height', width)).toBe('0');
     expect(cascaded(panel.querySelector('.chat-embed')!, 'height', 390)).toBe('calc(100svh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 12px)');
   });
 

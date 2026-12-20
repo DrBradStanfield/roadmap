@@ -231,6 +231,11 @@
     row-gap: 8px;
   }
   .md-page .md-page-tiles .stat-label { white-space: normal; }
+  .md-page .md-page-tiles .stat-summary {
+    align-items: flex-start;
+    text-align: left;
+    padding: 8px;
+  }
   .md-page .md-page-tiles .stat-card:nth-child(3):last-child,
   .md-page .md-page-tiles:has(.stat-card-open) .stat-card {
     --tile-left: 0;

@@ -269,14 +269,25 @@
 }
 /* H78: focus drawn inside the box in the brand teal (5:1 on white), never the theme's dark ring over "/" and "mmHg". WebKit never matches :focus-visible on a date input (its inner fields hold focus), so it uses :focus-within (US-62 AC10b). The lab Add form and DraftDateCell too (H89): in WebKit the cell's Tab stop is its hidden date input, never the button, so the button takes the ring while that input has focus; a click on the button (Chromium) draws none. */
 .md-add input:focus-visible, .alr-add-form input:focus-visible, .md-add input[type="date"]:focus-within, .alr-add-form input[type="date"]:focus-within, .bt-cell-draft-date:focus-visible, .bt-cell-draft-date:has(> .bt-date-hidden-icon:focus), .bt-cell-movable:focus-visible, .bt-cell-movable:has(> .bt-date-hidden-icon:focus) { outline: 2px solid var(--color-brand-text); outline-offset: -2px; box-shadow: none; }
-.md-add-unit {
-  font-size: 13px;
+.md-page-messages:empty { margin: 0; }
+.md-add-unit { font-size: 13px; }
+.md-add-unit, .alr-add-fields .bt-unit-chip {
+  white-space: nowrap;
+  flex: none;
+  min-width: 2ch;
+  max-width: 100%;
+  overflow-x: auto;
 }
 .md-add-note,
 .md-add .error-message {
   flex-basis: 100%;
   margin: 0;
   font-size: 13px;
+}
+.md-page .md-add-save, .md-page .alr-add-actions button {
+  box-sizing: border-box;
+  min-height: 44px;
+  font-size: 16px;
 }
 .md-add-save {
   height: var(--control-height);
@@ -285,7 +296,7 @@
   border-radius: var(--control-radius);
   background: var(--color-brand-text);
   color: #fff;
-  font: inherit;
+  font-family: inherit;
   font-weight: 600;
   cursor: pointer;
 }
@@ -366,7 +377,7 @@ button.md-history-correct { min-height: 44px; }
 .md-add input { box-sizing: border-box; min-width: 0; }
 
 @media (max-width: 768px) {
-  .md-add, .md-page .alr-add-fields {
+  .md-add {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
@@ -375,17 +386,14 @@ button.md-history-correct { min-height: 44px; }
   .md-add-field, .md-add-input { min-width: 0; }
   .md-add input, .md-add input[inputmode] { width: 100%; padding: 0 5px; }
   .md-add-pair label { flex: 1; }
-  .md-add-unit { overflow-wrap: anywhere; }
   .md-add-input input[inputmode] { min-width: 44px; }
 }
 
 .alr-add-fields label { min-width: 0; }
 .alr-add-fields .bt-unit-chip { align-self: flex-end; margin-bottom: 10px; }
 @media (max-width: 768px) {
-  .md-page .alr-add-fields {
-    grid-template-columns: minmax(44px, 1fr) auto minmax(116px, 1fr);
-  }
+  .md-page .alr-add-fields label { flex: 1 0 64px; }
+  .md-page .alr-add-fields .alr-day { flex-basis: 116px; }
   .md-page .alr-add-input { min-width: 0; width: 100%; padding-inline: 4px; }
-  .md-page .bt-unit-chip { max-width: 68px; white-space: normal; overflow-wrap: anywhere; }
   .md-page .alr-add-actions { flex-direction: column; align-items: stretch; }
 }

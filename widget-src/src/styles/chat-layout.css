@@ -75,7 +75,7 @@
     flex: none;
     height: calc(100vh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 12px);
     height: calc(100svh - var(--hr-chat-top, 0px) - var(--hr-tabbar-h, 51px) - 12px);
-    min-height: 300px;
+    min-height: 0; /* A tall store header can leave less than 300px above the tabs. */
   }
 
   .chat-embed .chat-header-sub {

@@ -18,8 +18,21 @@
     min-height: 44px;
     box-sizing: border-box;
   }
-  .evidence-toggle, .hr-storage-link, .privacy-notice-link a,
-  .chat-key-gate a, .suggestion-title a, .evidence-refs a, .guideline-tag-clickable {
+  /* Inline padding follows each line fragment without increasing the line box.
+     Limit the side facing each adjacent control to the gap before it. */
+  .health-tool .hr-storage-link, .health-tool .privacy-notice-link a,
+  .health-tool .chat-key-gate a, .health-tool .suggestion-title a {
+    display: inline;
+    white-space: normal;
+    line-height: inherit;
+    padding: 16px 0;
+    margin: -16px 0;
+  }
+  .health-tool .hr-storage-link { padding: 6px 0 26px; margin: -6px 0 -26px; }
+  .health-tool .suggestion-title a { padding: 8px 0 20px; margin: -8px 0 -20px; }
+  .health-tool .chat-key-gate-copy a { padding: 22px 0 10px; margin: -22px 0 -10px; }
+  .health-tool .chat-key-gate-fineprint a { padding: 8px 0 24px; margin: -8px 0 -24px; }
+  .evidence-toggle, .evidence-refs a, .guideline-tag-clickable {
     display: inline-flex;
     align-items: center;
     min-height: 44px;

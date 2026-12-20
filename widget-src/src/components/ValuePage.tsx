@@ -79,7 +79,7 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
     scrollToTop(pageRef.current);
     titleRef.current?.focus({ preventScroll: true });
   }, []);
-  const [say, messages] = useLiveRegion('md-page-messages');
+  const [say, messages] = useLiveRegion('md-page-messages', '');
 
   // The lab tests' series, grouped once: this page's, and whether the lab eGFR is held.
   const series = useMemo(() => groupLabValues(labValues).flatMap(g => g.series), [labValues]);

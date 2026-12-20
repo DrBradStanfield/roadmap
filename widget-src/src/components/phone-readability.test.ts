@@ -50,14 +50,13 @@ it.each([320, 390])('AC62 text and jump row at %ipx', width => {
 it.each([320, 390])('AC62 real control boxes at %ipx', width => {
   for (const path of [['mh-pdf', 'button|action-btn'], ['button|btn-primary upload-lab-btn'],
     ['button|chat-embed-threads-btn'], ['mh-sheet', 'button|md-back'],
-    ['suggestion-evidence-row', 'span|evidence-toggle'], ['button|hr-storage-link'],
-    ['privacy-notice-link', 'a|'], ['stat-card stat-card-clickable', 'span|stat-summary']]) {
+    ['suggestion-evidence-row', 'span|evidence-toggle'], ['stat-card stat-card-clickable', 'span|stat-summary']]) {
     const el = nest('health-tool', ...path);
     expect(cascaded(el, 'min-height', width), path.join(' ')).toBe('44px');
-    if (el.matches('.md-back, .stat-summary, .evidence-toggle, .hr-storage-link, a')) {
+    if (el.matches('.md-back, .stat-summary, .evidence-toggle')) {
       expect(cascaded(el, 'min-width', width)).toBe('44px');
     }
-    if (el.matches('span, .hr-storage-link, a')) expect(cascaded(el, 'display', width)).toMatch(/^(inline-)?flex$/);
+    if (el.matches('span')) expect(cascaded(el, 'display', width)).toMatch(/^(inline-)?flex$/);
   }
 });
 
@@ -69,7 +68,7 @@ it.each([320, 390, 768, 769, 1200, 1440])('AC62 both PDF paths at %ipx', width =
 
 it('AC62 storage and disclaimer survive the later standalone stylesheet', () => {
   const rules = [...STYLES, ...parseRules(readFileSync(resolve(__dirname, '../../standalone/standalone.css'), 'utf8'))];
-  const link = nest('hr-sync', 'p|hr-storage-notice hr-sync-detail', 'button|hr-storage-link');
+  const link = nest('hr-sync', 'p|hr-storage-notice hr-sync-detail', 'span|hr-storage-link');
   expect(cascaded(link.parentElement!, 'font-size', 320, rules)).toBe('13px');
   expect(cascaded(link, 'font', 320, rules)).toBe('inherit');
   expect(cascaded(nest('mh-foot', 'health-disclaimer'), 'font-size', 320, rules)).toBe('13px');
@@ -103,4 +102,29 @@ it.each([320, 390, 1200, 1440])('AC62 My health gate controls at %ipx', width =>
   expect(cascaded(select, 'background-image', screen)).toMatch(/^url/);
   expect(cascaded(select, 'padding-right', screen)).toBe('36px');
   expect(cascaded(nest('health-tool', 'select|supplement-unit'), 'padding-right', screen)).toBe('20px');
+});
+
+it.each([320, 390])('US-62 AC62 sentence links and value forms at %ipx', width => {
+  for (const [path, above, below] of [
+    [['span|hr-storage-link'], 6, 26], [['privacy-notice-link', 'a|'], 16, 16],
+    [['chat-key-gate', 'chat-key-gate-copy', 'a|'], 22, 10],
+    [['chat-key-gate', 'chat-key-gate-fineprint', 'a|'], 8, 24], [['suggestion-title', 'a|'], 8, 20],
+  ] as const) {
+    const el = nest('health-tool', ...path);
+    expect(cascaded(el, 'padding-top', width)).toBe(above + 'px');
+    expect(cascaded(el, 'padding-bottom', width)).toBe(below + 'px');
+    expect(cascaded(el, 'display', width)).toBe('inline');
+    expect(cascaded(el, 'white-space', width)).toBe('normal');
+  }
+  for (const path of [['md-add-unit'], ['alr-add-fields', 'bt-unit-chip']]) {
+    const unit = nest('md-page', ...path);
+    expect(cascaded(unit, 'white-space', width)).toBe('nowrap');
+    expect(cascaded(unit, 'min-width', width)).toBe('2ch');
+    expect(cascaded(unit, 'flex', width)).toBe('none');
+  }
+  for (const path of [['button|md-add-save'], ['alr-add-actions', 'button|alr-add-save'], ['alr-add-actions', 'button|alr-add-cancel']]) {
+    const button = nest('md-page', ...path);
+    expect(cascaded(button, 'font-size', width)).toBe('16px');
+    expect(cascaded(button, 'min-height', width)).toBe('44px');
+  }
 });

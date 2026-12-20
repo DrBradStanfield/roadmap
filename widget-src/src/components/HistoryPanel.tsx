@@ -88,7 +88,7 @@ function showSelectedEvent(labels: Map<string, { display: boolean }>, selectedId
  *  it reads ("> 1.55"); `y` is its bound (US-12 AC20). */
 export interface ChartPoint { x: number; y: number; limit?: string }
 
-// Five equally spaced ticks in whole increments of the finest displayed reading.
+// Work in whole increments of the finest displayed reading.
 // Expand a narrow or flat range instead of rounding neighbouring ticks to the same label.
 function readingAxis(points: ChartPoint[], maxDecimals: number) {
   const values = points.map(p => p.y);
@@ -97,9 +97,16 @@ function readingAxis(points: ChartPoint[], maxDecimals: number) {
   const scale = 10 ** places;
   const low = Math.floor(Math.min(...values) * scale);
   const high = Math.ceil(Math.max(...values) * scale);
-  const step = Math.max(1, Math.ceil((high - low) / 4));
-  const middle = Math.floor((low + high) / 2);
-  return { min: (middle - 2 * step) / scale, max: (middle + 2 * step) / scale };
+  const power = 10 ** Math.floor(Math.log10(Math.max(1, (high - low) / 5)));
+  // Snap both ends outwards. Skip fractional increments and allow up to five intervals.
+  const step = [1, 2, 2.5, 5, 10, 20].map(n => n * power).find(n =>
+    Number.isInteger(n) && Math.ceil(high / n) - Math.floor(low / n) <= 5)!;
+  const first = Math.floor(low / step);
+  const intervals = Math.ceil(high / step) - first;
+  const count = intervals === 0 ? 5 : Math.max(4, intervals + 1);
+  const start = first - Math.floor((count - 1 - intervals) / 2);
+  const min = (low >= 0 ? Math.max(0, start) : start) * step;
+  return { min: min / scale, max: (min + (count - 1) * step) / scale, count };
 }
 
 // Generic time-series line chart — used for both core metrics and additional lab values.
@@ -148,6 +155,7 @@ export function TimeSeriesChart({
     labelsRef.current = labels;
     const keep = <T extends { display: boolean }>(id: string, label: T) => (labels.set(id, label), label);
 
+    const { min, max, count } = readingAxis(sorted, unit === 'mmHg' ? 0 : maxDecimals);
     chartRef.current = new Chart(canvasRef.current, {
       type: 'line',
       data: {
@@ -239,11 +247,11 @@ export function TimeSeriesChart({
             },
           },
           y: {
-            ...readingAxis(sorted, unit === 'mmHg' ? 0 : maxDecimals),
+            min, max,
             grid: { color: '#f0f0f0' },
             ticks: {
               font: { size: 13 },
-              count: 5, autoSkip: false,
+              count, autoSkip: false,
               callback: (value) => `${+Number(value).toPrecision(10)}`,
             },
             title: { display: true, text: unit, font: { size: 13 } },

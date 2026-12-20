@@ -59,9 +59,16 @@ export function StorageSentence({ surface, className = '' }: {
   return (
     <p className={`hr-storage-notice ${className}`.trim()}>
       {before}
-      <button type="button" className="hr-storage-link" onClick={(e) => openSignin('plan_panel', e)}>
+      {/* A native button is an atomic inline box and cannot split across sentence lines. */}
+      <span role="button" tabIndex={0} className="hr-storage-link" onClick={e => openSignin('plan_panel', e)}
+        onKeyDown={e => {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            if (!e.repeat) e.currentTarget.click();
+          }
+        }}>
         {LINK_TEXT}
-      </button>
+      </span>
       {after}
     </p>
   );

@@ -1,5 +1,5 @@
 // US-06 and US-62 AC30c, AC30e: Supplements' own list, each with its dose and
-// unit, and "+ Add another supplement", whose search adds a preset or a custom
+// unit, and the add row, whose search adds a preset or a custom
 // name. Split from InputPanel.tsx (2026-11-09) when the touch fix grew it.
 
 import type { SupplementsView } from '@roadmap/health-core/record-forms';
@@ -8,7 +8,7 @@ import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
-import { SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
+import { supplementLayout, SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
 import { canAddTypedSupplement, supplementDoseSave, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
 import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
@@ -59,7 +59,7 @@ const doseErrorId = (row: number) => `${idPrefix}dose-error-${row}`;
 // US-06 AC1c: each row control is named by its row's name span and a fixed word, never an attribute holding the name.
 const nameId = (row: number) => `${idPrefix}name-${row}`;
 const wordId = (word: 'dose' | 'unit' | 'remove') => `${idPrefix}word-${word}`;
-// "+ Add another supplement" opens the search in its place (Brad 2026-11-09, as Add a blood test).
+// The add row opens the search in its place (Brad 2026-11-09, as Add a blood test).
 // Its mode is one named state (lib/supplement-add.ts); events queue in order, so a blur sees the press before it.
 const [add, send] = useReducer(transition, CLOSED);
 const addingSupplement = add.phase === 'open';
@@ -70,7 +70,7 @@ const supplementSearchRef = useRef<HTMLInputElement>(null);
 const supplementAddRef = useRef<HTMLButtonElement>(null);
 /** This touch's claim: a finger is down on the list and has not scrolled it (a scroll is a pointercancel). */
 const supplementTouch = useRef(false);
-/** Back to the "+ Add another supplement" row, the focus on it. */
+/** Back to the add row, the focus on it. */
 const closeSupplementAdd = (event: Extract<SupplementAddEvent, { type: 'escaped' | 'added' }>) => {
   flushSync(() => send(event));
   supplementAddRef.current?.focus();
@@ -95,6 +95,7 @@ useEffect(() => {
 }, [showSupplementDropdown]);
 
   const activeSupplements = supplements.filter(s => s.status === 'active');
+  const layout = view?.layout ?? supplementLayout(activeSupplements.length);
   // Pending edits win until the next saved screen. A restart hides its stopped row immediately.
   const started = new Map(view?.active.map(s => [s.key, s.startedDay]));
   const stopped = view?.stopped.filter(s => !activeSupplements.some(a => a.supplementKey === s.key));
@@ -225,13 +226,13 @@ useEffect(() => {
               flushSync(() => send({ type: 'opened' }));
               supplementSearchRef.current?.focus();
             }}>
-              + Add another supplement
+              + {layout.add}
             </button>
           ) : (<>
           <input
             ref={supplementSearchRef}
             type="text"
-            placeholder={SUPPLEMENT_TEXT.addPlaceholder}
+            placeholder={layout.add + '...'}
             value={supplementSearch}
             onFocus={() => send({ type: 'focused' })}
             onChange={e => send({ type: 'typed', query: e.target.value })}

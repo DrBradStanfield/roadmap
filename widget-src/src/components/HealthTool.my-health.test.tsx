@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as inputForm from '@roadmap/health-core/input-form';
 import { DAY, RECORDS, show, topics, rowNamed } from './HealthTool.my-health.test-helpers';
 import { describe, it, expect, vi } from 'vitest';
 import { act, waitFor, fireEvent, within, type RenderResult } from '@testing-library/react';
@@ -272,6 +273,29 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     fireEvent.click(within(section).getByText('Taking again'));
     await waitFor(() => expect(recordScreen(new Date(), {})!.myData.supplements.active).toMatchObject([{ name: 'Magnesium', dose: 300, unit: 'mg' }]));
     expect(section.querySelectorAll('.supplement-row')).toHaveLength(1);
+  });
+
+  async function checkLayout(count: number) {
+    const layout = inputForm.supplementLayout(count);
+    const view = await show(RECORDS[count ? 'urgent results, both cascades, a supplement' : 'a woman of 52 with her screenings answered']);
+    const section = view.container.querySelector<HTMLElement>('[data-topic="supplements"]')!;
+    expect(section.querySelectorAll('.supplement-row')).toHaveLength(count);
+    const headings = [...section.querySelectorAll('.mh-taken-title')];
+    expect(headings.map(el => el.textContent)).toEqual(layout.order.map(key => layout[key]));
+    const taking = within(section).getByRole('button', { name: '+ ' + layout.add });
+    const cards = section.querySelector('.mh-card')!;
+    const parts = layout.order.flatMap((key, i) => [headings[i], { taking, cards }[key]]);
+    for (const [i, el] of parts.slice(1).entries()) {
+      expect(parts[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  }
+
+  it.each([0, 1])('US-62 AC23 renders the shared layout for %i taken', checkLayout);
+  it('US-62 AC23 follows changes to core order and words', async () => {
+    const spy = vi.spyOn(inputForm, 'supplementLayout').mockReturnValue({
+      order: ['cards', 'taking'], taking: 'List', cards: 'Cards', add: 'New item',
+    });
+    try { await checkLayout(1); } finally { spy.mockRestore(); }
   });
 
   it('Supplements: my list ending in "Add another supplement", then the cards; no quick-add chips', async () => {

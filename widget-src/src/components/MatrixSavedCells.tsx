@@ -83,7 +83,7 @@ interface ValueCellProps {
  *  (`bt-cell-messages`, hidden on screen: each message shows in its cell;
  *  US-04 AC1, US-05 AC2), on the page from the first render so a screen
  *  reader hears the first. Hands back how to say one, and the region. */
-export function useLiveRegion(className: string): [(message: string) => void, ReactElement] {
+export function useLiveRegion(className: string, placeholder = '\u00a0'): [(message: string) => void, ReactElement] {
   const [said, setSaid] = useState('');
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -93,7 +93,7 @@ export function useLiveRegion(className: string): [(message: string) => void, Re
     timer.current = window.setTimeout(() => setSaid(message), 0);
   }, []);
   // Focusable from script only: the Lp(a) check moves the focus here when its notice goes.
-  return [say, <p className={className} role="status" tabIndex={-1}>{said || '\u00a0'}</p>];
+  return [say, <p className={className} role="status" tabIndex={-1}>{said || placeholder}</p>];
 }
 
 /** What a matrix says when a save did not all land (US-03 AC4). */

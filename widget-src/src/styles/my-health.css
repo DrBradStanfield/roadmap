@@ -304,7 +304,7 @@
   border-top: 1px solid var(--bt-ink-100);
   padding: 8px 0;
 }
-/* Add another supplement, the same row (Brad 2026-11-09); the card's section pads below it,
+/* The supplement add control, the same row (Brad 2026-11-09); the card's section pads below it,
    and with no list above it, no line. */
 .supplement-add.mh-add-test {
   margin-top: 0;
