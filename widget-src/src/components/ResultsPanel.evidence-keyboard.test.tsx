@@ -78,9 +78,11 @@ describe('US-07 AC16: a snapshot tile with evidence from the keyboard', () => {
   it('the LDL tile is a focusable control that Enter and Space open and close', () => {
     const view = plan();
     const ldl = tile(view, 'LDL cholesterol');
-    const control = within(ldl).getByRole('button'); // the tile's title (US-07 AC16a)
+    const control = within(ldl).getByRole('button'); // the tile's summary (US-07 AC16a)
     expect(control.tabIndex).toBe(0);
-    // The focus stop is the title alone; the tile itself is no control.
+    expect(control.matches('.stat-summary')).toBe(true);
+    expect(control.querySelector('.stat-label')).toBeTruthy();
+    expect(control.querySelector('.stat-value')).toBeTruthy();
     expect(ldl.hasAttribute('tabindex')).toBe(false);
     expect(ldl.hasAttribute('aria-expanded')).toBe(false);
     expect(control.getAttribute('aria-expanded')).toBe('false');

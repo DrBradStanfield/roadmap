@@ -197,16 +197,21 @@
   align-items: flex-start;
   justify-content: flex-start;
   text-align: left;
-  padding: 8px 12px;
+  padding: 0;
   background: none;
   box-shadow: none;
   border-radius: 0;
   transform: none;
-  border-left: 1px solid var(--bt-ink-100);
+  --tile-divider: 1px solid var(--bt-ink-100);
+}
+.md-page .md-page-tiles .stat-summary,
+.md-page .md-page-tiles .stat-detail {
+  border-left: var(--tile-divider);
+  padding: 8px 12px 8px var(--tile-left, 12px);
 }
 .md-page .md-page-tiles .stat-card:first-child {
-  padding-left: 0;
-  border-left: 0;
+  --tile-left: 0;
+  --tile-divider: none;
 }
 .md-page .md-page-tiles .stat-card-open {
   flex-basis: 100%;
@@ -221,14 +226,25 @@
 /* A phone: two tiles a row, so "Ideal Body Weight" never breaks mid-label. */
 @media (max-width: 768px) {
   .md-page .md-page-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 8px;
   }
-  .md-page .md-page-tiles .stat-card {
-    flex: 0 0 50%;
+  .md-page .md-page-tiles .stat-label { white-space: normal; }
+  .md-page .md-page-tiles .stat-summary {
+    align-items: flex-start;
+    text-align: left;
+    padding: 8px;
+  }
+  .md-page .md-page-tiles .stat-card:nth-child(3):last-child,
+  .md-page .md-page-tiles:has(.stat-card-open) .stat-card {
+    --tile-left: 0;
+    --tile-divider: none;
+    grid-column: 1 / -1;
   }
   .md-page .md-page-tiles .stat-card:nth-child(odd) {
-    padding-left: 0;
-    border-left: 0;
+    --tile-left: 0;
+    --tile-divider: none;
   }
 }
 .md-page-link {
@@ -311,8 +327,8 @@
   }
   .mh-sections {
     display: grid;
-    grid-template-columns: 200px minmax(0, 760px);
-    column-gap: 40px;
+    grid-template-columns: 168px minmax(0, 760px);
+    column-gap: 24px;
     align-items: start;
   }
   .mh-pills {

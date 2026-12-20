@@ -14,12 +14,10 @@
   line-height: 1.15;
   color: var(--color-text);
 }
-/* App Review 1.4.1 (US-73 AC13): one quiet line under the title, the iPhone's footnote. The
-   line is about 29em wide, so on a phone it shrinks to fit the width, at most to 11px (the
-   iPhone's 0.85), and wraps rather than clips below that. */
+/* App Review 1.4.1 (US-73 AC13): the footnote wraps on narrow screens. */
 .mh-education {
   margin: 2px 0 8px;
-  font-size: clamp(11px, calc((100vw - 48px) / 29), 13px);
+  font-size: 13px;
   line-height: 1.35;
   color: var(--color-text-secondary);
 }
@@ -35,7 +33,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 /* Sign in, or the reconnect: quiet teal text on the title's line (My health's on desktop,
    Account's on a phone, and a phone's My health while a reconnect waits), the iPhone's toolbar
@@ -152,7 +150,8 @@
 /* Three pills of one width under the title, a phone's only; they scroll with the page (US-62 AC17). */
 .mh-pills {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  overflow-x: auto;
   gap: 8px;
 }
 .mh-pill {
@@ -162,12 +161,10 @@
   border-radius: 22px;
   background: #fff;
   color: var(--color-text);
-  font: inherit;
-  font-size: clamp(12px, 4vw - 1px, 14px); /* shrinks rather than cuts a word at 320px, as the iPhone's pills */
+  font-family: inherit;
+  font-size: clamp(13px, 4vw - 1px, 14px);
   font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
 }
 .mh-topic {
@@ -245,7 +242,7 @@
 }
 .suggestion-card--calm .suggestion-desc {
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   margin: 0;
 }
@@ -307,7 +304,7 @@
   border-top: 1px solid var(--bt-ink-100);
   padding: 8px 0;
 }
-/* Add another supplement, the same row (Brad 2026-11-09); the card's section pads below it,
+/* The supplement add control, the same row (Brad 2026-11-09); the card's section pads below it,
    and with no list above it, no line. */
 .supplement-add.mh-add-test {
   margin-top: 0;
@@ -396,6 +393,7 @@
 .mh-sheet :is(select, input) { display: block; width: 100%; min-width: 0; font-size: 16px; }
 .mh-sheet .section-card { padding: 0 !important; margin: 0; box-shadow: none; }
 .mh-sheet .health-section { padding-bottom: 0; }
+.mh-sections .md-back, .health-tool .mh-record-row { min-height: 44px; }
 .health-tool .mh-record-row {
   display: flex;
   justify-content: space-between;
@@ -441,3 +439,12 @@
 /* The supplements list on the cards' one edge, with no extra band under its Add row. */
 .mh-topic[data-topic="supplements"] > .section-card { padding-inline: 16px !important; padding-bottom: 4px !important; }
 .mh-topic[data-topic="supplements"] > .section-card > .health-section { padding-bottom: 0; }
+
+.mh-chevron::after { content: "›"; }
+.mh-chevron {
+  flex: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--color-text-secondary);
+}
+.mh-topic .mh-taken-title { font-size: 15px; margin: 12px 0 8px; }

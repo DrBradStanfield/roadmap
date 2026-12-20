@@ -256,7 +256,7 @@ describe('US-62 AC13: the weight saves when its field is left (B10)', () => {
 
 describe('US-62 AC12, AC13 (Brad 2026-11-02): boxes while typing, rows after', () => {
   const sectionOrder = (view: RenderResult) =>
-    [...view.container.querySelectorAll('.health-input-panel h3')].map(h => h.textContent!.replace('\u25B8', '').trim())
+    [...view.container.querySelectorAll('.health-input-panel h3:not(.bt-timeline-title)')].map(h => h.textContent!.replace('\u25B8', '').trim())
       .filter(t => ['Vitals', 'Blood tests', 'Supplements', 'About you', 'Starting info'].includes(t));
   const aboutRows = (view: RenderResult) => [...view.container.querySelectorAll('.about-row')]
     .map(r => [r.querySelector('.about-row-label')!.textContent, r.querySelector('.about-row-value, .md-row-add')!.textContent]);

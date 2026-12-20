@@ -38,3 +38,20 @@ it('a heading entering the band is the current section', () => {
   act(() => { watched.cb([{ isIntersecting: true, target: watched.el } as IntersectionObserverEntry], {} as IntersectionObserver); });
   expect(view.container.querySelector('[aria-current="location"]')!.textContent).toBe('Blood tests');
 });
+
+it('rechecks the section when opening the table shifts a heading past the whole observer band', () => {
+  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  vi.stubGlobal('matchMedia', (media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} }));
+  const topics = [{ id: 'weight', title: 'Weight' }, { id: 'bloodTests', title: 'Blood tests' }];
+  const heading = document.body.appendChild(document.createElement('h3'));
+  heading.id = 'mh-topic-bloodTests';
+  let top = 600;
+  vi.spyOn(heading, 'getBoundingClientRect').mockImplementation(() => ({ top } as DOMRect));
+  const nav = (tableShown: boolean) => <SectionNav topics={topics} onJump={() => {}} tableShown={tableShown}/>;
+  const view = render(nav(false));
+  const current = () => view.container.querySelector('[aria-current]')?.textContent;
+  expect(current()).toBe('Weight');
+  top = -100;
+  view.rerender(nav(true));
+  expect(current()).toBe('Blood tests');
+});

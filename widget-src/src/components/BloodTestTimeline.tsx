@@ -303,7 +303,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
   return (
     <div ref={rootRef} className="bt-timeline">
       <div className="bt-timeline-header">
-        <h3 className="bt-timeline-title" tabIndex={-1}>Blood Test Results</h3>
+        <h3 className="bt-timeline-title" tabIndex={-1}>Blood tests</h3>
         <div className="bt-timeline-actions">
           {onUploadClick && (
             <button type="button" className="btn-primary upload-lab-btn" {...UPLOAD_INTENT}
@@ -335,7 +335,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
           <div className="bt-timeline-scroll-inner" style={{ '--bt-col-count': columns.length } as React.CSSProperties}>
           {/* Header row */}
           <div className="bt-row bt-header-row">
-            <div className="bt-cell-name bt-cell-header">Metric</div>
+            <div className="bt-cell-name bt-cell-header">Test</div>
             {drawn.map((c, i) => {
               if (c.kind === 'draft') {
                 return <DraftDateCell key="draft" date={c.date} onChange={setDraftDate} label="New" ariaLabel="Choose draft batch date"/>;

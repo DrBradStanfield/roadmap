@@ -305,17 +305,19 @@ describe('US-62 AC10 (design review 2026-11-06): the value page leads with its l
     expect(page.querySelector('.md-page-range')).toBeNull();
     const units = [...page.querySelectorAll('.md-history-row')].map(r => r.querySelector('.alr-cell-unit')?.textContent);
     expect(units).toEqual(['kg', 'kg']);
-    expect(page.querySelector('.md-page-hint')!.textContent).toBe('Tap a value to correct it.');
+    expect(page.querySelectorAll('.md-history-correct')).toHaveLength(units.length);
+    expect(page.textContent).not.toContain('Tap a value to correct it.');
   });
 
-  it('creatinine shows no target or stage and the mouse hint says Click', async () => {
+  it('creatinine shows no target or stage and mouse users see Correct', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('min-width') || q.includes('pointer: fine'), media: q, addEventListener() {}, removeEventListener() {} }));
     fireEvent.click(rowNamed(view, '[data-topic="bloodTests"]', 'Creatinine')!);
     const page = view.container.querySelector<HTMLElement>('.md-page')!;
     expect(page.querySelector('.md-page-range, .md-page-target, .md-page-tiles')).toBeNull();
     expect(page.querySelector('.md-page-latest-unit')!.textContent).toBe('µmol/L');
-    expect(page.querySelector('.md-page-hint')!.textContent).toBe('Click a value to correct it.');
+    expect(page.querySelector('.md-history-correct')!.textContent).toBe('Correct');
+    expect(page.textContent).not.toContain('Click a value to correct it.');
   });
 });
 

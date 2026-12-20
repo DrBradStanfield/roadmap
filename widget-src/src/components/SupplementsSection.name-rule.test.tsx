@@ -16,7 +16,7 @@ const row = (supplementKey: string, supplementName: string): ApiSupplement =>
 function typeName(supplements: ApiSupplement[], text: string) {
   const onSupplementChange = vi.fn();
   const { container, getByRole } = render(<SupplementsSection supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={vi.fn()}/>);
-  fireEvent.click(getByRole('button', { name: '+ Add another supplement' }));
+  fireEvent.click(getByRole('button', { name: /^\+ Add (a|another) supplement$/ }));
   const box = container.querySelector<HTMLInputElement>('.supplement-add input')!;
   fireEvent.change(box, { target: { value: text } });
   const add = container.querySelector<HTMLButtonElement>('.supplement-custom');

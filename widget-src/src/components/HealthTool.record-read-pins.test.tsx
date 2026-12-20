@@ -311,8 +311,8 @@ describe('US-07 AC7: a lab eGFR added by hand reaches the chat mirror', () => {
     await waitFor(() => expect(mirror()?.inputs.heightCm).toBe(170));
     expect(mirror()?.labEgfr).toBeNull();
     fireEvent.click(await waitFor(() => view.getByRole('button', { name: '+ Add a blood test' })));
-    fireEvent.change(view.getByRole('combobox', { name: 'Test' }), { target: { value: 'egfr' } });
-    fireEvent.change(view.getByRole('textbox', { name: 'Value' }), { target: { value: '40' } });
+    fireEvent.change(view.getByRole('combobox', { name: 'Blood test' }), { target: { value: 'egfr' } });
+    fireEvent.change(view.getByRole('textbox', { name: 'Result' }), { target: { value: '40' } });
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mirror()?.labEgfr).toMatchObject({ labEgfr: 40, labEgfrDate: localToday() }));
   });

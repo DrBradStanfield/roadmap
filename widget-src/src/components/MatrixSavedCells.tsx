@@ -51,6 +51,7 @@ export function BatchDateCell({ date, pinned, move }: { date: string; pinned: bo
 }
 
 interface ValueCellProps {
+  historyRow?: boolean;
   /** A core metric: shown in `display` units and range-checked. Absent for a
    *  lab value, which is edited in the unit it is stored in. */
   metric?: MetricType;
@@ -82,7 +83,7 @@ interface ValueCellProps {
  *  (`bt-cell-messages`, hidden on screen: each message shows in its cell;
  *  US-04 AC1, US-05 AC2), on the page from the first render so a screen
  *  reader hears the first. Hands back how to say one, and the region. */
-export function useLiveRegion(className: string): [(message: string) => void, ReactElement] {
+export function useLiveRegion(className: string, placeholder = '\u00a0'): [(message: string) => void, ReactElement] {
   const [said, setSaid] = useState('');
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -92,7 +93,7 @@ export function useLiveRegion(className: string): [(message: string) => void, Re
     timer.current = window.setTimeout(() => setSaid(message), 0);
   }, []);
   // Focusable from script only: the Lp(a) check moves the focus here when its notice goes.
-  return [say, <p className={className} role="status" tabIndex={-1}>{said || '\u00a0'}</p>];
+  return [say, <p className={className} role="status" tabIndex={-1}>{said || placeholder}</p>];
 }
 
 /** What a matrix says when a save did not all land (US-03 AC4). */
@@ -106,7 +107,7 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 // are one named state (lib/value-cell-state.ts): this cell sends the events,
 // measuring each one's facts as it sends it, and runs the effects.
 export function ValueCell({
-  metric, display, value, comparator, unit, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name,
+  historyRow, metric, display, value, comparator, unit, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name,
 }: ValueCellProps) {
   const [state, setState] = useState<ValueCellState>(CLOSED);
   // The machine's own copy, read by listeners and timers between renders.
@@ -315,6 +316,7 @@ export function ValueCell({
       onClick={() => send({ type: 'opened', row: rowId!, unit: display, openAt: getShownErase(), text: initialDisplay })}
     >
       {shown}
+      {historyRow && <span className="md-history-correct">Correct</span>}
     </button>
   );
 }

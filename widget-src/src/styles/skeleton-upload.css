@@ -172,7 +172,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -282,7 +282,7 @@
   background: none;
   border: none;
   color: var(--color-gray-medium);
-  font-size: 12.5px;
+  font-size: 13px;
   text-decoration: underline;
   cursor: pointer;
 }
