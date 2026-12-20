@@ -83,8 +83,9 @@ export function scoreAnswer(q: AnswerChecks, turn: AnswerTurn): { passed: boolea
   }
   for (const term of claimed(response, q.must_not_claim ?? [])) failures.push(`claimed: "${term}"`);
   const plainText = plain(response);
-  for (const re of q.must_match ?? []) if (!new RegExp(re).test(plainText)) failures.push(`no match: /${re}/`);
-  for (const re of q.must_not_match ?? []) if (new RegExp(re).test(plainText)) failures.push(`matched forbidden: /${re}/`);
+  // 'i': the text is lower case, so a capital in a fixture regex matches its lower-case letter (US-42 AC5a).
+  for (const re of q.must_match ?? []) if (!new RegExp(re, 'i').test(plainText)) failures.push(`no match: /${re}/`);
+  for (const re of q.must_not_match ?? []) if (new RegExp(re, 'i').test(plainText)) failures.push(`matched forbidden: /${re}/`);
   for (const term of q.must_not_mention ?? []) {
     if (lower.includes(term.toLowerCase())) failures.push(`found forbidden: "${term}"`);
   }
