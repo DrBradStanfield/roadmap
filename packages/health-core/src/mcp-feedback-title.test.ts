@@ -57,6 +57,7 @@ describe('US-32 AC9d: the title a person approves is the title that is filed', (
     ['a short title', 'correct_value refused a row', 'correct_value refused a row'],
     ['an emoji astride the cut is dropped, not halved', `${'b'.repeat(ROOM - 1)}\u{1F600} more`, 'b'.repeat(ROOM - 1)],
     ['an emoji ending at the cut is kept whole', `${'b'.repeat(ROOM - 2)}\u{1F600} more`, `${'b'.repeat(ROOM - 2)}\u{1F600}`],
+    ['a control character is taken out before the cut', `${'d'.repeat(10)}\u0007${'d'.repeat(ROOM)}`, 'd'.repeat(ROOM)],
     ['a mention before the cut is cut as raw text', `${'c'.repeat(ROOM - 3)} @ab more`, `${'c'.repeat(ROOM - 3)} @a`],
   ];
 
@@ -114,5 +115,22 @@ describe('US-32 AC9d: the title a person approves is the title that is filed', (
     expect(await fileFeedback({ kind: 'bug', title, detail: DETAIL }, NOW, filer)).toMatchObject({ status: 'rejected', reason: 'health-value' });
     expect(reportFeedback({ kind: 'bug', title, detail: DETAIL }, NOW, true, true)).toMatchObject({ status: 'rejected', reason: 'health-value' });
     expect(seen).toHaveLength(0);
+  });
+});
+
+describe('US-32 AC9d: on a server that files, the receipt reads the title cut as the proposal shows it', () => {
+  const LONG = `${'the plan page drops a row on save '.repeat(4)}`.slice(0, ROOM + 6);
+  it('the whole, shown and changed-tail titles share one identity; a title changed within the shown one does not', async () => {
+    const { canonicalFeedback } = await feedback(true);
+    const id = (title: unknown, canFile = true) => canonicalFeedback({ kind: 'bug', title, detail: DETAIL }, canFile);
+    for (const title of [LONG.slice(0, ROOM), `${LONG.slice(0, ROOM)}XXXXXX`, `  ${LONG}\n`]) expect(id(title)).toEqual(id(LONG));
+    expect(id(LONG.slice(0, ROOM), false)).not.toEqual(id(LONG, false));
+    expect(id(`Z${LONG.slice(1)}`)).not.toEqual(id(LONG));
+    // "İ" folds to two code units: the cut comes before the fold, so the last shown letter still counts.
+    const dotted = `${'\u0130'.repeat(60)}${'b'.repeat(55)}`;
+    expect(id(`${dotted.slice(0, ROOM - 1)}c`)).not.toEqual(id(dotted));
+    // An emoji astride the cut is dropped, and a title that is not text is folded as itself.
+    expect(id(`${'b'.repeat(ROOM - 1)}\u{1F600} more`)).toEqual(id('b'.repeat(ROOM - 1)));
+    for (const title of [42, undefined, null, ['a']]) expect(id(title).title).toEqual(title);
   });
 });

@@ -252,12 +252,19 @@ function titleSafe(text: string): string {
  * text with whitespace collapsed and case folded, so a small model that
  * re-emits its own report a turn later with different spacing still
  * confirms, while a different report does not. What is FILED is the confirm
- * call's own text; this is only the identity.
+ * call's own text; this is only the identity. A server that files shows the
+ * title cut as filed (US-32 AC9d), so there the title is cut first, the same
+ * way, and a confirm re-sending the shown title or the whole one matches.
  */
-export function canonicalFeedback(request: Record<string, unknown>): Record<string, unknown> {
+export function canonicalFeedback(request: Record<string, unknown>, canFile = false): Record<string, unknown> {
   // Runs before the schema does (the receipt is checked first), so a missing or non-string field is folded as itself, not thrown on.
   const fold = (text: unknown) => (typeof text === 'string' ? printable(text).replace(/\s+/g, ' ').trim().toLowerCase() : text);
-  return { kind: request.kind, title: fold(request.title), detail: fold(request.detail) };
+  const title = canFile && typeof request.title === 'string' ? filedTitleOf(request.title) : request.title;
+  return { kind: request.kind, title: fold(title), detail: fold(request.detail) };
+}
+
+function filedTitleOf(title: string): string {
+  return cutText(oneLine(title).trim(), MAX_NAME_LENGTH - FEEDBACK_TITLE_PREFIX.length);
 }
 
 /**
@@ -273,7 +280,7 @@ function prepareFeedback(
   // The title as filed: the cap can cut a harmless title into a value ("140 mgx" into "140 mg"), so the guard
   // reads this too (US-32 AC9b). The detail and the URL's title are the full text read above. The cut never halves an
   // emoji, and a server that files names this title in its proposal and its answer (US-32 AC9d).
-  const filedTitle = cutText(title, MAX_NAME_LENGTH - FEEDBACK_TITLE_PREFIX.length);
+  const filedTitle = filedTitleOf(request.title);
   const unsafe = unsafeFeedback(`${title}\n${detail}`) ?? unsafeFeedback(filedTitle);
   if (unsafe) return { ok: false, ...unsafe };
   const stamp = `Health by Dr Brad connector, server ${SERVER_VERSION}, tool layer v${TOOL_LAYER_VERSION}, ${dayOf(now)}`;
