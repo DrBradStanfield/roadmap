@@ -61,7 +61,7 @@ final class SharedParityTests: XCTestCase {
         let man = try screenMyData(sex: "male", psa: true, prostate: "will_screen")
         XCTAssertEqual(try decoded(man).planRows?.value?.listsPsa?.value, false)
         XCTAssertFalse(listsPSA(try decoded(man)), "his screening section shows the PSA field, so it lists there")
-        XCTAssertTrue(offersPSA(try decoded(man)), "the add sheet offers PSA to a man")
+        XCTAssertTrue(offersPSA(try decoded(man)), "his prostate group is on screen: the add sheet offers PSA")
         let unanswered = try decoded(try screenMyData(sex: "male", psa: true))
         XCTAssertTrue(listsPSA(unanswered), "no answer yet: the field is not shown, so his PSA lists under Blood tests")
         XCTAssertTrue(offersPSA(unanswered))

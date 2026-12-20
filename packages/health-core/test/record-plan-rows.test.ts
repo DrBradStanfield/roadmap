@@ -4,7 +4,7 @@ import { createEmptyFile, type RoadmapFile } from '../src/roadmap-file';
 import { phonePlanRows } from '../src/record-plan-rows';
 
 /** No PSA saved and no screening question: the rows below do not turn on them. */
-const none = { profile: { sex: null }, psa: { latest: null }, screenings: [], screeningNote: null };
+const none = { psa: { latest: null }, screenings: [], screeningNote: null };
 
 it('uses caller ids for tile pages and both eGFR links', () => {
   const rows = phonePlanRows({ ...none, labTests: [{ series: 'lab', metric: 'egfr' }], egfr: { source: 'lab' } }, [],
@@ -33,8 +33,9 @@ it('names the page that shows the eGFR value when the row opens creatinine', () 
 // screening question shown holds its field. The pure rule first, then a table through the record screen both read.
 const NOW = '2026-12-15T00:00:00.000Z';
 const field = { kind: 'measurement', metric: 'psa' };
-const asked = [{ groups: [{ fields: [{ kind: 'choice' }] }, { fields: [{ kind: 'choice' }, field] }] }];
-const noField = [{ groups: [{ fields: [{ kind: 'choice' }] }] }];
+const asked = [{ groups: [{ id: 'colorectal', fields: [{ kind: 'choice' }] }, { id: 'prostate', fields: [{ kind: 'choice' }, field] }] }];
+const noField = [{ groups: [{ id: 'colorectal', fields: [{ kind: 'choice' }] }] }];
+const prostateGroup = [{ groups: [{ id: 'prostate', fields: [{ kind: 'choice' }] }] }];
 const latest = { id: 'psa-1', value: '1.2', day: '2026-11-01' };
 
 describe('phonePlanRows listsPsa (US-77 AC48)', () => {
@@ -46,21 +47,21 @@ describe('phonePlanRows listsPsa (US-77 AC48)', () => {
     ['no PSA saved, no screening question holds its field', null, noField, null, false],
     ['no PSA saved, a screening question shown holds its field', null, asked, null, false],
   ])('%s', (_name, psa, screenings, screeningNote, lists) => {
-    const rows = phonePlanRows({ labTests: [], egfr: null, profile: { sex: 'male' }, psa: { latest: psa }, screenings, screeningNote }, [], () => 'id');
+    const rows = phonePlanRows({ labTests: [], egfr: null, psa: { latest: psa }, screenings, screeningNote }, [], () => 'id');
     expect(rows.listsPsa).toBe(lists);
   });
 });
 
-describe('phonePlanRows offersPsa: the add sheet offers PSA to a man, or to anyone with one saved (US-77 AC48)', () => {
+describe('phonePlanRows offersPsa: a PSA saved, or the prostate group on screen (US-77 AC48)', () => {
   it.each([
-    ['male', latest, true], ['male', null, true],
-    ['female', latest, true], ['female', null, false],
-    [null, latest, true], [null, null, false],
-  ] as const)('sex %s, PSA saved %s', (sex, psa, offers) => {
-    for (const screenings of [asked, noField]) {
-      const rows = phonePlanRows({ labTests: [], egfr: null, profile: { sex }, psa: { latest: psa }, screenings, screeningNote: null }, [], () => 'id');
-      expect(rows.offersPsa).toBe(offers);
-    }
+    ['a PSA saved, no prostate group', latest, noField, null, true],
+    ['a PSA saved, the prostate group asking for it', latest, asked, null, true],
+    ['none saved, the prostate group unanswered', null, prostateGroup, null, true],
+    ['none saved, the prostate group asking for it', null, asked, null, true],
+    ['none saved, no prostate group', null, noField, null, false],
+    ['none saved, the screening note in place of the questions', null, prostateGroup, 'No screening applies.', false],
+  ])('%s', (_name, psa, screenings, screeningNote, offers) => {
+    expect(phonePlanRows({ labTests: [], egfr: null, psa: { latest: psa }, screenings, screeningNote }, [], () => 'id').offersPsa).toBe(offers);
   });
 });
 
@@ -82,18 +83,72 @@ const screen = (file: RoadmapFile) => buildRecordScreen(file, NOW, {}, {
   idOf: (s) => JSON.stringify(s), documentShelf: () => null, products: null,
 }).myData;
 
-const CASES = (['male', 'female'] as const).flatMap((sex) => [40, 56].flatMap((age) =>
-  [null, 'not_yet', 'elected_not_to', 'will_screen'].flatMap((answer) =>
-    (['active', 'entered-in-error', 'none'] as const).map((psa) => [`${sex} ${age}, ${answer ?? 'unanswered'}, PSA ${psa}`, sex, age, answer, psa] as const))));
+/** Each case: sex, age, the prostate answer (null: unanswered), the PSA, then where it shows and whether the add sheet
+ *  offers PSA, written out. A man of 56 has the prostate group on screen; a man of 40 and every woman do not. Only "will
+ *  screen" puts the PSA field in that group. */
+type Case = readonly [string, 'male' | 'female', number, string | null, Psa, 'bloodTests' | 'screening' | 'nowhere', boolean];
+const row = (sex: 'male' | 'female', age: number, answer: string | null, psa: Psa, shows: Case[5], offers: boolean): Case =>
+  [`${sex} ${age}, ${answer ?? 'unanswered'}, PSA ${psa}`, sex, age, answer, psa, shows, offers];
+const CASES: Case[] = [
+  row('male', 40, null, 'active', 'bloodTests', true),
+  row('male', 40, null, 'entered-in-error', 'nowhere', false),
+  row('male', 40, null, 'none', 'nowhere', false),
+  row('male', 40, 'not_yet', 'active', 'bloodTests', true),
+  row('male', 40, 'not_yet', 'entered-in-error', 'nowhere', false),
+  row('male', 40, 'not_yet', 'none', 'nowhere', false),
+  row('male', 40, 'elected_not_to', 'active', 'bloodTests', true),
+  row('male', 40, 'elected_not_to', 'entered-in-error', 'nowhere', false),
+  row('male', 40, 'elected_not_to', 'none', 'nowhere', false),
+  row('male', 40, 'will_screen', 'active', 'bloodTests', true),
+  row('male', 40, 'will_screen', 'entered-in-error', 'nowhere', false),
+  row('male', 40, 'will_screen', 'none', 'nowhere', false),
+  row('male', 56, null, 'active', 'bloodTests', true),
+  row('male', 56, null, 'entered-in-error', 'nowhere', true),
+  row('male', 56, null, 'none', 'nowhere', true),
+  row('male', 56, 'not_yet', 'active', 'bloodTests', true),
+  row('male', 56, 'not_yet', 'entered-in-error', 'nowhere', true),
+  row('male', 56, 'not_yet', 'none', 'nowhere', true),
+  row('male', 56, 'elected_not_to', 'active', 'bloodTests', true),
+  row('male', 56, 'elected_not_to', 'entered-in-error', 'nowhere', true),
+  row('male', 56, 'elected_not_to', 'none', 'nowhere', true),
+  row('male', 56, 'will_screen', 'active', 'screening', true),
+  row('male', 56, 'will_screen', 'entered-in-error', 'nowhere', true),
+  row('male', 56, 'will_screen', 'none', 'nowhere', true),
+  row('female', 40, null, 'active', 'bloodTests', true),
+  row('female', 40, null, 'entered-in-error', 'nowhere', false),
+  row('female', 40, null, 'none', 'nowhere', false),
+  row('female', 40, 'not_yet', 'active', 'bloodTests', true),
+  row('female', 40, 'not_yet', 'entered-in-error', 'nowhere', false),
+  row('female', 40, 'not_yet', 'none', 'nowhere', false),
+  row('female', 40, 'elected_not_to', 'active', 'bloodTests', true),
+  row('female', 40, 'elected_not_to', 'entered-in-error', 'nowhere', false),
+  row('female', 40, 'elected_not_to', 'none', 'nowhere', false),
+  row('female', 40, 'will_screen', 'active', 'bloodTests', true),
+  row('female', 40, 'will_screen', 'entered-in-error', 'nowhere', false),
+  row('female', 40, 'will_screen', 'none', 'nowhere', false),
+  row('female', 56, null, 'active', 'bloodTests', true),
+  row('female', 56, null, 'entered-in-error', 'nowhere', false),
+  row('female', 56, null, 'none', 'nowhere', false),
+  row('female', 56, 'not_yet', 'active', 'bloodTests', true),
+  row('female', 56, 'not_yet', 'entered-in-error', 'nowhere', false),
+  row('female', 56, 'not_yet', 'none', 'nowhere', false),
+  row('female', 56, 'elected_not_to', 'active', 'bloodTests', true),
+  row('female', 56, 'elected_not_to', 'entered-in-error', 'nowhere', false),
+  row('female', 56, 'elected_not_to', 'none', 'nowhere', false),
+  row('female', 56, 'will_screen', 'active', 'bloodTests', true),
+  row('female', 56, 'will_screen', 'entered-in-error', 'nowhere', false),
+  row('female', 56, 'will_screen', 'none', 'nowhere', false),
+];
 
 describe('the record screen both clients read (US-77 AC48)', () => {
-  it.each(CASES)('%s: a saved, active PSA shows in exactly one place; otherwise none lists', (_name, sex, age, answer, psa) => {
+  it.each(CASES)('%s', (_name, sex, age, answer, psa, shows, offers) => {
     const data = screen(record(sex, age, answer, psa));
     const inScreening = data.screeningNote === null && data.screenings.some((s) => s.groups.some((g) =>
       g.fields.some((f) => f.kind === 'measurement' && f.metric === 'psa')));
-    const places = Number(data.planRows.listsPsa) + Number(inScreening && psa === 'active');
-    expect(places).toBe(psa === 'active' ? 1 : 0);
-    expect(data.planRows.offersPsa).toBe(sex === 'male' || psa === 'active');
+    const where = data.planRows.listsPsa ? 'bloodTests' : inScreening && psa === 'active' ? 'screening' : 'nowhere';
+    expect(where).toBe(shows);
+    expect(data.planRows.listsPsa && inScreening, 'never both').toBe(false);
+    expect(data.planRows.offersPsa).toBe(offers);
   });
 
   it('the table reaches both places: the field for a man of 56 who will screen, Blood tests otherwise', () => {

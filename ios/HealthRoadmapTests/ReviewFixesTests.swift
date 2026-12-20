@@ -53,8 +53,8 @@ final class ReviewFixesTests: XCTestCase {
     }
 
 
-    /// US-73 AC8, US-77 AC48: PSA is offered in Add blood test to a man, or to anyone with a PSA saved (the engine's
-    /// `offersPsa`).
+    /// US-73 AC8, US-77 AC48: PSA is offered in Add blood test only to a record with a PSA value or with the prostate
+    /// screening group on screen (the engine's `offersPsa`).
     func testPSAIsOfferedOnlyWhereThePlanAsksForIt_US73_AC8() throws {
         let female = try XCTUnwrap(try store(try sample()).myData)
         XCTAssertFalse(AddBloodTestSheet.held(female).contains { $0.id == female.psa.id }, "no prostate group, no PSA value: no PSA")
@@ -63,10 +63,10 @@ final class ReviewFixesTests: XCTestCase {
         man["profile"] = (man["profile"] as? [String: Any] ?? [:]).merging(["sex": "male", "birthYear": 1960]) { $1 }
         let unanswered = try XCTUnwrap(try store(man).myData)
         XCTAssertTrue(unanswered.screenings.flatMap(\.groups).contains { $0.id == "prostate" })
-        XCTAssertTrue(AddBloodTestSheet.held(unanswered).contains { $0.id == unanswered.psa.id }, "a man: PSA")
+        XCTAssertTrue(AddBloodTestSheet.held(unanswered).contains { $0.id == unanswered.psa.id }, "the prostate group, unanswered: PSA")
         man["screenings"] = (man["screenings"] as? [String: Any] ?? [:]).merging(["prostateDiscussion": "will_screen"]) { $1 }
         let screened = try XCTUnwrap(try store(man).myData)
-        XCTAssertTrue(AddBloodTestSheet.held(screened).contains { $0.id == screened.psa.id }, "a man who will screen: PSA")
+        XCTAssertTrue(AddBloodTestSheet.held(screened).contains { $0.id == screened.psa.id }, "the prostate group, will screen: PSA")
 
         var held = try sample()
         held["labValues"] = (held["labValues"] as? [[String: Any]] ?? []) + [Self.lab("p1", "psa", 1.2, "ng/mL", "2026-05-01", core: true)]
