@@ -4,7 +4,7 @@
 // through the slots this hands its `children`.
 import { SectionIcon } from './icons';
 import { sheetTransition } from './RecordSheets';
-import type { TabId } from './BottomTabBar';
+import type { FileMedication } from '@roadmap/health-core/roadmap-file';
 import { useReducer, useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import type { UploadOpen } from './UploadModal';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
@@ -118,7 +118,7 @@ export interface InputPanelProps {
   /** A chat edit that filled a grid cell (US-16 AC2): the table opens so the
    *  filled cell shows, phone and desktop. Each new edit is a new object. */
   shownErase?: string;
-  activeTab?: TabId;
+  medicationHistory?: FileMedication[];
   revealCell?: RevealCell;
 }
 
@@ -133,7 +133,7 @@ export function InputPanel({
   scheduleLongitudinalSave, flushLongitudinalSave,
   isSavingLongitudinal, hasApiResponse,
   bloodTestFlushRef, vitalsFlushRef, bloodTestPrefillRef, vitalsPrefillRef,
-  onboarding, setShowUploadModal, planBasis, shownErase, activeTab = 'health', revealCell = null,
+  onboarding, setShowUploadModal, planBasis, shownErase, medicationHistory, revealCell = null,
 }: InputPanelProps) {
   const { stage: formStage, reached, fullForm, aboutYouLow, profileLeft: onProfileLeft, answered, rested, left } = onboarding;
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
@@ -175,7 +175,7 @@ export function InputPanel({
     send({ kind: 'closed' });
   }
   const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages } =
-    useValuePage(revealCell, panelRef, send, sheet.kind === 'released' ? activeTab : null);
+    useValuePage(revealCell, panelRef, send);
   // The value page's history, one array until the vitals or blood test lists change, so its chart is not drawn again (US-62 AC10c).
   const pageHistory = useMemo(() => [...vitalsHistory, ...bloodTestHistory], [vitalsHistory, bloodTestHistory]);
   // A grid's typed text not yet saved, valid or not (the plan and the chat
@@ -394,7 +394,7 @@ export function InputPanel({
       {pageShown && <div hidden={!!reading} onKeyDown={e => {
         if (sheet.kind === 'released' && e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) closePage();
       }}>
-        <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} labValues={labValues}
+        <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
                  ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
       </div>}
     </>,

@@ -344,7 +344,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   );
 
   const inputPanelProps = {
-    shownErase, activeTab: isMobile ? activeTab : 'health' as const,
+    shownErase, medicationHistory: readableRecordSync()?.medicationHistory,
     inputs,
     onChange: handleInputChange,
     errors: birthRefused ? { ...errors, birthMonth: birthRefused } : errors,

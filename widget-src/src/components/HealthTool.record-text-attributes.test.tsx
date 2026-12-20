@@ -6,8 +6,7 @@
  * store, and each main screen is walked: My data (rows, each value's page with its chart, the
  * grids), My health with its documents and a document opened, Settings, the chat column's thread
  * list and a thread opened, each phone tab, the reminders line and the upload
- * review. The medication's free text and the document's metadata are in the record though no
- * screen shows them. Synthetic record; the chat's and the upload's network is stubbed.
+ * review. The LDL chart lists the recorded medicine. Synthetic record; the chat's and the upload's network is stubbed.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -174,13 +173,17 @@ describe('US-09 AC7l: the record\'s own text sits in no attribute on any main sc
 
     // Each row's own page: its chart, latest value and history (a test the catalogue does not know among them).
     const rowNames = [...document.querySelectorAll<HTMLButtonElement>('.md-row')].map(b => b.textContent ?? '');
-    let pressureSeen = false;
+    let pressureSeen = false, markerSeen = false;
     for (const name of rowNames) {
       const rowButton = [...document.querySelectorAll<HTMLButtonElement>('.md-row')].find(b => b.textContent === name);
       if (!rowButton) continue;
       fireEvent.click(rowButton);
       await waitFor(() => expect(document.querySelector('.md-page')).not.toBeNull());
       await settle();
+      if (name.includes('LDL cholesterol')) {
+        await waitFor(() => expect(document.querySelector('.metric-chart-events')?.textContent).toContain(SENTINEL.medication));
+        markerSeen = true;
+      }
       expect({ page: name, leaks: leaks() }).toEqual({ page: name, leaks: [] });
       // A pressure's Correct is named after its reading's day, in the same words as before.
       if (document.querySelector('.md-history-bp')) {
@@ -189,6 +192,7 @@ describe('US-09 AC7l: the record\'s own text sits in no attribute on any main sc
       }
       await act(async () => { history.back(); await new Promise(r => setTimeout(r, 20)); });
     }
+    expect(markerSeen).toBe(true);
     expect(pressureSeen).toBe(true);
 
     showTables();

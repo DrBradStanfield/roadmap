@@ -72,15 +72,27 @@ const table = (view: View) => view.container.querySelector<HTMLElement>('.md-tab
 const messages = (view: View) => view.container.querySelector('.md-panel-messages')!.textContent;
 const chatLdl = () => act(() => chat.proposeEdit!([{ kind: 'field', field: 'ldlC', displayValue: 3.2, unitSystem: 'si', date: null }]));
 
-it.each(['chat reveal', 'tab switch'])('US-77 AC48 a %s drops both the PSA page and Prostate sheet', async reason => {
+it.each(['chat reveal', 'tab switch', 'erase or log-off'])('US-77 AC48 PSA draft and Prostate sheet on %s', async reason => {
   await saveScreening('prostate_discussion', 'will_screen', getShownErase());
   await addMeasurement('psa', 6.5, '2026-09-01', getShownErase());
   const view = await renderTool();
   const sheet = openRecordSheet(view, /prostate/i);
   fireEvent.click(sheet.getByText(/6\.5 ng\/mL/));
   expect(page(view)).toBeTruthy();
+  const input = within(page(view)!).getByLabelText(/Value/) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: '3.7' } });
+  if (reason === 'tab switch') {
+    fireEvent.click(view.getByRole('tab', { name: 'Chat' }));
+    fireEvent.click(view.getByRole('tab', { name: 'My health' }));
+    expect(input.isConnected && input.value).toBe('3.7');
+    expect(history.state?.hrValuePage).toBe(true);
+    fireEvent.change(input, { target: { value: '' } });
+    act(() => history.back());
+    await waitFor(() => expect(sheet.getByText(/6\.5 ng\/mL/)).toBe(document.activeElement));
+    return;
+  }
   if (reason === 'chat reveal') chatLdl();
-  else fireEvent.click(view.getByRole('tab', { name: 'Chat' }));
+  else act(() => { window.dispatchEvent(new Event(DRAFTS_CLEARED_EVENT)); });
   await waitFor(() => expect(page(view)).toBeNull());
   expect(view.container.querySelector('dialog.mh-sheet')).toBeNull();
   await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());

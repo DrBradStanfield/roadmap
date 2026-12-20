@@ -1,5 +1,6 @@
 .health-tool button.previous-value {
   display: block;
+  margin-top: 6px;
   padding: 0;
   background: none;
   border: 0;
@@ -83,6 +84,47 @@
   height: 250px;
 }
 
+.history-loading {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--color-gray-medium);
+  font-size: 15px;
+}
+
+/* Recorded medication changes under a chart. Doubled selectors (0,2,0)
+   out-weigh Horizon's global `ol`/`li`/`p` rules, which otherwise add the
+   theme's list margins, bullets and paragraph spacing. Numbers match the
+   on-canvas pin labels. */
+.metric-chart-events.metric-chart-events {
+  list-style: decimal inside;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+.metric-chart-events.metric-chart-events li {
+  margin: 0;
+  padding: 0;
+}
+.metric-chart-events.metric-chart-events button {
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  padding: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.metric-chart-events.metric-chart-events button[aria-pressed="true"],
+.metric-chart-events.metric-chart-events button:focus-visible {
+  background: #eef2ff;
+  outline: 2px solid #6366f1;
+}
 .history-note.history-note {
   margin: 0 0 16px;
   padding: 0;

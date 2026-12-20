@@ -2,7 +2,6 @@
 // asks about leaving unsaved typing. A reader keeps that form mounted.
 import type { LibraryPageId } from '@roadmap/health-core/library/types';
 import { useEffect, useReducer, useRef, type RefObject } from 'react';
-import type { TabId } from '../components/BottomTabBar';
 import { DRAFTS_CLEARED_EVENT } from './storage';
 import { useLiveRegion } from '../components/MatrixSavedCells';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
@@ -40,7 +39,7 @@ function dropHostScroll() {
 }
 
 export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>,
-  sendSheet: (event: { kind: 'open' | 'close' | 'drop' }) => void, releasedTab: TabId | null) {
+  sendSheet: (event: { kind: 'open' | 'close' | 'drop' }) => void) {
   const [view, send] = useReducer(transition, ROWS);
   // A chat reveal closes the value page; only a filled grid cell opens the table (adversary R6).
   const { revealing, reading, page: pageShown, table: tableShown } = shown(view, revealCell);
@@ -143,14 +142,14 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     };
   }, [open]);
   const [sayPanel, panelMessages] = useLiveRegion('md-panel-messages');
-  // A reveal drops every level. Switching tabs drops a page over a released sheet (US-77 AC48).
+  // A reveal drops every level. Switching tabs keeps the page and its released sheet (US-77 AC48).
   // Read as the reveal renders: the page unmounts in this commit, and its form clears the mark as it goes.
   const revealDropsTyping = revealing && !!open && pageDirty.current;
   useEffect(() => {
-    if (!open || (!revealing && (releasedTab === null || releasedTab === 'health'))) return;
+    if (!open || !revealing) return;
     if (revealDropsTyping) sayPanel(TYPED_NOT_SAVED);
     drop();
-  }, [revealing, releasedTab]);
+  }, [revealing]);
 
   return { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages };
 }

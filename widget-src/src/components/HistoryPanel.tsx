@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
+import { type ChartAnnotation } from '@roadmap/health-core/medication-annotations';
 import {
   Chart,
   LineController,
@@ -9,15 +10,27 @@ import {
   Tooltip,
   Filler,
 } from 'chart.js';
+import annotationPlugin from 'chartjs-plugin-annotation';
 import 'chartjs-adapter-date-fns';
+import { trackProductEvent } from '../lib/server-api';
 import { formatShortDate } from '../lib/constants';
 import { mixedUnitsNote } from '@roadmap/health-core/lab-series';
 
 // Register only what we need
-Chart.register(LineController, LineElement, PointElement, LinearScale, TimeScale, Tooltip, Filler);
+Chart.register(LineController, LineElement, PointElement, LinearScale, TimeScale, Tooltip, Filler, annotationPlugin);
+
+// Recorded medication changes on a chart; the iPhone's metric page draws the same indigo.
+const MED_ANNOTATION_COLOR = '#6366f1';
 
 /** No chart animation when the person asks for reduced motion (US-06 AC4a); the default otherwise. */
 const chartAnimation = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? false : undefined);
+
+/** Show only the chosen event's number and redraw the kept chart, not a new one (US-06 AC4a).
+ *  A Map, not an object: a row id of `__proto__` is a key like any other (US-06 AC4c). */
+function showSelectedEvent(labels: Map<string, { display: boolean }>, selectedId: string | null, chart: Chart | null): void {
+  for (const [id, label] of labels) label.display = id === selectedId;
+  if (selectedId !== null) chart?.update('none');
+}
 
 /** A chart point. `limit`: the value was printed as a limit, and this is how
  *  it reads ("> 1.55"); `y` is its bound (US-12 AC20). */
@@ -53,6 +66,8 @@ export function TimeSeriesChart({
   data,
   unit,
   color,
+  annotations,
+  single = false,
 }: {
   title: string;
   /** False where a heading above already names the chart (the value page, US-62 AC14). */
@@ -61,23 +76,35 @@ export function TimeSeriesChart({
   data: ChartPoint[];
   unit: string;
   color: string;
+  single?: boolean;
+  annotations?: ChartAnnotation[];
 }) {
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
+  // Choosing an event only moves its number (US-06 AC4a): the chart is kept, not rebuilt.
+  const selectedRef = useRef(selectedEventId);
+  selectedRef.current = selectedEventId;
+  const labelsRef = useRef(new Map<string, { display: boolean }>());
+
   useEffect(() => {
-    if (!canvasRef.current || data.length === 0) return;
+    if (single || !canvasRef.current || data.length === 0) return;
 
     const sorted = [...data].sort((a, b) => a.x - b.x);
     const limits = sorted.filter(point => point.limit);
 
     const DAY = 86400000;
-    const dates = sorted.map(point => point.x);
+    const dates = [...sorted.map(point => point.x), ...(annotations ?? []).map(a => a.date)];
     const xMin = Math.min(...dates) - (sorted.length === 1 ? 7 * DAY : 0);
     const xMax = Math.max(...dates) + (sorted.length === 1 ? 7 * DAY : 0);
 
     if (chartRef.current) {
       chartRef.current.destroy();
     }
+    const labels = new Map<string, { display: boolean }>();
+    labelsRef.current = labels;
+    const keep = <T extends { display: boolean }>(id: string, label: T) => (labels.set(id, label), label);
+
     const { min, max, count, places } = readingAxis(sorted, unit === 'mmHg' ? 0 : maxDecimals);
     chartRef.current = new Chart(canvasRef.current, {
       type: 'line',
@@ -123,6 +150,21 @@ export function TimeSeriesChart({
               label: (item) => `${(item.raw as ChartPoint).limit ?? +Number(item.parsed.y).toPrecision(10)} ${unit}`,
             },
           },
+          annotation: annotations && annotations.length > 0 ? {
+            annotations: Object.fromEntries(annotations.map(({ id, date }, index) => [`med_${id}`, {
+              type: 'line' as const,
+              xMin: date,
+              xMax: date,
+              borderColor: MED_ANNOTATION_COLOR,
+              borderDash: [4, 4],
+              borderWidth: 1,
+              label: keep(id, {
+                z: 1, // Keep the selected number above later event lines at the same date.
+                content: String(index + 1), display: id === selectedRef.current, position: 'start' as const,
+                backgroundColor: MED_ANNOTATION_COLOR, font: { size: 10 }, padding: { x: 4, y: 2 },
+              }),
+            }])),
+          } : undefined,
         },
         scales: {
           x: {
@@ -174,18 +216,41 @@ export function TimeSeriesChart({
         chartRef.current = null;
       }
     };
-  }, [data, title, unit, color, maxDecimals]);
+  }, [single, data, title, unit, color, annotations, maxDecimals]);
+
+  useEffect(() => showSelectedEvent(labelsRef.current, selectedEventId, chartRef.current), [selectedEventId]);
+
+  const hasEvents = !!annotations?.length;
+  useEffect(() => {
+    if (hasEvents) trackProductEvent('medication_history_viewed');
+  }, [hasEvents]);
 
   // The title can be the person's own test name: shown as text and named from it, never copied into an attribute (US-09 AC7l).
   const id = useId();
-  const [titleId, chartId] = [`${id}title`, `${id}chart`];
+  const [titleId, chartId, eventsId] = [`${id}title`, `${id}chart`, `${id}events`];
   return (
     <div className="metric-chart-container">
       {showTitle ? <h3 id={titleId}>{title}</h3> : <span id={titleId} hidden>{title}</span>}
-      <div className="metric-chart-canvas-wrap">
+      {!single && <div className="metric-chart-canvas-wrap">
         <canvas ref={canvasRef} {...(!showTitle && { role: 'img', 'aria-labelledby': `${titleId} ${chartId}` })} />
         {!showTitle && <span id={chartId} hidden>chart</span>}
-      </div>
+      </div>}
+      {hasEvents && <span id={eventsId} hidden>recorded medication changes</span>}
+      {hasEvents && (
+        <ol className="metric-chart-events" aria-labelledby={`${titleId} ${eventsId}`}>
+          {annotations.map(annotation => {
+            const text = `${formatShortDate(annotation.date)}: ${annotation.label}`;
+            return <li key={annotation.id}>
+              {single ? text :
+              <button type="button" aria-pressed={annotation.id === selectedEventId}
+                onFocus={() => setSelectedEventId(annotation.id)}
+                onClick={() => setSelectedEventId(annotation.id)}>
+                {text}
+              </button>}
+            </li>;
+          })}
+        </ol>
+      )}
     </div>
   );
 }
