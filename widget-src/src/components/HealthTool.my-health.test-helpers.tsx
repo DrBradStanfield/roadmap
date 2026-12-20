@@ -21,7 +21,7 @@ vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 // The upload as the page opens it: a dialog while `open`, with a way out (US-73 AC14).
 vi.mock('./UploadModal', () => ({
   UploadModal: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
-    open ? <div role="dialog" aria-label="Lab upload"><button type="button" onClick={onClose}>Close upload</button></div> : null,
+    open ? <div role="dialog" aria-label="Upload labs"><button type="button" onClick={onClose}>Close upload</button></div> : null,
 }));
 
 useHealthToolLifecycle();

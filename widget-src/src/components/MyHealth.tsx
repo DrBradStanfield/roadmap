@@ -1,3 +1,4 @@
+import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
 import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { byNewestDocument, DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
@@ -189,7 +190,7 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
     // "Upload labs" on the right of three headings (US-73 AC14, Brad's words 2026-11-23), naming its heading.
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
     const upload = placement && setShowUploadModal && (
-      <button type="button" className="mh-head-text-btn" {...UPLOAD_INTENT} onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>Upload labs</button>
+      <button type="button" className="mh-head-text-btn" {...UPLOAD_INTENT} onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>{UPLOAD_LABS_LABEL}</button>
     );
     const planCards = <>
       <Questions ids={placementOf?.underRows} cards={questions?.cards} send={send}/>

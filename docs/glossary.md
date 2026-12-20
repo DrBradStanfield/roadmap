@@ -59,16 +59,16 @@ it is scanned; it does not read comments, identifiers or tests.
   display name; the Shopify asset `health-plan-v2.css`. The MCP server name `health-by-dr-brad` already matches.
 
 ## G2. The button that starts an upload (Agreed)
-- **Use:** Add medical records. **Means:** the button and screen title a person uses to give the product lab reports,
-  scan results or clinic letters.
-- **Retired:** "Upload lab results" and "Upload your lab results" (the web button and its tooltip); "Upload Health
-  Records" (the web upload title; it collides with Apple's Health Records and with G8); "Add a lab report" (the iPhone
-  tour tip, Brad's text, so only with his yes); "Upload a report" and "upload a file" as a button.
-- **Keep:**
-  - Brad ruled that "the feature is 'medical records'" and set the iPhone button and sheet to "Add medical records"
-    (US-52 AC13c). That criterion left the web's sources as they were, so the web label was never brought in line.
-  - In body text "lab report" stays the word for the common case (G15). Only the button and title say "medical
-    records".
+- **Use:** Upload labs. **Means:** the button and screen title for uploading lab reports, scan results or
+  clinic letters on the web and iPhone. Use the same words for links, tooltips, accessibility labels and the tour action.
+- **Retired:** "Add medical records", "Upload lab results", "Upload your lab results", "Upload Health Records",
+  "Add a lab report", "Upload a report" and "upload a file" as button or title text.
+- **Keep:** In body text "lab report" stays the word for the common case (G15). Apple Health Records keeps its name.
+- **History:**
+  - 2026-10-22 (US-52 AC13c). Brad ruled that "the feature is 'medical records'" and set the iPhone button
+    and sheet to "Add medical records". The ruling covered the iPhone only.
+  - 2026-11-23 (US-73 AC14). Brad chose "Upload labs" for three topic headings on both clients.
+  - 2026-12-21. Brad ruled that the button and screen title on both clients "should always be upload labs".
 - **Code word:** "upload" (`UploadModal`, `LabUploadSheet`, `useUploadFlow`), the verb G16 picks.
 - **Stored names:** events `upload_started`, `upload_saved`, `upload_outcome`, `upload_review`,
   `upload_extract_failed`; engine doors `uploadStartJson`, `uploadStepJson`, `uploadViewJson`, `uploadSaveJson`,
@@ -282,7 +282,7 @@ it is scanned; it does not read comments, identifiers or tests.
   keeps for the person; a lab report is the most common kind.
 - **Retired:** "results letter"; "test results document".
 - **Keep:**
-  - "Medical records" only in the G2 button and title. Body text says "lab reports and clinic letters".
+  - The G2 button and title say "Upload labs". Body text says "lab reports and clinic letters".
   - "Health records" is not used for uploads (it is G8's word and Apple's feature name).
   - The cloud folders "Lab results", "Scans", "Clinic letters" and "Other documents" (`document-path.ts`). People have
     files there. "Scan results" there means imaging (DEXA, CT), not a camera scan.
@@ -302,7 +302,7 @@ it is scanned; it does not read comments, identifiers or tests.
   - "Import" for Apple Health Records on the iPhone and for an AI assistant pulling files with `import_documents`.
   - "Scan" for the iPhone camera source.
   - "Extract" in agent text.
-  - On the iPhone the button verb is "Add" (G2); "upload" is still the word in sentences.
+  - Both clients say "Upload labs" on the button (G2) and use "upload" in sentences.
 - **Code word:** "import" and "extract" stay (`labImport`, `import-review.ts`, `lab-extraction.ts`,
   `UnifiedExtractionResult`, `extractFromPdf`). People read "upload" and "read".
 - **Stored names:** record sources `lab_import` and `lab_import_edited`; routes `/api/lab-import-v2`,

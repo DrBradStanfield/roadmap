@@ -254,13 +254,14 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     const heads = [...view.container.querySelectorAll<HTMLElement>('.mh-topic')]
       .filter(t => within(t.querySelector<HTMLElement>('.mh-topic-head')!).queryByRole('button', { name: 'Upload labs' }));
     expect(heads.map(t => t.dataset.topic)).toEqual(['weight', 'cholesterol', 'bloodTests']);
-    expect(view.queryByRole('button', { name: 'Upload lab results' })).toBeNull(); // the bare "+" is gone
+    expect(view.getAllByRole('button', { name: 'Upload labs' })).toHaveLength(3);
+    expect(heads.map(head => head.querySelectorAll('.mh-topic-head button').length)).toEqual([1, 1, 1]);
     for (const head of heads) {
       vi.mocked(trackProductEvent).mockClear();
-      expect(view.queryByRole('dialog', { name: 'Lab upload' })).toBeNull();
+      expect(view.queryByRole('dialog', { name: 'Upload labs' })).toBeNull();
       fireEvent.click(within(head.querySelector<HTMLElement>('.mh-topic-head')!).getByRole('button', { name: 'Upload labs' }));
       // The first press opens the frame while the window's lazy chunk loads (US-12 AC34); the window then shows.
-      expect(await view.findByRole('dialog', { name: 'Lab upload' })).toBeTruthy();
+      expect(await view.findByRole('dialog', { name: 'Upload labs' })).toBeTruthy();
       expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['upload_labs_opened', { placement: head.dataset.topic }]]);
       fireEvent.click(view.getByRole('button', { name: 'Close upload' }));
     }

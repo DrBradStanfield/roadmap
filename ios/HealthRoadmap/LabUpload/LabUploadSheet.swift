@@ -2,7 +2,9 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// "Add medical records" (US-52 AC7–AC13, AC8c): where the records are (Files, Photos or the
+let uploadLabsLabel = "Upload labs" // health-core upload-text.ts, UPLOAD_LABS_LABEL
+
+/// "Upload labs" (US-52 AC7–AC13, AC8c): where the records are (Files, Photos or the
 /// camera), then the one review page of the shared upload, drawn from the engine's view, with
 /// consent before the first send as the engine's own phase. The web twin is
 /// widget-src/src/components/UploadModal.tsx.
@@ -32,7 +34,7 @@ struct LabUploadSheet: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Add medical records")
+                .navigationTitle(uploadLabsLabel)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Close") { close() }.disabled(closeHeld) }
@@ -254,7 +256,7 @@ struct LabUploadSheet: View {
     static let notRead = "Something went wrong, so this report was not read. Please try again."
 }
 
-/// One way in to "Add medical records": a symbol, a title and a few words on what happens.
+/// One way in to "Upload labs": a symbol, a title and a few words on what happens.
 struct SourceRow: View {
     let title: String
     let symbol: String

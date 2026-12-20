@@ -395,7 +395,7 @@ func makePreview(raw: URL, out: URL, chat: URL?, tabBar: CGImage?) {
     var pieces = [
         // My health, as the person left it; a slow push towards the numbers.
         Piece(footage: rec, src0: mark("mydata") + 0.2, src1: mark("mydata") + 5.4, out: 4.6, z0: 1.0, z1: 1.06, anchor: CGPoint(x: 0.5, y: 0.35), caption: 0),
-        // "Add medical records": the sheet opens on where the records are.
+        // "Upload labs": the sheet opens on where the records are.
         Piece(footage: rec, src0: mark("add") + 0.1, src1: mark("add") + 2.6, out: 2.5, caption: 1),
         // The report on its way to Claude (the photo picker and the one-time consent are left out).
         Piece(footage: rec, src0: mark("reading") + 0.3, src1: mark("reading") + 2.3, out: 2.0, caption: 1),

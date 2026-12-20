@@ -11,7 +11,7 @@ extension MyDataView {
     private func heading(_ topic: HealthTopic, _ page: HealthPage) -> some View {
         TopicHeading(page.title(topic), anchor: topic.anchor, tourTip: topic == .bloodTests) {
             if let event = topic.uploadLabsEvent {
-                Button("Upload labs") {
+                Button(uploadLabsLabel) {
                     analytics?.event(event)
                     send(.show(.sheet(.labs)))
                 }

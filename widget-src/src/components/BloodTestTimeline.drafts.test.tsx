@@ -428,7 +428,7 @@ describe('US-12: the Blood Test Results header\'s upload button', () => {
     <BloodTestTimeline bloodTestHistory={[]} unitSystem="si" unitOverrides={{}} onToggleFieldUnit={turnFrom('si')}
       onSaveBatch={vi.fn()} isSaving={false} hasApiResponse onUploadClick={onUploadClick}/>,
   ).container.querySelector('.bt-timeline-actions') as HTMLElement;
-  const NAME = 'Upload your lab results';
+  const NAME = 'Upload labs';
 
   it('with onUploadClick, as My data\'s table passes it: one enabled button, and a click opens the upload', () => {
     const onUploadClick = vi.fn();

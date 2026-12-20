@@ -60,6 +60,10 @@ const MEDICINE_CLASSES: readonly Spec[] = [
     values: { notTaking: 'none', notTolerated: 'not_tolerated' } },
 ];
 
+export function medicineClassLabel(key: string): string | undefined {
+  return MEDICINE_CLASSES.find(spec => spec.key === key)?.label;
+}
+
 const mg = (dose: number) => `${dose} mg`;
 
 type MedicineFields = Pick<FileMedication, 'medicationKey' | 'drugName' | 'doseValue'>;

@@ -1260,8 +1260,8 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   Brad's rule:** an erase admits the lower-epoch side's rows written after it, so the merge
   can return results drawn before an erase (AC10); the fix is merge-class work, Brad's call.
   US-72 AC5, AC8, AC9 and AC10 claim their own rules only on a phone that already holds the record.
-- **Named in the app (US-72 AC20–21).** Every iPhone opens `HealthRecordsPage` from Add medical records ("Apple Health") or Settings ("Health Records").
-  Add medical records lists Apple Health first where Health Records works and last with the detail "Not available on this iPhone" where it does not. Done closes the sheet or returns to Settings.
+- **Named in the app (US-72 AC20–21).** Every iPhone opens `HealthRecordsPage` from Upload labs ("Apple Health") or Settings ("Health Records").
+  Upload labs lists Apple Health first where Health Records works and last with the detail "Not available on this iPhone" where it does not. Done closes the sheet or returns to Settings.
   Where Health Records is unavailable, Settings says "Not available on this iPhone" and the page shows the heading, explanation, availability message and Done without requesting permission.
   Where available, Settings says "Lab results and medicines" and onboarding adds Lab results and Medicines. "Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check."
   VoiceOver reads "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines." None of these entry points depends on connection or permission.
@@ -2169,7 +2169,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     `Engine/` as `HealthEngine+<Feature>.swift` (`+Cloud`, `+Erase`). Both are extensions of
     `HealthEngine`; the core doors (plan, My health, edits) stay in `HealthEngine.swift`. This is
     the split the files already follow, so neither moves.
-  - `LabUpload/`: "Add medical records" (US-52). `LabUploadSheet` (the flow), its one
+  - `LabUpload/`: "Upload labs" (US-52). `LabUploadSheet` (the flow), its one
     named state `LabUploadFlow` (a pure `transition`, AC8c), `LabUploadPicks` (what each source
     hands the upload), `UploadSession`, `UploadRunner` and `UploadReviewView` (the shared upload and
     its one page), `LabReadSender` (a send), `LabUploadExplainer`, `DocumentScanner`,

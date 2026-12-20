@@ -4,6 +4,7 @@
 // lib/upload-bundle.ts. Every read is synthetic: `fetch` to the lab-import endpoint is answered here and nothing leaves
 // the page; the upload engine is a stand-in whose page text is the file's name, with the real shared engine. `?s=` picks
 // a scenario. No real record.
+import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
@@ -100,7 +101,7 @@ function Page() {
   const [units, setUnits] = useState<Partial<Record<MetricType, UnitSystem>>>({});
   return (
     <div className="health-tool">
-      <button type="button" onClick={e => setOpen({ opener: e.currentTarget })}>Upload lab results</button>
+      <button type="button" onClick={e => setOpen({ opener: e.currentTarget })}>{UPLOAD_LABS_LABEL}</button>
       <UploadModal
         open={!!open} opener={open ? open.opener : null} onOpen={() => setOpen({ opener: null })} onClose={() => setOpen(false)} onComplete={() => {}}
         unitSystem="si" metricUnitOverrides={units} age={55} sex="female"

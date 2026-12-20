@@ -16,6 +16,8 @@ import type { FailReason, RunRefusal } from './upload-flow';
 import type { UploadPlatform, UploadReader } from './upload-rules';
 import { PRESSURE_ORDER, type DocumentType } from './validation';
 
+export const UPLOAD_LABS_LABEL = 'Upload labs';
+
 /** Section 5, rows 1 to 27, by key, with the words added since; all approved by Brad 2026-11-20. */
 export const UPLOAD_TEXT = {
   /** 1. `parts` already joined; with none, the count alone. */
