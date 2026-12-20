@@ -14,7 +14,8 @@ import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file'
 import { effectiveComparator, isReadableRow } from './readable-rows';
 import { type MetricType } from './units';
 import { getDisplayLabel } from './units-display';
-import { cellLabel, limitCellText, type CellUnit } from './cell-unit';
+import { cellFromSI, cellLabel, limitCellText, type CellUnit } from './cell-unit';
+import { finerSides, printedSide, shownSide, type ConflictSide } from './conflict-text';
 import { cellUnitFor } from './record-display-units';
 import { isCoreRow } from './core-rows';
 import { shownValue, type ShownValue } from './cell-input';
@@ -228,10 +229,20 @@ export const savesOn = (day: string | null | undefined, reportDay: string | null
 export function heldText(row: FileMeasurement | FileLabValue | undefined, record: RoadmapFile, unitOf = (m: MetricType) => cellUnitFor(record, m)): string | null {
   if (!row) return null;
   if (!isReadableRow('metricType' in row ? 'measurements' : 'labValues', row)) return UNREADABLE_VALUE_TEXT;
-  const comparator = 'metricType' in row ? effectiveComparator(record.measurements, row) : effectiveComparator(record.labValues, row);
-  if (!('metricType' in row) && !isCoreRow(row)) return [withComparator(String(row.value), comparator), row.unit].filter(Boolean).join(' ');
+  const core = heldSide(row, record, unitOf);
+  if (core) return `${core.text} ${core.unit}`;
+  return [withComparator(String(row.value), comparatorOf(row, record)), (row as FileLabValue).unit].filter(Boolean).join(' ');
+}
+
+const comparatorOf = (row: FileMeasurement | FileLabValue, record: RoadmapFile) =>
+  'metricType' in row ? effectiveComparator(record.measurements, row) : effectiveComparator(record.labValues, row);
+
+/** A saved core value or vital as its grid cell reads it, in `unitOf`'s unit (US-13 AC3a); null for another lab test or a row no reader reads. */
+export function heldSide(row: FileMeasurement | FileLabValue | undefined, record: RoadmapFile, unitOf = (m: MetricType) => cellUnitFor(record, m)): ConflictSide | null {
+  if (!row || !isReadableRow('metricType' in row ? 'measurements' : 'labValues', row) || !('metricType' in row || isCoreRow(row))) return null;
   const metric = ('metricType' in row ? row.metricType : row.metricName) as MetricType;
-  return `${limitCellText(metric, row.value, unitOf(metric), comparator)} ${cellLabel(metric, unitOf(metric))}`;
+  const comparator = comparatorOf(row, record) ?? null;
+  return { text: limitCellText(metric, row.value, unitOf(metric), comparator), unit: cellLabel(metric, unitOf(metric)), value: cellFromSI(metric, row.value, unitOf(metric)), comparator };
 }
 
 /** `promised`: while saving, what the press promised (`reviewed`), by `fileId:ref`; null when every written row saves. */
@@ -244,17 +255,21 @@ const valueRow = (review: UploadReview, reads: Map<string, ReturnType<typeof rea
     const facts = printedFacts(read?.status.extraction, v.ref, lab.days[v.ref], lab.day, now, edit);
     const heldId = review.held.get(`${v.file}:${v.ref}`);
     const dayLine = facts.day ? longDate(facts.day) ?? facts.day : null;
-    const at = unitOf && read ? valueAt(read.status.extraction, v.ref) : undefined;
+    const at = read ? valueAt(read.status.extraction, v.ref) : undefined;
     const row = rowOf(review, v);
+    const shown = unitOf && at ? shownValue(at, edit, at.kind === 'core' ? unitOf(at.value.metric as MetricType) : 'si', read?.status.choices.editUnits?.[v.ref]) : undefined;
+    // US-13 AC3b: both sides one decimal finer when they would read the same: the person's unit's number, else the printed one.
+    const finer = finerSides(shown && at ? (read?.status.choices.typed?.[v.ref] ? null : shownSide(shown, at, edit)) : printedSide(facts, at, edit), heldSide(heldId ? rows.get(heldId) : undefined, record, unitOf));
     return { ...facts, dayLine, ...row,
+      ...(finer && !shown ? { value: finer.text } : {}),
       replace: heldId ? REVIEW_CELL_TEXT.replace : null,
       replaceLabel: heldId && dayLine ? REVIEW_CELL_TEXT.replaceLabel(v.label, dayLine) : null,
-      held: heldText(heldId ? rows.get(heldId) : undefined, record, unitOf),
+      held: finer?.saved ?? heldText(heldId ? rows.get(heldId) : undefined, record, unitOf),
       // A refused copy says only why, as the web's refused row; one in a conflict keeps its caption, as the web's copy row
       // (owner, 2026-12-07).
       copy: v.copy && !(row.error && !row.reasons.includes('conflict')) ? NOT_SAVED_TEXT.sameDay : null,
       saves: v.sent && v.writes && (!promised || promised.has(`${lab.fileId}:${v.ref}`)),
-      ...(unitOf && at ? { shown: shownValue(at, edit, at.kind === 'core' ? unitOf(at.value.metric as MetricType) : 'si', read?.status.choices.editUnits?.[v.ref]) } : {}),
+      ...(shown ? { shown: finer ? { ...shown, text: finer.text, number: finer.number } : shown } : {}),
     };
   };
 

@@ -41,7 +41,7 @@ export const IPHONE_INPUTS = {
   ],
   /** Uploads with full document extraction, and the document shelf; product-events.ts and its vocabularies type the upload's usage counts. */
   uploads: [
-    'document-blocks.ts', 'document-path.ts', 'document-rows.ts', 'document-save.ts',
+    'conflict-text.ts', 'document-blocks.ts', 'document-path.ts', 'document-rows.ts', 'document-save.ts',
     'file-kinds.ts', 'import-review.ts', 'lab-extraction-contract.ts', 'lab-extraction-files.ts',
     'lab-extraction-parse.ts', 'lab-extraction.ts', 'mcp-oauth-events.ts', 'mcp-vocab.ts',
     'models.ts', 'product-events.ts', 'review-slots.ts', 'upload-answer.ts',

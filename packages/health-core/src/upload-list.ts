@@ -20,7 +20,8 @@ import type { TypedText } from './upload-choices';
 import type { UploadState } from './upload-flow';
 import { readFiles, type UploadReview } from './upload-review';
 import { DAY_CONTROL_TEXT, longDate, REVIEW_CELL_TEXT, UPLOAD_TEXT } from './upload-text';
-import { dayKey, heldText, savesOn } from './upload-view';
+import { dayKey, heldSide, heldText, savesOn } from './upload-view';
+import { finerSides, shownSide } from './conflict-text';
 
 /** What Save does with a row, one at a time. `error`: it blocks Save (held text). `refused`: selected with a fault, Save
  *  leaves it out and writes the rest (US-13 AC27). */
@@ -198,9 +199,12 @@ export function uploadList(s: UploadState, record: RoadmapFile, now: string, rev
     }
     const replacing = !c.v.copy && lab.replacing.includes(c.ref);
     const status = statusOf(c, replacing);
-    const shown = shownValue(c.at, c.edit, c.at.kind === 'core' && isCellMetric(c.at.value.metric) ? unitOf(c.at.value.metric) : 'si', choices.editUnits?.[c.ref]);
+    const plain = shownValue(c.at, c.edit, c.at.kind === 'core' && isCellMetric(c.at.value.metric) ? unitOf(c.at.value.metric) : 'si', choices.editUnits?.[c.ref]);
     const error = errorWords(c.fault, unitOf);
     const replaces = c.v.copy ? null : review.held.get(`${c.file}:${c.ref}`) ?? null;
+    // US-13 AC3b: the input's number and the saved value one decimal finer when they would read the same; never over held text.
+    const finer = c.typed ? null : finerSides(shownSide(plain, c.at, c.edit), heldSide(replaces ? rowsById.get(replaces) : undefined, record, unitOf));
+    const shown = finer ? { ...plain, text: finer.text, number: finer.number } : plain;
     // A row is named with the day its control shows; one under no control (a column printed on a day still to come) with none.
     const on = days.has(section) ? savesOn(lab.days[c.ref], lab.day, now) : null;
     const dayLine = on && (longDate(on) ?? on);
@@ -216,7 +220,7 @@ export function uploadList(s: UploadState, record: RoadmapFile, now: string, rev
       saves: c.v.sent && c.v.writes && (!promised || promised.has(`${c.fileId}:${c.ref}`)),
       ticked: c.ticked, typed: c.typed, input: c.at.kind === 'core' && !isCellMetric(c.at.value.metric) ? 'none' : 'number',
       shown, error,
-      replaces, replacing, held: heldText(replaces ? rowsById.get(replaces) : undefined, record, unitOf),
+      replaces, replacing, held: finer?.saved ?? heldText(replaces ? rowsById.get(replaces) : undefined, record, unitOf),
       attention: check || touched, reasons,
       name: REVIEW_CELL_TEXT.rowName(c.v.label, from, again), dayLine: dayLine || null, again,
       replaceLabel: replaces && dayLine ? REVIEW_CELL_TEXT.replaceLabel(c.v.label, dayLine) : null,
