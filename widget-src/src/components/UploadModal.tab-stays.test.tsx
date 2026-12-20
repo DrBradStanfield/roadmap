@@ -125,6 +125,24 @@ describe('US-12 AC4b: Tab stays inside the upload window', () => {
       delete (Element.prototype as { checkVisibility?: unknown }).checkVisibility;
     }
   });
+
+  it('when the browser says no control in the window is shown, either stop keeps the focus and raises no error', () => {
+    openWindow();
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent) => { errors.push(e.error); e.preventDefault(); };
+    window.addEventListener('error', onError);
+    Object.defineProperty(Element.prototype, 'checkVisibility', { configurable: true, value: () => false });
+    try {
+      for (const end of [after()!, before()!]) {
+        end.focus();
+        expect(document.activeElement).toBe(end);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      delete (Element.prototype as { checkVisibility?: unknown }).checkVisibility;
+      window.removeEventListener('error', onError);
+    }
+  });
 });
 describe('US-12 AC4b: the review screen', () => {
   const extraction = { result: { classification: 'lab_report', document: null, reportDate: '2024-06-01', values: [{ metric: 'ldl', valueSI: 3.9, displayValue: 3.9, displayUnit: 'mmol/L', confidence: 'high' }], additionalValues: [] } };
