@@ -140,6 +140,7 @@ export function TimeSeriesChart({
           borderColor: color,
           backgroundColor: color + '1a',
           pointBackgroundColor: color,
+          clip: 8,
           pointRadius: 4,
           pointHoverRadius: 7,
           borderWidth: 2,
@@ -148,6 +149,7 @@ export function TimeSeriesChart({
         }, ...(limits.length ? [{
           data: limits,
           showLine: false,
+          clip: 8,
           borderColor: color,
           backgroundColor: 'transparent',
           pointBackgroundColor: 'transparent',
@@ -160,6 +162,7 @@ export function TimeSeriesChart({
       },
       options: {
         responsive: true,
+        layout: { padding: 8 },
         maintainAspectRatio: false,
         animation: chartAnimation(),
         plugins: {
@@ -200,16 +203,33 @@ export function TimeSeriesChart({
               displayFormats: { day: 'MMM d', week: 'MMM d', month: 'MMM yyyy', year: 'yyyy' },
             },
             grid: { display: false },
-            ticks: { font: { size: 11 }, maxTicksLimit: 8 },
+            // Keep the outer observations first. A cluster of dates can be
+            // much closer than evenly spaced calendar ticks at the same width.
+            afterBuildTicks: scale => {
+              const days = [...new Set(sorted.map(point => point.x))];
+              const gap = (xMax - xMin) * 104 / Math.max(1, scale.width);
+              const last = days[days.length - 1];
+              const ticks = [{ value: days[0] }];
+              for (const value of days.slice(1)) {
+                if (value - ticks[ticks.length - 1].value >= gap && (value === last || last - value >= gap)) {
+                  ticks.push({ value });
+                }
+              }
+              scale.ticks = ticks;
+            },
+            ticks: {
+              source: 'data', autoSkip: false, maxRotation: 0, font: { size: 13 },
+              callback: value => formatShortDate(Number(value)),
+            },
           },
           y: {
             beginAtZero: false,
             grid: { color: '#f0f0f0' },
             ticks: {
-              font: { size: 11 },
+              font: { size: 13 },
               callback: (value) => `${+Number(value).toPrecision(10)}`,
             },
-            title: { display: true, text: unit, font: { size: 12 } },
+            title: { display: true, text: unit, font: { size: 13 } },
           },
         },
       },

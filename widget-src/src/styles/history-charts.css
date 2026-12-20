@@ -1,7 +1,7 @@
 /* Previous Value Label (longitudinal fields) */
 .previous-value {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-brand-text);
   margin-top: 4px;
   font-style: italic;
@@ -32,7 +32,7 @@
 /* A saved value's reference under the weight box */
 .previous-reference {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-gray-light);
   margin-bottom: 4px;
   font-style: italic;

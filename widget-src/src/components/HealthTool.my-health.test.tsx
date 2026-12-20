@@ -257,7 +257,7 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     const table = within(section).getByRole('button', { name: 'All results as a table' });
     expect(add.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(add);
-    expect(within(section).getByLabelText('Test')).toBeTruthy(); // the existing add (US-21)
+    expect(within(section).getByLabelText('Blood test')).toBeTruthy(); // the existing add (US-21)
   });
 
   it('shows stopped supplements and restarts the same dose only on request', async () => {
@@ -274,12 +274,14 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     expect(section.querySelectorAll('.supplement-row')).toHaveLength(1);
   });
 
-  it('Supplements: the cards, then my list ending in "Add another supplement"; no quick-add chips', async () => {
+  it('Supplements: my list ending in "Add another supplement", then the cards; no quick-add chips', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const section = view.container.querySelector<HTMLElement>('[data-topic="supplements"]')!;
     const card = section.querySelector('.mh-card');
     const mine = section.querySelector('.supplement-row');
-    expect(card && mine && card.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card && mine && mine.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const add = within(section).getByRole('button', { name: '+ Add another supplement' });
+    expect(add.compareDocumentPosition(card!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(view.container.querySelector('.supplement-chip')).toBeNull();
   });
 

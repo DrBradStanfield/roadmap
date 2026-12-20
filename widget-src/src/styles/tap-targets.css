@@ -26,3 +26,34 @@
     bottom: min(0px, calc(100% - 34px));
   }
 }
+
+@media (max-width: 768px) {
+  .chat-threads-btn, .chat-key-gate-form input, .chat-key-gate-form button,
+  .upload-connect-skip, .upload-btn-primary, .alr-add-fields input,
+  .alr-add-fields select, .alr-add-actions button, .bt-input.bt-input,
+  button.bt-unit-chip, .bt-unit-segment.bt-unit-segment {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .chat-key-gate a, .suggestion-title a, .evidence-refs a, .guideline-tag-clickable {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    box-sizing: border-box;
+  }
+  .suggestion-evidence-row { min-height: 44px; }
+  .upload-modal-close {
+    box-sizing: border-box;
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+  .bt-unit-segments { flex-wrap: wrap; border-radius: 12px; }
+  .bt-unit-segment.bt-unit-segment, button.bt-unit-chip { min-width: 44px; }
+  /* Keep both 44px inputs in the existing 91px column, including its border. */
+  .bt-cell-value:has(> .bt-vitals-bp-inputs) { padding-inline: 0; }
+  .bt-vitals-bp-inputs { gap: 0; }
+  .bt-vitals-bp-inputs .bt-input { flex: 1 0 44px; }
+  .bt-vitals-bp-sep { width: 2px; display: flex; justify-content: center; }
+}

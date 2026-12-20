@@ -104,7 +104,7 @@ describe('US-25 AC39: Add a blood test is not held', () => {
   it('its value box takes six digits, as an "Other test" in any unit may need', () => {
     const view = render(<AddLabTest onAdded={vi.fn()} />);
     fireEvent.click(view.getByRole('button', { name: /add a blood test/i }));
-    const input = view.getByLabelText('Value') as HTMLInputElement;
+    const input = view.getByLabelText('Result') as HTMLInputElement;
     expect(typeText(input, '250000')).toBe('250000');
   });
 });

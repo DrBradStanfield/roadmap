@@ -104,7 +104,7 @@ const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: 
         <div ref={scrollRef} className="bt-timeline-scroll">
           <div className="bt-timeline-scroll-inner" style={{ '--bt-col-count': dates.length } as React.CSSProperties}>
             <div className="bt-row bt-header-row">
-              <div className="bt-cell-name bt-cell-header">Metric</div>
+              <div className="bt-cell-name bt-cell-header">Test</div>
               {/* A lab-only day moves from here; the move takes the whole test, core values too (US-04 AC5). */}
               {dates.map((d, i) => <BatchDateCell key={d} date={d} pinned={i === dates.length - 1} move={move}/>)}
               <div className="bt-row-filler"/>

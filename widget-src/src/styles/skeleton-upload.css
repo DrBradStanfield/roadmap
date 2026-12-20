@@ -282,7 +282,7 @@
   background: none;
   border: none;
   color: var(--color-gray-medium);
-  font-size: 12.5px;
+  font-size: 13px;
   text-decoration: underline;
   cursor: pointer;
 }

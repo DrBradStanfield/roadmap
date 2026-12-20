@@ -14,12 +14,10 @@
   line-height: 1.15;
   color: var(--color-text);
 }
-/* App Review 1.4.1 (US-73 AC13): one quiet line under the title, the iPhone's footnote. The
-   line is about 29em wide, so on a phone it shrinks to fit the width, at most to 11px (the
-   iPhone's 0.85), and wraps rather than clips below that. */
+/* App Review 1.4.1 (US-73 AC13): the footnote wraps on narrow screens. */
 .mh-education {
   margin: 2px 0 8px;
-  font-size: clamp(11px, calc((100vw - 48px) / 29), 13px);
+  font-size: 13px;
   line-height: 1.35;
   color: var(--color-text-secondary);
 }
@@ -245,7 +243,7 @@
 }
 .suggestion-card--calm .suggestion-desc {
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   margin: 0;
 }
@@ -441,3 +439,12 @@
 /* The supplements list on the cards' one edge, with no extra band under its Add row. */
 .mh-topic[data-topic="supplements"] > .section-card { padding-inline: 16px !important; padding-bottom: 4px !important; }
 .mh-topic[data-topic="supplements"] > .section-card > .health-section { padding-bottom: 0; }
+
+.mh-chevron::after { content: "›"; }
+.mh-chevron {
+  flex: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--color-text-secondary);
+}
+.mh-topic .mh-taken-title { font-size: 15px; margin: 12px 0 8px; }

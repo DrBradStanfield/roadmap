@@ -51,6 +51,7 @@ export function BatchDateCell({ date, pinned, move }: { date: string; pinned: bo
 }
 
 interface ValueCellProps {
+  historyRow?: boolean;
   /** A core metric: shown in `display` units and range-checked. Absent for a
    *  lab value, which is edited in the unit it is stored in. */
   metric?: MetricType;
@@ -106,7 +107,7 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 // are one named state (lib/value-cell-state.ts): this cell sends the events,
 // measuring each one's facts as it sends it, and runs the effects.
 export function ValueCell({
-  metric, display, value, comparator, unit, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name,
+  historyRow, metric, display, value, comparator, unit, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name,
 }: ValueCellProps) {
   const [state, setState] = useState<ValueCellState>(CLOSED);
   // The machine's own copy, read by listeners and timers between renders.
@@ -315,6 +316,7 @@ export function ValueCell({
       onClick={() => send({ type: 'opened', row: rowId!, unit: display, openAt: getShownErase(), text: initialDisplay })}
     >
       {shown}
+      {historyRow && <span className="md-history-correct">Correct</span>}
     </button>
   );
 }

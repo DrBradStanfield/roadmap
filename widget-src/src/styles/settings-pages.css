@@ -221,10 +221,16 @@
 /* A phone: two tiles a row, so "Ideal Body Weight" never breaks mid-label. */
 @media (max-width: 768px) {
   .md-page .md-page-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 8px;
   }
-  .md-page .md-page-tiles .stat-card {
-    flex: 0 0 50%;
+  .md-page .md-page-tiles .stat-label { white-space: normal; }
+  .md-page .md-page-tiles .stat-card:nth-child(3):last-child,
+  .md-page .md-page-tiles:has(.stat-card-open) .stat-card {
+    padding-left: 0;
+    border-left: 0;
+    grid-column: 1 / -1;
   }
   .md-page .md-page-tiles .stat-card:nth-child(odd) {
     padding-left: 0;
@@ -311,8 +317,8 @@
   }
   .mh-sections {
     display: grid;
-    grid-template-columns: 200px minmax(0, 760px);
-    column-gap: 40px;
+    grid-template-columns: 168px minmax(0, 760px);
+    column-gap: 24px;
     align-items: start;
   }
   .mh-pills {

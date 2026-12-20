@@ -149,7 +149,6 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
   const latest = readings[0];
   const latestText = latest && (subject.kind === 'bp' ? pressureText(latest)
     : metric ? savedCellText(metric, latest.value, unit, latest.comparator) : savedLabText(latest.value, latest.comparator));
-  const pointer = window.matchMedia?.('(pointer: fine)').matches ? 'Click' : 'Tap';
   // A phone has no Settings button: its Account tab holds the units (US-62 AC34).
   const unitsHome = useIsMobile() ? 'Account' : 'Settings';
 
@@ -208,16 +207,15 @@ export function ValuePage({ subject, history, labValues, ctx, tiles, tilePages =
                           aria-labelledby={`${titleId}correct ${titleId}day${i}`}>Correct</button>
                 </span>
               ) : metric ? (
-                <ValueCell metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
+                <ValueCell historyRow metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
               ) : (
-                <ValueCell value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)}
+                <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)}
                            rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
               )}
             </li>
           ))}
         </ul>
       )}
-      {metric && readings.length > 0 && <p className="md-page-hint">{pointer} a value to correct it.</p>}
       {subject.kind !== 'lab' && <p className="md-page-hint">To change units, use {unitsHome} or All results as a table.</p>}
       {onRead && links.length > 0 && <div className="hr-library no-print">
         {links.map(link => <button key={link.id} type="button" className="hr-guide" onClick={e => onRead(link.id, e.currentTarget)}>
@@ -386,16 +384,17 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
           </span>
         </label>
       ) : (
-        <div className="md-add-field">
-          <span>Reading</span>
-          <span className="md-add-input">
+        <div className="md-add-input md-add-pair">
+          <label className="md-add-field">Systolic
             <input ref={firstRef} type="text" inputMode="numeric" aria-label="Systolic (top number)" value={text} readOnly={saving} onKeyDown={pair.onKey} onBeforeInput={pair.onBeforeInput}
                    {...box(sysError)} onChange={e => pair.handleSysChange(e.target.value)}/>
-            <span aria-hidden="true">/</span>
+          </label>
+          <span aria-hidden="true">/</span>
+          <label className="md-add-field">Diastolic
             <input ref={pair.diaRef} type="text" inputMode="numeric" aria-label="Diastolic (bottom number)" value={dia} readOnly={saving} onKeyDown={pair.onKey} onBeforeInput={pair.onBeforeInput}
                    onChange={e => pair.handleDiaChange(e.target.value)} {...box(diaError)}/>
-            <span className="md-add-unit">mmHg</span>
-          </span>
+          </label>
+          <span className="md-add-unit">mmHg</span>
         </div>
       )}
       {taken && <p className="md-add-note">This day has {takenText} already. Saving corrects it.</p>}

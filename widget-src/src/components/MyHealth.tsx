@@ -194,6 +194,10 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`} ref={id === 'supplements' ? plan.supplementsRef : undefined}>
         <TopicHeading title={title} icon={id} id={`mh-topic-${id}`} action={upload}/>
+        {id === 'supplements' && <>
+          <h4 className="mh-taken-title">What you take</h4>
+          {form.supplements(data?.supplements)}
+        </>}
         {id === 'bloodTests' ? (
           <div className="section-card section-card--bt mh-rows-card">
             {!form.tableShown && (
@@ -220,7 +224,6 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
         {section?.ownershipLine && <p className="us-ownership no-print">{section.ownershipLine}</p>}
         {data && (id === 'weight' || id === 'cholesterol') && <Medicines rows={data.medicines.filter(r => r.topic === id)} send={send}/>}
         {id === 'cholesterol' && <ProviderMedicineCard/>}
-        {id === 'supplements' && form.supplements(data?.supplements)}
         <Questions ids={placementOf?.last} cards={questions?.cards} send={send}/>
       </section>
     );
@@ -289,7 +292,7 @@ export function MyHealth({ form, plan, tiles, series, screen, shownErase, storag
       {form.fullForm && (
         // Desktop: the section list beside the topics (US-62 AC27); a phone: the three pills under the title.
         <div className="mh-sections" ref={sectionsRef}>
-          <SectionNav topics={navTopics} onJump={jump}/>
+          <SectionNav tableShown={form.tableShown} topics={navTopics} onJump={jump}/>
           <div className="mh-topics">
             {/* The PDF box above the pills (Brad 2026-11-09); on desktop, atop the topics. */}
             {plan.pdf}

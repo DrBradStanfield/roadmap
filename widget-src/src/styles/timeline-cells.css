@@ -23,7 +23,7 @@
   background: transparent;
   color: var(--bt-ink-500);
   font-family: inherit;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.2;
@@ -47,7 +47,7 @@
   outline-color: #fff;
 }
 .bt-ref-label {
-  font-size: 9px;
+  font-size: 13px;
   color: var(--bt-ink-400);
   margin-top: 3px;
   line-height: 1.2;
@@ -112,7 +112,7 @@
 }
 .bt-cell-date .bt-date-day,
 .bt-cell-draft-date .bt-date-day {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--bt-ink-500);
   line-height: 1.2;
@@ -122,7 +122,7 @@
 }
 .bt-cell-date .bt-date-year,
 .bt-cell-draft-date .bt-date-year {
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--bt-ink-400);
   margin-top: 1px;
@@ -192,11 +192,11 @@
 .bt-move-clash { border: 0; margin: 8px 0 0; padding: 0; min-width: 0; }
 .bt-move-clash legend { padding: 0; }
 .bt-move-clash label { display: block; }
-.bt-move-status { margin: 8px 0 0; font-size: 12.5px; }
+.bt-move-status { margin: 8px 0 0; font-size: 13px; }
 /* The draft column's first line (US-03): "New", so it never reads as a
    second copy of a saved column's date. */
 .bt-cell-draft-date .bt-draft-label {
-  font-size: 8.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
@@ -292,10 +292,8 @@
   border-bottom: 1.5px solid var(--bt-bad);
 }
 .bt-input-error-text {
-  /* 9px was unreadable — users mistook validation rejections for "save didn't
-     work". Bump to 11px and let it wrap so the unit-bearing message
-     (e.g. "Max 22.6 mmol/L") stays visible inside the 14px cell foot. */
-  font-size: 11px;
+  /* Let the unit-bearing message wrap inside a narrow cell. */
+  font-size: 13px;
   line-height: 1.1;
   color: var(--bt-bad);
   font-weight: 600;
