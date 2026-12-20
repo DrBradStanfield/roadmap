@@ -4,7 +4,7 @@ import { createEmptyFile, type RoadmapFile } from '../src/roadmap-file';
 import { phonePlanRows } from '../src/record-plan-rows';
 
 /** No PSA saved and no screening question: the rows below do not turn on them. */
-const none = { psa: { latest: null }, screenings: [], screeningNote: null };
+const none = { profile: { sex: null }, psa: { latest: null }, screenings: [], screeningNote: null };
 
 it('uses caller ids for tile pages and both eGFR links', () => {
   const rows = phonePlanRows({ ...none, labTests: [{ series: 'lab', metric: 'egfr' }], egfr: { source: 'lab' } }, [],
@@ -37,18 +37,30 @@ const asked = [{ groups: [{ fields: [{ kind: 'choice' }] }, { fields: [{ kind: '
 const noField = [{ groups: [{ fields: [{ kind: 'choice' }] }] }];
 const latest = { id: 'psa-1', value: '1.2', day: '2026-11-01' };
 
-describe('phonePlanRows listsPsa and offersPsa (US-77 AC48)', () => {
+describe('phonePlanRows listsPsa (US-77 AC48)', () => {
   it.each([
-    ['a saved PSA, no screening question holds its field', latest, noField, null, true, true],
-    ['a saved PSA, no screening question at all', latest, [], null, true, true],
-    ['a saved PSA, a screening question shown holds its field', latest, asked, null, false, false],
-    ['a saved PSA, the screening note stands in for every question', latest, asked, 'No screening applies.', true, true],
-    ['no PSA saved, no screening question holds its field', null, noField, null, false, true],
-    ['no PSA saved, a screening question shown holds its field', null, asked, null, false, false],
-  ])('%s', (_name, psa, screenings, screeningNote, lists, offers) => {
-    const rows = phonePlanRows({ labTests: [], egfr: null, psa: { latest: psa }, screenings, screeningNote }, [], () => 'id');
+    ['a saved PSA, no screening question holds its field', latest, noField, null, true],
+    ['a saved PSA, no screening question at all', latest, [], null, true],
+    ['a saved PSA, a screening question shown holds its field', latest, asked, null, false],
+    ['a saved PSA, the screening note stands in for every question', latest, asked, 'No screening applies.', true],
+    ['no PSA saved, no screening question holds its field', null, noField, null, false],
+    ['no PSA saved, a screening question shown holds its field', null, asked, null, false],
+  ])('%s', (_name, psa, screenings, screeningNote, lists) => {
+    const rows = phonePlanRows({ labTests: [], egfr: null, profile: { sex: 'male' }, psa: { latest: psa }, screenings, screeningNote }, [], () => 'id');
     expect(rows.listsPsa).toBe(lists);
-    expect(rows.offersPsa).toBe(offers);
+  });
+});
+
+describe('phonePlanRows offersPsa: the add sheet offers PSA to a man, or to anyone with one saved (US-77 AC48)', () => {
+  it.each([
+    ['male', latest, true], ['male', null, true],
+    ['female', latest, true], ['female', null, false],
+    [null, latest, true], [null, null, false],
+  ] as const)('sex %s, PSA saved %s', (sex, psa, offers) => {
+    for (const screenings of [asked, noField]) {
+      const rows = phonePlanRows({ labTests: [], egfr: null, profile: { sex }, psa: { latest: psa }, screenings, screeningNote: null }, [], () => 'id');
+      expect(rows.offersPsa).toBe(offers);
+    }
   });
 });
 
@@ -81,7 +93,7 @@ describe('the record screen both clients read (US-77 AC48)', () => {
       g.fields.some((f) => f.kind === 'measurement' && f.metric === 'psa')));
     const places = Number(data.planRows.listsPsa) + Number(inScreening && psa === 'active');
     expect(places).toBe(psa === 'active' ? 1 : 0);
-    expect(data.planRows.offersPsa).toBe(!inScreening);
+    expect(data.planRows.offersPsa).toBe(sex === 'male' || psa === 'active');
   });
 
   it('the table reaches both places: the field for a man of 56 who will screen, Blood tests otherwise', () => {

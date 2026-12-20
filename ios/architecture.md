@@ -290,7 +290,7 @@ three forms; a later Android app follows the same three:
   heading is "Screening" on both); Swift keeps
   each topic's symbol and tint (`HealthTopic.style`). Blood tests lists a saved PSA where the optional
   `myData.planRows.listsPsa` says so (US-77 AC48: unless a screening question shown holds the PSA field), and the add
-  sheet offers PSA where `offersPsa` says so; without them, no PSA in either. Both fields read leniently and keep the
+  sheet offers PSA where `offersPsa` says so (a man, or a PSA saved); without them, no PSA in either. Both fields read leniently and keep the
   bridge id; the supplement sheets' answer types moved to `EngineSupplements.swift` so the optional answers stay
   under the size cap.
 

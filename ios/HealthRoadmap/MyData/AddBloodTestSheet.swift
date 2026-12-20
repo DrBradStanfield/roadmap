@@ -90,7 +90,7 @@ struct AddBloodTestSheet: View {
     private var held: [MyData.Row] { Self.held(data) }
 
     /// The record's tests: the core ones, PSA, then its lab tests. PSA where the engine offers it
-    /// (`planRows.offersPsa`, US-77 AC48: no screening question shown holds its field); none without it.
+    /// (`planRows.offersPsa`, US-77 AC48: a man, or a PSA saved); none without it.
     static func held(_ data: MyData) -> [MyData.Row] {
         data.bloodTests + (data.planRows?.value?.offersPsa?.value == true ? [data.psa] : []) + (data.labTests ?? [])
     }

@@ -61,12 +61,12 @@ final class SharedParityTests: XCTestCase {
         let man = try screenMyData(sex: "male", psa: true, prostate: "will_screen")
         XCTAssertEqual(try decoded(man).planRows?.value?.listsPsa?.value, false)
         XCTAssertFalse(listsPSA(try decoded(man)), "his screening section shows the PSA field, so it lists there")
-        XCTAssertFalse(offersPSA(try decoded(man)), "and the add sheet does not offer it")
+        XCTAssertTrue(offersPSA(try decoded(man)), "the add sheet offers PSA to a man")
         let unanswered = try decoded(try screenMyData(sex: "male", psa: true))
         XCTAssertTrue(listsPSA(unanswered), "no answer yet: the field is not shown, so his PSA lists under Blood tests")
         XCTAssertTrue(offersPSA(unanswered))
         XCTAssertFalse(listsPSA(try decoded(try screenMyData(sex: "female", psa: false))), "no PSA saved, none listed")
-        XCTAssertTrue(offersPSA(try decoded(try screenMyData(sex: "female", psa: false))), "but offered in the add sheet")
+        XCTAssertFalse(offersPSA(try decoded(try screenMyData(sex: "female", psa: false))), "nor offered to a woman with none saved")
 
         // The page follows the field, not a rule of its own.
         XCTAssertTrue(listsPSA(try decoded(try withListsPsa(man, true))))

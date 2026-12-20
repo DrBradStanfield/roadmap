@@ -22,13 +22,13 @@ export interface PhonePlanRows {
   /** Whether Blood tests lists the saved PSA as a plain row (US-77 AC48): a PSA is saved, and no screening question
    *  shown holds its field, so a saved PSA shows in exactly one place. Both clients read it; PSA is never graded. */
   listsPsa: boolean;
-  /** Whether the add-a-blood-test sheet offers PSA (US-77 AC48): no screening question shown holds its field, so Blood
-   *  tests is where a PSA lists. */
+  /** Whether the add-a-blood-test sheet offers PSA (US-77 AC48): to a man, or to anyone with a PSA saved. */
   offersPsa: boolean;
 }
 
 type Row = { metric: string; series?: string | null };
 type Screenings = {
+  profile: { sex: string | null };
   psa: { latest: unknown };
   screenings: ReadonlyArray<{ groups: ReadonlyArray<{ fields: ReadonlyArray<{ kind: string; metric?: string }> }> }>;
   screeningNote: string | null;
@@ -58,6 +58,6 @@ export function phonePlanRows(data: { labTests: Row[]; egfr: { source: string } 
       [idOf({ kind: 'core', metric: 'total_cholesterol' })]: ['nonHdl'],
     },
     listsPsa: data.psa.latest !== null && !showsPsaField(data),
-    offersPsa: !showsPsaField(data),
+    offersPsa: data.profile.sex === 'male' || data.psa.latest !== null,
   };
 }
