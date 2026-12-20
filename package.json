@@ -48,7 +48,7 @@
     "@sentry/node": "^10.76.2",
     "@sentry/react-router": "^10.76.2",
     "@shopify/app-bridge-react": "^4.2.13",
-    "@shopify/shopify-app-react-router": "^3.0.2",
+    "@shopify/shopify-app-react-router": "^4.0.7",
     "@shopify/shopify-app-session-storage-postgresql": "^8.0.1",
     "@supabase/supabase-js": "^2.118.0",
     "@types/jsonwebtoken": "^9.0.10",
