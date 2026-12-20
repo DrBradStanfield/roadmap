@@ -94,6 +94,14 @@ export function storageCauseClass(error: unknown): string {
 
 export const ERROR_CLASS_TAGS = ['StorageError', 'ConflictError', 'SchemaTooNewError', 'RecordShapeError', 'other'];
 
+/** The step a strict capture names (US-09 AC6e): `op` for a record operation, `branch` for an upload save's branch.
+ *  Callers type the tag with these words and the Sentry scrub keeps only these words. Fixed words, never a value. */
+export const OP_TAGS = ['write-document', 'write-document-busy', 'read-document', 'persist', 'log-off', 'log-off-device', 'copy-down',
+  'copy-to-device', 'migrate-up', 'load', 'delete-all', 'mirror-write', 'clear-off-file', 'after-save'] as const;
+export type OpTag = typeof OP_TAGS[number];
+export const BRANCH_TAGS = ['measurements', 'documents', 'labValues', 'original', 'reread', 'commit'] as const;
+export type BranchTag = typeof BRANCH_TAGS[number];
+
 /** What a fixed-message capture still needs to be read (US-09 AC6c): the
  *  error's class and the provider's HTTP status class, each from a closed
  *  list, so a refused token (401/403) reads apart from a rate limit (429) or

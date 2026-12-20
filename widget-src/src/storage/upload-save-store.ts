@@ -12,7 +12,7 @@ import type { RecordSession } from '@roadmap/health-core/record-session';
 import type { UploadState } from '@roadmap/health-core/upload-flow';
 import type { SavedOutcome, UploadSaveIO } from '@roadmap/health-core/upload-save';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
-import { recordFailure, writesStopped } from '../lib/error-diagnostics';
+import { recordFailure, writesStopped, type BranchTag, type OpTag } from '../lib/error-diagnostics';
 import { Sentry } from '../lib/sentry';
 // Type only: the engine is read through lib/upload-bundle.ts, in the upload window's lazy chunk.
 import type { HealthUploadAPI } from '../upload-entry';
@@ -43,7 +43,7 @@ const ERASED = { ok: false, reason: 'erased', message: SAVE_FAILED } as const;
 function reportUnstored(error: unknown, backend: string): void {
   if (writesStopped(error)) return;
   console.warn('Document file not stored');
-  Sentry.captureException(recordFailure(error, 'Document file not stored'), { tags: { area: 'cloud-sync', op: 'write-document', backend } });
+  Sentry.captureException(recordFailure(error, 'Document file not stored'), { tags: { area: 'cloud-sync', op: 'write-document' satisfies OpTag, backend } });
 }
 
 /** The person's cloud, as the store holds it: the one writer of an original's bytes stays in the store (US-09 AC2c). */
@@ -74,7 +74,7 @@ export async function saveUploadThrough(
         bytes = retrying.get(ref) ?? await original();
       } catch (error) {
         // The page could not read its own bytes (a ZIP member that would not inflate): no cloud refused anything.
-        Sentry.captureException(recordFailure(error, 'Upload save failed'), { tags: { area: 'upload-save', branch: 'original' } });
+        Sentry.captureException(recordFailure(error, 'Upload save failed'), { tags: { area: 'upload-save', branch: 'original' satisfies BranchTag } });
         throw error;
       }
       // Checked again once the bytes are in hand: an erase during a member's inflate sends nothing.
@@ -88,7 +88,7 @@ export async function saveUploadThrough(
         if (busyWait(error) === null) reportUnstored(error, cloud.backend);
         else {
           retrying.set(ref, bytes);
-          if (!busy.has(ref)) Sentry.captureException(recordFailure(error, 'Document write busy'), { tags: { area: 'cloud-sync', op: 'write-document-busy', backend: cloud.backend } });
+          if (!busy.has(ref)) Sentry.captureException(recordFailure(error, 'Document write busy'), { tags: { area: 'cloud-sync', op: 'write-document-busy' satisfies OpTag, backend: cloud.backend } });
           busy.add(ref);
         }
         throw error;
