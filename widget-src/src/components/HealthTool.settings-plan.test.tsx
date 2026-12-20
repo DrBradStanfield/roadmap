@@ -285,6 +285,9 @@ describe('US-62 live fixes (2026-11-06): jumps clear the theme\'s sticky header;
     view.getByRole('button', { name: 'Settings' }).focus(); // focus elsewhere, as WebKit leaves it on a tap
     const weight = rowNamed(view, '[data-topic="weight"]', 'Weight')!;
     fireEvent.click(weight);
+    // The page's chart chunk loads first: its evaluation holds the thread for 0.4 s here and over 1 s on a loaded
+    // CI runner, which ran out the focus wait below before the frame that focuses the row (flaked in shard 6).
+    await waitFor(() => expect(view.container.querySelector('.md-page .history-loading')).toBeNull(), { timeout: 5000 });
     fireEvent.click(view.getByRole('button', { name: '‹ Back' }));
     await waitFor(() => expect(document.activeElement).toBe(weight));
     expect(scrolled.at(-1)).toBe(weight);
