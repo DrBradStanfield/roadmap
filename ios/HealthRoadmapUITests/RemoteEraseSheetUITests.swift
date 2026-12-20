@@ -71,7 +71,7 @@ final class RemoteEraseSheetUITests: XCTestCase {
     func testAnEraseFromElsewhereWaitsForTheAddSupplementSheetToClose_US25_AC16d() throws {
         eraseAfter = 45
         let (app, start) = launch()
-        let add = app.buttons["Add another supplement"].firstMatch
+        let add = app.buttons.matching(NSPredicate(format: "label IN %@", ["Add a supplement", "Add another supplement"])).firstMatch
         for _ in 0..<20 where !(add.exists && add.isHittable) { app.swipeUp() }
         RunLoop.current.run(until: .now + 1) // the list at rest, so the tap lands on the row
         XCTAssertFalse(questions(app).exists, "the sheet opens before the erase lands")

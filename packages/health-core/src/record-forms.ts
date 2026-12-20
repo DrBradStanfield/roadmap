@@ -4,7 +4,7 @@ import type { RoadmapFile } from './roadmap-file';
 import type { PlanInputs } from './plan-inputs';
 import { recordMedicationForm } from './record-medication-form';
 import { recordMedicineRows, type MedicineRow } from './record-medicine-rows';
-import { SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT, takenSupplementNames, screeningMonths, type FormSection } from './input-form';
+import { SUPPLEMENT_DOSE_UNITS, SUPPLEMENT_TEXT, supplementLayout, takenSupplementNames, screeningMonths, type FormSection, type SupplementLayout } from './input-form';
 import { recordScreeningForms } from './record-screening-form';
 import { SUPPLEMENT_OPTIONS, type MedicationInputs } from './types';
 import { localDay } from './merge';
@@ -33,6 +33,8 @@ export interface SupplementsView {
   units: string[];
   /** Names a typed add would leave as they are (health-core takenSupplementNames, US-06 AC29): the add sheet hides Add for one. */
   takenNames: string[];
+  /** The Supplements topic's order, headings and add words (health-core supplementLayout, US-73 AC19). */
+  layout: SupplementLayout;
 }
 
 export interface FormsView {
@@ -102,7 +104,7 @@ export function formsAndBasis(file: RoadmapFile, now: string, derived?: PlanInpu
       forms: {
         medications: [], medicines: [], egfr: null, screenings: [],
         screeningNote: 'Your medication, screening and supplement answers could not be read from this record.',
-        supplements: { intro: SUPPLEMENT_TEXT.intro, active: [], stopped: [], choices: [], units: [...SUPPLEMENT_DOSE_UNITS], takenNames: [] },
+        supplements: { intro: SUPPLEMENT_TEXT.intro, active: [], stopped: [], choices: [], units: [...SUPPLEMENT_DOSE_UNITS], takenNames: [], layout: supplementLayout(0) },
         months: { past: [], future: [] },
       },
       basis: null,
@@ -114,6 +116,7 @@ function buildForms(file: RoadmapFile, now: string, meds: MedicationInputs, deri
   const taking = new Set(file.supplements.filter((s) => s.status === 'active').map((s) => s.supplementKey));
   const featuredFirst = [...SUPPLEMENT_OPTIONS].sort((a, b) => Number(b.category === 'featured') - Number(a.category === 'featured'));
   const today = localDay(new Date(now));
+  const active = listable(file, 'active');
   return {
     // The plain medicine form, then the record's screening questions by age and sex (record-screening-form.ts).
     medications: recordMedicationForm(meds),
@@ -122,13 +125,14 @@ function buildForms(file: RoadmapFile, now: string, meds: MedicationInputs, deri
     ...recordScreeningForms(file, new Date(now), derived),
     supplements: {
       intro: SUPPLEMENT_TEXT.intro,
-      active: listable(file, 'active').map((s) => supplementRow(s, file.supplementHistory)),
+      active: active.map((s) => supplementRow(s, file.supplementHistory)),
       stopped: listable(file, 'stopped').sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? ''))).map((s) => supplementRow(s, file.supplementHistory)),
       choices: featuredFirst.filter((o) => !taking.has(o.key)).map((o) => ({
         key: o.key, name: o.name, featured: o.category === 'featured', dose: o.defaultDose ?? null, unit: o.defaultUnit ?? null,
       })),
       units: [...SUPPLEMENT_DOSE_UNITS],
       takenNames: takenSupplementNames(file.supplements),
+      layout: supplementLayout(active.length),
     },
     months: { past: screeningMonths('past', today), future: screeningMonths('future', today) },
   };

@@ -2667,6 +2667,30 @@ app" (Brad 2026-11-23). Pinned by
   for library pages, index and links, Health writes, cloud open and erase, and five bare-word answers, each an open enum read from the raw text with any case name its declaration gives (AC70). Swift stamps cloud replies before decoding.
   US-25 AC72 adds `settled` to the schema. Phone erase (AC76), chat list, messages and delete read the success envelope's `value`. `chatRecordExchangeJson` reads the whole envelope for `saved` beside `value`. Missing or null means saved.
 
+### D20 · My health's first design pass (orchestrator, 2026-12-20, US-73 AC18 to AC22, US-77 AC45 to AC47)
+
+What changed and where it is decided:
+- **Plain values say more.** The blood pressure card shows and says the reading before it, as the rows do
+  (`CardValue.previous`). The page a calculated eGFR's row opens (creatinine's) shows the eGFR, plain: health-core names
+  that page (`phonePlanRows` `egfrOnPage`, an optional field), and the page draws `MyDataView.egfrValueRow`, the row My
+  health draws. An engine without the field shows no eGFR there; Swift keeps no rule.
+- **One reading, no empty chart.** A value page with one reading day shows the headline and "A trend shows once there is
+  another value." ("reading" on blood pressure's page, glossary G18; `MetricDetailView.drawsChart`, `oneReading`); the
+  chart and range picker need two days.
+- **Whole words, readable ink.** A plan card shows its whole description (no two-line cut that dropped a qualification);
+  the description and the reason are primary ink; the Sources mark is caption, not caption 2.
+- **Supplements: yours first.** health-core's `supplementLayout` (optional `myData.supplements.layout`) orders the topic:
+  "What you take" with the add control, then "About supplements" over the general cards; the add reads "Add a supplement"
+  until one is taken; `SupplementParts` turns it into the drawing order. The field and `egfrOnPage` are `Lenient`: one that
+  does not read is nil, never failing the screen, and gives the old order and words. The web follows from the same
+  function (its own change).
+- **Targets.** Reference links, jump pills and the Settings and Sync icons are at least 44 points tall (icons 44 wide),
+  the pills drawn as before inside a transparent target (`TopIcon`, `JumpPillStyle`).
+- **Blood pressure's chart** draws diastolic dashed (`MetricChart.lineStyles`), so the two lines differ beyond two reds.
+- **Generated files.** The two new fields pushed `EngineScreen.swift` past 500 lines, so the screen's document types
+  (`ShelfDocuments` and what it reaches) generate into `EngineDocuments.swift` and `EngineDocuments.kt` (group `documents`
+  in `contract-swift.ts`), as the library's reading did (US-77 AC34). No type changed; the bridge id did not move.
+
 ## Phases
 
 0. **Readiness (Brad, in progress 2026-10-21):** macOS upgrade, Xcode 26, Apple Developer
