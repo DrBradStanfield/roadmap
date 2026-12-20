@@ -101,6 +101,7 @@
 }
 .mh-person-btn:focus-visible,
 .mh-pill:focus-visible,
+.suggestion-card--calm .suggestion-head:focus-visible,
 .mh-head-text-btn:focus-visible,
 .health-tool .hr-library :is(button, summary, a):focus-visible,
 .health-tool .mh-nav-link:focus-visible {
@@ -235,20 +236,27 @@
   transform: none;
   animation: none;
 }
-/* A card's title row is its one control (US-73 AC18): the title, "Sources" and the chevron, at least 44px to press. */
+/* A card's title is a disclosure (US-73 AC18): the heading holds the button, which holds the title, "Sources" and the
+   chevron, at least 44px to press. */
 .suggestion-card--calm .suggestion-head {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  width: 100%;
   min-height: 44px;
   min-width: 44px;
   box-sizing: border-box;
-  padding-block: 10px;
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
-  user-select: none;
 }
+.suggestion-card--calm .suggestion-title-text { flex: 1; }
 .suggestion-card--calm .suggestion-title {
-  flex: 1;
   color: var(--color-text);
   font-size: 16px;
   font-weight: 600;

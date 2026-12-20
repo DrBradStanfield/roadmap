@@ -97,32 +97,35 @@ function UsProductBlockView({ block }: { block: UsProductBlock }) {
 
 /** One suggestion, a row of its card, the same for every topic (owner's rulings 2026-12-21). Closed, it shows its title,
  *  a quiet "Sources" when it cites any, and the chevron; the title row opens it (US-73 AC18): the whole description,
- *  the details, then any block or control it carries (US-61's product, US-60's Dismiss). Each row opens on its own. */
-export function SuggestionCard({ suggestion, alcoholQuestion, usBlock }: {
-  suggestion: Suggestion; alcoholQuestion?: AlcoholQuestion; usBlock?: UsProductBlock;
+ *  the details, then any block or control it carries (US-61's product, US-60's Dismiss). Each row opens on its own.
+ *  `shown`: drawn open with no control and no event, as a screening sheet draws its suggestions (the iPhone's too). */
+export function SuggestionCard({ suggestion, alcoholQuestion, usBlock, shown = false }: {
+  suggestion: Suggestion; alcoholQuestion?: AlcoholQuestion; usBlock?: UsProductBlock; shown?: boolean;
 }) {
-  const [open, flip] = useOpenEvidence(suggestion.id);
-  // US-73 AC18's usage signal on each opening, never a close or a render: the category alone. US-61 AC8: the product
-  // block counts as seen when its card opens (trackProductEvent keeps one per product per tab session).
+  const [opened, flip] = useOpenEvidence(suggestion.id);
+  const open = shown || opened;
+  // US-73 AC18's usage signal on an opening, never a close or a render: the name alone, once per tab (trackProductEvent).
+  // US-61 AC8: the product block counts as seen when its card opens, once per product per tab session.
   const toggle = () => {
     if (!open) {
-      trackProductEvent('suggestion_opened', { category: suggestion.category });
+      trackProductEvent('suggestion_opened');
       if (usBlock) trackProductEvent('us_product_shown', { product: usBlock.product });
     }
     flip();
   };
   const dismiss = alcoholDismiss(suggestion, alcoholQuestion);
-  const title = useId();
   const references = suggestion.references ?? [];
   const guidelines = suggestion.guidelines ?? [];
   return (
     <div className="suggestion-subsection">
-      {/* The control holds only text, never a link (US-07 AC16a). */}
-      <div className="suggestion-head evidence-toggle" {...evidenceToggle(open, toggle, title)}>
-        <h4 className="suggestion-title" id={title}>{suggestion.title}</h4>
-        {references.length > 0 && <span className="suggestion-sources">Sources</span>}
-        <span className="suggestion-chevron" aria-hidden="true">{open ? '▴' : '▾'}</span>
-      </div>
+      {/* A disclosure: the heading holds the button, which holds only text, never a link (US-07 AC16a). */}
+      <h4 className="suggestion-title">{shown ? <span className="suggestion-title-text">{suggestion.title}</span> : (
+        <button type="button" className="suggestion-head" aria-expanded={open} onClick={toggle}>
+          <span className="suggestion-title-text">{suggestion.title}</span>
+          {references.length > 0 && <span className="suggestion-sources">Sources</span>}
+          <span className="suggestion-chevron" aria-hidden="true">{open ? '▴' : '▾'}</span>
+        </button>
+      )}</h4>
       {open && <div className="suggestion-open">
         <p className="suggestion-desc">{suggestion.description}</p>
         {suggestion.link && <a className="suggestion-link" href={suggestion.link} target="_blank" rel="noopener noreferrer">View product</a>}
@@ -158,7 +161,9 @@ export function cardIdAt(ids: readonly string[], i: number): string {
 /** One topic's cards, each with its DOM id (`ids`, in the same order). Each run of one category and priority is one
  *  card, its suggestions as rows with a line between, in every topic (owner's ruling 2026-12-21; the iPhone's
  *  `PlanCard.grouped`). No card carries an icon: the topic's heading does. */
-export function PlanCardList({ cards, ids, plan }: { cards: ReadonlyArray<TopicCard<UsSuggestion>>; ids: readonly string[]; plan: PlanView }) {
+export function PlanCardList({ cards, ids, plan, shown }: {
+  cards: ReadonlyArray<TopicCard<UsSuggestion>>; ids: readonly string[]; plan: PlanView; shown?: boolean;
+}) {
   const runs: { card: TopicCard<UsSuggestion>; id: string }[][] = [];
   cards.forEach((card, i) => {
     const run = runs.at(-1);
@@ -168,7 +173,7 @@ export function PlanCardList({ cards, ids, plan }: { cards: ReadonlyArray<TopicC
   });
   return <>{runs.map(run => <div key={run[0].id} className="suggestion-card suggestion-card--calm">
     {run.map(({ card, id }) => <div key={id} id={id} className="mh-card">
-      {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} usBlock={s.usProduct}/>)}
+      {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} usBlock={s.usProduct} shown={shown}/>)}
       {card.suggestions.some(s => s.id === 'measure-waist') && <ReadingLink link={aboutPage('waist')}/>}
     </div>)}
   </div>)}</>;

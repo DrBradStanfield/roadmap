@@ -59,13 +59,13 @@ function show(results = adult, closed = false) {
 function cardById(container: HTMLElement, id: string): HTMLElement {
   const title = adult.suggestions.find((s) => s.id === id)!.title;
   const card = Array.from(container.querySelectorAll<HTMLElement>('[data-topic="supplements"] .suggestion-subsection'))
-    .find((c) => c.querySelector('.suggestion-title')?.textContent === title);
+    .find((c) => c.querySelector('.suggestion-title-text')?.textContent === title);
   if (!card) throw new Error(`no card for ${id}`);
   return card;
 }
 function blockedCardTitles(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('.us-product'))
-    .map((b) => b.closest('.suggestion-subsection')?.querySelector('.suggestion-title')?.textContent ?? '');
+    .map((b) => b.closest('.suggestion-subsection')?.querySelector('.suggestion-title-text')?.textContent ?? '');
 }
 
 beforeEach(() => {

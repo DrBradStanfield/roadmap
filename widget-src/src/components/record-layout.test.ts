@@ -61,9 +61,9 @@ it.each([320, 390, 1280])('US-62 AC62 an opened card wraps its guideline tags, a
   expect(cascaded(pill.parentElement!, 'font-size', width)).toBe('13px');
   expect(cascaded(row, 'flex-wrap', width)).toBe('wrap');
   expect(cascaded(row, 'gap', width)).toBe('8px');
-  const head = nest('health-tool', 'suggestion-card--calm', 'suggestion-head evidence-toggle');
+  const head = nest('health-tool', 'suggestion-card--calm', 'h4|suggestion-title', 'button|suggestion-head');
   expect(cascaded(head, 'min-height', width)).toBe('44px');
-  for (const child of [nest('health-tool', 'suggestion-card--calm', 'suggestion-head evidence-toggle', 'h4|suggestion-title')]) {
+  for (const child of [nest('health-tool', 'suggestion-card--calm', 'h4|suggestion-title', 'button|suggestion-head', 'span|suggestion-title-text')]) {
     expect(cascaded(child, 'min-height', width)).toBeUndefined();
   }
 });

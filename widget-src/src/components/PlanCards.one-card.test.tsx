@@ -34,7 +34,7 @@ describe('US-73 AC24: one suggestion card on the web', () => {
     expect(outer).toHaveLength(1);
     expect(outer[0].className).toBe('suggestion-card suggestion-card--calm');
     const rows = [...outer[0].querySelectorAll('.suggestion-subsection')];
-    expect(rows.map(r => r.querySelector('.suggestion-title')?.textContent)).toEqual(cards.map(c => c.title));
+    expect(rows.map(r => r.querySelector('.suggestion-title-text')?.textContent)).toEqual(cards.map(c => c.title));
     // Each card keeps its own DOM id (US-09 AC7d) inside the one card.
     expect([...outer[0].querySelectorAll('.mh-card')].map(el => el.id)).toEqual(cards.map(c => `mh-card-${c.id}`));
   });
@@ -56,16 +56,16 @@ describe('US-73 AC24: one suggestion card on the web', () => {
   it('the supplement row carries its product block as content of the same row, shown once it is opened', () => {
     const container = drawn(supplements);
     expect(container.querySelector('.us-product')).toBeNull();
-    fireEvent.click(within(container).getByRole('button', { name: 'creatine title' }));
+    fireEvent.click(within(container).getByRole('button', { name: /^creatine title/ }));
     const block = container.querySelector('.us-product')!;
-    expect(block.closest('.suggestion-subsection')?.querySelector('.suggestion-title')?.textContent).toBe('creatine title');
+    expect(block.closest('.suggestion-subsection')?.querySelector('.suggestion-title-text')?.textContent).toBe('creatine title');
   });
 
   it('a change of category or priority starts a new card, in order', () => {
     const container = drawn([s('fiber', 'nutrition'), s('protein', 'nutrition'), s('walk', 'exercise'),
       s('check', 'exercise', { priority: 'attention' })]);
     const outer = [...container.querySelectorAll(':scope > .suggestion-card')];
-    expect(outer.map(c => [...c.querySelectorAll('.suggestion-title')].map(t => t.textContent)))
+    expect(outer.map(c => [...c.querySelectorAll('.suggestion-title-text')].map(t => t.textContent)))
       .toEqual([['fiber title', 'protein title'], ['walk title'], ['check title']]);
   });
 
@@ -75,7 +75,7 @@ describe('US-73 AC24: one suggestion card on the web', () => {
     // Closed: the title, the Sources mark and the chevron; none of the description.
     expect(container.textContent).not.toContain(first.description);
     expect(container.querySelector('.suggestion-desc, .evidence-content, .us-product')).toBeNull();
-    const head = within(container).getByRole('button', { name: first.title, expanded: false });
+    const head = within(container).getByRole('button', { name: new RegExp(`^${first.title}`), expanded: false });
     expect(head.querySelector('.suggestion-sources')?.textContent).toBe('Sources');
     fireEvent.click(head);
     const row = head.closest('.suggestion-subsection')!;
@@ -94,23 +94,37 @@ describe('US-73 AC24: one suggestion card on the web', () => {
     const container = drawn([s('plain', 'sleep', { reason: undefined, references: undefined })]);
     expect(container.querySelector('.suggestion-desc')).toBeNull();
     expect(container.querySelector('.suggestion-sources')).toBeNull();
-    fireEvent.keyDown(within(container).getByRole('button', { name: 'plain title' }), { key: 'Enter' });
+    fireEvent.click(within(container).getByRole('button', { name: 'plain title' }));
     expect(container.querySelector('.suggestion-desc')?.textContent).toBe('plain text');
     expect(container.querySelector('.evidence-content')).toBeNull();
   });
 
-  it("sends suggestion_opened with the card's category on each opening: never on render or close, never a title or id", () => {
+  it('asks for suggestion_opened, the name alone, when a card opens: never on render or close (trackProductEvent sends it once per tab)', () => {
     const container = drawn([s('moisturizer', 'skin'), s('omega3', 'supplements')]);
     const opened = () => vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'suggestion_opened');
     expect(opened()).toEqual([]);
-    const head = within(container).getByRole('button', { name: 'moisturizer title' });
+    const head = within(container).getByRole('button', { name: /^moisturizer title/ });
     fireEvent.click(head);
-    expect(opened()).toEqual([['suggestion_opened', { category: 'skin' }]]);
+    expect(opened()).toEqual([['suggestion_opened']]);
     fireEvent.click(head);
     expect(opened()).toHaveLength(1);
-    fireEvent.keyDown(head, { key: 'Enter' });
-    fireEvent.click(within(container).getByRole('button', { name: 'omega3 title' }));
-    expect(opened()).toEqual([['suggestion_opened', { category: 'skin' }], ['suggestion_opened', { category: 'skin' }],
-      ['suggestion_opened', { category: 'supplements' }]]);
+    fireEvent.click(within(container).getByRole('button', { name: /^omega3 title/ }));
+    expect(opened()).toEqual([['suggestion_opened'], ['suggestion_opened']]);
+  });
+
+  it('is a disclosure: the heading holds the button, which holds the title, the Sources mark and the chevron', () => {
+    const container = drawn([s('moisturizer', 'skin')]);
+    const heading = within(container).getByRole('heading', { level: 4, name: /^moisturizer title/ });
+    const button = heading.querySelector('button.suggestion-head')!;
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect([...button.children].map(c => c.className)).toEqual(['suggestion-title-text', 'suggestion-sources', 'suggestion-chevron']);
+  });
+
+  it('drawn `shown` (a screening sheet): open with no press, no control and no event', () => {
+    const { container } = render(<PlanCardList cards={[card(s('colorectal-start', 'screening'))]} ids={['mh-test-0']} plan={NO_PLAN} shown/>);
+    expect(container.querySelector('.suggestion-desc')?.textContent).toBe('colorectal-start text');
+    expect(container.querySelector('.evidence-reason')?.textContent).toBe('Because.');
+    expect(container.querySelector('button')).toBeNull();
+    expect(vi.mocked(trackProductEvent)).not.toHaveBeenCalled();
   });
 });

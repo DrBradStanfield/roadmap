@@ -71,6 +71,30 @@ describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
     return section && { questions: section.querySelector('.mh-record-row') !== null, note: section.querySelector('.mh-screening-note')?.textContent ?? null };
   };
 
+  // US-73 AC18: My health's topic cards close to their title, but a screening sheet draws its suggestions open, as the
+  // iPhone's sheet does: the description shows with no press, and no card control sits in the sheet.
+  it('a screening sheet shows its suggestion with its description, no press needed', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; }; // jsdom has none
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+    const view = await show(() => seedGuest({ sex: 'male', heightCm: 180, birthYear: new Date().getFullYear() - 55, birthMonth: 1, unitSystem: 'si' }, [['weight', 80]], [], DAY));
+    const rows = [...view.container.querySelectorAll<HTMLElement>('.mh-topic[data-topic="screening"] .mh-record-row')];
+    expect(rows.length).toBeGreaterThan(0);
+    let shown = false;
+    for (const row of rows) {
+      fireEvent.click(row);
+      const sheet = view.container.querySelector('dialog')!;
+      const desc = sheet.querySelector('.suggestion-subsection .suggestion-desc');
+      if (desc) {
+        expect(desc.textContent).toBeTruthy();
+        expect(sheet.querySelector('.suggestion-head')).toBeNull();
+        shown = true;
+      }
+      fireEvent.click(sheet.querySelector('.md-back')!);
+      if (shown) break;
+    }
+    expect(shown).toBe(true);
+  });
+
   // US-62 AC41 (Brad 2026-11-26): where no screening question applies, Cancer screening shows the iPhone's note, no questions.
   it('a 25-year-old, too young for any screening, has Cancer screening with its note and no questions', async () => {
     const view = await show(() => seedGuest({ sex: 'male', heightCm: 180, birthYear: new Date().getFullYear() - 25, birthMonth: 1, unitSystem: 'si' }, [['weight', 80]], [], DAY));
@@ -110,7 +134,7 @@ describe('US-79 AC29', () => {
     for (const section of plan.topics.sections) {
       const area = topic(section.topic);
       expect(area.querySelector('h3')?.textContent).toBe(section.title);
-      expect([...area.querySelectorAll('.suggestion-title')].map(t => t.textContent))
+      expect([...area.querySelectorAll('.suggestion-title-text')].map(t => t.textContent))
         .toEqual(section.cards.flatMap(c => c.suggestions.map(s => s.title)));
     }
     const rows = (id: string) => [...topic(id).querySelectorAll('.md-row-label')].map(r => r.textContent);

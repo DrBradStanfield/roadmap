@@ -262,18 +262,8 @@
   gap: 8px;
 }
 
-.suggestion-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 /* US-62 AC15: the iPhone's symbols. A section title's tinted symbol sits
-   before its words; a plan card leads with its category's symbol on a 40px
-   square tinted at 14% (radius 12, as CategoryIcon). */
+   before its words; a plan card carries none (US-73 AC24). */
 .section-icon {
   display: inline-flex;
   vertical-align: -3px;

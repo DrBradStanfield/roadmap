@@ -48,8 +48,9 @@ extension PlanCard: Identifiable {
     static func grouped(_ cards: [PlanCard]) -> [PlanCard] {
         cards.reduce(into: [PlanCard]()) { out, card in
             if let last = out.last, last.category == card.category, last.priority == card.priority {
+                // A run led by a card that draws its heading (two or more suggestions, the engine's group) keeps it.
                 out[out.count - 1] = PlanCard(category: last.category, priority: last.priority, suggestions: last.suggestions + card.suggestions,
-                                              hidesHeading: true)
+                                              hidesHeading: last.suggestions.count < 2 || last.hidesHeading)
             } else {
                 out.append(card)
             }

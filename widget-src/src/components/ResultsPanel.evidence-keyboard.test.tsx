@@ -39,39 +39,33 @@ const sourcedHeads = (view: ReturnType<typeof render>) => Array.from(view.contai
 const key = (el: Element, k: string) => fireEvent.keyDown(el, { key: k });
 
 describe("US-07 AC16: a card's evidence from the keyboard", () => {
-  it('is a focusable control that says it is closed', () => {
+  // A disclosure (US-73 AC18): the card's heading holds a native button, which the browser focuses and presses with
+  // Enter or Space as it does any button; jsdom fires no click for those keys, so the press is a click here.
+  it('is a native button inside the card\'s heading that says it is closed', () => {
     const view = plan();
     const toggles = sourcedHeads(view);
     expect(toggles.length).toBeGreaterThan(1);
     for (const t of toggles) {
-      expect(t.getAttribute('role')).toBe('button');
-      expect(t.tabIndex).toBe(0);
+      expect(t.localName).toBe('button');
+      expect(t.getAttribute('type')).toBe('button');
+      expect(t.parentElement?.localName).toBe('h4');
       expect(t.getAttribute('aria-expanded')).toBe('false');
+      expect(t.querySelector('a')).toBeNull(); // only text, never a link (AC16a)
     }
   });
 
-  it('Enter opens the reason and references, Space closes them, and both keep their default from the page', () => {
-    const view = plan();
-    const toggle = sourcedHeads(view)[0];
-    const section = toggle.closest('.suggestion-subsection') as HTMLElement;
-    expect(section.querySelector('.evidence-content')).toBeNull();
-    expect(key(toggle, 'Enter')).toBe(false);
-    expect(section.querySelector('.evidence-content')).not.toBeNull();
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(key(toggle, ' ')).toBe(false);
-    expect(section.querySelector('.evidence-content')).toBeNull();
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('another key does nothing, and a click still opens it', () => {
+  it('a press opens the reason and references and a second closes them; another key does nothing', () => {
     const view = plan();
     const toggle = sourcedHeads(view)[0];
     const section = toggle.closest('.suggestion-subsection') as HTMLElement;
     expect(key(toggle, 'a')).toBe(true);
-    expect(key(toggle, 'Tab')).toBe(true);
     expect(section.querySelector('.evidence-content')).toBeNull();
     fireEvent.click(toggle);
     expect(section.querySelector('.evidence-content')).not.toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle);
+    expect(section.querySelector('.evidence-content')).toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 });
 
@@ -188,7 +182,7 @@ describe('US-07 AC16: the printed plan keeps them', () => {
     const printed = new DOMParser().parseFromString(html, 'text/html');
     expect(printed.querySelector('tbody')?.textContent).toContain('4.9');
     expect(printed.querySelector('.education a')).toBeTruthy();
-    expect(printed.querySelector('button, details, .evidence-toggle')).toBeNull();
+    expect(printed.querySelector('button, details, .suggestion-head')).toBeNull();
     expect(printed.querySelector('header .disclaimer + .privacy-notice-link a')?.getAttribute('href')).toBe('https://drstanfield.com/pages/connector-privacy');
     expect(printed.querySelector('h1 + p + p + .disclaimer')?.textContent?.includes('Disclaimer:')).toBe(true);
     // The browser returns from print() on cancellation too. Printing again after opening a reason is identical.

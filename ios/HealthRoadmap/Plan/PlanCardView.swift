@@ -168,6 +168,7 @@ private struct SuggestionRow: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.tertiary)
                             .rotationEffect(.degrees(expanded ? 180 : 0))
+                            .accessibilityHidden(true)
                     }
                     // At accessibility sizes the mark goes under the title, so the title keeps its width.
                     if typeSize.isAccessibilitySize { sourcesMark }

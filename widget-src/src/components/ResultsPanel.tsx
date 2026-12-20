@@ -14,7 +14,6 @@ export interface PlanView {
   alcoholQuestion?: AlcoholQuestion;
   /** The reasons open on screen (US-62 AC28). Provide it as OpenEvidenceContext. */
   evidence: OpenEvidence;
-  /** US-61 AC8: on the Supplements section, so its products count once it is on screen. */
   /** The PDF box: the email box or Save as PDF, above the pills (Brad 2026-11-09, US-62 AC26). */
   pdf: React.ReactNode;
   /** The foot: the disclaimer, feedback, Supercharge, privacy. */

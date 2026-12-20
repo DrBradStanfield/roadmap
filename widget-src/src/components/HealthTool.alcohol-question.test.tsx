@@ -56,7 +56,7 @@ afterEach(async () => {
 });
 
 const alcoholCard = (root: HTMLElement) =>
-  [...root.querySelectorAll('.suggestion-title')].find((t) => t.textContent === 'Reduce alcohol intake');
+  [...root.querySelectorAll('.suggestion-title-text')].find((t) => t.textContent === 'Reduce alcohol intake');
 /** The alcohol card's row, opened (US-73 AC18: Dismiss sits in the opened card); left open when it already is. */
 const openedRow = (title: Element) => {
   const row = title.closest('.suggestion-subsection')!;

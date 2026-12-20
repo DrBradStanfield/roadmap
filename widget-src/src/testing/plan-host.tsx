@@ -32,7 +32,6 @@ export function PlanHost({ readReport, results, isValid, tiles = [], showEmailCa
   onSaveLongitudinal?: () => Promise<unknown>;
   /** The erase the screen shows: a new one is another device's erase, re-read. */
   shownErase?: string;
-  /** The cards are on screen (HealthTool: the whole form is open). */
 }) {
   // A successful Delete here moves the erase, as useErase does.
   const [erased, setErased] = useState(0);

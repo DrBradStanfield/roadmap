@@ -30,7 +30,7 @@ describe('US-07 AC6: a plan holding only the adults-only card', () => {
 
     const cards = container.querySelectorAll('.suggestion-card');
     expect(cards).toHaveLength(1);
-    expect(cards[0].querySelector('.suggestion-title')?.textContent).toBe('This plan is built for adults');
+    expect(cards[0].querySelector('.suggestion-title-text')?.textContent).toBe('This plan is built for adults');
     // Closed to its title (US-73 AC18); a press opens the whole description.
     expect(cards[0].querySelector('.suggestion-desc')).toBeNull();
     fireEvent.click(cards[0].querySelector('.suggestion-head')!);
@@ -82,11 +82,11 @@ describe('US-07 AC6: with no birth year, one card in place of the medicines', ()
   it('renders "Add your birth year" once, and no medication card', () => {
     const results = calculateHealthResults({ heightCm: 175, sex: 'male', weightKg: 115, waistCm: 115, ldlC: 4.9 }, 'si', {});
     const { container } = render(<ResultsPanel results={results} isValid tiles={results ? statTiles(results, { unitSystem: 'si' }) : []} />);
-    const titles = Array.from(container.querySelectorAll('.suggestion-title')).map((t) => t.textContent);
+    const titles = Array.from(container.querySelectorAll('.suggestion-title-text')).map((t) => t.textContent);
     expect(titles.filter((t) => t === 'Add your birth year')).toHaveLength(1);
     expect(titles).not.toContain('Consider discussing a statin with your doctor');
     expect(titles).not.toContain('Consider discussing a GLP-1 medication with your doctor');
-    const card = Array.from(container.querySelectorAll('.suggestion-title')).find((t) => t.textContent === 'Add your birth year')!;
+    const card = Array.from(container.querySelectorAll('.suggestion-title-text')).find((t) => t.textContent === 'Add your birth year')!;
     fireEvent.click(card.closest('.suggestion-head')!);
     expect(card.closest('.suggestion-subsection')?.querySelector('.suggestion-desc')?.textContent).toBe('Suggestions about medicines to discuss with your doctor need your age. Add your birth year to see them.');
     // An info card says no status on My health (US-62 AC18): no badge, no status word.
