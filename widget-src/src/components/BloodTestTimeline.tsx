@@ -23,7 +23,7 @@ import {
   cellToSI,
   readTypedValue,
 } from '../lib/blood-test-cell';
-import { BackfillCell, DraftCell, SAME_SLOT, cellName } from './MatrixInputCells';
+import { BackfillCell, SAME_SLOT, cellName } from './MatrixInputCells';
 export { SAME_SLOT } from './MatrixInputCells';
 import { CommitTickButton } from './CommitTickButton';
 import { DraftDateCell } from './DraftDateCell';
@@ -370,7 +370,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                     const typed = draft.values[row.metric] ?? '';
                     const cellId = `draft.${row.metric}`;
                     return (
-                      <DraftCell
+                      <BackfillCell draft
                         key={cellId}
                         metric={row.metric}
                         name={cellName(row.label, c.date, true)}
