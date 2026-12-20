@@ -4,8 +4,7 @@
  * Read-only: no editing, no unit conversion — values render as-reported
  * (see decisions in docs/user-stories.md § US-21).
  */
-import { labSlotKey, resolveLabCatalogEntry, displayLabUnit } from '@roadmap/health-core/lab-catalog';
-import { labValueLabel, type LabValueGroup, type LabSeriesPoint, type LabValueRow } from '@roadmap/health-core/lab-series';
+import { type LabValueGroup, type LabSeriesPoint } from '@roadmap/health-core/lab-series';
 
 /** Column dates (yyyy-mm-dd, ascending) + per-series point lookup for
  *  rendering a group as a date-column matrix (US-21 AC1 — same layout as the
@@ -32,26 +31,4 @@ export function labGroupMatrix(group: LabValueGroup): {
 /** Total value-points across all groups/series — the `lab_rows_viewed` count. */
 export function countLabValuePoints(groups: LabValueGroup[]): number {
   return groups.reduce((sum, g) => sum + g.series.reduce((s2, ser) => s2 + ser.points.length, 0), 0);
-}
-
-/** One history series per lab SLOT (US-10) — "Vitamin D" and `vitamin_d` are
- *  one chart, not two — labelled from the catalogue when the test is known.
- *  `units` holds each distinct display unit, as the table shows them (US-21 AC3a).
- *  Series come back sorted by label; rows keep their loaded order. */
-export function groupLabHistory<Row extends LabValueRow>(rows: Row[]): {
-  keys: string[];
-  series: Record<string, { label: string; rows: Row[]; units: string[] }>;
-} {
-  const series: Record<string, { label: string; rows: Row[]; units: string[] }> = {};
-  for (const row of rows) {
-    const key = labSlotKey(row.metricName);
-    if (!Object.prototype.hasOwnProperty.call(series, key)) { // own keys only: a test may be named "constructor" (US-21 AC3d)
-      series[key] = { label: labValueLabel(row.metricName), rows: [], units: [] };
-    }
-    series[key].rows.push(row);
-    const unit = displayLabUnit(row.unit ?? '', resolveLabCatalogEntry(row.metricName)); // no unit: shown with none (US-65)
-    series[key].units = [...new Set([...series[key].units, unit])];
-  }
-  const keys = Object.keys(series).sort((a, b) => series[a].label.localeCompare(series[b].label));
-  return { keys, series };
 }

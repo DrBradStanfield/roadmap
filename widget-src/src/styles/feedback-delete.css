@@ -1,0 +1,158 @@
+/* Feedback Section */
+.feedback-section {
+  text-align: center;
+  position: relative;
+  margin-top: 10px;
+}
+
+.privacy-notice-link {
+  text-align: center;
+}
+
+.privacy-notice-link a {
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  text-decoration: none;
+}
+
+.privacy-notice-link a:hover {
+  color: var(--color-brand-text);
+}
+
+.feedback-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.feedback-btn {
+  display: inline-block;
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+  background: var(--color-brand-text);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.feedback-btn:hover {
+  background: var(--color-brand-text-hover);
+  color: #fff;
+}
+
+.source-code-link {
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  text-decoration: none;
+}
+
+.source-code-link:hover {
+  color: var(--color-brand-text);
+  text-decoration: underline;
+}
+
+.feedback-form {
+  text-align: left;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.feedback-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-gray-dark);
+  margin-bottom: 12px;
+}
+
+.feedback-input,
+.feedback-textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.feedback-input:focus,
+.feedback-textarea:focus {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 2px rgba(0, 163, 139, 0.15);
+}
+
+.feedback-textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.feedback-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.feedback-submit {
+  padding: 8px 20px;
+  font-size: 14px;
+}
+
+.feedback-cancel {
+  background: none;
+  border: none;
+  font-size: 13px;
+  color: var(--color-gray-medium);
+  cursor: pointer;
+  padding: 8px 4px;
+}
+
+.feedback-cancel:hover {
+  color: var(--color-gray-dark);
+}
+
+.feedback-success {
+  color: var(--color-brand-text);
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.feedback-error {
+  color: var(--color-error);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+/* Delete Data Section */
+.delete-data-section {
+  text-align: center;
+}
+
+.delete-data-link {
+  background: none;
+  border: none;
+  color: var(--color-error);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.delete-data-link:hover {
+  color: #a71d2a;
+}
+
+.delete-data-link:disabled {
+  color: var(--color-gray-light);
+  cursor: not-allowed;
+}
+

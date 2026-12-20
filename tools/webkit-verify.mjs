@@ -5,7 +5,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { webkit, devices } from 'playwright';
 import { probeDateCellRing, probeFocusRing, probeLabFocusRing, settleAfterBack } from './webkit-focus-probes.mjs';
-import { assertChatOnScreen, collectChatPlace, probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets, syntheticVisitRoute } from './webkit-phone-probes.mjs';
+import { assertChatOnScreen, collectChatPlace, probeChatAfterBack, probeChatAndTabs, probeFirstVisit, probeGridLanding, probeMyHealthTargets, syntheticVisitRoute } from './webkit-phone-probes.mjs';
 export { assertFocusRing, collectFocus, probeDateCellRing, probeFocusRing, probeLabFocusRing } from './webkit-focus-probes.mjs';
 
 export function assertMatrixLayout(data) {
@@ -109,10 +109,13 @@ export function assertTabBar(data) {
 
 // Design re-check 2026-11-06: a value page's top clears the theme's header, its tile words are
 // 13px or more and never wrap mid-label, and each history value sits on its date's baseline,
-// the date the quieter of the two.
-export function assertValuePage(data) {
+// the date the quieter of the two. A page drawn with tiles (Waist-to-height's, US-79 AC29: the
+// record's tiles are BMI, ideal body weight, protein, waist-to-height and non-HDL) must show them;
+// a page without (HbA1c's) is held to the rest.
+export function assertValuePage(data, { tiles = true } = {}) {
   assert(data.backTop >= data.headerBottom, `the page's Back link sits under the theme's header (${data.backTop} < ${data.headerBottom})`);
-  assert(data.tileFonts.length > 0 && data.tileFonts.every(f => f >= 13), `tile text under 13px (${data.tileFonts})`);
+  assert(!tiles || data.tileFonts.length > 0, 'the page shows no tiles');
+  assert(data.tileFonts.every(f => f >= 13), `tile text under 13px (${data.tileFonts})`);
   assert(data.wrappedLabels.length === 0, `tile labels wrap: ${data.wrappedLabels}`);
   assert(data.baselines.length > 0 && data.baselines.every(d => Math.abs(d) <= 2), `history value and date off one baseline (${data.baselines})`);
   assert(data.dayFont < data.valueFont, `the date is not quieter than the value (${data.dayFont} vs ${data.valueFont})`);
@@ -329,6 +332,38 @@ export function collectDesktopLayout() {
   };
 }
 
+// The disposable synthetic record every seeded visit starts from (an init script: self-contained).
+function seedRecord() {
+  const now = '2026-01-01T00:00:00.000Z';
+  localStorage.setItem('health_roadmap_file_v2', JSON.stringify({
+    schemaVersion: 1,
+    meta: { createdAt: now, updatedAt: now, lastDeviceId: 'webkit-smoke', lamport: 0 },
+    profile: { sex: 'male', heightCm: 178, birthYear: 1985, birthMonth: 6, unitSystem: 'si', updatedAt: now, lamport: 0 },
+    // US-79 AC29: two waists (cm), so the waist page draws its tile and a history. Not a weight: with
+    // one, Starting info goes to Settings and desktop My health loses the form select it checks.
+    measurements: [['webkit-waist-0', 85, '2025-01-01T00:00:00.000Z'], ['webkit-waist-1', 84, '2025-07-01T00:00:00.000Z']].map(([id, value, recordedAt]) => ({
+      id, metricType: 'waist', value, recordedAt, createdAt: recordedAt, source: 'manual', status: 'active', correctsId: null, externalId: null,
+    })),
+    medications: [], medicationHistory: [], supplementHistory: [],
+    // US-62 AC14: the longest dose unit, in the 80px select.
+    supplements: [{ id: 'webkit-sup', supplementKey: 'magnesium', supplementName: 'Magnesium', doseValue: 2, doseUnit: 'capsules', status: 'active', startedAt: now, updatedAt: now, lamport: 0 }],
+    // Every blood test is a core row in labValues, in its SI unit (US-66 AC1).
+    labValues: [
+      ['hba1c', 35, 'mmol/mol', '2025-01-01T00:00:00.000Z'],
+      ['hba1c', 36, 'mmol/mol', '2025-07-01T00:00:00.000Z'],
+      ['ldl', 2.4, 'mmol/L', '2025-01-01T00:00:00.000Z'],
+      // H89: one test outside the core set, for a lab test's page.
+      ['ferritin', 120, 'ug/L', '2025-01-01T00:00:00.000Z', false],
+    ].map(([metricName, value, unit, recordedAt, core = true], i) => ({
+      id: `webkit-${i}`, metricName, value, unit, referenceLow: null, referenceHigh: null, core,
+      recordedAt, createdAt: recordedAt, source: 'manual', status: 'active', correctsId: null, externalId: null,
+    })),
+    screenings: { updatedAt: now, lamport: 0 }, documents: [],
+    reminderPreferences: [], recommendationSnapshots: [],
+  }));
+  localStorage.setItem('health_roadmap_file_v2_rev', '0');
+}
+
 async function inspect(browser, deviceName, viewport) {
   const ctx = await browser.newContext({
     ...(deviceName ? devices[deviceName] : { viewport }),
@@ -338,32 +373,7 @@ async function inspect(browser, deviceName, viewport) {
     await ctx.route('**/*', syntheticVisitRoute);
     const page = await ctx.newPage();
     const sleep = (ms) => page.waitForTimeout(ms);
-    await page.addInitScript(() => {
-      const now = '2026-01-01T00:00:00.000Z';
-      localStorage.setItem('health_roadmap_file_v2', JSON.stringify({
-        schemaVersion: 1,
-        meta: { createdAt: now, updatedAt: now, lastDeviceId: 'webkit-smoke', lamport: 0 },
-        profile: { sex: 'male', heightCm: 178, birthYear: 1985, birthMonth: 6, unitSystem: 'si', updatedAt: now, lamport: 0 },
-        measurements: [],
-        medications: [], medicationHistory: [], supplementHistory: [],
-        // US-62 AC14: the longest dose unit, in the 80px select.
-        supplements: [{ id: 'webkit-sup', supplementKey: 'magnesium', supplementName: 'Magnesium', doseValue: 2, doseUnit: 'capsules', status: 'active', startedAt: now, updatedAt: now, lamport: 0 }],
-        // Every blood test is a core row in labValues, in its SI unit (US-66 AC1).
-        labValues: [
-          ['hba1c', 35, 'mmol/mol', '2025-01-01T00:00:00.000Z'],
-          ['hba1c', 36, 'mmol/mol', '2025-07-01T00:00:00.000Z'],
-          ['ldl', 2.4, 'mmol/L', '2025-01-01T00:00:00.000Z'],
-          // H89: one test outside the core set, for a lab test's page.
-          ['ferritin', 120, 'ug/L', '2025-01-01T00:00:00.000Z', false],
-        ].map(([metricName, value, unit, recordedAt, core = true], i) => ({
-          id: `webkit-${i}`, metricName, value, unit, referenceLow: null, referenceHigh: null, core,
-          recordedAt, createdAt: recordedAt, source: 'manual', status: 'active', correctsId: null, externalId: null,
-        })),
-        screenings: { updatedAt: now, lamport: 0 }, documents: [],
-        reminderPreferences: [], recommendationSnapshots: [],
-      }));
-      localStorage.setItem('health_roadmap_file_v2_rev', '0');
-    });
+    await page.addInitScript(seedRecord);
     await page.goto(process.env.WEBKIT_VERIFY_URL || 'https://drstanfield.com/pages/roadmap', { waitUntil: 'domcontentloaded' });
     // US-62 AC8, AC11: phone and desktop show rows; the grid is one tap (or click) away.
     await page.locator('.md-row').first().waitFor({ state: 'visible', timeout: 30000 });
@@ -393,25 +403,28 @@ async function inspect(browser, deviceName, viewport) {
       assertDesktopLayout(layout);
       console.log(`desktop ${viewport.width}: My health verified`, JSON.stringify(layout));
     }
-    // A value page: HbA1c's, with its tile and two values.
-    const hba1c = page.locator('.md-row', { has: page.locator('.md-row-label', { hasText: /^HbA1c$/ }) }).first();
-    await (deviceName ? hba1c.tap() : hba1c.click());
-    await page.locator('.md-page-title').waitFor({ state: 'visible' });
-    // Measured once the page has stopped moving (a slow CI runner, a theme's smooth scrolling):
-    // its Back link's top still. A page that settles in the wrong place still fails.
-    await settleTop({
-      readTop: () => page.evaluate(topOf, '.md-page:not(.mh-settings) .md-back'),
-      sleep,
-    });
-    const valuePage = await page.evaluate(collectValuePage);
-    assertValuePage(valuePage);
-    console.log(`${deviceName ?? `desktop ${viewport.width}`}: value page verified`, JSON.stringify(valuePage));
-    await probeFocusRing(page, deviceName ?? `desktop ${viewport.width}`);
-    const back = page.locator('.md-page .md-back').first();
-    await (deviceName ? back.tap() : back.click());
-    await settleAfterBack(page);
+    const where = deviceName ?? `desktop ${viewport.width}`;
+    const press = (l) => (deviceName ? l.tap() : l.click());
+    // A value page, opened from its row and measured once it has stopped moving (a slow CI runner,
+    // a theme's smooth scrolling): its Back link's top still. A page that settles in the wrong place still fails.
+    const openValuePage = async (label, options) => {
+      await press(page.locator('.md-row', { has: page.locator('.md-row-label', { hasText: new RegExp(`^${label}$`) }) }).first());
+      await page.locator('.md-page-title').waitFor({ state: 'visible' });
+      await settleTop({ readTop: () => page.evaluate(topOf, '.md-page:not(.mh-settings) .md-back'), sleep });
+      const valuePage = await page.evaluate(collectValuePage);
+      assertValuePage(valuePage, options);
+      return valuePage;
+    };
+    const closeValuePage = async () => { await press(page.locator('.md-page .md-back').first()); await settleAfterBack(page); };
+    // HbA1c's page: two values, no tile on the record screen (US-79 AC29).
+    console.log(`${where}: value page verified`, JSON.stringify(await openValuePage('HbA1c', { tiles: false })));
+    await probeFocusRing(page, where);
+    await closeValuePage();
+    // The waist page, from the Waist-to-height row: its tile and two values.
+    console.log(`${where}: waist page and its tile verified`, JSON.stringify(await openValuePage('Waist-to-height')));
+    await closeValuePage();
     // TODO(H110): advisory; make it enforcing after one green production deploy.
-    await probeLabFocusRing(page, deviceName ?? `desktop ${viewport.width}`, console.log, (l) => (deviceName ? l.tap() : l.click()));
+    await probeLabFocusRing(page, where, console.log, press);
     const tableButton = page.getByRole('button', { name: 'All results as a table' });
     await (deviceName ? tableButton.tap() : tableButton.click());
     const matrix = page.locator(BLOOD_TABLE).first();
@@ -466,6 +479,7 @@ if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   const browser = await webkit.launch();
   try {
     await inspect(browser, 'iPhone 13');
+    await probeChatAfterBack(browser, process.env.WEBKIT_VERIFY_URL || 'https://drstanfield.com/pages/roadmap', seedRecord, 'iPhone 13 back then chat');
     await probeFirstVisit(browser, process.env.WEBKIT_VERIFY_URL || 'https://drstanfield.com/pages/roadmap', 'iPhone 13 first visit');
     await inspect(browser, 'iPhone SE');
     await inspect(browser, null, { width: 1440, height: 900 });

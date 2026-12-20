@@ -31,7 +31,6 @@ import { SAVE_FAILED, type UploadEngine, type UploadSaveAnswer, type WebSaving, 
 import type {
   AddMeasurementResult,
   ApiLabValue,
-  ApiMedicationHistory,
   BulkSaveResult,
   LatestMeasurementsResult,
 } from './api-types';
@@ -227,14 +226,8 @@ export function hasSavedRecord(result: LatestMeasurementsResult | null): result 
   return !!result && (Object.keys(result.inputs).length > 0 || result.previousMeasurements.length > 0 || result.medications.length > 0 || result.screenings.length > 0
     || result.supplements.length > 0 || result.documents.length > 0);
 }
-export async function loadAllHistory(): Promise<ApiMeasurement[]> {
-  return loadAllHistorySync();
-}
 export function loadAllHistorySync(): ApiMeasurement[] {
   return store ? store.loadAllHistory() : [];
-}
-export async function loadMedicationHistory(): Promise<ApiMedicationHistory[]> {
-  return store ? store.loadMedicationHistory() : [];
 }
 export async function loadLabValues(): Promise<ApiLabValue[] | null> {
   return loadLabValuesSync();
@@ -244,7 +237,7 @@ export function loadLabValuesSync(): ApiLabValue[] | null {
 }
 /** My health's worked-out series (US-62 AC21), over the screen's profile; none before the store opens. */
 export function loadDerivedSeries(shown: Parameters<RoadmapStore['loadDerivedSeries']>[0]): DerivedSeries {
-  return store ? store.loadDerivedSeries(shown) : { whtr: [], egfr: [] };
+  return store ? store.loadDerivedSeries(shown) : { whtr: [] };
 }
 
 // --- writes ---
@@ -286,6 +279,10 @@ export async function saveChangedMeasurements(current: Partial<HealthInputs>, pr
   if (result.ok) countMeasuresAdded(result.added);
   return result;
 }
+export async function saveMedicine(save: Parameters<RoadmapStore['saveMedicine']>[0], erase: string): Promise<boolean> {
+  return store?.saveMedicine(save, erase) ?? false;
+}
+
 export async function saveMedication(medicationKey: string, drugName: string, doseValue: number | null = null, doseUnit: string | null = null, erase: string): Promise<boolean> {
   return store ? store.saveMedication(medicationKey, drugName, doseValue, doseUnit, erase) : false;
 }
@@ -346,12 +343,6 @@ export async function saveUpload(engine: UploadEngine, s: WebSaving, now: string
 export async function deleteDocument(documentId: string, erase: string): Promise<boolean> {
   return store ? store.deleteDocument(documentId, erase) : false;
 }
-/** Standalone: history opens as a lightbox (host listens in standalone/app.tsx). */
-export function openHistoryLightbox(metric: string | null, opener: HTMLElement | null = null): boolean {
-  window.dispatchEvent(new CustomEvent('hr:open-history', { detail: { metric, opener } }));
-  return true;
-}
-
 /** Read an archived original from the user's own cloud (null off-cloud/missing). */
 export async function readDocumentFile(fileRef: string): Promise<Blob | null> {
   if (!store) return null;
@@ -423,44 +414,11 @@ export async function deleteUserData(): Promise<{ success: boolean; error?: stri
   return { ...result, chat: ran && (chatErased ? 'erased' : ran) };
 }
 
-// ---------------------------------------------------------------------------
-// Report actions — client-side on the local-first builds. Print/save-as-PDF
-// is a true-to-screen snapshot; the Email Report button is GONE on both v2
-// surfaces (Brad, 2026-06-11 — the mailto self-copy was a degraded plain-text
-// duplicate of the guest-report email, which is now the delivery path on the
-// Shopify surface).
-// ---------------------------------------------------------------------------
-
-/** The plan as its PDF prints it (My health keeps it hidden, ResultsPanel's
- *  PlanReport), cloned and shown, with interactive chrome stripped. */
-function clonePlanPanel(): HTMLElement | null {
-  const panel = document.querySelector('.health-results-panel');
-  if (!panel) return null;
-  const clone = panel.cloneNode(true) as HTMLElement;
-  clone.hidden = false;
-  // Strip interactive chrome + the sync-status box (meaningless on paper/email).
-  clone.querySelectorAll('.no-print, .hr-sync, button, input, select, textarea').forEach((el) => el.remove());
-  return clone;
+export function recordScreen(...args: Parameters<RoadmapStore['recordScreen']>) {
+  return store?.recordScreen(...args);
 }
 
-/** Print = a true-to-screen snapshot of the rendered plan (no server). */
-export async function getReportHtml(): Promise<{ success: boolean; html?: string; error?: string }> {
-  const clone = clonePlanPanel();
-  if (!clone) return { success: false, error: 'Your plan is still loading — try again in a moment.' };
-  // link.href is already absolutized by the DOM, so styles resolve from the
-  // print window (HTML written into about:blank breaks relative URLs).
-  const styles = [
-    ...[...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(
-      (l) => `<link rel="stylesheet" href="${l.href}">`,
-    ),
-    ...[...document.querySelectorAll('style')].map((s) => s.outerHTML),
-  ].join('\n');
-  const html =
-    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>My Health Plan — Health Plan by Dr Brad</title>${styles}` +
-    `<style>body{margin:24px;background:#fff}.health-results-panel{box-shadow:none;max-width:none}</style>` +
-    `</head><body>${clone.outerHTML}</body></html>`;
-  return { success: true, html };
-}
+export { getReportHtml } from './report-html';
 
 /**
  * "Get Your Personalized Plan" sends the email address plus the

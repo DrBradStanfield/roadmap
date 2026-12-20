@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`BloodTestTimeline cell pins > ValueCell: the editor open, a refusal kept open, a replaced value closed > editor open 1`] = `"<div class="bt-cell-value bt-cell-input bt-cell-correcting"><span class="bt-cell-input-row"><input type="text" inputmode="decimal" pattern="[0-9.,]*" size="1" aria-invalid="X" class="bt-input bt-input-active" value="3.2"></span><div class="bt-cell-foot"><span class="bt-status-tick bt-status-none"></span></div></div>"`;
+exports[`BloodTestTimeline cell pins > ValueCell: the editor open, a refusal kept open, a replaced value closed > editor open 1`] = `"<div class="bt-cell-value bt-cell-input bt-cell-correcting"><span class="bt-cell-input-row"><input type="text" inputmode="decimal" pattern="[0-9.,]*" size="1" aria-invalid="X" class="bt-input bt-input-active" value="3.2"></span><div class="bt-cell-foot"></div></div>"`;
 
 exports[`BloodTestTimeline cell pins > ValueCell: the editor open, a refusal kept open, a replaced value closed > refused, still open 1`] = `"<div class="bt-cell-value bt-cell-input bt-cell-correcting"><span class="bt-cell-input-row"><input type="text" inputmode="decimal" pattern="[0-9.,]*" size="1" aria-invalid="X" class="bt-input bt-input-active bt-input-error" value="4.1" aria-describedby="X"></span><div class="bt-cell-foot"><span class="bt-input-error-text" id="X">That value is outside the range this record takes.</span></div></div>"`;
 

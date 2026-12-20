@@ -110,9 +110,13 @@ export function rateLimitWaitMs(header: string | null, random: () => number = Ma
  * via the inner retry path or won't fix themselves.
  */
 export function isNetworkOrTimeoutError(err: unknown): boolean {
-  if (!(err instanceof Error)) return false;
-  if (err.name === 'TimeoutError' || err.name === 'AbortError') return true;
+  if (isTimeoutError(err)) return true;
   return err instanceof TypeError && err.message === 'fetch failed';
+}
+
+/** The timeout half of isNetworkOrTimeoutError: the router and classifier store these as 'timeout' (US-15 AC37b). */
+export function isTimeoutError(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
 }
 
 /**

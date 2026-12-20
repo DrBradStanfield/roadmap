@@ -17,9 +17,11 @@ extension RecordStore {
     }
 
     private func saveUploadInTurn(state: String, originals: [String: String], read: @escaping @Sendable (String) -> Data?, as seen: Screen) async -> Result<UploadSaveOutcome, LabRefusal> {
-        guard shows(seen) else { return .failure(LabRefusal(message: Self.recordChanged)) }
-        if case .predatesErase = hold { return .failure(LabRefusal(message: Self.recordChanged)) }
-        if seen.erase == nil, let problem { return .failure(LabRefusal(message: problem.words)) }
+        switch admission(.upload, pinHolds: shows(seen)) {
+        case .recordChanged: return .failure(LabRefusal(message: Self.recordChanged))
+        case .unreadable(let problem): return .failure(LabRefusal(message: problem.words))
+        case .allowed: break
+        }
         let before = recordJSON
         do {
             let stamped = try await engine.uploadSave(state: state, recordJSON: seen.erase == nil ? before : "", erase: seen.erase ?? "",
@@ -55,7 +57,7 @@ extension RecordStore {
     /// Only the phone path supplies record text. The cloud edits its own working copy.
     func saveMedicationInTurn(_ edit: MedicationEdit, on target: AppleHealthSync.ClinicalTarget,
                               incomplete: Bool) async throws -> HealthEngine.MedicationSave {
-        guard hold == .readable, target.mark == mark else { throw MedicationFailure.moved }
+        guard admission(.edit, pinHolds: target.mark == mark) == .allowed else { throw MedicationFailure.moved }
         let before = recordJSON
         let saved = try await engine.medicationSave(edit, record: cloudErase == nil ? before : "",
             recordId: target.recordId, erase: cloudErase ?? "", deviceId: deviceId, incomplete: incomplete)

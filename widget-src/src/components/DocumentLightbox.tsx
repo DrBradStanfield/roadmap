@@ -113,7 +113,7 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
               {original === 'opening' ? 'Opening…' : 'View original file'}
             </button>
           )}
-          {original === 'failed' && <span className="doc-view-original-error">Could not load the original file from your cloud storage.</span>}
+          {original === 'failed' && <span className="doc-view-original-error" role="alert">Could not load the original file from your cloud storage.</span>}
           <button
             className={`doc-delete-btn${deleteStep !== 'idle' ? ' doc-delete-btn--confirm' : ''}`}
             onClick={handleDelete}

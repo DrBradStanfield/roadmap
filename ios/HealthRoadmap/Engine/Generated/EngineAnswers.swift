@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: d295d919355b196b
+// contractHash: b1b9a373dac61e78
 
 import Foundation
 
@@ -288,6 +288,7 @@ struct MetricHistory: Decodable, Equatable, Sendable {
     var trend: [Double]?
     let excluded: Bool
     var markers: Lenient<[Lenient<HistoryMarker>]>?
+    var singleReadingLine: Lenient<String>?
 }
 
 struct MetricHistoryRow: Decodable, Equatable, Sendable {

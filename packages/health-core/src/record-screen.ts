@@ -1,7 +1,7 @@
 import { computeRecordPlan, type RecordPlan } from './record-plan';
 import type { RoadmapFile } from './roadmap-file';
 import { derivePlanInputs, labEgfrOf, type PlanInputs } from './plan-inputs';
-import { planSections, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
+import { planSections, TOPICS, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
 import type { StatTile } from './stat-tile-about';
 import type { UsPlanSection } from './us-products';
 import type { projectRecordDraft, RecordDraft } from './record-draft';
@@ -83,6 +83,8 @@ export function prepareRecordScreen<Documents>(
   const fixed = {
     documents: documentShelf(file), screeningHistory: screeningHistories(file),
     screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
+    // Every section's heading and shortcut word, so no client keeps its own (US-73 AC23).
+    topicLabels: TOPICS,
   };
   return {
     [state]: { file, nowIso, now, choices, saved, failure, inputMs, rows, fixed },

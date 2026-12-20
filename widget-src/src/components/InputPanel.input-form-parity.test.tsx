@@ -1,85 +1,63 @@
 // @vitest-environment jsdom
-/**
- * US-25 AC8, US-06 — the web form and the iPhone app ask the same questions.
- * The iPhone app renders health-core's medicationForm and screeningForm; the
- * web form (InputPanel) takes its words, options and write rules from the same
- * module. For a handful of states this renders the web form and checks that
- * its visible labels, intros, notes, hints and select options are exactly the
- * descriptions' for the same state, so the two clients cannot drift.
- */
+// AC29 — the screening sheets draw the supplied fields and options.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { LIPID_MEDS_IN_STEPS, type LipidMarker } from '@roadmap/health-core/suggestions';
 import { screeningForm, screeningMonths, type FormSection } from '@roadmap/health-core/input-form';
-import { medicationForm } from '@roadmap/health-core/medication-form';
 import { localDay } from '@roadmap/health-core/merge';
-import { medicationsToInputs, screeningsToInputs, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
+import { screeningsToInputs, type ApiScreening } from '@roadmap/health-core/mappings';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { InputPanel } from './InputPanel';
-import { withForms } from '../testing/panel-forms';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
-import { MY_HEALTH_PROPS } from '../testing/my-health-props';
+import { fieldProps } from '../testing/my-health-props';
+
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 
 afterEach(cleanup);
-// InputPanel reads the phone breakpoint (US-62 AC8); jsdom has no matchMedia. Desktop unless a test sets `phone`.
-let phone = false;
-vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width') ? phone : !phone, media: q, addEventListener() {}, removeEventListener() {} }));
-afterEach(() => { phone = false; });
+vi.stubGlobal('matchMedia', (q: string) => ({ matches: !q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} }));
 
 interface State {
   sex?: 'male' | 'female';
   inputs?: Partial<HealthInputs>;
   basis: Partial<PlanBasis>;
   screenings?: Record<string, string>;
-  medications?: [string, string, number?][];
 }
 
 const screeningRows = (s: Record<string, string> = {}): ApiScreening[] =>
   Object.entries(s).map(([screeningKey, value], i) => ({ id: `s${i}`, screeningKey, value, updatedAt: '' }));
-const medicationRows = (m: [string, string, number?][] = []): ApiMedication[] =>
-  m.map(([medicationKey, drugName, dose], i) => ({ id: `m${i}`, medicationKey, drugName, doseValue: dose ?? null, doseUnit: dose ? 'mg' : null, updatedAt: '' }));
-
 function renderPanel(state: State): HTMLElement {
   const inputs = { sex: state.sex, heightCm: 178, birthYear: 1970, birthMonth: 1, ...state.inputs };
   const props = {
-    ...MY_HEALTH_PROPS,
+
     inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
-    medications: medicationRows(state.medications), onMedicationChange: vi.fn(),
+    medications: [], onMedicationChange: vi.fn(),
     screenings: screeningRows(state.screenings), onScreeningChange: vi.fn(),
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { screeningAge: state.basis.age, ...state.basis }, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { screeningAge: state.basis.age, ...state.basis },
   };
-  return render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />).container;
+  return render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />).container;
 }
 
 /** The web's select id for a field key. */
 const selectId = (key: string) => ({
-  statin: 'statin-name', glp1: 'glp1-name', sglt2i: 'sglt2i-name', endometrial_abnormal_bleeding: 'endometrial-bleeding',
+  endometrial_abnormal_bleeding: 'endometrial-bleeding',
 }[key] ?? key.replace(/_/g, '-'));
 const texts = (root: Element, selector: string) => [...root.querySelectorAll(selector)].map(el => el.textContent);
 
 /** The web card for each described section matches it: title, intro, notes, labels, hints, options, values. */
 function expectParity(container: HTMLElement, sections: FormSection[]) {
-  const cards = [...container.querySelectorAll('.section-card')];
   for (const section of sections) {
-    // Cancer screening's card has no title of its own: My health's topic heading names it (US-62 AC17).
-    // A group's plain label under its topic (US-62 AC20) or a card's own title.
-    const card = cards.find(c => c.querySelector('h3.health-section-title, h4.mh-group-label')?.textContent === section.title
-      || (section.id === 'cancer-screening' && c.querySelector('.health-section-desc')?.textContent?.trim() === section.intro));
-    expect(card, section.title).toBeDefined();
-    expect(card!.querySelector('.health-section-desc')!.textContent!.trim()).toBe(section.intro);
-    expect(texts(card!, 'h4:not(.mh-group-label)')).toEqual(section.groups.filter(g => g.title).map(g => g.title));
+    const card = container.querySelector(`[data-section="${section.id}"]`);
+    expect(card?.querySelectorAll('.screening-group')).toHaveLength(section.groups.length);
     expect(texts(card!, '.screening-notice, .screening-age-message').map(t => t!.trim())).toEqual(section.groups.flatMap(g => g.notes));
     const fields = section.groups.flatMap(g => g.fields);
     // A dose select sits beside its drug under the drug's one label.
     expect(texts(card!, 'label')).toEqual(fields.filter(f => !('key' in f && f.key.endsWith('_dose'))).map(f => f.label));
-    expect(texts(card!, '.med-step-hint, .field-hint')).toEqual(fields.flatMap(f => ('hint' in f && f.hint ? [f.hint] : [])));
+    expect(texts(card!, '.field-hint')).toEqual(fields.flatMap(f => ('hint' in f && f.hint ? [f.hint] : [])));
     for (const field of fields) {
       if (field.kind === 'month') {
         // One select of the months the iPhone offers (US-06 AC16), holding the record's month.
@@ -159,66 +137,8 @@ describe('US-25 AC8, US-06 — the web screening cards are screeningForm', () =>
     const lung = { lung_smoking_history: 'former_smoker', lung_pack_years: '25', lung_screening: 'annual_ldct' };
     expectParity(renderPanel({ basis: { age: 86 }, screenings: lung }), screeningForm(86, undefined, screeningsToInputs(screeningRows(lung))));
     cleanup();
-    const intro = screeningForm(85, undefined, {})[0].intro;
-    expect(renderPanel({ basis: { age: 85 } }).textContent).toContain(intro);
+    expect(renderPanel({ basis: { age: 85 } }).querySelector('.screening-group')).toBeTruthy();
     cleanup();
-    expect(renderPanel({ basis: { age: 86 } }).textContent).not.toContain(intro);
+    expect(renderPanel({ basis: { age: 86 } }).querySelector('.screening-group')).toBeNull();
   });
-});
-
-describe('US-25 AC8, US-06 — the web medication cards are medicationForm', () => {
-  const ldl: LipidMarker = { kind: 'ldl', label: 'LDL-c', value: 3.5, target: 2.6, elevated: true };
-  const off = { on: false, reasons: [] };
-  const cases: Array<[string, State]> = [
-    ['flat cholesterol card with a lipid value', { sex: 'male', inputs: { ldlC: 2 }, basis: { age: 56, lipidMarker: null, weightMedTrigger: off } }],
-    ['lipid cascade with a statin recorded', {
-      sex: 'male', inputs: { ldlC: 3.5 }, basis: { age: 56, lipidMarker: ldl, weightMedTrigger: off }, medications: [['statin', 'atorvastatin', 20]],
-    }],
-    ['lipid cascade with a legacy answer and no dose', {
-      sex: 'male', inputs: { ldlC: 3.5 }, basis: { age: 56, lipidMarker: ldl, weightMedTrigger: off },
-      medications: [['statin', 'rosuvastatin'], ['ezetimibe', 'tier_1'], ['statin_escalation', 'not_tolerated']],
-    }],
-    ['weight cascade on', {
-      sex: 'male', inputs: { weightKg: 100, hba1c: 45 },
-      basis: { age: 56, bmi: 31.6, lipidMarker: null, weightMedTrigger: { on: true, reasons: ['an HbA1c of 45 mmol/mol'] } },
-      medications: [['glp1', 'tirzepatide', 5], ['glp1_escalation', 'not_yet']],
-    }],
-  ];
-  it.each(cases)('%s', (_name, state) => {
-    const container = renderPanel(state);
-    const inputs = { heightCm: 178, ...state.inputs };
-    const sections = medicationForm(medicationsToInputs(medicationRows(state.medications)), {
-      lipidMarker: state.basis.lipidMarker ?? null,
-      weightMedTrigger: state.basis.weightMedTrigger!,
-      bmi: state.basis.bmi,
-      hasLipidInput: inputs.ldlC !== undefined,
-      hasWeightInput: inputs.hba1c !== undefined || inputs.weightKg !== undefined,
-      unitFor: () => 'si',
-    });
-    expect(sections.length).toBeGreaterThan(0);
-    expectParity(container, sections);
-  });
-});
-
-// US-73 AC6: the web card says Brad's medicines sentence, no food list (Brad 2026-11-05).
-it('the cholesterol medicines intro ends with the medicines sentence on the web', () => {
-  const ldl: LipidMarker = { kind: 'ldl', label: 'LDL-c', value: 3.5, target: 2.6, elevated: true };
-  const container = renderPanel({ sex: 'male', inputs: { ldlC: 3.5 }, basis: { age: 56, lipidMarker: ldl, weightMedTrigger: { on: false, reasons: [] } } });
-  const card = [...container.querySelectorAll('.section-card')].find(c => c.querySelector('.mh-group-label')?.textContent === 'Your cholesterol medications');
-  const intro = card!.querySelector('.health-section-desc')!.textContent!.trim();
-  expect(intro.endsWith(`. ${LIPID_MEDS_IN_STEPS}`)).toBe(true);
-  expect(intro).not.toMatch(/oats|walnuts|psyllium/i);
-});
-
-// US-62 AC12: the phone layout shows the same cards.
-it('on a phone too, a medication card is medicationForm', () => {
-  phone = true;
-  const off = { on: false, reasons: [] };
-  const state: State = { sex: 'male', inputs: { ldlC: 2 }, basis: { age: 56, lipidMarker: null, weightMedTrigger: off } };
-  const container = renderPanel(state);
-  expect(container.querySelector('.md-row')).not.toBeNull();
-  const sections = medicationForm(medicationsToInputs(medicationRows(state.medications)), {
-    lipidMarker: null, weightMedTrigger: off, bmi: undefined, hasLipidInput: true, hasWeightInput: false, unitFor: () => 'si',
-  });
-  expectParity(container, sections);
 });

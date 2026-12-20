@@ -20,7 +20,7 @@ useHealthToolLifecycle();
 function page() {
   const onSave = vi.fn(async (_tasks: SaveTask[], _erase?: string): Promise<Refused> => new Map());
   const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={{ kind: 'bp' }} labValues={[]} history={[]}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
+    ctx={{ unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
   const words = () => [...view.container.querySelectorAll('form.md-add .error-message')].map((e) => e.textContent);
   const sys = screen.getByRole('textbox', { name: 'Systolic (top number)' }) as HTMLInputElement;
   const dia = screen.getByRole('textbox', { name: 'Diastolic (bottom number)' }) as HTMLInputElement;

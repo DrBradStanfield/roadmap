@@ -24,6 +24,8 @@ it('US-79 AC19: all fifteen pages keep the exact ordered words, layout and folde
   for (const page of LIBRARY_PAGES) {
     const { sections } = libraryReading(page.id)!;
     const view = render(<LibraryReader id={page.id}/>);
+    expect(view.getByRole('heading', { level: 3 }).textContent).toBe(page.title);
+    expect(view.container.querySelector('.hr-group')?.textContent).toBe(page.group);
     const body = sections.map(s => s.heading + s.pieces.flatMap(pieceBlocks).map(words).join('')).join('');
     const sources = page.sources.map(s => s.label).join('');
     const content = view.container.cloneNode(true) as HTMLElement;
@@ -42,7 +44,10 @@ it('US-79 AC19: all fifteen pages keep the exact ordered words, layout and folde
             expect(el.querySelector(piece.ordered ? 'ol' : 'ul')).toBeTruthy();
             if (piece.items[0].label) expect(el.querySelector('li strong')).toBeTruthy();
             break;
-          case 'view': expect(el.querySelector('aside strong')?.textContent).toBe(piece.label); break;
+          case 'view':
+            expect(el.querySelector('aside strong span[aria-hidden=true]')?.textContent).toBe('“');
+            expect(el.querySelector('aside strong')?.lastChild?.textContent).toBe(piece.label);
+            break;
           case 'note': expect(el.querySelector('[role=note] span[aria-hidden=true]')?.textContent?.trim()).toBe('ⓘ'); break;
           case 'prose': case 'paragraph':
             for (const text of piece.kind === 'prose' ? piece.runs : [piece.text]) {
@@ -57,15 +62,13 @@ it('US-79 AC19: all fifteen pages keep the exact ordered words, layout and folde
 
 it('a missing page still offers Back', async () => {
   const back = vi.fn();
-  const view = render(<LibraryRoute destination={{ kind: 'reading', id: 'missing' }} open={vi.fn()} back={back}/>);
+  const view = render(<LibraryRoute id="missing" back={back}/>);
   expect(await view.findByRole('heading', { name: libraryLabels.unavailable })).toBe(document.activeElement);
   const button = view.getByRole('button', { name: '‹ Back' });
   expect(button.classList.contains('md-back')).toBe(true);
   fireEvent.click(button);
   expect(back).toHaveBeenCalledOnce();
   view.unmount();
-  const again = render(<LibraryRoute destination={{ kind: 'guides' }} open={vi.fn()} back={back}/>);
-  expect(again.getByRole('heading', { name: libraryLabels.guides })).toBe(document.activeElement);
 });
 
 it('keeps every label as text and links only HTTPS, without an opener or referrer', () => {

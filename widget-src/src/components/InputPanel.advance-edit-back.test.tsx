@@ -27,7 +27,7 @@ function Panel({ start, stage, us = false, rested }: { start: Partial<HealthInpu
     bloodTestHistory: [], vitalsHistory: [], labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: [], onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],
     onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: true, planBasis: { age: 66 }, grading: {},
+    hasApiResponse: true, planBasis: { age: 66 },
     onboarding: { stage, reached: stage, fullForm: stage === 4, aboutYouLow: stage === 4, rested, left: rested && vi.fn() },
   }) as unknown as Parameters<typeof InputPanel>[0];
   return <InputPanel {...props}/>;
@@ -41,7 +41,7 @@ const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const at = () => document.activeElement?.id;
 const usHeight = () => { render(<Panel start={{}} stage={1} us/>); typeAll($('#heightFeet'), ['5']); wait(20); };
 const vitals = (rested?: () => void) => render(<StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={vi.fn()} onCorrectValue={vi.fn()}
-  formStage={4} plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}} rested={rested}/>);
+  formStage={4} unitOverrides={{}} onToggleFieldUnit={() => {}} rested={rested}/>);
 
 describe('US-02 AC6c: a value edited back during the wait to one that does not move on cancels the move', () => {
   it.each([

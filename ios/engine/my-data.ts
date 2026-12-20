@@ -15,6 +15,7 @@ import { customSupplementAdd, supplementTaken } from '../../packages/health-core
 import { bloodTableReport, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { importDeviceSamples } from '../../packages/health-core/src/device-import';
 import { importHealthRecords, type HealthRecordsCounts } from '../../packages/health-core/src/health-records-import';
+import { healthRecordsSummary } from '../../packages/health-core/src/health-records-summary';
 import { applyFormEdit, supplementCheck } from './my-data-forms';
 import { applyScreeningTestEdit } from '../../packages/health-core/src/screening-test-edits';
 import { saveRecordMedication, type RecordDrugKey } from '../../packages/health-core/src/record-writes';
@@ -52,8 +53,9 @@ export function parseEdit(editJson: string): { ok: true; edit: Edit } | { ok: fa
 
 /** A refusal leaves the record as it was. `existingId` names the row holding the day. */
 export type EditOutcome =
-  /** `healthRecords`: what a Health Records batch did (US-72), counts only. */
-  | { ok: true; file: RoadmapFile; healthRecords?: HealthRecordsCounts }
+  /** `healthRecords`: what a Health Records batch did (US-72): counts, and the rows it added as the
+   *  import page lists them (AC22: names and days, never a value). */
+  | { ok: true; file: RoadmapFile; healthRecords?: HealthRecordsCounts & ReturnType<typeof healthRecordsSummary> }
   | { ok: false; reason: RefusalReason; message: string; existingId?: string };
 
 /** A record a newer app wrote: readRecord refuses it in these words. */
@@ -261,7 +263,7 @@ export function applyEdit(file: RoadmapFile, edit: Edit, now: string, choices: U
       return { ok: true, file: importDeviceSamples(file, edit.samples, { now, source: 'apple_health' }).file };
     case 'healthRecords': {
       const { file: next, counts } = importHealthRecords(file, edit.records, { now });
-      return { ok: true, file: next, healthRecords: counts };
+      return { ok: true, file: next, healthRecords: { ...counts, ...healthRecordsSummary(file, next) } };
     }
     case 'customSupplement':
       // A name already taken keeps its dose: adding it again changes nothing (US-06 AC1a).

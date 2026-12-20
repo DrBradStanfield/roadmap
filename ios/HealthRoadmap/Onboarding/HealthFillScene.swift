@@ -25,7 +25,7 @@ struct HealthFillScene: View {
             ("figure.arms.open", .purple, "Waist"),
             ("heart.fill", .red, "Blood pressure"),
         ]
-        // Blood tests' own symbol and tint (SectionTitle.bloodTests).
+        // Blood tests' own symbol and tint (HealthTopic.bloodTests.style).
         return labResults ? vitals + [("drop.fill", Color.blue, "Lab results"), ("pills.fill", .teal, "Medicines")] : vitals
     }
 

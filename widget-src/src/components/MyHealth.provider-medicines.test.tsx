@@ -50,7 +50,7 @@ async function renderRecord(batch: typeof medicines) {
 async function open(batch: typeof medicines) {
   await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1970, birthMonth: 1 }, [['weight', 70], ['ldl', 3.5]], [['statin', 'atorvastatin', 10]]);
   const { view, before } = await renderRecord(batch);
-  await screen.findByText('Your cholesterol medications');
+  await screen.findByText('Statin');
   const context = await waitFor(() => {
     const payload = chat.read?.();
     expect(payload?.medications).toContainEqual({ medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10 });
@@ -62,7 +62,7 @@ async function open(batch: typeof medicines) {
 }
 
 function cholesterolEvents() {
-  const topic = screen.getByText('Your cholesterol medications').closest<HTMLElement>('[data-topic="cholesterol"]')!;
+  const topic = screen.getByText('Statin').closest<HTMLElement>('[data-topic="cholesterol"]')!;
   fireEvent.click(within(topic).getByText('Upload labs'));
   expect(trackProductEvent).toHaveBeenCalledWith('upload_labs_opened', { placement: 'cholesterol' });
   return [...vi.mocked(trackProductEvent).mock.calls];
@@ -70,8 +70,7 @@ function cholesterolEvents() {
 
 function card() {
   const root = screen.getByText(title).closest<HTMLElement>('.section-card')!;
-  expect(root.closest('[data-topic]')).toBeNull();
-  expect(root.parentElement?.classList.contains('mh-topics')).toBe(true);
+  expect(root.closest('[data-topic]')?.getAttribute('data-topic')).toBe('cholesterol');
   return root;
 }
 
@@ -84,7 +83,7 @@ it('US-78 AC7 hides provider medicines while the form is incomplete', async () =
   expect(screen.queryByText(title)).toBeNull();
 });
 
-it('US-78 AC7 shows one card after the topics only when provider medicines exist', async () => {
+it('US-78 AC7 shows one card under cholesterol only when provider medicines exist', async () => {
   const empty = await open([]);
   expect(screen.queryByText(title)).toBeNull();
   const baseline = cholesterolEvents();
@@ -93,7 +92,7 @@ it('US-78 AC7 shows one card after the topics only when provider medicines exist
   fireEvent.click(within(full.view.container.querySelector<HTMLElement>('.mh-pills')!).getByText('Blood tests'));
   expect(screen.getAllByText(title)).toHaveLength(1);
   const root = card();
-  expect(root.parentElement?.lastElementChild).toBe(root);
+  expect(root.previousElementSibling?.textContent).toContain('Statin');
   expect(within(root).getByText('Imported by the Health Roadmap iPhone app. Review them there.')).toBeTruthy();
   expect(root.querySelector('button,input,select,textarea,a,dialog,[role="button"],[tabindex]')).toBeNull();
   expect([...root.querySelectorAll('h5')].map(h => h.textContent)).toEqual(['Current', 'Past']);

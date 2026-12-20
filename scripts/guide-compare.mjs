@@ -4,14 +4,16 @@
 //
 // Shopify lowercases attribute names (viewBox -> viewbox) and inserts newlines
 // between tags on save, so the comparison expands self-closing tags, lowercases
-// every tag and ignores inter-tag whitespace. The builder escapes quotes and a
+// tag and attribute names and ignores inter-tag whitespace. The builder escapes quotes and a
 // re-serialised live body may not, so quote entities are decoded in text between
 // tags. Never inside a tag: there `"` ends an attribute and `&quot;` does not.
 const decodeQuotes = (s) => s.replace(/&(quot|#34);/g, '"').replace(/&(apos|#39);/g, "'");
 
-// A tag lowercased, and a self-closing one expanded to open+close.
+// A tag's name and attribute names lowercased, values (quoted, or bare after =) kept
+// as written: a case-only fix to a link or alt text is a change. A self-closing tag
+// is expanded to open+close.
 const normTag = (tag) => {
-  const t = tag.toLowerCase();
+  const t = tag.replace(/("[^"]*"|'[^']*'|=\s*[^\s"'>]+)|[^"'=]+/g, (run, value) => value ?? run.toLowerCase());
   const name = /^<(\w+)/.exec(t)?.[1];
   return name && t.endsWith('/>') ? `${t.slice(0, -2).trimEnd()}></${name}>` : t;
 };

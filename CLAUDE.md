@@ -174,7 +174,7 @@ the source of truth; never commit the `.html`: Pages builds it, US-64 AC11).
   and your recommendation with its reason. Never a bare "accept X?" or "see above"; assume he remembers nothing.
 - **Say "I don't know" over guessing** — a confident wrong answer is worse, especially clinically.
 - **Every feature/behavior change includes unit tests**; bug fix = failing test first. A test checks what the
-  caller sees: one that would still pass if every function returned nothing gets thrown out. Run your touched test files yourself, or in a `runner` when the run is long.
+  caller sees: one that would still pass if every function returned nothing gets thrown out. Run your touched test files yourself, or in a subagent when the run is long.
 - **A mode is one named state (Brad 2026-11-10):** a flow with modes (saving, reading, sending, reviewing) holds one
   discriminated union that carries its own data, changed only through a pure `transition(state, event)` with a table
   test. Never add a boolean, ref or timer beside it to encode a mode. Synchronous claim refs stay. Plain view state
@@ -190,19 +190,20 @@ the source of truth; never commit the `.html`: Pages builds it, US-64 AC11).
   cause / fix / evidence commit, in the docs/gotchas.md archive. Promote to
   the curated list below ONLY if silent (no error, no test catches it) or
   repo-wide; domain-specific ones go to the owning loop's LEARNINGS.md.
-- **Model delegation (Brad, 2026-11-10; judgement, Brad 2026-12-11):** the main session runs the newest Opus as orchestrator and
-  keeps the calls: clinical logic, merge semantics, FHIR shapes, security, synthesis. Delegate when it pays: independent
-  pieces that can run in parallel, wide reading the main context should not hold, or a change large enough to want its
-  own context. Then `worker-opus` codes, `worker` fetches, scrapes and runs simulator checks, `runner` runs long test,
-  typecheck and build runs. Small edits (a few lines, one or two files) and the touched test files the main session
-  runs itself, but the four /simplify reviewers stay separate `worker-opus` agents (no author reviews its own edit). Every adversarial check goes to a FRESH `adversary`. Each agent's model is pinned in its `.claude/agents/*.md`, and its effort too (`runner` has none: it only runs commands). Fable runs only as `helper` (read-only, advises, never edits). Call it when Opus is stuck:
-  a fix fails twice, a review still refutes the fix after the re-check, or the main session is unsure of a
-  clinical, merge/FHIR or security call. Brief it with the evidence (failing output, diff, file paths), not your
-  theory; it returns a diagnosis and a plan, which Opus carries out. Say in one line
-  why you called it. Review rounds capped: one round by class + one fix-scoped re-check, then `helper`, then Brad
-  (docs/review-format.md). Full 1M context kept (Brad 2026-10-20, no auto-compact cap); Brad compacts or `/clear`s by hand. Spawn agents by name, never with a per-call
-  `model`; never set `CLAUDE_CODE_SUBAGENT_MODEL`. The newest Haiku is allowed (2026-10-12; first use: customer-service
-  email triage). Loops: docs/loops/LOOP.md.
+- **Models and delegation (Brad 2026-12-19, unhobbling):** the main session runs the newest Opus and keeps the calls:
+  clinical logic, merge semantics, FHIR shapes, security, synthesis. Delegation is your call: use subagents when work is
+  parallel or would flood your context, and pick each one's model and effort for the job, with a verifiable deliverable and spend in
+  proportion. A subagent that edits, runs tests or simulators, or investigates a bug gets "Follow
+  docs/delegated-work.md" in its brief (no live logs or services unless the brief says so; commits or pushes only when the brief says so;
+  pre-push checks). Reviews stay separate: the four
+  /simplify reviewers are separate subagents (no author reviews its own edit), and every adversarial check goes to a
+  FRESH `adversary`, spawned by name with no per-call model (never set `CLAUDE_CODE_SUBAGENT_MODEL`). Fable runs only as `helper` (read-only, advises, never edits) when Opus is stuck: a fix
+  fails twice, a review still refutes the fix after the re-check, or the main session is unsure of a clinical,
+  merge/FHIR or security call. Brief it with the evidence (failing output, diff, file paths), not your theory; it
+  returns a diagnosis and a plan, which Opus carries out. Say in one line why you called it. Review rounds capped: one
+  round by class + one fix-scoped re-check, then `helper`, then Brad (docs/review-format.md). 1M context, auto-compact
+  at 400k (Brad 2026-12-19: uncompacted subagents at 400k–900k context were about half a week's usage); Brad may still compact or
+  `/clear` by hand. The newest Haiku is allowed (2026-10-12; first use: customer-service email triage). Loops: docs/loops/LOOP.md.
 - **Neon beside the adversary where the class needs it** (Brad, 2026-11-30, scoped 2026-12-11, US-40 AC23): a fresh `adversary`
   plus Neon on clinical, record save/merge/FHIR, security, privacy and agent-contract changes and at checkpoints; tooling gets the
   `adversary` alone (hooks, guards and merge or ship tooling count as agent contract: docs/git-workflow.md § Reviews). Astra is the further review, when needed. Commands, flags, when to call Astra: skill `codex-review`; contract docs/review-format.md; spec US-40.

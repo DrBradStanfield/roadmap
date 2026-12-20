@@ -175,3 +175,20 @@ describe('US-14 AC9: delete and view original never stick', () => {
     expect(button('View original file').disabled).toBe(false);
   });
 });
+
+// US-14 AC9a: the line saying the original could not be read is an alert, so a screen reader says it.
+describe('US-14 AC9a: a failed "View original file" is announced', () => {
+  it.each([
+    ['the original is missing', () => vi.mocked(readDocumentFile).mockResolvedValue(null)],
+    ['the read throws', () => vi.mocked(readDocumentFile).mockRejectedValue(new Error('network'))],
+  ])('%s: the line is an alert, and a second failure is a new one', async (_case, arrange) => {
+    arrange();
+    render(<DocumentLightbox doc={doc('Lab reports/2024-06-01 Panel.pdf')} onClose={() => {}} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View original file' }));
+    const first = await screen.findByRole('alert');
+    expect([first.textContent, first.className]).toEqual(['Could not load the original file from your cloud storage.', 'doc-view-original-error']);
+    fireEvent.click(screen.getByRole('button', { name: 'View original file' }));
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBe(first));
+  });
+});

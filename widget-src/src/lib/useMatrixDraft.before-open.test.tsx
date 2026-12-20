@@ -22,7 +22,7 @@ function vitals() {
   }];
   const onSave = vi.fn<(tasks: SaveTask[]) => Promise<Refused>>().mockResolvedValue(new Map());
   const view = render(<StartingInfoVitals vitalsHistory={history} unitSystem="si" onSave={onSave}
-    formStage={3} plan={null} unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
+    formStage={3} unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
   const cell = (label: string) => Array.from(view.container.querySelectorAll<HTMLElement>('.bt-row'))
     .find((r) => r.querySelector('.bt-name-label')?.textContent === label)!
     .querySelector<HTMLElement>('.bt-cell-draft')!.querySelector('input')!;

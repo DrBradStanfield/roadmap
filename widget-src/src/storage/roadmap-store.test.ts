@@ -1,3 +1,4 @@
+import { medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { localDay } from '@roadmap/health-core/merge';
@@ -80,10 +81,10 @@ describe('RoadmapStore — medication history (append-only change log)', () => {
     await store.flush();
     const reloaded = await RoadmapStore.create(new MemoryAdapter(cloud));
     const before = readCloudFile(cloud);
-    expect(reloaded.loadMedicationHistory().map(h => h.changeType).sort()).toEqual([
+    expect(medicationChanges(reloaded.file.medicationHistory).map(h => h.changeType).sort()).toEqual([
       'dose_changed', 'started', 'stopped', 'switched',
     ]);
-    for (const event of reloaded.loadMedicationHistory()) {
+    for (const event of medicationChanges(reloaded.file.medicationHistory)) {
       const saved = before.medicationHistory.find(h => h.id === event.id)!;
       expect(event.recordedAt).toBe(saved.updatedAt);
       expect(event.drugName).toBe(saved.drugName);
@@ -103,7 +104,7 @@ describe('RoadmapStore — medication history (append-only change log)', () => {
     file.medicationHistory.push({ ...row, id: 'invalid-drug', drugName: 55 as unknown as string });
     cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 10 });
     const reloaded = await RoadmapStore.create(new MemoryAdapter(cloud));
-    expect(reloaded.loadMedicationHistory().map(h => h.id)).toEqual([row.id]);
+    expect(medicationChanges(reloaded.file.medicationHistory).map(h => h.id)).toEqual([row.id]);
     expect(readCloudFile(cloud).medicationHistory).toHaveLength(4);
   });
 
@@ -142,7 +143,7 @@ describe('RoadmapStore — medication history (append-only change log)', () => {
     file.medicationHistory.push({ ...row, id: 'old-escalation', medicationKey: 'glp1_escalation', drugName: 'not_yet', doseValue: null, doseUnit: null, changeType: 'stopped' });
     cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 10 });
     const reloaded = await RoadmapStore.create(new MemoryAdapter(cloud));
-    expect(reloaded.loadMedicationHistory().map(h => h.id)).toEqual([row.id]);
+    expect(medicationChanges(reloaded.file.medicationHistory).map(h => h.id)).toEqual([row.id]);
     expect(readCloudFile(cloud).medicationHistory).toHaveLength(2);
   });
 

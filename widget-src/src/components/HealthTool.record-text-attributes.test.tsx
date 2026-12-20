@@ -5,16 +5,15 @@
  * whose every core metric holds an unusual number, is rendered through the real HealthTool and
  * store, and each main screen is walked: My data (rows, each value's page with its chart, the
  * grids), My health with its documents and a document opened, Settings, the chat column's thread
- * list and a thread opened, the history lightbox, each phone tab, the reminders line and the upload
- * review. The medication's free text and the document's metadata are in the record though no
- * screen shows them. Synthetic record; the chat's and the upload's network is stubbed.
+ * list and a thread opened, each phone tab, the reminders line and the upload
+ * review. The LDL chart lists the recorded medicine. Synthetic record; the chat's and the upload's network is stubbed.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { customSupplementAdd } from '@roadmap/health-core/input-form';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import {
-  addMeasurement, flushRoadmapStore, initRoadmapStore, openHistoryLightbox, saveChangedMeasurements, saveMedication, saveSupplement,
+  addMeasurement, flushRoadmapStore, initRoadmapStore, saveChangedMeasurements, saveMedication, saveSupplement,
   setReminderRows, getShownErase,
 } from '../lib/roadmap-data';
 import { formatShortDate } from '../lib/constants';
@@ -75,7 +74,6 @@ vi.mock('chart.js', () => {
   class Chart { static register() {} destroy() {} update() {} }
   return { Chart, LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, TimeScale: {}, Tooltip: {}, Filler: {} };
 });
-vi.mock('chartjs-plugin-annotation', () => ({ default: {} }));
 vi.mock('chartjs-adapter-date-fns', () => ({}));
 vi.mock('../lib/build-flags', () => ({ LOCAL_FIRST: true, SHOPIFY_SURFACE: true }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn(), captureMessage: vi.fn() } }));
@@ -96,10 +94,7 @@ vi.mock('../lib/chat-sync', () => ({ postSync: vi.fn(), postInputSync: vi.fn(), 
 vi.mock('../lib/upload-api', () => ({ checkLabImportQuota: vi.fn(), labImport: vi.fn() }));
 
 import { HealthTool } from './HealthTool';
-import { HistoryLightboxHost } from '../../standalone/history-lightbox';
 import { RemindersControl } from '../../standalone/reminders-control';
-// Loaded up front, so the lightbox's lazy import resolves without a bundler.
-import './HistoryPanel';
 import { addPressure, trackLiveRefresh, stopLiveRefresh, showTables } from '../testing/health-tool-harness';
 import { openSettings } from '../testing/settings';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
@@ -178,13 +173,17 @@ describe('US-09 AC7l: the record\'s own text sits in no attribute on any main sc
 
     // Each row's own page: its chart, latest value and history (a test the catalogue does not know among them).
     const rowNames = [...document.querySelectorAll<HTMLButtonElement>('.md-row')].map(b => b.textContent ?? '');
-    let pressureSeen = false;
+    let pressureSeen = false, markerSeen = false;
     for (const name of rowNames) {
       const rowButton = [...document.querySelectorAll<HTMLButtonElement>('.md-row')].find(b => b.textContent === name);
       if (!rowButton) continue;
       fireEvent.click(rowButton);
       await waitFor(() => expect(document.querySelector('.md-page')).not.toBeNull());
       await settle();
+      if (name.includes('LDL cholesterol')) {
+        await waitFor(() => expect(document.querySelector('.metric-chart-events')?.textContent).toContain(SENTINEL.medication));
+        markerSeen = true;
+      }
       expect({ page: name, leaks: leaks() }).toEqual({ page: name, leaks: [] });
       // A pressure's Correct is named after its reading's day, in the same words as before.
       if (document.querySelector('.md-history-bp')) {
@@ -193,6 +192,7 @@ describe('US-09 AC7l: the record\'s own text sits in no attribute on any main sc
       }
       await act(async () => { history.back(); await new Promise(r => setTimeout(r, 20)); });
     }
+    expect(markerSeen).toBe(true);
     expect(pressureSeen).toBe(true);
 
     showTables();
@@ -218,19 +218,6 @@ describe('US-09 AC7l: the record\'s own text sits in no attribute on any main sc
     fireEvent.click([...document.querySelectorAll<HTMLElement>('.chat-thread-item')].find(t => t.textContent?.includes(SENTINEL.chat))!);
     await waitFor(() => shown(SENTINEL.chatAnswered));
     shown(SENTINEL.chatAsked);
-    expect(leaks()).toEqual([]);
-  });
-
-  it('the history lightbox: every chart, and LDL with its recorded medication changes', async () => {
-    await seed();
-    render(<HistoryLightboxHost />);
-    act(() => { openHistoryLightbox(null); });
-    await waitFor(() => shown(SENTINEL.lab), { timeout: 10_000 });
-    expect(leaks()).toEqual([]);
-    cleanup();
-    render(<HistoryLightboxHost />);
-    act(() => { openHistoryLightbox('ldl'); });
-    await waitFor(() => expect(document.querySelector('.metric-chart-events')).not.toBeNull(), { timeout: 10_000 });
     expect(leaks()).toEqual([]);
   });
 

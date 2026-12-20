@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { groupLabValues } from '@roadmap/health-core/lab-series';
-import { countLabValuePoints, labGroupMatrix, groupLabHistory } from './lab-rows';
+import { countLabValuePoints, labGroupMatrix } from './lab-rows';
 import type { ApiLabValue } from './api-types';
 
 function row(overrides: Partial<ApiLabValue> & { status?: string }): ApiLabValue & { status?: string } {
@@ -210,60 +210,5 @@ describe('US-21: countLabValuePoints', () => {
 
   it('is zero for no groups', () => {
     expect(countLabValuePoints([])).toBe(0);
-  });
-});
-
-describe('US-10: groupLabHistory (history charts)', () => {
-  it('gives spelling variants of one test a single series, labelled from the catalogue', () => {
-    const { keys, series } = groupLabHistory([
-      row({ id: 'a', metricName: 'Vitamin D', value: 80, unit: 'nmol/L' }),
-      row({ id: 'b', metricName: 'vitamin_d', value: 88, unit: 'nmol/L' }),
-    ]);
-
-    expect(keys).toEqual(['vitamin_d']);
-    expect(series.vitamin_d.label).toBe('Vitamin D (25-OH)');
-    expect(series.vitamin_d.rows.map((r) => r.id)).toEqual(['a', 'b']);
-  });
-
-  it('keeps uncatalogued tests apart, title-cased, and sorts series by label', () => {
-    const { keys, series } = groupLabHistory([
-      row({ metricName: 'zinc', value: 12 }),
-      row({ metricName: 'some_novel_assay', value: 3 }),
-      row({ metricName: 'Some Novel Assay', value: 4 }),
-    ]);
-
-    expect(keys).toEqual(['some novel assay', 'zinc']);
-    expect(series['some novel assay'].rows).toHaveLength(2);
-    expect(series['some novel assay'].label).toBe('Some Novel Assay');
-  });
-
-  it('takes a row with no unit, as readers accept one, with no unit rather than throwing (US-65)', () => {
-    const { keys, series } = groupLabHistory([
-      row({ id: 'a', metricName: 'zinc', value: 12, unit: null as unknown as string }),
-      row({ id: 'b', metricName: 'zinc', value: 13, unit: 'µmol/L' }),
-    ]);
-    expect(keys).toEqual(['zinc']);
-    expect(series.zinc.units).toEqual(['', 'µmol/L']);
-    expect(series.zinc.rows.map((r) => r.id)).toEqual(['a', 'b']);
-  });
-});
-
-describe('US-21 AC3d: a lab test named like a built-in object property', () => {
-  // Synthetic values. A test name is free text (typed, MCP add_lab_values, an upload),
-  // so "constructor" is a name like any other and must not read the object's own prototype.
-  it('groups "constructor", "Constructor", "__proto__" and "toString" like any other name', () => {
-    const { keys, series } = groupLabHistory([
-      row({ id: 'c1', metricName: 'constructor', value: 1, unit: 'U/L' }),
-      row({ id: 'p1', metricName: '__proto__', value: 3, unit: 'U/L' }),
-      row({ id: 't1', metricName: 'toString', value: 4, unit: 'U/L' }),
-      row({ id: 'c2', metricName: 'Constructor', value: 2, unit: 'IU/L' }),
-      row({ id: 'z1', metricName: 'zinc', value: 12, unit: 'µmol/L' }),
-    ]);
-    expect([...keys].sort()).toEqual([' proto ', 'constructor', 'tostring', 'zinc']);
-    expect(Object.keys(series).sort()).toEqual([...keys].sort());
-    expect(series.constructor).toEqual({ label: 'Constructor', rows: [expect.objectContaining({ id: 'c1' }), expect.objectContaining({ id: 'c2' })], units: ['U/L', 'IU/L'] });
-    expect(series[' proto '].rows.map((r) => r.id)).toEqual(['p1']);
-    expect(series.tostring.rows.map((r) => r.id)).toEqual(['t1']);
-    expect(series.zinc.rows.map((r) => r.id)).toEqual(['z1']);
   });
 });

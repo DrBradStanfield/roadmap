@@ -8,9 +8,10 @@ import { applyEdit, newRecord } from './my-data';
 import { myData } from '../../packages/health-core/src/record-rows';
 import { applyEditJson, historyJson } from './entry';
 import { answered } from './bundle.test-helpers';
-import { labHistory } from './my-data-forms';
+import { labPage } from './my-data-forms';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
+const labHistory = (file: RoadmapFile, key: string) => labPage(file, key).history;
 const NOW = '2026-10-21T08:00:00.000Z';
 
 const lab = (id: string, metricName: string, value: number, unit: string, day: string, extra: Partial<RoadmapFile['labValues'][number]> = {}): RoadmapFile['labValues'][number] => ({

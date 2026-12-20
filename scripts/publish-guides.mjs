@@ -107,7 +107,7 @@ for (const file of files) {
   const live = article.body_html ?? '';
   // Shopify lowercases attribute names (viewBox -> viewbox) and inserts
   // newlines between tags on save, so the comparison expands self-closing
-  // tags, lowercases every tag and ignores inter-tag whitespace, or every run after a publish reports
+  // tags, lowercases tag and attribute names and ignores inter-tag whitespace, or every run after a publish reports
   // drift. norm() is for comparing only; the rendered HTML is what is written.
   const fields = {};
   if (norm(live) !== norm(html)) fields.body_html = html;

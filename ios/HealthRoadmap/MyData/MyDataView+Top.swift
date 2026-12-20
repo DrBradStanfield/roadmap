@@ -8,7 +8,8 @@ extension MyDataView {
     func top(_ page: HealthPage, proxy: ScrollViewProxy) -> some View {
         Section {
             let title = Text("My health").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-            let buttons = HStack(spacing: 14) {
+            // Each icon a 44-point target of its own (US-73 AC21); the squares part the icons.
+            let buttons = HStack(spacing: 4) {
                 settingsButton
                 syncButton
             }
@@ -36,13 +37,14 @@ extension MyDataView {
                         withAnimation { proxy.scrollTo(topic.anchor, anchor: .top) }
                     } label: {
                         // One line, shrunk at the largest sizes rather than cut to "Blood te…" (TextSizeLayoutTests).
-                        Text(topic.pillLabel).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                        Text(page.shortcut(topic)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(JumpPillStyle(tint: .accentColor))
                 }
             }
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            // No inset: the pills' 44-point targets hold the air the inset gave.
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             .listRowSeparator(.hidden)
         }
         .listSectionSpacing(.compact)
@@ -51,14 +53,14 @@ extension MyDataView {
     /// The person button: the settings sheet. Also on the page for a record that cannot be drawn (UndrawnRecord.swift).
     var settingsButton: some View {
         Button { send(.show(.sheet(.settings))) } label: {
-            Label("Settings", systemImage: "person.crop.circle")
+            TopIcon(title: "Settings", systemImage: "person.crop.circle")
         }
     }
 
     /// The Sync sheet, with Disconnect. Also on the page for a record that cannot be drawn.
     var syncButton: some View {
         Button { send(.show(.sheet(.sync))) } label: {
-            Label("Sync", systemImage: SyncStatusText.symbol(sync.status, provider: sync.provider))
+            TopIcon(title: "Sync", systemImage: SyncStatusText.symbol(sync.status, provider: sync.provider))
         }
     }
 }
@@ -76,6 +78,21 @@ struct JumpPillStyle: ButtonStyle {
             .padding(.horizontal, 10)
             .background(tint.opacity(configuration.isPressed ? 0.2 : 0.11), in: Capsule())
             .overlay(Capsule().strokeBorder(tint.opacity(0.18), lineWidth: 1))
-            .contentShape(Capsule())
+            // The pill as drawn, inside a target at least 44 points tall (US-73 AC21).
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+/// A top-of-page icon (Settings, Sync): the icon alone, in a square of at least 44 points that is all target (US-73 AC21).
+struct TopIcon: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .labelStyle(.iconOnly)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
     }
 }

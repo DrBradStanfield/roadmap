@@ -122,6 +122,12 @@ export function ResultsView({ results }: { results: Results | null }) {
     if (!whtr) return;
     const ok = !!whtr.status && drawPill(pill.current, whtr.status.label, whtr.status.tone === 'normal' ? PILL.green : PILL.amber) && drawScale(scale.current, Number(whtr.value));
     setDrawn(ok);
+    // The scale spans its box: a turned phone or a resized window draws it again at the new width (US-74 AC3a).
+    const canvas = scale.current;
+    if (!ok || !canvas || typeof ResizeObserver === 'undefined') return;
+    const resized = new ResizeObserver(() => drawScale(canvas, Number(whtr.value)));
+    resized.observe(canvas);
+    return () => resized.disconnect();
   }, [whtr]);
 
   return (

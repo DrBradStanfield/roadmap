@@ -105,7 +105,7 @@ export interface Results {
   whtr?: StatTile;
   /** The plan's BMI tile, its status the composite assessment's; absent with no weight on record. */
   bmi?: StatTile;
-  /** The full app's waist target, "<89 cm" (its grid prints "Target: <89 cm", rowTarget), which needs only the height. */
+  /** The waist threshold, such as "<89 cm", needs only the height. */
   target: string;
 }
 
@@ -119,7 +119,6 @@ export function resultsFor(values: Measured, system: UnitSystem): Results | null
   const planInputs = planInputsFrom(inputs, validateHealthInputs(inputs));
   if (!planInputs) return null;
   const tiles = statTiles(calculateHealthResults(planInputs, system), { unitSystem: system, sex: planInputs.sex });
-  // rowTarget's waist line, without its "Target:" word: the widget labels it itself.
   const target = `<${healthyWaistBelow(planInputs.heightCm, system)} ${getDisplayLabel('waist', system)}`;
   return { whtr: tiles.find((t) => t.key === 'whtr'), bmi: tiles.find((t) => t.key === 'bmi'), target };
 }
@@ -149,14 +148,12 @@ export async function saveMeasured(values: Measured, entered: Set<Field>, seen: 
   const none: Staged = { saved: [], inserted: [] };
   if (getBackendKind() === 'local' && !healthWritesAllowed()) return { kind: 'failed', staged: none };
   const saved: Field[] = [], changed: Field[] = [], refused: Field[] = [];
+  // The store writes in the call, so the height and the day values are both staged before the first await (US-74 AC4a).
+  let profile: ReturnType<typeof saveChangedMeasurements> | undefined;
   if (entered.has('height') && values.heightCm !== undefined) {
     const recorded = getInitialInputsSync().heightCm;
     if (recorded !== seen.heightCm) changed.push('height');
-    else if (values.heightCm !== recorded) {
-      const profile = await saveChangedMeasurements({ heightCm: values.heightCm }, { heightCm: recorded }, erase);
-      if (!profile.ok) return { kind: 'failed', staged: none };
-      (profile.refused ? refused : saved).push('height');
-    }
+    else if (values.heightCm !== recorded) profile = saveChangedMeasurements({ heightCm: values.heightCm }, { heightCm: recorded }, erase);
   }
   const today = localDay(new Date());
   // The rows seen were another day's: of today's, the person has seen none (review X3).
@@ -169,7 +166,9 @@ export async function saveMeasured(values: Measured, entered: Set<Field>, seen: 
   });
   const before = todaysRowsNow();
   // Not counted as added here: only once the store has kept the row (review C8).
-  const answers = await saveTasksToStore(tasks, erase, correctValue, false);
+  const [height, answers] = await Promise.all([profile, saveTasksToStore(tasks, erase, correctValue, false)]);
+  if (height && !height.ok) return { kind: 'failed', staged: none };
+  if (height) (height.refused ? refused : saved).push('height');
   const after = todaysRowsNow();
   const inserted: string[] = [];
   for (const task of tasks) {

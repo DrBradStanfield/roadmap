@@ -28,13 +28,13 @@ useHealthToolLifecycle({ fakeTimers: true });
 
 async function page() {
   const view = render(<HealthTool />);
-  await waitFor(() => expect(view.getByRole('button', { name: '+ Add another supplement' })).toBeTruthy());
+  await waitFor(() => expect(view.getByRole('button', { name: /^\+ Add (a|another) supplement$/ })).toBeTruthy());
   return view;
 }
 
 /** The supplement search, opened from its "+ Add another supplement" row when shut (US-62 AC30c). */
 function search(container: HTMLElement): HTMLInputElement {
-  const open = [...container.querySelectorAll('.supplement-add button')].find(b => b.textContent?.includes('Add another supplement'));
+  const open = container.querySelector('.supplement-add .alr-add-btn');
   if (open) fireEvent.click(open);
   return container.querySelector<HTMLInputElement>('.supplement-add input')!;
 }

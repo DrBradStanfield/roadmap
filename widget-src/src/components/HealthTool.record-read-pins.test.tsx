@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { changeDose, recordButton, openRecordSheet } from '../testing/record-sheet';
 /**
  * Pins of today's record-read path in HealthTool, written before it moves into
  * a hook: the chat mirror kept in step by a
@@ -75,10 +76,10 @@ vi.mock('../lib/roadmap-data', async original => {
       const saved = real.saveChangedMeasurements(...args);
       return gate ? gate.then(() => saved) : saved;
     },
-    saveMedication: (...args: Parameters<typeof real.saveMedication>) => {
+    saveMedicine: (...args: Parameters<typeof real.saveMedicine>) => {
       const gate = listSave.gate;
       listSave.gate = null;
-      return gate ? gate.then((lands) => lands && real.saveMedication(...args)) : real.saveMedication(...args);
+      return gate ? gate.then(lands => lands && real.saveMedicine(...args)) : real.saveMedicine(...args);
     },
     saveScreening: (...args: Parameters<typeof real.saveScreening>) => {
       const gate = listSave.screening;
@@ -310,8 +311,8 @@ describe('US-07 AC7: a lab eGFR added by hand reaches the chat mirror', () => {
     await waitFor(() => expect(mirror()?.inputs.heightCm).toBe(170));
     expect(mirror()?.labEgfr).toBeNull();
     fireEvent.click(await waitFor(() => view.getByRole('button', { name: '+ Add a blood test' })));
-    fireEvent.change(view.getByRole('combobox', { name: 'Test' }), { target: { value: 'egfr' } });
-    fireEvent.change(view.getByRole('textbox', { name: 'Value' }), { target: { value: '40' } });
+    fireEvent.change(view.getByRole('combobox', { name: 'Blood test' }), { target: { value: 'egfr' } });
+    fireEvent.change(view.getByRole('textbox', { name: 'Result' }), { target: { value: '40' } });
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mirror()?.labEgfr).toMatchObject({ labEgfr: 40, labEgfrDate: localToday() }));
   });
@@ -1181,7 +1182,7 @@ describe('US-34 AC4a: the page\'s own save re-reads the values, and a held chang
   async function doseThenOwnSave(view: RenderResult) {
     let land!: (lands: boolean) => void;
     listSave.gate = new Promise<boolean>((r) => { land = r; });
-    fireEvent.change(q(view, '#statin-dose')!, { target: { value: '40' } });
+    changeDose(view, /^Statin/i, '40');
     await OWN_SAVES[1][1](view);
     await settle(50);
     expect(field(view, 'birthYear')).toBe('1980'); // still held
@@ -1222,11 +1223,13 @@ describe('US-34 AC4a: the page\'s own save re-reads the values, and a held chang
     const view = await open();
     let answerLands!: (lands: boolean) => void;
     listSave.screening = new Promise<boolean>((r) => { answerLands = r; });
+    const sheet = openRecordSheet(view, /^Colorectal/i);
     fireEvent.change(q(view, '#colorectal-method')!, { target: { value: 'colonoscopy_10yr' } });
+    fireEvent.click(sheet.getByText('Done'));
     await settle(300); // the answer's save is on its way, not landed
     await heightOnItsWay(view);
     await heldBirthYear(view);
-    fireEvent.change(q(view, '#statin-dose')!, { target: { value: '40' } });
+    changeDose(view, /^Statin/i, '40');
     await settle(300); // the dose's save lands
     await act(async () => { await flushRoadmapStore(); });
     expect(mirrorStatin()).toBe(40); // saved: it reaches the mirror under the hold
@@ -1422,14 +1425,14 @@ describe('US-34 AC4, US-16 AC2a (H52): a re-read inside a list save\'s 300 ms sh
     await saveMedication('statin', 'atorvastatin', 20, 'mg', getShownErase());
     await flushRoadmapStore();
     const view = render(<HealthTool />);
-    await waitFor(() => expect(q(view, '#statin-dose')).toBeTruthy());
-    fireEvent.change(select(view, '#statin-dose'), { target: { value: '40' } });
+    await waitFor(() => expect(recordButton(view, /^Statin/i)).toBeTruthy());
+    changeDose(view, /^Statin/i, '40');
     await anotherWriter(() => addMeasurement('weight', 81, localToday(), getShownErase())); // inside the dose's 300 ms
     await waitFor(() => expect(calls('remote_change_applied')).toHaveLength(1));
     await settle(400);
     await act(async () => { await flushRoadmapStore(); });
     expect((await recorded()).statin).toBe(40);
-    expect(select(view, '#statin-dose').value).toBe('40');
+    expect(recordButton(view, /^Statin/i)?.textContent).toContain('40 mg');
   });
 
   it('US-34 AC4, US-13 AC6 (mount 3a): through the shared Save, a letter\'s screening date written in its commit shows after the adapter\'s re-read', async () => {
@@ -1439,6 +1442,8 @@ describe('US-34 AC4, US-16 AC2a (H52): a re-read inside a list save\'s 300 ms sh
     await saveScreening('colorectal_last_date', '2024-03', getShownErase());
     await flushRoadmapStore();
     const view = render(<HealthTool />);
+    await waitFor(() => expect(recordButton(view, /^Colorectal/i)).toBeTruthy());
+    openRecordSheet(view, /^Colorectal/i);
     await waitFor(() => expect(q(view, 'select#colorectal_last_date')).toBeTruthy());
     await waitFor(() => expect(upload.complete).toBeTruthy());
     // A read letter whose reader named a colonoscopy, dated by month: its box is ticked for a known age, and the shared
@@ -1469,12 +1474,12 @@ describe('US-34 AC4, US-16 AC2a (H52): a re-read inside a list save\'s 300 ms sh
     failMirror.next = true; // the first read throws after it has shown the record
     const view = render(<HealthTool />);
     await waitFor(() => expect(failMirror.threw).toBe(true));
-    await waitFor(() => expect(q(view, '#statin-dose')).toBeTruthy());
+    await waitFor(() => expect(recordButton(view, /^Statin/i)).toBeTruthy());
     await settle(50);
-    fireEvent.change(select(view, '#statin-dose'), { target: { value: '40' } });
+    changeDose(view, /^Statin/i, '40');
     await settle(400); // past the list save's 300 ms
     await act(async () => { await flushRoadmapStore(); });
     expect((await recorded()).statin).toBe(40);
-    expect(select(view, '#statin-dose').value).toBe('40');
+    expect(recordButton(view, /^Statin/i)?.textContent).toContain('40 mg');
   });
 });

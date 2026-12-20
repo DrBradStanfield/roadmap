@@ -57,21 +57,35 @@ final class PhoneFiles: Sendable {
         marker { marker, highest in
             switch op {
             case "set":
-                highest = max(highest, marker.generation) + 1
-                marker.generation = highest
+                Self.raise(&marker, &highest)
             case "clear-if:\(marker.generation)":
                 marker.generation = 0
             default:
                 break
             }
-        }
+        }.generation
+    }
+
+    /// Swift's own set, before a phone edit is written (`drawAndWrite`, US-09 AC4): throws when the
+    /// marker file cannot be written, so the edit is refused and nothing is written. The engine's
+    /// `pending` native keeps its integer answer.
+    func setPending() throws -> Int {
+        let (generation, failed) = marker(Self.raise)
+        if let failed { throw failed }
+        return generation
+    }
+
+    /// A set: a generation higher than any this phone has held, so one set after a clear is still higher.
+    private static func raise(_ marker: inout Marker, _ highest: inout Int) {
+        highest = max(highest, marker.generation) + 1
+        marker.generation = highest
     }
 
     /// A refused phone write puts back the generation it found, `previous` (0: none),
     /// while the marker is still the one it set: a session holding `previous` can
     /// still clear it. Swift's own; never a native the engine can call.
     func restore(_ previous: Int, ifStill generation: Int) {
-        _ = marker { marker, _ in
+        marker { marker, _ in
             if marker.generation == generation { marker.generation = previous }
         }
     }
@@ -81,7 +95,7 @@ final class PhoneFiles: Sendable {
         guard let sync, let provider = sync.read(sync.provider) else { return "" }
         let account = sync.read(sync.account)
         var answer = ""
-        _ = marker { marker, _ in
+        marker { marker, _ in
             guard marker.generation > 0 else { return }
             if let saved = marker.erase, saved.provider != provider || saved.account != account { return }
             if let write, expected == (marker.erase?.state ?? "") {
@@ -100,26 +114,32 @@ final class PhoneFiles: Sendable {
     }
 
     /// An ordinary marker stays a number. An erase travels with it across later edits.
-    private func marker(_ change: (inout Marker, inout Int) -> Void) -> Int {
+    /// `failed`: the marker file could not be written; only `setPending` reads it.
+    @discardableResult
+    private func marker(_ change: (inout Marker, inout Int) -> Void) -> (generation: Int, failed: Error?) {
         // Unchecked: `change` runs here, under the lock, and escapes nowhere.
         memory.withLockUnchecked { state in
             var marker = pending.map(readMarker) ?? state.marker
             let found = marker
             change(&marker, &state.highest)
             if marker.generation == 0 { marker.erase = nil } // a cleared marker carries no erase
-            guard marker != found else { return marker.generation }
-            if let pending {
-                if marker.generation == 0 {
-                    try? FileManager.default.removeItem(at: pending)
-                } else if marker.erase == nil {
-                    try? Data(String(marker.generation).utf8).write(to: pending, options: .atomic)
-                } else {
-                    try? JSONEncoder().encode(marker).write(to: pending, options: .atomic)
-                }
-            } else {
+            guard marker != found else { return (marker.generation, nil) }
+            guard let pending else {
                 state.marker = marker
+                return (marker.generation, nil)
             }
-            return marker.generation
+            do {
+                if marker.generation == 0 {
+                    try FileManager.default.removeItem(at: pending)
+                } else if marker.erase == nil {
+                    try Data(String(marker.generation).utf8).write(to: pending, options: .atomic)
+                } else {
+                    try JSONEncoder().encode(marker).write(to: pending, options: .atomic)
+                }
+                return (marker.generation, nil)
+            } catch {
+                return (marker.generation, error)
+            }
         }
     }
 }
