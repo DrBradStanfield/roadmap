@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /**
  * US-12 AC20: a lab result printed as a limit ("< 10", "> 60") reads with its
- * symbol wherever the widget shows it, is coloured only when its bound
- * decides the grade, and sits off every trend line as a hollow dot.
+ * symbol wherever the widget shows it, has no grade and sits off every trend line as a hollow dot.
  * LDL "< 1.5" mmol/L does not decide (the 1.4 target lies inside it);
  * Lp(a) "< 10" nmol/L does (every cutoff is at or above 10).
  */
@@ -34,7 +33,7 @@ function timeline() {
   const view = render(
     <BloodTestTimeline bloodTestHistory={history} unitSystem="si" unitOverrides={{}} onToggleFieldUnit={turnFrom('si')}
       onSaveBatch={vi.fn().mockResolvedValue(new Map())} onCorrectValue={vi.fn().mockResolvedValue('ok')}
-      isSaving={false} grading={{ sex: 'male' }} hasApiResponse/>,
+      isSaving={false} hasApiResponse/>,
   );
   const rowOf = (label: string) => [...view.container.querySelectorAll('.bt-row')]
     .find(r => r.querySelector('.bt-name-label')?.textContent === label) as HTMLElement;
@@ -44,16 +43,16 @@ function timeline() {
 }
 
 describe('US-12 AC20: the blood-test grid', () => {
-  it('shows each limit with its symbol and colours it only when the bound decides', () => {
+  it('shows each limit with its symbol without grading it', () => {
     const { savedCell } = timeline();
     const ldl = savedCell('LDL cholesterol', '< 1.5');
     expect(ldl).toBeTruthy();
-    expect(ldl.querySelector('.bt-status-tick')!.className).toContain('bt-status-none');
-    expect(ldl.getAttribute('title')).toContain(LIMIT_NOT_GRADED);
-    expect(ldl.textContent).toContain(LIMIT_NOT_GRADED); // heard, as well as hovered
+    expect(ldl.querySelector('.bt-status-tick')).toBeNull();
+    expect(ldl.getAttribute('title') ?? '').not.toContain(LIMIT_NOT_GRADED);
+    expect(ldl.textContent).not.toContain(LIMIT_NOT_GRADED);
     const lpa = savedCell('Lp(a)', '< 10');
     expect(lpa).toBeTruthy();
-    expect(lpa.querySelector('.bt-status-tick')!.className).toContain('bt-status-ok');
+    expect(lpa.querySelector('.bt-status-tick')).toBeNull();
     expect(lpa.textContent).not.toContain(LIMIT_NOT_GRADED);
   });
 
@@ -89,21 +88,21 @@ describe('US-12 AC20: the additional lab rows', () => {
 });
 
 describe('US-12 AC20: an editable limit cell (the upload review)', () => {
-  it('shows the symbol before the bound, graded only when it decides', () => {
+  it('shows the symbol before the bound, without grading it', () => {
     const view = render(<>
-      <NumericInputCell metric="ldl" display="si" grading={{ sex: 'male' }} value="1.5" valueSI={1.5} comparator="<"
+      <NumericInputCell metric="ldl" display="si" value="1.5" comparator="<"
         onChange={() => {}} wrapperClass="a" ariaLabel="LDL"/>
-      <NumericInputCell metric="lpa" display="si" grading={{ sex: 'male' }} value="10" valueSI={10} comparator="<"
+      <NumericInputCell metric="lpa" display="si" value="10" comparator="<"
         onChange={() => {}} wrapperClass="b" ariaLabel="Lp(a)"/>
     </>);
     const ldl = view.container.querySelector('.a')!;
     expect(ldl.querySelector('.bt-cell-limit')!.textContent).toBe('<');
-    expect(ldl.querySelector('.bt-status-tick')!.className).toContain('bt-status-none');
-    expect(ldl.getAttribute('title')).toBe(LIMIT_NOT_GRADED);
+    expect(ldl.querySelector('.bt-status-tick')).toBeNull();
+    expect(ldl.getAttribute('title') ?? '').not.toContain(LIMIT_NOT_GRADED);
     const ldlInput = view.getByLabelText('LDL');
     const heard = ldlInput.getAttribute('aria-describedby')!.split(' ').map(id => document.getElementById(id)!.textContent);
-    expect(heard).toEqual(['<', LIMIT_NOT_GRADED]);
+    expect(heard).toEqual(['<']);
     const lpa = view.container.querySelector('.b')!;
-    expect(lpa.querySelector('.bt-status-tick')!.className).toContain('bt-status-ok');
+    expect(lpa.querySelector('.bt-status-tick')).toBeNull();
   });
 });

@@ -46,7 +46,7 @@ function CancerCard({ age, sex, screenings, onScreeningChange, extra = {} }: {
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true },
-    planBasis, forms, grading: {},
+    planBasis, forms,
   };
   return <InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>;
 }

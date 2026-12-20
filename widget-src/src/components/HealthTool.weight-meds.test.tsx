@@ -108,18 +108,22 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe('US-06 AC5: the vitals matrix takes its weight and waist targets from the plan', () => {
-  /** The matrix's reference label for a row, once the matrix is on the page. */
-  const matrixTarget = (container: HTMLElement, row: string) => waitFor(() => {
-    const name = Array.from(container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes(row));
-    const label = name?.querySelector('.bt-ref-label')?.textContent;
-    if (!label) throw new Error('no vitals matrix on the page');
-    return label;
-  });
+function expectPlain(row: Element) {
+  expect(row.querySelector('.bt-ref-label, .field-hint, .bt-status-tick')).toBeNull();
+}
+
+const expectVital = (container: HTMLElement, label: string, value: string) => waitFor(() => {
+  showTables(container);
+  const row = [...container.querySelectorAll('.bt-row')].find(r => r.querySelector('.bt-name-label')?.textContent === label);
+  expect(row?.querySelector('.bt-value-num')?.textContent).toBe(value);
+  expectPlain(row!);
+});
+
+describe('US-06 AC5: the vitals matrix shows saved values without targets or ticks', () => {
   // A saved weight in the legacy mirror opens the matrix at mount.
   beforeEach(() => localStorage.setItem('health_roadmap_data', SAVED_WEIGHT_MIRROR));
 
-  it("with a plan, the weight target is the plan's ideal body weight and the waist target the plan's own waist line", async () => {
+  it('keeps the plan tiles on the page and the saved weight and waist in the table', async () => {
     const view = await guestWith({ sex: 'male', weight: 80, waist: 85 });
     await waitFor(() => expect(bmiTile(view.container)).toBe('25.2'));
     // The ideal body weight's tile sits on the weight row's page (US-62 AC26).
@@ -127,35 +131,20 @@ describe('US-06 AC5: the vitals matrix takes its weight and waist targets from t
     const ibw = Array.from(view.container.querySelectorAll('.md-page .stat-card'))
       .find((c) => c.querySelector('.stat-label')?.textContent === 'Ideal body weight')?.querySelector('.stat-value')?.textContent;
     fireEvent.click(view.getByRole('button', { name: '‹ Back' }));
-    expect(await matrixTarget(view.container, 'Weight')).toBe(`Target: ${ibw}`);
-    // At 178 cm the plan's ratio rounds to 0.50 from 88.11 cm: 88 cm is
-    // healthy and 89 cm elevated, so the label is the first elevated value.
-    expect(await matrixTarget(view.container, 'Waist')).toBe('Target: <89 cm');
+    expect(ibw).toMatch(/\d.*kg/);
+    await expectVital(view.container, 'Weight', '80.0');
+    await expectVital(view.container, 'Waist', '85');
   });
 
-  /** The status ticks on the waist row. */
-  const waistTicks = (container: HTMLElement) => Array.from(
-    Array.from(container.querySelectorAll('.bt-row')).find((r) => r.textContent?.includes('Waist'))
-      ?.querySelectorAll('.bt-status-tick') ?? [],
-  ).map((t) => t.className.replace('bt-status-tick ', ''));
-
-  it('a waist of 88.6 cm at 178 cm is 0.50 to the plan, so the matrix flags it too', async () => {
-    const view = await guestWith({ sex: 'male', weight: 82.4, waist: 88.6 }); // WHtR 0.4978, 0.50 rounded
-    expect(await matrixTarget(view.container, 'Waist')).toBe('Target: <89 cm');
-    await waitFor(() => expect(waistTicks(view.container)).toContain('bt-status-warn'));
-    expect(waistTicks(view.container)).not.toContain('bt-status-ok');
-  });
-
-  it('a waist of 87.9 cm at 178 cm is healthy to the plan and the matrix', async () => {
-    const view = await guestWith({ sex: 'male', weight: 82.4, waist: 87.9 }); // WHtR 0.4938
-    expect(await matrixTarget(view.container, 'Waist')).toBe('Target: <89 cm');
-    await waitFor(() => expect(waistTicks(view.container)).toContain('bt-status-ok'));
+  it.each([[88.6, '89'], [87.9, '88']] as const)('shows the saved waist of %s cm without grading it', async (waist, shown) => {
+    const view = await guestWith({ sex: 'male', weight: 82.4, waist });
+    await expectVital(view.container, 'Waist', shown);
   });
 
   it('a height the plan sets aside as invalid gives the matrix no weight or waist target', async () => {
     const view = await guestWith({ sex: 'male', height: 260, weight: 80, waist: 85, lipids: { ldl: 2 } }); // above the 250 cm bound; the blood test opens the whole form
-    expect(await matrixTarget(view.container, 'Weight')).toBe('Set height to see target');
-    expect(await matrixTarget(view.container, 'Waist')).toBe('Set height to see target');
+    await expectVital(view.container, 'Weight', '80.0');
+    await expectVital(view.container, 'Waist', '85');
   });
 });
 
@@ -203,26 +192,12 @@ describe('US-06 AC5 and US-07 AC6, age on the record page', () => {
 
   describe('a known minor: the form shows the values with no adult target, colour or hint', () => {
     const MINOR: GuestRecord = { sex: 'male', birthYear: new Date().getFullYear() - 15, birthMonth: 1, weight: 80, waist: 100, bp: [150, 95], hba1c: 48, lipids: { ldl: 4 } };
-    const row = (container: HTMLElement, test: (r: Element) => boolean) => Array.from(container.querySelectorAll('.bt-row')).find(test);
-    const vitalsRow = (container: HTMLElement, label: string) => row(container, (r) => r.querySelector('.bt-name-label')?.textContent === label);
-    const colours = (r: Element) => Array.from(r.querySelectorAll('.bt-status-tick')).map((t) => t.className.replace('bt-status-tick ', ''))
-      .filter((c) => c !== 'bt-status-none');
-
-    it('the vitals and blood-test matrices: values, no weight or BP target, no colour, no hint; the waist line stays', async () => {
+    it('the vitals and blood-test matrices show saved values without targets, hints or ticks', async () => {
       localStorage.setItem('health_roadmap_data', SAVED_WEIGHT_MIRROR); // opens the vitals matrix at mount
       const view = await guestWith(MINOR);
-      await waitFor(() => expect(vitalsRow(view.container, 'Waist')?.querySelector('.bt-ref-label')?.textContent).toMatch(/^Target: </));
-
-      showTables(view.container); // the saved days are drawn once the table shows (US-62 AC57)
-      const weight = vitalsRow(view.container, 'Weight')!;
-      expect(weight.querySelector('.bt-ref-label')).toBeNull();
-      expect(weight.textContent).toContain('80');
-      expect(colours(weight)).toEqual([]);
-
-      const bp = vitalsRow(view.container, 'Blood pressure')!;
-      expect(bp.querySelector('.bt-ref-label')).toBeNull();
-      expect(bp.textContent).toContain('150');
-      expect(colours(bp)).toEqual([]);
+      await expectVital(view.container, 'Waist', '100');
+      await expectVital(view.container, 'Weight', '80.0');
+      await expectVital(view.container, 'Blood pressure', '150/95');
 
       for (const metric of ['hba1c', 'ldl']) {
         const lab = await waitFor(() => {
@@ -230,17 +205,17 @@ describe('US-06 AC5 and US-07 AC6, age on the record page', () => {
           if (!r?.querySelector('.bt-value-num')) throw new Error(`no ${metric} value on the page`);
           return r;
         });
-        expect(lab.querySelector('.bt-ref-label')).toBeNull();
-        expect(colours(lab)).toEqual([]);
+        expect(lab.querySelector('.bt-value-num')?.textContent).toBe(metric === 'ldl' ? '4.0' : '48');
+        expectPlain(lab);
       }
       // Still editable: correcting a value opens its editor, which previews no colour.
       fireEvent.click(view.container.querySelector('.bt-row[data-metric="hba1c"] .bt-cell-clickable')!);
       const hba1cRow = view.container.querySelector('.bt-row[data-metric="hba1c"]')!;
       await waitFor(() => expect(hba1cRow.querySelector('.bt-cell-correcting input')).not.toBeNull());
-      expect(colours(hba1cRow)).toEqual([]);
+      expectPlain(hba1cRow);
       // The draft column previews no colour either.
       fireEvent.change(view.container.querySelector('.bt-row[data-metric="ldl"] .bt-cell-draft input')!, { target: { value: '5' } });
-      expect(colours(view.container.querySelector('.bt-row[data-metric="ldl"]')!)).toEqual([]);
+      expectPlain(view.container.querySelector('.bt-row[data-metric="ldl"]')!);
       expect(view.container.textContent).not.toMatch(/Target: <\d+\/80/);
     });
 
@@ -250,7 +225,6 @@ describe('US-06 AC5 and US-07 AC6, age on the record page', () => {
       expect(view.container.textContent).not.toMatch(/Target: <\d+\/80/);
     });
 
-    // The tables use the birth date even when there is no plan.
     it.each([
       ['no height', { height: 0 }, true],
       ['no sex', { sex: undefined }, false],
@@ -264,16 +238,14 @@ describe('US-06 AC5 and US-07 AC6, age on the record page', () => {
         return r;
       });
       expect(!!view.container.querySelector('.plan-empty-preview')).toBe(noPlan);
-      const weight = vitalsRow(view.container, 'Weight')!;
-      const bp = vitalsRow(view.container, 'Blood pressure')!;
+      await expectVital(view.container, 'Weight', '80.0');
+      await expectVital(view.container, 'Blood pressure', '150/95');
+      await expectVital(view.container, 'Waist', '100');
       const sugar = view.container.querySelector('.bt-row[data-metric="hba1c"]')!;
-      for (const [reading, value] of [[weight, '80'], [bp, '150'], [ldl, '4'], [sugar, '48']] as const) {
+      for (const [reading, value] of [[ldl, '4'], [sugar, '48']] as const) {
         expect(reading.querySelector('.bt-value-num')?.textContent).toContain(value);
-        expect(reading.querySelector('.bt-ref-label, .field-hint')).toBeNull();
-        expect(colours(reading)).toEqual([]);
+        expectPlain(reading);
       }
-      expect(vitalsRow(view.container, 'Waist')?.querySelector('.bt-ref-label')?.textContent)
-        .toBe('height' in gap ? 'Set height to see target' : 'Target: <89 cm');
     });
   });
 });

@@ -7,8 +7,6 @@ import { type ApiMeasurement, BLOOD_TEST_METRICS, METRIC_TO_FIELD, METRIC_LABELS
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { type UnitSystem, type LpaUnit, type MetricType, toCanonicalValue } from '@roadmap/health-core/units';
 import type { HealthInputs } from '@roadmap/health-core/types';
-import { rowTarget } from '@roadmap/health-core/row-target';
-import { savedStatus } from '@roadmap/health-core/row-grade';
 import { BT_TIMELINE_DRAFT_KEY } from '../lib/storage';
 import { useMatrixDraft } from '../lib/useMatrixDraft';
 import { useBloodDraftUnits, type FieldUnitToggle, type UnitSwitchSource } from '../lib/useBloodDraftUnits';
@@ -19,7 +17,6 @@ import { UPLOAD_INTENT } from '../lib/upload-loader';
 import { matrixSaveLine } from '../lib/matrix-save-line';
 import { slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import {
-  type Grading,
   cellFromSI,
   cellLabel,
   cellText,
@@ -52,10 +49,6 @@ const ROWS: RowConfig[] = BLOOD_TEST_METRICS
     metric: m as MetricType,
     label: METRIC_LABELS[m] ?? m,
   }));
-
-// Reference-range labels shown under each metric's unit chip live in
-// `packages/health-core/src/reference-hints.ts` (single source of truth, also
-// used by InputPanel.tsx).
 
 interface Batch {
   date: string; // ISO yyyy-mm-dd
@@ -105,9 +98,6 @@ export interface BloodTestTimelineProps {
   /** The page's move of a saved column's test to another day (US-04 AC5); without it the headers stay plain. */
   move?: MoveHeaders;
   isSaving: boolean; // any save running, on any surface (useLongitudinalSave's savesRunning > 0): the matrix waits for it
-  /** Whom the hints and status colours grade for; null for a known minor,
-   *  whose values show with neither (US-07 AC6). */
-  grading: Grading;
   /** The click names its button, the upload window's opener (US-12 AC4a). */
   onUploadClick?: (e: MouseEvent<HTMLButtonElement>) => void;
   // Set true once Phase 2 (cloud) data has arrived. Save is disabled until
@@ -139,7 +129,7 @@ export type BloodTestPrefillFn = (
 /** Memoised: its props hold still while a profile field is typed, so a keystroke leaves the grid as drawn. */
 export const BloodTestTimeline = memo(function BloodTestTimeline({
   bloodTestHistory, unitSystem, unitOverrides, onToggleFieldUnit, startUnitOf, onUnitSwitch,
-  onSaveBatch, onCorrectValue, move, isSaving, grading, onUploadClick,
+  onSaveBatch, onCorrectValue, move, isSaving, onUploadClick,
   hasApiResponse, flushRef, prefillRef, onHoldsText, drawSaved = true,
 }: BloodTestTimelineProps) {
   const batches = useMemo(() => groupByBatch(bloodTestHistory), [bloodTestHistory]);
@@ -184,13 +174,12 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     rows: ROWS, unitSystem, unitOverrides, onToggleFieldUnit, onUnitSwitch, unitOf, lpaUnitOf, restamp,
   });
 
-  // Per-metric SI series (oldest → newest) + lastSi for trend column.
+  // Per-metric SI series (oldest → newest) for trend column.
   // One pass through batches for all rows; downstream lookups are O(1).
   // Hide trend column when no metric has at least two datapoints.
   const trendData = useMemo(() => {
     const series: Partial<Record<MetricType, number[]>> = {};
     const limits: Partial<Record<MetricType, boolean[]>> = {};
-    const last: Partial<Record<MetricType, { si: number; comparator?: Comparator }>> = {};
     for (const r of ROWS) {
       const points: number[] = [];
       const limited: boolean[] = [];
@@ -199,16 +188,15 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
         if (v != null) {
           points.push(v);
           limited.push(!!b.comparators[r.metric]);
-          last[r.metric] = { si: v, comparator: b.comparators[r.metric] };
         }
       }
       series[r.metric] = points;
       limits[r.metric] = limited;
     }
     const showTrend = ROWS.some(r => (series[r.metric]?.length ?? 0) >= 2);
-    return { series, limits, last, showTrend };
+    return { series, limits, showTrend };
   }, [batches]);
-  const { series, limits, last: lastOf, showTrend } = trendData;
+  const { series, limits, showTrend } = trendData;
 
   // Columns: existing batches in chronological order, then the always-on draft column.
   // Discriminated on `kind` so `c.ids` only narrows when c.kind === 'batch'.
@@ -362,15 +350,12 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
           {/* Body — metric rows */}
           {ROWS.map((row, rowIdx) => {
             const display = fieldUnit(row.field);
-            const ref = rowTarget(row.metric, display, grading, null)?.full ?? null;
 
             // Sparkline points in display units. Series is precomputed in SI;
             // converting to display unit here keeps the y-axis monotonic when
             // the user toggles SI ↔ conventional.
             const sparkPoints = (series[row.metric] ?? [])
               .map(siVal => cellFromSI(row.metric, siVal, display));
-            const last = lastOf[row.metric];
-            const lastStatus = last ? savedStatus(row.metric, last.si, last.comparator, grading) : null;
 
             return (
               <div key={row.field} className={`bt-row${rowIdx === ROWS.length - 1 ? ' bt-row-last' : ''}`} data-metric={row.metric}>
@@ -379,7 +364,6 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                   {row.metric === 'lpa'
                     ? <LpaUnitControl unit={lpaUnit} onChange={pickLpaUnit}/>
                     : <UnitChip label={cellLabel(row.metric, display)} onToggle={() => toggleUnit(row.metric, row.field)}/>}
-                  {ref && <div className="bt-ref-label">{ref}</div>}
                 </div>
                 {drawn.map((c, colIdx) => {
                   if (c.kind === 'draft') {
@@ -391,10 +375,8 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                         metric={row.metric}
                         name={cellName(row.label, c.date, true)}
                         display={display}
-                        grading={grading}
                         value={shownText(null, row.metric, row.field, typed)}
                         validationResult={checkOf(null, row.metric, row.field, typed)}
-                        valueSI={cells.find(cell => cell.column === null && cell.metric === row.metric)?.si ?? undefined}
                         error={unreadable(null, row.metric, row.field, typed) ?? (clashes(row.metric) || taken(row.metric) ? SAME_SLOT : refusal([null, row.metric]))}
                         active={activeCell === cellId}
                         onFocus={() => setActiveCell(cellId)}
@@ -427,7 +409,6 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                   }
                   // c.kind === 'batch' here — the 'draft' branch returned above
                   const comparator = c.comparators[row.metric];
-                  const status = savedStatus(row.metric, v, comparator, grading);
                   const isPinned = colIdx === columns.length - 2;
                   const cellId = `${c.date}.${row.metric}`;
                   return (
@@ -436,11 +417,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                       metric={row.metric}
                       name={cellName(row.label, c.date)}
                       display={display}
-                      grading={grading}
                       value={v}
                       comparator={comparator}
                       rowId={c.ids[row.metric]}
-                      status={status}
                       pinned={isPinned}
                       onActivate={() => {
                         setActiveCell(cellId);
@@ -461,7 +440,6 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                 {showTrend && (
                   <div className="bt-cell-trend">
                     <Sparkline points={sparkPoints} limits={limits[row.metric]}/>
-                    <span className={`bt-status-tick bt-status-${lastStatus ?? 'none'}`}/>
                   </div>
                 )}
               </div>

@@ -9,7 +9,6 @@ import { LAB_EGFR, egfrSourceLabels, type ValueSubject } from '@roadmap/health-c
 import type { RecordScreen } from '@roadmap/health-core/record-screen';
 import type { DerivedSeries } from '../storage/roadmap-store';
 import { type Comparator, limitText } from '@roadmap/health-core/lab-limits';
-import type { Grading, RowTargetPlan } from '@roadmap/health-core/row-target';
 import type { MyDataRow } from '@roadmap/health-core/record-rows';
 import { recentTrend } from '@roadmap/health-core/recent-trend';
 import type { TopicId } from '@roadmap/health-core/plan-sections';
@@ -23,10 +22,7 @@ import { SectionIcon, type SectionKey } from './icons';
 /** A metric's line colour on its row and its page's chart; a lab test's (null) is one shared slate. */
 export const tintOf = (metric: string | null) => (metric && TINT[metric]) || LAB_TINT;
 
-/** Everything the rows and value pages read to grade and print a value. */
 export interface RowContext {
-  grading: Grading;
-  plan: RowTargetPlan | null;
   /** The unit a core metric shows in: its own toggle, Lp(a)'s three-way control, else the page's. */
   unitOf: (metric: MetricType) => CellUnit;
 }

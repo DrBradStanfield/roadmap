@@ -1,7 +1,7 @@
 import { useLpaUnit } from '../lib/lpa-unit';
 import { projectFormInputs } from '@roadmap/health-core/record-draft';
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
-import { gradingOf } from '@roadmap/health-core/row-grade';
+import { knownMinorOf } from '@roadmap/health-core/calc-basic';
 import { birthKept, validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
 import { labEgfrOf } from '@roadmap/health-core/plan';
 import { planInputsFrom } from '@roadmap/health-core/plan-inputs';
@@ -219,21 +219,17 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const screen = readScreen(now);
   const ready = screen && 'sections' in screen.plan ? screen.plan : undefined;
   const tiles = ready?.tiles ?? [];
-  // Validation and the existing grid editors still need the numerical basis.
+  // The profile and screening forms use the validated ages.
   const validation = validateHealthInputs(planInputs, now);
   const kept = planInputsFrom(planInputs, validation);
-  const planBasis = kept ? { ...planMeasures(kept, now), heightCm: kept.heightCm, screeningAge: screeningAge(kept, now) } : null;
+  const planBasis = kept ? { age: planMeasures(kept, now).age, screeningAge: screeningAge(kept, now) } : null;
   const validationErrors = planInputs.heightCm && validation.errors
     ? convertValidationErrorsToUnits(getValidationErrors(validation.errors), unitSystem) : null;
   const series = useMemo(() => loadDerivedSeries({ heightCm: inputs.heightCm }), [history, inputs.heightCm]);
   const sex = isSex(inputs.sex) ? inputs.sex : undefined;
   const errors = validationErrors ?? NO_ERRORS; // the field errors, in the commit that made them
 
-  // US-07 AC6: the form withholds its adult readings from a known minor by the
-  // validated birth year and month alone, with or without a plan (Codex R1:
-  // with no height or sex the blood-test matrix still shows). One object per
-  // answer, so the review's memo cells keep it (health-core gradingOf, US-62 AC48).
-  const grading = gradingOf(effectiveInputs, new Date());
+  const knownMinor = knownMinorOf(effectiveInputs, now);
 
   // Mobile tab state
   const isMobile = useIsMobile();
@@ -303,7 +299,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
 
   const plan = usePlanView({
     readReport: at => ({ screen: readScreen(at), file: readableRecordSync() }),
-    layout: ready?.topics, planned: !!ready, knownMinor: grading === null, shownErase, cardsShown: fullForm,
+    layout: ready?.topics, planned: !!ready, knownMinor, shownErase, cardsShown: fullForm,
     hasUnsavedLongitudinal: loaded && LONGITUDINAL_FIELDS.some(f => inputs[f] !== undefined),
     onSaveLongitudinal: handleSaveLongitudinal,
     showEmailCapture: emailCaptureActive,
@@ -333,7 +329,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     onSettingsClose: closeSettings,
     settingsHost: isMobile ? accountHost : undefined,
     // US-07 AC6: no reminders for a known minor, who is never enrolled and must see no mailing-list box.
-    reminders: plan.planned && grading !== null ? remindersSection : null,
+    reminders: plan.planned && !knownMinor ? remindersSection : null,
     storageCard,
     // A record exists, drawn as a plan or not, or the first read failed: Delete shows (MyHealth adds a stored chat; US-11 AC10, H114).
     recordHeld: readFailed || unreadable > 0 || Object.keys(inputs).length > 0 || [previousMeasurements, medications, screenings, supplements, documentHistory, labValueHistory].some(list => list.length > 0), isDeleting,
@@ -384,7 +380,6 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     onboarding: { stage: formStage, reached, fullForm, aboutYouLow, profileLeft, answered: answeredIn, rested, left },
     setShowUploadModal: openUpload,
     planBasis,
-    grading,
     // On a phone a chat edit opens the grids, so the filled cell shows (US-62 AC11).
     revealCell,
   };

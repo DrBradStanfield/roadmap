@@ -41,7 +41,7 @@ function held<T>() {
 
 function page(subject: ValueSubject, history: ApiMeasurement[], extra: { onSave?: Save; labValues?: ApiLabValue[] } = {}) {
   const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={history} labValues={extra.labValues ?? []}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={extra.onSave ?? (async () => new Map() as Refused)}
+    ctx={{ unitOf: () => 'si' }} onSave={extra.onSave ?? (async () => new Map() as Refused)}
     onClose={() => {}} dirtyRef={{ current: false }}/>);
   return { view };
 }
