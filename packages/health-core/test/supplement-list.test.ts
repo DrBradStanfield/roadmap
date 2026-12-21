@@ -23,7 +23,7 @@ function cardsOf(birthYear?: number): Suggestion[] {
 const ADULT = cardsOf(1970);
 const adult = { age: 56 };
 const ctx = (market: string | null, extra: Partial<SupplementListContext> = {}): SupplementListContext =>
-  ({ results: adult, market, posture: 'doctor', medium: 'web', kidney: { eGFR: undefined, egfrOutdated: false }, ...extra });
+  ({ results: adult, market, posture: 'doctor', medium: 'web', drinkWarning: { eGFR: undefined, potassiumMedicine: false }, ...extra });
 const active = (...keys: string[]) => keys.map((supplementKey) => ({ supplementKey, supplementName: `Named ${supplementKey}`, status: 'active' }));
 const menuFor = (market: string | null, extra: Partial<SupplementListContext> = {}): SupplementMenu =>
   productSupplementMenu(ADULT, ctx(market, extra)) ?? supplementMenu(ADULT);
@@ -108,7 +108,8 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
       'https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web',
       'https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web',
       'https://amzn.to/3DslHpb',
-      'https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web']);
+      // AC27: the drink's link is the plain page.
+      'https://microvitamin.com/products/potassium-fiber-drink']);
     expect(list.lines).toEqual(['Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale.']);
     expect(list.fdaLine).toBeNull();
     // Each product shows three cited points but omega-3 and the drink, which are thin.
@@ -168,7 +169,7 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
       const list = shownSupplements(menuFor(market), []);
       expect(keys(list), market).toEqual([...SUGGESTED_SUPPLEMENTS.map((r) => r.key), DRINK.key]);
       const drink = list.rows.at(-1)!;
-      expect(drink.product!.link!.url).toBe('https://potassiumfiber.com?utm_source=health-tool&utm_medium=web');
+      expect(drink.product!.link!.url).toBe('https://potassiumfiber.com');
       expect(drink.product!.safety[0]).toBe('Contains 500 mg of added potassium per serving (1,000 mg at the two-scoop daily maximum). Talk to your doctor before using this product if you have kidney disease, if you have been told to limit potassium, or if you take an angiotensin converting enzyme inhibitor (often called an ACE inhibitor), an angiotensin receptor blocker, a potassium-sparing diuretic, or any other potassium supplement. Not for children. Keep out of reach of children. If you are pregnant or breastfeeding, ask your doctor first.');
       expect(drink.product!.lines).toEqual(['Each scoop has 8 g of fiber (29% of the Daily Value) and 500 mg of potassium (11% of the Daily Value).', 'Brad Stanfield owns the company that sells this drink and profits from its sale.']);
       expect([drink.card, drink.product!.inside, drink.dose]).toEqual([null, [], false]);
@@ -284,7 +285,7 @@ it('US-80 AC15: the cases fixture the iPhone replays matches the table', () => {
   const out = CASES.map(({ name, market, posture, medium, minor, ticked, named }) => {
     const cards = minor ? minorCards : ADULT;
     const context: SupplementListContext = { results: minor ? { age: 11, knownMinor: true } : adult, market, posture: posture ?? 'doctor', medium: medium ?? 'web',
-      kidney: { eGFR: undefined, egfrOutdated: false } };
+      drinkWarning: { eGFR: undefined, potassiumMedicine: false } };
     const records = active(...ticked).map((r) => ({ ...r, supplementName: named?.[r.supplementKey] ?? r.supplementName }));
     const list = shownSupplements(productSupplementMenu(cards, context) ?? supplementMenu(cards), records);
     const row = (r: ShownSupplements['rows'][number]) => ({ key: r.key, title: r.title, ticked: r.ticked, savedKey: r.savedKey,

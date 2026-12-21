@@ -1,6 +1,7 @@
-// US-80 AC26: the Potassium Fiber Drink row is not shown when the record shows its warning covers the person: a
-// current eGFR below 45, the plan's potassium gate threshold. One pure function, drinkWarningApplies; the overlay
-// (productSupplementMenu) reads it, and the record plan hands it the eGFR its own potassium gate read.
+// US-80 AC26, AC27: the Potassium Fiber Drink row is not shown when the record shows its warning covers the person: a
+// recorded eGFR below 45, the plan's potassium gate threshold, current or outdated. One pure function,
+// drinkWarningApplies; the overlay (productSupplementMenu) reads it, and the record plan hands it the eGFR its own
+// potassium gate read. The medicine half: supplement-drink-medicines.test.ts.
 import { describe, expect, it } from 'vitest';
 import { computeRecordPlan, recordPlanWithKidney } from '../src/record-plan';
 import { derivePlanInputs } from '../src/plan-inputs';
@@ -18,40 +19,36 @@ const adultFile = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), {
 const cardsOf = (file: RoadmapFile): Suggestion[] =>
   planSections(computeRecordPlan(file, new Date(NOW), {})!.suggestions).flatMap((s) => s.cards.flatMap((c) => c.suggestions));
 const ADULT = cardsOf(adultFile);
-const kidney = (eGFR: number | undefined, egfrOutdated = false): DrinkWarningRecord => ({ eGFR, egfrOutdated });
+const kidney = (eGFR: number | undefined): DrinkWarningRecord => ({ eGFR, potassiumMedicine: false });
 const ctx = (market: string | null, k: DrinkWarningRecord, extra: Partial<SupplementListContext> = {}): SupplementListContext =>
-  ({ results: { age: 56 }, market, posture: 'doctor', medium: 'web', kidney: k, ...extra });
+  ({ results: { age: 56 }, market, posture: 'doctor', medium: 'web', drinkWarning: k, ...extra });
 const keysOf = (market: string | null, k: DrinkWarningRecord, extra: Partial<SupplementListContext> = {}) =>
   shownSupplements(productSupplementMenu(ADULT, ctx(market, k, extra)) ?? supplementMenu(ADULT), []).rows.map((r) => r.key);
 
 describe('US-80 AC26: drinkWarningApplies', () => {
   it.each([
-    // [eGFR, outdated, warning applies]
-    [44.9, false, true],
-    [30, false, true],
-    [45, false, false],
-    [90, false, false],
-    [undefined, false, false],
-    [44.9, true, false],
-    [30, true, false],
-  ] as const)('eGFR %s, outdated %s: %s', (eGFR, outdated, applies) => {
-    expect(drinkWarningApplies(kidney(eGFR, outdated))).toBe(applies);
+    // [eGFR, warning applies]
+    [44.9, true],
+    [30, true],
+    [45, false],
+    [90, false],
+    [undefined, false],
+  ] as const)('eGFR %s: %s', (eGFR, applies) => {
+    expect(drinkWarningApplies(kidney(eGFR))).toBe(applies);
   });
 });
 
 describe('US-80 AC26: the drink row', () => {
   it.each([
-    // [market, eGFR, outdated, drink shown]
-    ['US', 44.9, false, false],
-    ['US', 45, false, true],
-    ['US', undefined, false, true],
-    ['US', 30, true, true],
-    ['AU', 44.9, false, false],
-    ['AU', 45, false, true],
-    ['AU', undefined, false, true],
-    ['AU', 30, true, true],
-  ] as const)('%s, eGFR %s, outdated %s: shown %s', (market, eGFR, outdated, shown) => {
-    expect(keysOf(market, kidney(eGFR, outdated)).includes(DRINK.key)).toBe(shown);
+    // [market, eGFR, drink shown]
+    ['US', 44.9, false],
+    ['US', 45, true],
+    ['US', undefined, true],
+    ['AU', 44.9, false],
+    ['AU', 45, true],
+    ['AU', undefined, true],
+  ] as const)('%s, eGFR %s: shown %s', (market, eGFR, shown) => {
+    expect(keysOf(market, kidney(eGFR)).includes(DRINK.key)).toBe(shown);
   });
 
   it('leaves the US products and the generic list elsewhere as they were', () => {
@@ -80,7 +77,7 @@ describe('US-80 AC26: the drink row', () => {
 });
 
 describe('US-80 AC26: the record plan gives the eGFR its potassium gate read', () => {
-  const kidneyOf = (file: RoadmapFile) => recordPlanWithKidney(file, new Date(NOW), {}, derivePlanInputs(file, new Date(NOW)))!.kidney;
+  const kidneyOf = (file: RoadmapFile) => kidney(recordPlanWithKidney(file, new Date(NOW), {}, derivePlanInputs(file, new Date(NOW)))!.eGFR);
   const potassiumCard = (file: RoadmapFile) => computeRecordPlan(file, new Date(NOW), {})!.suggestions.some((s) => s.id === 'high-potassium');
 
   it('a lab eGFR of 44 hides the drink and withholds the potassium food card; 45 shows both', () => {
@@ -94,11 +91,15 @@ describe('US-80 AC26: the record plan gives the eGFR its potassium gate read', (
     expect([kidneyOf(adultFile), drinkWarningApplies(kidneyOf(adultFile)), potassiumCard(adultFile)]).toEqual([kidney(undefined), false, false]);
   });
 
-  it('a lab eGFR outdated by a newer creatinine the plan cannot read shows the drink', () => {
+  it('a lab eGFR of 30 outdated by a newer creatinine the plan cannot read hides the drink; the food card stays withheld', () => {
     // A creatinine printed as a limit is newer than the lab eGFR but gives no number, so the lab's stands, outdated.
     const outdated = addCreatinine(addLabEgfr(adultFile, 30), 300, '>');
-    expect(kidneyOf(outdated)).toEqual(kidney(30, true));
-    expect(drinkWarningApplies(kidneyOf(outdated))).toBe(false);
+    expect([kidneyOf(outdated), drinkWarningApplies(kidneyOf(outdated)), potassiumCard(outdated)]).toEqual([kidney(30), true, false]);
+  });
+
+  it('an outdated lab eGFR of 60 shows the drink and still withholds the food card, which needs a current one', () => {
+    const outdated = addCreatinine(addLabEgfr(adultFile, 60), 300, '>');
+    expect([kidneyOf(outdated), drinkWarningApplies(kidneyOf(outdated)), potassiumCard(outdated)]).toEqual([kidney(60), false, false]);
   });
 
   it('a lab eGFR of 44.9 reads rounded, as the potassium gate reads it, so the drink shows', () => {

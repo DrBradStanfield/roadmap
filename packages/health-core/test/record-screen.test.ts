@@ -36,7 +36,7 @@ describe('US-79 AC1: the same screen with the phone adapters', () => {
         idOf, documentShelf,
         alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, false),
         // US-80: the phone's list, the US one for a US storefront.
-        supplementMenu: (suggestions, results, kidney) => productSupplementMenu(suggestions, { results, kidney, market: isUS ? 'US' : null, posture: 'doctor', medium: 'ios' }),
+        supplementMenu: (suggestions, results, drinkWarning) => productSupplementMenu(suggestions, { results, drinkWarning, market: isUS ? 'US' : null, posture: 'doctor', medium: 'ios' }),
         movedRecord: () => movedRecord(json, NOW, DEVICE),
       });
       expect(direct.myData.vitals.length).toBeGreaterThan(0);

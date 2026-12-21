@@ -25,7 +25,7 @@ export type UsProductMedium = 'web' | 'ios';
  *  the record (US-80 AC26), so neither a count nor a tick of it may reach the server. */
 export const eventProduct = (product: string): UsProduct | null => (US_PRODUCT_WORDS as readonly string[]).includes(product) ? product as UsProduct : null;
 
-/** A page with the tool's UTM tag. */
+/** A page with the tool's UTM tag; the drink's link carries none (US-80 AC27). */
 const tagged = (url: string, medium: UsProductMedium) => `${url}?utm_source=health-tool&utm_medium=${medium}`;
 
 /** The only hosts a product link may open, by client (US-80 AC21): https, the host itself or its `www.`, nothing
@@ -56,8 +56,8 @@ export interface SupplementListContext {
   market: string | null | undefined;
   posture: 'doctor' | 'brand';
   medium: UsProductMedium;
-  /** What the record knows that the drink's warning names; never sent anywhere (US-80 AC26). */
-  kidney: DrinkWarningRecord;
+  /** What the record knows that the drink's warning names; never sent anywhere (US-80 AC26, AC27). */
+  drinkWarning: DrinkWarningRecord;
 }
 
 /** A market code as two letters: the storefront's "USA" and "NZL" read as "US" and "NZ"; no code, no market. */
@@ -91,13 +91,13 @@ function productRow(words: ProductWords, cards: Cards, medium: UsProductMedium):
 
 /** The drink's row (US-80 AC4): its full warning first, its nutrients and the profit line; no explainer, no dose.
  *  A tick opens its card, whose control adds it once the warning is in view (AC24). Not shown when the record shows
- *  the warning covers the person (AC26). */
+ *  the warning covers the person (AC26, AC27). Its link is the plain page, with no UTM tag (AC27). */
 function drinkRow(market: string, medium: UsProductMedium): SupplementMenuRow {
   return {
     key: DRINK.key, name: DRINK.name, title: DRINK.name, line: null, card: null, dose: false, confirmInCard: true,
     product: {
       product: DRINK.product, image: DRINK.image, safety: [...DRINK.safety], headline: null, subline: null, points: [], lines: [...DRINK.lines],
-      link: checked({ label: DRINK.button, url: tagged(market === 'US' ? DRINK.usUrl : DRINK.url, medium) }, medium), linkNote: null, inside: [],
+      link: checked({ label: DRINK.button, url: market === 'US' ? DRINK.usUrl : DRINK.url }, medium), linkNote: null, inside: [],
     },
   };
 }
@@ -127,11 +127,11 @@ function omega3Row(cards: Cards, posture: SupplementListContext['posture'], medi
  * under it all; elsewhere but New Zealand, the generic list and the drink. The drink is left out when the record shows
  * its warning covers the person (AC26); the list carries no health value and says nothing of why.
  */
-export function productSupplementMenu(suggestions: readonly Suggestion[], { results, market, posture, medium, kidney }: SupplementListContext): SupplementMenu | null {
+export function productSupplementMenu(suggestions: readonly Suggestion[], { results, market, posture, medium, drinkWarning }: SupplementListContext): SupplementMenu | null {
   const where = marketOf(market);
   if (!where || !medicinesShown(results)) return null;
   const generic = supplementMenu(suggestions);
-  const drink = where === 'NZ' || drinkWarningApplies(kidney) ? [] : [drinkRow(where, medium)];
+  const drink = where === 'NZ' || drinkWarningApplies(drinkWarning) ? [] : [drinkRow(where, medium)];
   if (where !== 'US') return drink.length ? { ...generic, rows: [...generic.rows, ...drink] } : null;
   const cards: Cards = new Map(suggestions.map((s) => [s.id, s]));
   const omega3 = omega3Row(cards, posture, medium);
