@@ -2721,7 +2721,7 @@ What changed and where it is decided:
 My health's Supplements topic draws `myData.supplements.list` (health-core `supplement-list.ts` `shownSupplements` over
 `us-products.ts` `productSupplementMenu`), the list the web draws. It replaces US-61's per-card product blocks (D14).
 - **The engine decides, Swift draws.** Which rows show, which are ticked, the Powder and Capsules rule (`excludedKey`),
-  the "Not in the capsules" group, every product word, link and caution mark, the ownership line and the FDA line are the
+  the "Not in the capsules" group, every product word, link, photo name and safety sentence, the ownership line and the FDA line are the
   engine's. `SuggestedSupplementsTests` replays health-core's `supplement-list-cases.json` through the bundled engine,
   so the rule is checked, never copied. Swift holds only the controls' own words (VoiceOver's "Ticked", the hints).
 - **A tick is the supplement save every sheet uses.** `SuggestedSupplementsSection.edit` makes the `.form(.supplement)`
@@ -2729,8 +2729,9 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
   it was; an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
   One save at a time through `SheetSave.State`, the one mode the section has; which sheet is open stays MyDataView's
   `Presented`; an opened row is plain view state.
-- **Reuse.** A row is `SuggestionRow` (the plan card's row, now given its title, line and caution apart from the card it
-  opens), a product's card `SupplementProductBody` inside it, its explainers nested `SuggestionRow`s, the person's rows
+- **Reuse.** A row is `SuggestionRow` (the plan card's row, now given its title and line apart from the card it
+  opens, its tick as a `lead` before the title so the opened card takes the full width, and its open state held by
+  the row when it has a floating Close), a product's card `SupplementProductBody` inside it, its explainers nested `SuggestionRow`s, the person's rows
   `SupplementRow` and `StoppedSupplements`, the dose today's `SupplementSheet`.
 - **The storefront code, not a flag.** `AppStoreCountry` keeps StoreKit's code ("USA", "NZL") and the engine gets it as
   `screenJson`'s optional `market`, so the drink row can follow the country (AC4). A phone that saved only the earlier
@@ -2742,11 +2743,26 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
   `SupplementsSection` with the plan's cards as before. The engine no longer sends `plan.usProducts`; Swift no longer reads
   it, and an app built before US-80 draws the plain sections. **Release order:** an engine release built from this change
   must carry `--min-app-build` of the first app build that draws the list, or US adults on older builds lose the product
-  blocks with nothing in their place. The bridge id (7f19eeb6cad4bb11) and the record schema (5) are unchanged: the
+  blocks with nothing in their place. **The rule (US-80 AC23):** the engine that stops sending the earlier product blocks
+  is released only to builds that draw the list. Pass `--min-app-build N` to `ios/scripts/release-engine.mjs`, where N
+  is the first uploaded build cut from a commit holding the list (the project's build number is 21 on this branch),
+  and raise `ios/engine-floor.json`'s `minAppBuild` to N in the same release commit: the automatic release after a
+  Deploy passes no `--min-app-build` and carries the last manifest's (11 today), so without the floor it would reach
+  older builds. Builds below N then get no engine update until they install N. The bridge id (7f19eeb6cad4bb11) and the record schema (5) are unchanged: the
   frozen optional fields stay declared (`usProducts`, `usProduct`, `ownershipLine`), listed as retired in
   `required-answers.test.ts`.
-- **Links.** A product link opens only when it is https. US-61's microvitamin.com host pin went with `USProduct`'s
-  decoder: the drink links to potassiumfiber.com outside the US, and the engine is signed (D3).
+- **Links (US-80 AC21).** A product link opens only when it is https on a listed host, the host or its `www.`, with no
+  user, password or port: health-core `PRODUCT_LINK_HOSTS` (microvitamin.com and potassiumfiber.com on the iPhone). The
+  engine drops any other link, and `ProductLinks.allows` checks again where the link opens; its host list is a copy
+  pinned by `ios/engine/product-links.test.ts`. It replaces US-61's microvitamin.com pin in `USProduct`'s decoder.
+- **Safety text and photos (US-80 AC19, AC22).** An opened product card draws its photo (the asset catalog image named
+  by the stem of the engine's `image`, decorative) and then its `safety` sentences in `NoteCallout`, the library's note
+  style, before anything else. Closed rows carry no mark (US-73 AC25 retired).
+- **Floating Close (US-80 AC20).** Each list row is its own List row (the card's corners on the first and last), so
+  `ScrollViewReader` can scroll back to it. While an opened card runs past the bottom of the screen, the row draws a
+  Close just above the tab bar: the row measures its window frame against `listVisibleBottom`,
+  which MyDataView reads from the List's window frame less its bottom safe area. Chosen over a pinned
+  section header because the list's rows share one section.
 
 ## Phases
 

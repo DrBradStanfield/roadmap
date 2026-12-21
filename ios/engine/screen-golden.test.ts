@@ -52,7 +52,9 @@ function answers(): Record<string, string> {
  *  plans with a US storefront (screen-units-us) moved, the other 26 hashes held (checked 2026-12-21). Merged with main's
  *  removal of each suggestion's caution (US-73 AC25 retired): every answer equals this branch's earlier answer with
  *  only `caution` taken out, and differs from main's only in myData.supplements (choices, list) and the US plan's
- *  supplement cards, usProduct, ownershipLine and usProducts (checked 2026-12-21). */
+ *  supplement cards, usProduct, ownershipLine and usProducts (checked 2026-12-21). US-80 AC18 to AC22: the
+ *  version 9 Powder words, each product's image and safety, the drink's warning moved from its lines to its safety:
+ *  only myData.supplements.list's product fields moved, on the four screen-units-us answers (checked 2026-12-21). */
 const PINNED: Record<string, string> = {
   'empty/screen': '089eacc0800e07edc3bda70c6beaaa9b21bae07e656f87cbcc985dfb1100e935',
   'empty/screen-units-us': '7f57d2b6ddfbc8ec31f2e2616aba0490df4685c5dd9c649e6e7ca78d3213cb51',
@@ -60,22 +62,22 @@ const PINNED: Record<string, string> = {
   'empty/bp-history': 'c2f2fbf5e5b5e296d087b65be3e72b6eb6e374ccf416fc53a6557c1015697ad9',
   'empty/statin-edit': '249a4d470f0e6cee530cab31793020e1ca57016dd1dea04052b7bd0b33743cf8',
   'typical/screen': 'f429961675f693be40f60eb59bd864af72770fbd9f9e34663dd71551dd4ca696',
-  'typical/screen-units-us': '6f92246fb97d3f1e01024103f3073eef01ff8c6b9e2cb96ab0a3e84edaf4057b',
+  'typical/screen-units-us': '14e0970d7dd40569da8a1b871db801b83325de2363106b08ad4835a34646c72c',
   'typical/plan': '3665648117e1a89f24fd7a4ca2fad583d012b2cc7ec5beefa7f5c37c84bc0013',
   'typical/bp-history': 'c57d2dcfc0b153aa6eaf4bd614444d15d4e584d28c01acabf516135c3a3a6946',
   'typical/statin-edit': '9942493f71da23a20a620d985c4b5c27879c1b37f04990aa1590e9667585b0d7',
   'tenYears/screen': '33f15531f9b407b8fa2bc3d3356b956c452433e81048537961569dd3bde306b1',
-  'tenYears/screen-units-us': '5386ce53ab8e9b62456a6a852d3d986b3a5e0933640641a3e5b82bdd61958c73',
+  'tenYears/screen-units-us': '91debe37927b11c3a9317744f22d7f0238780792bb261264fc3d6b719e749894',
   'tenYears/plan': '842732f8013e4b338ce8f5bd7bdafc8f1eaf6c8cf7f261689fee44bafc57f7a0',
   'tenYears/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
   'tenYears/statin-edit': '73c36360ecbf1cdaacfbd9caae967c3a68cf5baa097bf7c79ab527708e3ece0d',
   'tenYearsUS/screen': '5866afefbd372493c77737511881324a5b5305fb21cd3e344d3d0f0ba954ac4f',
-  'tenYearsUS/screen-units-us': 'c60f2410c468c50749370f138067a667960f37b645189a82e74c50618cd20bf1',
+  'tenYearsUS/screen-units-us': '1c87e314e022a9e16d84decdfb70ac59b93e58713d1f7aa8f66f5f1ca5ba2681',
   'tenYearsUS/plan': '50570ae06b92a52a3f94380cb08177a54b28260d9fa66a318be5e3bf86bbf6b1',
   'tenYearsUS/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
   'tenYearsUS/statin-edit': 'a7f29304c6ef19cb3cdfe7d7a47b1f2933d85c2f6b7e55ae8c62ad52e12d88f3',
   'editedTail/screen': 'a7d43fe03a77a26be50065083ced2d11b8af429cda81098dfb1d214196a04308',
-  'editedTail/screen-units-us': '36ac68d360239987bd130b10e197c2a9f9b9bd208239ff04612191c0b5b27779',
+  'editedTail/screen-units-us': 'ec5c30b2138a88059bffd543c064d031078f75e16e1634669f173df3dbed5e5b',
   'editedTail/plan': '9aa7d18f05e9a6bb535359bacac784052844b0eb0b84fa23c286bcfb6633da86',
   'editedTail/bp-history': '25895f0bfd227a365b063b06ea77889cde764d46073cedac9cb0b90d97b070f7',
   'editedTail/statin-edit': 'cb32fab7fb7a26f618bb5ebd5ee1b7c5ce99ec8a2311e108687ae3c86d45cd78',

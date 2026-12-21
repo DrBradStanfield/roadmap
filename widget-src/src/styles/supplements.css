@@ -27,7 +27,8 @@
 /* The tool's own control box (fields.css), scoped so the theme's input border loses; 16px text,
    so iOS Safari does not zoom the page on focus, and a 44px target. */
 .health-tool .supplement-dose,
-.health-tool .supplement-unit {
+.health-tool .supplement-unit,
+.health-tool .supplement-which input {
   box-sizing: border-box;
   min-height: 44px;
   border: var(--control-border);
@@ -149,15 +150,7 @@
 .supplement-row-card > .suggestion-subsection > .suggestion-title { position: sticky; top: var(--supplement-stick, 0px); z-index: 2; background: #fff; }
 .supplement-row-card > .suggestion-subsection > .suggestion-title:has(> .suggestion-head[aria-expanded="true"]) { box-shadow: 0 1px 0 var(--bt-ink-100); margin-bottom: 10px; }
 .supplement-which { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-secondary); }
-.health-tool .supplement-which input {
-  box-sizing: border-box;
-  min-height: 44px;
-  border: var(--control-border);
-  border-radius: var(--control-radius);
-  background-color: #fff;
-  font-size: var(--control-font-size);
-  padding: 0 10px;
-}
+.health-tool .supplement-which input { padding: 0 10px; }
 /* The "Not in the capsules" group: the page's group label, on a line of its own between the two lists. */
 .supplement-list + .mh-group-label { margin: 0; padding: 14px 0 2px; border-top: 1px solid var(--bt-ink-100); }
 /* A product's card: quiet type inside the row, never a banner; one 8px rhythm between its parts. */
@@ -181,7 +174,9 @@
 .supplement-product-link:hover { color: var(--color-brand-text-hover); text-decoration: underline; }
 .supplement-product > .supplement-product-link:first-child { margin-top: -10px; }
 .supplement-product > .supplement-product-link + * { margin-top: -6px; }
-.supplement-product-image { display: block; max-width: 160px; height: auto; }
+/* The photo in a fixed square, so nothing moves as it loads; decorative (alt=""). */
+.supplement-product-photo { width: 180px; max-width: 100%; aspect-ratio: 1 / 1; }
+.supplement-product-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* What's inside: a nested list on a quiet inset, its rows smaller than the list's own. */
 .supplement-product > .supplement-inside-title { margin-top: 16px; font-size: 14px; font-weight: 600; }
 .supplement-product > .supplement-inside { margin-top: 6px; padding: 0 12px; border-radius: 10px; background: var(--bt-ink-50); }

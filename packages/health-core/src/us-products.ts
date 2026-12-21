@@ -32,6 +32,27 @@ export const US_PRODUCTS: Readonly<Record<UsProduct, { name: string; url: string
 /** A page with the tool's UTM tag. */
 const tagged = (url: string, medium: UsProductMedium) => `${url}?utm_source=health-tool&utm_medium=${medium}`;
 
+/** The only hosts a product link may open, by client (US-80 AC21): https, the host itself or its `www.`, nothing
+ *  else. The engine drops any other link where it builds the list, and each client checks again where it opens one. */
+export const PRODUCT_LINK_HOSTS: Readonly<Record<UsProductMedium, readonly string[]>> = {
+  ios: ['microvitamin.com', 'potassiumfiber.com'],
+  web: ['microvitamin.com', 'potassiumfiber.com', 'amzn.to'],
+};
+
+/** Whether `url` may open as a product link on `medium`: https, no user, password or port, and a host on the list
+ *  (exact, or with one leading `www.`). A look-alike (microvitamin.com.evil.example, a trailing dot, userinfo) fails. */
+export function productLinkAllowed(url: string, medium: UsProductMedium): boolean {
+  // A string check, not `URL`: the iPhone's JavaScriptCore has no URL global. The authority before the first / ? or #
+  // must be a bare host name: no user, password, port, percent sign, backslash or space can pass.
+  const authority = /^https:\/\/([^/?#]*)(?:[/?#][^\s\\]*)?$/i.exec(url)?.[1].toLowerCase();
+  if (!authority || !/^[a-z0-9.-]+$/.test(authority)) return false;
+  const host = authority.startsWith('www.') ? authority.slice(4) : authority;
+  return PRODUCT_LINK_HOSTS[medium].includes(host);
+}
+
+/** A product's link as the list carries it, or none when its host is not on the list. */
+const checked = (link: { label: string; url: string }, medium: UsProductMedium) => (productLinkAllowed(link.url, medium) ? link : null);
+
 /** The product page with the tool's UTM tag. */
 export function usProductUrl(product: UsProduct, medium: UsProductMedium): string {
   return tagged(US_PRODUCTS[product].url, medium);
@@ -69,20 +90,20 @@ function productRow(words: ProductWords, cards: Cards, medium: UsProductMedium):
   return {
     key: words.key, name: words.name, title: words.name, line: words.line, card: null, dose: false,
     product: {
-      product, image: null, headline: words.headline, subline: words.subline, points: words.points, lines: words.lines,
-      link: { label: words.button, url: usProductUrl(product, medium) }, linkNote: null,
+      product, image: words.image, safety: [...words.safety], headline: words.headline, subline: words.subline, points: words.points, lines: words.lines,
+      link: checked({ label: words.button, url: usProductUrl(product, medium) }, medium), linkNote: null,
       inside: words.inside.map(({ title, cardId, note }) => ({ title, card: cardId ? usCard(cards, cardId) : null, note: note ?? null })),
     },
   };
 }
 
-/** The drink's row (US-80 AC4): its nutrients, the full warning and the profit line; no explainer, no dose. */
+/** The drink's row (US-80 AC4): its full warning first, its nutrients and the profit line; no explainer, no dose. */
 function drinkRow(market: string, medium: UsProductMedium): SupplementMenuRow {
   return {
     key: DRINK.key, name: DRINK.name, title: DRINK.name, line: null, card: null, dose: false,
     product: {
-      product: DRINK.key, image: null, headline: null, subline: null, points: [], lines: [...DRINK.lines],
-      link: { label: DRINK.button, url: tagged(market === 'US' ? DRINK.usUrl : DRINK.url, medium) }, linkNote: null, inside: [],
+      product: DRINK.key, image: DRINK.image, safety: [...DRINK.safety], headline: null, subline: null, points: [], lines: [...DRINK.lines],
+      link: checked({ label: DRINK.button, url: tagged(market === 'US' ? DRINK.usUrl : DRINK.url, medium) }, medium), linkNote: null, inside: [],
     },
   };
 }
@@ -97,8 +118,8 @@ function omega3Row(cards: Cards, posture: SupplementListContext['posture'], medi
   return {
     key: OMEGA3.key, name: OMEGA3.name, title: OMEGA3.title, line: OMEGA3.line, card: null, dose: false,
     product: {
-      product: OMEGA3.key, image: null, headline: null, subline: null, points: [], lines: [],
-      link: medium === 'web' ? { ...OMEGA3.link } : null, linkNote: medium === 'web' ? OMEGA3.linkNote : null,
+      product: OMEGA3.key, image: OMEGA3.image, safety: [...OMEGA3.safety], headline: null, subline: null, points: [], lines: [],
+      link: medium === 'web' ? checked({ ...OMEGA3.link }, medium) : null, linkNote: medium === 'web' ? OMEGA3.linkNote : null,
       inside: [{ title: 'Omega-3', card: usCard(cards, 'supplement-omega3'), note: null }],
     },
   };

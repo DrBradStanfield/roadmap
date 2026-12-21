@@ -204,6 +204,44 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertEqual(AppStoreCountry.remember(nil, in: defaults), "NZL", "a nil storefront keeps the saved code")
         XCTAssertEqual(defaults.string(forKey: AppStoreCountry.key), "NZL")
     }
+
+    /// AC21: a product link opens only on https microvitamin.com or potassiumfiber.com, or their www.; every look-alike fails.
+    func testAProductLinkOpensOnlyOnAListedHost_US80_AC21() throws {
+        let cases: [(String, Bool)] = [
+            ("https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=ios", true),
+            ("https://www.microvitamin.com/products/sleep", true),
+            ("https://potassiumfiber.com?utm_source=health-tool&utm_medium=ios", true),
+            ("HTTPS://MicroVitamin.COM/products/microvitamin", true),
+            ("http://microvitamin.com/products/microvitamin", false),
+            ("https://microvitamin.com.evil.example/products", false),
+            ("https://evilmicrovitamin.com/", false),
+            ("https://shop.microvitamin.com/", false),
+            ("https://www.www.microvitamin.com/", false),
+            ("https://microvitamin.com./products", false),
+            ("https://microvitamin.com@evil.example/", false),
+            ("https://user:pass@microvitamin.com/", false),
+            ("https://microvitamin.com:8443/", false),
+            ("https://amzn.to/3DslHpb", false),
+            ("javascript:alert(1)", false),
+        ]
+        for (text, allowed) in cases {
+            let url = try XCTUnwrap(URL(string: text), text)
+            XCTAssertEqual(ProductLinks.allows(url), allowed, text)
+        }
+    }
+
+    /// AC19, AC22: the US Powder card carries its safety text and a photo the app holds; Sleep carries no safety text.
+    func testAProductCardCarriesItsSafetyTextAndPhoto_US80_AC19_AC22() throws {
+        let engine = try HealthEngine()
+        let us = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: []), storefront: "USA"))
+        let powder = try XCTUnwrap(us.rows.first { $0.key == "microvitamin_plus" }?.product)
+        XCTAssertEqual(powder.safety?.count, 1)
+        XCTAssertTrue(powder.safety?.first?.hasPrefix("If you take Warfarin") == true)
+        XCTAssertEqual(us.rows.first { $0.key == "sleep" }?.product?.safety, [])
+        for row in us.rows { XCTAssertNotNil(ProductPhoto.image(row.product?.image), row.key) }
+        XCTAssertNil(ProductPhoto.image("not-a-photo.png"))
+        XCTAssertNil(ProductPhoto.image(nil))
+    }
 }
 
 /// Set once from an observation's onChange, read after on the main actor.

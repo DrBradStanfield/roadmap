@@ -134,7 +134,12 @@ struct SuggestionRow: View {
     var dismiss: AlcoholDismiss?
     /// Drawn under the details when opened (a product's card, an explainer's line).
     var extra: AnyView?
-    @State private var expanded = false
+    /// Drawn before the title, outside its button (a supplement list row's tick), so the opened card takes the full width.
+    var lead: AnyView?
+    /// Whether it is open, when the caller holds it (a supplement list row's floating Close, US-80 AC20); else its own.
+    var open: Binding<Bool>?
+    @State private var ownExpanded = false
+    private var expanded: Bool { open?.wrappedValue ?? ownExpanded }
     /// Dismiss's question and "I still drink"'s line, changed only through `send`.
     @State private var dismissFlow = AlcoholDismissFlow.idle
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -145,8 +150,8 @@ struct SuggestionRow: View {
     }
 
     /// A row whose title and line are given apart from the card it opens (a supplement list row, US-80).
-    init(title: String, line: String? = nil, details: Suggestion?, extra: AnyView? = nil) {
-        (self.title, self.line, self.details, self.extra) = (title, line, details, extra)
+    init(title: String, line: String? = nil, details: Suggestion?, extra: AnyView? = nil, lead: AnyView? = nil, open: Binding<Bool>? = nil) {
+        (self.title, self.line, self.details, self.extra, self.lead, self.open) = (title, line, details, extra, lead, open)
     }
 
     /// Takes the next Dismiss state; a chosen answer goes to the dialog's own save.
@@ -168,38 +173,43 @@ struct SuggestionRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Button {
-                withAnimation(.spring(duration: 0.35, bounce: 0.2)) { expanded.toggle() }
-            } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(title)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                            // Its full height in a scrolling list, never clipped at the card's foot (Brad 2026-12-10).
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if !typeSize.isAccessibilitySize { sourcesMark }
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                            .rotationEffect(.degrees(expanded ? 180 : 0))
-                            .accessibilityHidden(true)
+            HStack(alignment: .top, spacing: 0) {
+                lead
+                Button {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                        if let open { open.wrappedValue.toggle() } else { ownExpanded.toggle() }
                     }
-                    if let line {
-                        Text(line).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(title)
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                                // Its full height in a scrolling list, never clipped at the card's foot (Brad 2026-12-10).
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if !typeSize.isAccessibilitySize { sourcesMark }
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                                .rotationEffect(.degrees(expanded ? 180 : 0))
+                                .accessibilityHidden(true)
+                        }
+                        if let line {
+                            Text(line).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        // At accessibility sizes the mark goes under the title, so the title keeps its width.
+                        if typeSize.isAccessibilitySize { sourcesMark }
                     }
-                    // At accessibility sizes the mark goes under the title, so the title keeps its width.
-                    if typeSize.isAccessibilitySize { sourcesMark }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                .buttonStyle(PressableStyle())
+                .sensoryFeedback(.selection, trigger: expanded)
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                .accessibilityHint(expanded ? "Collapses the details" : "Shows the details")
+                .accessibilityIdentifier("plan.suggestion")
             }
-            .buttonStyle(PressableStyle())
-            .sensoryFeedback(.selection, trigger: expanded)
-            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-            .accessibilityHint(expanded ? "Collapses the details" : "Shows the details")
-            .accessibilityIdentifier("plan.suggestion")
 
             if expanded {
                 VStack(alignment: .leading, spacing: 12) {

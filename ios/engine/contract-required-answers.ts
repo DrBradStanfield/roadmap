@@ -35,9 +35,10 @@ const suggestions = z.array(suggestion);
 // US-80: the suggested supplement list as the record ticks it (health-core supplement-list.ts shownSupplements).
 const point = z.object({ text, sources: z.array(reference) }).check(z.meta({ id: 'SupplementPoint' }));
 const inside = z.object({ title: text, card: maybe(suggestion), note: word }).check(z.meta({ id: 'SupplementInsideRow' }));
-// Not read by the phone: `image` (none bundled yet) and `linkNote` (the web's Amazon commission line).
+// Not read by the phone: `linkNote` (the web's Amazon commission line). `image` is an asset catalog name plus its extension.
 const productCard = z.object({
   product: text, headline: word, subline: word, points: z.array(point), lines: strings, link: maybe(reference), inside: z.array(inside),
+  image: word, safety: maybe(strings),
 }).check(z.meta({ id: 'SupplementProductCard' }));
 const listRow = z.object({
   key: text, name: text, title: text, line: word, card: maybe(suggestion), dose: flag,

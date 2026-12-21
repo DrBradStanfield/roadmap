@@ -20,8 +20,10 @@ export interface SupplementInsideRow { title: string; card: Suggestion | null; n
 export interface SupplementProductCard {
   /** The product word the usage events carry (us-products.ts UsProduct). */
   product: string;
-  /** A photo's path, none until one is bundled. */
+  /** The photo's file name (us-product-cards.ts), drawn at the top of the opened card; none for a product without one. */
   image: string | null;
+  /** The safety sentences its ingredients' explainers carry, verbatim, drawn first in the opened card (owner 2026-12-21). */
+  safety: string[];
   headline: string | null;
   subline: string | null;
   points: SupplementPoint[];

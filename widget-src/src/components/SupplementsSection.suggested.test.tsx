@@ -163,7 +163,7 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
     expect(within(card as HTMLElement).getByRole('link', { name: /Kreider 2017/ }).getAttribute('href')).toBe('https://doi.org/10.1186/s12970-017-0173-z');
     expect(card.querySelector('.supplement-inside-title')!.textContent).toBe('What\'s inside, and why');
     // An ingredient with no explainer is a row of the same list, a heading with nothing to open.
-    const plain = within(card as HTMLElement).getByRole('heading', { name: 'Psyllium husk, 2.5 g' });
+    const plain = within(card as HTMLElement).getByRole('heading', { name: 'Acacia fiber, 5 g' });
     expect([plain.closest('.supplement-inside') !== null, within(plain).queryByRole('button')]).toEqual([true, null]);
     expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['suggestion_opened'], ['us_product_shown', { product: 'microvitamin_plus' }]]);
     // An ingredient row opens its US explainer, and the multivitamin core its COSMOS line.
@@ -209,6 +209,42 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
     expect(container.textContent).not.toContain('Food and Drug Administration');
     cleanup();
     expect(draw(menu(null)).container.querySelector('.us-ownership')).toBeNull();
+  });
+});
+
+describe('US-80 AC19, AC21, AC22: an opened product card\'s photo, safety text and link', () => {
+  it('AC22, AC19: the photo comes first, decorative, in its fixed box; the safety text is the first words in the card', () => {
+    const { container } = draw(menu('US'));
+    open(/^MicroVitamin\+ Powder/);
+    const card = container.querySelector('.supplement-product')!;
+    const [first, second] = [...card.children];
+    expect(first.className).toBe('supplement-product-photo');
+    const img = first.querySelector('img')!;
+    expect([img.getAttribute('alt'), img.getAttribute('width'), img.getAttribute('height')]).toEqual(['', '180', '180']);
+    expect(img.getAttribute('src')).toMatch(/\/supplement-powder\.png$/);
+    expect([second.className, second.textContent]).toEqual(['supplement-safety', expect.stringMatching(/^If you take Warfarin \(Coumadin, Marevan\)/)]);
+  });
+
+  it('AC19: the drink\'s warning is drawn once, first; Sleep has no safety text', () => {
+    const { container } = draw(menu('US'));
+    open(/^Potassium Fiber Drink/);
+    const safety = [...container.querySelectorAll('.supplement-safety')].map(e => e.textContent);
+    expect(safety).toEqual([expect.stringMatching(/^Contains 500 mg of added potassium per serving/)]);
+    expect(container.textContent!.split('Contains 500 mg of added potassium').length).toBe(2);
+    cleanup();
+    const sleep = draw(menu('US'));
+    open(/^Sleep/);
+    expect(sleep.container.querySelector('.supplement-safety')).toBeNull();
+  });
+
+  it('AC21: a link to a host off the list is not drawn; AC22: a photo name that is a path or a site draws no photo', () => {
+    const base = menu('US');
+    const powder = base.rows[0];
+    const bad = { ...base, rows: [{ ...powder, product: { ...powder.product!, image: 'https://evil.example/x.png', link: { label: 'See MicroVitamin+', url: 'https://microvitamin.com.evil.example/' } } }] };
+    const { container } = draw(bad);
+    open(/^MicroVitamin\+ Powder/);
+    expect(screen.queryByRole('link', { name: 'See MicroVitamin+' })).toBeNull();
+    expect(container.querySelector('.supplement-product-photo')).toBeNull();
   });
 });
 

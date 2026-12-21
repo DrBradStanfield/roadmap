@@ -86,6 +86,12 @@ final class ReviewScreenshots: XCTestCase {
                 scrollUntil(d3, isAbove: 0.25)
                 shoot("supplements D3 and K2 explainer")
             } else { note("no D3 and K2 row") }
+            // US-80 AC20: part way down the long opened card, the floating Close sits above the tab bar; it shuts the card.
+            app.swipeDown(velocity: .slow)
+            sleep(1)
+            shoot("supplements floating close")
+            let close = app.buttons["supplements.floatingClose"]
+            if close.exists { close.tap(); sleep(2); shoot("supplements after floating close") } else { note("no floating Close") }
         } else { note("no Capsules row") }
         for _ in 0..<30 { app.swipeUp(velocity: .fast) }
         sleep(1)

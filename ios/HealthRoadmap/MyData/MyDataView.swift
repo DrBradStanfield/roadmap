@@ -49,6 +49,8 @@ struct MyDataView: View {
     @State private var page: HealthPage?
     @State private var pageBuiltFor: Int?
     @State private var saves = 0
+    /// Where the list stops showing above the tab bar, for a supplement card's floating Close (US-80 AC20).
+    @State private var listBottom: CGFloat?
     @State private var medicines = MedicationPage()
     /// A picker's edit is landing: the pickers wait, so a quick change back is never lost.
     @State var picking = false
@@ -222,7 +224,8 @@ struct MyDataView: View {
             let list = data.supplements.list?.value
             supplementsTopic(page, parts: parts, listed: list != nil) {
                 if let list {
-                    SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) })
+                    SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) },
+                                                reveal: { key in withAnimation { proxy.scrollTo(key, anchor: .top) } })
                 } else {
                     SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
                                        saved: saved, show: { send(.show($0)) })
@@ -243,6 +246,8 @@ struct MyDataView: View {
         // The title where a large title sits, not under the list's top margin (Brad, round 7).
         .contentMargins(.top, 0, for: .scrollContent)
         .contentMargins(.bottom, 12, for: .scrollContent) // The footer clears the floating tab bar (US-73).
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY - $0.safeAreaInsets.bottom } action: { listBottom = $0 }
+        .environment(\.listVisibleBottom, listBottom)
         // The worked-out rows read their engine series once per screen drawn (US-73 AC7), then
         // the page is built from them.
         .task(id: Self.pageKey(store)) {

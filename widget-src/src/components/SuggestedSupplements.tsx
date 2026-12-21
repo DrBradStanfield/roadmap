@@ -8,13 +8,23 @@ import { typedSupplementName } from '@roadmap/health-core/supplement-sheet';
 import { SuggestionCard } from './PlanCards';
 import { trackProductEvent } from '../lib/server-api';
 import { scrollToTop, stickyTop } from '../lib/reveal';
-import type { UsProduct } from '@roadmap/health-core/us-products';
+import { productLinkAllowed, type UsProduct } from '@roadmap/health-core/us-products';
 
-/** A product's card body: photo, headline, sub-line, cited points, lines, its link, then what is inside. Never printed. */
+/** A photo's address: a plain file name the Shopify build serves beside this bundle (extensions/health-tool-widget/assets),
+ *  never a path or another site. The Pages build shows no product, so it ships no photo. */
+export function productPhotoUrl(name: string | null): string | null {
+  return name && /^[a-z0-9-]+\.(png|jpg)$/.test(name) ? new URL(name, import.meta.url).href : null;
+}
+
+/** A product's card body: photo, its safety text first, headline, sub-line, cited points, lines, its link (only to a
+ *  listed host, US-80 AC21), then what is inside. Never printed. */
 function ProductBody({ product, inside }: { product: SupplementProductCard; inside: string }) {
+  const photo = productPhotoUrl(product.image);
+  const link = product.link && productLinkAllowed(product.link.url, 'web') ? product.link : null;
   return (
     <div className="supplement-product no-print">
-      {product.image && <img className="supplement-product-image" src={product.image} alt=""/>}
+      {photo && <div className="supplement-product-photo"><img src={photo} alt="" width={180} height={180}/></div>}
+      {product.safety.map(line => <p key={line} className="supplement-safety">{line}</p>)}
       {product.headline && <p className="supplement-product-headline">{product.headline}</p>}
       {product.subline && <p className="supplement-product-subline">{product.subline}</p>}
       {product.points.length > 0 && <ul className="supplement-product-points">
@@ -26,9 +36,9 @@ function ProductBody({ product, inside }: { product: SupplementProductCard; insi
         </li>)}
       </ul>}
       {product.lines.map(line => <p key={line} className="supplement-product-line">{line}</p>)}
-      {product.link && <a className="supplement-product-link" href={product.link.url} target="_blank" rel="noopener"
+      {link && <a className="supplement-product-link" href={link.url} target="_blank" rel="noopener"
         onClick={() => trackProductEvent('us_product_link_clicked', { product: product.product as UsProduct })}>
-        {product.link.label}<span aria-hidden="true"> ↗</span>
+        {link.label}<span aria-hidden="true"> ↗</span>
       </a>}
       {product.linkNote && <p className="supplement-product-note">{product.linkNote}</p>}
       {product.inside.length > 0 && <>

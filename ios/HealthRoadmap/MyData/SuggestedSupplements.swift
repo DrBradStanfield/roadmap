@@ -15,6 +15,8 @@ struct SuggestedSupplementsSection: View {
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     /// Opens a supplement's sheet or the add sheet, held by MyDataView (US-73 AC17).
     let show: (MyDataView.Up) -> Void
+    /// Scrolls My health to a row by its key: a card closed from its floating Close comes back into view (US-80 AC20).
+    var reveal: (String) -> Void = { _ in }
     /// A tick, an untick or a "Which one?" name: one save at a time; a refusal's words show in the alert.
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
@@ -52,20 +54,27 @@ struct SuggestedSupplementsSection: View {
         }
     }
 
-    /// Rows in one card, the plan cards' ground and hairlines, under an optional heading ("Not in the capsules").
+    /// Rows in one card, the plan cards' ground and hairlines, under an optional heading ("Not in the capsules"). Each row
+    /// is its own list row, with the card's corners on the first and last, so a closed card can be scrolled back to.
     private func rowsCard(_ rows: [SupplementListRow], heading: String? = nil) -> some View {
         Section {
-            VStack(alignment: .leading, spacing: 0) {
-                CardRows(rows) { row in
+            ForEach(rows) { row in
+                let first = row.id == rows.first?.id, last = row.id == rows.last?.id
+                VStack(alignment: .leading, spacing: 0) {
+                    if !first { Divider().padding(.leading, 16) }
                     SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == row.key }, busy: state.busy,
                                            tick: { save(Self.edit(row, ticked: $0, supplements: supplements)) },
-                                           rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) })
+                                           rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) },
+                                           closed: { reveal(row.key) })
                 }
+                .background(Color(.secondarySystemGroupedBackground), in: UnevenRoundedRectangle(
+                    topLeadingRadius: first ? 20 : 0, bottomLeadingRadius: last ? 20 : 0,
+                    bottomTrailingRadius: last ? 20 : 0, topTrailingRadius: first ? 20 : 0, style: .continuous))
+                .listRowInsets(EdgeInsets(top: first ? 6 : 0, leading: 0, bottom: last ? 6 : 0, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .id(row.key)
             }
-            .cardGround()
-            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
         } header: {
             if let heading { PartHeading(text: heading) }
         }
@@ -131,16 +140,20 @@ private struct SuggestedSupplementRow: View {
     let tick: (Bool) -> Void
     let rename: (String) -> Void
     let openDose: (SupplementsView.Row) -> Void
+    /// After the floating Close shuts the card: the list scrolls the row back into view.
+    let closed: () -> Void
+    @State private var open = false
+    @Environment(\.listVisibleBottom) private var visibleBottom
+    @ScaledMetric private var closeHeight: CGFloat = 44
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 0) {
-                SupplementTick(title: row.title, ticked: row.ticked, busy: busy, action: { tick(!row.ticked) })
-                    .padding(.top, 6)
-                SuggestionRow(title: row.title, line: row.line, details: row.card,
-                              extra: row.product.map { AnyView(SupplementProductBody(product: $0, words: words)) })
-                    .padding(.leading, -8)
-            }
+            // The tick leads the title row; the opened card below takes the card's full width (owner 2026-12-21).
+            SuggestionRow(title: row.title, line: row.line, details: row.card,
+                          extra: row.product.map { AnyView(SupplementProductBody(product: $0, words: words)) },
+                          lead: AnyView(SupplementTick(title: row.title, ticked: row.ticked, busy: busy, action: { tick(!row.ticked) })
+                            .padding(.top, -10).padding(.leading, -16).padding(.trailing, 8)),
+                          open: $open)
             if row.ticked, row.dose, let active {
                 VStack(alignment: .leading, spacing: 8) {
                     Button { openDose(active) } label: { SupplementRow(row: active) }
@@ -152,7 +165,38 @@ private struct SuggestedSupplementRow: View {
                 .padding([.trailing, .bottom], 16)
             }
         }
+        .overlay(alignment: .topTrailing) { if open { floatingClose } }
     }
+
+    /// While the opened card runs past the bottom of the screen, a Close sits just above the tab bar, so the card can be
+    /// shut without scrolling to its end (owner 2026-12-21); it closes the card and brings the row back into view.
+    private var floatingClose: some View {
+        GeometryReader { geometry in
+            let frame = geometry.frame(in: .global)
+            if let bottom = visibleBottom, frame.maxY > bottom + 8, frame.minY < bottom - closeHeight * 3 {
+                Button {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) { open = false }
+                    closed()
+                } label: {
+                    Text("Close").font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16).frame(minHeight: closeHeight)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .shadow(radius: 4, y: 2)
+                .accessibilityLabel("Close \(row.title)")
+                .accessibilityIdentifier("supplements.floatingClose")
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, 16)
+                .offset(y: bottom - frame.minY - closeHeight - 12)
+            }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The y, in the window, where My health's list stops showing (the tab bar's top); nil outside My health.
+    @Entry var listVisibleBottom: CGFloat? = nil
 }
 
 /// A tick: 44 points square, its state said to VoiceOver as ticked or not, the row's title as its label.
@@ -209,14 +253,26 @@ private struct WhichOne: View {
     }
 }
 
-/// A product's card (US-80 AC8): headline, sub-line, the evidence points with their sources, its lines, its link, then
-/// "What's inside, and why", each row opening its explainer. The engine's words only; the link opens the browser.
+/// A product's card (US-80 AC8): its photo, its safety text first (AC19), headline, sub-line, the evidence points with
+/// their sources, its lines, its link, then "What's inside, and why", each row opening its explainer. The engine's words
+/// only; the link opens the browser, and only on a listed host (AC21).
 struct SupplementProductBody: View {
     let product: SupplementProductCard
     let words: SupplementListWords
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            // Decorative: VoiceOver reads the safety text first.
+            if let photo = ProductPhoto.image(product.image) {
+                // On a white tile in both modes: the two JPEG photos have a white ground, which would show as a box on
+                // the dark card.
+                Image(uiImage: photo).resizable().scaledToFit()
+                    .frame(width: 144, height: 144)
+                    .padding(8)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            ForEach(product.safety ?? [], id: \.self) { NoteCallout(text: $0) }
             if let headline = product.headline { Text(headline).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
             if let subline = product.subline { Text(subline).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
             ForEach(product.points, id: \.text) { point in
@@ -226,7 +282,7 @@ struct SupplementProductBody: View {
                 }
             }
             ForEach(product.lines, id: \.self) { Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-            if let link = product.link, link.url.scheme?.lowercased() == "https" {
+            if let link = product.link, ProductLinks.allows(link.url) {
                 Link(destination: link.url) {
                     Text("\(link.label) ↗").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
@@ -257,6 +313,27 @@ struct SupplementProductBody: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The hosts a product link may open on the iPhone: health-core's PRODUCT_LINK_HOSTS.ios, pinned to it by
+/// ios/engine/product-links.test.ts. https only, the host itself or its `www.`, no user, password or port (US-80 AC21).
+enum ProductLinks {
+    static let hosts = ["microvitamin.com", "potassiumfiber.com"]
+
+    static func allows(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil, url.port == nil,
+              var host = url.host(percentEncoded: false)?.lowercased() else { return false }
+        if host.hasPrefix("www.") { host.removeFirst(4) }
+        return hosts.contains(host)
+    }
+}
+
+/// A product's photo from the asset catalog, by the stem of the engine's file name; nil for a name it does not hold.
+enum ProductPhoto {
+    static func image(_ name: String?) -> UIImage? {
+        guard let name, let stem = name.split(separator: ".").first else { return nil }
+        return UIImage(named: String(stem))
     }
 }
 

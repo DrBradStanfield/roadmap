@@ -126,14 +126,21 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
     expect(notes).toEqual(['Multivitamin-mineral core', 'Multivitamin-mineral core']);
     const tmg = powder.product!.inside.find((r) => r.title === 'TMG, 500 mg')!.card!;
     expect(tmg.description).toBe('Small trials suggest TMG may improve strength and power.');
-    for (const title of ['Taurine, 1 g', 'Lycopene, 10 mg']) {
+    for (const title of ['Taurine 2.09 g, from 224 mg of magnesium as taurinate', 'Lycopene, 10 mg']) {
       expect(powder.product!.inside.find((r) => r.title === title)!.card!.references, title).toEqual([]);
     }
-    expect(powder.product!.inside.find((r) => r.title === 'Psyllium husk, 2.5 g')!.card).toBeNull();
+    // Version 9 (products.md): no psyllium and no standalone taurine; the acacia fiber row makes no claim.
+    expect(powder.product!.inside.map((r) => r.title)).toEqual([
+      'Creatine monohydrate, 5 g', 'Hyaluronic acid, 200 mg', 'Lutein 10 mg and zeaxanthin 2 mg', 'Collagen peptides, 10 g',
+      'Vitamin D3 25 mcg (1,000 IU) and vitamin K2 90 mcg', 'Multivitamin-mineral core', 'Taurine 2.09 g, from 224 mg of magnesium as taurinate',
+      'TMG, 500 mg', 'CDP-choline, 500 mg', 'Lycopene, 10 mg', 'Acacia fiber, 5 g']);
+    expect(powder.product!.inside.find((r) => r.title === 'Acacia fiber, 5 g')).toEqual({ title: 'Acacia fiber, 5 g', card: null, note: null });
+    expect(JSON.stringify(powder.product)).not.toMatch(/psyllium|12\.5 g|126 mg|version 8|regular/i);
+    expect(powder.product!.points[2].text).toBe('Collagen peptides 10 g, within the 0.5 to 10 g a day that trials used. Collagen peptides may support skin hydration and elasticity.');
     // The warfarin line sits in the D3 and K2 explainer.
     const k2 = powder.product!.inside.find((r) => r.title.startsWith('Vitamin D3'))!.card!;
     expect(k2.description).toMatch(/warfarin/);
-    expect(capsules.product!.lines).toEqual(['Creatine, collagen and fiber are not in the capsules. MicroVitamin+ Powder has all three in one scoop. Its core is version 8, so some doses differ. Take the Powder or the Capsules, not both.']);
+    expect(capsules.product!.lines).toEqual(['Creatine, collagen and fiber are not in the capsules. MicroVitamin+ Powder has all three in one scoop. It has the same 25 core ingredients, with more magnesium. Take the Powder or the Capsules, not both.']);
   });
 
   it('AC12: omega-3 on the web carries the Amazon link and its commission line; the iPhone neither; the brand posture neither, and no Dr Brad', () => {
@@ -161,7 +168,8 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
       expect(keys(list), market).toEqual([...SUGGESTED_SUPPLEMENTS.map((r) => r.key), 'potassium_fiber_drink']);
       const drink = list.rows.at(-1)!;
       expect(drink.product!.link!.url).toBe('https://potassiumfiber.com?utm_source=health-tool&utm_medium=web');
-      expect(drink.product!.lines[1]).toBe('Contains 500 mg of added potassium per serving (1,000 mg at the two-scoop daily maximum). Talk to your doctor before using this product if you have kidney disease, if you have been told to limit potassium, or if you take an angiotensin converting enzyme inhibitor (often called an ACE inhibitor), an angiotensin receptor blocker, a potassium-sparing diuretic, or any other potassium supplement. Not for children. Keep out of reach of children. If you are pregnant or breastfeeding, ask your doctor first.');
+      expect(drink.product!.safety[0]).toBe('Contains 500 mg of added potassium per serving (1,000 mg at the two-scoop daily maximum). Talk to your doctor before using this product if you have kidney disease, if you have been told to limit potassium, or if you take an angiotensin converting enzyme inhibitor (often called an ACE inhibitor), an angiotensin receptor blocker, a potassium-sparing diuretic, or any other potassium supplement. Not for children. Keep out of reach of children. If you are pregnant or breastfeeding, ask your doctor first.');
+      expect(drink.product!.lines).toEqual(['Each scoop has 8 g of fiber (29% of the Daily Value) and 500 mg of potassium (11% of the Daily Value).', 'Brad Stanfield owns the company that sells this drink and profits from its sale.']);
       expect([drink.card, drink.product!.inside, drink.dose]).toEqual([null, [], false]);
       expect(list.lines).toEqual([]);
       // No new copy outside the US names Dr Brad (owner's ruling G3).

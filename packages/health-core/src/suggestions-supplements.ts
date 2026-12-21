@@ -6,13 +6,15 @@ import type { SuggestionContext } from './suggestions-context';
 
 // Supplement card text, in pieces, so each US variant below is the card's own
 // text minus what it drops, never a second copy (US-61 AC3).
-const BASE_K2 = 'If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.';
+export const BASE_K2 = 'If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.';
 const CREATINE_STRENGTH = 'One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training.';
 const LUTEIN_PIGMENT = 'Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density.';
 const LUTEIN_AREDS = 'In the AREDS trial, a formula containing beta-carotene slowed the progression of macular degeneration. In AREDS2, lutein and zeaxanthin worked as well as beta-carotene, without beta-carotene\'s lung cancer signal in former smokers.';
 const TMG_HOMOCYSTEINE = 'TMG lowers blood homocysteine, according to a meta-analysis of randomized trials.';
 const OMEGA3_HEART = 'A meta-analysis found omega-3 (EPA/DHA) reduces cardiovascular events and cardiac death.';
-const OMEGA3_DOSE = 'Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. If you have atrial fibrillation or take a blood thinner, check with your doctor first.';
+/** The omega-3 card's safety line (US-80: drawn first in the Omega-3 product card, and in the brand row's criteria). */
+export const OMEGA3_SAFETY = 'If you have atrial fibrillation or take a blood thinner, check with your doctor first.';
+const OMEGA3_DOSE = `Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. ${OMEGA3_SAFETY}`;
 const OMEGA3_BRAIN = 'In one trial (VITACOG), B vitamins slowed brain atrophy only with good omega-3 levels; another (FACIT) found the reverse. WHO\'s 2026 guideline recommends against omega-3 supplements to reduce the risk of cognitive decline and dementia in people without a diagnosed deficiency, a strong recommendation based on moderate-certainty evidence. It did not consider the omega-3 analyses of VITACOG or FACIT. It does not address omega-3 for heart health.';
 
 /**
