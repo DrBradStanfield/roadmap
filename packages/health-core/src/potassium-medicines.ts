@@ -13,13 +13,15 @@ export const POTASSIUM_RAISING_MEDICINES = {
 } as const;
 
 const GENERIC = word(Object.values(POTASSIUM_RAISING_MEDICINES).flat().join('|'));
-/** A potassium salt (chloride, citrate, gluconate, bicarbonate), "potassium supplement", or "potassium" with no word
- *  after it but a dose or punctuation. "Potassium iodide" and "Potassium Fiber Drink" do not match. */
-const POTASSIUM = word('potassium(?:\\s+(?:chloride|citrate|gluconate|bicarbonate|supplements?)|(?!\\s*[\\p{L}\\p{M}]))');
+/** A potassium salt (chloride, citrate, gluconate, bicarbonate) or "potassium supplement" anywhere in the name, or a
+ *  name that starts with "potassium" and has no word after it but a dose or punctuation. A salt of another drug
+ *  ("penicillin V potassium"), "Potassium iodide" and "Potassium Fiber Drink" do not match. */
+const POTASSIUM_SALT = word('potassium\\s+(?:chloride|citrate|gluconate|bicarbonate|supplements?)');
+const POTASSIUM_ALONE = /^\s*potassium(?!\s*[\p{L}\p{M}])/iu;
 
 /** Whether a medicine or supplement name names one of the four classes: whole words, any case, so a combination
  *  ("lisinopril-hydrochlorothiazide", "sacubitril/valsartan") matches and a longer word holding a name does not. */
-export const namesPotassiumRaisingMedicine = (name: string): boolean => GENERIC.test(name) || POTASSIUM.test(name);
+export const namesPotassiumRaisingMedicine = (name: string): boolean => GENERIC.test(name) || POTASSIUM_SALT.test(name) || POTASSIUM_ALONE.test(name);
 
 /** Whether the record holds a current medicine (Health Records, as the medicine list reads it at `nowIso`) or an
  *  active supplement that names one of the four classes. A product row is never read: the drink's own row is one. */
