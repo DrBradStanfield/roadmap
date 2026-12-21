@@ -125,7 +125,8 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
       const answer = file.medications.find((m) => m.medicationKey === key);
       const matches = held?.drug && drugs.length === 1 && drugs[0] === held.drug;
       if (taking) {
-        if (matches && (dose == null || held.dose == null || (dose === held.dose && answer?.doseUnit === 'mg'))) continue;
+        // Skipped only when no dose is SAVED: a saved dose that reads as none still gets the record's dose (US-67 AC9).
+        if (matches && (dose == null || answer?.doseValue == null || (dose === held.dose && answer.doseUnit === 'mg'))) continue;
       } else if (takingClasses.has(key) || !matches || blockers.has(drugs[0]) ||
         !answer || !stopAppliesToAnswer(row, answer.updatedAt, now)) continue;
       if (remembered(row, target, taking)) continue;

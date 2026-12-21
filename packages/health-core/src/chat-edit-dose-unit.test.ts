@@ -119,3 +119,59 @@ describe('US-67 AC2b: a chat dose in micrograms is saved in mg when it is a plau
       .toEqual({ escalation: 'increase', summary: 'Semaglutide injection 0.25 mg', sheet: { kind: 'listed', mg: 0.25 } });
   });
 });
+
+describe('US-67 AC10: a chat dose with no unit is asked about only above the drug\'s highest listed dose', () => {
+  it.each([
+    ['glp1', 'semaglutide_injection', 250], // "250 of Ozempic"
+    ['glp1', 'Ozempic', 250],
+    ['glp1', 'semaglutide_injection', 2.5],
+    ['statin', 'atorvastatin', 81],
+    ['sglt2i', 'empagliflozin', 26],
+  ] as Array<[string, string, number]>)('%s %s %s with no unit: nothing is saved and the chat asks the person', (key, drug, dose) => {
+    expect(parseProposedEdit(MED, input(key, drug, dose))).toBeNull();
+    expect(medicationDoseAsk(MED, input(key, drug, dose))).toBe(DOSE_UNIT_ASK);
+    expect(round(input(key, drug, dose))).toEqual({ ask: DOSE_UNIT_ASK, saved: [] });
+  });
+
+  it.each([
+    ['statin', 'atorvastatin', 20], // "atorvastatin 20"
+    ['statin', 'atorvastatin', 80], // the highest listed dose
+    ['glp1', 'semaglutide_injection', 2.4],
+    ['glp1', 'semaglutide_injection', 0.1], // below the lowest: no floor without a unit
+    ['glp1', 'liraglutide', 250], // no listed doses: saved as stated
+    ['glp1', 'other', 250],
+  ] as Array<[string, string, number]>)('%s %s %s with no unit is saved as stated and nothing asks', (key, drug, dose) => {
+    const edit = parse(key, drug, dose);
+    expect([edit.doseValue, edit.doseUnit]).toEqual([dose, null]);
+    expect(medicationDoseAsk(MED, input(key, drug, dose))).toBeNull();
+    expect(round(input(key, drug, dose))).toEqual({ ask: null, saved: [edit] });
+  });
+
+  it('control: 250 mg of semaglutide states its unit, so it is kept as stated', () => {
+    expect([parse('glp1', 'semaglutide_injection', 250, 'mg').doseValue, medicationDoseAsk(MED, input('glp1', 'semaglutide_injection', 250, 'mg'))]).toEqual([250, null]);
+  });
+});
+
+describe('US-67 AC2b, unchanged on purpose', () => {
+  it.each([
+    ['ezetimibe', 'ezetimibe', 10000],
+    ['ezetimibe', 'yes', 10000],
+    ['bempedoic_acid', 'bempedoic_acid', 180000],
+  ] as Array<[string, string, number]>)('%s %s %s mcg (no dose in the three dose tables) keeps asking', (key, drug, dose) => {
+    expect(medicationDoseAsk(MED, input(key, drug, dose, 'mcg'))).toBe(DOSE_UNIT_ASK);
+    expect(round(input(key, drug, dose, 'mcg'))).toEqual({ ask: DOSE_UNIT_ASK, saved: [] });
+  });
+
+  it.each([
+    ['glp1', 'semaglutide_injection', 0.25, 'mg daily'], // a weekly injection: the suffix is dropped, the number kept
+    ['glp1', 'tirzepatide', 5, 'mg/day'],
+    ['statin', 'atorvastatin', 20, 'mg/week'],
+    ['statin', 'rosuvastatin', 10, 'mg daily'],
+    ['sglt2i', 'empagliflozin', 10, 'mg weekly'],
+    ['ezetimibe', 'ezetimibe', 10, 'mg/day'],
+  ] as Array<[string, string, number, string]>)('%s %s %s %s saves as that many mg for every medicine', (key, drug, dose, unit) => {
+    const edit = parse(key, drug, dose, unit);
+    expect([edit.doseValue, edit.doseUnit]).toEqual([dose, 'mg']);
+    expect(medicationDoseAsk(MED, input(key, drug, dose, unit))).toBeNull();
+  });
+});
