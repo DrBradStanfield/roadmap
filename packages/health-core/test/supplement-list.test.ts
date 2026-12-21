@@ -23,7 +23,7 @@ function cardsOf(birthYear?: number): Suggestion[] {
 const ADULT = cardsOf(1970);
 const adult = { age: 56 };
 const ctx = (market: string | null, extra: Partial<SupplementListContext> = {}): SupplementListContext =>
-  ({ results: adult, market, posture: 'doctor', medium: 'web', ...extra });
+  ({ results: adult, market, posture: 'doctor', medium: 'web', kidney: { eGFR: undefined, egfrOutdated: false }, ...extra });
 const active = (...keys: string[]) => keys.map((supplementKey) => ({ supplementKey, supplementName: `Named ${supplementKey}`, status: 'active' }));
 const menuFor = (market: string | null, extra: Partial<SupplementListContext> = {}): SupplementMenu =>
   productSupplementMenu(ADULT, ctx(market, extra)) ?? supplementMenu(ADULT);
@@ -194,8 +194,9 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
     for (const { cardId } of SUGGESTED_SUPPLEMENTS) expect(reached.has(cardId), cardId).toBe(true);
   });
 
-  it('the event words are each product\'s own word, which the server takes', () => {
-    expect(shownSupplements(menuFor('US'), []).rows.map((r) => r.product!.product)).toEqual([...US_PRODUCT_WORDS]);
+  it('the event words are each product\'s own word, which the server takes; the drink\'s is not one (AC26)', () => {
+    expect(shownSupplements(menuFor('US'), []).rows.map((r) => r.product!.product)).toEqual([...US_PRODUCT_WORDS, DRINK.product]);
+    expect(US_PRODUCT_WORDS as readonly string[]).not.toContain(DRINK.product);
   });
 });
 
@@ -282,7 +283,8 @@ it('US-80 AC15: the cases fixture the iPhone replays matches the table', () => {
   const minorCards = cardsOf(2015);
   const out = CASES.map(({ name, market, posture, medium, minor, ticked, named }) => {
     const cards = minor ? minorCards : ADULT;
-    const context: SupplementListContext = { results: minor ? { age: 11, knownMinor: true } : adult, market, posture: posture ?? 'doctor', medium: medium ?? 'web' };
+    const context: SupplementListContext = { results: minor ? { age: 11, knownMinor: true } : adult, market, posture: posture ?? 'doctor', medium: medium ?? 'web',
+      kidney: { eGFR: undefined, egfrOutdated: false } };
     const records = active(...ticked).map((r) => ({ ...r, supplementName: named?.[r.supplementKey] ?? r.supplementName }));
     const list = shownSupplements(productSupplementMenu(cards, context) ?? supplementMenu(cards), records);
     const row = (r: ShownSupplements['rows'][number]) => ({ key: r.key, title: r.title, ticked: r.ticked, savedKey: r.savedKey,

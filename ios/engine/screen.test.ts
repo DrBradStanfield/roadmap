@@ -21,9 +21,10 @@ import { phonePlanRows } from '../../packages/health-core/src/record-plan-rows';
 
 vi.mock('../../packages/health-core/src/record-plan', async (original) => {
   const real = await original<typeof recordPlanModule>();
-  return { ...real, computeRecordPlan: vi.fn(real.computeRecordPlan) };
+  return { ...real, recordPlanWithKidney: vi.fn(real.recordPlanWithKidney) };
 });
-const computeRecordPlan = vi.mocked(recordPlanModule.computeRecordPlan);
+// The screen plans through recordPlanWithKidney (the plan and the eGFR the supplement list reads, US-80 AC26).
+const planOnce = vi.mocked(recordPlanModule.recordPlanWithKidney);
 const NOW = '2026-10-21T08:00:00.000Z';
 const sample = readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8');
 const UNITS = '{"hba1c":"conventional","ldl":"conventional"}';
@@ -45,7 +46,7 @@ const noDrink = (() => {
   return JSON.stringify(record);
 })();
 
-afterEach(() => { computeRecordPlan.mockClear(); });
+afterEach(() => { planOnce.mockClear(); });
 
 describe('screenJson (US-25 AC2, AC22)', () => {
   it.each([
@@ -89,8 +90,8 @@ describe('screenJson (US-25 AC2, AC22)', () => {
   it('times the plan alone: input derivation through US product selection, before My data and topics (D2\'s plan budget)', () => {
     let clock = 1000;
     const now = vi.spyOn(Date, 'now').mockImplementation(() => clock);
-    const real = computeRecordPlan.getMockImplementation()!;
-    computeRecordPlan.mockImplementationOnce((...args) => { clock += 7; return real(...args); });
+    const real = planOnce.getMockImplementation()!;
+    planOnce.mockImplementationOnce((...args) => { clock += 7; return real(...args); });
     try {
       expect(JSON.parse(screenJson(sample, NOW, 'phone', UNITS)).plan.ms).toBe(7);
     } finally {

@@ -138,8 +138,8 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     // The alcohol card carries its Dismiss question. It mentions every device only
     // while a cloud record is open here (US-60 AC7).
     alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null),
-    supplementMenu: (suggestions, results) => productSupplementMenu(suggestions, {
-      results, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
+    supplementMenu: (suggestions, results, kidney) => productSupplementMenu(suggestions, {
+      results, kidney, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
     }),
     startTimer: () => {
       const start = Date.now();

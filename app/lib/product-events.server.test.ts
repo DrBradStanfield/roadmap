@@ -298,7 +298,7 @@ describe('the email-arrival counters', () => {
 
   it('US-61 AC8, US-80: takes the two US product events with a product word, and nothing else', () => {
     for (const eventName of ['us_product_shown', 'us_product_link_clicked']) {
-      for (const product of ['microvitamin_plus', 'sleep', 'microvitamin_capsules', 'omega3_whc', 'potassium_fiber_drink']) {
+      for (const product of ['microvitamin_plus', 'sleep', 'microvitamin_capsules', 'omega3_whc']) {
         expect(parseProductEvent({ eventName, visitorId: VISITOR, metadata: { product } })).toEqual({
           eventName, visitorId: VISITOR, metadata: { product },
         });
@@ -311,6 +311,8 @@ describe('the email-arrival counters', () => {
         { product: 'sleep', provider: 'dropbox' },
         { product: 'microvitamin' },
         { product: 'fiber' },
+        // US-80 AC26: the drink sends no event; whether its row shows depends on the record.
+        { product: 'potassium_fiber_drink' },
         { product: 'MicroVitamin+' },
         { count: 1 },
       ]) {

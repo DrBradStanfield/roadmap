@@ -122,6 +122,7 @@ Label facts from each manufacturer's US label, read 10 December 2026, US formula
 - Unlike megadose brands, MicroVitamin sets most vitamins and minerals at 100% of the US Daily Value; the exceptions are B12 500%, D3 125%, K2 75% and magnesium 36%.
 - Excludes vitamins A and E based on clinical evidence of potential harm at supplemental doses (Bjelakovic et al., Cochrane, 2012; USPSTF, 2022; Klein et al., 2011).
 - Doctor-formulated and updated as new evidence emerges (version per market: table above), not a static formula. (Internal fact; microvitamin.com copy never presents Brad as a doctor.)
+  - Exception (Brad 2026-12-21, "Go with all of your recommendations"; health tool US-80): for US visitors, the COSMOS line under MicroVitamin+ Powder and MicroVitamin Capsules in the health tool's supplement list may say "Dr Brad" on both sites (drstanfield.com and microvitamin.com), with the ownership line near it. Outside the US, new supplement copy does not mention him. The rule above still holds everywhere else.
 - **Comparison and formula articles on microvitamin.com** (brand surface only; the doctor surface never links microvitamin.com):
   - MicroVitamin vs AG1: https://microvitamin.com/blogs/articles/microvitamin-vs-ag1
   - MicroVitamin vs Thorne Basic Nutrients 2/Day: https://microvitamin.com/blogs/articles/microvitamin-vs-thorne-basic-nutrients

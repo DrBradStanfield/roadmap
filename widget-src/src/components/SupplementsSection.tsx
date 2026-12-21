@@ -19,6 +19,7 @@ import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-a
 import type { ApiSupplement } from '../lib/api-types';
 import { shownSupplements, type SupplementMenu } from '@roadmap/health-core/supplement-list';
 import { trackProductEvent } from '../lib/server-api';
+import { eventProduct } from '@roadmap/health-core/us-products';
 import { SuggestedSupplements, SupplementTick, type SuggestedRowActions } from './SuggestedSupplements';
 
 export function SupplementsSection({ view, menu, supplements, onSupplementChange, onSupplementDelete }: {
@@ -225,7 +226,8 @@ useEffect(() => {
       setSupplementDoseDrafts(prev => ({ ...prev, [row.key]: undefined }));
       if (before) onSupplementChange(row.key, before.name, before.dose, before.unit);
       else onSupplementChange(row.key, row.name, preset?.defaultDose ?? null, preset?.defaultUnit ?? null);
-      trackProductEvent('supplement_ticked');
+      // The drink sends no event: whether its row shows depends on the record (AC26).
+      if (!row.product || eventProduct(row.product.product)) trackProductEvent('supplement_ticked');
     },
     // The record row that ticks it: its own key, or an older typed entry with its name (AC25).
     untick: row => onSupplementDelete(row.savedKey ?? row.key),

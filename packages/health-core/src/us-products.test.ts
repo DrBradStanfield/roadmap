@@ -145,7 +145,7 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
 
 describe('US-61 AC8: product links', () => {
   it('carry utm_source=health-tool and the medium, web or ios', () => {
-    const links = (medium: 'web' | 'ios') => productSupplementMenu(plan(adult).suggestions, { results: plan(adult).results, market: 'US', posture: 'doctor', medium })!
+    const links = (medium: 'web' | 'ios') => productSupplementMenu(plan(adult).suggestions, { results: plan(adult).results, market: 'US', posture: 'doctor', medium, kidney: { eGFR: undefined, egfrOutdated: false } })!
       .rows.map((r) => r.product?.link?.url);
     expect(links('web')[0]).toBe('https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web');
     expect(links('ios')[2]).toBe('https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=ios');

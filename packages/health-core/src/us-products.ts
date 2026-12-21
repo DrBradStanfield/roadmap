@@ -14,12 +14,16 @@ import type { HealthResults, Suggestion, UsVariantCardId } from './types';
 import { medicinesShown } from './suggestions-context';
 import { US_SUPPLEMENT_DESCRIPTIONS } from './suggestions-supplements';
 import { US_SUPPLEMENT_REFERENCES } from './evidence-general';
-import { genericRow, optionName, supplementMenu, type SupplementMenu, type SupplementMenuRow } from './supplement-list';
-import { CAPSULES, DRINK, FDA_LINE, NOT_IN_CAPSULES, OMEGA3, OMEGA3_BRAND, POWDER, SLEEP, US_LIST_OWNERSHIP_LINE, type ProductWords } from './us-product-cards';
+import { drinkWarningApplies, genericRow, optionName, supplementMenu, type DrinkWarningRecord, type SupplementMenu, type SupplementMenuRow } from './supplement-list';
+import { US_PRODUCT_WORDS, type UsProduct, CAPSULES, DRINK, FDA_LINE, NOT_IN_CAPSULES, OMEGA3, OMEGA3_BRAND, POWDER, SLEEP, US_LIST_OWNERSHIP_LINE, type ProductWords } from './us-product-cards';
 
 // The server's event schema takes these words as `product` (US-61 AC8, US-80 AC17).
 export { US_PRODUCT_WORDS, type UsProduct } from './us-product-cards';
 export type UsProductMedium = 'web' | 'ios';
+
+/** The word a product's usage events carry, or none: the drink sends no event, since whether its row shows depends on
+ *  the record (US-80 AC26), so neither a count nor a tick of it may reach the server. */
+export const eventProduct = (product: string): UsProduct | null => (US_PRODUCT_WORDS as readonly string[]).includes(product) ? product as UsProduct : null;
 
 /** A page with the tool's UTM tag. */
 const tagged = (url: string, medium: UsProductMedium) => `${url}?utm_source=health-tool&utm_medium=${medium}`;
@@ -52,6 +56,8 @@ export interface SupplementListContext {
   market: string | null | undefined;
   posture: 'doctor' | 'brand';
   medium: UsProductMedium;
+  /** What the record knows that the drink's warning names; never sent anywhere (US-80 AC26). */
+  kidney: DrinkWarningRecord;
 }
 
 /** A market code as two letters: the storefront's "USA" and "NZL" read as "US" and "NZ"; no code, no market. */
@@ -84,7 +90,8 @@ function productRow(words: ProductWords, cards: Cards, medium: UsProductMedium):
 }
 
 /** The drink's row (US-80 AC4): its full warning first, its nutrients and the profit line; no explainer, no dose.
- *  A tick opens its card, whose control adds it once the warning is in view (AC24). Never gated on record data. */
+ *  A tick opens its card, whose control adds it once the warning is in view (AC24). Not shown when the record shows
+ *  the warning covers the person (AC26). */
 function drinkRow(market: string, medium: UsProductMedium): SupplementMenuRow {
   return {
     key: DRINK.key, name: DRINK.name, title: DRINK.name, line: null, card: null, dose: false, confirmInCard: true,
@@ -117,13 +124,14 @@ function omega3Row(cards: Cards, posture: SupplementListContext['posture'], medi
  * (supplement-list.ts supplementMenu) stands as it is. Only a known adult (medicinesShown) with a known market sees
  * a product: in the US, MicroVitamin+ Powder, MicroVitamin Capsules, Sleep, Omega-3 and the drink, in that order,
  * the Powder and the Capsules hiding each other, "Not in the capsules" under a ticked Capsules, the ownership line
- * under it all; elsewhere but New Zealand, the generic list and the drink. Never a health value.
+ * under it all; elsewhere but New Zealand, the generic list and the drink. The drink is left out when the record shows
+ * its warning covers the person (AC26); the list carries no health value and says nothing of why.
  */
-export function productSupplementMenu(suggestions: readonly Suggestion[], { results, market, posture, medium }: SupplementListContext): SupplementMenu | null {
+export function productSupplementMenu(suggestions: readonly Suggestion[], { results, market, posture, medium, kidney }: SupplementListContext): SupplementMenu | null {
   const where = marketOf(market);
   if (!where || !medicinesShown(results)) return null;
   const generic = supplementMenu(suggestions);
-  const drink = where === 'NZ' ? [] : [drinkRow(where, medium)];
+  const drink = where === 'NZ' || drinkWarningApplies(kidney) ? [] : [drinkRow(where, medium)];
   if (where !== 'US') return drink.length ? { ...generic, rows: [...generic.rows, ...drink] } : null;
   const cards: Cards = new Map(suggestions.map((s) => [s.id, s]));
   const omega3 = omega3Row(cards, posture, medium);

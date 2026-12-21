@@ -14,16 +14,17 @@ import { DEVICE, NOW, RECORDS, UNITS } from '../../../ios/engine/screen-golden.t
 
 vi.mock('../src/record-plan', async (original) => {
   const real = await original<typeof recordPlanModule>();
-  return { ...real, computeRecordPlan: vi.fn(real.computeRecordPlan) };
+  return { ...real, recordPlanWithKidney: vi.fn(real.recordPlanWithKidney) };
 });
-const computeRecordPlan = vi.mocked(recordPlanModule.computeRecordPlan);
+// The screen plans through recordPlanWithKidney (the plan and the eGFR the supplement list reads, US-80 AC26).
+const planOnce = vi.mocked(recordPlanModule.recordPlanWithKidney);
 vi.mock('../src/plan-sections', async (original) => {
   const real = await original<typeof import('../src/plan-sections')>();
   return { ...real, topicSections: vi.fn(real.topicSections) };
 });
 const topicsMock = vi.mocked(topicSections);
 
-afterEach(() => { computeRecordPlan.mockClear(); });
+afterEach(() => { planOnce.mockClear(); });
 
 describe('US-79 AC1: the same screen with the phone adapters', () => {
   it.each(Object.entries(RECORDS))('%s', (_name, record) => {
@@ -35,7 +36,7 @@ describe('US-79 AC1: the same screen with the phone adapters', () => {
         idOf, documentShelf,
         alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, false),
         // US-80: the phone's list, the US one for a US storefront.
-        supplementMenu: (suggestions, results) => productSupplementMenu(suggestions, { results, market: isUS ? 'US' : null, posture: 'doctor', medium: 'ios' }),
+        supplementMenu: (suggestions, results, kidney) => productSupplementMenu(suggestions, { results, kidney, market: isUS ? 'US' : null, posture: 'doctor', medium: 'ios' }),
         movedRecord: () => movedRecord(json, NOW, DEVICE),
       });
       expect(direct.myData.vitals.length).toBeGreaterThan(0);
@@ -68,7 +69,7 @@ it('throws RecordPlanError for a record without a usable height', () => {
 describe.each(callers)('$name (US-25 AC2, AC22)', ({ draw }) => {
   it('plans the record once per call', () => {
     draw(sample);
-    expect(computeRecordPlan).toHaveBeenCalledTimes(1);
+    expect(planOnce).toHaveBeenCalledTimes(1);
   });
 
   it('answers a record with no height with My data and a RecordPlanError', () => {
@@ -79,7 +80,7 @@ describe.each(callers)('$name (US-25 AC2, AC22)', ({ draw }) => {
     if (!('error' in screen.plan)) throw new Error('Expected a failed plan');
     expect(screen.plan.planError).toBe(true);
     expect(screen.plan.error).toMatch(/^PlanError: /);
-    expect(computeRecordPlan).toHaveBeenCalledTimes(1);
+    expect(planOnce).toHaveBeenCalledTimes(1);
   });
 
   // US-07 AC8: no sex is no longer a RecordPlanError; the plan comes without the parts that need it.
@@ -96,7 +97,7 @@ describe.each(callers)('$name (US-25 AC2, AC22)', ({ draw }) => {
   });
 
   it('keeps My data when the plan throws anything else, and says it was not a RecordPlanError', () => {
-    computeRecordPlan.mockImplementationOnce(() => { throw new Error('broken on purpose'); });
+    planOnce.mockImplementationOnce(() => { throw new Error('broken on purpose'); });
     const screen = draw(sample);
     expect(screen.myData.vitals.length).toBeGreaterThan(0);
     // US-77 AC32: the question cards still come, with no layout to sit among.

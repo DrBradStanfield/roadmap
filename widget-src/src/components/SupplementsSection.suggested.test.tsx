@@ -25,7 +25,7 @@ const YEAR = new Date().getFullYear();
 const results = calculateHealthResults({ heightCm: 175, sex: 'male', weightKg: 80, birthYear: YEAR - 55 });
 const CARDS = results.suggestions;
 const menu = (market: string | null, extra: Partial<SupplementListContext> = {}): SupplementMenu =>
-  productSupplementMenu(CARDS, { results, market, posture: 'doctor', medium: 'web', ...extra }) ?? supplementMenu(CARDS);
+  productSupplementMenu(CARDS, { results, market, posture: 'doctor', medium: 'web', kidney: { eGFR: undefined, egfrOutdated: false }, ...extra }) ?? supplementMenu(CARDS);
 const row = (supplementKey: string, supplementName: string, doseValue: number | null = null, doseUnit: string | null = null): ApiSupplement =>
   ({ id: `s-${supplementKey}`, supplementKey, supplementName, doseValue, doseUnit, status: 'active', startedAt: null, updatedAt: '2026-01-02T00:00:00.000Z' });
 
@@ -317,6 +317,29 @@ describe('US-80 AC24: the drink is added from inside its card, once its warning 
     fireEvent.click(tick('Potassium Fiber Drink'));
     expect(ticked.onSupplementDelete.mock.calls).toEqual([['product_potassium_fiber_drink']]);
     expect(onSupplementDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe('US-80 AC26: the drink depends on the record, so it sends no usage event', () => {
+  it('opening its card, clicking its link and adding it send nothing', () => {
+    for (const market of ['US', 'AU']) {
+      const { onSupplementChange } = draw(menu(market));
+      open(/^Potassium Fiber Drink/);
+      fireEvent.click(screen.getByRole('link', { name: /See the drink/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add to my supplements' }));
+      expect(onSupplementChange, market).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name !== 'suggestion_opened'), market).toEqual([]);
+      cleanup();
+      vi.mocked(trackProductEvent).mockClear();
+    }
+  });
+
+  it('a recorded eGFR below 45 leaves the row out; a drink already taken shows as the person\'s own, with no card', () => {
+    draw(menu('US', { kidney: { eGFR: 30, egfrOutdated: false } }), [row('product_potassium_fiber_drink', 'Potassium Fiber Drink')]);
+    expect(screen.queryByRole('button', { name: /^Potassium Fiber Drink/ })).toBeNull();
+    expect(tick('Potassium Fiber Drink')).toHaveProperty('checked', true);
+    expect(screen.queryByText(/^Contains 500 mg of added potassium/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /See the drink/ })).toBeNull();
   });
 });
 

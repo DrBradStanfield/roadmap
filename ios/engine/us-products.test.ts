@@ -76,6 +76,21 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
     expect(listOf(sample, false, 'NZL').rows.map((r) => r.key)).not.toContain('product_potassium_fiber_drink');
   });
 
+  it('leaves out the drink for a recorded eGFR below 45, in the US and elsewhere; the person\'s own entry stays (AC26)', () => {
+    const withEgfr = (value: number, ticked = false) => {
+      const record = JSON.parse(sample);
+      record.labValues.push({ ...record.labValues[0], id: `test-egfr-${value}`, metricName: 'egfr', value, unit: 'mL/min/1.73m²' });
+      if (ticked) record.supplements.push({ id: 'test-drink', supplementKey: 'product_potassium_fiber_drink', supplementName: 'Potassium Fiber Drink',
+        doseValue: null, doseUnit: null, status: 'active', startedAt: '2026-05-12T08:00:00Z', updatedAt: '2026-05-12T08:00:00Z', deviceId: 'phone' });
+      return JSON.stringify(record);
+    };
+    for (const args of [[true, 'USA'], [false, 'AUS']]) {
+      expect(listOf(withEgfr(44), ...args).rows.map((r) => r.key), String(args)).not.toContain('product_potassium_fiber_drink');
+      expect(listOf(withEgfr(45), ...args).rows.map((r) => r.key), String(args)).toContain('product_potassium_fiber_drink');
+      expect((listOf(withEgfr(44, true), ...args) as unknown as { others: string[] }).others, String(args)).toContain('product_potassium_fiber_drink');
+    }
+  });
+
   it('gives a known minor and an unknown age no product, even in the US (medicinesShown)', () => {
     expect(listOf(record({ birthYear: 2012, birthMonth: 1 }), true, 'USA').rows).toEqual([]);
     expect(listOf(record({}), true, 'USA').rows.some((r) => r.product)).toBe(false);

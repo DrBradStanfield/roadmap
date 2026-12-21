@@ -1,9 +1,9 @@
-import { computeRecordPlan, type RecordPlan } from './record-plan';
+import { recordPlanWithKidney, type RecordPlan } from './record-plan';
 import type { RoadmapFile } from './roadmap-file';
 import { derivePlanInputs, labEgfrOf, type PlanInputs } from './plan-inputs';
 import { planSections, TOPICS, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
 import type { StatTile } from './stat-tile-about';
-import { shownSupplements, supplementMenu, type SupplementMenu } from './supplement-list';
+import { shownSupplements, supplementMenu, type DrinkWarningRecord, type SupplementMenu } from './supplement-list';
 import type { Suggestion } from './types';
 import type { projectRecordDraft, RecordDraft } from './record-draft';
 import { egfrRow } from './record-derived-rows';
@@ -28,9 +28,15 @@ export class RecordPlanError extends Error {
 
 /** The record plan for a record (health-core computeRecordPlan, US-77), or a RecordPlanError. */
 export function recordPlanOf(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs): RecordPlan {
-  const plan = computeRecordPlan(file, new Date(nowIso), choices, derived);
-  if (!plan) throw new RecordPlanError('This record has no usable height');
-  return plan;
+  return recordPlanParts(file, nowIso, choices, derived).plan;
+}
+
+/** The record plan with the eGFR its potassium gate read, which only the supplement list reads (US-80 AC26). */
+function recordPlanParts(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs) {
+  const now = new Date(nowIso);
+  const parts = recordPlanWithKidney(file, now, choices, derived ?? derivePlanInputs(file, now));
+  if (!parts) throw new RecordPlanError('This record has no usable height');
+  return parts;
 }
 
 /** The question cards and where each sits: `layout` is the screen's plan.topics, none when the plan or its layout
@@ -55,7 +61,7 @@ export interface RecordScreenOptions<Documents> {
   alcoholQuestion?: Parameters<typeof withAppAlcoholQuestion>[1];
   /** US-80: the suggested supplement list with products, when the caller may show them (us-products.ts
    *  productSupplementMenu); null or absent, or a null answer, gives the generic list. */
-  supplementMenu?: ((suggestions: readonly Suggestion[], measures: RecordPlan['measures']) => SupplementMenu | null) | null;
+  supplementMenu?: ((suggestions: readonly Suggestion[], measures: RecordPlan['measures'], kidney: DrinkWarningRecord) => SupplementMenu | null) | null;
   startTimer?: () => () => number;
   movedRecord?: () => string | null;
 }
@@ -126,7 +132,7 @@ export function assembleRecordScreen<Documents>(
     if (!derived) throw prepared[state].failure;
     const elapsed = startTimer?.();
     // Let computeRecordPlan validate height before deriving labs, then reuse them for drafts.
-    const plan = recordPlanOf(file, nowIso, choices, derived);
+    const { plan, kidney } = recordPlanParts(file, nowIso, choices, derived);
     if (saved) saved.labs = plan.labs;
     let tiles: StatTile[] = [];
     try {
@@ -138,7 +144,7 @@ export function assembleRecordScreen<Documents>(
       ? plan.suggestions
       : withAppAlcoholQuestion(plan.suggestions, alcoholQuestion));
     const suggestions = sections.flatMap((section) => section.cards.flatMap((card) => card.suggestions));
-    menu = productMenu?.(suggestions, plan.measures) ?? supplementMenu(suggestions);
+    menu = productMenu?.(suggestions, plan.measures, kidney) ?? supplementMenu(suggestions);
     // Dr Brad's screening views: the same fixed notes on every plan, drawn after their screening's cards (US-77).
     view = { sections, tiles, screeningViews: plan.screeningViews, ...(elapsed && { ms: inputMs + elapsed() }) };
   } catch (error) {

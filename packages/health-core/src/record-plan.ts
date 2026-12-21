@@ -22,6 +22,7 @@ import {
   RECORD_ALCOHOL_EVIDENCE, RECORD_SHORTER_REASONS, RECORD_SLEEP_FITNESS_EVIDENCE, fiberCard, recordAlcoholCards, recordFitnessCards, recordLipidDietCard, recordLowSaltCard, recordMeasurementPrompts, recordPotassiumCards, recordProteinCards, recordSleepCards,
 } from './suggestions-lifestyle-always';
 import { buildSupplementSuggestions } from './suggestions-supplements';
+import type { DrinkWarningRecord } from './supplement-list';
 import type { HealthResults, Suggestion } from './types';
 import type { MetricType, UnitSystem } from './units';
 import { validateHealthInputs } from './validation';
@@ -70,6 +71,13 @@ export interface RecordPlan {
  */
 export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
   derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>> = derivePlanInputs(file, now)): RecordPlan | null {
+  return recordPlanWithKidney(file, now, unitOverrides, derived)?.plan ?? null;
+}
+
+/** The record plan and the eGFR its potassium gate read, which the plan never shows: the screen's supplement list
+ *  reads it to leave out the drink its warning covers (US-80 AC26). */
+export function recordPlanWithKidney(file: RoadmapFile, now: Date, unitOverrides: Partial<Record<MetricType, UnitSystem>> | undefined,
+  derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>>): { plan: RecordPlan; kidney: DrinkWarningRecord } | null {
   const validation = validateHealthInputs(derived.inputs, now);
   const inputs = planInputsFrom(derived.inputs, validation);
   if (!inputs) return null;
@@ -96,7 +104,7 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
   const { eGFR: _eGFR, eGFRFromLab: _fromLab, idealBodyWeight, proteinTarget, ...shown } = measures;
   // planMeasures sets both or neither.
   const adult = measures.knownMinor || idealBodyWeight === undefined ? {} : { idealBodyWeight, proteinTarget };
-  return {
+  const plan: RecordPlan = {
     generatedAt: now.toISOString(),
     today: localDay(now),
     unitSystem: derived.unitSystem,
@@ -109,4 +117,5 @@ export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverr
     suggestions: attachEvidence(cards, RECORD_EVIDENCE),
     screeningViews: RECORD_SCREENING_VIEWS,
   };
+  return { plan, kidney: { eGFR: measures.eGFR, egfrOutdated: inputs.labEgfrOutdated === true } };
 }

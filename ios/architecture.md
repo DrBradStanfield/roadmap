@@ -2748,7 +2748,13 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
   is the first uploaded build cut from a commit holding the list (the project's build number is 21 on this branch),
   and raise `ios/engine-floor.json`'s `minAppBuild` to N in the same release commit: the automatic release after a
   Deploy passes no `--min-app-build` and carries the last manifest's (11 today), so without the floor it would reach
-  older builds. Builds below N then get no engine update until they install N. The bridge id (7f19eeb6cad4bb11) and the record schema (5) are unchanged: the
+  older builds. Builds below N then get no engine update until they install N. **Settled 2026-12-21 (owner, "Go with
+  all of your recommendations"):** N is 22, and `ios/engine-floor.json` already holds 22. Build 22 is the first build
+  that draws the list; builds 11 to 21 stop receiving engine updates from the first release built from this change, and
+  keep the engine they hold. Once build 22 is uploaded, release once from the Mac on an up-to-date `main`:
+  `npm run engine:build -- --if-changed --min-app-build 22`, then `node ios/scripts/sign-engine.mjs` (directly, never
+  through npm), then commit and push `ios/engine-release` (engine-updates.md step 4). Until then the automatic release
+  after a Deploy fails, since it carries the last manifest's 11. The bridge id (7f19eeb6cad4bb11) and the record schema (5) are unchanged: the
   frozen optional fields stay declared (`usProducts`, `usProduct`, `ownershipLine`), listed as retired in
   `required-answers.test.ts`.
 - **Links (US-80 AC21).** A product link opens only when it is https on a listed host, the host or its `www.`, with no

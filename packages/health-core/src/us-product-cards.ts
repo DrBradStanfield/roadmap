@@ -7,13 +7,15 @@ import type { SuggestionReference } from './types';
 import type { SupplementPoint } from './supplement-list';
 import { BASE_K2, OMEGA3_SAFETY } from './suggestions-supplements';
 
-/** The product words the usage events carry (`product_events.product`); the server's schema takes exactly these. */
-export const US_PRODUCT_WORDS = ['microvitamin_plus', 'microvitamin_capsules', 'sleep', 'omega3_whc', 'potassium_fiber_drink'] as const;
+/** The product words the usage events carry (`product_events.product`); the server's schema takes exactly these. The
+ *  drink has a word of its own but sends no event (US-80 AC26), so the server takes none for it. */
+export const US_PRODUCT_WORDS = ['microvitamin_plus', 'microvitamin_capsules', 'sleep', 'omega3_whc'] as const;
 export type UsProduct = typeof US_PRODUCT_WORDS[number];
+type ProductWord = UsProduct | 'potassium_fiber_drink';
 
 /** The key a product's tick saves: its word after `product_`, which no add-list choice and no typed `custom_` key can
  *  be (US-80 AC5; the Sleep product once saved `sleep`, the "Sleep support" choice's key). */
-const saveKey = <P extends UsProduct>(product: P) => `product_${product}` as const;
+const saveKey = <P extends ProductWord>(product: P) => `product_${product}` as const;
 
 /** One "What's inside, and why" row: its words, the card id it opens (none: a label only), and a line under it. */
 export interface InsideRow { title: string; cardId: string | null; note?: string }

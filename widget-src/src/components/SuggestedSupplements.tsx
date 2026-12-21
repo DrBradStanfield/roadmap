@@ -9,7 +9,13 @@ import { typedSupplementName } from '@roadmap/health-core/supplement-sheet';
 import { OpenEvidenceContext, SuggestionCard } from './PlanCards';
 import { trackProductEvent } from '../lib/server-api';
 import { onHeaderChange, scrollToTop, stickyTop } from '../lib/reveal';
-import { productLinkAllowed, type UsProduct } from '@roadmap/health-core/us-products';
+import { eventProduct, productLinkAllowed } from '@roadmap/health-core/us-products';
+
+/** A product link's click, for a product that sends events: the drink sends none (US-80 AC26). */
+function trackClicked(product: string) {
+  const word = eventProduct(product);
+  if (word) trackProductEvent('us_product_link_clicked', { product: word });
+}
 
 /** A photo's address: a plain file name the Shopify build serves beside this bundle (extensions/health-tool-widget/assets),
  *  never a path or another site. The Pages build shows no product, so it ships no photo. */
@@ -55,7 +61,7 @@ function ProductBody({ product, words, confirm }: { product: SupplementProductCa
       </ul>}
       {beside !== 'lines' && lines}
       {link && <a className="supplement-product-link" href={link.url} target="_blank" rel="noopener"
-        onClick={() => trackProductEvent('us_product_link_clicked', { product: product.product as UsProduct })}>
+        onClick={() => trackClicked(product.product)}>
         {link.label}<span aria-hidden="true"> ↗</span>
       </a>}
       {product.linkNote && <p className="supplement-product-note">{product.linkNote}</p>}
@@ -154,7 +160,8 @@ function SuggestedRow({ row, words, actions, level }: { row: ShownSupplementRow;
   // there, the row comes back to the top of the screen, not left far above it as its card folds away.
   const toggled = (opening: boolean) => {
     const el = ref.current;
-    if (opening && product) trackProductEvent('us_product_shown', { product: product.product as UsProduct });
+    const word = opening && product && eventProduct(product.product);
+    if (word) trackProductEvent('us_product_shown', { product: word });
     if (opening) stick();
     else if (el && el.getBoundingClientRect().top < stickyTop()) scrollToTop(el);
   };

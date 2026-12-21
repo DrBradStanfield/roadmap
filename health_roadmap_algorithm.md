@@ -1314,6 +1314,14 @@ person ticks (`supplement-list.ts`): everyone sees the thirteen cards above as r
 full. On the Shopify build and the iPhone, a known adult in the US instead sees Dr Brad's products
 (`us-products.ts` `productSupplementMenu`), each opening to "What's inside, and why" rows that open the cards in
 their US text; a known adult with a known country other than New Zealand also sees the Potassium Fiber Drink row.
+The drink row is left out when the record shows a current eGFR below 45 (US-80 AC26, owner 2026-12-21): the eGFR
+the `high-potassium` gate reads (section 1, rounded), against the same `EGFR_THRESHOLDS.mildlyDecreased`
+(`supplement-list.ts` `drinkWarningApplies`). The rule is the gate's mirror, not its copy: the food card needs a
+current eGFR of 45 or more, while the drink row shows with no eGFR or one a newer creatinine has outdated, and goes
+only on a current one below 45. The drink's own warning, shown first in its card, still names kidney disease, a
+potassium limit and the medicines (ACE inhibitors, angiotensin receptor blockers, potassium-sparing diuretics, other
+potassium supplements); medicines do not hide the row, since the engine holds no list of them. A drink already in the
+record stays among the person's own supplements. The drink sends no usage event.
 The engine's plan is unchanged and stays product-free. Eight cards now have a US text, each the card's own
 sentences with some dropped and only the references that support what is left: creatine and lutein as above;
 `supplement-micronutrient-base` keeps the COSMOS trial sentence and the warfarin line (COSMOS registration,

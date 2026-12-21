@@ -10,6 +10,7 @@
 import { SUPPLEMENT_OPTIONS, type Suggestion, type SuggestionReference } from './types';
 import { firstSentence } from './card-wording-general';
 import { supplementNameKey } from './input-form';
+import { EGFR_THRESHOLDS } from './units';
 
 /** One evidence point on a product card: its sentence and the studies it cites. */
 export interface SupplementPoint { text: string; sources: SuggestionReference[] }
@@ -165,6 +166,16 @@ export function savedKeyFor(row: Pick<SupplementMenuRow, 'key' | 'name' | 'title
     if (key.startsWith('custom_') && !taken.has(key) && names.has(supplementNameKey(name.trim()))) return key;
   }
   return null;
+}
+
+/** What the record knows that the drink's warning names (US-80 AC26): the eGFR the plan's potassium gate reads
+ *  (suggestions.ts potassiumSafe, record-plan.ts recordPotassiumCards), and whether a newer creatinine outdates it. */
+export interface DrinkWarningRecord { eGFR: number | undefined; egfrOutdated: boolean }
+
+/** Whether the record shows the person is covered by the drink's warning, so its row is not shown (US-80 AC26): a
+ *  current eGFR below 45, the potassium gate's threshold. No eGFR, or an outdated one, shows the row. */
+export function drinkWarningApplies({ eGFR, egfrOutdated }: DrinkWarningRecord): boolean {
+  return eGFR !== undefined && !egfrOutdated && eGFR < EGFR_THRESHOLDS.mildlyDecreased;
 }
 
 /** The menu as the person's record shows it (US-80 AC5 to AC7, AC13, AC25). */
