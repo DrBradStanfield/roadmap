@@ -2003,7 +2003,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
 
 **Layout.**
 - `engine/entry.ts`: the one door Swift calls, JSON in and out: `screenJson` (My data and
-  the Plan tab's sections and tiles from one read and one plan, with US-61's product blocks, D14; the self-test calls it too,
+  the Plan tab's sections and tiles from one read and one plan, with the suggested supplement list, D21; the self-test calls it too,
   so it proves what both screens draw), `planJson` and `sectionsJson` (the parity goldens; the
   self-test also checks `planJson`), and `newRecordJson`, `applyEditJson`, `numberJson`. Every door reads the record through health-core's `ROADMAP_DOC.migrate`
   (shape check, then migration), as the web, CLI and connector do. Health-core's `record-screen.ts`
@@ -2396,6 +2396,9 @@ keeps only VoiceOver's hint. Plan:
 
 ### D14 · Dr Brad's products on the US plan: the App Store storefront decides (Brad, 2026-10-31, US-61)
 
+**Superseded 2026-12-21 by D21 (US-80):** the products moved from the plan's cards into the suggested supplement list; the
+storefront is now passed as its code. What follows is history.
+
 A known adult whose App Store storefront is the US sees, on each mapped supplement card, the
 product that holds it (MicroVitamin+, or Sleep on Melatonin alone, US-07 AC35), and under the last
 Supplements card one line saying Brad owns the company. Everyone else sees the plan as it
@@ -2712,6 +2715,60 @@ What changed and where it is decided:
 - **Generated files.** The two new fields pushed `EngineScreen.swift` past 500 lines, so the screen's document types
   (`ShelfDocuments` and what it reaches) generate into `EngineDocuments.swift` and `EngineDocuments.kt` (group `documents`
   in `contract-swift.ts`), as the library's reading did (US-77 AC34). No type changed; the bridge id did not move.
+
+### D21 · Supplements: the engine's suggested list, ticked on the phone (owner's rulings 2026-12-21, US-80)
+
+My health's Supplements topic draws `myData.supplements.list` (health-core `supplement-list.ts` `shownSupplements` over
+`us-products.ts` `productSupplementMenu`), the list the web draws. It replaces US-61's per-card product blocks (D14).
+- **The engine decides, Swift draws.** Which rows show, which are ticked, the Powder and Capsules rule (`excludedKey`),
+  the "Not in the capsules" group, every product word, link, photo name and safety sentence, the ownership line and the FDA line are the
+  engine's. `SuggestedSupplementsTests` replays health-core's `supplement-list-cases.json` through the bundled engine,
+  so the rule is checked, never copied. Swift holds only the controls' own words (VoiceOver's "Ticked", the hints).
+- **A tick is the supplement save every sheet uses.** `SuggestedSupplementsSection.edit` makes the `.form(.supplement)`
+  edit: a product with its name and no dose; a general row with the add list's dose for its key; a row stopped before as
+  it was; an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
+  One save at a time through `SheetSave.State`, the one mode the section has; which sheet is open stays MyDataView's
+  `Presented`; an opened row is plain view state.
+- **Reuse.** A row is `SuggestionRow` (the plan card's row, now given its title and line apart from the card it
+  opens, its tick as a `lead` before the title so the opened card takes the full width, and its open state held by
+  the row when it has a floating Close), a product's card `SupplementProductBody` inside it, its explainers nested `SuggestionRow`s, the person's rows
+  `SupplementRow` and `StoppedSupplements`, the dose today's `SupplementSheet`.
+- **The storefront code, not a flag.** `AppStoreCountry` keeps StoreKit's code ("USA", "NZL") and the engine gets it as
+  `screenJson`'s optional `market`, so the drink row can follow the country (AC4). A phone that saved only the earlier
+  US flag reads as "USA". `isUS` is still sent, true for "USA", for an engine before US-80.
+- **iPhone only (owner's rulings G1 and AC12).** Omega-3 has no link and no commission line (the engine sends none for
+  `medium: 'ios'`). The FDA line sits under the disclaimer at the foot of My health, for a US adult only, because the
+  engine sends `fdaLine` only then.
+- **Old engines and apps.** An engine without the list leaves it nil (the field is `Lenient`), and the topic draws
+  `SupplementsSection` with the plan's cards as before. The engine no longer sends `plan.usProducts`; Swift no longer reads
+  it, and an app built before US-80 draws the plain sections. **Release order:** an engine release built from this change
+  must carry `--min-app-build` of the first app build that draws the list, or US adults on older builds lose the product
+  blocks with nothing in their place. **The rule (US-80 AC23):** the engine that stops sending the earlier product blocks
+  is released only to builds that draw the list. Pass `--min-app-build N` to `ios/scripts/release-engine.mjs`, where N
+  is the first uploaded build cut from a commit holding the list (the project's build number is 21 on this branch),
+  and raise `ios/engine-floor.json`'s `minAppBuild` to N in the same release commit: the automatic release after a
+  Deploy passes no `--min-app-build` and carries the last manifest's (11 today), so without the floor it would reach
+  older builds. Builds below N then get no engine update until they install N. **Settled 2026-12-21 (owner, "Go with
+  all of your recommendations"):** N is 22, and `ios/engine-floor.json` already holds 22. Build 22 is the first build
+  that draws the list; builds 11 to 21 stop receiving engine updates from the first release built from this change, and
+  keep the engine they hold. Once build 22 is uploaded, release once from the Mac on an up-to-date `main`:
+  `npm run engine:build -- --if-changed --min-app-build 22`, then `node ios/scripts/sign-engine.mjs` (directly, never
+  through npm), then commit and push `ios/engine-release` (engine-updates.md step 4). Until then the automatic release
+  after a Deploy fails, since it carries the last manifest's 11. The bridge id (7f19eeb6cad4bb11) and the record schema (5) are unchanged: the
+  frozen optional fields stay declared (`usProducts`, `usProduct`, `ownershipLine`), listed as retired in
+  `required-answers.test.ts`.
+- **Links (US-80 AC21).** A product link opens only when it is https on a listed host, the host or its `www.`, with no
+  user, password or port: health-core `PRODUCT_LINK_HOSTS` (microvitamin.com and potassiumfiber.com on the iPhone). The
+  engine drops any other link, and `ProductLinks.allows` checks again where the link opens; its host list is a copy
+  pinned by `ios/engine/product-links.test.ts`. It replaces US-61's microvitamin.com pin in `USProduct`'s decoder.
+- **Safety text and photos (US-80 AC19, AC22).** An opened product card draws its photo (the asset catalog image named
+  by the stem of the engine's `image`, decorative) and then its `safety` sentences in `NoteCallout`, the library's note
+  style, before anything else. Closed rows carry no mark (US-73 AC25 retired).
+- **Floating Close (US-80 AC20).** Each list row is its own List row (the card's corners on the first and last), so
+  `ScrollViewReader` can scroll back to it. While an opened card runs past the bottom of the screen, the row draws a
+  Close just above the tab bar: the row measures its window frame against `listVisibleBottom`,
+  which MyDataView reads from the List's window frame less its bottom safe area. Chosen over a pinned
+  section header because the list's rows share one section.
 
 ## Phases
 

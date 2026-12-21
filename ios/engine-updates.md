@@ -57,6 +57,8 @@ manifest's value). **From that release on, builds below 11 get no engine updates
 they install the next app build.** Raise the floor file, never lower it. Brad confirmed on
 2026-11-11 that the highest uploaded build is 10, so the floor of 11 stands.
 
+**Raised to 22 (US-80 AC23, 2026-12-21):** engines with the supplement list no longer send `plan.usProducts`, which builds up to 21 draw; build 21 was archived from a main without the list. Until one release from the Mac passes `--min-app-build 22`, the automatic release after a Deploy fails (the last manifest carries 11), and from that release on, builds 11 to 21 get no engine updates until they install build 22.
+
 Cutting build 11:
 
 - [ ] Build 11 is cut from a commit that contains PR 1218 (the floor assumes it).

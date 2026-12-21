@@ -10,7 +10,7 @@
  * The cool-room, dark-room and light-evening sleep cards carry no reason.
  */
 import { SUPPLEMENT_GUIDE } from './card-wording-general';
-import type { UsProductCardId } from './types';
+import type { UsVariantCardId } from './types';
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
 
 export const REFS_PROTEIN: SuggestionReference[] = [
@@ -69,17 +69,34 @@ const REF_WHO_DEMENTIA_2026: SuggestionReference = { label: 'WHO 2026 – Risk r
 const REF_K2_VKA: SuggestionReference = { label: 'Theuwissen 2013 – Low-dose vitamin K2 (MK-7) and oral anticoagulant stability (J Thromb Haemost)', url: 'https://doi.org/10.1111/jth.12203' };
 const REF_CREATINE_STRENGTH: SuggestionReference = { label: 'Kreider 2017 – ISSN position stand: creatine safety & efficacy (J Int Soc Sports Nutr)', url: 'https://doi.org/10.1186/s12970-017-0173-z' };
 const REF_MPOD: SuggestionReference = { label: 'Wilson 2021 – Lutein/zeaxanthin intake & macular pigment optical density: meta-analysis (Adv Nutr)', url: 'https://doi.org/10.1093/advances/nmab071' };
+const REFS_TMG_STRENGTH: SuggestionReference[] = [
+  { label: 'Lee 2010 – Betaine supplementation and strength and power performance (J Int Soc Sports Nutr)', url: 'https://doi.org/10.1186/1550-2783-7-27' },
+  { label: 'Pryor 2012 – Betaine supplementation and cycling sprint performance (J Int Soc Sports Nutr)', url: 'https://doi.org/10.1186/1550-2783-9-12' },
+  { label: 'Nobari 2021 – Chronic betaine supplementation in young soccer players: RCT (J Int Soc Sports Nutr)', url: 'https://doi.org/10.1186/s12970-021-00464-y' },
+];
+const REF_OMEGA3_AF: SuggestionReference = { label: 'Gencer 2021 – Omega-3 dose & atrial fibrillation: meta-analysis of RCTs (Circulation)', url: 'https://doi.org/10.1161/CIRCULATIONAHA.121.055654' };
 
 /**
  * The references of the US variants (US-61 AC3), keyed by card id like
  * suggestions-supplements.ts's US_SUPPLEMENT_DESCRIPTIONS. Read only by the US product
  * overlay (us-products.ts); never attached by the engine.
  */
-export const US_SUPPLEMENT_REFERENCES: Readonly<Partial<Record<UsProductCardId, SuggestionReference[]>>> = {
+export const US_SUPPLEMENT_REFERENCES: Readonly<Partial<Record<UsVariantCardId, SuggestionReference[]>>> = {
   // No cognition or memory references.
   'supplement-creatine': [REF_CREATINE_STRENGTH],
   // No macular degeneration trials.
   'supplement-lutein-zeaxanthin': [REF_MPOD],
+  // US-80 AC9: only what supports the sentences kept. The trial registration, the warfarin study and USPSTF; no Vyas 2024.
+  'supplement-micronutrient-base': [COSMOS_GUIDE_LINKS[0], REF_K2_VKA, REF_USPSTF_2022_VITAMINS],
+  // The strength trials; no homocysteine meta-analysis.
+  'supplement-tmg': REFS_TMG_STRENGTH,
+  // Nie 2025 and Cheng 2017 support only the dropped sentences, so these two cite nothing.
+  'supplement-taurine': [],
+  'supplement-lycopene': [],
+  // The warfarin study only: Kuang 2020 supports only the dropped bone mineral density sentence.
+  'supplement-vitamin-d3-k2': [REF_K2_VKA],
+  // The dose and atrial fibrillation meta-analysis only.
+  'supplement-omega3': [REF_OMEGA3_AF],
 };
 
 export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = {
@@ -283,9 +300,7 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
     guidelines: [],
     references: [
       { label: 'McRae 2013 – Betaine supplementation decreases plasma homocysteine: meta-analysis (J Chiropr Med)', url: 'https://doi.org/10.1016/j.jcm.2012.11.001' },
-      { label: 'Lee 2010 – Betaine supplementation and strength and power performance (J Int Soc Sports Nutr)', url: 'https://doi.org/10.1186/1550-2783-7-27' },
-      { label: 'Pryor 2012 – Betaine supplementation and cycling sprint performance (J Int Soc Sports Nutr)', url: 'https://doi.org/10.1186/1550-2783-9-12' },
-      { label: 'Nobari 2021 – Chronic betaine supplementation in young soccer players: RCT (J Int Soc Sports Nutr)', url: 'https://doi.org/10.1186/s12970-021-00464-y' },
+      ...REFS_TMG_STRENGTH,
     ],
   },
 
@@ -302,7 +317,7 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
     guidelines: [],
     references: [
       { label: 'Bernasconi 2021 – Omega-3 dose & cardiovascular outcomes (Mayo Clin Proc)', url: 'https://doi.org/10.1016/j.mayocp.2020.08.034' },
-      { label: 'Gencer 2021 – Omega-3 dose & atrial fibrillation: meta-analysis of RCTs (Circulation)', url: 'https://doi.org/10.1161/CIRCULATIONAHA.121.055654' },
+      REF_OMEGA3_AF,
       { label: 'Jernerén 2015 – B vitamins + omega-3 slow brain atrophy (Am J Clin Nutr)', url: 'https://doi.org/10.3945/ajcn.114.103283' },
       { label: 'Oulhaj 2016 – Omega-3 enhances B vitamin cognitive protection (J Alzheimers Dis)', url: 'https://doi.org/10.3233/JAD-150777' },
       { label: 'van Soest 2021 – Folic acid & cognition by omega-3 status: FACIT trial (Am J Clin Nutr)', url: 'https://doi.org/10.1093/ajcn/nqaa373' },

@@ -218,8 +218,6 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
       const groups = new Set((myData.screenings as FormSection[]).flatMap((s) => s.groups.filter((g) => g.fields.length).map((g) => g.id)));
       for (const row of topics.medicines) expect(asked.has(row.key), row.key).toBe(true);
       for (const row of topics.screenings) expect(groups.has(row.group), row.group).toBe(true);
-      // US-61: the US overlay's supplement cards and ownership line come through.
-      if (isUS && plan.usProducts) expect(topics.sections.find((s) => s.topic === 'supplements')?.ownershipLine).toBeTruthy();
     }
   });
 

@@ -73,8 +73,6 @@ struct HealthPage {
     /// Each section's heading and shortcut words, by topic id: the engine's (`myData.topicLabels`, health-core TOPICS,
     /// US-73 AC23); none from an engine without them, and then a heading shows its symbol alone.
     private(set) var labels: [String: TopicLabel] = [:]
-    /// Who owns the products (US-61 AC7), under the supplement cards.
-    private(set) var ownershipLine: String?
     /// Screening suggestions by the group id they sit in, for the groups drawn.
     private(set) var screenings: [String: [Suggestion]] = [:]
     let tiles: PlanTiles
@@ -142,11 +140,9 @@ struct HealthPage {
             if let layout {
                 for section in layout.sections {
                     cards[HealthTopic(rawValue: section.topic) ?? .other, default: []] += section.cards
-                    if let line = section.ownershipLine { ownershipLine = line }
                 }
             } else {
                 cards[.other] = sections.flatMap(\.cards)
-                ownershipLine = sections.compactMap(\.ownershipLine).first
             }
             for (topic, all) in cards { topics[topic] = Topic(cards: all) }
             if let data, let layout {

@@ -27,6 +27,8 @@ function liquidValue(expr: string, s: BlockSettings): string | null {
   if (e === "'health-plan-v2.css' | asset_url | stylesheet_tag") return '';
   if (e === "'health-plan-v2.js' | asset_url") return s.entry;
   if (e.startsWith('shop.metafields.health_roadmap.chat_assistant_name')) return 'Brad AI';
+  // US-80: the store's posture; the dev page is the doctor's store.
+  if (e.startsWith('shop.metafields.health_roadmap.chat_surface')) return 'doctor';
   if (e === 'block.settings.skip_email_gate') return String(s.skipEmailGate);
   if (e === 'localization.country.iso_code | escape') return s.country.replace(/[^A-Z]/g, '');
   return null;
