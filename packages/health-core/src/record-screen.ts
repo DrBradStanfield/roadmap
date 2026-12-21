@@ -9,6 +9,7 @@ import type { projectRecordDraft, RecordDraft } from './record-draft';
 import { egfrRow } from './record-derived-rows';
 import { recordMedicationForm } from './record-medication-form';
 import { recordMedicineRows } from './record-medicine-rows';
+import { potassiumRaisingMedicineRecorded } from './potassium-medicines';
 import { recordScreeningForms } from './record-screening-form';
 import { myData, profileRows } from './record-rows';
 import { phonePlanRows } from './record-plan-rows';
@@ -61,7 +62,7 @@ export interface RecordScreenOptions<Documents> {
   alcoholQuestion?: Parameters<typeof withAppAlcoholQuestion>[1];
   /** US-80: the suggested supplement list with products, when the caller may show them (us-products.ts
    *  productSupplementMenu); null or absent, or a null answer, gives the generic list. */
-  supplementMenu?: ((suggestions: readonly Suggestion[], measures: RecordPlan['measures'], kidney: DrinkWarningRecord) => SupplementMenu | null) | null;
+  supplementMenu?: ((suggestions: readonly Suggestion[], measures: RecordPlan['measures'], drinkWarning: DrinkWarningRecord) => SupplementMenu | null) | null;
   startTimer?: () => () => number;
   movedRecord?: () => string | null;
 }
@@ -132,7 +133,7 @@ export function assembleRecordScreen<Documents>(
     if (!derived) throw prepared[state].failure;
     const elapsed = startTimer?.();
     // Let computeRecordPlan validate height before deriving labs, then reuse them for drafts.
-    const { plan, kidney } = recordPlanParts(file, nowIso, choices, derived);
+    const { plan, eGFR } = recordPlanParts(file, nowIso, choices, derived);
     if (saved) saved.labs = plan.labs;
     let tiles: StatTile[] = [];
     try {
@@ -144,7 +145,8 @@ export function assembleRecordScreen<Documents>(
       ? plan.suggestions
       : withAppAlcoholQuestion(plan.suggestions, alcoholQuestion));
     const suggestions = sections.flatMap((section) => section.cards.flatMap((card) => card.suggestions));
-    menu = productMenu?.(suggestions, plan.measures, kidney) ?? supplementMenu(suggestions);
+    // What the drink's warning names (US-80 AC26, AC27), read here only when a product list may be drawn.
+    menu = productMenu?.(suggestions, plan.measures, { eGFR, potassiumMedicine: potassiumRaisingMedicineRecorded(file, nowIso) }) ?? supplementMenu(suggestions);
     // Dr Brad's screening views: the same fixed notes on every plan, drawn after their screening's cards (US-77).
     view = { sections, tiles, screeningViews: plan.screeningViews, ...(elapsed && { ms: inputMs + elapsed() }) };
   } catch (error) {

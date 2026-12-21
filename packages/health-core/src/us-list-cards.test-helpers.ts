@@ -4,7 +4,7 @@ import type { HealthResults, Suggestion } from './types';
 import { productSupplementMenu, type UsProductMedium } from './us-products';
 
 export function usListCards(suggestions: readonly Suggestion[], results: Pick<HealthResults, 'age' | 'knownMinor'>, medium: UsProductMedium = 'web'): Suggestion[] {
-  const menu = productSupplementMenu(suggestions, { results, market: 'US', posture: 'doctor', medium, kidney: { eGFR: undefined, egfrOutdated: false } });
+  const menu = productSupplementMenu(suggestions, { results, market: 'US', posture: 'doctor', medium, drinkWarning: { eGFR: undefined, potassiumMedicine: false } });
   const rows = menu ? [...menu.rows, ...menu.group?.rows ?? []] : [];
   return rows.flatMap((row) => [row.card, ...row.product?.inside.map((inside) => inside.card) ?? []]).filter((card): card is Suggestion => card !== null);
 }
