@@ -96,4 +96,11 @@ final class ShimTests: XCTestCase {
         XCTAssertEqual(try engine.blocking { try $0.evaluate("Array.from(new TextEncoder().encode('é')).join(',')").toString() }, "195,169")
         XCTAssertEqual(try engine.blocking { try $0.evaluate("new TextDecoder().decode(new TextEncoder().encode('µmol/L ✓'))").toString() }, "µmol/L ✓")
     }
+
+    /// US-25 AC11r: Swift's decoding keeps a byte order mark; the shim drops one leading mark, as browsers do.
+    func testALeadingByteOrderMarkIsDroppedOnce() throws {
+        let engine = try engine()
+        XCTAssertEqual(try engine.blocking { try $0.evaluate("new TextDecoder().decode(new Uint8Array([0xEF, 0xBB, 0xBF, 0x41])).length").toString() }, "1")
+        XCTAssertEqual(try engine.blocking { try $0.evaluate("new TextDecoder().decode(new Uint8Array([0xEF, 0xBB, 0xBF, 0xEF, 0xBB, 0xBF, 0x41])).length").toString() }, "2")
+    }
 }
