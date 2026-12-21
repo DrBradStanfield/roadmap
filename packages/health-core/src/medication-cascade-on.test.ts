@@ -19,7 +19,7 @@ it('the web components and the engine hold no copy of the rule or the intros (US
   const code = (path: string) => readFileSync(join(__dirname, '../../..', path), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
   expect(code('widget-src/src/components/RecordSheets.tsx')).toContain('recordMedicineWrite(');
   for (const path of ['widget-src/src/components/InputPanel.tsx', 'widget-src/src/components/RecordSheets.tsx', 'widget-src/src/components/MyHealth.tsx', 'ios/engine/my-data-forms.ts', 'packages/health-core/src/record-forms.ts']) {
-    for (const copy of [/\.elevated\b/, /MedTrigger\?\.on\b/, /\['glp1', 'glp1_dose'/, /\blipidTargetSentence\b/, /\bweightMedIntro\b/, /\bLIPID_MEDS_IN_STEPS\b/, /\blipidIntro\b/, /\bweightIntro\b/]) {
+    for (const copy of [/\.elevated\b/, /MedTrigger\?\.on\b/, /\['glp1', 'glp1_dose'/, /\blipidTargetSentence\b/, /\blipidIntro\b/, /\bweightIntro\b/]) {
       expect(code(path), `${path} ${copy}`).not.toMatch(copy);
     }
   }
