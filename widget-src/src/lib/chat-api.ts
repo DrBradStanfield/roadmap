@@ -253,7 +253,7 @@ const DEDUP_WINDOW_MS = 60_000;
  * a masked question row (US-15 AC7), so the earlier turns travel with each request, and a byte-identical resend
  * of the last question is answered from the last reply without a request —
  * the same rule as the server-side dedup the stored surfaces rely on: within
- * the window, and never a fallback.
+ * the window, and never a fallback; nor a reply marked Not saved, whose edits applied nowhere (US-15 AC92a).
  */
 export async function sendMessage(
   message: string,
@@ -279,7 +279,7 @@ export async function sendMessage(
   if (LOCAL_FIRST && conversationId) {
     const [prevUser, prevAssistant] = history.slice(-2);
     if (prevUser?.role === 'user' && prevUser.content === message && prevAssistant?.role === 'assistant'
-      && !prevAssistant.isFallback && Date.now() - Date.parse(prevAssistant.createdAt) < DEDUP_WINDOW_MS) {
+      && !prevAssistant.isFallback && prevAssistant.notSaved === undefined && Date.now() - Date.parse(prevAssistant.createdAt) < DEDUP_WINDOW_MS) {
       return { result: { conversationId, messageId: null, content: prevAssistant.content }, error: null };
     }
   }
