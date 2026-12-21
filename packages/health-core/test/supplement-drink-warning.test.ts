@@ -101,6 +101,11 @@ describe('US-80 AC26: the record plan gives the eGFR its potassium gate read', (
     expect(drinkWarningApplies(kidneyOf(outdated))).toBe(false);
   });
 
+  it('a lab eGFR of 44.9 reads rounded, as the potassium gate reads it, so the drink shows', () => {
+    const file = addLabEgfr(adultFile, 44.9);
+    expect([kidneyOf(file).eGFR, drinkWarningApplies(kidneyOf(file))]).toEqual([45, false]);
+  });
+
   it('the plan is the same with or without the kidney reading beside it', () => {
     const file = addLabEgfr(adultFile, 44);
     expect(recordPlanWithKidney(file, new Date(NOW), {}, derivePlanInputs(file, new Date(NOW)))!.plan).toEqual(computeRecordPlan(file, new Date(NOW), {}));
