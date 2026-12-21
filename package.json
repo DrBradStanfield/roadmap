@@ -59,7 +59,7 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router": "^7.18.5",
-    "resend": "^6.47.0",
+    "resend": "^6.48.0",
     "vite-tsconfig-paths": "^5.0.1",
     "zod": "^4.6.7"
   },
@@ -78,7 +78,7 @@
     "js-yaml": "^4.3.2",
     "jsdom": "^29.1.1",
     "pg": "^8.23.1",
-    "playwright": "^1.66.0",
+    "playwright": "^1.66.1",
     "tsx": "4.23.16",
     "typescript": "^5.2.2",
     "vite": "^6.4.4",
