@@ -149,7 +149,7 @@ export async function pullMessages(): Promise<Message[]> {
     chat_conversations: { id: string; platform: string; external_id: string | null };
   }>(
     'chat_messages',
-    'select=id,created_at,role,content,model,input_tokens,output_tokens,discord_message_id,is_fallback,failure_mode,error_detail,' +
+    'select=id,created_at,role,content,model,input_tokens,output_tokens,discord_message_id,is_fallback,failure_mode,error_detail,user_id,' +
     'chat_conversations!inner(id,platform,external_id)',
     'messages',
   );
