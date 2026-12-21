@@ -88,6 +88,8 @@ if (process.argv.includes('--publish')) {
   const res = id
     ? await fetch(`${api}/${id}.json`, { method: 'PUT', headers, body: JSON.stringify({ page: { id, body_html: html } }) })
     : await fetch(`${api}.json`, { method: 'POST', headers, body: JSON.stringify({ page: { title: page.title, handle: page.handle, body_html: html, published: true } }) });
+  // A refused write fails the run, as publish-guides.mjs does: exit 0 means the page was saved.
+  if (!res.ok) throw new Error(`${id ? 'PUT' : 'POST'} ${res.status}: Shopify did not save the page. ${await res.text()}`);
   const j = await res.json();
   console.log(id ? 'PUT' : 'POST', res.status, j.page?.handle, j.page?.updated_at, 'len', j.page?.body_html?.length, j.errors ?? '');
 }

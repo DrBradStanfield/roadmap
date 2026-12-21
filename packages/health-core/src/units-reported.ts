@@ -84,8 +84,14 @@ export function canonicalToReported(metric: MetricType, valueSI: number, statedU
  * check passes them; a writer that offers candidates marks such a value low
  * confidence with a question instead (US-36 AC4). Not a clinical range —
  * a display floor, one decimal of the SI label — and not in the three-file
- * sync. HbA1c and creatinine need none: their ranges have real floors.
+ * sync. HbA1c and creatinine have real range floors; their swap is the SI band below.
  */
 export const UNIT_SWAP_FLOORS: Partial<Record<MetricType, number>> = {
   ldl: 0.3, total_cholesterol: 0.3, hdl: 0.3, triglycerides: 0.3, apob: 0.1, lpa: 0.5, // Lp(a) 0.5 nmol/L ≈ 0.2 mg/dL
 };
+/** HbA1c and creatinine under 20 in their SI unit (mmol/mol, µmol/L): likely a % or mg/dL number under the SI label (US-15 AC33). */
+const SI_ASK_UNIT_BELOW: Partial<Record<MetricType, number>> = { hba1c: 20, creatinine: 20 };
+/** A converted value that is a unit to ask about, not a result: under the floors above, or in the SI band.
+ *  run_roadmap refuses it, a proposed form edit holding it is not proposed (US-67 AC2a), file_results offers it low with a question (US-36 AC4a). */
+export const askUnit = (metric: MetricType, r: { valueSI: number; system: UnitSystem }) =>
+  r.valueSI < (UNIT_SWAP_FLOORS[metric] ?? -Infinity) || (r.system === 'si' && r.valueSI < (SI_ASK_UNIT_BELOW[metric] ?? -Infinity));
