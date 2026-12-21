@@ -44,6 +44,9 @@ function browseOnKey(e: React.KeyboardEvent, input: HTMLInputElement | null): vo
   input?.click();
 }
 
+/** US-12 AC4c: a file dropped anywhere on the window but the drop zone is ignored, never opened in the tab over the review. A text drag keeps the browser's default, so a text field still takes it. */
+const ignoreFileDrop = (e: React.DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
+
 export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, onComplete, onStart, onClose, age, sex, open, opener, onOpen }: UploadModalProps) {
   const person = useMemo(() => (age === undefined && sex === undefined ? undefined : { age, sex }), [age, sex]);
   const flow = useUploadFlow({ unitSystem, onComplete, onStart, onClose, person });
@@ -87,7 +90,8 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
   return <>
     {!open && phase !== 'picking' && <FloatingUploadIndicator progress={progress} phase={phase} onClick={onOpen} buttonRef={indicatorRef} />}
     {createPortal((
-    <div className="upload-modal-backdrop" data-clarity-mask="true" style={!open ? { display: 'none' } : undefined} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
+    <div className="upload-modal-backdrop" data-clarity-mask="true" style={!open ? { display: 'none' } : undefined} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
+      onDragOver={ignoreFileDrop} onDrop={ignoreFileDrop}>
       {/* US-12 AC4b: an empty stop at each end of the window, which Tab reaches in WebKit too (it skips buttons by
           default): the one after the window sends the focus to its first control, the one before it to its last. */}
       {open && <span tabIndex={0} onFocus={() => focusEnd(dialogRef.current!, 'last')} />}
