@@ -80,9 +80,6 @@ export function lipidTargetSentence(marker: LipidMarker, unitFor: (metric: Metri
   return lipidTargetText(marker.kind, marker.label, fmtMarkerValue(marker, u), fmtLipidTarget(metric, marker.target, u));
 }
 
-/** The form's cholesterol intro says it after lipidTargetSentence (US-73 AC6, Brad 2026-11-05). */
-export const LIPID_MEDS_IN_STEPS = 'In addition to a great diet, cholesterol-lowering medications can be added in steps, each one to discuss with your doctor.';
-
 /** The lipid cards, in two groups: `labs` stand after the HbA1c cards, `medicines` after the blood pressure cards. */
 export interface LipidSuggestions {
   labs: Suggestion[];
