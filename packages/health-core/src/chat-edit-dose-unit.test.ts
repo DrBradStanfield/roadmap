@@ -68,7 +68,7 @@ describe('US-67 AC2b: a chat dose in micrograms is saved in mg when it is a plau
     ['glp1', 'tirzepatide', 249, 'mcg'],
     ['statin', 'atorvastatin', 999, 'mcg'],
     ['sglt2i', 'empagliflozin', 999, 'µg'],
-    // a drug with no listed doses
+    // a drug with no dose in the three dose tables (ezetimibe's one dose is on the medicine sheet, not in them)
     ['glp1', 'liraglutide', 1200, 'mcg'],
     ['glp1', 'other', 250, 'mcg'],
     ['ezetimibe', 'yes', 10000, 'mcg'],
