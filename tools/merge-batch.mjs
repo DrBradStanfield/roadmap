@@ -206,7 +206,8 @@ function linkClones() {
 /** Before reviewers start: the worktree's package clones, then the secret scan. */
 function preflight() {
   linkClones();
-  const hits = secretShapes(git('diff', '-U0', '--no-color', '--no-ext-diff', 'refs/remotes/origin/main...HEAD'));
+  // --text: every added line is read as text, whatever .gitattributes says or the bytes hold (AC15).
+  const hits = secretShapes(git('diff', '-U0', '--no-color', '--no-ext-diff', '--text', '--no-textconv', 'refs/remotes/origin/main...HEAD'));
   if (hits.length) stop(5, `pre-flight found secret-shaped text (the batch commits stay; fix the fixture):\n${hits.join('\n')}`);
   console.log('pre-flight ok: no secret-shaped text');
 }

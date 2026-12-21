@@ -364,6 +364,32 @@ describe('merge-batch.mjs --skip and pre-flight (US-64 AC15)', () => {
     expect(r.err).not.toContain('dist-cert');
   });
 
+  // US-64 AC15: every added line is scanned as text, whatever .gitattributes says or the bytes hold.
+  it.each([
+    ['a path its .gitattributes marks binary', 'fx/** binary\n', ''],
+    ['a path its .gitattributes marks -diff', 'fx/** -diff\n', ''],
+    ['a file holding a NUL byte', '', '\u0000'],
+    ['a path whose diff driver has a textconv that prints nothing', 'fx/** diff=quiet\n', ''],
+  ])('pre-flight scans %s and stops with exit 5, naming file:line', (_, attrs, lead) => {
+    git(batch, 'config', 'diff.quiet.textconv', 'true');
+    const sha = pr(96, baseSha, (d) => {
+      if (attrs) write(d, '.gitattributes', attrs);
+      write(d, 'fx/k.txt', `${lead}// fixture\nconst sample = '${pat}';\n`);
+    });
+    const r = runBatch([`96 ${sha}`]);
+    expect(r.out).not.toContain('pre-flight ok');
+    expect(r.code).toBe(5);
+    expect(r.err).toContain('fx/k.txt:2 github_pat');
+    expect(r.err).not.toContain(pat);
+  });
+
+  it('pre-flight passes a binary file with no secret-shaped text', () => {
+    const sha = pr(97, baseSha, (d) => write(d, 'fx/img.bin', '\u0000\u0001PNG\r\n\u001a\nIHDR\u0000\u0000\u0010\n'));
+    const r = runBatch([`97 ${sha}`]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('pre-flight ok');
+  });
+
   it('pre-flight passes a plain test string', () => {
     const sha = pr(86, baseSha, (d) => write(d, 'src/plain.ts', "const label = 'plain test string';\nconst key = 'unitChoices.v1';\n"));
     const r = runBatch([`86 ${sha}`]);
