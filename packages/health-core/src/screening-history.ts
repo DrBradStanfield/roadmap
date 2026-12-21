@@ -41,7 +41,7 @@ export interface ScreeningTest {
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** A stored test date's month: an upload may write a day (YYYY-MM-DD); the test is its month. */
-const monthOf = (date: string) => date.replace(/^(\d{4}-\d{2})-\d{2}$/, '$1');
+export const monthOf = (date: string) => date.replace(/^(\d{4}-\d{2})-\d{2}$/, '$1');
 
 type Option = { value: string; label: string; months?: number };
 const methodsOf = (s: ScreeningTestId) => (ruleOf(s).choice.options as readonly Option[]).filter((o) => o.months !== undefined);

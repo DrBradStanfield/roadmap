@@ -1,7 +1,7 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC10: "Add medical records" holds which source picker is up (Files, Photos, Scan) as one
+/// US-52 AC10: "Upload labs" holds which source picker is up (Files, Photos, Scan) as one
 /// optional `Pick`, so two presenters can never be up at once, and each call site's event moves it
 /// as the table says.
 final class LabUploadPickTests: XCTestCase {

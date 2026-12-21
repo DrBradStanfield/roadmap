@@ -2,18 +2,9 @@
  * AdditionalLabRows (US-21 phase 1) — grouped, collapsed-by-default read-only
  * rows for stored labValues beyond the core 8. Sits inside `.section-card--bt`
  * (which zeros the card's own padding for the matrix above), so this block
- * supplies its own inset. Reuses the `.bt-unit-chip` look, so the `--bt-ink-*`
- * scale is redeclared here — this renders as a sibling of `.bt-timeline`, not
- * a descendant, so it can't inherit that scope's custom properties.
+ * supplies its own inset. Both matrices inherit the ink scale from .health-tool.
  * ============================================================================ */
 .alr-wrap {
-  --bt-ink-50: #f6f7f8;
-  --bt-ink-100: #eceef0;
-  --bt-ink-200: #d7dbdf;
-  --bt-ink-400: #7b858e;
-  --bt-ink-500: #5b6670;
-  --bt-ink-700: #2b3036;
-  --bt-warn: #c58b2a;
   border-top: 1px solid var(--bt-ink-100);
   /* Keep this inset FIXED (non-responsive): `.alr-matrix`'s -16px margin
      cancels it exactly so group matrices align with the core matrix. */

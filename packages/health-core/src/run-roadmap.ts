@@ -22,7 +22,7 @@ import type { HealthInputs } from './types';
 import { toCanonicalValue, type MetricType, type UnitSystem } from './units';
 import { reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
 import { FIELD_TO_METRIC } from './mappings';
-import { BIRTH_YEAR_MIN, healthInputSchemaAt, fieldBounds, inRange, PRESSURE_ORDER, pressureInverted, sanitizeInputs } from './validation';
+import { MEDICATION_KEYS, BIRTH_YEAR_MIN, healthInputSchemaAt, fieldBounds, inRange, PRESSURE_ORDER, pressureInverted, sanitizeInputs } from './validation';
 import { ISO_DATE, isDraftPoint } from './measurement-history';
 import { latestDayOnEarth } from './merge';
 import { resolveRecordedAt } from './record-edits';
@@ -31,6 +31,7 @@ import { buildChatContextJson, creatinineDayOf } from './chat-context';
 import { formToolStub } from './chat-tools';
 import { dropLimits } from './lab-limits';
 import {
+  PROPOSE_MEDICATION_EDIT_TOOL,
   EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
   type EditableField, type ProposedEdit,
 } from './chat-edits';
@@ -383,7 +384,13 @@ export function roadmapToolResults(
 ): { results: ToolResultBlock[]; counts: RoadmapRoundCounts | null } | null {
   const uses = blocks.filter(b => b.type === 'tool_use');
   const runs = runsPlan ? uses.filter(b => b.name === RUN_ROADMAP_TOOL.name) : [];
-  if (runs.length === 0 && !uses.some(b => askFirst(b) !== null)) return null;
+  // An unknown medicine key gets the form's refusal even when it is the only proposal.
+  const unknownMedicine = (b: ChatContentBlock) => {
+    if (b.name !== PROPOSE_MEDICATION_EDIT_TOOL.name) return false;
+    const key = obj(b.input).medicationKey;
+    return typeof key === 'string' && !MEDICATION_KEYS.some(k => k === key);
+  };
+  if (runs.length === 0 && !uses.some(b => askFirst(b) !== null || unknownMedicine(b))) return null;
   const run = runs.length > 0 ? runRoadmap(guestInputs, mergedRunInput(runs.map(b => b.input))) : null;
   const results = uses.map((b): ToolResultBlock => ({
     type: 'tool_result',

@@ -30,7 +30,6 @@ const question = z.object({
 const suggestion = z.object({
   id: text, category: text, priority: text, title: text, description: text, link: word, reason: word, guidelines: maybe(strings),
   references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word,
-  caution: maybe(flag),
 }).check(z.meta({ id: 'Suggestion' }));
 const suggestions = z.array(suggestion);
 // US-80: the suggested supplement list as the record ticks it (health-core supplement-list.ts shownSupplements).
@@ -41,7 +40,7 @@ const productCard = z.object({
   product: text, headline: word, subline: word, points: z.array(point), lines: strings, link: maybe(reference), inside: z.array(inside),
 }).check(z.meta({ id: 'SupplementProductCard' }));
 const listRow = z.object({
-  key: text, name: text, title: text, line: word, card: maybe(suggestion), caution: flag, dose: flag,
+  key: text, name: text, title: text, line: word, card: maybe(suggestion), dose: flag,
   product: maybe(productCard), ticked: flag, savedName: word,
 }).check(z.meta({ id: 'SupplementListRow' }));
 const supplementList = z.object({

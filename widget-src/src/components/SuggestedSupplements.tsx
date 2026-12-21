@@ -35,7 +35,7 @@ function ProductBody({ product, inside }: { product: SupplementProductCard; insi
         <h5 className="supplement-inside-title">{inside}</h5>
         <div className="supplement-inside">
           {product.inside.map((row, i) => row.card
-            ? <SuggestionCard key={row.title} suggestion={{ ...row.card, title: row.title, caution: false }} openKey={`${product.product}:${i}`}>
+            ? <SuggestionCard key={row.title} suggestion={{ ...row.card, title: row.title }} openKey={`${product.product}:${i}`}>
               {row.note && <p className="supplement-inside-note">{row.note}</p>}
             </SuggestionCard>
             // A label-only row: the list's row, with nothing to open.
@@ -90,7 +90,7 @@ function SuggestedRow({ row, words, actions }: { row: ShownSupplementRow; words:
   // A product opens its card; a generic row opens its explainer. The row's own title is the table's. This list's closed
   // rows carry no "Read before starting": the safety line is read in the open card (owner's ruling 2026-12-21).
   const card: Suggestion = row.card
-    ? { ...row.card, title: row.title, caution: false }
+    ? { ...row.card, title: row.title }
     : { id: `product-${row.key}`, category: 'supplements', priority: 'info', title: row.title, description: '' };
   const product = row.product;
   const ref = useRef<HTMLDivElement>(null);

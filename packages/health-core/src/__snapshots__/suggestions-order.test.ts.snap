@@ -620,13 +620,12 @@ exports[`US-07 AC29: the plan's card order, record by record > each record's car
     "skin-retinoid info skin",
     "skin-advanced info skin",
   ],
-  "no GLP-1, no SGLT2 inhibitor: metformin next": [
+  "no GLP-1, no SGLT2 inhibitor: weight steps complete": [
     "protein-target info nutrition",
     "fiber info nutrition",
     "reduce-alcohol attention nutrition",
     "exercise info exercise",
     "sleep info sleep",
-    "weight-med-metformin info medication",
     "supplement-cards.json",
     "skin-moisturizer info skin",
     "skin-sunscreen info skin",

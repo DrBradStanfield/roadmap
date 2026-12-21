@@ -13,8 +13,8 @@ import { formatGradedReading, getDisplayLabel } from './units-display';
 // Names other code imports from here; they live in the split's builder files (untangle lead A2-2).
 export { joinWithAnd, medicinesShown } from './suggestions-context';
 export { REDUCE_ALCOHOL_ID } from './suggestions-lifestyle';
-export { weightMedIntro, weightMedicationTrigger, type WeightMedicationTrigger } from './suggestions-metabolic';
-export { LIPID_MEDS_IN_STEPS, lipidMarkerFor, lipidTargetSentence, type LipidMarker } from './suggestions-lipids';
+export { weightMedicationTrigger, type WeightMedicationTrigger } from './suggestions-metabolic';
+export { lipidMarkerFor, type LipidMarker } from './suggestions-lipids';
 export { US_SUPPLEMENT_DESCRIPTIONS } from './suggestions-supplements';
 
 /**

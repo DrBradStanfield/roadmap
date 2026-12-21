@@ -75,7 +75,7 @@ final class AppStoreScreenshots: XCTestCase {
         tabs.buttons["My health"].tap()
         XCTAssertTrue(weightTopic.waitForExistence(timeout: 5), "back on My health")
 
-        // Add medical records: the photo the script added, consent, then the reading screen.
+        // Upload labs: the photo the script added, consent, then the reading screen.
         // The script's listener on the Mac holds the send open, so the read stays on screen;
         // nothing answers it and the review is not reached.
         app.buttons["Upload labs"].firstMatch.tap()

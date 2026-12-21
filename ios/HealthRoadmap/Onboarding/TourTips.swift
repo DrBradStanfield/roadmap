@@ -210,7 +210,7 @@ struct FoundationTip: TourTip {
 struct BloodTestsTip: TourTip {
     static let step = TourStep.bloodTests
     static let line = "The more data you add, the fuller your record. You can upload lab reports to fill these in for you."
-    static let actionTitle: String? = "Add a lab report"
+    static let actionTitle: String? = uploadLabsLabel
 }
 
 extension View {
@@ -274,6 +274,7 @@ private struct TourTipCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let title = tip.actionTitle {
                 Button(title) { send(.acted(tip.step)) }
+                    .accessibilityIdentifier("tourUpload")
                     .buttonStyle(.accent)
             }
             TourControls(tip: tip, skip: { send(.skipped(tip.step)) }, next: { send(.closed(tip.step)) })

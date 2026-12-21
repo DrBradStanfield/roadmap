@@ -26,7 +26,6 @@ final class SuggestedSupplementsTests: XCTestCase {
             let key: String
             let title: String
             let ticked: Bool
-            let caution: Bool
             let link: String?
         }
         let name: String
@@ -71,8 +70,8 @@ final class SuggestedSupplementsTests: XCTestCase {
         for one in cases where one.posture == "doctor" {
             let shown = try XCTUnwrap(try list(engine, try record(engine, minor: one.minor, ticked: one.ticked), storefront: one.market), one.name)
             let ios = one.medium == "ios"
-            let row = { (r: SupplementListRow) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, caution: r.caution, link: ios ? r.product?.link?.url.absoluteString : nil) }
-            let expected = { (r: Case.Row) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, caution: r.caution, link: ios ? r.link : nil) }
+            let row = { (r: SupplementListRow) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, link: ios ? r.product?.link?.url.absoluteString : nil) }
+            let expected = { (r: Case.Row) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, link: ios ? r.link : nil) }
             XCTAssertEqual(shown.rows.map(row), one.rows.map(expected), one.name)
             XCTAssertEqual(shown.group?.rows.map(row), one.group?.map(expected), one.name)
             XCTAssertEqual(shown.others, one.others, one.name)

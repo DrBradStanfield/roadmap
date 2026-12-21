@@ -14,7 +14,6 @@ import type { HealthResults, Suggestion, UsVariantCardId } from './types';
 import { medicinesShown } from './suggestions-context';
 import { US_SUPPLEMENT_DESCRIPTIONS } from './suggestions-supplements';
 import { US_SUPPLEMENT_REFERENCES } from './evidence-general';
-import { CAUTION_PRODUCTS } from './card-cautions';
 import { genericRow, optionName, supplementMenu, type SupplementMenu, type SupplementMenuRow } from './supplement-list';
 import { CAPSULES, DRINK, FDA_LINE, NOT_IN_CAPSULES, OMEGA3, OMEGA3_BRAND, POWDER, SLEEP, US_LIST_OWNERSHIP_LINE, type ProductWords } from './us-product-cards';
 
@@ -68,8 +67,7 @@ function usCard(cards: Cards, id: string): Suggestion | null {
 function productRow(words: ProductWords, cards: Cards, medium: UsProductMedium): SupplementMenuRow {
   const product = words.key as UsProduct;
   return {
-    key: words.key, name: words.name, title: words.name, line: words.line, card: null,
-    caution: CAUTION_PRODUCTS.includes(product), dose: false,
+    key: words.key, name: words.name, title: words.name, line: words.line, card: null, dose: false,
     product: {
       product, image: null, headline: words.headline, subline: words.subline, points: words.points, lines: words.lines,
       link: { label: words.button, url: usProductUrl(product, medium) }, linkNote: null,
@@ -81,7 +79,7 @@ function productRow(words: ProductWords, cards: Cards, medium: UsProductMedium):
 /** The drink's row (US-80 AC4): its nutrients, the full warning and the profit line; no explainer, no dose. */
 function drinkRow(market: string, medium: UsProductMedium): SupplementMenuRow {
   return {
-    key: DRINK.key, name: DRINK.name, title: DRINK.name, line: null, card: null, caution: CAUTION_PRODUCTS.includes(DRINK.key), dose: false,
+    key: DRINK.key, name: DRINK.name, title: DRINK.name, line: null, card: null, dose: false,
     product: {
       product: DRINK.key, image: null, headline: null, subline: null, points: [], lines: [...DRINK.lines],
       link: { label: DRINK.button, url: tagged(market === 'US' ? DRINK.usUrl : DRINK.url, medium) }, linkNote: null, inside: [],
@@ -97,7 +95,7 @@ function omega3Row(cards: Cards, posture: SupplementListContext['posture'], medi
     return card ? genericRow(OMEGA3_BRAND.key, { ...card, title: OMEGA3_BRAND.name, description: OMEGA3_BRAND.criteria, references: [] }) : null;
   }
   return {
-    key: OMEGA3.key, name: OMEGA3.name, title: OMEGA3.title, line: OMEGA3.line, card: null, caution: CAUTION_PRODUCTS.includes(OMEGA3.key), dose: false,
+    key: OMEGA3.key, name: OMEGA3.name, title: OMEGA3.title, line: OMEGA3.line, card: null, dose: false,
     product: {
       product: OMEGA3.key, image: null, headline: null, subline: null, points: [], lines: [],
       link: medium === 'web' ? { ...OMEGA3.link } : null, linkNote: medium === 'web' ? OMEGA3.linkNote : null,

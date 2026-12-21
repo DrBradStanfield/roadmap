@@ -6,17 +6,17 @@ import XCTest
 /// states its rules in (packages/health-core/src/__fixtures__/medicine-sheet-cases.json, made by
 /// medicine-sheet-cases.test.ts from record-medicine-sheet.ts and copied here by ios/scripts/build-engine.mjs):
 /// `cases` against `choice`, `layout`, `needsDose` and `answer`; `openings` against `start`, then `answer`;
-/// `medicineChanges` against the medicine-change rule. The class rows are the bundled engine's, for a record with no
-/// medicine held. An unknown name fails, and so do row counts and a table hash other than the ones checked here, so a
+/// `medicineChanges` against the medicine-change rule. The class rows are the bundled engine's, for a record with
+/// Metformin held. An unknown name fails, and so do row counts and a table hash other than the ones checked here, so a
 /// changed table never passes unread; medicine-sheet-cases.test.ts checks the same hash in CI. Whether the record
 /// write takes each answer (`written`) is the engine's, checked there, not here.
 final class MedicineSheetTableTests: XCTestCase {
     private typealias Row = [String: Any]
     /// Rows of each section this replay was checked against; a table with more or fewer fails.
-    private let checkedCounts = ["cases": 38, "openings": 9, "medicineChanges": 5]
+    private let checkedCounts = ["cases": 41, "openings": 11, "medicineChanges": 7]
     /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
     /// check the Swift against each changed row, then update this pin.
-    static let tableSHA256 = "4df1a688e8fedbaabc5a3ede98e680ff84d44ecb1425c5f4135825390950dd34"
+    static let tableSHA256 = "bf1cab250c59e45274c92b7470630794f79a4d8cd0ef88e2a9fe967f8c02aa60"
 
     private enum Unknown: Error { case name(String) }
 
@@ -29,13 +29,19 @@ final class MedicineSheetTableTests: XCTestCase {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? Row)
     }
 
-    /// The engine's class rows for a record that holds no medicine, by key.
+    /// The engine's class rows for a record that holds Metformin, by key.
     private func classRows() throws -> [String: MyData.MedicineRow] {
         let engine = try HealthEngine()
         let now = Date(timeIntervalSince1970: 1_792_972_800) // 2026-10-26
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: .gmt) }
         let outcome = try engine.blocking { [record, now] in try $0.apply(.profile(sex: "male", birthYear: 1970, height: 175), to: record, now: now, deviceId: "test") }
         record = try XCTUnwrap(outcome.record)
+        let proposal = #"[{"kind":"medication","medicationKey":"metformin","drugName":"xr_1000","doseValue":null,"doseUnit":null}]"#
+        let edits = try JSONDecoder().decode(OpaqueJSON.self, from: Data(proposal.utf8))
+        let saved = try engine.blocking { [record, now, edits] in
+            try $0.apply(.chatEdits(part: .medications, edits: edits, today: "2026-10-26"), to: record, now: now, deviceId: "test")
+        }
+        record = try XCTUnwrap(saved.record)
         let rows = try XCTUnwrap(try engine.blocking { [record, now] in try $0.myData(recordJSON: record, now: now, deviceId: "test") }.medicines?.value)
         return Dictionary(uniqueKeysWithValues: rows.map { ($0.key, $0) })
     }

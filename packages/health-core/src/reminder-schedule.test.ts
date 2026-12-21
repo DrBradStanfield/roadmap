@@ -91,6 +91,13 @@ describe('computeNextDueDates — blood tests & medication review', () => {
     expect(items.find((i) => i.category === 'blood_test_creatinine')).toBeUndefined(); // never tracked
   });
 
+  it('US-06 AC38: recorded Metformin counts toward the yearly medication review', () => {
+    const items = computeNextDueDates(MALE_60, undefined, {}, [
+      { medicationKey: 'metformin', drugName: 'xr_1000', updatedAt: '2025-01-15T00:00:00Z' },
+    ]);
+    expect(items.find(i => i.category === 'medication_review')?.dueAt).toBe('2026-01-15');
+  });
+
   it('medication review keys off the least recently updated ACTIVE medication', () => {
     const items = computeNextDueDates(MALE_60, undefined, {}, [
       { medicationKey: 'statin', drugName: 'atorvastatin', updatedAt: '2025-01-15T00:00:00Z' },

@@ -43,8 +43,6 @@ export interface SupplementMenuRow {
   line: string | null;
   /** What the row opens, when it is not a product. */
   card: Suggestion | null;
-  /** "Read before starting" under the closed title (card-cautions.ts). */
-  caution: boolean;
   /** A ticked row offers today's dose box and "Which one?" (generic rows); a product row saves no dose. */
   dose: boolean;
   product: SupplementProductCard | null;
@@ -117,7 +115,7 @@ export const optionName = (key: string, title: string): string => SUPPLEMENT_OPT
 
 /** A generic row for `card`: ticks save `key` with a dose box; it opens the card itself. */
 export function genericRow(key: string, card: Suggestion, line: string | null = LINES[card.id] ?? firstSentence(card.description)): SupplementMenuRow {
-  return { key, name: optionName(key, card.title), title: card.title, line, card, caution: !!card.caution, dose: true, product: null };
+  return { key, name: optionName(key, card.title), title: card.title, line, card, dose: true, product: null };
 }
 
 /** The plan's supplement cards as the generic list (everyone without a product list): a row for each card the

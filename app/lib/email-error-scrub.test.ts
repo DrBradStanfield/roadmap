@@ -50,7 +50,7 @@ describe('a Resend failure never names the recipient', () => {
 
   it('logs a reminder failure without the address', async () => {
     send.mockResolvedValue(rejection);
-    expect(await sendReminderEmail(ADDRESS, '<p>due</p>', 'https://x/unsub')).toBe(false);
+    expect(await sendReminderEmail(ADDRESS, '<p>due</p>', 'https://x/unsub', 'Reminder')).toBe(false);
     expect(errors.join('\n')).not.toContain(ADDRESS);
     expect(errors.join('\n')).toContain('[email]');
   });

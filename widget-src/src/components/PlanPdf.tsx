@@ -270,57 +270,6 @@ function useGuestEmailCapture(printReport: () => Promise<void>, { state, setStat
   return { email, setEmail, emailError, setEmailError, state, helperText, handleSubmit, gateSkipped };
 }
 
-/** US-44: the funnel page's box. The gate is skipped (Save as PDF sits in the
- *  plan header), so this only enrols check-up reminders, and only if asked.
- *  Its helper line and errors are tied to the field as the PDF box's are (US-44 AC3a). */
-function ReminderSignup({ hook }: { hook: GuestEmailHook }) {
-  const { email, setEmail, emailError, setEmailError, state, handleSubmit } = hook;
-  const ids = useId();
-
-  if (state === 'reminded') {
-    return (
-      <div className="email-capture no-print">
-        <p className="email-guest-helper" role="status">{REMINDER_SIGNUP_DONE}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="email-capture no-print">
-      <label htmlFor="reminderEmail" className="email-capture-label">{REMINDER_SIGNUP_LABEL}</label>
-      <p className="email-guest-helper" id={`${ids}-helper`}>{REMINDER_SIGNUP_HELPER}</p>
-      <div className="email-capture-row">
-        <input
-          type="email"
-          id="reminderEmail"
-          aria-describedby={emailDescription(ids, emailError)}
-          aria-invalid={!!emailError}
-          placeholder="Email"
-          value={email}
-          readOnly={state === 'sending'}
-          onChange={(e) => { setEmail(e.target.value); setEmailError(''); }}
-          onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
-          className={emailError ? 'error' : ''}
-        />
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={handleSubmit}
-          disabled={state === 'sending'}
-        >
-          {state === 'sending' ? 'Sending...' : REMINDER_SIGNUP_BUTTON}
-        </button>
-      </div>
-      {emailError && <span className="email-capture-error" id={`${ids}-error`} role="alert">{emailError}</span>}
-    </div>
-  );
-}
-
-/** US-18 AC6a, US-44 AC3a: the email box's helper line, then its error while one shows. */
-function emailDescription(ids: string, error: string): string | undefined {
-  return describedBy(`${ids}-helper`, error && `${ids}-error`);
-}
-
 export function GuestEmailCapture({ hook, formStage }: {
   hook: GuestEmailHook;
   formStage?: number;
@@ -334,17 +283,26 @@ export function GuestEmailCapture({ hook, formStage }: {
   // button sits beside it in the same PDF box instead.
   if (!box) return null;
 
-  if (box === 'reminders') return <ReminderSignup hook={hook} />;
+  // US-44 AC3a: the funnel page offers reminders only. Save as PDF sits in the header.
+  const reminders = box === 'reminders';
+  if (reminders && state === 'reminded') {
+    return (
+      <div className="email-capture no-print">
+        <p className="email-guest-helper" role="status">{REMINDER_SIGNUP_DONE}</p>
+      </div>
+    );
+  }
 
   return (
     <div className={`email-capture no-print${emailPulses(box, formStage) ? ' field-attention' : ''}`}>
-      <p className="email-guest-helper" id={`${ids}-helper`}>{helperText}</p>
+      {reminders && <label htmlFor="reminderEmail" className="email-capture-label">{REMINDER_SIGNUP_LABEL}</label>}
+      <p className="email-guest-helper" id={`${ids}-helper`}>{reminders ? REMINDER_SIGNUP_HELPER : helperText}</p>
       <div className="email-capture-row">
         <input
           type="email"
-          id={formStage !== undefined ? 'guestEmail' : undefined}
-          aria-label="Email for your PDF"
-          aria-describedby={emailDescription(ids, emailError)}
+          id={reminders ? 'reminderEmail' : formStage !== undefined ? 'guestEmail' : undefined}
+          aria-label={reminders ? undefined : 'Email for your PDF'}
+          aria-describedby={describedBy(`${ids}-helper`, emailError && `${ids}-error`)}
           aria-invalid={!!emailError}
           placeholder="Email"
           value={email}
@@ -359,7 +317,7 @@ export function GuestEmailCapture({ hook, formStage }: {
           onClick={handleSubmit}
           disabled={state === 'sending'}
         >
-          {state === 'sending' ? 'Sending...' : GUEST_CAPTURE_BUTTON_LABEL}
+          {state === 'sending' ? 'Sending...' : reminders ? REMINDER_SIGNUP_BUTTON : GUEST_CAPTURE_BUTTON_LABEL}
         </button>
       </div>
       {emailError && <span className="email-capture-error" id={`${ids}-error`} role="alert">{emailError}</span>}

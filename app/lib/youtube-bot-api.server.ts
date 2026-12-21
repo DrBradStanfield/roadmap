@@ -74,10 +74,7 @@ export async function listRecentThreads(token: string): Promise<YouTubeThread[]>
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(YOUTUBE_TIMEOUT_MS),
   });
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`YouTube list failed: ${res.status} ${body.slice(0, 200)}`);
-  }
+  if (!res.ok) throw await readFailure('list', res, true);
   const data = await res.json() as {
     items?: Array<{
       snippet: {

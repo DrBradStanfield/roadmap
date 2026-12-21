@@ -9,7 +9,6 @@ import { planSections } from '../src/plan-sections';
 import { excludedKey, shownSupplements, supplementMenu, SUGGESTED_SUPPLEMENTS, type ShownSupplements, type SupplementMenu } from '../src/supplement-list';
 import { productSupplementMenu, marketOf, US_PRODUCTS, type SupplementListContext } from '../src/us-products';
 import { SUPPLEMENT_OPTIONS, type Suggestion } from '../src/types';
-import { CAUTION_PRODUCTS } from '../src/card-cautions';
 import { supplementSchema } from '../src/upsert-schemas';
 import { newRecord } from '../../../ios/engine/my-data';
 import { NOW, edited } from '../../../ios/engine/my-data.test-helpers';
@@ -41,7 +40,6 @@ describe('US-80 AC1, AC5: the generic list', () => {
       expect(row.title).toBe(card.title);
       expect(row.dose).toBe(true);
       expect(row.product).toBeNull();
-      expect(row.caution).toBe(!!card.caution);
       // Every saved key is one the record's schema takes and the add search offers.
       expect(supplementSchema.safeParse({ supplementKey: row.key, supplementName: row.name }).success, row.key).toBe(true);
       expect(SUPPLEMENT_OPTIONS.some((o) => o.key === row.key), row.key).toBe(true);
@@ -99,12 +97,11 @@ describe('US-80 AC5, AC6, AC13: the record ticks the list', () => {
 });
 
 describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
-  it('AC3: a US adult sees the five products in order, each with its caution, link and inside rows', () => {
+  it('AC3: a US adult sees the five products in order, each with its link and inside rows', () => {
     const list = shownSupplements(menuFor('US'), []);
-    expect(list.rows.map((r) => [r.title, r.caution, r.dose])).toEqual([
-      ['MicroVitamin+ Powder', true, false], ['MicroVitamin Capsules', true, false], ['Sleep', false, false],
-      ['Omega-3 (WHC UnoCardio 1000)', true, false], ['Potassium Fiber Drink', true, false]]);
-    expect(list.rows.map((r) => r.product!.product).filter((p) => CAUTION_PRODUCTS.includes(p))).toEqual(['microvitamin_plus', 'microvitamin_capsules', 'omega3_whc', 'potassium_fiber_drink']);
+    expect(list.rows.map((r) => [r.title, r.dose])).toEqual([
+      ['MicroVitamin+ Powder', false], ['MicroVitamin Capsules', false], ['Sleep', false],
+      ['Omega-3 (WHC UnoCardio 1000)', false], ['Potassium Fiber Drink', false]]);
     expect(list.rows.map((r) => r.product!.link?.url)).toEqual([
       'https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web',
       'https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web',
@@ -133,10 +130,9 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
       expect(powder.product!.inside.find((r) => r.title === title)!.card!.references, title).toEqual([]);
     }
     expect(powder.product!.inside.find((r) => r.title === 'Psyllium husk, 2.5 g')!.card).toBeNull();
-    // The warfarin line sits in the D3 and K2 explainer, which carries the caution mark.
+    // The warfarin line sits in the D3 and K2 explainer.
     const k2 = powder.product!.inside.find((r) => r.title.startsWith('Vitamin D3'))!.card!;
     expect(k2.description).toMatch(/warfarin/);
-    expect(k2.caution).toBe(true);
     expect(capsules.product!.lines).toEqual(['Creatine, collagen and fiber are not in the capsules. MicroVitamin+ Powder has all three in one scoop. Its core is version 8, so some doses differ. Take the Powder or the Capsules, not both.']);
   });
 
@@ -212,7 +208,7 @@ it('US-80 AC15: the cases fixture the iPhone replays matches the table', () => {
     const cards = minor ? minorCards : ADULT;
     const context: SupplementListContext = { results: minor ? { age: 11, knownMinor: true } : adult, market, posture: posture ?? 'doctor', medium: medium ?? 'web' };
     const list = shownSupplements(productSupplementMenu(cards, context) ?? supplementMenu(cards), active(...ticked));
-    const row = (r: ShownSupplements['rows'][number]) => ({ key: r.key, title: r.title, ticked: r.ticked, caution: r.caution, link: r.product?.link?.url ?? null });
+    const row = (r: ShownSupplements['rows'][number]) => ({ key: r.key, title: r.title, ticked: r.ticked, link: r.product?.link?.url ?? null });
     return { name, market, posture: context.posture, medium: context.medium, minor: !!minor, ticked,
       rows: list.rows.map(row), group: list.group && list.group.rows.map(row), others: list.others, lines: list.lines, fdaLine: list.fdaLine };
   });

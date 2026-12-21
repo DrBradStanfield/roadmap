@@ -1119,7 +1119,7 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
 
 // US-52 AC13d: a clinic letter, and a lab report's original, filed as the web
 // files them, through health-core's saveDocuments, from the engine bundle.
-describe('documents from "Add medical records" (US-52 AC13d)', () => {
+describe('documents from "Upload labs" (US-52 AC13d)', () => {
   const letter = JSON.stringify({
     classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [],
     document: { classification: 'clinic_letter', title: 'Cardiology follow-up', documentDate: '2026-09-14', contentMarkdown: '# Letter text', metadata: { specialty: 'cardiology' } },

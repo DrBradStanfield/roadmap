@@ -605,13 +605,10 @@ memory for no gain. Revisit when Apple Health import becomes a second writer (D6
 
 **The form's questions moved too (2026-10-21, US-25 AC8).** The medication, screening and
 supplement questions (labels, hints, option lists, show-when rules and what each answer
-writes) lived as JSX in `InputPanel.tsx`. They now live in health-core's `input-form.ts`
-as data (`medicationForm`, `screeningForm`, `medicationWrites`, `screeningWrites`); the web
-form imports the text and write rules (net -204 lines there, DOM unchanged, a parity test
-renders it against the descriptions) and the app renders the same descriptions natively.
-Decided in the night session because the alternative, Swift or a second TypeScript copy of
-the cascade steps, is the drift D2 exists to stop. The web still lays its fields out in
-JSX: rendering the web from the descriptions too is a possible follow-up, not needed for parity.
+writes) lived as JSX in `InputPanel.tsx`. Health-core builds the screening questions
+and writes with `screeningForm` and `screeningWrites`. Since 2026-12-21 the guided medicine
+form is retired. Both clients use record medicine rows and sheets. The engine saves
+medicine edits through `saveRecordMedication`.
 
 ### D5 · Storage: on the phone by default, Dropbox or Google Drive optional (Brad, 2026-10-21)
 
@@ -1260,8 +1257,8 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   Brad's rule:** an erase admits the lower-epoch side's rows written after it, so the merge
   can return results drawn before an erase (AC10); the fix is merge-class work, Brad's call.
   US-72 AC5, AC8, AC9 and AC10 claim their own rules only on a phone that already holds the record.
-- **Named in the app (US-72 AC20–21).** Every iPhone opens `HealthRecordsPage` from Add medical records ("Apple Health") or Settings ("Health Records").
-  Add medical records lists Apple Health first where Health Records works and last with the detail "Not available on this iPhone" where it does not. Done closes the sheet or returns to Settings.
+- **Named in the app (US-72 AC20–21).** Every iPhone opens `HealthRecordsPage` from Upload labs ("Apple Health") or Settings ("Health Records").
+  Upload labs lists Apple Health first where Health Records works and last with the detail "Not available on this iPhone" where it does not. Done closes the sheet or returns to Settings.
   Where Health Records is unavailable, Settings says "Not available on this iPhone" and the page shows the heading, explanation, availability message and Done without requesting permission.
   Where available, Settings says "Lab results and medicines" and onboarding adds Lab results and Medicines. "Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check."
   VoiceOver reads "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines." None of these entry points depends on connection or permission.
@@ -2169,7 +2166,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     `Engine/` as `HealthEngine+<Feature>.swift` (`+Cloud`, `+Erase`). Both are extensions of
     `HealthEngine`; the core doors (plan, My health, edits) stay in `HealthEngine.swift`. This is
     the split the files already follow, so neither moves.
-  - `LabUpload/`: "Add medical records" (US-52). `LabUploadSheet` (the flow), its one
+  - `LabUpload/`: "Upload labs" (US-52). `LabUploadSheet` (the flow), its one
     named state `LabUploadFlow` (a pure `transition`, AC8c), `LabUploadPicks` (what each source
     hands the upload), `UploadSession`, `UploadRunner` and `UploadReviewView` (the shared upload and
     its one page), `LabReadSender` (a send), `LabUploadExplainer`, `DocumentScanner`,
@@ -2650,8 +2647,9 @@ app" (Brad 2026-11-23). Pinned by
   `SuggestionDetails` (the description first), then the product block and Dismiss. A card's `anchor` is its first
   suggestion's, so a joined run keeps tour tip 2's target.
 - **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows
-  (`record-medicine-rows.ts`) and edit in one sheet. An answer the record build does not ask (a held metformin row, a
-  step-up answer) stays in the file untouched.
+  (`record-medicine-rows.ts`) and edit in one sheet. Step-up answers stay in the file untouched.
+  **Amendment (2026-12-21, US-06 AC38).** A recorded Metformin formulation and dose adds an editable row below
+  the SGLT2 inhibitor. The sheet offers one choice for formulation and daily dose together.
 - **Health Records medicines and schema version 5 (US-78).** The phone and cloud session carry provider versions
   (`medicationRecords`) and choices (`medicationDecisions`) inside the record. The first row in either log requires
   version 5. Both stay out of chat and connector answers. The required bridge and its id stay unchanged. Hold this

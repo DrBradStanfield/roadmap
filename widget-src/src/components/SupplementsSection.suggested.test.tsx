@@ -11,7 +11,6 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
-import { withCautions } from '@roadmap/health-core/card-cautions';
 import { supplementMenu, type SupplementMenu } from '@roadmap/health-core/supplement-list';
 import { productSupplementMenu, type SupplementListContext } from '@roadmap/health-core/us-products';
 import { resolveChatSurface, resolveMarketCountry } from '../lib/host-page';
@@ -24,7 +23,7 @@ afterEach(() => { cleanup(); vi.mocked(trackProductEvent).mockClear(); });
 
 const YEAR = new Date().getFullYear();
 const results = calculateHealthResults({ heightCm: 175, sex: 'male', weightKg: 80, birthYear: YEAR - 55 });
-const CARDS = withCautions(results.suggestions);
+const CARDS = results.suggestions;
 const menu = (market: string | null, extra: Partial<SupplementListContext> = {}): SupplementMenu =>
   productSupplementMenu(CARDS, { results, market, posture: 'doctor', medium: 'web', ...extra }) ?? supplementMenu(CARDS);
 const row = (supplementKey: string, supplementName: string, doseValue: number | null = null, doseUnit: string | null = null): ApiSupplement =>

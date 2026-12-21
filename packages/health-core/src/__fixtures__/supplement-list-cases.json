@@ -11,35 +11,30 @@
         "key": "microvitamin_plus",
         "title": "MicroVitamin+ Powder",
         "ticked": false,
-        "caution": true,
         "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web"
       },
       {
         "key": "microvitamin_capsules",
         "title": "MicroVitamin Capsules",
         "ticked": false,
-        "caution": true,
         "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
       },
       {
         "key": "sleep",
         "title": "Sleep",
         "ticked": false,
-        "caution": false,
         "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
       },
       {
         "key": "omega3_whc",
         "title": "Omega-3 (WHC UnoCardio 1000)",
         "ticked": false,
-        "caution": true,
         "link": "https://amzn.to/3DslHpb"
       },
       {
         "key": "potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
-        "caution": true,
         "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
       }
     ],
@@ -64,28 +59,24 @@
         "key": "microvitamin_plus",
         "title": "MicroVitamin+ Powder",
         "ticked": true,
-        "caution": true,
         "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=ios"
       },
       {
         "key": "sleep",
         "title": "Sleep",
         "ticked": false,
-        "caution": false,
         "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=ios"
       },
       {
         "key": "omega3_whc",
         "title": "Omega-3 (WHC UnoCardio 1000)",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
-        "caution": true,
         "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=ios"
       }
     ],
@@ -112,28 +103,24 @@
         "key": "microvitamin_capsules",
         "title": "MicroVitamin Capsules",
         "ticked": true,
-        "caution": true,
         "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
       },
       {
         "key": "sleep",
         "title": "Sleep",
         "ticked": false,
-        "caution": false,
         "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
       },
       {
         "key": "omega3_whc",
         "title": "Omega-3 (WHC UnoCardio 1000)",
         "ticked": false,
-        "caution": true,
         "link": "https://amzn.to/3DslHpb"
       },
       {
         "key": "potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
-        "caution": true,
         "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
       }
     ],
@@ -142,21 +129,18 @@
         "key": "creatine",
         "title": "Creatine",
         "ticked": true,
-        "caution": false,
         "link": null
       },
       {
         "key": "collagen",
         "title": "Collagen peptides",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "fiber",
         "title": "Fiber",
         "ticked": false,
-        "caution": true,
         "link": null
       }
     ],
@@ -182,35 +166,30 @@
         "key": "microvitamin_plus",
         "title": "MicroVitamin+ Powder",
         "ticked": false,
-        "caution": true,
         "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web"
       },
       {
         "key": "microvitamin_capsules",
         "title": "MicroVitamin Capsules",
         "ticked": false,
-        "caution": true,
         "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
       },
       {
         "key": "sleep",
         "title": "Sleep",
         "ticked": false,
-        "caution": false,
         "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
       },
       {
         "key": "omega3",
         "title": "Omega-3 (EPA and DHA)",
         "ticked": true,
-        "caution": true,
         "link": null
       },
       {
         "key": "potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
-        "caution": true,
         "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
       }
     ],
@@ -235,98 +214,84 @@
         "key": "microvitamin",
         "title": "Daily multivitamin-mineral",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "vitamin_d3_k2",
         "title": "Vitamin D3 and vitamin K2",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "creatine",
         "title": "Creatine",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "collagen",
         "title": "Collagen peptides",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "hyaluronic_acid",
         "title": "Hyaluronic acid",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "lutein_zeaxanthin",
         "title": "Lutein and zeaxanthin",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "lycopene",
         "title": "Lycopene",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "tmg",
         "title": "TMG (trimethylglycine)",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "taurine",
         "title": "Taurine",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "omega3",
         "title": "Omega-3",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "melatonin",
         "title": "Melatonin",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "glycine",
         "title": "Glycine",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "magnesium",
         "title": "Magnesium",
         "ticked": true,
-        "caution": false,
         "link": null
       },
       {
         "key": "potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
-        "caution": true,
         "link": "https://potassiumfiber.com?utm_source=health-tool&utm_medium=web"
       }
     ],
@@ -347,91 +312,78 @@
         "key": "microvitamin",
         "title": "Daily multivitamin-mineral",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "vitamin_d3_k2",
         "title": "Vitamin D3 and vitamin K2",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "creatine",
         "title": "Creatine",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "collagen",
         "title": "Collagen peptides",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "hyaluronic_acid",
         "title": "Hyaluronic acid",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "lutein_zeaxanthin",
         "title": "Lutein and zeaxanthin",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "lycopene",
         "title": "Lycopene",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "tmg",
         "title": "TMG (trimethylglycine)",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "taurine",
         "title": "Taurine",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "omega3",
         "title": "Omega-3",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "melatonin",
         "title": "Melatonin",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "glycine",
         "title": "Glycine",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "magnesium",
         "title": "Magnesium",
         "ticked": false,
-        "caution": false,
         "link": null
       }
     ],
@@ -454,91 +406,78 @@
         "key": "microvitamin",
         "title": "Daily multivitamin-mineral",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "vitamin_d3_k2",
         "title": "Vitamin D3 and vitamin K2",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "creatine",
         "title": "Creatine",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "collagen",
         "title": "Collagen peptides",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "hyaluronic_acid",
         "title": "Hyaluronic acid",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "lutein_zeaxanthin",
         "title": "Lutein and zeaxanthin",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "lycopene",
         "title": "Lycopene",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "tmg",
         "title": "TMG (trimethylglycine)",
         "ticked": true,
-        "caution": false,
         "link": null
       },
       {
         "key": "taurine",
         "title": "Taurine",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "omega3",
         "title": "Omega-3",
         "ticked": false,
-        "caution": true,
         "link": null
       },
       {
         "key": "melatonin",
         "title": "Melatonin",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "glycine",
         "title": "Glycine",
         "ticked": false,
-        "caution": false,
         "link": null
       },
       {
         "key": "magnesium",
         "title": "Magnesium",
         "ticked": false,
-        "caution": false,
         "link": null
       }
     ],

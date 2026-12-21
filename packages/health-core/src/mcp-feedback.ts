@@ -2,6 +2,7 @@
  * `report_feedback`: the privacy guard, the issue it prepares, and the filing.
  * Split out of `mcp-tools.ts`, which re-exports it (issue #429).
  */
+import { cutText } from './chat-history';
 import { dayOf } from './merge';
 import { foldLpa } from './lab-catalog';
 import { MAX_NAME_LENGTH } from './lab-extraction';
@@ -251,12 +252,19 @@ function titleSafe(text: string): string {
  * text with whitespace collapsed and case folded, so a small model that
  * re-emits its own report a turn later with different spacing still
  * confirms, while a different report does not. What is FILED is the confirm
- * call's own text; this is only the identity.
+ * call's own text; this is only the identity. A server that files cuts the title as shown
+ * first (US-32 AC9d), before the fold, so the shown or whole title matches, while a title
+ * over the cut re-sent with spaces added or removed before the cut usually does not.
  */
-export function canonicalFeedback(request: Record<string, unknown>): Record<string, unknown> {
+export function canonicalFeedback(request: Record<string, unknown>, canFile = false): Record<string, unknown> {
   // Runs before the schema does (the receipt is checked first), so a missing or non-string field is folded as itself, not thrown on.
   const fold = (text: unknown) => (typeof text === 'string' ? printable(text).replace(/\s+/g, ' ').trim().toLowerCase() : text);
-  return { kind: request.kind, title: fold(request.title), detail: fold(request.detail) };
+  const title = canFile && typeof request.title === 'string' ? filedTitleOf(request.title) : request.title;
+  return { kind: request.kind, title: fold(title), detail: fold(request.detail) };
+}
+
+function filedTitleOf(title: string): string {
+  return cutText(oneLine(title).trim(), MAX_NAME_LENGTH - FEEDBACK_TITLE_PREFIX.length);
 }
 
 /**
@@ -266,18 +274,20 @@ export function canonicalFeedback(request: Record<string, unknown>): Record<stri
 function prepareFeedback(
   request: z.infer<typeof reportFeedbackInput>,
   now: string,
-): { ok: false; reason: McpRefusalReason; text: string } | { ok: true; title: string; detail: string; issue: FeedbackIssue } {
+): { ok: false; reason: McpRefusalReason; text: string } | { ok: true; title: string; filedTitle: string; detail: string; issue: FeedbackIssue } {
   const title = oneLine(request.title).trim();
   const detail = printable(request.detail).trim();
   // The title as filed: the cap can cut a harmless title into a value ("140 mgx" into "140 mg"), so the guard
-  // reads this too (US-32 AC9b). The detail and the URL's title are the full text read above.
-  const filedTitle = title.slice(0, MAX_NAME_LENGTH - FEEDBACK_TITLE_PREFIX.length);
+  // reads this too (US-32 AC9b). The detail and the URL's title are the full text read above. The cut never halves an
+  // emoji, and a server that files names this title in its proposal and its answer (US-32 AC9d).
+  const filedTitle = filedTitleOf(request.title);
   const unsafe = unsafeFeedback(`${title}\n${detail}`) ?? unsafeFeedback(filedTitle);
   if (unsafe) return { ok: false, ...unsafe };
   const stamp = `Health by Dr Brad connector, server ${SERVER_VERSION}, tool layer v${TOOL_LAYER_VERSION}, ${dayOf(now)}`;
   return {
     ok: true,
     title,
+    filedTitle,
     detail,
     issue: {
       title: FEEDBACK_TITLE_PREFIX + titleSafe(filedTitle),
@@ -320,20 +330,22 @@ export function reportFeedback(request: z.infer<typeof reportFeedbackInput>, now
         'Shorten the detail and call again.',
     };
   }
-  // A dry run is the hosted proposal (US-36 AC9): what WOULD be filed, never a link to submit.
+  // A dry run is the hosted proposal (US-36 AC9): what WOULD be filed, never a link to submit. Only a server
+  // that files cuts the title; with no filer the confirm call returns the link, whole title (US-32 AC9d).
+  const shown = dryRun && canFile ? prepared.filedTitle : prepared.title;
   const text = dryRun
     // The receipt is the ONE place a human sees the report before it is public,
     // so it shows the prepared text itself — a title alone hides what gets filed.
     ? (REPO_PUBLIC
-      ? `Would file a PUBLIC GitHub issue (${request.kind}): “${prepared.title}”.`
-      : `Would file “${prepared.title}” (${request.kind}) as ${HIDDEN_ISSUE}.`) +
+      ? `Would file a PUBLIC GitHub issue (${request.kind}): “${shown}”.`
+      : `Would file “${shown}” (${request.kind}) as ${HIDDEN_ISSUE}.`) +
       `\n\n${prepared.detail}\n\nThat detail is filed as written. Read it to the user before they confirm.`
     : `${url}\n\nShow the user this link. Ask them to read the title and body first — they must contain no ` +
       'health values, no names and no file paths — and to submit it themselves; it needs a GitHub account. ' +
       'Nothing has been sent anywhere.';
   // A proposal carries no link (US-32 AC39): the server files the issue itself on confirm, and a link
   // submitted beside it would file a second one under the user's own GitHub account.
-  return { status: 'ok', text, data: { filed: false, url: dryRun ? '' : url, kind: request.kind, title: prepared.title } };
+  return { status: 'ok', text, data: { filed: false, url: dryRun ? '' : url, kind: request.kind, title: shown } };
 }
 
 /**
@@ -360,6 +372,6 @@ export async function fileFeedback(
       : `Filed as issue #${result.number}. Tell the user their report is in, carrying their description and nothing ` +
         'about them or their health record. The project’s GitHub is temporarily not public, so the link will not open for them yet.',
     // US-32 AC39: the link 404s while hidden, so the number carries the issue.
-    data: { filed: true, url: REPO_PUBLIC ? result.url : '', number: result.number, kind: request.kind, title: prepared.title },
+    data: { filed: true, url: REPO_PUBLIC ? result.url : '', number: result.number, kind: request.kind, title: prepared.filedTitle },
   };
 }

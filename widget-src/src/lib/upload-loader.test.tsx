@@ -37,13 +37,14 @@ async function page() {
     return (
       <>
         <button type="button" {...UPLOAD_INTENT} onClick={(e) => pressUpload(e.currentTarget)}>Upload labs</button>
-        <button type="button" onClick={(e) => pressUpload(e.currentTarget)}>Upload your lab results</button>
+        <button type="button" onClick={(e) => pressUpload(e.currentTarget)}>Upload labs</button>
         {(load.kind === 'loading' || load.kind === 'failed') && load.shell && <UploadShell mode={load.kind} opener={load.shell.opener} onClose={closeUploadShell}/>}
       </>
     );
   }
   const view = render(<Page/>);
-  return { opened, view, Page, button: screen.getByRole('button', { name: 'Upload labs' }), other: screen.getByRole('button', { name: 'Upload your lab results' }) };
+  const [button, other] = screen.getAllByRole('button', { name: 'Upload labs' });
+  return { opened, view, Page, button, other };
 }
 const press = (b: HTMLElement) => { b.focus(); fireEvent.click(b); };
 const land = async (i: number) => { await act(async () => { imports.settle[i].resolve(CODE); }); };
@@ -69,7 +70,7 @@ describe('US-12 AC34: the upload window loads on intent or press', () => {
     expect(frame()).not.toBeNull();
     expect(screen.getByText(UPLOAD_TEXT.preparing)).toBeTruthy();
     expect(screen.getByRole('button', { name: UPLOAD_TEXT.cancel })).toBeTruthy();
-    expect(document.activeElement?.textContent).toBe('Upload Health Records');
+    expect(document.activeElement?.textContent).toBe('Upload labs');
     expect(button.hasAttribute('aria-busy')).toBe(false);
     // The page's scroll is left alone, as the window leaves it: no shift where scrollbars take space.
     expect([document.documentElement.style.overflowX, document.documentElement.style.overflowY]).toEqual(['', '']);
@@ -142,7 +143,7 @@ describe('US-12 AC34: the upload window loads on intent or press', () => {
     await fail(0);
     expect(screen.getByRole('alert').textContent).toBe(REFUSED_TEXT.server);
     // Cancel went with the failure; the focus on it goes to the frame's title, not to the page.
-    expect(document.activeElement?.textContent).toBe('Upload Health Records');
+    expect(document.activeElement?.textContent).toBe('Upload labs');
     expect(Sentry.captureException).toHaveBeenCalledOnce();
     expect(vi.mocked(Sentry.captureException).mock.calls[0][1]).toEqual({ tags: { feature: 'upload', uploadErrorCode: 'unknown' } });
     expect(reports()).toBe(1);
@@ -182,8 +183,8 @@ describe('US-12 AC34: the upload window loads on intent or press', () => {
   });
 
   it('leaving the page closes the frame and forgets the press: a late failure reports nothing, and the next page draws no frame', async () => {
-    const { view, Page } = await page();
-    press(screen.getByRole('button', { name: 'Upload labs' }));
+    const { view, Page, button } = await page();
+    press(button);
     view.unmount();
     await fail(0);
     expect(Sentry.captureException).not.toHaveBeenCalled();

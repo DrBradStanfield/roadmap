@@ -187,7 +187,7 @@ function answerStruct(name: string, fields: WireField[]): string[] {
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
     // US-73 AC19, AC23, US-77 AC46, AC48, US-80: a later field inside a required shape reads as nil when it does not read, never failing its shape.
-    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && ['alcoholQuestion', 'caution'].includes(field.name)
+    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && field.name === 'alcoholQuestion'
       || name === 'SupplementsView' && ['layout', 'list'].includes(field.name) || name === 'PhonePlanRows' && ['egfrOnPage', 'listsPsa', 'offersPsa'].includes(field.name);
     const type = native[`${name}.${field.name}`] ?? (lenient ? `Lenient<${swiftType(field)}>` : swiftType(field));
     const fallback = name === 'CloudEraseAnswer' && field.type === 'bool';

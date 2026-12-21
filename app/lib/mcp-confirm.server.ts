@@ -8,6 +8,7 @@ import { MAX_APPROVAL_LENGTH } from '../../packages/health-core/src/mcp-tool-con
 import { MCP_TOOLS } from '../../packages/health-core/src/mcp-tool-catalogue';
 import type { ToolAnswer } from '../../packages/health-core/src/mcp-tools';
 import { stableStringify, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
+import { githubFiler } from './github-issues.server';
 import { type AccessPayload, claimProposal, connectionKey } from './mcp-grants.server';
 import { audienceFor, hash } from './mcp-seal.server';
 import { earlyRefusal, issueProposal, openProposal, STEP_WINDOWS, PROPOSAL } from './mcp-step.server';
@@ -39,10 +40,12 @@ export function splitConfirm(args: unknown): { args: Record<string, unknown>; co
  * The identity of a call, for the receipt: the tool and its arguments as the
  * tool declares them canonical (`report_feedback`: the PREPARED text, so a
  * small model that re-emits its report with different spacing still
- * confirms, review 2.2), keys sorted at every depth.
+ * confirms while the title fits the cut, review 2.2), keys sorted at every depth. Whether this server files
+ * is the same test the call makes, so the title is cut only where it is shown cut.
  */
-function callIdentity(name: string, args: Record<string, unknown>): string {
-  return hash(`${name}\n${stableStringify(TWO_PHASE.get(name)!(args))}`);
+function callIdentity(token: AccessPayload, name: string, args: Record<string, unknown>): string {
+  const canFile = githubFiler(token.provider, connectionKey(token)) !== null;
+  return hash(`${name}\n${stableStringify(TWO_PHASE.get(name)!(args, canFile))}`);
 }
 
 /**
@@ -61,7 +64,7 @@ function callIdentity(name: string, args: Record<string, unknown>): string {
  */
 export function withProposal(token: AccessPayload, name: string, args: Record<string, unknown>, answer: ToolAnswer, issuedMs: number, file: RoadmapFile | undefined): ToolAnswer {
   if (answer.isError || !answer.pendingWrite) return answer;
-  const { receipt: confirm, notBefore: confirmFrom } = issueProposal(callIdentity(name, args), hash(connectionKey(token)), audienceFor(token.clientId), issuedMs, file ? eraseIdentityOf(file) : '');
+  const { receipt: confirm, notBefore: confirmFrom } = issueProposal(callIdentity(token, name, args), hash(connectionKey(token)), audienceFor(token.clientId), issuedMs, file ? eraseIdentityOf(file) : '');
   const text =
     `PROPOSAL — nothing written yet. ${answer.text}\n\n` +
     `Show this to the user and WAIT for their own yes, in their own words; ask them to answer with a short sentence, not a bare “yes”, for example: Reply “Yes, apply this change” to go ahead (a client’s safety check may block a write approved by a bare “yes”); a client setting that skips its approval prompt is not their yes. ` +
@@ -88,7 +91,7 @@ export async function checkConfirm(token: AccessPayload, name: string, args: Rec
   if (!PROPOSAL.test(confirm)) return invalid;
   let subject: string;
   try {
-    subject = callIdentity(name, args);
+    subject = callIdentity(token, name, args);
   } catch {
     return invalid;
   }

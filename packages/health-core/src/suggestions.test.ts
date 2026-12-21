@@ -2075,7 +2075,7 @@ describe('generateSuggestions', () => {
       expect(suggestions.find(s => s.id === 'weight-med-glp1')).toBeDefined();
     });
 
-    // Cascade progression (GLP-1 at max potency → SGLT2i → Metformin)
+    // Cascade progression (GLP-1 at max potency → SGLT2i)
     it('shows SGLT2i when on GLP-1 at max potency', () => {
       const { inputs, results } = createTestData(
         { hba1c: hba1c(5.8) },
@@ -2109,30 +2109,16 @@ describe('generateSuggestions', () => {
       expect(suggestions.find(s => s.id === 'weight-med-sglt2i')).toBeUndefined();
     });
 
-    it('shows metformin when on GLP-1 at max potency and SGLT2i', () => {
-      const { inputs, results } = createTestData(
-        { hba1c: hba1c(5.8) },
-        { bmi: 28 },
-      );
-      const meds: MedicationInputs = {
-        glp1: { drug: 'tirzepatide', dose: 15 },
-        sglt2i: { drug: 'empagliflozin', dose: 10 },
-      };
-      const suggestions = generateSuggestions(inputs, results, 'si', meds);
-      expect(suggestions.find(s => s.id === 'weight-med-metformin')).toBeDefined();
-    });
-
-    it('shows metformin when SGLT2i not tolerated', () => {
-      const { inputs, results } = createTestData(
-        { hba1c: hba1c(5.8) },
-        { bmi: 28 },
-      );
-      const meds: MedicationInputs = {
-        glp1: { drug: 'tirzepatide', dose: 15 },
-        sglt2i: { drug: 'not_tolerated', dose: null },
-      };
-      const suggestions = generateSuggestions(inputs, results, 'si', meds);
-      expect(suggestions.find(s => s.id === 'weight-med-metformin')).toBeDefined();
+    it.each([undefined, 35, 40, 50])('weight steps end at the SGLT2 inhibitor for HbA1c %s', (hba1c) => {
+      const { inputs, results } = createTestData({ hba1c }, { bmi: 32 });
+      for (const drug of ['empagliflozin', 'no', 'not_tolerated']) {
+        const meds = {
+          glp1: { drug: 'tirzepatide', dose: 15 },
+          sglt2i: { drug, dose: drug === 'empagliflozin' ? 10 : null },
+        };
+        const cards = generateSuggestions(inputs, results, 'si', meds);
+        expect(cards.filter(s => s.id.startsWith('weight-med-')), drug).toEqual([]);
+      }
     });
 
     it('no weight-med suggestions when all cascade steps completed', () => {
@@ -3302,14 +3288,16 @@ describe('Evidence attachment', () => {
     const watching = html.slice(html.indexOf('<h3>Supplements/Medications Worth Watching'), html.indexOf('<h3>Supplements Not Included Here'));
     // Every supplement card has its entry, under the dose Brad takes.
     for (const heading of ['Creatine Monohydrate 5g', 'Omega-3 1g', 'Daily multivitamin-mineral', 'Lutein 10mg &amp; Zeaxanthin 2mg',
-      'Trimethylglycine 500mg', 'Collagen Peptides 12.5g', 'Hyaluronic acid', 'Psyllium Husk 2.5g', 'Sleep support']) {
+      'Trimethylglycine 500mg', 'Collagen Peptides 10g', 'Hyaluronic acid', 'Acacia Fiber 5g', 'Sleep support']) {
       expect(section, heading).toContain(heading);
     }
-    // Fiber is a gap in intake, never a cholesterol or blood pressure claim (the heading is psyllium again: Brad
-    // 2026-12-07, MicroVitamin+ is still v8).
+    // Fiber is a gap in intake, never a cholesterol or blood pressure claim (the heading is acacia: Brad
+    // 2026-12-21, the US MicroVitamin+ is version 9, label 9.1). The psyllium studies never stand beside it.
     expect(section).toContain('about 95% of adults and children fall short.[139]');
     expect(section).not.toMatch(/fib(?:er|re)[^<]*(?:cholesterol|blood pressure)/i);
-    expect(section).not.toMatch(/psyllium[^<]*(?:cholesterol|blood pressure)/i);
+    expect(section).not.toMatch(/(?:psyllium|acacia)[^<]*(?:cholesterol|blood pressure)/i);
+    expect(section).not.toContain('Psyllium Husk 2.5g');
+    expect(section).not.toContain('Collagen Peptides 12.5g');
     // AREDS framing (Brad): never "did not significantly slow progression".
     expect(section).toContain('In AREDS2, 10 mg of lutein and 2 mg of zeaxanthin worked as well as beta-carotene in that formula.');
     expect(section).toContain('lutein and zeaxanthin did not.[138, 144]');
@@ -3959,11 +3947,6 @@ describe('US-25 AC28a: guideline-voice wording', () => {
       title: 'Consider discussing your GLP-1 dose with your doctor',
       description: 'Consider discussing a higher dose of your GLP-1 medicine with your doctor, including its pros and cons.',
     });
-  });
-
-  it('the Metformin step is titled as a discussion', () => {
-    const meds: MedicationInputs = { glp1: { drug: 'tirzepatide', dose: 15 }, sglt2i: { drug: 'empagliflozin', dose: 10 } };
-    expect(weightCard(meds, 'weight-med-metformin')?.title).toBe('Consider discussing Metformin with your doctor');
   });
 
   it('the statin step-up titles name the doctor', () => {

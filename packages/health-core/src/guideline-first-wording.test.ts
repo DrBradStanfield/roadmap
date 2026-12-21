@@ -5,11 +5,10 @@
  * guideline detail is in Sources. Each test reads the card text a caller sees.
  */
 import { describe, it, expect } from 'vitest';
-import { generateSuggestions, weightMedIntro } from './suggestions';
+import { generateSuggestions } from './suggestions';
 import { calculateHealthResults, getBMICategory } from './calculations';
 import { screeningForm } from './input-form';
-import { MEDICATION_TEXT, medicationForm } from './medication-form';
-import { lipidMarkerFor, weightMedicationTrigger } from './suggestions';
+import { recordMedicationForm } from './record-medication-form';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { usListCards } from './us-list-cards.test-helpers';
 import { limitRepresentative } from './lab-limits';
@@ -55,16 +54,6 @@ describe('US-07 AC23: cholesterol cards', () => {
       .toMatch(/^Your ApoB is 0\.90 g\/L\. Guidelines set goals by heart risk\. Dr Brad aims for below 0\.50 g\/L, lower than guideline goals\./);
     expect(card(plan({ totalCholesterol: 5.5, hdlC: 1.2 }, { statin: { drug: 'none', dose: null } }, 'conventional'), 'med-statin').description)
       .toMatch(/^Your non-HDL cholesterol is \d+ mg\/dL\. Guidelines set goals by heart risk\. Dr Brad aims for below 62 mg\/dL, lower than guideline goals\./);
-  });
-
-  it('L1: the form intro says the same sentence', () => {
-    const inputs: HealthInputs = { heightCm: 175, sex: 'male', birthYear: 1986, ldlC: 3.0 };
-    const results = calculateHealthResults(inputs, 'si', {});
-    const [lipid] = medicationForm({ statin: { drug: 'none', dose: null } }, {
-      lipidMarker: lipidMarkerFor(inputs, results), weightMedTrigger: weightMedicationTrigger(inputs, results), bmi: undefined,
-      hasLipidInput: true, hasWeightInput: false, unitFor: () => 'si',
-    });
-    expect(lipid.intro).toMatch(/^Your LDL-c is 3\.0 mmol\/L\. Guidelines set goals by heart risk\. Dr Brad aims for below 1\.4 mmol\/L/);
   });
 
   it('L2: the statin card names the guideline first and drops the dose', () => {
@@ -163,7 +152,7 @@ describe('US-07 AC24: weight cards', () => {
       .toBe('Consider discussing a higher dose of your GLP-1 medicine with your doctor, including its pros and cons.');
   });
 
-  it('W1, W2: the GLP-1 card and the form intro, banded by BMI alone unless the HbA1c is in the diabetes range', () => {
+  it('W1: the GLP-1 card, banded by BMI alone unless the HbA1c is in the diabetes range', () => {
     const TG = { triglycerides: 2 };
     expect(card(weightPlan(30), 'weight-glp1').description)
       .toBe('Guidelines consider weight medicines from BMI 30, or 27 with a health condition. With a BMI of 30, consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep.');
@@ -174,35 +163,24 @@ describe('US-07 AC24: weight cards', () => {
       .toBe('Guidelines usually start weight medicines at BMI 30, or 27 with a health condition. With a BMI of 26.9 and elevated triglycerides, Dr Brad\'s plan raises them earlier, alongside diet, exercise and sleep. A doctor may not prescribe at this BMI. Consider discussing Tirzepatide or Semaglutide with your doctor.');
     expect(card(weightPlan(31, { hba1c: 50 }, {}), 'weight-med-glp1').description)
       .toBe('With a BMI of 31 and an HbA1c in the diabetes range: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep.');
-    expect(weightMedIntro(26, ['an HbA1c in the diabetes range'])).toBe('With a BMI of 26 and an HbA1c in the diabetes range, GLP-1 medicines are approved for type 2 diabetes. Ask your doctor.');
-    expect(weightMedIntro(30, [])).toBe('At a BMI of 30, guidelines consider weight medicines. Ask your doctor.');
-    expect(weightMedIntro(28, ['elevated blood pressure'])).toBe('At a BMI of 28 and elevated blood pressure, guidelines need a diagnosed health condition. Dr Brad raises weight medicines here. Ask your doctor.');
-    expect(weightMedIntro(25, ['elevated triglycerides'])).toBe('At a BMI of 25 and elevated triglycerides, Dr Brad raises weight medicines earlier than guidelines do. Ask your doctor.');
   });
 
-  it('W5, W6: SGLT2 inhibitor and Metformin, by today\'s HbA1c reason', () => {
+  it('W5: SGLT2 inhibitor, by today\'s HbA1c reason', () => {
     const onGlp1 = { glp1: { drug: 'tirzepatide', dose: 15 } } as MedicationInputs;
-    const onSglt2i = { ...onGlp1, sglt2i: { drug: 'empagliflozin' } } as MedicationInputs;
     const sglt2i = (inputs: Partial<HealthInputs>) => card(weightPlan(31, inputs, onGlp1), 'weight-med-sglt2i').description;
-    const metformin = (inputs: Partial<HealthInputs>) => card(weightPlan(31, inputs, onSglt2i), 'weight-med-metformin').description;
     expect(sglt2i({ hba1c: 50 })).toBe('For type 2 diabetes with extra weight, guidelines list SGLT2 medicines, which also help with weight. Consider discussing Empagliflozin or Dapagliflozin with your doctor.');
     const sglt2iOther = 'SGLT2 medicines are approved for type 2 diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor.';
     expect(sglt2i({ hba1c: 40 })).toBe(sglt2iOther);
     expect(sglt2i({})).toBe(sglt2iOther);
-    expect(metformin({ hba1c: 50 })).toBe('If type 2 diabetes is confirmed, Metformin is a long-used diabetes medicine. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
-    expect(metformin({ hba1c: 40 })).toBe('Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor.');
-    expect(metformin({})).toBe('Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad\'s view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.');
     const offLabel = ' The Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight; for weight alone, this step is Dr Brad\'s.';
     expect(SUGGESTION_EVIDENCE['weight-med-sglt2i'].reason.endsWith(offLabel)).toBe(true);
-    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].reason.endsWith(offLabel)).toBe(true);
   });
 
-  it('W1, W5, W6: the weight medicine cards cite the Endocrine Society guideline; Metformin also the ADA Standards', () => {
-    for (const id of ['weight-glp1', 'weight-med-glp1', 'weight-med-sglt2i', 'weight-med-metformin']) {
+  it('W1, W5: the weight medicine cards cite the Endocrine Society guideline', () => {
+    for (const id of ['weight-glp1', 'weight-med-glp1', 'weight-med-sglt2i']) {
       expect(SUGGESTION_EVIDENCE[id].guidelines, id).toContain('Endocrine Society 2015');
       expect(SUGGESTION_EVIDENCE[id].references!.map((r) => r.url), id).toContain(ENDOCRINE_2015);
     }
-    expect(SUGGESTION_EVIDENCE['weight-med-metformin'].guidelines).toContain('ADA Standards of Care');
   });
 
   it('W1: the Sources note gives the licence lines and what the plan cannot see', () => {
@@ -289,12 +267,10 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
     expect(us.references!.map((r) => r.label).join(' ')).not.toMatch(/cancer|cardiovascular|heart/i);
   });
 
-  it('F1, F3: form titles and step-up hints; the Ezetimibe question keeps its dose (a plain Yes records 10 mg)', () => {
-    const T = MEDICATION_TEXT;
-    expect([T.lipidTitle, T.weightTitle, T.ezetimibeLabel]).toEqual(['Your cholesterol medications', 'Your weight & blood sugar medications', 'On Ezetimibe 10mg?']);
-    for (const hint of [T.statinEscalationHint.increase('LDL-c'), T.statinEscalationHint.switch('ApoB'), T.glp1EscalationHint.increase, T.glp1EscalationHint.switch]) {
-      expect(hint.endsWith(' An option to discuss with your doctor.')).toBe(true);
-    }
+  it('F1: record section titles and the Ezetimibe question with its dose', () => {
+    const [lipid, weight] = recordMedicationForm({});
+    expect([lipid.title, weight.title]).toEqual(['Your cholesterol medications', 'Weight & blood sugar medications']);
+    expect(lipid.groups.find(g => g.id === 'ezetimibe')?.fields[0].label).toBe('On Ezetimibe 10mg?');
   });
 });
 
@@ -332,7 +308,6 @@ describe('US-07 AC23 to AC27: no dose, strength or brand on a card face outside 
     weightPlan(31, {}, { glp1: { drug: 'tirzepatide', dose: 5 } }), // glp1-increase
     weightPlan(31, {}, { glp1: { drug: 'semaglutide_injection', dose: 2.4 } }), // glp1-switch
     weightPlan(31, {}, { glp1: { drug: 'tirzepatide', dose: 15 } }), // sglt2i
-    weightPlan(31, {}, { glp1: { drug: 'tirzepatide', dose: 15 }, sglt2i: { drug: 'empagliflozin' } } as MedicationInputs), // metformin
     calculateHealthResults({ heightCm: 165, sex: 'female', birthYear: 1960 }, 'conventional', {}, {}, undefined, NOW).suggestions, // screening cards
   ];
   const faces = scenarios.flat().map((s) => ({ id: s.id, face: `${s.title}\n${s.description}` }));
@@ -340,7 +315,7 @@ describe('US-07 AC23 to AC27: no dose, strength or brand on a card face outside 
   it('reaches every card the change words and every held card', () => {
     const ids = new Set(faces.map((f) => f.id));
     for (const id of ['med-statin', 'med-ezetimibe', 'med-bempedoic-acid', 'med-statin-dose', 'med-statin-increase', 'med-statin-switch', 'med-pcsk9i',
-      'weight-glp1', 'weight-med-glp1', 'weight-med-glp1-dose', 'weight-med-glp1-increase', 'weight-med-glp1-switch', 'weight-med-sglt2i', 'weight-med-metformin',
+      'weight-glp1', 'weight-med-glp1', 'weight-med-glp1-dose', 'weight-med-glp1-increase', 'weight-med-glp1-switch', 'weight-med-sglt2i',
       'bp-stage1', 'bp-stage2', 'lpa-elevated', 'skin-retinoid', 'protein-target', 'apob-borderline', 'non-hdl-borderline', 'measure-bp',
       'supplement-micronutrient-base']) expect(ids, id).toContain(id);
   });

@@ -128,8 +128,6 @@ struct SuggestionRow: View {
     let title: String
     /// One line under the closed title (a supplement list row's, US-80 AC8).
     var line: String?
-    /// Whether the closed row says "Read before starting" (US-73 AC25).
-    let caution: Bool
     /// The card it opens to; none for a product, which opens `extra` alone.
     let details: Suggestion?
     /// Shown as a Dismiss button at the foot of the opened card when set.
@@ -141,14 +139,14 @@ struct SuggestionRow: View {
     @State private var dismissFlow = AlcoholDismissFlow.idle
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// A plan card's suggestion: its own title, caution mark and details.
+    /// A plan card's suggestion: its own title and details.
     init(suggestion: Suggestion, dismiss: AlcoholDismiss?) {
-        (title, caution, details, self.dismiss) = (suggestion.title, suggestion.cautionLine != nil, suggestion, dismiss)
+        (title, details, self.dismiss) = (suggestion.title, suggestion, dismiss)
     }
 
-    /// A row whose title, line and caution mark are given apart from the card it opens (a supplement list row, US-80).
-    init(title: String, line: String? = nil, caution: Bool, details: Suggestion?, extra: AnyView? = nil) {
-        (self.title, self.line, self.caution, self.details, self.extra) = (title, line, caution, details, extra)
+    /// A row whose title and line are given apart from the card it opens (a supplement list row, US-80).
+    init(title: String, line: String? = nil, details: Suggestion?, extra: AnyView? = nil) {
+        (self.title, self.line, self.details, self.extra) = (title, line, details, extra)
     }
 
     /// Takes the next Dismiss state; a chosen answer goes to the dialog's own save.
@@ -190,15 +188,6 @@ struct SuggestionRow: View {
                     }
                     if let line {
                         Text(line).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    // A closed card whose text holds a safety line says so under its title, inside the button's label (US-73 AC25).
-                    if !expanded, caution {
-                        Text(PlanCardWords.caution)
-                            .font(.caption.weight(.medium))
-                            // The app's amber tone, AA as small text in light and dark (Color.status).
-                            .foregroundStyle(Color.status("info"))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("plan.caution")
                     }
                     // At accessibility sizes the mark goes under the title, so the title keeps its width.
                     if typeSize.isAccessibilitySize { sourcesMark }
@@ -351,18 +340,10 @@ private struct BulletLabelStyle: LabelStyle {
     }
 }
 
-extension Suggestion {
-    /// The line a closed card shows under its title when the engine marks its text as holding a safety line (US-73 AC25);
-    /// nil when the engine sends no mark, or one that does not read (an older engine).
-    var cautionLine: String? { caution?.value == true ? PlanCardWords.caution : nil }
-}
-
 /// The plan card's words, the web's (US-60 AC9): a copy of packages/health-core/src/plan-card-words.ts,
 /// pinned to it by ios/engine/plan-card-words.test.ts.
 enum PlanCardWords {
     static let why = "Why this suggestion?"
-    /// Under a closed card's title when its text holds a safety line (US-73 AC25, health-core card-cautions.ts CAUTION_WORDS).
-    static let caution = "Read before starting"
     static let priority = ["urgent": "Urgent", "attention": "Next step"]
 }
 

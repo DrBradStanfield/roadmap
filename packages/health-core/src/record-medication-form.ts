@@ -36,8 +36,8 @@ const answer = (options: ReadonlyArray<{ value: string; label: string }>, key: s
 const RECORD_WEIGHT_MEDS_TITLE = 'Weight & blood sugar medications';
 
 /** The two medicine sections, with the full form's ids, every adult the same: plain recording fields, no intro
- *  banner and no hint (Brad 2026-12-09). The weight section asks GLP-1 and SGLT2 inhibitor only; a held metformin row
- *  stays in the file, untouched and not drawn (Brad 2026-12-09). */
+ *  banner and no hint (Brad 2026-12-09). The weight section asks GLP-1 and SGLT2 inhibitor only; recorded Metformin
+ *  belongs to the separate medicine sheet (US-06 AC38). */
 export function recordMedicationForm(meds: MedicationInputs): FormSection[] {
   return [
     { id: 'lipid-medications', title: T.lipidTitle, intro: '', groups: [
@@ -56,7 +56,7 @@ export function recordMedicationForm(meds: MedicationInputs): FormSection[] {
 export type RecordMedicationSave = MedicationSave & { medicationKey: RecordDrugKey };
 
 /**
- * The row one answer writes: the full form's own rule (medicationWrites) less its
+ * The row one answer writes, less the
  * escalation resets, which saveRecordMedication applies. A drug on the dose table
  * picks its first dose; "yes" to ezetimibe records the 10mg its question states;
  * bempedoic acid records its 180mg. `field` is a key of `recordMedicationForm`'s fields.

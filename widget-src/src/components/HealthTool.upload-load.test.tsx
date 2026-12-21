@@ -47,12 +47,12 @@ describe('US-12 AC34: a cold press on the whole page', () => {
     fireEvent.click(button);
     expect(screen.getByText(UPLOAD_TEXT.preparing)).toBeTruthy();
     expect(screen.getByRole('button', { name: UPLOAD_TEXT.cancel })).toBeTruthy();
-    expect(document.querySelector('.upload-modal-header h3')?.textContent).toBe('Upload Health Records');
+    expect(document.querySelector('.upload-modal-header h3')?.textContent).toBe('Upload labs');
     expect(document.querySelector('.upload-dropzone, .upload-connect-first')).toBeNull();
     await act(async () => { gate.open(); });
     await waitFor(() => expect(document.querySelector('.upload-dropzone, .upload-connect-first')).not.toBeNull());
     expect(screen.queryByText(UPLOAD_TEXT.preparing)).toBeNull();
     expect(document.querySelectorAll('.upload-modal')).toHaveLength(1);
-    expect(document.activeElement?.textContent).toBe('Upload Health Records');
+    expect(document.activeElement?.textContent).toBe('Upload labs');
   });
 });

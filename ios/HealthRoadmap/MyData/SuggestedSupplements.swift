@@ -119,7 +119,7 @@ struct SuggestedSupplementsSection: View {
     }
 }
 
-/// One row of the list: its tick, then its card (title, line, caution mark), which opens the row's explainer or its
+/// One row of the list: its tick, then its card (title, line), which opens the row's explainer or its
 /// product's card. A ticked generic row shows the person's saved row (name, since when, dose), which opens today's
 /// supplement sheet for the dose, and "Which one?".
 private struct SuggestedSupplementRow: View {
@@ -137,7 +137,7 @@ private struct SuggestedSupplementRow: View {
             HStack(alignment: .top, spacing: 0) {
                 SupplementTick(title: row.title, ticked: row.ticked, busy: busy, action: { tick(!row.ticked) })
                     .padding(.top, 6)
-                SuggestionRow(title: row.title, line: row.line, caution: row.caution, details: row.card,
+                SuggestionRow(title: row.title, line: row.line, details: row.card,
                               extra: row.product.map { AnyView(SupplementProductBody(product: $0, words: words)) })
                     .padding(.leading, -8)
             }
@@ -239,7 +239,7 @@ struct SupplementProductBody: View {
                 VStack(alignment: .leading, spacing: 0) {
                     CardRows(product.inside) { row in
                         if let card = row.card {
-                            SuggestionRow(title: row.title, caution: card.cautionLine != nil, details: card,
+                            SuggestionRow(title: row.title, details: card,
                                           extra: row.note.map { AnyView(Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true)) })
                         } else {
                             // A label-only row: nothing to open, its line under it.

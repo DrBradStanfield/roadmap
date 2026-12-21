@@ -49,31 +49,34 @@ function answers(): Record<string, string> {
  *  US-80: removing only myData.supplements.list and the nine new supplement choices, and giving the US overlay's
  *  multivitamin and TMG cards their earlier text and references, reproduced all 30 hashes (checked 2026-12-21).
  *  US-80 phase 2: plan.usProducts is no longer sent, and the topics are built from the plain sections; only the four
- *  plans with a US storefront (screen-units-us) moved, the other 26 hashes held (checked 2026-12-21). */
+ *  plans with a US storefront (screen-units-us) moved, the other 26 hashes held (checked 2026-12-21). Merged with main's
+ *  removal of each suggestion's caution (US-73 AC25 retired): every answer equals this branch's earlier answer with
+ *  only `caution` taken out, and differs from main's only in myData.supplements (choices, list) and the US plan's
+ *  supplement cards, usProduct, ownershipLine and usProducts (checked 2026-12-21). */
 const PINNED: Record<string, string> = {
   'empty/screen': '089eacc0800e07edc3bda70c6beaaa9b21bae07e656f87cbcc985dfb1100e935',
   'empty/screen-units-us': '7f57d2b6ddfbc8ec31f2e2616aba0490df4685c5dd9c649e6e7ca78d3213cb51',
   'empty/plan': '9533949051ff52939d9378502edfd66308cb6e62579f0b73c7d7a0ed8ddc8a23',
   'empty/bp-history': 'c2f2fbf5e5b5e296d087b65be3e72b6eb6e374ccf416fc53a6557c1015697ad9',
   'empty/statin-edit': '249a4d470f0e6cee530cab31793020e1ca57016dd1dea04052b7bd0b33743cf8',
-  'typical/screen': 'a47348e1fa83d997b811a96c2b40ccacf00200a53c86ca4e58379fee5cca0e5b',
-  'typical/screen-units-us': '083409478de76d13f98a1921bbed05eb1c0b3886fe634b0ebce12e7dd3d8ea68',
-  'typical/plan': '87123ecb5d3e49bc9f0ec8d1efda94ba3cde26c68a45eeefa9e1825529b6fee7',
+  'typical/screen': 'f429961675f693be40f60eb59bd864af72770fbd9f9e34663dd71551dd4ca696',
+  'typical/screen-units-us': '6f92246fb97d3f1e01024103f3073eef01ff8c6b9e2cb96ab0a3e84edaf4057b',
+  'typical/plan': '3665648117e1a89f24fd7a4ca2fad583d012b2cc7ec5beefa7f5c37c84bc0013',
   'typical/bp-history': 'c57d2dcfc0b153aa6eaf4bd614444d15d4e584d28c01acabf516135c3a3a6946',
   'typical/statin-edit': '9942493f71da23a20a620d985c4b5c27879c1b37f04990aa1590e9667585b0d7',
-  'tenYears/screen': '36e9504ddd7ebdc071df7d7c68b315aba069a5747fc203e87fd4f7ca0b5878cf',
-  'tenYears/screen-units-us': 'ba7a7b9eaa95f6ad33ea2bc3d9a82b702ac8a1baa06329bb66efe63e48ed4fa3',
-  'tenYears/plan': 'e51a870b1cfdbe3d4d1a3b95dc51bba0e3e389e2497bcff425cf7a536d085be8',
+  'tenYears/screen': '33f15531f9b407b8fa2bc3d3356b956c452433e81048537961569dd3bde306b1',
+  'tenYears/screen-units-us': '5386ce53ab8e9b62456a6a852d3d986b3a5e0933640641a3e5b82bdd61958c73',
+  'tenYears/plan': '842732f8013e4b338ce8f5bd7bdafc8f1eaf6c8cf7f261689fee44bafc57f7a0',
   'tenYears/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
   'tenYears/statin-edit': '73c36360ecbf1cdaacfbd9caae967c3a68cf5baa097bf7c79ab527708e3ece0d',
-  'tenYearsUS/screen': '8794a3a2b43f8e88a95e33050833140c2e806233da0829effd2b86e6d5dfc552',
-  'tenYearsUS/screen-units-us': 'f9c0c02fc169e78aaf46f04bfaadf9ec3dd2029b4ddbd27acd20adf9b6e68179',
-  'tenYearsUS/plan': 'ded9032892d5d927714c34de05451f45963a382d10427e7a91ae7f12d91ebe9c',
+  'tenYearsUS/screen': '5866afefbd372493c77737511881324a5b5305fb21cd3e344d3d0f0ba954ac4f',
+  'tenYearsUS/screen-units-us': 'c60f2410c468c50749370f138067a667960f37b645189a82e74c50618cd20bf1',
+  'tenYearsUS/plan': '50570ae06b92a52a3f94380cb08177a54b28260d9fa66a318be5e3bf86bbf6b1',
   'tenYearsUS/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
   'tenYearsUS/statin-edit': 'a7f29304c6ef19cb3cdfe7d7a47b1f2933d85c2f6b7e55ae8c62ad52e12d88f3',
-  'editedTail/screen': '3481da41d41c97c4a61cf71e0622163027a71265adc3c44519883dcdc88b930f',
-  'editedTail/screen-units-us': '511d044f523a683472d021a6b43a756375917f77c345392ad50e093a6a991e03',
-  'editedTail/plan': 'ef2f48f6e935fd687eda187359db075df117e8d1139a173fa8d5409979a8e12d',
+  'editedTail/screen': 'a7d43fe03a77a26be50065083ced2d11b8af429cda81098dfb1d214196a04308',
+  'editedTail/screen-units-us': '36ac68d360239987bd130b10e197c2a9f9b9bd208239ff04612191c0b5b27779',
+  'editedTail/plan': '9aa7d18f05e9a6bb535359bacac784052844b0eb0b84fa23c286bcfb6633da86',
   'editedTail/bp-history': '25895f0bfd227a365b063b06ea77889cde764d46073cedac9cb0b90d97b070f7',
   'editedTail/statin-edit': 'cb32fab7fb7a26f618bb5ebd5ee1b7c5ce99ec8a2311e108687ae3c86d45cd78',
   'afterErase/screen': '39fedadcf88fabb789b6127574b0c755c46755dd71030df740d3c07f100ab4a2',

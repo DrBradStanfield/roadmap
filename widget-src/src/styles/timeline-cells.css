@@ -81,7 +81,8 @@
 }
 
 /* Clickable saved-value cell: click → in-place correction form. */
-.bt-cell-clickable {
+.bt-cell-clickable,
+.bt-cell-movable {
   /* Reset default <button> top/right/bottom borders. `border-left` is left
      untouched so the 1px left divider inherited from .bt-cell-value stays —
      otherwise clickable cells render 1px narrower than non-clickable ones
@@ -95,6 +96,8 @@
   color: inherit;
   text-align: inherit;
   cursor: pointer;
+}
+.bt-cell-clickable {
   transition: background-color 0.12s ease;
 }
 .bt-cell-clickable:hover {
@@ -165,17 +168,7 @@
 /* US-04 AC5: a saved blood test's date header is a button that picks the day
    to move the test to. Reset like .bt-cell-clickable, so it keeps the 1px
    left divider and the column widths stay aligned. */
-.bt-cell-movable {
-  border-top: 0;
-  border-right: 0;
-  border-bottom: 0;
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  text-align: inherit;
-  position: relative;
-  cursor: pointer;
-}
+.bt-cell-movable { position: relative; }
 .bt-cell-movable.bt-cell-pinned { background: var(--bt-ink-50); }
 .bt-cell-movable:hover:not(:disabled) { background: var(--bt-ink-100); }
 .bt-cell-movable:disabled { cursor: default; opacity: 0.5; }

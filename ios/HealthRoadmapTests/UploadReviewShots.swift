@@ -51,7 +51,7 @@ final class UploadReviewShots: XCTestCase {
                       width: CGFloat = 390, to path: String) throws {
         let view = NavigationStack {
             UploadReviewView(page: page, send: { _ in }, letter: { _ in "## Plan\n\nWalk daily. Recheck the blood pressure in three months." }, open: open, finish: {})
-                .navigationTitle("Add medical records")
+                .navigationTitle("Upload labs")
                 .navigationBarTitleDisplayMode(.inline)
         }
         .dynamicTypeSize(size)

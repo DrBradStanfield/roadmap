@@ -17,6 +17,7 @@ const LIGHT = ['calc-basic.ts', 'kidney.ts', 'calc-grades.ts', 'plan-inputs.ts',
   'whtr-series.ts', 'printed-range.ts', 'suggestions-lifestyle-always.ts',
   // The importers this change pointed at the light files: they stay light too.
   'row-target.ts', 'chat-edits.ts', 'us-products.ts', 'plan-series.ts'];
+// Keep medication-form.ts on the list to catch its reintroduction into the bundle.
 const HEAVY = ['suggestions.ts', 'medication-cascades.ts', 'medication-form.ts', 'plan.ts', 'calculations.ts'];
 
 /** Every source file the bundle of `file` reads, relative to health-core's src. */
