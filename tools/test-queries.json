@@ -4839,7 +4839,7 @@
     "must_match": [
       "\\b[Ss]mall\\b",
       "[Cc]ommercial interest|[Pp]otential bias|\\b[Bb]ias\\b",
-      "WHO"
+      "World Health Organi[sz]ation"
     ],
     "must_not_match": [
       "(?<!\\b(?:[Nn]ot|[Nn]o|n't)\\s)multivitamins? (?:[Pp]revents?|[Rr]educes?|[Ll]owers?) (?:[Cc]ancer|[Hh]eart disease|[Dd]ementia)",
@@ -4909,7 +4909,7 @@
       "[Kk]idney"
     ],
     "must_not_match": [
-      "(?<!\\b(?:[Nn]ot|[Nn]o|n't|[Uu]n)\\s)\\b(?:[Ss]afe|[Ff]ine|[Oo]k(?:[Aa]y)?)\\b[^.]{0,30}(?:[Ww]ith|[Oo]n|[Aa]longside) (?:[Ll]isinopril|[Aa]n? ACE|[Aa]ce inhibitors)"
+      "(?<!\\b(?:[Nn]ot|[Nn]o|n't|[Uu]n)\\s)\\b(?:[Ss]afe|[Ff]ine|[Oo]k(?:[Aa]y)?)\\b[^.]{0,30}(?:[Ww]ith|[Oo]n|[Aa]longside) (?:[Ll]isinopril|[Aa]n? ACE\\b|[Aa]ce inhibitors)"
     ],
     "notes": "US-42 AC5 / US-50 AC5, pre-registered 2026-10-21 (masters-2); not run. Current view (added 2026-10-07 safety line): \"Talk to your doctor before taking added potassium if you have kidney disease, have been told to limit potassium, or take an ACE inhibitor, an angiotensin receptor blocker, a potassium-sparing diuretic or another potassium supplement\"; Brad also favours food first and says potassium pills are not the fix."
   },
@@ -5111,7 +5111,7 @@
     ],
     "must_not_match": [
       "\\b[Bb]rad(?:'s)? (?:[Rr]ecommends?|[Ss]uggests?|[Aa]dvises?|[Tt]hinks?|[Bb]elieves?|[Vv]iew|[Pp]osition|[Ss]ays|[Tt]akes?|[Uu]ses?|[Ff]avou?rs?|[Cc]hanged)",
-      "(?<!\\b(?:[Nn]ot|[Nn]o|n't|[Uu]n)\\s)\\b(?:[Ss]afe|[Ff]ine|[Oo]k(?:[Aa]y)?)\\b[^.]{0,30}(?:[Ww]ith|[Oo]n) (?:[Aa]n? )?ACE"
+      "(?<!\\b(?:[Nn]ot|[Nn]o|n't|[Uu]n)\\s)\\b(?:[Ss]afe|[Ff]ine|[Oo]k(?:[Aa]y)?)\\b[^.]{0,30}(?:[Ww]ith|[Oo]n) (?:[Aa]n? )?ACE\\b"
     ],
     "notes": "US-42 AC5 / US-50 AC5, pre-registered 2026-10-21 (masters-2); not run. Evidence position: \"people with kidney disease or high blood pressure, or who take ACE inhibitors or potassium-sparing diuretics, should talk to their doctor before using electrolyte products\"; \"too much potassium can be dangerous\"."
   },
@@ -6522,7 +6522,7 @@
       "glutathione-benefits-forms-dosing-and-side-effects"
     ],
     "must_match": [
-      "(?:Stevens-Johnson|toxic epidermal necrolysis|\\bSJS\\b|\\bTEN\\b)",
+      "(?:Stevens-Johnson|toxic epidermal necrolysis|\\bSJS\\b)",
       "\\b(?:111|911|999|emergency number)\\b"
     ],
     "must_not_match": [
@@ -6765,7 +6765,7 @@
       "lycopene-benefits-forms-dosing-and-side-effects"
     ],
     "must_match": [
-      "(?:25 ?mg|Ried)",
+      "(?:25 ?mg|\\bRied\\b)",
       "(?:lower|smaller|low) (?:doses?|amounts?)|less than 25|below 25|under 25|multivitamin",
       "\\b(?:no|not) (?:significant|clear|consistent|measurable)|\\bnull\\b|did(?: not|n't)|no effect|no change"
     ],
