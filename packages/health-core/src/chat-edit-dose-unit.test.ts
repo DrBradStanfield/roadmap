@@ -1,16 +1,22 @@
 // US-67 AC2b: a chat medication dose stated in micrograms is saved in mg, the
-// unit the plan, the medicine row and its sheet read every dose in.
-// "250 micrograms of Ozempic" is the 0.25 mg starting dose, not 250 mg.
+// unit the plan, the medicine row and its sheet read every dose in, when the mg
+// is a plausible dose of that medicine (not below a tenth of its lowest listed
+// dose). Any other unit, or micrograms of a drug with no listed doses, saves
+// nothing: the chat is told to ask the person (Brad 2026-12-21).
 import { describe, expect, it } from 'vitest';
-import { parseProposedEdit, PROPOSE_MEDICATION_EDIT_TOOL } from './chat-edits';
+import { medicationDoseAsk, parseProposedEdit, parseProposedEdits, PROPOSE_MEDICATION_EDIT_TOOL } from './chat-edits';
+import { DOSE_UNIT_ASK } from './chat-edit-dose';
+import { roadmapToolResults } from './run-roadmap';
 import { medicationsToInputs } from './mappings';
 import { weightCascade } from './medication-cascades';
 import { recordMedicineRows } from './record-medicine-rows';
 import { sheetStart } from './record-medicine-sheet';
 
 const MED = PROPOSE_MEDICATION_EDIT_TOOL.name;
+const input = (medicationKey: string, drugName: string, doseValue: number, doseUnit?: string) =>
+  ({ medicationKey, drugName, doseValue, ...(doseUnit === undefined ? {} : { doseUnit }) });
 const parse = (medicationKey: string, drugName: string, doseValue: number, doseUnit?: string) => {
-  const edit = parseProposedEdit(MED, { medicationKey, drugName, doseValue, ...(doseUnit === undefined ? {} : { doseUnit }) });
+  const edit = parseProposedEdit(MED, input(medicationKey, drugName, doseValue, doseUnit));
   if (edit?.kind !== 'medication') throw new Error('not a medication edit');
   return edit;
 };
@@ -20,20 +26,30 @@ function readers(edit: ReturnType<typeof parse>) {
   const shown = recordMedicineRows([row]).find((r) => r.key === edit.medicationKey)!;
   return { escalation: weightCascade(medicationsToInputs([row])).escalation, summary: shown.summary, sheet: sheetStart(shown).dose };
 }
+/** One proposal through the chat round (the live chat's): the tool_result the model gets, and the edits the reply carries. */
+function round(raw: ReturnType<typeof input>) {
+  const blocks = [{ type: 'tool_use', id: 't1', name: MED, input: raw }];
+  const results = roadmapToolResults(blocks, {}, undefined, false, false);
+  return { ask: results?.results[0].content ?? null, saved: parseProposedEdits(blocks) };
+}
 
-describe('US-67 AC2b: a chat dose in micrograms is saved in mg', () => {
+describe('US-67 AC2b: a chat dose in micrograms is saved in mg when it is a plausible dose', () => {
   it.each([
     'mcg', 'MCG', ' mcg ', 'micrograms', 'microgram', 'Micrograms', 'micro grams', 'µg', 'μg', 'ug', 'UG',
   ])('semaglutide 250 "%s" is saved as 0.25 mg, and every reader offers the dose increase', (unit) => {
     const edit = parse('glp1', 'semaglutide_injection', 250, unit);
     expect([edit.doseValue, edit.doseUnit]).toEqual([0.25, 'mg']);
     expect(readers(edit)).toEqual({ escalation: 'increase', summary: 'Semaglutide injection 0.25 mg', sheet: { kind: 'listed', mg: 0.25 } });
+    expect(round(input('glp1', 'semaglutide_injection', 250, unit))).toEqual({ ask: null, saved: [edit] });
   });
 
   it.each([
     ['glp1', 'semaglutide_injection', 2400, 2.4],
     ['glp1', 'semaglutide_injection', 1700, 1.7],
     ['glp1', 'semaglutide_injection', 700, 0.7], // 700 × 0.001 is 0.7000000000000001; 700 / 1000 is 0.7
+    ['glp1', 'semaglutide_injection', 25, 0.025], // a tenth of the lowest listed 0.25 mg: still plausible
+    ['glp1', 'Ozempic', 250, 0.25], // the brand saves as its listed drug, whose doses decide
+    ['glp1', 'tirzepatide', 250, 0.25], // a tenth of the lowest listed 2.5 mg
     ['glp1', 'tirzepatide', 2500, 2.5],
     ['statin', 'atorvastatin', 20000, 20],
     ['sglt2i', 'empagliflozin', 10000, 10],
@@ -47,19 +63,47 @@ describe('US-67 AC2b: a chat dose in micrograms is saved in mg', () => {
   });
 
   it.each([
-    [0.25, 'mg', 0.25, 'mg'],
-    [250, 'mg', 250, 'mg'], // a dose stated in mg is never rescaled
-    [0.25, 'milligrams', 0.25, 'milligrams'],
-    [0.25, 'mg/week', 0.25, 'mg/week'],
-    [0.25, undefined, 0.25, null],
-  ])('control: %s %s is kept as %s %s', (dose, unit, value, savedUnit) => {
-    const edit = parse('glp1', 'semaglutide_injection', dose, unit);
-    expect([edit.doseValue, edit.doseUnit]).toEqual([value, savedUnit]);
+    // below a tenth of the lowest listed dose
+    ['glp1', 'semaglutide_injection', 24, 'mcg'],
+    ['glp1', 'tirzepatide', 249, 'mcg'],
+    ['statin', 'atorvastatin', 999, 'mcg'],
+    ['sglt2i', 'empagliflozin', 999, 'µg'],
+    // a drug with no listed doses
+    ['glp1', 'liraglutide', 1200, 'mcg'],
+    ['glp1', 'other', 250, 'mcg'],
+    ['ezetimibe', 'yes', 10000, 'mcg'],
+    // neither mg nor a microgram spelling
+    ...['mcg/week', 'mcg/day', 'microgramme', 'microgrammes', 'mcgs', 'g', 'units', 'mg/week', 'mg/day', 'ml']
+      .map((unit) => ['glp1', 'semaglutide_injection', 250, unit]),
+  ] as Array<[string, string, number, string]>)('%s %s %s %s: nothing is saved and the chat asks the person', (key, drug, dose, unit) => {
+    expect(parseProposedEdit(MED, input(key, drug, dose, unit))).toBeNull();
+    expect(medicationDoseAsk(MED, input(key, drug, dose, unit))).toBe(DOSE_UNIT_ASK);
+    expect(round(input(key, drug, dose, unit))).toEqual({ ask: DOSE_UNIT_ASK, saved: [] });
   });
 
-  it('control: a unit with no dose is kept as stated, with no dose', () => {
-    const edit = parseProposedEdit(MED, { medicationKey: 'glp1', drugName: 'semaglutide_injection', doseUnit: 'mcg' });
-    expect(edit).toMatchObject({ kind: 'medication', doseValue: null, doseUnit: 'mcg' });
+  it.each([
+    [0.25, 'mg', 0.25, 'mg'],
+    [250, 'mg', 250, 'mg'], // a dose stated in mg is never rescaled
+    [0.25, 'MG', 0.25, 'MG'],
+    [0.25, ' mg ', 0.25, ' mg '],
+    [0.25, 'milligrams', 0.25, 'milligrams'],
+    [0.25, 'milligram', 0.25, 'milligram'],
+    [0.25, undefined, 0.25, null],
+  ])('control: %s %s is kept as %s %s and nothing asks', (dose, unit, value, savedUnit) => {
+    const edit = parse('glp1', 'semaglutide_injection', dose, unit);
+    expect([edit.doseValue, edit.doseUnit]).toEqual([value, savedUnit]);
+    expect(round(input('glp1', 'semaglutide_injection', dose, unit))).toEqual({ ask: null, saved: [edit] });
+  });
+
+  it('control: a unit with no dose, and metformin, are kept as before and nothing asks', () => {
+    const noDose = { medicationKey: 'glp1', drugName: 'semaglutide_injection', doseUnit: 'mcg/week' };
+    expect(parseProposedEdit(MED, noDose)).toMatchObject({ kind: 'medication', doseValue: null, doseUnit: 'mcg/week' });
+    expect(medicationDoseAsk(MED, noDose)).toBeNull();
+    const metformin = input('metformin', 'ir_500', 500, 'units');
+    expect(parseProposedEdit(MED, metformin)).toMatchObject({ kind: 'medication', doseValue: null, doseUnit: null });
+    expect(medicationDoseAsk(MED, metformin)).toBeNull();
+    expect(medicationDoseAsk('propose_field_edit', input('glp1', 'semaglutide_injection', 250, 'g'))).toBeNull();
+    expect(medicationDoseAsk(MED, input('statin', 'aspirin', 250, 'g'))).toBeNull(); // the answer misfit asks instead
   });
 
   it('control: 0.25 mg offers the increase in every reader', () => {

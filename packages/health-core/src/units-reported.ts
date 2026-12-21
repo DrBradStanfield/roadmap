@@ -10,8 +10,12 @@ function normaliseUnit(raw: string): string {
     .replace(/\s+/g, '');
 }
 
-/** A dose unit in micrograms however written ("mcg", "µg", "ug", "micrograms"): a medication's dose is kept in mg (US-67 AC2b). */
-export const isMicrograms = (unit: string) => ['mcg', 'ug', 'microgram', 'micrograms'].includes(normaliseUnit(unit));
+/** A dose unit as mg ("MG", "milligrams") or micrograms ("mcg", "µg", "ug", "micrograms"), folded as above, or null
+ *  for any other unit, per-day and per-week forms included (US-67 AC2b). */
+export function doseUnitOf(unit: string): 'mg' | 'mcg' | null {
+  const u = normaliseUnit(unit);
+  return ['mg', 'milligram', 'milligrams'].includes(u) ? 'mg' : ['mcg', 'ug', 'microgram', 'micrograms'].includes(u) ? 'mcg' : null;
+}
 
 /**
  * A unit spelling a report may print, and how to read the number under it:
