@@ -1,5 +1,6 @@
 import { fileProfileToApi } from './file-inputs';
 import { PREFILL_FIELDS, type ApiMeasurement, medicationsToInputs, measurementsToInputs, mergeLongitudinalInputs, screeningsToInputs } from './mappings';
+import { savedDoseMg } from './chat-edit-dose';
 import { dayOf, localDay } from './merge';
 import { excludedFields, withLabEgfr, type LabEgfr, type PlanInputs } from './plan-inputs';
 import type { RoadmapFile } from './roadmap-file';
@@ -41,7 +42,7 @@ export function projectRecordDraft(file: RoadmapFile, saved: PlanInputs, lab: La
   }
   const derived: PlanInputs = {
     ...saved, inputs, unitSystem: unitSystemOf(profile),
-    medications: draft.medications ? medicationsToInputs(draft.medications) : saved.medications,
+    medications: draft.medications ? medicationsToInputs(draft.medications, savedDoseMg) : saved.medications,
     screenings: draft.screenings ? screeningsToInputs(draft.screenings, now) : saved.screenings,
   };
   return { profile, derived, medications: draft.medications };

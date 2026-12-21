@@ -13,7 +13,6 @@ import { CANONICAL_UNITS, PSA_THRESHOLDS, rangeFault, UNIT_DEFS, type MetricType
 import { birthKept } from './validation';
 import { comparatorOf, limitOf, limitRepresentative, withRowValue } from './lab-limits';
 import { CORE_BLOOD_UNITS } from './roadmap-file';
-import { savedDoseMg } from './chat-edit-dose';
 
 /**
  * Maps HealthInputs field names to metric_type values for storage in the
@@ -173,8 +172,14 @@ export interface ApiMedication {
  * Convert API medication records into a MedicationInputs object.
  * Handles FHIR-compliant data (actual drug names) and converts to UI format.
  */
+/** A saved medication row as `medicationsToInputs` reads it. */
+export type SavedMedicationRow = Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'> & { doseUnit?: string | null };
+/** How a caller reads a saved row's dose in mg. The medicine layer passes chat-edit-dose.ts `savedDoseMg` (US-67 AC9);
+ *  the record plan, which uses no dose, keeps the saved number and stays free of the dose tables (US-77 AC2). */
+export type DoseReader = (row: SavedMedicationRow) => number | null;
+
 export function medicationsToInputs(
-  medications: ReadonlyArray<Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'> & { doseUnit?: string | null }>,
+  medications: ReadonlyArray<SavedMedicationRow>, readDose: DoseReader = (m) => m.doseValue,
 ): import('./types').MedicationInputs {
   const inputs: import('./types').MedicationInputs = {};
   for (const m of medications) {
@@ -183,10 +188,10 @@ export function medicationsToInputs(
     if (typeof m.drugName !== 'string') continue;
     switch (m.medicationKey) {
       case 'statin':
-        // The dose in mg, a saved microgram dose read as mg or as no dose (US-67 AC9).
+        // The dose as `readDose` reads it (US-67 AC9).
         inputs.statin = {
           drug: m.drugName,
-          dose: savedDoseMg(m),
+          dose: readDose(m),
         };
         break;
       case 'ezetimibe':
@@ -213,13 +218,13 @@ export function medicationsToInputs(
         break;
       // Weight & diabetes cascade
       case 'glp1':
-        inputs.glp1 = { drug: m.drugName, dose: savedDoseMg(m) };
+        inputs.glp1 = { drug: m.drugName, dose: readDose(m) };
         break;
       case 'glp1_escalation':
         inputs.glp1Escalation = m.drugName as 'not_yet' | 'not_tolerated';
         break;
       case 'sglt2i':
-        inputs.sglt2i = { drug: m.drugName, dose: savedDoseMg(m) };
+        inputs.sglt2i = { drug: m.drugName, dose: readDose(m) };
         break;
       case 'metformin':
         inputs.metformin = m.drugName as import('./types').MetforminValue;

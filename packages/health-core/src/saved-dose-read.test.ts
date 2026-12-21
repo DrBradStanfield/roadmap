@@ -4,8 +4,8 @@
 // the row shows the number and unit as saved. Reading never writes the record.
 import { describe, expect, it } from 'vitest';
 import { savedDoseMg } from './chat-edit-dose';
-import { createEmptyFile, type FileMedication, type RoadmapFile } from './roadmap-file';
-import { derivePlanInputs } from './plan-inputs';
+import { createEmptyFile, createMeasurement, type FileMedication, type RoadmapFile } from './roadmap-file';
+import { computePlan } from './plan';
 import { lipidCascade, weightCascade } from './medication-cascades';
 import { recordMedicineRows, recordMedicineWrite } from './record-medicine-rows';
 import { sheetStart } from './record-medicine-sheet';
@@ -17,8 +17,17 @@ import { saveRecordMedication } from './record-writes';
 const NOW = '2026-12-21T08:00:00.000Z';
 const med = (medicationKey: string, drugName: string, doseValue: number | null, doseUnit: string | null): FileMedication =>
   ({ id: `m-${medicationKey}`, medicationKey, drugName, doseValue, doseUnit, updatedAt: NOW, lamport: 1 } as FileMedication);
-const fileWith = (...medications: FileMedication[]): RoadmapFile =>
-  ({ ...createEmptyFile({ deviceId: 'web', now: NOW }), medications });
+/** A record the full plan reads: an adult man with a weight, so the GLP-1 steps show. */
+const fileWith = (...medications: FileMedication[]): RoadmapFile => ({
+  ...createEmptyFile({ deviceId: 'web', now: NOW }), medications,
+  profile: { sex: 'male', heightCm: 175, birthYear: 1970, birthMonth: 1, updatedAt: NOW, lamport: 1 } as RoadmapFile['profile'],
+  measurements: [createMeasurement({ id: 'w1', metricType: 'weight', value: 110, recordedAt: NOW, createdAt: NOW })],
+});
+/** The full plan (CLI, connector, chat's plan): its medicine inputs and its suggestion ids. */
+const planOf = (file: RoadmapFile) => {
+  const plan = computePlan(file, new Date(NOW));
+  return { medications: plan.medications, ids: [...JSON.stringify(plan).matchAll(/"id":"([^"]+)"/g)].map((m) => m[1]) };
+};
 const row = (file: RoadmapFile, key: string) => recordMedicineRows(file.medications).find((r) => r.key === key)!;
 
 describe('US-67 AC9: the mg number every reader takes from a saved dose', () => {
@@ -52,9 +61,10 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
 describe('US-67 AC9: through each reader', () => {
   it('semaglutide 250 mcg reads as 0.25 mg: plan inputs, the plan step, the row, its sheet, the record form and the chat', () => {
     const file = fileWith(med('glp1', 'semaglutide_injection', 250, 'mcg'));
-    const meds = derivePlanInputs(file).medications;
+    const { medications: meds, ids } = planOf(file);
     expect(meds.glp1).toEqual({ drug: 'semaglutide_injection', dose: 0.25 });
     expect(weightCascade(meds).escalation).toBe('increase');
+    expect(ids).toContain('weight-med-glp1-increase');
     const shown = row(file, 'glp1');
     expect(shown).toMatchObject({ summary: 'Semaglutide injection 0.25 mg', dose: 0.25 });
     expect(shown.doseUnit).toBeUndefined();
@@ -67,7 +77,7 @@ describe('US-67 AC9: through each reader', () => {
 
   it('atorvastatin 20 mcg reads as no dose: the plan asks for the dose, the row shows 20 mcg as saved', () => {
     const file = fileWith(med('statin', 'atorvastatin', 20, 'mcg'), med('ezetimibe', 'yes', null, null));
-    const meds = derivePlanInputs(file).medications;
+    const meds = planOf(file).medications;
     expect(meds.statin).toEqual({ drug: 'atorvastatin', dose: null });
     const lipid = lipidCascade(meds);
     expect(lipid.escalation).toBe(null);
@@ -79,16 +89,20 @@ describe('US-67 AC9: through each reader', () => {
     expect(sent.find((m) => m.medicationKey === 'statin')).toEqual({ medicationKey: 'statin', drugName: 'atorvastatin', doseValue: null });
   });
 
+  it('semaglutide 24 mcg reads as no dose: the full plan asks for the dose', () => {
+    expect(planOf(fileWith(med('glp1', 'semaglutide_injection', 24, 'mcg'))).ids).toContain('weight-med-glp1-dose');
+  });
+
   it('control: atorvastatin 20 mg reads as 20 mg everywhere', () => {
     const file = fileWith(med('statin', 'atorvastatin', 20, 'mg'));
-    expect(derivePlanInputs(file).medications.statin).toEqual({ drug: 'atorvastatin', dose: 20 });
+    expect(planOf(file).medications.statin).toEqual({ drug: 'atorvastatin', dose: 20 });
     expect(row(file, 'statin')).toMatchObject({ summary: 'Atorvastatin 20 mg', dose: 20 });
   });
 
   it('reading never writes: the record is the same bytes before and after every reader', () => {
     const file = fileWith(med('glp1', 'semaglutide_injection', 250, 'mcg'), med('statin', 'atorvastatin', 20, 'mcg'));
     const before = JSON.stringify(file);
-    derivePlanInputs(file);
+    computePlan(file, new Date(NOW));
     recordMedicineRows(file.medications);
     formsOf(file, NOW);
     chatContextOf({}, 'si', file.medications as never, [], []);
@@ -122,6 +136,6 @@ describe('US-67 AC9: a class with no dose table keeps its saved dose as a taking
     for (const json of [buildChatContextJson(payload), buildRecordChatContextJson(payload)]) {
       expect(JSON.parse(json!).medications).toMatchObject({ ezetimibe: 'yes', pcsk9i: 'yes' });
     }
-    expect(derivePlanInputs(file).medications).toMatchObject({ ezetimibe: 'yes', pcsk9i: 'yes' });
+    expect(planOf(file).medications).toMatchObject({ ezetimibe: 'yes', pcsk9i: 'yes' });
   });
 });

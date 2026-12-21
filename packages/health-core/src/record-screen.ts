@@ -1,6 +1,7 @@
 import { recordPlanWithKidney, type RecordPlan } from './record-plan';
 import type { RoadmapFile } from './roadmap-file';
 import { derivePlanInputs, labEgfrOf, type PlanInputs } from './plan-inputs';
+import { savedDoseMg } from './chat-edit-dose';
 import { planSections, TOPICS, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
 import type { StatTile } from './stat-tile-about';
 import { shownSupplements, supplementMenu, type DrinkWarningRecord, type SupplementMenu } from './supplement-list';
@@ -83,7 +84,7 @@ export function prepareRecordScreen<Documents>(
   let inputMs = 0;
   try {
     const elapsed = startTimer?.();
-    saved = derivePlanInputs(file, now);
+    saved = derivePlanInputs(file, now, savedDoseMg);
     inputMs = elapsed?.() ?? 0;
   } catch (error) {
     failure = error;

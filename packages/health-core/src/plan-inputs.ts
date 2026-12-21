@@ -8,7 +8,7 @@ import { planCurrentRows } from './day-readings';
 import { fileProfileToApi, fileScreeningRows } from './file-inputs';
 import { displayLabUnit, labSlotKey, resolveLabCatalogEntry } from './lab-catalog';
 import { comparatorOf, withRowValue, withoutLimit, type Comparator, type InputLimit } from './lab-limits';
-import { measurementsToInputs, medicationsToInputs, screeningsToInputs, type ApiMeasurement } from './mappings';
+import { measurementsToInputs, medicationsToInputs, screeningsToInputs, type ApiMeasurement, type DoseReader } from './mappings';
 import { latestActivePerMetric } from './measurement-history';
 import { cmpStr, dayOf, localDay } from './merge';
 import type { FileLabValue, RoadmapFile } from './roadmap-file';
@@ -40,7 +40,7 @@ export interface PlanInputs {
  * and screenings converted by health-core. Per-field display-unit overrides
  * are deliberately absent — those live in the browser's localStorage, never in the record, so the CLI renders in `profile.unitSystem`.
  */
-export function derivePlanInputs(file: RoadmapFile, now = new Date()): PlanInputs {
+export function derivePlanInputs(file: RoadmapFile, now = new Date(), readDose?: DoseReader): PlanInputs {
   // Vitals from `measurements`, blood tests from their core rows (US-66 AC7).
   const active = currentValueRows(file) as ApiMeasurement[];
   const currentRows = planCurrentRows(active);
@@ -51,7 +51,7 @@ export function derivePlanInputs(file: RoadmapFile, now = new Date()): PlanInput
       creatinine ? dayOf(creatinine.recordedAt) : null, labEgfrOf(file.labValues), localDay(now),
     ),
     unitSystem: unitSystemOf(file.profile),
-    medications: medicationsToInputs(file.medications),
+    medications: medicationsToInputs(file.medications, readDose),
     screenings: screeningsToInputs(fileScreeningRows(file.screenings), now),
     currentRows,
   };

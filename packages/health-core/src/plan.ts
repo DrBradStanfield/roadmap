@@ -11,6 +11,7 @@ import { missingPlanInputs } from './calculations';
 import { FIELD_UNITS, METRIC_LABELS, METRIC_TO_FIELD, type ApiMeasurement } from './mappings';
 import { cmpStr, localDay } from './merge';
 import { planFromInputs } from './plan-from-inputs';
+import { savedDoseMg } from './chat-edit-dose';
 import { derivePlanInputs, derivePlanLabs, excludedFields, type PlanInputs, type PlanLab } from './plan-inputs';
 import type { PlanBasis } from './plan-basis';
 import { refLineFor } from './reference-hints';
@@ -98,7 +99,7 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
 /** computePlan's plan, and the basis the form reads that its planFromInputs computed (US-30 AC11): the iPhone
  *  engine's questions read it, so it is not computed twice. The basis stays out of the Plan, whose JSON is the bridge's. */
 export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
-  const derived = derivePlanInputs(file, now);
+  const derived = derivePlanInputs(file, now, savedDoseMg);
   // `needsSex` says what a missing sex costs. US-06 AC14: the prostate cards read the newest usable saved PSA; `screenings` stays the record's answers.
   const plan = planFromInputs({
     inputs: derived.inputs, unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,

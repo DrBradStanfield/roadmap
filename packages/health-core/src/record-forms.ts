@@ -9,6 +9,7 @@ import { recordScreeningForms } from './record-screening-form';
 import { SUPPLEMENT_OPTIONS, type MedicationInputs } from './types';
 import { localDay } from './merge';
 import { medicationsToInputs } from './mappings';
+import { savedDoseMg } from './chat-edit-dose';
 import { egfrRow, type EgfrRow } from './record-derived-rows';
 
 /** A supplement as the tab lists it. */
@@ -97,7 +98,7 @@ export function formsOf(file: RoadmapFile, now: string, derived?: PlanInputs): F
 export function formsAndBasis(file: RoadmapFile, now: string, derived?: PlanInputs): { forms: FormsView; basis: MedicationInputs | null } {
   try {
     // What the medicine questions read: the record's answers, as the plan reads them.
-    const basis = medicationsToInputs(file.medications);
+    const basis = medicationsToInputs(file.medications, savedDoseMg);
     return { forms: buildForms(file, now, basis, derived), basis };
   } catch {
     return {
