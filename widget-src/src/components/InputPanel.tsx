@@ -417,7 +417,7 @@ export function InputPanel({
     addTest,
     saveMedicine: onMedicationChange,
     screening: renderScreening,
-    supplements: view => <SupplementsSection view={view} supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,
+    supplements: (view, menu) => <SupplementsSection view={view} menu={menu} supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,
   });
   return <ReadingContext.Provider value={openReading}>{panel}</ReadingContext.Provider>;
 }

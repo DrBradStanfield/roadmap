@@ -80,7 +80,7 @@ function record(sex: 'male' | 'female', age: number, answer: string | null, psa:
 }
 
 const screen = (file: RoadmapFile) => buildRecordScreen(file, NOW, {}, {
-  idOf: (s) => JSON.stringify(s), documentShelf: () => null, products: null,
+  idOf: (s) => JSON.stringify(s), documentShelf: () => null,
 }).myData;
 
 /** Each case: sex, age, the prostate answer (null: unanswered), the PSA, then where it shows and whether the add sheet

@@ -1,0 +1,117 @@
+[
+  {
+    "url": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web",
+    "web": true,
+    "ios": true
+  },
+  {
+    "url": "https://www.microvitamin.com/products/sleep",
+    "web": true,
+    "ios": true
+  },
+  {
+    "url": "https://potassiumfiber.com?utm_source=health-tool&utm_medium=ios",
+    "web": true,
+    "ios": true
+  },
+  {
+    "url": "https://amzn.to/3DslHpb",
+    "web": true,
+    "ios": false
+  },
+  {
+    "url": "HTTPS://MicroVitamin.COM/products/microvitamin",
+    "web": true,
+    "ios": true
+  },
+  {
+    "url": "http://microvitamin.com/products/microvitamin",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://microvitamin.com.evil.example/products",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://evilmicrovitamin.com/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://shop.microvitamin.com/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://www.www.microvitamin.com/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://microvitamin.com./products",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://microvitamin.com@evil.example/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://user:pass@microvitamin.com/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://microvitamin.com:8443/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://xn--microvitamn-7ib.com/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "javascript:alert(1)",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "not a url",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://microvitamin.com\\@evil.example/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://microvitamin.com%2eevil.example/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": " https://microvitamin.com/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://microvitamin%2Ecom/products/sleep",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://www%2emicrovitamin.com/",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://potassiumfiber%2ecom",
+    "web": false,
+    "ios": false
+  }
+]

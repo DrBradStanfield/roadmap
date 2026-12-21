@@ -21,7 +21,7 @@ final class RequiredAnswersTests: XCTestCase {
     }
 
     private func captures() throws -> [Capture] {
-        let data = try fixture("required-answers", hash: "8defa3085e68c24a161b38dbb3102adb5012bb33f89c4506b4c7a109d30984cf")
+        let data = try fixture("required-answers", hash: "6cdf68e06a1b51d701e868f2519a18c4524ab6cbf2f708139aaa96f760a445ee")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows
@@ -118,7 +118,8 @@ final class RequiredAnswersTests: XCTestCase {
             case .planned(_, let sections):
                 XCTAssertFalse(["empty", "erased"].contains(row.name))
                 XCTAssertFalse(sections.isEmpty)
-                XCTAssertEqual(screen.plan.usProducts != nil, row.name == "conventional")
+                // US-80: the US storefront's products are in the supplement list, not on the plan's cards.
+                XCTAssertEqual(screen.myData.supplements.list?.value?.rows.contains { $0.product != nil }, row.name == "conventional")
             case .failed: XCTFail(row.name)
             }
         }

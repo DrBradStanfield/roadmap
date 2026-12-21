@@ -8,6 +8,7 @@ import { medicationList } from '@roadmap/health-core/health-records-medications'
 import { readableRecordSync } from '../lib/roadmap-data';
 import type { recordScreen } from '../lib/roadmap-data';
 import { supplementLayout, type FormSection } from '@roadmap/health-core/input-form';
+import type { SupplementMenu } from '@roadmap/health-core/supplement-list';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
 import { Medicines, Questions, RecordSheet, Screenings, type Sheet, type Send } from './RecordSheets';
 import { UPLOAD_LABS_PLACEMENTS } from '@roadmap/health-core/product-events';
@@ -54,7 +55,7 @@ export interface FormSlots {
   addTest: ReactNode;
   saveMedicine: (answer: RecordMedicationSave) => void;
   screening: (section: FormSection) => ReactNode;
-  supplements: (view?: NonNullable<MyHealthProps['screen']>['myData']['supplements']) => ReactNode;
+  supplements: (view?: NonNullable<MyHealthProps['screen']>['myData']['supplements'], menu?: SupplementMenu) => ReactNode;
 }
 
 export interface MyHealthProps {
@@ -208,7 +209,6 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
       {draw(0, split)}
       <Questions ids={placementOf?.amongCards} cards={questions?.cards} send={send}/>
       {draw(split, cards.length)}
-      {section?.ownershipLine && <p className="us-ownership no-print">{section.ownershipLine}</p>}
     </>;
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
@@ -232,7 +232,9 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
             <RowsCard rows={rows.slice(0, 1)} onOpen={onOpen}/>
             <RowsCard rows={rows.slice(1)} onOpen={onOpen}/>
           </> : rows.length > 0 && <RowsCard rows={rows} onOpen={onOpen} extra={id === 'weight' ? form.vitalsCue : undefined}/>}
-        {id === 'supplements' ? layout.order.map(key => (
+        {/* US-80: the suggested list holds the supplement cards, then the person's own and the add row; with no
+            plan there is no list, and the topic draws as before (US-73 AC19). */}
+        {id === 'supplements' ? screen?.supplementMenu ? form.supplements(data?.supplements, screen.supplementMenu) : layout.order.map(key => (
           <Fragment key={key}>
             <h4 className="mh-taken-title">{layout[key]}</h4>
             {key === 'taking' ? form.supplements(data?.supplements) : planCards}

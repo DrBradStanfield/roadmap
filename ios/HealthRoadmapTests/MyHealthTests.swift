@@ -262,7 +262,7 @@ final class MyHealthTests: XCTestCase {
         XCTAssertNotEqual(Set((after.cards + after.rows).map(\.id)), Set((before.cards + before.rows).map(\.id)), "twelve years on, the plan differs")
         XCTAssertNotEqual(MyDataView.pageKey(store), built, "a redraw builds the page again")
         let redrawn = MyDataView.pageKey(store)
-        await store.follow(storefrontIsUS: true)
+        await store.follow(storefront: "USA")
         XCTAssertNotEqual(MyDataView.pageKey(store), redrawn, "so does a storefront switch")
         try await redrawReadsTheWorkedOutSeriesAgain()
     }
