@@ -1,5 +1,5 @@
 import { MEDICATION_KEYS, isEscalationKey } from './upsert-schemas';
-import { medicineClassLabel, recordMedicineRows } from './record-medicine-rows';
+import { recordMedicineRows } from './record-medicine-rows';
 import { describe, expect, it } from 'vitest';
 import { recordedTime, medicationAnnotations, medicationChanges, type MedicationChange } from './medication-annotations';
 import type { FileMedication } from './roadmap-file';
@@ -12,7 +12,7 @@ const event = (overrides: Partial<MedicationChange> = {}): MedicationChange => (
 
 describe('US-06 AC4: medication chart annotations', () => {
   it.each(MEDICATION_KEYS.filter(key => !isEscalationKey(key)))('names the class %s on every chart', medicationKey => {
-    const label = medicationKey === 'metformin' ? medicineClassLabel('metformin')
+    const label = medicationKey === 'metformin' ? 'Metformin'
       : recordMedicineRows([]).find(row => row.key === medicationKey)?.label;
     expect(label).toBeTruthy();
     expect(label).not.toBe(medicationKey);

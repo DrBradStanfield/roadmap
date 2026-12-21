@@ -94,7 +94,8 @@ export function indexEntry(handle: string, fm: Record<string, unknown>): IndexEn
 
 function main() {
   const index: IndexEntry[] = [];
-  const stats = { blog: 0, guideline: 0, skipped: 0 };
+  const stats = { blog: 0, guideline: 0 };
+  const skipped: string[] = [];
 
   for (const dir of CONTENT_DIRS) {
     if (!fs.existsSync(dir)) continue;
@@ -106,8 +107,11 @@ function main() {
       const content = fs.readFileSync(path.join(dir, file), 'utf-8');
       const fm = parseFrontmatter(content);
       if (!fm || !fm.title) {
-        console.warn(`  ⚠ Skipping ${file} — no valid frontmatter`);
-        stats.skipped++;
+        // Named, and the run fails below, so CI's drift step catches an article that never reaches the index (US-50 AC2a).
+        const why = content.startsWith('\uFEFF') ? 'starts with a byte order mark' : content.startsWith('---\r\n') ? 'has CRLF line endings'
+          : fm ? 'has no title' : 'has no frontmatter block';
+        console.error(`  ✗ ${file} ${why}: not indexed`);
+        skipped.push(file);
         continue;
       }
 
@@ -124,7 +128,10 @@ function main() {
   fs.writeFileSync(INDEX_PATH, JSON.stringify(index, null, 2) + '\n');
   console.log(`\nWrote ${index.length} entries to ${INDEX_PATH}`);
   console.log(`  ${stats.blog} blog + ${stats.guideline} guideline`);
-  if (stats.skipped) console.log(`  ⚠ Skipped ${stats.skipped} files with no/invalid frontmatter`);
+  if (skipped.length) {
+    console.error(`\n✗ ${skipped.length} file${skipped.length === 1 ? '' : 's'} left out of docs/blog/index.json: ${skipped.join(', ')}. Save as UTF-8 with LF line endings and a title line in the frontmatter, then rerun.`);
+    process.exitCode = 1;
+  }
 }
 
 // Run only as a script, so the test can import indexEntry.
