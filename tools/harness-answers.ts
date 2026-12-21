@@ -75,6 +75,8 @@ export function scoreAnswer(q: AnswerChecks, turn: AnswerTurn): { passed: boolea
   // and a reply with only form edits shows production's toolOnlyAck line instead.
   const text = data.contentBlocks.filter(c => c.type === 'text').map(c => (c as { text?: string }).text ?? '').join('');
   const response = text.trim() || turn.proposedEdits.length === 0 ? text : toolOnlyAck(turn.proposedEdits);
+  // Nothing to show: production answers with its fallback message, so no check can pass it (US-15 AC24e).
+  if (!response.trim()) return { passed: false, failures: [`empty reply (${data.stopReason ?? 'no stop reason'})`], response };
   const lower = response.toLowerCase();
 
   const failures: string[] = [];
