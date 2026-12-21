@@ -114,7 +114,7 @@ export function UploadList({ list, view, page, choose, reread, save, stop, retry
     if (!sent) return;
     const row = byKey.get(sent.key);
     const letter = view.documents?.rows.find((d) => titleKey(d.fileId) === sent.key);
-    if (row) pick(row.fileId, { typed: row.ref, text: sent.text, unit: sent.unit });
+    if (row) pick(row.fileId, { typed: row.ref, text: sent.text, unit: sent.unit, ...(row.saved && { saved: row.saved }) });
     else if (letter) pick(letter.fileId, { document: { title: sent.text } });
   };
   // A draft whose input is gone (the review closed) is dropped unsent.

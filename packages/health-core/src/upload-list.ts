@@ -21,7 +21,7 @@ import type { UploadState } from './upload-flow';
 import { readFiles, type UploadReview } from './upload-review';
 import { DAY_CONTROL_TEXT, longDate, REVIEW_CELL_TEXT, UPLOAD_TEXT } from './upload-text';
 import { dayKey, heldSide, heldText, savesOn } from './upload-view';
-import { finerSides, shownSide } from './conflict-text';
+import { finerSides, shownSide, type ConflictSide } from './conflict-text';
 
 /** What Save does with a row, one at a time. `error`: it blocks Save (held text). `refused`: selected with a fault, Save
  *  leaves it out and writes the rest (US-13 AC27). */
@@ -57,7 +57,7 @@ export interface ListRow {
   key: string; fileId: string; ref: string; label: string; section: string;
   status: ListStatus; caption: string | null; saves: boolean;
   ticked: boolean; typed: TypedText | null; shown: ShownValue; error: string | null; input: 'number' | 'none';
-  replaces: string | null; replacing: boolean; held: string | null;
+  replaces: string | null; replacing: boolean; held: string | null; saved: ConflictSide | null;
   attention: boolean; reasons: string[]; name: string; dayLine: string | null; again: boolean; replaceLabel: string | null; unit: RowUnit; printed: string | null;
 }
 
@@ -202,8 +202,9 @@ export function uploadList(s: UploadState, record: RoadmapFile, now: string, rev
     const plain = shownValue(c.at, c.edit, c.at.kind === 'core' && isCellMetric(c.at.value.metric) ? unitOf(c.at.value.metric) : 'si', choices.editUnits?.[c.ref]);
     const error = errorWords(c.fault, unitOf);
     const replaces = c.v.copy ? null : review.held.get(`${c.file}:${c.ref}`) ?? null;
-    // US-13 AC3b: the input's number and the saved value one decimal finer when they would read the same; never over held text.
-    const finer = c.typed ? null : finerSides(shownSide(plain, c.at, c.edit), heldSide(replaces ? rowsById.get(replaces) : undefined, record, unitOf));
+    // US-13 AC3b: the input's number and the saved value one decimal finer when they read the same, never over held text; `saved` goes with a typed commit.
+    const saved = heldSide(replaces ? rowsById.get(replaces) : undefined, record, unitOf);
+    const finer = c.typed ? null : finerSides(shownSide(plain, c.at, c.edit), saved);
     const shown = finer ? { ...plain, text: finer.text, number: finer.number } : plain;
     // A row is named with the day its control shows; one under no control (a column printed on a day still to come) with none.
     const on = days.has(section) ? savesOn(lab.days[c.ref], lab.day, now) : null;
@@ -220,7 +221,7 @@ export function uploadList(s: UploadState, record: RoadmapFile, now: string, rev
       saves: c.v.sent && c.v.writes && (!promised || promised.has(`${c.fileId}:${c.ref}`)),
       ticked: c.ticked, typed: c.typed, input: c.at.kind === 'core' && !isCellMetric(c.at.value.metric) ? 'none' : 'number',
       shown, error,
-      replaces, replacing, held: finer?.saved ?? heldText(replaces ? rowsById.get(replaces) : undefined, record, unitOf),
+      replaces, replacing, saved, held: finer?.saved ?? heldText(replaces ? rowsById.get(replaces) : undefined, record, unitOf),
       attention: check || touched, reasons,
       name: REVIEW_CELL_TEXT.rowName(c.v.label, from, again), dayLine: dayLine || null, again,
       replaceLabel: replaces && dayLine ? REVIEW_CELL_TEXT.replaceLabel(c.v.label, dayLine) : null,

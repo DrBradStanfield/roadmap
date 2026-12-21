@@ -183,14 +183,12 @@ function checkNumbers(s: UploadState, review: UploadReview, rows: ValueRow[], wr
   }
 }
 
-/** P7's Replace: the held text names the value it replaces. A core value reads at its display step in its unit (US-13
- *  AC3a), so read back from its number and unit it is the saved value within one shown step; another lab value shows its number. */
+/** P7's Replace: the held text names the value it replaces: a core value (US-13 AC3a) read back from its number and unit within one shown step, another lab value's number. */
 function heldNames(held: string | null | undefined, old: ReturnType<typeof rowsOf>[number]): boolean {
   const metric = 'metricType' in old ? old.metricType : isCoreRow(old) ? old.metricName : null;
   if (!metric) return !!held?.includes(String(old.value));
   const [, num = '', unit = ''] = /^(?:[<>]=?\s*)?(\d+(?:\.\d+)?) (.+)$/.exec(held ?? '') ?? [];
-  const back = (n: number) => reportedToCanonical(metric as MetricType, n, unit)?.valueSI ?? NaN;
-  const step = 10 ** -(num.split('.')[1]?.length ?? 0);
+  const back = (n: number) => reportedToCanonical(metric as MetricType, n, unit)?.valueSI ?? NaN, step = 10 ** -(num.split('.')[1]?.length ?? 0);
   return Math.abs(back(Number(num)) - old.value) <= Math.abs(back(Number(num) + step) - back(Number(num))) + 1e-9;
 }
 

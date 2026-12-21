@@ -1,15 +1,14 @@
 /**
- * US-13 AC3a, AC3b: the saved value beside an upload conflict's Replace reads as the person's grid shows it (a core value
- * at its display step, in the unit the person reads it in, its limit sign kept, US-12 AC20); when it and the report's
- * number would read the same, both show one more decimal, so a real conflict stays visible (US-13 AC3). Readers: the
- * web's list (`uploadList`: the row's `shown.text`, its input, and `held`), the view with the person's units (`uploadView`
- * with `unitOf`), the iPhone's view (`uploadView` without one, the engine door's call: the printed `value`), and for the
- * saved value alone the move-test clash line (`moveTestView`). Synthetic values.
+ * US-13 AC3a, AC3b: the saved value beside an upload conflict's Replace reads as the person's grid shows it (a core value at its display step, in the
+ * unit the person reads it in, its limit sign kept, US-12 AC20); when it and the report's number would read the same, both show one more decimal, so a
+ * real conflict stays visible (US-13 AC3), and the web's input commits that finer text as no edit. Readers: the web's list (`uploadList`: the row's
+ * `shown.text`, its input, and `held`), the view with the person's units (`uploadView` with `unitOf`), the iPhone's view (`uploadView` without one, the
+ * engine door's call: the printed `value`), and for the saved value alone the move-test clash line (`moveTestView`). Synthetic values.
  */
 import { describe, expect, it } from 'vitest';
 import { core, DAY, EMPTY, NOW, recordWith } from './import-review.test-helpers';
 import type { ExtractedValue } from './lab-extraction';
-import type { FileChoices } from './upload-choices';
+import { choose, type FileChoices } from './upload-choices';
 import type { UploadState } from './upload-flow';
 import { uploadReview } from './upload-review';
 import { heldText, uploadView } from './upload-view';
@@ -32,7 +31,7 @@ const holding = (metricType: string, value: number, unitSystem: UnitSystem, lpaU
 /** The record's own saved row for a test, as the review's held row. */
 const saved = (file: RoadmapFile, metric: string) => [...file.labValues, ...file.measurements].find((r) => ('metricType' in r ? r.metricType : r.metricName) === metric)!;
 
-/** Each reader's report number and saved value for the record's one conflict; `move`: the clash line's saved value. */
+/** Each reader's report number and saved value for the record's one conflict; `move`: the clash line's saved value; `kept`: the web's input commits the text it shows as no edit (`retype`: the edits after). */
 function sides(record: RoadmapFile, value: ExtractedValue, unit: CellUnit | ((m: MetricType) => CellUnit), edits: Record<string, number> = {}, typed?: FileChoices['typed']) {
   const unitOf = typeof unit === 'function' ? unit : () => unit;
   const s = open(value, edits, typed);
@@ -41,11 +40,13 @@ function sides(record: RoadmapFile, value: ExtractedValue, unit: CellUnit | ((m:
   const list = uploadList(s, record, NOW, review, unitOf).rows.find((r) => r.replaces);
   const [view, phone] = [rows(uploadView(s, record, NOW, review, true, unitOf)), rows(uploadView(s, record, NOW, review, true))];
   const plan = { from: DAY, to: DAY, rows: [], matches: [], documentDated: false, clashes: [{ moving: saved(record, value.metric), held: saved(record, value.metric) }] } as unknown as MovePlan;
-  return { list: list && [list.shown.text, list.held], view: view && [view.shown?.text, view.held], phone: phone && [phone.value, phone.held],
+  const { choices, extraction } = (s as Extract<UploadState, { phase: 'open' }>).files[0].status as { choices: FileChoices; extraction: Parameters<typeof choose>[3] };
+  const retype = () => choose(choices, { typed: list!.ref, text: list!.shown.text, unit: list!.unit.typeIn, saved: list!.saved }, NOW, extraction)?.edits;
+  return { list: list && [list.shown.text, list.held], view: view && [view.shown?.text, view.held], phone: phone && [phone.value, phone.held], retype, kept: list && JSON.stringify(retype()) === JSON.stringify(edits),
     move: () => moveTestView(plan, { from: DAY, unitOf }).clashes[0].held.replace(/^keep (.*) \(already there\)$/, '$1'), printed: view?.value };
 }
 const heldBy = (x: ReturnType<typeof sides>) => [x.list?.[1], x.view?.[1], x.phone?.[1], x.move()];
-const pairs = ({ list, view, phone }: ReturnType<typeof sides>) => ({ list, view, phone });
+const pairs = ({ list, view, phone, kept }: ReturnType<typeof sides>) => ({ list, view, phone, kept });
 
 const ldl131 = toCanonicalValue('ldl', 131, 'conventional'); // 3.3876389966382208 mmol/L as stored
 const ldl = (mmol: number, more = {}) => core({ valueSI: mmol, displayValue: mmol, ...more });
@@ -86,10 +87,11 @@ describe('US-13 AC3a: the saved value beside Replace reads at the display step, 
 });
 
 describe('US-13 AC3b: a conflict whose two sides would read the same shows one more decimal on both sides', () => {
-  const both = (a: string, b: string, phone: string[] = [a, b]) => ({ list: [a, b], view: [a, b], phone });
+  const both = (a: string, b: string, phone: string[] = [a, b]) => ({ list: [a, b], view: [a, b], phone, kept: true });
   it.each([
     ['LDL saved as 131 mg/dL, report 3.4 mmol/L, metric: "3.40" beside "3.39 mmol/L", not "3.4" beside "3.4 mmol/L"', holding('ldl', ldl131, 'si'), ldl(3.4), 'si', both('3.40', '3.39 mmol/L')],
     ['the same pair in US units: the web "131.5" beside "131.0 mg/dL"; the iPhone\'s printed "3.4" mmol/L already differs', holding('ldl', ldl131, 'conventional'), ldl(3.4), 'conventional', both('131.5', '131.0 mg/dL', ['3.4', '131 mg/dL'])],
+    ['the reverse in metric: report printed 131 mg/dL over a saved 3.4 mmol/L, the web "3.39" beside "3.40 mmol/L"', holding('ldl', 3.4, 'si'), ldl(ldl131, { displayValue: 131, displayUnit: 'mg/dL', displaySystem: 'conventional' }), 'si', both('3.39', '3.40 mmol/L', ['131', '3.4 mmol/L'])],
     ['Lp(a) saved 124.5, report 125 nmol/L: "125.0" beside "124.5 nmol/L"', holding('lpa', 124.5, 'si'), lpa(125), 'nmol/L', both('125.0', '124.5 nmol/L')],
     ['Lp(a) saved 125, report 124.5: the web "124.5" beside "125.0 nmol/L"; the iPhone\'s printed "124.5" already differs', holding('lpa', 125, 'si'), lpa(124.5), 'nmol/L', both('124.5', '125.0 nmol/L', ['124.5', '125 nmol/L'])],
     ['3.401 over a saved 3.4 still reads the same one place finer, "3.40" twice, and goes no further', holding('ldl', 3.4, 'si'), ldl(3.401), 'si', both('3.40', '3.40 mmol/L', ['3.401', '3.4 mmol/L'])],
@@ -103,32 +105,27 @@ describe('US-13 AC3b: a conflict whose two sides would read the same shows one m
     ['creatinine printed 80 "umol/L", µ written u: "80.0" beside "80.4 µmol/L"', holding('creatinine', 80.4, 'si'), printed('creatinine', 80, 'umol/L'), 'si', both('80.0', '80.4 µmol/L')],
     ['a whole printed "3" over a saved 2.96, the grid\'s "3.0": "3.00" beside "2.96 mmol/L"', holding('ldl', 2.96, 'si'), ldl(3), 'si', both('3.00', '2.96 mmol/L')],
     ['Lp(a) printed 50 "mg/L" is 5 mg/dL, no match for a saved 50.0 mg/dL: the iPhone "50" beside "50.0 mg/dL"', holding('lpa', toCanonicalValue('lpa', 50, 'conventional'), 'conventional'), printed('lpa', 50, 'mg/L'), 'conventional', both('5.0', '50.0 mg/dL', ['50', '50.0 mg/dL'])],
-  ] as const)('%s', (_, record, value, unit, want) => {
+  ] as const)('%s; the text the input shows, committed, is no edit', (_, record, value, unit, want) => {
     expect(pairs(sides(record, value, unit))).toEqual(want);
   });
 
-  // Every spelling the unit table reads as a system's own number: a saved value a third of a step above the printed one.
   const aliases = Object.entries(UNIT_ALIASES).flatMap(([m, t]) => Object.entries(t!).filter(([, a]) => !a.scale).map(([u, a]) => [m as MetricType, u, a.system] as const));
-  it.each(aliases)('%s printed in "%s" (%s): the iPhone and the web both show one place finer', (metric, unit, system) => {
+  it.each(aliases)('%s printed in "%s" (%s), a table spelling, saved a third of a step above: both show one place finer, which the input commits as no edit', (metric, unit, system) => {
     const { decimalPlaces: { [system]: dp }, validationRange: { [system]: r }, label } = UNIT_DEFS[metric];
     const number = Number(((r.min + r.max) / 2).toFixed(dp)), held = number + 10 ** -dp / 3, record = holding(metric, toCanonicalValue(metric, held, system), system);
     expect(pairs(sides(record, printed(metric, number, unit), system))).toEqual(both(number.toFixed(dp + 1), `${held.toFixed(dp + 1)} ${label[system]}`));
   });
 
-  it('the web view\'s own `value` stays the printed number; its `shown`, like the list\'s input, is finer', () => {
-    expect(sides(holding('ldl', ldl131, 'si'), ldl(3.4), 'si').printed).toBe('3.4');
-  });
+  it('the web view\'s own `value` stays the printed number; its `shown`, like the list\'s input, is finer', () => expect(sides(holding('ldl', ldl131, 'si'), ldl(3.4), 'si').printed).toBe('3.4'));
 
   it('an equal value is no conflict; an edit equal to the saved value is one (AC3) and reads "3.40" twice, the report\'s "< 0.6" sign gone with the edit', () => {
     expect(pairs(sides(holding('ldl', 3.4, 'si'), ldl(3.4), 'si'))).toEqual({ list: undefined, view: undefined, phone: undefined });
     expect(pairs(sides(holding('ldl', 3.4, 'si'), ldl(0.6, { comparator: '<' }), 'si', { v0: 3.4 }))).toEqual(both('3.40', '3.40 mmol/L'));
   });
 
-  it('the web keeps the grid\'s format while the row holds typed text, which its input shows; the iPhone takes no typed text', () => {
-    expect(pairs(sides(holding('ldl', ldl131, 'si'), ldl(3.4), 'si', {}, { v0: { text: '3..1', unit: 'si' } }))).toEqual(both('3.4', '3.4 mmol/L', ['3.40', '3.39 mmol/L']));
-  });
+  it('the web keeps the grid\'s format while the row holds typed text, which its input shows; the iPhone takes no typed text', () =>
+    expect(pairs(sides(holding('ldl', ldl131, 'si'), ldl(3.4), 'si', {}, { v0: { text: '3..1', unit: 'si' } }))).toEqual(both('3.4', '3.4 mmol/L', ['3.40', '3.39 mmol/L'])));
 
-  it('the same number in two units is no match: Lp(a) 124.5 nmol/L saved, record in mg/L, shows "498 mg/L" beside a printed "498" nmol/L', () => {
-    expect(sides(holding('lpa', 124.5, 'si', 'mg/L'), lpa(498), 'mg/L').phone).toEqual(['498', '498 mg/L']);
-  });
+  it('the same number in two units is no match: Lp(a) 124.5 nmol/L saved, record in mg/L, shows "498 mg/L" beside a printed "498" nmol/L', () =>
+    expect(sides(holding('lpa', 124.5, 'si', 'mg/L'), lpa(498), 'mg/L').phone).toEqual(['498', '498 mg/L']));
 });

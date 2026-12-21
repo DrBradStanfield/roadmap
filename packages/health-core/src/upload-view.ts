@@ -223,9 +223,8 @@ function printedFacts(x: UnifiedExtractionResult | undefined, ref: string, day: 
 export const savesOn = (day: string | null | undefined, reportDay: string | null, now: string): string | null =>
   day == null ? null : validDay(day, { now })?.slice(0, 10) ?? reportDay?.slice(0, 10) ?? null;
 
-/** A held row as readers show it: its number with the limit sign this build reads in it (an older build's
- *  copied sign on a correction left out, US-12 AC20) and its unit; never a row no reader can read (US-65 AC3). A core
- *  value or vital reads as its grid cell, in `unitOf`'s unit (the record's units when none is given, US-13 AC3a). */
+/** A held row as readers show it: its number with the limit sign this build reads in it (an older build's copied sign on a correction left out,
+ *  US-12 AC20) and its unit; never a row no reader can read (US-65 AC3). A core value or vital reads as its grid cell, in `unitOf`'s unit (US-13 AC3a). */
 export function heldText(row: FileMeasurement | FileLabValue | undefined, record: RoadmapFile, unitOf = (m: MetricType) => cellUnitFor(record, m)): string | null {
   if (!row) return null;
   if (!isReadableRow('metricType' in row ? 'measurements' : 'labValues', row)) return UNREADABLE_VALUE_TEXT;
@@ -234,8 +233,7 @@ export function heldText(row: FileMeasurement | FileLabValue | undefined, record
   return [withComparator(String(row.value), comparatorOf(row, record)), (row as FileLabValue).unit].filter(Boolean).join(' ');
 }
 
-const comparatorOf = (row: FileMeasurement | FileLabValue, record: RoadmapFile) =>
-  'metricType' in row ? effectiveComparator(record.measurements, row) : effectiveComparator(record.labValues, row);
+const comparatorOf = (row: FileMeasurement | FileLabValue, record: RoadmapFile) => effectiveComparator<FileMeasurement | FileLabValue>('metricType' in row ? record.measurements : record.labValues, row);
 
 /** A saved core value or vital as its grid cell reads it, in `unitOf`'s unit (US-13 AC3a); null for another lab test or a row no reader reads. */
 export function heldSide(row: FileMeasurement | FileLabValue | undefined, record: RoadmapFile, unitOf = (m: MetricType) => cellUnitFor(record, m)): ConflictSide | null {
