@@ -21,7 +21,7 @@ function saved(edits: unknown): RoadmapFile {
 }
 
 describe('US-67 AC2b: the iPhone engine saves a chat dose in micrograms as mg, or nothing', () => {
-  it.each([[250, 'mcg'], [250, 'µg'], [250, 'micrograms'], [0.25, 'mg']])('semaglutide %s %s', (dose, unit) => {
+  it.each([[250, 'mcg'], [250, 'µg'], [250, 'micrograms'], [0.25, 'mg'], [0.25, 'mg/week']])('semaglutide %s %s', (dose, unit) => {
     const file = saved(proposed('semaglutide_injection', dose, unit));
     expect(file.medications.find((m) => m.medicationKey === 'glp1')).toMatchObject({ doseValue: 0.25, doseUnit: 'mg' });
     const preview = JSON.parse(chatEditsJson(JSON.stringify(nz()), JSON.stringify(proposed('semaglutide_injection', dose, unit)), NOW, 'phone', TODAY));

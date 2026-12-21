@@ -1,8 +1,9 @@
 // US-67 AC2b: a chat medication dose stated in micrograms is saved in mg, the
 // unit the plan, the medicine row and its sheet read every dose in, when the mg
-// is a plausible dose of that medicine (not below a tenth of its lowest listed
-// dose). Any other unit, or micrograms of a drug with no listed doses, saves
-// nothing: the chat is told to ask the person (Brad 2026-12-21).
+// is a plausible dose of that medicine (the rule this change chose: not below a
+// tenth of its lowest listed dose). mg with a per-week or per-day suffix saves
+// as mg. Any other unit, or micrograms of a drug with no listed doses, saves
+// nothing: the chat is told to ask the person.
 import { describe, expect, it } from 'vitest';
 import { medicationDoseAsk, parseProposedEdit, parseProposedEdits, PROPOSE_MEDICATION_EDIT_TOOL } from './chat-edits';
 import { DOSE_UNIT_ASK } from './chat-edit-dose';
@@ -73,7 +74,7 @@ describe('US-67 AC2b: a chat dose in micrograms is saved in mg when it is a plau
     ['glp1', 'other', 250, 'mcg'],
     ['ezetimibe', 'yes', 10000, 'mcg'],
     // neither mg nor a microgram spelling
-    ...['mcg/week', 'mcg/day', 'microgramme', 'microgrammes', 'mcgs', 'g', 'units', 'mg/week', 'mg/day', 'ml']
+    ...['mcg/week', 'mcg/day', 'mcg weekly', 'microgramme', 'microgrammes', 'mcgs', 'g', 'units', 'mg per week', 'ml']
       .map((unit) => ['glp1', 'semaglutide_injection', 250, unit]),
   ] as Array<[string, string, number, string]>)('%s %s %s %s: nothing is saved and the chat asks the person', (key, drug, dose, unit) => {
     expect(parseProposedEdit(MED, input(key, drug, dose, unit))).toBeNull();
@@ -89,10 +90,17 @@ describe('US-67 AC2b: a chat dose in micrograms is saved in mg when it is a plau
     [0.25, 'milligrams', 0.25, 'milligrams'],
     [0.25, 'milligram', 0.25, 'milligram'],
     [0.25, undefined, 0.25, null],
-  ])('control: %s %s is kept as %s %s and nothing asks', (dose, unit, value, savedUnit) => {
+    ...['mg/week', 'mg/day', 'mg weekly', 'mg daily', ' MG / Week '].map((u) => [0.25, u, 0.25, 'mg']), // the suffix keeps the number
+  ] as Array<[number, string | undefined, number, string | null]>)('control: %s %s is kept as %s %s and nothing asks', (dose, unit, value, savedUnit) => {
     const edit = parse('glp1', 'semaglutide_injection', dose, unit);
     expect([edit.doseValue, edit.doseUnit]).toEqual([value, savedUnit]);
     expect(round(input('glp1', 'semaglutide_injection', dose, unit))).toEqual({ ask: null, saved: [edit] });
+  });
+
+  it.each(['mcg', 'units', 'mg/week'])('a dose read from the drug name ("Ozempic 0.25mg") saves in mg, whatever the unit "%s"', (doseUnit) => {
+    const raw = { medicationKey: 'glp1', drugName: 'Ozempic 0.25mg', doseUnit };
+    expect(parseProposedEdit(MED, raw)).toEqual({ kind: 'medication', medicationKey: 'glp1', drugName: 'semaglutide_injection', doseValue: 0.25, doseUnit: 'mg' });
+    expect(medicationDoseAsk(MED, raw)).toBeNull();
   });
 
   it('control: a unit with no dose, and metformin, are kept as before and nothing asks', () => {

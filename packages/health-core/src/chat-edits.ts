@@ -431,18 +431,10 @@ export function parseProposedEdit(toolName: string, rawInput: unknown): Proposed
     if (medicationKey === 'metformin') {
       return { kind: 'medication', medicationKey, drugName: answer.drugName, doseValue: null, doseUnit: null };
     }
-    // A dose stated after the name is the dose, unless the model gave one.
-    const statedDose = doseValue == null ? answer.dose : null;
-    // "250 mcg" saves as 0.25 mg; a doubtful unit saves nothing and the model asks (medicationDoseAsk, US-67 AC2b).
-    const dose = chatDose(medicationKey, answer.drugName, doseValue ?? null, doseUnit ?? null);
-    if (dose === null) return null;
-    return {
-      kind: 'medication',
-      medicationKey,
-      drugName: answer.drugName,
-      doseValue: dose.doseValue ?? statedDose,
-      doseUnit: dose.doseUnit ?? (statedDose !== null ? 'mg' : null),
-    };
+    // A dose stated after the name is the dose, in mg, unless the model gave one. "250 mcg" saves as 0.25 mg; a
+    // doubtful unit saves nothing and the model asks (medicationDoseAsk, US-67 AC2b).
+    const dose = chatDose(medicationKey, answer.drugName, doseValue ?? null, doseUnit ?? null, doseValue == null ? answer.dose : null);
+    return dose === null ? null : { kind: 'medication', medicationKey, drugName: answer.drugName, ...dose };
   }
 
   if (toolName === PROPOSE_PROFILE_EDIT_TOOL.name) {
