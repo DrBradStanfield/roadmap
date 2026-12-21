@@ -140,7 +140,7 @@ function medicines(data: Data, provider: Extras['provider']) {
 
 function screeningAnswers(data: Data) {
   const blocks: Lines[] = [];
-  const groups = new Set(data.screenings.flatMap(s => s.groups.map(g => g.id)));
+  const groups = new Set(data.screenings.flatMap(s => s.groups.filter(g => g.fields.length).map(g => g.id)));
   for (const section of data.screenings) {
     const answers: Lines[] = [];
     for (const group of section.groups) {
@@ -155,7 +155,7 @@ function screeningAnswers(data: Data) {
     if (section.intro) blocks.push({ lines: [section.intro] });
     blocks.push(...answers);
   }
-  // A test can outlive its form. Never replace open form answers with older saved data.
+  // A test can outlive its form, which closes when its group asks nothing. Never replace open form answers with older saved data.
   for (const id of Object.keys(data.screeningHistory) as ScreeningTestId[]) {
     const { latest: test } = latestAndPast(data.screeningHistory[id]);
     if (test && !groups.has(id)) blocks.push({ kind: 'answer', heading: ruleOf(id).title || SCREENING_TEXT.boneTitle,

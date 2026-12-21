@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 process.env.KLAVIYO_API_KEY = 'pk_test_dummy';
 process.env.KLAVIYO_LIST_ID = 'TESTLIST';
 
+import * as Sentry from '@sentry/react-router';
 import {
   computeCaptureTrend,
   getKlaviyoCaptureStats,
@@ -190,6 +191,32 @@ describe('Klaviyo failure logging keeps the address off the console', () => {
     for (const call of warn.mock.calls) {
       expect(JSON.stringify(call)).not.toContain(ADDRESS);
     }
+  });
+
+  it.each([190, 195, 199])('sends Sentry an error text with no part of the address when it starts at character %i', async (start) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const capture = vi.spyOn(Sentry, 'captureException').mockImplementation(() => '');
+    failWith('x'.repeat(start - 1) + ' ' + ADDRESS + ' is not valid');
+    await subscribeToKlaviyo({ email: ADDRESS });
+    const { errorText } = (capture.mock.calls[0][1] as { extra: { errorText: string } }).extra;
+    expect(errorText).toBe(('x'.repeat(start - 1) + ' [email] is not valid').slice(0, 200));
+  });
+
+  it('removes a submitted address the scrub pattern only partly matches', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const capture = vi.spyOn(Sentry, 'captureException').mockImplementation(() => '');
+    const malformed = "o'synthetic@example.invalid";
+    failWith(`Invalid email: ${malformed}`);
+    await subscribeToKlaviyo({ email: malformed });
+    expect((capture.mock.calls[0][1] as { extra: { errorText: string } }).extra.errorText).toBe('Invalid email: [email]');
+  });
+
+  it('sends Sentry an error text unchanged when it holds no address', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const capture = vi.spyOn(Sentry, 'captureException').mockImplementation(() => '');
+    failWith('list is closed');
+    await subscribeToKlaviyo({ email: ADDRESS });
+    expect((capture.mock.calls[0][1] as { extra: { errorText: string } }).extra.errorText).toBe('list is closed');
   });
 
   it('logs status only when a suppression fails', async () => {

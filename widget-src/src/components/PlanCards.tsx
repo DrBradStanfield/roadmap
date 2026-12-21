@@ -7,7 +7,6 @@ import { statTileText, type StatTile } from '@roadmap/health-core/stat-tiles';
 import type { TopicCard } from '@roadmap/health-core/plan-sections';
 import type { UsProductBlock, UsSuggestion } from '@roadmap/health-core/us-products';
 import { WHY_THIS_SUGGESTION } from '@roadmap/health-core/plan-card-words';
-import { CAUTION_WORDS } from '@roadmap/health-core/card-cautions';
 import { trackProductEvent } from '../lib/server-api';
 import { alcoholDismiss, type AlcoholQuestion } from './AlcoholQuestion';
 import type { PlanView } from './ResultsPanel';
@@ -122,11 +121,7 @@ export function SuggestionCard({ suggestion, alcoholQuestion, usBlock, shown = f
       {/* A disclosure: the heading holds the button, which holds only text, never a link (US-07 AC16a). */}
       <h4 className="suggestion-title">{shown ? <span className="suggestion-title-text">{suggestion.title}</span> : (
         <button type="button" className="suggestion-head" aria-expanded={open} onClick={toggle}>
-          {/* A closed card whose text holds a safety line says so under its title, inside the button's name (US-73 AC25). */}
-          {suggestion.caution && !open ? <span className="suggestion-head-text">
-            <span className="suggestion-title-text">{suggestion.title}</span>{' '}
-            <span className="suggestion-caution">{CAUTION_WORDS}</span>
-          </span> : <span className="suggestion-title-text">{suggestion.title}</span>}
+          <span className="suggestion-title-text">{suggestion.title}</span>
           {references.length > 0 && <span className="suggestion-sources">Sources</span>}
           <span className="suggestion-chevron" aria-hidden="true">{open ? '▴' : '▾'}</span>
         </button>
