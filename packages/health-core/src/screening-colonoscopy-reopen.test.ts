@@ -4,6 +4,7 @@
 // than the follow-up's, the form asks the result again (shownColorectalResult: blank, follow-up hidden).
 // Writing abnormal then clears the follow-up status, date and time (screeningWrites, web and iPhone), always,
 // so the stamped nulls win a merge. A date write never clears; the plan reads the stored answers as they are.
+import { rawDose } from './mappings';
 import { describe, expect, it } from 'vitest';
 import { screeningForm, screeningWrites } from './input-form';
 import { shownColorectalResult } from './colonoscopy-schedule';
@@ -38,13 +39,13 @@ function fileWith(scr: ScreeningInputs, deviceId = 'reopen_test', now = '2026-10
 }
 /** One answer as the form writes it: screeningWrites on the record's inputs, each write through setScreening. */
 const answer = (file: RoadmapFile, key: string, value: string, now = AT): RoadmapFile =>
-  screeningWrites(derivePlanInputs(file, NOW).screenings, key, value).reduce((f, [k, v]) => setScreening(f, k, v, now), file);
+  screeningWrites(derivePlanInputs(file, rawDose, NOW).screenings, key, value).reduce((f, [k, v]) => setScreening(f, k, v, now), file);
 const cards = (file: RoadmapFile) => computePlan(file, NOW).results.suggestions
   .filter((s) => s.id.startsWith('screening-colorectal')).map(({ id, priority, title, description }) => ({ id, priority, title, description }));
 const reminder = (file: RoadmapFile) =>
-  computeNextDueDates({ sex: 'male', age: 60 }, derivePlanInputs(file, NOW).screenings, {}, []).find((i) => i.category === 'screening_colorectal')?.dueAt;
+  computeNextDueDates({ sex: 'male', age: 60 }, derivePlanInputs(file, rawDose, NOW).screenings, {}, []).find((i) => i.category === 'screening_colorectal')?.dueAt;
 const followup = (file: RoadmapFile) => {
-  const s = derivePlanInputs(file, NOW).screenings;
+  const s = derivePlanInputs(file, rawDose, NOW).screenings;
   return [s.colorectalFollowupStatus ?? null, s.colorectalFollowupDate ?? null, s.colorectalFollowupIntervalYears ?? null];
 };
 const organize = (method: Method) => [{
@@ -69,7 +70,7 @@ describe('US-07 AC1j: the abnormal result written for a newer last screening sta
     expect(followup(file)).toEqual([null, null, null]);
     expect(cards(file)).toEqual(organize(method));
     expect(reminder(file)).toBe('2026-07-01');
-    expect(shownColorectalResult(derivePlanInputs(file, NOW).screenings)).toBe('abnormal');
+    expect(shownColorectalResult(derivePlanInputs(file, rawDose, NOW).screenings)).toBe('abnormal');
   });
 
   it.each(METHODS)('%s: the clears are stamped even when this device holds no follow-up time', (method) => {
@@ -121,7 +122,7 @@ describe('US-07 AC1j: a date write never clears anything', () => {
     file = answer(file, 'colorectal_last_date', '2025-12');
     file = answer(file, 'colorectal_last_date', '2024-12');
     expect(followup(file)).toEqual(['completed', '2025-06', 5]);
-    expect(shownColorectalResult(derivePlanInputs(file, NOW).screenings)).toBe('abnormal');
+    expect(shownColorectalResult(derivePlanInputs(file, rawDose, NOW).screenings)).toBe('abnormal');
   });
 
   it('a typo fix on a newer last date (2026-07 to 2026-08) keeps every follow-up answer', () => {
@@ -146,7 +147,7 @@ describe('US-07 AC1j: the form asks the result again for a newer last screening'
 describe('US-07 AC1j: while the result shows blank, the plan does not move (it reads the stored answers)', () => {
   it.each(METHODS)('%s: the same cards and reminder as the stored answers give, never Organize', (method) => {
     const file = fileWith(newer(method));
-    expect(shownColorectalResult(derivePlanInputs(file, NOW).screenings)).toBe('');
+    expect(shownColorectalResult(derivePlanInputs(file, rawDose, NOW).screenings)).toBe('');
     expect(followup(file)).toEqual(['completed', '2020-01', 5]);
     expect(cards(file)).toEqual(cards(fileWith(old(method))));
     expect(cards(file)[0].title).toBe('Colonoscopy overdue');
