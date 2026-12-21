@@ -5,6 +5,7 @@ import { medicationOffers } from './medication-offers';
 import { ctx, read, sample } from './medication-provider.fixtures';
 import { recordMedicineWrite } from './record-medicine-rows';
 import { saveRecordMedication } from './record-writes';
+import { upsertMedication } from './state-edits';
 
 describe.each([
   ['America/Los_Angeles', '2026-12-15T08:00:00Z'],
@@ -121,5 +122,24 @@ describe('US-78 AC13', () => {
     const combination = 'amlodipine & atorvastatin';
     expect(offers(combination, sample('Lipitor'))).toEqual([]);
     expect(offers(combination)).toEqual([]);
+  });
+});
+
+// US-67 AC9: the taking offer is skipped only when no dose is saved; a saved microgram dose that reads as none
+// still gets the record's dose offered, since accepting it is how the person sets the dose.
+describe('US-67 AC9: a Health Records taking offer over a saved dose', () => {
+  const saved = (doseValue: number | null, doseUnit: string | null) => upsertMedication(read(sample('Lipitor 20 mg')),
+    { medicationKey: 'statin', drugName: 'atorvastatin', doseValue, doseUnit }, ctx.now).file;
+  it('a saved atorvastatin 20 mcg row with an active 20 mg order gives the taking offer', () => {
+    expect(medicationOffers(saved(20, 'mcg'), ctx)).toMatchObject([{ kind: 'taking', key: 'statin', dose: 20 }]);
+  });
+  it('a saved row with no dose gives none', () => {
+    expect(medicationOffers(saved(null, null), ctx)).toEqual([]);
+  });
+  it('a saved 20 mg row matching the record gives none', () => {
+    expect(medicationOffers(saved(20, 'mg'), ctx)).toEqual([]);
+  });
+  it('a plausible microgram row (atorvastatin 20000 mcg, read as 20 mg) still gets the offer: its saved unit is not mg', () => {
+    expect(medicationOffers(saved(20000, 'mcg'), ctx)).toMatchObject([{ kind: 'taking', key: 'statin', dose: 20 }]);
   });
 });

@@ -7,10 +7,12 @@ import { savedDoseMg } from './chat-edit-dose';
 import { createEmptyFile, type FileMedication, type RoadmapFile } from './roadmap-file';
 import { derivePlanInputs } from './plan-inputs';
 import { lipidCascade, weightCascade } from './medication-cascades';
-import { recordMedicineRows } from './record-medicine-rows';
+import { recordMedicineRows, recordMedicineWrite } from './record-medicine-rows';
 import { sheetStart } from './record-medicine-sheet';
 import { chatContextOf } from './chat-payload';
+import { buildChatContextJson, buildRecordChatContextJson } from './chat-context';
 import { formsOf } from './record-forms';
+import { saveRecordMedication } from './record-writes';
 
 const NOW = '2026-12-21T08:00:00.000Z';
 const med = (medicationKey: string, drugName: string, doseValue: number | null, doseUnit: string | null): FileMedication =>
@@ -29,7 +31,8 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
     ['glp1', 'semaglutide_injection', 24, 'mcg', null], // below a tenth of the lowest listed dose
     ['statin', 'atorvastatin', 20, 'mcg', null],
     ['glp1', 'liraglutide', 1200, 'mcg', null], // no listed dose: unknown
-    ['ezetimibe', 'ezetimibe', 10000, 'mcg', null],
+    ['ezetimibe', 'ezetimibe', 10000, 'mcg', 10000], // a class with no dose table keeps its dose as saved
+    ['pcsk9i', 'pcsk9i', 140, 'mcg', 140],
     ['statin', 'atorvastatin', 20, 'mg', 20],
     ['statin', 'atorvastatin', 20, 'MG', 20],
     ['glp1', 'semaglutide_injection', 0.25, 'mg/week', 0.25],
@@ -90,5 +93,35 @@ describe('US-67 AC9: through each reader', () => {
     formsOf(file, NOW);
     chatContextOf({}, 'si', file.medications as never, [], []);
     expect(JSON.stringify(file)).toBe(before);
+  });
+});
+
+describe('US-67 AC9: a person saving a microgram row again in mg', () => {
+  const resave = (key: 'statin' | 'glp1', drug: string, mcg: number, mg: number) => {
+    const file = fileWith(med(key, drug, mcg, 'mcg'), med(`${key}_escalation`, 'not_tolerated', null, null));
+    const next = saveRecordMedication(file, recordMedicineWrite({ key, status: 'taking', drug, dose: mg })!, NOW).file;
+    const row = (k: string) => next.medications.find((m) => m.medicationKey === k);
+    return { dose: [row(key)?.doseValue, row(key)?.doseUnit], escalation: row(`${key}_escalation`)?.drugName };
+  };
+  it('semaglutide 250 mcg saved as 0.25 mg: written in mg, and the dose-increase answer starts again', () => {
+    expect(resave('glp1', 'semaglutide_injection', 250, 0.25)).toEqual({ dose: [0.25, 'mg'], escalation: 'not_yet' });
+  });
+  it('atorvastatin 20 mcg saved as 20 mg: written in mg; the number is the same, so the answer stays', () => {
+    expect(resave('statin', 'atorvastatin', 20, 20)).toEqual({ dose: [20, 'mg'], escalation: 'not_tolerated' });
+  });
+});
+
+describe('US-67 AC9: a class with no dose table keeps its saved dose as a taking flag', () => {
+  it('ezetimibe and a PCSK9 inhibitor saved in micrograms read as taken, through the chat context and the server builders', () => {
+    const file = fileWith(med('ezetimibe', 'ezetimibe', 10000, 'mcg'), med('pcsk9i', 'pcsk9i', 140, 'mcg'));
+    const payload = chatContextOf({}, 'si', file.medications as never, [], []);
+    expect(payload.medications).toEqual([
+      { medicationKey: 'ezetimibe', drugName: 'ezetimibe', doseValue: 10000 },
+      { medicationKey: 'pcsk9i', drugName: 'pcsk9i', doseValue: 140 },
+    ]);
+    for (const json of [buildChatContextJson(payload), buildRecordChatContextJson(payload)]) {
+      expect(JSON.parse(json!).medications).toMatchObject({ ezetimibe: 'yes', pcsk9i: 'yes' });
+    }
+    expect(derivePlanInputs(file).medications).toMatchObject({ ezetimibe: 'yes', pcsk9i: 'yes' });
   });
 });

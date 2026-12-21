@@ -85,9 +85,8 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   if (!choice) return nothing;
   if (spec.key === 'metformin') return { ...base, status: 'taking', summary: choice.label, drug: stored, dose: null };
   const saved = held?.doseValue ?? null;
-  // A typed-dose class reads its dose in mg (US-67 AC9); a microgram dose that is no plausible dose reads as none,
-  // and the row shows it as saved.
-  const dose = spec.typedDose && held ? savedDoseMg(held) : saved;
+  // The dose in mg (US-67 AC9); a microgram dose that is no plausible dose reads as none, and the row shows it as saved.
+  const dose = held ? savedDoseMg(held) : null;
   // One-medicine classes show the dose alone ("10 mg"), or "Taking" with none; others the medicine, then its dose.
   // The row names the generic alone ("Semaglutide injection 1 mg"); the sheet lists the brands in brackets.
   const name = spec.choices.length > 1 || value === 'other' ? choice.label.replace(/\s*\(.*\)$/, '') : null;

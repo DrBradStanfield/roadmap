@@ -42,34 +42,33 @@ describe('US-67 AC2b: the iPhone engine saves a chat dose in micrograms as mg, o
   });
 });
 
-// US-67 AC9: a saved microgram dose reads on the iPhone as the web reads it, and reading writes nothing.
+// US-67 AC9: a saved microgram dose reads on the iPhone as the web reads it, and the screen asks for no write.
 describe('US-67 AC9: the iPhone engine reads a saved microgram dose in mg, or as no dose', () => {
   const withMeds = (...rows: Array<[string, string, number, string]>): RoadmapFile => ({
     ...nz(), medications: rows.map(([medicationKey, drugName, doseValue, doseUnit], i) =>
       ({ id: `m${i}`, medicationKey, drugName, doseValue, doseUnit, updatedAt: NOW, lamport: i + 1 })),
   });
   const read = (file: RoadmapFile) => {
-    const text = JSON.stringify(file);
-    const screen = JSON.parse(screenJson(text, NOW, 'phone'));
+    const screen = JSON.parse(screenJson(JSON.stringify(file), NOW, 'phone'));
     const medicine = (key: string) => screen.myData.medicines.find((m: { key: string }) => m.key === key);
     const field = (key: string) => screen.myData.medications.flatMap((s: { groups: Array<{ fields: unknown[] }> }) => s.groups)
       .flatMap((g: { fields: unknown[] }) => g.fields).find((f: { key: string }) => f.key === key);
-    return { text, screen, medicine, field };
+    return { screen, medicine, field };
   };
 
   it('semaglutide 250 mcg reads as 0.25 mg: the row, its dose and the form', () => {
     const file = withMeds(['glp1', 'semaglutide_injection', 250, 'mcg']);
-    const { text, medicine, field } = read(file);
+    const { screen, medicine, field } = read(file);
     expect(medicine('glp1')).toMatchObject({ summary: 'Semaglutide injection 0.25 mg', dose: 0.25 });
     expect(field('glp1_dose')).toMatchObject({ value: '0.25' });
-    expect(JSON.stringify(file)).toBe(text);
+    expect(screen.movedRecord ?? null).toBeNull(); // the screen asks the app to write nothing back
   });
 
   it('atorvastatin 20 mcg reads as no dose, and the row shows 20 mcg as saved', () => {
     const file = withMeds(['statin', 'atorvastatin', 20, 'mcg']);
-    const { text, medicine, field } = read(file);
+    const { screen, medicine, field } = read(file);
     expect(medicine('statin')).toMatchObject({ status: 'taking', summary: 'Atorvastatin 20 mcg', dose: null });
     expect(field('statin_dose')).toMatchObject({ value: '' });
-    expect(JSON.stringify(file)).toBe(text);
+    expect(screen.movedRecord ?? null).toBeNull(); // the screen asks the app to write nothing back
   });
 });

@@ -42,11 +42,13 @@ export function chatDose(medicationKey: string, drugName: string, doseValue: num
   return mg === null ? null : { doseValue: mg, doseUnit: 'mg' };
 }
 
-/** The mg number every reader takes from a saved medication row (US-67 AC9): a microgram unit reads as the number
- *  divided by 1000 when that is a plausible dose of the drug, else as no dose; any other unit, or none, reads as
- *  saved. Reading never writes: the row keeps its number and unit. */
+/** The mg number every reader takes from a saved medication row (US-67 AC9). In a class with a dose table (statin,
+ *  GLP-1, SGLT2 inhibitor) a microgram unit reads as the number divided by 1000 when that is a plausible dose of the
+ *  drug, else as no dose. Any other class keeps its dose as saved, a flag that it is taken (ezetimibe, PCSK9); any
+ *  other unit, or none, reads as saved. Reading never writes: the row keeps its number and unit. */
 export function savedDoseMg(row: { medicationKey: string; drugName: string; doseValue: number | null; doseUnit?: string | null }): number | null {
   const { doseValue, doseUnit } = row;
   if (typeof doseValue !== 'number' || typeof doseUnit !== 'string' || doseUnitOf(doseUnit) !== 'mcg') return doseValue;
+  if (!Object.prototype.hasOwnProperty.call(LISTED_DOSES, row.medicationKey)) return doseValue; // not Object.hasOwn: older WebKit
   return plausibleMg(row.medicationKey, row.drugName, doseValue);
 }
