@@ -168,14 +168,15 @@ export function savedKeyFor(row: Pick<SupplementMenuRow, 'key' | 'name' | 'title
   return null;
 }
 
-/** What the record knows that the drink's warning names (US-80 AC26): the eGFR the plan's potassium gate reads
- *  (suggestions.ts potassiumSafe, record-plan.ts recordPotassiumCards), and whether a newer creatinine outdates it. */
-export interface DrinkWarningRecord { eGFR: number | undefined; egfrOutdated: boolean }
+/** What the record knows that the drink's warning names (US-80 AC26, AC27): the eGFR the plan's potassium gate reads
+ *  (suggestions.ts potassiumSafe, record-plan.ts recordPotassiumCards), and whether a current medicine or an active
+ *  supplement is one the warning names (potassium-medicines.ts). */
+export interface DrinkWarningRecord { eGFR: number | undefined; potassiumMedicine: boolean }
 
-/** Whether the record shows the person is covered by the drink's warning, so its row is not shown (US-80 AC26): a
- *  current eGFR below 45, the potassium gate's threshold. No eGFR, or an outdated one, shows the row. */
-export function drinkWarningApplies({ eGFR, egfrOutdated }: DrinkWarningRecord): boolean {
-  return eGFR !== undefined && !egfrOutdated && eGFR < EGFR_THRESHOLDS.mildlyDecreased;
+/** Whether the record shows the person is covered by the drink's warning, so its row is not shown (US-80 AC26, AC27):
+ *  a recorded eGFR below 45, the potassium gate's threshold, current or outdated, or a medicine the warning names. */
+export function drinkWarningApplies({ eGFR, potassiumMedicine }: DrinkWarningRecord): boolean {
+  return potassiumMedicine || (eGFR !== undefined && eGFR < EGFR_THRESHOLDS.mildlyDecreased);
 }
 
 /** The menu as the person's record shows it (US-80 AC5 to AC7, AC13, AC25). */
