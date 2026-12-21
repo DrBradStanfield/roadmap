@@ -24,7 +24,7 @@
  */
 import * as z from './zod';
 import { type MetricType, type UnitSystem } from './units';
-import { lookupUnit, reportedToCanonical } from './units-reported';
+import { isMicrograms, lookupUnit, reportedToCanonical } from './units-reported';
 import { FIELD_TO_METRIC, LONGITUDINAL_FIELDS } from './mappings';
 import { MEDICATION_KEYS, sanitizeInputs } from './validation';
 import { escalationOptions } from './escalation-options';
@@ -432,6 +432,8 @@ export function parseProposedEdit(toolName: string, rawInput: unknown): Proposed
     }
     // A dose stated after the name is the dose, unless the model gave one.
     const statedDose = doseValue == null ? answer.dose : null;
+    // Every reader takes a dose as mg, so "250 mcg" is saved as 0.25 mg (US-67 AC2b).
+    if (doseValue != null && doseUnit != null && isMicrograms(doseUnit)) return { kind: 'medication', medicationKey, drugName: answer.drugName, doseValue: doseValue / 1000, doseUnit: 'mg' };
     return {
       kind: 'medication',
       medicationKey,
