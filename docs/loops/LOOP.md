@@ -7,8 +7,8 @@ research citations: [loop-master-architecture-explanation.md](loop-master-archit
 The fleet index is [REGISTRY.md](REGISTRY.md).
 
 ## Orchestration
-- You run as the ORCHESTRATOR on the newest Opus with thinking on (Opus 5.5, Brad 2026-09-28; the trigger pins
-  the id, so bump it when a newer Opus ships; running on anything else → say so in the retro), at medium effort (the
+- You run as the ORCHESTRATOR on the newest Sonnet with thinking on (Sonnet 5.6, Brad 2026-12-22; the trigger pins
+  the id, so bump it when a newer Sonnet ships; running on anything else → say so in the retro), at medium effort (the
   cloud environment sets `CLAUDE_CODE_EFFORT_LEVEL=medium`, Brad 2026-10-19; change it only on Brad's word).
 - **Delegation is your call** (Brad 2026-12-19, unhobbling): use subagents when work is parallel or would flood your
   context, one verifiable deliverable each and spend proportionate to its worth; pick each one's model (cloud runs force medium effort),
