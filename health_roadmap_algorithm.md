@@ -1314,14 +1314,21 @@ person ticks (`supplement-list.ts`): everyone sees the thirteen cards above as r
 full. On the Shopify build and the iPhone, a known adult in the US instead sees Dr Brad's products
 (`us-products.ts` `productSupplementMenu`), each opening to "What's inside, and why" rows that open the cards in
 their US text; a known adult with a known country other than New Zealand also sees the Potassium Fiber Drink row.
-The drink row is left out when the record shows a current eGFR below 45 (US-80 AC26, owner 2026-12-21): the eGFR
-the `high-potassium` gate reads (section 1, rounded), against the same `EGFR_THRESHOLDS.mildlyDecreased`
-(`supplement-list.ts` `drinkWarningApplies`). The rule is the gate's mirror, not its copy: the food card needs a
-current eGFR of 45 or more, while the drink row shows with no eGFR or one a newer creatinine has outdated, and goes
-only on a current one below 45. The drink's own warning, shown first in its card, still names kidney disease, a
-potassium limit and the medicines (ACE inhibitors, angiotensin receptor blockers, potassium-sparing diuretics, other
-potassium supplements); medicines do not hide the row, since the engine holds no list of them. A drink already in the
-record stays among the person's own supplements. The drink sends no usage event.
+The drink row is left out when the record shows an eGFR below 45, current or outdated (US-80 AC26, owner
+2026-12-21): the eGFR the `high-potassium` gate reads (section 1, rounded), against the same
+`EGFR_THRESHOLDS.mildlyDecreased` (`supplement-list.ts` `drinkWarningApplies`). The rule is the gate's mirror, not
+its copy: the food card needs a current eGFR of 45 or more, while the drink row shows with no eGFR and goes on any
+recorded one below 45, even one a newer creatinine has outdated. It is also left out when the record holds a medicine
+the drink's warning names (US-80 AC27, owner 2026-12-21): a current Health Records medicine or an active supplement
+whose name holds, as a whole word, an ACE inhibitor (benazepril, captopril, cilazapril, enalapril, fosinopril,
+lisinopril, moexipril, perindopril, quinapril, ramipril, trandolapril), an angiotensin receptor blocker (azilsartan,
+candesartan, eprosartan, irbesartan, losartan, olmesartan, telmisartan, valsartan), a potassium-sparing diuretic
+(amiloride, eplerenone, spironolactone, triamterene) or a potassium supplement ("potassium" followed by chloride,
+citrate, gluconate, bicarbonate or "supplement", or by no other word; not potassium iodide, not the drink itself)
+(`potassium-medicines.ts`). The table only hides the row: no card, suggestion or medicine class comes from it. The
+drink's own warning, shown first in its card, still names kidney disease, a potassium limit and these medicines. A
+drink already in the record stays among the person's own supplements. The drink sends no usage event, and its link
+carries no UTM tag.
 The engine's plan is unchanged and stays product-free. Eight cards now have a US text, each the card's own
 sentences with some dropped and only the references that support what is left: creatine and lutein as above;
 `supplement-micronutrient-base` keeps the COSMOS trial sentence and the warfarin line (COSMOS registration,

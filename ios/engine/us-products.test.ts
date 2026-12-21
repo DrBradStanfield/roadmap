@@ -8,6 +8,7 @@ import { US_SUPPLEMENT_DESCRIPTIONS } from '../../packages/health-core/src/sugge
 import { US_SUPPLEMENT_REFERENCES } from '../../packages/health-core/src/evidence-general';
 import { marketOf } from '../../packages/health-core/src/us-products';
 import { FDA_LINE } from '../../packages/health-core/src/us-product-cards';
+import { provider } from '../../packages/health-core/src/medication-record.fixtures';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { applyEdit, newRecord } from './my-data';
 import { screenJson } from './entry';
@@ -35,7 +36,9 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
       expect(list.rows.map((r) => r.key), String(args)).toEqual(['product_microvitamin_plus', 'product_microvitamin_capsules', 'product_sleep', 'product_omega3_whc', 'product_potassium_fiber_drink']);
       const links = list.rows.map((r) => r.product?.link?.url ?? null);
       expect(links[3], 'omega-3: no link on the iPhone (AC12)').toBeNull();
-      for (const url of links.filter((u): u is string => u !== null)) expect(url).toMatch(/^https:\/\/microvitamin\.com\/products\/[a-z-]+\?utm_source=health-tool&utm_medium=ios$/);
+      for (const url of links.slice(0, 3)) expect(url).toMatch(/^https:\/\/microvitamin\.com\/products\/[a-z-]+\?utm_source=health-tool&utm_medium=ios$/);
+      // AC27: the drink's link is the plain page, with no UTM tag.
+      expect(links[4]).toBe('https://microvitamin.com/products/potassium-fiber-drink');
       expect(JSON.stringify(list)).not.toMatch(/amzn\.to|commission/i);
       expect(list.lines).toHaveLength(1);
       expect(list.fdaLine).toBe(FDA_LINE);
@@ -71,7 +74,7 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
   it('gives a storefront elsewhere than New Zealand the generic list and the drink; New Zealand no drink (AC4)', () => {
     const elsewhere = listOf(sample, false, 'AUS');
     expect(elsewhere.rows.at(-1)!.key).toBe('product_potassium_fiber_drink');
-    expect(elsewhere.rows.at(-1)!.product!.link!.url).toBe('https://potassiumfiber.com?utm_source=health-tool&utm_medium=ios');
+    expect(elsewhere.rows.at(-1)!.product!.link!.url).toBe('https://potassiumfiber.com');
     expect(elsewhere.fdaLine).toBeNull();
     expect(listOf(sample, false, 'NZL').rows.map((r) => r.key)).not.toContain('product_potassium_fiber_drink');
   });
@@ -89,6 +92,21 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
       expect(listOf(withEgfr(45), ...args).rows.map((r) => r.key), String(args)).toContain('product_potassium_fiber_drink');
       expect((listOf(withEgfr(44, true), ...args) as unknown as { others: string[] }).others, String(args)).toContain('product_potassium_fiber_drink');
     }
+  });
+
+  it('leaves out the drink for a current medicine its warning names, in the US and elsewhere; a stopped one does not (AC27)', () => {
+    const medicine = (providerStatus: string) => {
+      const record = JSON.parse(sample);
+      record.schemaVersion = 5;
+      record.medicationRecords = [{ ...provider, displayName: 'Lisinopril 10 mg oral tablet', providerStatus }];
+      record.medicationDecisions = [];
+      return JSON.stringify(record);
+    };
+    for (const args of [[true, 'USA'], [false, 'AUS']]) {
+      expect(listOf(medicine('active'), ...args).rows.map((r) => r.key), String(args)).not.toContain('product_potassium_fiber_drink');
+      expect(listOf(medicine('stopped'), ...args).rows.map((r) => r.key), String(args)).toContain('product_potassium_fiber_drink');
+    }
+    expect(JSON.stringify(listOf(medicine('active'), true, 'USA'))).not.toMatch(/lisinopril/i);
   });
 
   it('gives a known minor and an unknown age no product, even in the US (medicinesShown)', () => {

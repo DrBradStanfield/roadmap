@@ -173,6 +173,21 @@ it('invalidates when the shop market changes', async () => {
   }
 });
 
+it('US-80 AC27: an active potassium supplement in the record leaves the drink out of the Shopify list; its link has no UTM tag', async () => {
+  market.SHOPIFY_SURFACE = true;
+  try {
+    const plain = (await open()).recordScreen(now, {}).supplementMenu!;
+    expect(plain.rows.find(row => row.key === 'product_potassium_fiber_drink')?.product?.link?.url).toBe('https://microvitamin.com/products/potassium-fiber-drink');
+    const file = sample();
+    file.supplements.push({ id: 'k', supplementKey: 'custom_potassium_citrate', supplementName: 'Potassium citrate', doseValue: null, doseUnit: null,
+      status: 'active', startedAt: now.toISOString(), updatedAt: now.toISOString(), deviceId: 'seed' } as (typeof file.supplements)[number]);
+    const rows = (await open(file)).recordScreen(now, {}).supplementMenu!.rows.map(row => row.key);
+    expect(rows).toEqual(plain.rows.map(row => row.key).filter(key => key !== 'product_potassium_fiber_drink'));
+  } finally {
+    market.SHOPIFY_SURFACE = false;
+  }
+});
+
 it.each([
   ['Auckland birth month', 'Pacific/Auckland', '2026-11-01T14:00:00+13:00', 1981, 11, null],
   ['Auckland screening month', 'Pacific/Auckland', '2026-11-01T14:00:00+13:00', 1981, 11, '2026-11'],

@@ -25,7 +25,7 @@ const YEAR = new Date().getFullYear();
 const results = calculateHealthResults({ heightCm: 175, sex: 'male', weightKg: 80, birthYear: YEAR - 55 });
 const CARDS = results.suggestions;
 const menu = (market: string | null, extra: Partial<SupplementListContext> = {}): SupplementMenu =>
-  productSupplementMenu(CARDS, { results, market, posture: 'doctor', medium: 'web', kidney: { eGFR: undefined, egfrOutdated: false }, ...extra }) ?? supplementMenu(CARDS);
+  productSupplementMenu(CARDS, { results, market, posture: 'doctor', medium: 'web', drinkWarning: { eGFR: undefined, potassiumMedicine: false }, ...extra }) ?? supplementMenu(CARDS);
 const row = (supplementKey: string, supplementName: string, doseValue: number | null = null, doseUnit: string | null = null): ApiSupplement =>
   ({ id: `s-${supplementKey}`, supplementKey, supplementName, doseValue, doseUnit, status: 'active', startedAt: null, updatedAt: '2026-01-02T00:00:00.000Z' });
 
@@ -198,7 +198,8 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
     const { container } = draw(menu('AU'));
     open(/^Potassium Fiber Drink/);
     expect(container.textContent).toContain('Talk to your doctor before using this product if you have kidney disease, if you have been told to limit potassium, or if you take an angiotensin converting enzyme inhibitor (often called an ACE inhibitor), an angiotensin receptor blocker, a potassium-sparing diuretic, or any other potassium supplement. Not for children. Keep out of reach of children. If you are pregnant or breastfeeding, ask your doctor first.');
-    expect(screen.getByRole('link', { name: 'See the drink' }).getAttribute('href')).toBe('https://potassiumfiber.com?utm_source=health-tool&utm_medium=web');
+    // AC27: the drink's link is the plain page, with no UTM tag.
+    expect(screen.getByRole('link', { name: 'See the drink' }).getAttribute('href')).toBe('https://potassiumfiber.com');
     cleanup();
     draw(menu('NZ'));
     expect(screen.queryByRole('checkbox', { name: 'Potassium Fiber Drink' })).toBeNull();
@@ -335,11 +336,22 @@ describe('US-80 AC26: the drink depends on the record, so it sends no usage even
   });
 
   it('a recorded eGFR below 45 leaves the row out; a drink already taken shows as the person\'s own, with no card', () => {
-    draw(menu('US', { kidney: { eGFR: 30, egfrOutdated: false } }), [row('product_potassium_fiber_drink', 'Potassium Fiber Drink')]);
+    draw(menu('US', { drinkWarning: { eGFR: 30, potassiumMedicine: false } }), [row('product_potassium_fiber_drink', 'Potassium Fiber Drink')]);
     expect(screen.queryByRole('button', { name: /^Potassium Fiber Drink/ })).toBeNull();
     expect(tick('Potassium Fiber Drink')).toHaveProperty('checked', true);
     expect(screen.queryByText(/^Contains 500 mg of added potassium/)).toBeNull();
     expect(screen.queryByRole('link', { name: /See the drink/ })).toBeNull();
+  });
+
+  it('AC27: a recorded medicine the warning names leaves the row out, with nothing said of why; a drink already taken shows as the person\'s own', () => {
+    const { container } = draw(menu('US', { drinkWarning: { eGFR: undefined, potassiumMedicine: true } }), [row('product_potassium_fiber_drink', 'Potassium Fiber Drink')]);
+    expect(screen.queryByRole('button', { name: /^Potassium Fiber Drink/ })).toBeNull();
+    expect(tick('Potassium Fiber Drink')).toHaveProperty('checked', true);
+    expect(container.textContent).not.toMatch(/ACE inhibitor|kidney|medicine/i);
+    cleanup();
+    draw(menu('US'));
+    open(/^Potassium Fiber Drink/);
+    expect(screen.getByRole('link', { name: 'See the drink' }).getAttribute('href')).toBe('https://microvitamin.com/products/potassium-fiber-drink');
   });
 });
 

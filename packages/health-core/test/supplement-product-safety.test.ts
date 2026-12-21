@@ -15,7 +15,7 @@ import { NOW, edited } from '../../../ios/engine/my-data.test-helpers';
 const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'female', height: 165, birthYear: 1970, birthMonth: 1 });
 const CARDS: Suggestion[] = planSections(computeRecordPlan(file, new Date(NOW), {})!.suggestions).flatMap((s) => s.cards.flatMap((c) => c.suggestions));
 const products = (market: string, medium: UsProductMedium = 'web') =>
-  shownSupplements(productSupplementMenu(CARDS, { results: { age: 56 }, market, posture: 'doctor', medium, kidney: { eGFR: undefined, egfrOutdated: false } })!, []).rows.filter((r) => r.product);
+  shownSupplements(productSupplementMenu(CARDS, { results: { age: 56 }, market, posture: 'doctor', medium, drinkWarning: { eGFR: undefined, potassiumMedicine: false } })!, []).rows.filter((r) => r.product);
 
 describe('US-80 AC19: the safety text drawn first in an opened product card', () => {
   it('is the approved explainers\' own sentences: the warfarin line for Powder and Capsules, the AF line for Omega-3, the drink\'s warning; none for Sleep', () => {
@@ -37,6 +37,9 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
     ['https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web', 'web', true],
     ['https://www.microvitamin.com/products/sleep', 'ios', true],
     ['https://potassiumfiber.com?utm_source=health-tool&utm_medium=ios', 'ios', true],
+    // AC27: the drink's plain pages, with no UTM tag.
+    ['https://potassiumfiber.com', 'ios', true],
+    ['https://microvitamin.com/products/potassium-fiber-drink', 'ios', true],
     ['https://amzn.to/3DslHpb', 'web', true],
     ['https://amzn.to/3DslHpb', 'ios', false],
     ['HTTPS://MicroVitamin.COM/products/microvitamin', 'web', true],
