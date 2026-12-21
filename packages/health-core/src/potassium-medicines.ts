@@ -1,4 +1,4 @@
-// US-80 AC27: the medicines the Potassium Fiber Drink's warning names, by generic name, read only to leave its row out
+// US-80 AC27: the medicines the fiber drink's warning names, by generic name, read only to leave its row out
 // of the suggested supplement list. No class, card, suggestion or text a person sees comes from this table.
 import { medicationList } from './health-records-medications';
 import { word } from './medication-recognition';
@@ -15,7 +15,7 @@ export const POTASSIUM_RAISING_MEDICINES = {
 const GENERIC = word(Object.values(POTASSIUM_RAISING_MEDICINES).flat().join('|'));
 /** A potassium salt (chloride, citrate, gluconate, bicarbonate) or "potassium supplement" anywhere in the name, or a
  *  name that starts with "potassium" and has no word after it but a dose or punctuation. A salt of another drug
- *  ("penicillin V potassium"), "Potassium iodide" and "Potassium Fiber Drink" do not match. */
+ *  ("penicillin V potassium"), "Potassium iodide" and a name that goes on with another word do not match. */
 const POTASSIUM_SALT = word('potassium\\s+(?:chloride|citrate|gluconate|bicarbonate|supplements?)');
 const POTASSIUM_ALONE = /^\s*potassium(?!\s*[\p{L}\p{M}])/iu;
 
