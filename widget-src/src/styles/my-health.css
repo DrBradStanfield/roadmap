@@ -255,16 +255,7 @@
   text-align: left;
   cursor: pointer;
 }
-.suggestion-card--calm .suggestion-title-text,
-.suggestion-card--calm .suggestion-head-text { flex: 1; }
-/* A closed card with a safety line: a quiet second line under the title (US-73 AC25), in the amber grade text. */
-.suggestion-card--calm .suggestion-caution {
-  display: block;
-  margin-top: 2px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-grade-warn-text);
-}
+.suggestion-card--calm .suggestion-title-text { flex: 1; }
 .suggestion-card--calm .suggestion-title {
   color: var(--color-text);
   font-size: 16px;

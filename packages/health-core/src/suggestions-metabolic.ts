@@ -8,7 +8,7 @@ import { bpCrisisCard } from './bp-crisis';
 import { BMI_THRESHOLDS, BMI_WEIGHT_MEDICINE_ALONE } from './bmi-thresholds';
 import { weightCascade, type WeightStep } from './medication-cascades';
 import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PREDIABETES_REASON, bpStage1Goal,
-  doseCardText, glp1CardText, sglt2iText, weightIntroText } from './card-wording';
+  doseCardText, glp1CardText, sglt2iText } from './card-wording';
 import {
   HBA1C_THRESHOLDS, LDL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, NON_HDL_THRESHOLDS, APOB_RISK_ENHANCING, isWaistToHeightElevated,
 } from './units';
@@ -53,14 +53,8 @@ export function weightMedicationTrigger(inputs: HealthInputs, results: HealthRes
   return { on: reasons.length > 0 || (isBmiElevated(results.bmiCategory) && bmi > BMI_WEIGHT_MEDICINE_ALONE), reasons };
 }
 
-/** "a BMI of {bmi}{ and {reasons}}": the GLP-1 card and the form intro name the trigger's reasons. */
+/** "a BMI of {bmi}{ and {reasons}}": the GLP-1 card names the trigger's reasons. */
 const weightWho = (bmi: number, reasons: string[]) => `a BMI of ${bmi}${reasons.length > 0 ? ` and ${joinWithAnd(reasons)}` : ''}`;
-
-/** The form's weight-medication intro, in the plan's words: the BMI and the
- *  trigger's reasons, as the GLP-1 card names them (US-06 AC5). */
-export function weightMedIntro(bmi: number, reasons: string[]): string {
-  return weightIntroText(bmi, reasons, weightWho(bmi, reasons));
-}
 
 /** The metabolic cards, in two groups: `weightAndHba1c` stand after the lifestyle cards, `bloodPressure` after the lipid lab cards. */
 export interface MetabolicSuggestions {

@@ -881,14 +881,6 @@
   },
   {
     "file": "packages/health-core/src/suggestions.ts",
-    "mutator": "BlockStatement",
-    "fn": "weightMedIntro",
-    "original": "{ const and = reasons.length > 0 ? ` and ${joinWithAnd(reasons)} suggest` : ' suggests'; return `Your BMI of ${bmi}${and} you may benefit from medications that support weight management and metabolic health.`; }",
-    "replacement": "{}",
-    "count": 1
-  },
-  {
-    "file": "packages/health-core/src/suggestions.ts",
     "mutator": "BooleanLiteral",
     "fn": "generateSuggestions",
     "original": "false",
@@ -1154,22 +1146,6 @@
   {
     "file": "packages/health-core/src/suggestions.ts",
     "mutator": "ConditionalExpression",
-    "fn": "weightMedIntro",
-    "original": "reasons.length > 0",
-    "replacement": "false",
-    "count": 1
-  },
-  {
-    "file": "packages/health-core/src/suggestions.ts",
-    "mutator": "ConditionalExpression",
-    "fn": "weightMedIntro",
-    "original": "reasons.length > 0",
-    "replacement": "true",
-    "count": 1
-  },
-  {
-    "file": "packages/health-core/src/suggestions.ts",
-    "mutator": "ConditionalExpression",
     "fn": "withEvidence",
     "original": "evidence",
     "replacement": "true",
@@ -1205,22 +1181,6 @@
     "fn": "generateSuggestions",
     "original": "unitSystem === 'conventional'",
     "replacement": "unitSystem !== 'conventional'",
-    "count": 1
-  },
-  {
-    "file": "packages/health-core/src/suggestions.ts",
-    "mutator": "EqualityOperator",
-    "fn": "weightMedIntro",
-    "original": "reasons.length > 0",
-    "replacement": "reasons.length <= 0",
-    "count": 1
-  },
-  {
-    "file": "packages/health-core/src/suggestions.ts",
-    "mutator": "EqualityOperator",
-    "fn": "weightMedIntro",
-    "original": "reasons.length > 0",
-    "replacement": "reasons.length >= 0",
     "count": 1
   },
   {
@@ -2509,30 +2469,6 @@
     "fn": "LIPID_DIET_ADVICE",
     "original": "'Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don\\'t have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fibre that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.'",
     "replacement": "\"\"",
-    "count": 1
-  },
-  {
-    "file": "packages/health-core/src/suggestions.ts",
-    "mutator": "StringLiteral",
-    "fn": "weightMedIntro",
-    "original": "' suggests'",
-    "replacement": "\"\"",
-    "count": 1
-  },
-  {
-    "file": "packages/health-core/src/suggestions.ts",
-    "mutator": "StringLiteral",
-    "fn": "weightMedIntro",
-    "original": "` and ${joinWithAnd(reasons)} suggest`",
-    "replacement": "``",
-    "count": 1
-  },
-  {
-    "file": "packages/health-core/src/suggestions.ts",
-    "mutator": "StringLiteral",
-    "fn": "weightMedIntro",
-    "original": "`Your BMI of ${bmi}${and} you may benefit from medications that support weight management and metabolic health.`",
-    "replacement": "``",
     "count": 1
   },
   {
