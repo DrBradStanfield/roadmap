@@ -393,6 +393,35 @@ describe('merge-batch.mjs --skip and pre-flight (US-64 AC15)', () => {
     expect(git(batch, 'rev-parse', 'HEAD')).toBe(git(batch, 'rev-parse', 'origin/main'));
   });
 
+  // US-64 AC15a: main is refs/remotes/origin/main. A local branch named origin/main, made after the batch clone is
+  // reset to main and pointing at a PR's head, changes no answer; each row runs first without it.
+  it.each([
+    ['the pre-flight scan', () => {
+      const sha = pr(84, baseSha, (d) => write(d, 'src/fixture.ts', `// fixture\nconst sample = '${pat}';\n`));
+      return { at: sha, lines: [`84 ${sha}`], extra: [], code: 5, says: 'src/fixture.ts:2 github_pat' };
+    }],
+    ['the --skip ancestry check', () => {
+      const a = pr(87, baseSha, (d) => write(d, 'src/b.txt', 'b by 87\n'));
+      const c = pr(88, a, (d) => write(d, 'src/new.txt', 'new by 88\n'));
+      return { at: a, lines: [`87 ${a}`, `88 ${c}`], extra: ['--skip', '87'], code: 1, says: 'PR #88 shares commit' };
+    }],
+    ['the stories proof (AC13)', () => {
+      const late = pr(31, baseSha, addAc('- AC4 from thirty-one'));
+      const early = pr(32, baseSha, addAc('- AC3 from thirty-two'));
+      return { at: late, lines: [`32 ${early}`, `31 ${late}`], extra: [], code: 0, says: 'proof ok' };
+    }],
+  ])('%s reads main as refs/remotes/origin/main, not a local branch named origin/main (US-64 AC15a)', (_, make) => {
+    const { at, lines, extra, code, says } = make();
+    for (const shadow of [false, true]) {
+      git(batch, 'fetch', '-q', 'origin', 'main');
+      git(batch, 'reset', '-q', '--hard', 'refs/remotes/origin/main');
+      if (shadow) git(batch, 'branch', 'origin/main', at);
+      const r = runBatch(lines, true, extra);
+      expect(r.code, `shadow ${shadow}: ${r.err}`).toBe(code);
+      expect(`${r.out}${r.err}`).toContain(says);
+    }
+  });
+
   /** Skipped PR 87 reviewed at A2 (on A1), then force-pushed onto an unrelated commit; kept PR 88 is built on A1. */
   function forcePushedSkip() {
     const a1 = pr(87, baseSha, (d) => write(d, 'src/b.txt', 'b by 87, first\n'));
