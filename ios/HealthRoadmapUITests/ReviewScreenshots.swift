@@ -19,11 +19,10 @@ final class ReviewScreenshots: XCTestCase {
             throw XCTSkip("Run by ios/scripts/review-shots.sh, which seeds the record.")
         }
         continueAfterFailure = true
-        app = XCUIApplication()
-        app.launchArguments = ["--ui-testing"]
-        // A closed local port: nothing this test does reaches a server.
-        app.launchEnvironment["HEALTH_ROADMAP_SERVER"] = "http://127.0.0.1:3109"
-        app.launch()
+        // US-80: `TEST_RUNNER_REVIEW_SUPPLEMENTS=1 ios/scripts/review-shots.sh <folder>` shoots the suggested supplement
+        // list instead, outside the US then in it (the DEBUG storefront stand-in, AppStoreCountry.forced).
+        if ProcessInfo.processInfo.environment["REVIEW_SUPPLEMENTS"] == "1" { return supplements() }
+        launch()
         guard app.tabBars.buttons["My health"].waitForExistence(timeout: 20) else {
             note("the tabs never showed")
             shoot("launch")
@@ -40,6 +39,80 @@ final class ReviewScreenshots: XCTestCase {
         }
         pageSweep()
         medicineCards()
+        finish()
+    }
+
+    /// Launches the app on the seeded record, on the given storefront when one is named.
+    @MainActor
+    private func launch(storefront: String? = nil) {
+        app = XCUIApplication()
+        app.launchArguments = ["--ui-testing"] + (storefront.map { ["-StorefrontCountry", $0] } ?? [])
+        // A closed local port: nothing this test does reaches a server.
+        app.launchEnvironment["HEALTH_ROADMAP_SERVER"] = "http://127.0.0.1:3109"
+        app.launch()
+    }
+
+    /// US-80: the suggested supplement list outside the US, then a US adult's: the list, the Capsules ticked with
+    /// "Not in the capsules", the Capsules card open, the D3 and K2 explainer in it, and the disclaimer's FDA line.
+    @MainActor
+    private func supplements() {
+        var rows: XCUIElementQuery { app.buttons.matching(identifier: "plan.suggestion") }
+        func row(_ title: String) -> NSPredicate { NSPredicate(format: "label BEGINSWITH %@", title) }
+        for (storefront, name) in [("NZL", "outside the US"), ("USA", "US adult")] {
+            app?.terminate()
+            launch(storefront: storefront)
+            guard app.tabBars.buttons["My health"].waitForExistence(timeout: 20) else { note("the tabs never showed"); return finish() }
+            sleep(3)
+            let first = storefront == "USA" ? "MicroVitamin+ Powder" : "Daily multivitamin-mineral"
+            guard let top = scrollFind(row(first), in: rows) else {
+                note("\(name): no list; rows seen: \(rows.allElementsBoundByIndex.prefix(40).map(\.label))")
+                shoot("supplements \(name) not found")
+                continue
+            }
+            scrollUntil(top, isAbove: 0.2)
+            shoot("supplements \(name)")
+            guard storefront == "USA" else { continue }
+            // Owner 2026-12-21 (B): the photo in line with the headline; the drink's tick opens its card (US-80 AC24).
+            top.tap()
+            sleep(1)
+            shoot("supplements powder card")
+            top.tap()
+            sleep(1)
+            let drinkTick = app.buttons.matching(identifier: "supplements.tick").matching(NSPredicate(format: "label == %@", "Potassium Fiber Drink")).firstMatch
+            if let drink = scrollFind(row("Potassium Fiber Drink"), in: rows), drinkTick.exists {
+                scrollUntil(drink, isAbove: 0.2)
+                drinkTick.tap()
+                sleep(1)
+                shoot("supplements drink tick opens card")
+                drink.tap()
+                sleep(1)
+            } else { note("no drink row") }
+            if let again = scrollFind(row(first), in: rows) { scrollUntil(again, isAbove: 0.2) }
+        }
+        let tick = app.buttons.matching(identifier: "supplements.tick").matching(NSPredicate(format: "label == %@", "MicroVitamin Capsules")).firstMatch
+        if tick.exists { tick.tap(); sleep(2) } else { note("no Capsules tick") }
+        if let capsules = scrollFind(row("MicroVitamin Capsules"), in: rows) {
+            scrollUntil(capsules, isAbove: 0.2)
+            shoot("supplements capsules ticked")
+            capsules.tap()
+            sleep(1)
+            shoot("supplements capsules card")
+            if let d3 = scrollFind(row("Vitamin D3"), in: rows) {
+                d3.tap()
+                sleep(1)
+                scrollUntil(d3, isAbove: 0.25)
+                shoot("supplements D3 and K2 explainer")
+            } else { note("no D3 and K2 row") }
+            // US-80 AC20: part way down the long opened card, the floating Close sits above the tab bar; it shuts the card.
+            app.swipeDown(velocity: .slow)
+            sleep(1)
+            shoot("supplements floating close")
+            let close = app.buttons["supplements.floatingClose"]
+            if close.exists { close.tap(); sleep(2); shoot("supplements after floating close") } else { note("no floating Close") }
+        } else { note("no Capsules row") }
+        for _ in 0..<30 { app.swipeUp(velocity: .fast) }
+        sleep(1)
+        shoot("supplements disclaimer")
         finish()
     }
 

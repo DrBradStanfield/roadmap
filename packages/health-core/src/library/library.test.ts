@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES, VIEW_LABEL, libraryPage, type LibraryPage, type LibraryPageId } from './index';
 import { libraryLinks } from './links';
-import { US_PRODUCTS } from '../us-products';
+import { CAPSULES, DRINK, OMEGA3, POWDER, SLEEP } from '../us-product-cards';
 import {
   APOB_THRESHOLDS, BP_THRESHOLDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS, LDL_THRESHOLDS, LIPID_TREATMENT_TARGETS,
   LPA_THRESHOLDS, PSA_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, WHTR_TARGET, bpTargetFor, fromCanonicalValue,
@@ -79,7 +79,7 @@ describe('library pages: what they must never say', () => {
   // Brand names: the US product cards, the products master (docs/products.md is untracked, so named here),
   // and the medicine brands the repo's guides and cards print.
   const brands = [
-    ...Object.values(US_PRODUCTS).map((pr) => (pr.name === 'Sleep' ? 'Sleep by Dr Brad' : pr.name)),
+    ...[POWDER, CAPSULES, SLEEP, OMEGA3, DRINK].map((pr) => (pr.name === 'Sleep' ? 'Sleep by Dr Brad' : pr.name)),
     'MicroVitamin', 'Potassium Fiber Drink', 'Nexletol', 'Nexlizet', 'Repatha', 'Praluent', 'Zetia', 'Leqvio', 'Lipitor',
     'Crestor', 'Ozempic', 'Wegovy', 'Mounjaro', 'Zepbound', 'Prolia', 'Reclast', 'Evenity', 'Forteo', 'Galleri',
   ];

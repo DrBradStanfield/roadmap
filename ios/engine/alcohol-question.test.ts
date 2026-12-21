@@ -40,10 +40,10 @@ describe('screenJson: the alcohol question\'s words (US-60 AC7)', () => {
     }
   });
 
-  it('a US storefront\'s sections carry them too', () => {
-    const { usProducts } = plan(record(), true);
-    expect(usProducts).toBeDefined();
-    const drawn = shown(usProducts.flatMap((s: { cards: Card[] }) => s.cards));
+  it('a US storefront\'s sections carry them too, with no US-61 overlay beside them (US-80)', () => {
+    const { sections, usProducts } = plan(record(), true);
+    expect(usProducts).toBeUndefined();
+    const drawn = shown(sections.flatMap((s: { cards: Card[] }) => s.cards));
     expect(drawn.find((s) => s.id === 'reduce-alcohol')?.alcoholQuestion).toEqual(appAlcoholQuestion(undefined, false));
   });
 
@@ -58,7 +58,7 @@ describe('screenJson: the alcohol question\'s words (US-60 AC7)', () => {
     await engine.cloudOpen('dropbox', 'ios-1', false, false);
     expect(message()).toMatchObject({ message: 'Your answer is kept in your record, so your plan follows it on every device. You can change it in Settings, under About you.' });
     const direct = buildRecordScreen(readView(record(), NOW, 'phone'), NOW, {}, {
-      idOf, documentShelf, products: null, alcoholQuestion: appAlcoholQuestion(undefined, true),
+      idOf, documentShelf, alcoholQuestion: appAlcoholQuestion(undefined, true),
     });
     if (!('sections' in direct.plan)) throw new Error('Expected a plan');
     const alcohol = shown(direct.plan.sections.flatMap(section => section.cards)).find(s => s.id === 'reduce-alcohol');

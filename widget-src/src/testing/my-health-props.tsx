@@ -20,7 +20,7 @@ export const NO_PLAN: PlanView = {
 export function myHealth(page: Partial<Omit<MyHealthProps, 'form'>> = {}) {
   const now = new Date().toISOString();
   const screen = buildRecordScreen(createEmptyFile({ deviceId: 'fixture', now }), now, {}, {
-    idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }), products: null,
+    idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }),
   });
   return {
     children: (form: FormSlots) => (

@@ -151,7 +151,7 @@ private func follow(_ phase: ScenePhase, _ parts: AppParts) {
         Task { await parts.sync.foreground() }
         Task { await parts.health.foreground() }
         Task { await parts.updater?.checkIfDue() }
-        Task { await parts.store.follow(storefrontIsUS: await AppStoreCountry.current()) }
+        Task { await parts.store.follow(storefront: await AppStoreCountry.current()) }
     case .background:
         let task = BackgroundTask()
         Task {
@@ -221,7 +221,7 @@ struct AppParts {
         // The newest verified downloaded engine, or the bundled one (ios/architecture.md D3).
         let engine = try await EngineBoot(folder: files.engineFolder, bundled: files.bundled, foreground: foreground).start().engine
         // The last storefront StoreKit gave (US-61), so the first draw never waits on it.
-        await engine.useStorefront(isUS: AppStoreCountry.saved())
+        await engine.useStorefront(AppStoreCountry.saved())
         let store = try await RecordStore.open(folder: files.record, engine: engine, deviceId: files.deviceId)
         return AppParts(engine: engine, store: store, files: files, reminderTaps: reminderTaps, health: health)
     }
