@@ -26,10 +26,10 @@ DEST="$PARENT/$(basename "$DEST")"
 lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }   # the Mac disk ignores case
 case "$(lc "$DEST")/" in "$(lc "$MAIN")"/*) refuse "$DEST is inside the main checkout; release from a folder outside it";; esac
 git fetch -q origin main
-git worktree add -q --detach "$DEST" origin/main
+git worktree add -q --detach "$DEST" refs/remotes/origin/main   # never a local branch or tag named origin/main
 cd "$DEST"
 [ ! -e "$MAIN/.env" ] || ln -s "$MAIN/.env" .env   # a link to the secrets, never a copy
 npm ci >&2                                          # its own packages, never a link to the main checkout's
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || refuse "HEAD is not origin/main"
+[ "$(git rev-parse HEAD)" = "$(git rev-parse refs/remotes/origin/main)" ] || refuse "HEAD is not origin/main"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || refuse "the release checkout has tracked changes"
 echo "$DEST"
