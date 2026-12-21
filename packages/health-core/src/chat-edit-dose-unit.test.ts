@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { medicationDoseAsk, parseProposedEdit, parseProposedEdits, PROPOSE_MEDICATION_EDIT_TOOL } from './chat-edits';
 import { DOSE_UNIT_ASK } from './chat-edit-dose';
 import { roadmapToolResults } from './run-roadmap';
-import { medicationsToInputs } from './mappings';
+import { medicationsToInputs, rawDose } from './mappings';
 import { weightCascade } from './medication-cascades';
 import { recordMedicineRows } from './record-medicine-rows';
 import { sheetStart } from './record-medicine-sheet';
@@ -25,7 +25,7 @@ const parse = (medicationKey: string, drugName: string, doseValue: number, doseU
 function readers(edit: ReturnType<typeof parse>) {
   const row = { medicationKey: edit.medicationKey, drugName: edit.drugName, doseValue: edit.doseValue, doseUnit: edit.doseUnit };
   const shown = recordMedicineRows([row]).find((r) => r.key === edit.medicationKey)!;
-  return { escalation: weightCascade(medicationsToInputs([row])).escalation, summary: shown.summary, sheet: sheetStart(shown).dose };
+  return { escalation: weightCascade(medicationsToInputs([row], rawDose)).escalation, summary: shown.summary, sheet: sheetStart(shown).dose };
 }
 /** One proposal through the chat round (the live chat's): the tool_result the model gets, and the edits the reply carries. */
 function round(raw: ReturnType<typeof input>) {

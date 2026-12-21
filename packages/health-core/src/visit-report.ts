@@ -1,3 +1,4 @@
+import { rawDose } from './mappings';
 import type { RecordScreen } from './record-screen';
 import type { MyDataRow } from './record-rows';
 import type { RoadmapFile, ScreeningTestId } from './roadmap-file';
@@ -50,7 +51,7 @@ export function visitExtras(file: RoadmapFile | null | undefined, now: Date,
   }
   const knownMinor = knownMinorOf(shown
     ? { birthYear: shown.birthYear ?? undefined, birthMonth: shown.birthMonth ?? undefined }
-    : derivePlanInputs(file, now).inputs, now);
+    : derivePlanInputs(file, rawDose, now).inputs, now);
   return { day, mixed, knownMinor, provider: medicationList(file, now.toISOString()) };
 }
 

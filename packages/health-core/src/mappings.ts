@@ -174,12 +174,15 @@ export interface ApiMedication {
  */
 /** A saved medication row as `medicationsToInputs` reads it. */
 export type SavedMedicationRow = Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'> & { doseUnit?: string | null };
-/** How a caller reads a saved row's dose in mg. The medicine layer passes chat-edit-dose.ts `savedDoseMg` (US-67 AC9);
- *  the record plan, which uses no dose, keeps the saved number and stays free of the dose tables (US-77 AC2). */
+/** How a caller reads a saved row's dose in mg, which every caller states. The medicine layer passes chat-edit-dose.ts
+ *  `savedDoseMg` (US-67 AC9); a caller that uses no dose number, or whose rows already hold mg, passes `rawDose`, so
+ *  the record plan stays free of the dose tables (US-77 AC2). */
 export type DoseReader = (row: SavedMedicationRow) => number | null;
+/** The saved number as it is. */
+export const rawDose: DoseReader = (m) => m.doseValue;
 
 export function medicationsToInputs(
-  medications: ReadonlyArray<SavedMedicationRow>, readDose: DoseReader = (m) => m.doseValue,
+  medications: ReadonlyArray<SavedMedicationRow>, readDose: DoseReader,
 ): import('./types').MedicationInputs {
   const inputs: import('./types').MedicationInputs = {};
   for (const m of medications) {

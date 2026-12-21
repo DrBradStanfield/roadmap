@@ -12,6 +12,8 @@ import { sheetStart } from './record-medicine-sheet';
 import { chatContextOf } from './chat-payload';
 import { buildChatContextJson, buildRecordChatContextJson } from './chat-context';
 import { formsOf } from './record-forms';
+import { assembleRecordScreen, prepareRecordScreen } from './record-screen';
+import { projectRecordDraft, type RecordDraft } from './record-draft';
 import { saveRecordMedication } from './record-writes';
 
 const NOW = '2026-12-21T08:00:00.000Z';
@@ -137,5 +139,26 @@ describe('US-67 AC9: a class with no dose table keeps its saved dose as a taking
       expect(JSON.parse(json!).medications).toMatchObject({ ezetimibe: 'yes', pcsk9i: 'yes' });
     }
     expect(planOf(file).medications).toMatchObject({ ezetimibe: 'yes', pcsk9i: 'yes' });
+  });
+});
+
+describe('US-67 AC9: the record screen\'s draft path reads a saved microgram dose in mg', () => {
+  const screen = (file: RoadmapFile, draft: RecordDraft | undefined) => {
+    const options = { idOf: (subject: unknown) => JSON.stringify(subject), documentShelf: () => [] };
+    const prepared = prepareRecordScreen(file, NOW, {}, options);
+    const { myData } = assembleRecordScreen(prepared, draft && prepared.project(projectRecordDraft, draft), options);
+    const box = myData.medications.flatMap((s) => s.groups).flatMap((g) => g.fields).find((f) => 'key' in f && f.key === 'glp1_dose');
+    return { box, row: myData.medicines.find((m) => m.key === 'glp1') };
+  };
+  const file = fileWith(med('glp1', 'semaglutide_injection', 250, 'mcg'));
+
+  it.each([
+    ['a draft that holds the medicines (record-draft.ts)', { medications: file.medications }],
+    ['a draft of other answers', { inputs: { weightKg: 100 } }],
+    ['no draft', undefined],
+  ] as Array<[string, RecordDraft | undefined]>)('%s: the form box reads 0.25 and agrees with the medicine row', (_, draft) => {
+    const { box, row } = screen(file, draft);
+    expect(box).toMatchObject({ value: '0.25' });
+    expect(row).toMatchObject({ dose: 0.25, summary: 'Semaglutide injection 0.25 mg' });
   });
 });

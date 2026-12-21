@@ -99,7 +99,7 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
 /** computePlan's plan, and the basis the form reads that its planFromInputs computed (US-30 AC11): the iPhone
  *  engine's questions read it, so it is not computed twice. The basis stays out of the Plan, whose JSON is the bridge's. */
 export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
-  const derived = derivePlanInputs(file, now, savedDoseMg);
+  const derived = derivePlanInputs(file, savedDoseMg, now);
   // `needsSex` says what a missing sex costs. US-06 AC14: the prostate cards read the newest usable saved PSA; `screenings` stays the record's answers.
   const plan = planFromInputs({
     inputs: derived.inputs, unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,

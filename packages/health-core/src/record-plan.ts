@@ -11,7 +11,7 @@
 // web (US-77 AC15, AC16). Reminders are not composed here.
 import { RECORD_RETINOID_TEXT } from './card-wording-general';
 import { BP_MEASURE_EVIDENCE, SCOPE_AND_LIFESTYLE_EVIDENCE, SUPPLEMENT_AND_SKIN_EVIDENCE, WAIST_EVIDENCE } from './evidence-general';
-import type { ApiMeasurement } from './mappings';
+import { rawDose, type ApiMeasurement } from './mappings';
 import { localDay } from './merge';
 import { derivePlanInputs, derivePlanLabs, excludedFields, planInputsFrom, type PlanInputs, type PlanLab } from './plan-inputs';
 import { planMeasures } from './plan-measures';
@@ -69,7 +69,7 @@ export interface RecordPlan {
  * record and writes nothing. `derived`: the record's inputs at `now`, when the caller has them already.
  */
 export function computeRecordPlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
-  derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>> = derivePlanInputs(file, now)): RecordPlan | null {
+  derived: PlanInputs & Partial<Pick<RecordPlan, 'labs'>> = derivePlanInputs(file, rawDose, now)): RecordPlan | null {
   return recordPlanWithKidney(file, now, unitOverrides, derived)?.plan ?? null;
 }
 

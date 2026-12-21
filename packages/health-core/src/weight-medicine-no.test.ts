@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { calculateHealthResults } from './calculations';
 import { GLP1_NAMES, SGLT2I_NAMES, METFORMIN_OPTIONS, type MedicationInputs } from './types';
 import { recordMedicationForm, recordMedicationWrite } from './record-medication-form';
-import { medicationsToInputs } from './mappings';
+import { medicationsToInputs, rawDose } from './mappings';
 import { classifyMedicationChange, isTakingDrug } from './history-change';
 import { countsForMedicationReview } from './reminders';
 import { parseProposedEdit, PROPOSE_MEDICATION_EDIT_TOOL, type ProposedMedicationEdit } from './chat-edits';
@@ -72,7 +72,7 @@ describe('US-06 AC22: "No" in weight and diabetes options', () => {
       ? parseProposedEdit(PROPOSE_MEDICATION_EDIT_TOOL.name, { medicationKey: key, drugName: 'no' }) as ProposedMedicationEdit
       : recordMedicationWrite({}, key, 'no')!;
     expect(save).toMatchObject({ medicationKey: key, drugName: 'no', doseValue: null, doseUnit: null });
-    const back = medicationsToInputs([save]);
+    const back = medicationsToInputs([save], rawDose);
     expect(key === 'metformin' ? back.metformin : back[key as 'glp1' | 'sglt2i']).toEqual(key === 'metformin' ? 'no' : { drug: 'no', dose: null });
   });
 

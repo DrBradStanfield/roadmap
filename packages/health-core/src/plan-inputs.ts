@@ -40,7 +40,7 @@ export interface PlanInputs {
  * and screenings converted by health-core. Per-field display-unit overrides
  * are deliberately absent — those live in the browser's localStorage, never in the record, so the CLI renders in `profile.unitSystem`.
  */
-export function derivePlanInputs(file: RoadmapFile, now = new Date(), readDose?: DoseReader): PlanInputs {
+export function derivePlanInputs(file: RoadmapFile, readDose: DoseReader, now = new Date()): PlanInputs {
   // Vitals from `measurements`, blood tests from their core rows (US-66 AC7).
   const active = currentValueRows(file) as ApiMeasurement[];
   const currentRows = planCurrentRows(active);

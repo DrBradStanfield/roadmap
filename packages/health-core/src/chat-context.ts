@@ -86,7 +86,7 @@ import {
 import { MEDICATION_KEYS } from './upsert-schemas';
 import {
   FIELD_UNITS, LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, screeningsToInputs, withPsaMeasurement,
-  type ApiMedication, type ApiScreening,
+  type ApiMedication, type ApiScreening, rawDose,
 } from './mappings';
 import {
   isDraftPoint, latestFromHistory, newestExactPoint, newestUsablePsa, HISTORY_CAP_PER_METRIC, ISO_DATE,
@@ -217,9 +217,10 @@ function recordOf(payload: unknown, now = new Date()) {
   // (buildChatContextJson) uses the name and dose themselves, which is safe only while no suggestion title
   // carries a drug name: chat-context.test.ts pins that. An empty name is
   // "not answered" to the plan, so the prompt leaves its key out.
+  // rawDose: the client already sent each dose in mg (chat-payload.ts chatContextOf, US-67 AC9).
   const medications = medicationsToInputs(medicationRowsOnRecord.flatMap(r => (r.drugName === '' ? [] : [
     { ...r, drugName: r.listed ? r.drugName : UNLISTED },
-  ])));
+  ])), rawDose);
   for (const m of [medications.statin, medications.glp1, medications.sglt2i]) {
     if (m?.dose != null && !(m.dose > 0 && m.dose <= MAX_DOSE)) m.dose = null;
   }
@@ -346,7 +347,8 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
     ...inputs, ...(r.pressure ? { pressureOrder: true as const } : {}), ...(creatinineDay ? { creatinineDay } : {}),
   } as SuggestionInputs : null;
   const results = planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord), planScreenings, undefined, instant, run)
+    // rawDose: the client already sent each dose in mg (chat-payload.ts chatContextOf, US-67 AC9).
+    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord, rawDose), planScreenings, undefined, instant, run)
     : null;
   if (!results && r.empty) return null;
   // US-15 AC31: each card's description, from the plan over the prompt's
