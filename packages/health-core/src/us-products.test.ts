@@ -9,7 +9,7 @@ import { SUGGESTION_EVIDENCE, US_SUPPLEMENT_REFERENCES } from './evidence';
 import { calculateHealthResults } from './calculations';
 import { createEmptyFile } from './roadmap-file';
 import { computePlan, renderJson } from './plan';
-import { usProductUrl } from './us-products';
+import { productSupplementMenu } from './us-products';
 import type { HealthInputs } from './types';
 
 const NOW = new Date('2026-10-31T12:00:00Z');
@@ -116,6 +116,8 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-tmg']!).toBe('Small trials suggest TMG may improve strength and power.');
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-taurine']!).toBe('Taurine is an amino acid found in high amounts in heart muscle, skeletal muscle and the brain.');
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lycopene']!).toBe('Lycopene is the red carotenoid in tomatoes.');
+    // US-80 AC9 (2026-12-21): what D3 and K2 do and the blood thinner line, no bone mineral density finding.
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-vitamin-d3-k2']!).toBe('Vitamin D3 supports calcium absorption in the gut and plays a role in bone mineralization. Vitamin K2 activates osteocalcin, a protein that binds calcium in bone. MK-7 is the long-chain menaquinone form with the longest half-life of the K2 forms studied. Vitamin K2 can affect blood clotting, so anyone taking a blood thinner such as warfarin should speak to their doctor first.');
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-omega3']!).toBe('Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. If you have atrial fibrillation or take a blood thinner, check with your doctor first.');
     for (const [id, text] of Object.entries(US_SUPPLEMENT_DESCRIPTIONS)) {
       // Every sentence is the card's own; TMG's "it" names TMG so the sentence stands alone.
@@ -127,7 +129,7 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
       for (const r of US_SUPPLEMENT_REFERENCES[id as keyof typeof US_SUPPLEMENT_REFERENCES]!) expect(cited, `${id}: ${r.label}`).toContain(r.url);
     }
     expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(PRODUCT_NAMES);
-    expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(/cognit|memory|dementia|homocysteine|blood pressure|cholesterol|glucose|cardiovascular|cardiac death|macular degeneration/i);
+    expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(/cognit|memory|dementia|homocysteine|blood pressure|cholesterol|glucose|cardiovascular|cardiac death|macular degeneration|bone mineral density/i);
     expect(US_SUPPLEMENT_REFERENCES['supplement-creatine']!.map((r) => r.label.split(' ')[0])).toEqual(['Kreider']);
     expect(US_SUPPLEMENT_REFERENCES['supplement-lutein-zeaxanthin']!.map((r) => r.label)).not.toContainEqual(expect.stringMatching(/AREDS|macular degeneration/i));
     const labels = (id: keyof typeof US_SUPPLEMENT_REFERENCES) => US_SUPPLEMENT_REFERENCES[id]!.map((r) => r.label.split(/[ ,]/)[0]);
@@ -136,13 +138,16 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
     expect(labels('supplement-taurine')).toEqual([]);
     expect(labels('supplement-lycopene')).toEqual([]);
     expect(labels('supplement-omega3')).toEqual(['Gencer']);
+    expect(labels('supplement-vitamin-d3-k2')).toEqual(['Theuwissen']);
     expect(Object.keys(US_SUPPLEMENT_REFERENCES).sort()).toEqual(Object.keys(US_SUPPLEMENT_DESCRIPTIONS).sort());
   });
 });
 
 describe('US-61 AC8: product links', () => {
   it('carry utm_source=health-tool and the medium, web or ios', () => {
-    expect(usProductUrl('microvitamin_plus', 'web')).toBe('https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web');
-    expect(usProductUrl('sleep', 'ios')).toBe('https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=ios');
+    const links = (medium: 'web' | 'ios') => productSupplementMenu(plan(adult).suggestions, { results: plan(adult).results, market: 'US', posture: 'doctor', medium })!
+      .rows.map((r) => r.product?.link?.url);
+    expect(links('web')[0]).toBe('https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web');
+    expect(links('ios')[2]).toBe('https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=ios');
   });
 });

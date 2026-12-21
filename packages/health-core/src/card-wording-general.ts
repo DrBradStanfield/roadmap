@@ -33,10 +33,15 @@ export function firstSentence(text: string): string {
   return end < 0 ? text : text.slice(0, end + 1);
 }
 
+// The vitamin D3 and K2 entry in pieces, so its US text (suggestions-supplements.ts) is the entry minus a sentence.
+export const D3_K2_ROLE = 'Vitamin D3 supports calcium absorption in the gut and plays a role in bone mineralization. Vitamin K2 activates osteocalcin, a protein that binds calcium in bone. MK-7 is the long-chain menaquinone form with the longest half-life of the K2 forms studied.';
+const D3_K2_BONE_DENSITY = 'A meta-analysis of 8 randomized controlled trials found combined vitamin K and D supplementation was associated with improved bone mineral density and reduced undercarboxylated osteocalcin.';
+export const D3_K2_CLOTTING = 'Vitamin K2 can affect blood clotting, so anyone taking a blood thinner such as warfarin should speak to their doctor first.';
+
 // US-07 AC35. The guide entries also supply the evidence text.
 export const SUPPLEMENT_GUIDE = {
   COSMOS: 'COSMOS randomized 21,442 US adults (women aged 65 and over, men aged 60 and over) to a daily multivitamin-mineral supplement or a placebo. A 2024 meta-analysis of three cognitive studies within COSMOS (5,203 people) found the daily multivitamin improved global cognition and episodic memory compared with placebo.',
-  VITAMIN_D3_K2: 'Vitamin D3 supports calcium absorption in the gut and plays a role in bone mineralization. Vitamin K2 activates osteocalcin, a protein that binds calcium in bone. MK-7 is the long-chain menaquinone form with the longest half-life of the K2 forms studied. A meta-analysis of 8 randomized controlled trials found combined vitamin K and D supplementation was associated with improved bone mineral density and reduced undercarboxylated osteocalcin. Vitamin K2 can affect blood clotting, so anyone taking a blood thinner such as warfarin should speak to their doctor first.',
+  VITAMIN_D3_K2: `${D3_K2_ROLE} ${D3_K2_BONE_DENSITY} ${D3_K2_CLOTTING}`,
   LYCOPENE: 'Lycopene is the red carotenoid in tomatoes. A 2017 meta-analysis of tomato and lycopene trials found lycopene supplements lowered systolic blood pressure by about 5.7 mmHg on average.',
   HYALURONIC_ACID: 'Hyaluronic acid taken by mouth has been tested for skin in double-blind trials. In a trial of 60 women, those taking 200 mg a day for 28 days saw skin hydration rise by 10.6% and wrinkle depth fall by 18.8% from baseline. Both changes were greater than with placebo. In a 12-week trial in 150 adults, 120 mg a day improved skin hydration and elasticity.',
   TAURINE: 'Taurine is an amino acid found in high amounts in heart muscle, skeletal muscle and the brain. A 2025 meta-analysis of 34 randomized trials found taurine supplements lowered fasting blood glucose, total and LDL cholesterol, blood pressure and C-reactive protein, a marker of inflammation. The researchers found larger effects at doses of 1.5 to 3 g a day.',

@@ -1,5 +1,7 @@
 // US-80 AC19, AC21, AC22: a product card's safety text, its link's host and its photo, decided once in health-core.
 import { describe, expect, it } from 'vitest';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { computeRecordPlan } from '../src/record-plan';
 import { planSections } from '../src/plan-sections';
 import { shownSupplements } from '../src/supplement-list';
@@ -17,7 +19,7 @@ const products = (market: string, medium: UsProductMedium = 'web') =>
 
 describe('US-80 AC19: the safety text drawn first in an opened product card', () => {
   it('is the approved explainers\' own sentences: the warfarin line for Powder and Capsules, the AF line for Omega-3, the drink\'s warning; none for Sleep', () => {
-    const safety = Object.fromEntries(products('US').map((r) => [r.key, r.product!.safety]));
+    const safety = Object.fromEntries(products('US').map((r) => [r.product!.product, r.product!.safety]));
     expect(safety).toEqual({
       microvitamin_plus: [BASE_K2], microvitamin_capsules: [BASE_K2], sleep: [], omega3_whc: [OMEGA3_SAFETY], potassium_fiber_drink: [...DRINK.safety],
     });
@@ -53,7 +55,19 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
     ['https://microvitamin.com\\@evil.example/', 'web', false],
     ['https://microvitamin.com%2eevil.example/', 'web', false],
     [' https://microvitamin.com/', 'web', false],
+    // A percent-encoded host the iPhone's URL would decode to a listed one (2026-12-21 review).
+    ['https://microvitamin%2Ecom/products/sleep', 'ios', false],
+    ['https://www%2emicrovitamin.com/', 'ios', false],
+    ['https://potassiumfiber%2ecom', 'ios', false],
   ];
+
+  it('the table is the one fixture the iPhone replays (product-link-cases.json), each case judged for both clients', () => {
+    const rows = [...new Set(table.map(([url]) => url))].map((url) => ({ url, web: productLinkAllowed(url, 'web'), ios: productLinkAllowed(url, 'ios') }));
+    const path = join(__dirname, '../src/__fixtures__/product-link-cases.json');
+    const text = JSON.stringify(rows, null, 2) + '\n';
+    if (process.env.WRITE_PRODUCT_LINK_CASES) writeFileSync(path, text);
+    expect(readFileSync(path, 'utf8')).toBe(text);
+  });
 
   it('needs no URL global, as the iPhone\'s JavaScriptCore has none', () => {
     const saved = globalThis.URL;
@@ -83,7 +97,7 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
 
 describe('US-80 AC22: each product carries its photo\'s file name', () => {
   it('a plain file name per product, the files both clients bundle', () => {
-    expect(products('US').map((r) => [r.key, r.product!.image])).toEqual([
+    expect(products('US').map((r) => [r.product!.product, r.product!.image])).toEqual([
       ['microvitamin_plus', 'supplement-powder.png'], ['microvitamin_capsules', 'supplement-capsules.png'], ['sleep', 'supplement-sleep.png'],
       ['omega3_whc', 'supplement-omega3.jpg'], ['potassium_fiber_drink', 'supplement-fiber-drink.jpg']]);
   });

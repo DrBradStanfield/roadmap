@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: f19645ccb0be1003
+// contractHash: fe267547ae4c6f9e
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -482,14 +482,17 @@ data class SupplementListRow(
     val dose: Boolean,
     val product: SupplementProductCard? = null,
     val ticked: Boolean,
-    val savedName: String? = null
+    val savedName: String? = null,
+    val savedKey: String? = null,
+    val confirmInCard: Boolean? = null
 )
 
 @Serializable
 data class SupplementListWords(
     val inside: String,
     val whichOne: String,
-    val placeholder: String
+    val placeholder: String,
+    val confirm: String? = null
 )
 
 @Serializable

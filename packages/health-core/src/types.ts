@@ -100,8 +100,8 @@ export interface HealthResults {
 
 /** The cards with a US text beside a named product (US-61 AC2, US-80 AC9): the keys of the US text
  *  (suggestions-supplements.ts) and references (evidence.ts). No product name here. */
-export type UsVariantCardId = 'supplement-micronutrient-base' | 'supplement-creatine' | 'supplement-collagen'
-  | 'supplement-lutein-zeaxanthin' | 'supplement-tmg' | 'supplement-sleep' | 'supplement-taurine' | 'supplement-lycopene' | 'supplement-omega3';
+export type UsVariantCardId = 'supplement-micronutrient-base' | 'supplement-creatine' | 'supplement-vitamin-d3-k2'
+  | 'supplement-lutein-zeaxanthin' | 'supplement-tmg' | 'supplement-taurine' | 'supplement-lycopene' | 'supplement-omega3';
 
 /**
  * A health suggestion

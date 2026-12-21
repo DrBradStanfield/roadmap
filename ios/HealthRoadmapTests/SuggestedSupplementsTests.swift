@@ -26,6 +26,7 @@ final class SuggestedSupplementsTests: XCTestCase {
             let key: String
             let title: String
             let ticked: Bool
+            let savedKey: String?
             let link: String?
         }
         let name: String
@@ -34,6 +35,8 @@ final class SuggestedSupplementsTests: XCTestCase {
         let medium: String
         let minor: Bool
         let ticked: [String]
+        /// The names some ticked keys are saved under (a typed "Taurine"); the rest save their key with spaces.
+        let named: [String: String]?
         let rows: [Row]
         let group: [Row]?
         let others: [String]
@@ -42,10 +45,10 @@ final class SuggestedSupplementsTests: XCTestCase {
     }
 
     /// The record the table's cards come from (a woman, 165 cm), with each ticked key saved as an active row.
-    private func record(_ engine: HealthEngine, minor: Bool, ticked: [String]) throws -> String {
+    private func record(_ engine: HealthEngine, minor: Bool, ticked: [String], named: [String: String] = [:]) throws -> String {
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         let edits: [RecordEdit] = [.profile(sex: "female", birthYear: minor ? 2015 : 1970, birthMonth: 1, height: 165)]
-            + ticked.map { .form(.supplement(key: $0, name: $0.replacingOccurrences(of: "_", with: " "), dose: nil, unit: nil, stopped: false)) }
+            + ticked.map { .form(.supplement(key: $0, name: named[$0] ?? $0.replacingOccurrences(of: "_", with: " "), dose: nil, unit: nil, stopped: false)) }
         for edit in edits {
             record = try XCTUnwrap(try engine.blocking { [now, record] in try $0.apply(edit, to: record, now: now, deviceId: "test") }.record)
         }
@@ -68,10 +71,10 @@ final class SuggestedSupplementsTests: XCTestCase {
         let engine = try HealthEngine()
         var replayed = 0
         for one in cases where one.posture == "doctor" {
-            let shown = try XCTUnwrap(try list(engine, try record(engine, minor: one.minor, ticked: one.ticked), storefront: one.market), one.name)
+            let shown = try XCTUnwrap(try list(engine, try record(engine, minor: one.minor, ticked: one.ticked, named: one.named ?? [:]), storefront: one.market), one.name)
             let ios = one.medium == "ios"
-            let row = { (r: SupplementListRow) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, link: ios ? r.product?.link?.url.absoluteString : nil) }
-            let expected = { (r: Case.Row) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, link: ios ? r.link : nil) }
+            let row = { (r: SupplementListRow) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, savedKey: r.savedKey, link: ios ? r.product?.link?.url.absoluteString : nil) }
+            let expected = { (r: Case.Row) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, savedKey: r.savedKey, link: ios ? r.link : nil) }
             XCTAssertEqual(shown.rows.map(row), one.rows.map(expected), one.name)
             XCTAssertEqual(shown.group?.rows.map(row), one.group?.map(expected), one.name)
             XCTAssertEqual(shown.others, one.others, one.name)
@@ -92,21 +95,21 @@ final class SuggestedSupplementsTests: XCTestCase {
             return (supplements, try XCTUnwrap(supplements.list?.value))
         }
         var (supplements, list) = try shown()
-        let capsules = try XCTUnwrap(list.rows.first { $0.key == "microvitamin_capsules" })
+        let capsules = try XCTUnwrap(list.rows.first { $0.key == "product_microvitamin_capsules" })
         XCTAssertFalse(capsules.ticked)
         let tick = SuggestedSupplementsSection.edit(capsules, ticked: true, supplements: supplements)
-        XCTAssertEqual(tick, .supplement(key: "microvitamin_capsules", name: capsules.name, dose: nil, unit: nil, stopped: false), "a product saves its name and no dose")
+        XCTAssertEqual(tick, .supplement(key: "product_microvitamin_capsules", name: capsules.name, dose: nil, unit: nil, stopped: false), "a product saves its name and no dose")
         await XCTAssertSaved(await store.apply(.form(tick)))
         (supplements, list) = try shown()
-        XCTAssertEqual(list.rows.map(\.key), ["microvitamin_capsules", "sleep", "omega3_whc", "potassium_fiber_drink"], "the Powder hides")
+        XCTAssertEqual(list.rows.map(\.key), ["product_microvitamin_capsules", "product_sleep", "product_omega3_whc", "product_potassium_fiber_drink"], "the Powder hides")
         XCTAssertEqual(list.rows.first?.ticked, true)
         XCTAssertEqual(list.group?.rows.map(\.key), ["creatine", "collagen", "fiber"])
         let untick = SuggestedSupplementsSection.edit(try XCTUnwrap(list.rows.first), ticked: false, supplements: supplements)
-        XCTAssertEqual(untick, .supplement(key: "microvitamin_capsules", name: capsules.name, dose: nil, unit: nil, stopped: true))
+        XCTAssertEqual(untick, .supplement(key: "product_microvitamin_capsules", name: capsules.name, dose: nil, unit: nil, stopped: true))
         await XCTAssertSaved(await store.apply(.form(untick)))
         (supplements, list) = try shown()
-        XCTAssertEqual(list.rows.first?.key, "microvitamin_plus", "the Powder is back")
-        XCTAssertEqual(supplements.stopped.map(\.key), ["microvitamin_capsules"], "a soft stop: a history row")
+        XCTAssertEqual(list.rows.first?.key, "product_microvitamin_plus", "the Powder is back")
+        XCTAssertEqual(supplements.stopped.map(\.key), ["product_microvitamin_capsules"], "a soft stop: a history row")
     }
 
     /// AC5: a generic row starts with the add list's dose for its key; a row stopped before comes back as it was.
@@ -122,6 +125,27 @@ final class SuggestedSupplementsTests: XCTestCase {
         let before = SupplementsView(active: [], stopped: [stopped], choices: none.choices, units: ["g"])
         XCTAssertEqual(SuggestedSupplementsSection.edit(creatine, ticked: true, supplements: before),
                        .supplement(key: "creatine", name: "Brand X", dose: 3, unit: "g", stopped: false))
+    }
+
+    /// AC25: a typed "Taurine" from before the list ticks the Taurine row; an untick stops that typed entry, not a new key.
+    func testAnOlderTypedEntryTicksItsRowAndAnUntickStopsIt_US80_AC25() throws {
+        let engine = try HealthEngine()
+        let shown = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: ["custom_taurine"], named: ["custom_taurine": "Taurine"]), storefront: "AUS"))
+        let taurine = try XCTUnwrap(shown.rows.first { $0.key == "taurine" })
+        XCTAssertEqual([taurine.ticked ? "ticked" : "", taurine.savedKey ?? ""], ["ticked", "custom_taurine"])
+        XCTAssertEqual(shown.others, [], "drawn once, as the row")
+        let typed = SupplementEntry(key: "custom_taurine", name: "Taurine", dose: 1, unit: "g", startedDay: "2026-01-01", stoppedDay: nil)
+        let view = SupplementsView(active: [typed], stopped: [], choices: [], units: ["g"])
+        XCTAssertEqual(SuggestedSupplementsSection.edit(taurine, ticked: false, supplements: view),
+                       .supplement(key: "custom_taurine", name: "Taurine", dose: 1, unit: "g", stopped: true))
+    }
+
+    /// AC24: only the drink confirms in its card; the engine says so, and the words for its control come with the list.
+    func testOnlyTheDrinkConfirmsInItsCard_US80_AC24() throws {
+        let engine = try HealthEngine()
+        let us = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: []), storefront: "USA"))
+        XCTAssertEqual(us.rows.filter { $0.confirmInCard == true }.map(\.key), ["product_potassium_fiber_drink"])
+        XCTAssertEqual(us.words.confirm, "Add to my supplements")
     }
 
     /// AC5: "Which one?" saves the engine's typed name; an empty box gives the row's own name back; an engine without
@@ -142,7 +166,7 @@ final class SuggestedSupplementsTests: XCTestCase {
         let engine = try HealthEngine()
         let adult = try record(engine, minor: false, ticked: [])
         let us = try XCTUnwrap(try list(engine, adult, storefront: "USA"))
-        XCTAssertNil(try XCTUnwrap(us.rows.first { $0.key == "omega3_whc" }).product?.link)
+        XCTAssertNil(try XCTUnwrap(us.rows.first { $0.key == "product_omega3_whc" }).product?.link)
         XCTAssertNotNil(us.fdaLine)
         for storefront in ["NZL", "AUS", nil] as [String?] {
             XCTAssertNil(try list(engine, adult, storefront: storefront)?.fdaLine, String(describing: storefront))
@@ -205,28 +229,21 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: AppStoreCountry.key), "NZL")
     }
 
-    /// AC21: a product link opens only on https microvitamin.com or potassiumfiber.com, or their www.; every look-alike fails.
+    /// AC21: a product link opens only on https microvitamin.com or potassiumfiber.com, or their www.; every look-alike
+    /// fails. The cases are health-core's (packages/health-core/src/__fixtures__/product-link-cases.json): the iPhone must
+    /// refuse exactly what the engine refuses for the iPhone. A text Foundation cannot read as a URL never reaches a link.
     func testAProductLinkOpensOnlyOnAListedHost_US80_AC21() throws {
-        let cases: [(String, Bool)] = [
-            ("https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=ios", true),
-            ("https://www.microvitamin.com/products/sleep", true),
-            ("https://potassiumfiber.com?utm_source=health-tool&utm_medium=ios", true),
-            ("HTTPS://MicroVitamin.COM/products/microvitamin", true),
-            ("http://microvitamin.com/products/microvitamin", false),
-            ("https://microvitamin.com.evil.example/products", false),
-            ("https://evilmicrovitamin.com/", false),
-            ("https://shop.microvitamin.com/", false),
-            ("https://www.www.microvitamin.com/", false),
-            ("https://microvitamin.com./products", false),
-            ("https://microvitamin.com@evil.example/", false),
-            ("https://user:pass@microvitamin.com/", false),
-            ("https://microvitamin.com:8443/", false),
-            ("https://amzn.to/3DslHpb", false),
-            ("javascript:alert(1)", false),
-        ]
-        for (text, allowed) in cases {
-            let url = try XCTUnwrap(URL(string: text), text)
-            XCTAssertEqual(ProductLinks.allows(url), allowed, text)
+        struct LinkCase: Decodable { let url: String; let ios: Bool }
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "product-link-cases", withExtension: "json"),
+                                 "copied by ios/scripts/build-engine.mjs")
+        let cases = try JSONDecoder().decode([LinkCase].self, from: Data(contentsOf: file))
+        XCTAssertGreaterThan(cases.count, 20)
+        for one in cases {
+            guard let url = URL(string: one.url) else {
+                XCTAssertFalse(one.ios, "\(one.url): the engine allows a link Foundation cannot read")
+                continue
+            }
+            XCTAssertEqual(ProductLinks.allows(url), one.ios, one.url)
         }
     }
 
@@ -234,10 +251,10 @@ final class SuggestedSupplementsTests: XCTestCase {
     func testAProductCardCarriesItsSafetyTextAndPhoto_US80_AC19_AC22() throws {
         let engine = try HealthEngine()
         let us = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: []), storefront: "USA"))
-        let powder = try XCTUnwrap(us.rows.first { $0.key == "microvitamin_plus" }?.product)
+        let powder = try XCTUnwrap(us.rows.first { $0.key == "product_microvitamin_plus" }?.product)
         XCTAssertEqual(powder.safety?.count, 1)
         XCTAssertTrue(powder.safety?.first?.hasPrefix("If you take Warfarin") == true)
-        XCTAssertEqual(us.rows.first { $0.key == "sleep" }?.product?.safety, [])
+        XCTAssertEqual(us.rows.first { $0.key == "product_sleep" }?.product?.safety, [])
         for row in us.rows { XCTAssertNotNil(ProductPhoto.image(row.product?.image), row.key) }
         XCTAssertNil(ProductPhoto.image("not-a-photo.png"))
         XCTAssertNil(ProductPhoto.image(nil))

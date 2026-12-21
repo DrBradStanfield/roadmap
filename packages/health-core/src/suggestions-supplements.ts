@@ -1,7 +1,7 @@
 // The plan's supplement and skin cards (untangle lead A2-2), moved verbatim from generateSuggestions
 // (suggestions.ts), where they close the plan, with the US variants of two supplement cards' text.
 import type { Suggestion, UsVariantCardId } from './types';
-import { SUPPLEMENT_GUIDE, RETINOID_TEXT, firstSentence } from './card-wording-general';
+import { SUPPLEMENT_GUIDE, RETINOID_TEXT, firstSentence, D3_K2_ROLE, D3_K2_CLOTTING } from './card-wording-general';
 import type { SuggestionContext } from './suggestions-context';
 
 // Supplement card text, in pieces, so each US variant below is the card's own
@@ -36,6 +36,8 @@ export const US_SUPPLEMENT_DESCRIPTIONS: Readonly<Partial<Record<UsVariantCardId
   // A description only: every finding in these two is a disease outcome.
   'supplement-taurine': firstSentence(SUPPLEMENT_GUIDE.TAURINE),
   'supplement-lycopene': firstSentence(SUPPLEMENT_GUIDE.LYCOPENE),
+  // What D3 and K2 do and the blood thinner line, no bone mineral density finding (US-80 AC9, 2026-12-21).
+  'supplement-vitamin-d3-k2': `${D3_K2_ROLE} ${D3_K2_CLOTTING}`,
   // The dose view and its safety line, the atrial fibrillation clause kept (owner's ruling G7): no heart or brain outcome.
   'supplement-omega3': OMEGA3_DOSE,
 };

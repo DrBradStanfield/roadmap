@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { PRODUCT_LINK_HOSTS } from '../../packages/health-core/src/us-products';
 import { CAPSULES, DRINK, OMEGA3, POWDER, SLEEP } from '../../packages/health-core/src/us-product-cards';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/MyData/SuggestedSupplements.swift'), 'utf8');
+const swift = readFileSync(join(__dirname, '../HealthRoadmap/MyData/SupplementProductBody.swift'), 'utf8');
 const IMAGES = [POWDER.image, CAPSULES.image, SLEEP.image, OMEGA3.image, DRINK.image];
 
 describe('US-80 AC21: the iPhone opens a product link only on health-core\'s iPhone hosts', () => {

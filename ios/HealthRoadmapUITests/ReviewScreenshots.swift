@@ -71,6 +71,23 @@ final class ReviewScreenshots: XCTestCase {
             }
             scrollUntil(top, isAbove: 0.2)
             shoot("supplements \(name)")
+            guard storefront == "USA" else { continue }
+            // Owner 2026-12-21 (B): the photo in line with the headline; the drink's tick opens its card (US-80 AC24).
+            top.tap()
+            sleep(1)
+            shoot("supplements powder card")
+            top.tap()
+            sleep(1)
+            let drinkTick = app.buttons.matching(identifier: "supplements.tick").matching(NSPredicate(format: "label == %@", "Potassium Fiber Drink")).firstMatch
+            if let drink = scrollFind(row("Potassium Fiber Drink"), in: rows), drinkTick.exists {
+                scrollUntil(drink, isAbove: 0.2)
+                drinkTick.tap()
+                sleep(1)
+                shoot("supplements drink tick opens card")
+                drink.tap()
+                sleep(1)
+            } else { note("no drink row") }
+            if let again = scrollFind(row(first), in: rows) { scrollUntil(again, isAbove: 0.2) }
         }
         let tick = app.buttons.matching(identifier: "supplements.tick").matching(NSPredicate(format: "label == %@", "MicroVitamin Capsules")).firstMatch
         if tick.exists { tick.tap(); sleep(2) } else { note("no Capsules tick") }

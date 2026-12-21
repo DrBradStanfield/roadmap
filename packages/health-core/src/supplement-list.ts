@@ -9,6 +9,7 @@
  */
 import { SUPPLEMENT_OPTIONS, type Suggestion, type SuggestionReference } from './types';
 import { firstSentence } from './card-wording-general';
+import { supplementNameKey } from './input-form';
 
 /** One evidence point on a product card: its sentence and the studies it cites. */
 export interface SupplementPoint { text: string; sources: SuggestionReference[] }
@@ -48,6 +49,9 @@ export interface SupplementMenuRow {
   /** A ticked row offers today's dose box and "Which one?" (generic rows); a product row saves no dose. */
   dose: boolean;
   product: SupplementProductCard | null;
+  /** A tick on the closed row opens the card instead, and a control inside it saves (US-80 AC24: the drink, whose
+   *  warning is read first). Unticking still works from the row. */
+  confirmInCard: boolean;
 }
 
 export interface SupplementMenu {
@@ -62,8 +66,9 @@ export interface SupplementMenu {
   fdaLine: string | null;
 }
 
-/** A row as shown: ticked when the person's record holds an active row with its key, and the name that row holds. */
-export type ShownSupplementRow = SupplementMenuRow & { ticked: boolean; savedName: string | null };
+/** A row as shown: ticked when the person's record holds an active row with its key, or an active typed entry with its
+ *  name (US-80 AC25); `savedKey` is that record row's key, which an untick, a dose or "Which one?" saves to. */
+export type ShownSupplementRow = SupplementMenuRow & { ticked: boolean; savedName: string | null; savedKey: string | null };
 
 /** The list's own words, the same on both clients. */
 export const SUPPLEMENT_LIST_WORDS = {
@@ -72,6 +77,8 @@ export const SUPPLEMENT_LIST_WORDS = {
   /** A ticked generic row's optional name box and its placeholder. */
   whichOne: 'Which one? (optional)',
   placeholder: 'Brand or product name',
+  /** Inside an opened card whose row confirms there (`confirmInCard`). */
+  confirm: 'Add to my supplements',
 } as const;
 
 /** The list ready to draw (`myData.supplements.list` on the iPhone). */
@@ -117,7 +124,7 @@ export const optionName = (key: string, title: string): string => SUPPLEMENT_OPT
 
 /** A generic row for `card`: ticks save `key` with a dose box; it opens the card itself. */
 export function genericRow(key: string, card: Suggestion, line: string | null = LINES[card.id] ?? firstSentence(card.description)): SupplementMenuRow {
-  return { key, name: optionName(key, card.title), title: card.title, line, card, dose: true, product: null };
+  return { key, name: optionName(key, card.title), title: card.title, line, card, dose: true, product: null, confirmInCard: false };
 }
 
 /** The plan's supplement cards as the generic list (everyone without a product list): a row for each card the
@@ -140,15 +147,46 @@ export function excludedKey(pair: readonly [string, string], ticked: (key: strin
   return null;
 }
 
-/** The menu as the person's record shows it (US-80 AC5 to AC7, AC13). */
+/** What a tick on a closed row does (US-80 AC5, AC24): ticking saves, or opens the card when the row confirms there;
+ *  unticking stops the record row that ticks it. */
+export function tickStep(row: Pick<ShownSupplementRow, 'confirmInCard'>, checked: boolean): 'save' | 'open' | 'stop' {
+  if (!checked) return 'stop';
+  return row.confirmInCard ? 'open' : 'save';
+}
+
+/** The record row that ticks a list row (US-80 AC25): the active row with its key, else, for a generic row, an active
+ *  typed entry (`custom_` key) whose name reads as the row's name or title, so a person who typed "Taurine" before the
+ *  list existed sees that row ticked and cannot add it twice. A product row matches by key only. */
+export function savedKeyFor(row: Pick<SupplementMenuRow, 'key' | 'name' | 'title' | 'product'>, active: ReadonlyMap<string, string>, taken: ReadonlySet<string> = new Set()): string | null {
+  if (active.has(row.key)) return row.key;
+  if (row.product) return null;
+  const names = new Set([row.name, row.title].map(supplementNameKey));
+  for (const [key, name] of active) {
+    if (key.startsWith('custom_') && !taken.has(key) && names.has(supplementNameKey(name.trim()))) return key;
+  }
+  return null;
+}
+
+/** The menu as the person's record shows it (US-80 AC5 to AC7, AC13, AC25). */
 export function shownSupplements(menu: SupplementMenu, records: readonly SupplementRecordRow[]): ShownSupplements {
   const active = new Map(records.filter((r) => r.status === 'active').map((r) => [r.supplementKey, r.supplementName]));
-  const ticked = (key: string) => active.has(key);
-  const shown = (row: SupplementMenuRow): ShownSupplementRow => ({ ...row, ticked: ticked(row.key), savedName: active.get(row.key) ?? null });
+  const taken = new Set<string>();
+  const savedKey = (row: SupplementMenuRow) => {
+    const key = savedKeyFor(row, active, taken);
+    if (key) taken.add(key);
+    return key;
+  };
+  const shown = (row: SupplementMenuRow): ShownSupplementRow => {
+    const key = savedKey(row);
+    return { ...row, ticked: key !== null, savedName: key ? active.get(key) ?? null : null, savedKey: key };
+  };
+  // The list's rows first, so a typed entry ticks the first row it names; the group's only once it shows.
+  const all = menu.rows.map(shown);
+  const ticked = (key: string) => all.some((r) => r.key === key && r.ticked);
   const hidden = menu.exclusive && excludedKey(menu.exclusive, ticked);
-  const rows = menu.rows.filter((r) => r.key !== hidden).map(shown);
+  const rows = all.filter((r) => r.key !== hidden);
   const group = menu.group && ticked(menu.group.when) ? { title: menu.group.title, rows: menu.group.rows.map(shown) } : null;
-  const listed = new Set([...rows, ...(group?.rows ?? [])].map((r) => r.key));
+  const listed = new Set([...rows, ...(group?.rows ?? [])].flatMap((r) => (r.savedKey ? [r.savedKey] : [])));
   const others = [...active.keys()].filter((key) => !listed.has(key));
   return { words: SUPPLEMENT_LIST_WORDS, rows, group, others, lines: menu.lines, fdaLine: menu.fdaLine };
 }

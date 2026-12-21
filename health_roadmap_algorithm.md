@@ -1292,7 +1292,7 @@ Source: `suggestions-supplements.ts`
 Both plans show the same generic cards in this order, including for an unknown age. No product names or commerce links.
 All eight guide entries appear verbatim (US-07 AC35, 2026-12-18). Only the multivitamin adds its vitamin K2 warning.
 
-**US overlay exception (US-61, Brad 2026-10-31).** The engine emits these generic
+**US overlay exception (US-61, Brad 2026-10-31; history since 2026-12-21: US-80's list below replaced the per-card blocks on both clients).** The engine emits these generic
 cards in every country, and runRoadmap, get_plan, the CLI and the chat context never
 carry a product. The PDF never carries a product name, link or ownership line; it clones
 the screen, so the US text below (which names no product) may appear. Only the screen (the Shopify web build and the iPhone app)
@@ -1314,15 +1314,16 @@ person ticks (`supplement-list.ts`): everyone sees the thirteen cards above as r
 full. On the Shopify build and the iPhone, a known adult in the US instead sees Dr Brad's products
 (`us-products.ts` `productSupplementMenu`), each opening to "What's inside, and why" rows that open the cards in
 their US text; a known adult with a known country other than New Zealand also sees the Potassium Fiber Drink row.
-The engine's plan is unchanged and stays product-free. Seven cards now have a US text, each the card's own
+The engine's plan is unchanged and stays product-free. Eight cards now have a US text, each the card's own
 sentences with some dropped and only the references that support what is left: creatine and lutein as above;
 `supplement-micronutrient-base` keeps the COSMOS trial sentence and the warfarin line (COSMOS registration,
 Theuwissen 2013, USPSTF 2022; no Vyas 2024), so the US multivitamin no longer matches other markets beside a
 product; `supplement-tmg` keeps "Small trials suggest TMG may improve strength and power." (Lee 2010, Pryor 2012,
 Nobari 2021; no McRae 2013); `supplement-taurine` and `supplement-lycopene` keep their first, descriptive
 sentence and cite nothing; `supplement-omega3` keeps Dr Brad's dose view with its atrial fibrillation clause and
-the "check with your doctor" line (Gencer 2021 only). The per-card overlay above stays for the iPhone until the
-iPhone draws the list.
+the "check with your doctor" line (Gencer 2021 only); `supplement-vitamin-d3-k2` (added 2026-12-21) keeps what D3
+and K2 do and the blood thinner line, without the bone mineral density finding (Theuwissen 2013 only; no Kuang
+2020). Since 2026-12-21 the per-card overlay above is gone on both clients: the web and the iPhone draw this list.
 
 | ID | Title | Ingredients / notes | Evidence |
 |----|-------|---------------------|----------|

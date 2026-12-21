@@ -43,18 +43,19 @@ final class WebWordsTests: XCTestCase {
     /// US-06 AC29: a typed name that is a supplement already taken offers no Add; another name does.
     func testNoAddForASupplementAlreadyTaken_US06_AC29() async throws {
         let store = try await usStore()
-        await XCTAssertSaved(await store.apply(.form(.customSupplement(name: "Ashwagandha"))))
+        await XCTAssertSaved(await store.apply(.form(.customSupplement(name: "Taurine"))))
         let supplements = try XCTUnwrap(store.myData?.supplements)
         let taken = try XCTUnwrap(supplements.takenNames)
         let rows = { (search: String, taken: [String]) in
             AddSupplementSheet.rows(try store.engine.blocking { try $0.supplementSearch(search: search, choices: supplements.choices, taken: taken) },
                                     choices: supplements.choices)
         }
-        // US-80 made Taurine and Glycine listed choices, so the names here are ones the list does not hold.
-        XCTAssertFalse(try rows("ashwagandha", taken).contains(.custom("ashwagandha")))
+        // A typed Taurine is taken: no Add, and the Taurine choice US-80 added is not offered again (AC25).
+        XCTAssertEqual(try rows("taurine", taken), [])
+        // Glycine became a listed choice with US-80, so the other name is one no choice holds.
         XCTAssertEqual(try rows("Beetroot", taken).last, .custom("Beetroot"))
-        // With no list from the engine, Add shows as before.
-        XCTAssertEqual(try rows("ashwagandha", []).last, .custom("ashwagandha"))
+        // With no list from the engine, Add shows as before: the Taurine choice itself.
+        XCTAssertFalse(try rows("taurine", []).isEmpty)
     }
 
     /// US-25 AC45: a US height shows as the web prints it, 5'10", and VoiceOver says "5 ft 10 in".

@@ -10,7 +10,7 @@ import { LPA_UNITS } from '../../packages/health-core/src/units';
 import { REMINDER_PROVIDERS } from '../../packages/health-core/src/roadmap-file';
 import { SAVE_RETRY_OUTCOMES, SAVE_RETRY_TRIGGERS } from '../../packages/health-core/src/save-retry-words';
 import { COPIES_OUTCOMES, COPY_BUCKETS, IDENTITY_GRANTS, IDENTITY_GRANTS_BY_PROVIDER, IDENTITY_OUTCOMES, IDENTITY_PROVIDERS, TOKEN_REPLY_WORDS, type IdentityProvider } from '../../packages/health-core/src/cloud-identity';
-import { US_PRODUCTS, type UsProduct } from '../../packages/health-core/src/us-products';
+import { US_PRODUCT_WORDS } from '../../packages/health-core/src/us-products';
 import { METRIC_TYPES } from '../../packages/health-core/src/validation';
 import { LIMIT_TEST_WORDS } from '../../packages/health-core/src/lab-extraction';
 import { MCP_CLIENT_LABELS } from './mcp-clients.server';
@@ -81,7 +81,7 @@ const metadataSchema = z
     folded: z.number().int().min(0).max(1000).optional(),
     keptApart: z.number().int().min(0).max(1000).optional(),
     /** US-61 AC8: which US product block was seen or clicked. Never the card it sat on. */
-    product: z.enum(Object.keys(US_PRODUCTS) as [UsProduct, ...UsProduct[]]).optional(),
+    product: z.enum(US_PRODUCT_WORDS).optional(),
     /** US-07 AC11: which prompted measure was saved, waist or blood pressure. Never its value. */
     measure: z.enum(MEASURES).optional(),
     ...(Object.fromEntries(UPLOAD_OUTCOME_KEYS.map(k => [k, uploadOutcomeCount])) as Record<UploadOutcomeKey, typeof uploadOutcomeCount>),

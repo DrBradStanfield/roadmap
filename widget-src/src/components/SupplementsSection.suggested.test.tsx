@@ -65,7 +65,8 @@ describe('US-80 AC5, AC13: ticks save through the existing save path', () => {
     const { onSupplementChange } = draw(menu('US'));
     fireEvent.click(tick('MicroVitamin+ Powder'));
     fireEvent.click(tick('Sleep'));
-    expect(onSupplementChange.mock.calls).toEqual([['microvitamin_plus', 'MicroVitamin+ Powder', null, null], ['sleep', 'Sleep', null, null]]);
+    // Each product its own key, never a generic choice's: the Sleep product no longer saves "sleep" (2026-12-21 review).
+    expect(onSupplementChange.mock.calls).toEqual([['product_microvitamin_plus', 'MicroVitamin+ Powder', null, null], ['product_sleep', 'Sleep', null, null]]);
   });
 
   it('a ticked generic row keeps today\'s dose box and offers "Which one?", whose name is saved and held in no attribute', () => {
@@ -110,7 +111,7 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
     const generic = draw(menu(null));
     expect(generic.container.textContent).not.toContain('Read before starting');
     cleanup();
-    const capsules = draw(menu('US'), [row('microvitamin_capsules', 'MicroVitamin Capsules')]);
+    const capsules = draw(menu('US'), [row('product_microvitamin_capsules', 'MicroVitamin Capsules')]);
     expect(screen.getByText('Not in the capsules')).toBeTruthy();
     expect(capsules.container.textContent).not.toContain('Read before starting');
     cleanup();
@@ -141,16 +142,20 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
   });
 
   it('AC6: a ticked Powder hides the Capsules row; AC7: a ticked Capsules shows the generic "Not in the capsules" rows', () => {
-    draw(menu('US'), [row('microvitamin_plus', 'MicroVitamin+ Powder')]);
+    draw(menu('US'), [row('product_microvitamin_plus', 'MicroVitamin+ Powder')]);
     expect(screen.queryByRole('checkbox', { name: 'MicroVitamin Capsules' })).toBeNull();
     expect(screen.queryByText('Not in the capsules')).toBeNull();
     cleanup();
-    const { container } = draw(menu('US'), [row('microvitamin_capsules', 'MicroVitamin Capsules')]);
+    const { container } = draw(menu('US'), [row('product_microvitamin_capsules', 'MicroVitamin Capsules')]);
     expect(screen.queryByRole('checkbox', { name: 'MicroVitamin+ Powder' })).toBeNull();
     const heading = screen.getByText('Not in the capsules');
-    const group = heading.nextElementSibling as HTMLElement;
-    expect([...group.querySelectorAll('.suggestion-title-text')].map(t => t.textContent)).toEqual(['Creatine', 'Collagen peptides', 'Fiber']);
-    expect(group.textContent).not.toMatch(/MicroVitamin/);
+    // A group label inside the same card as the products, its rows under it, a level below (the iPhone's too).
+    expect([heading.tagName, heading.parentElement!.className]).toEqual(['H4', 'suggestion-card suggestion-card--calm supplement-list']);
+    const siblings = [...heading.parentElement!.children];
+    const group = siblings.slice(siblings.indexOf(heading) + 1);
+    expect(group.map(r => r.querySelector('.suggestion-title-text')!.textContent)).toEqual(['Creatine', 'Collagen peptides', 'Fiber']);
+    expect(group.map(r => r.querySelector('.suggestion-title')!.tagName)).toEqual(['H5', 'H5', 'H5']);
+    expect(group.map(r => r.textContent).join(' ')).not.toMatch(/MicroVitamin/);
     expect(container.querySelectorAll('input[type=checkbox]').length).toBe(7);
   });
 
@@ -213,16 +218,36 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
 });
 
 describe('US-80 AC19, AC21, AC22: an opened product card\'s photo, safety text and link', () => {
-  it('AC22, AC19: the photo comes first, decorative, in its fixed box; the safety text is the first words in the card', () => {
+  it('AC22, AC19 as amended 2026-12-21: the photo sits left of the headline and sub-line, decorative; the safety text follows', () => {
     const { container } = draw(menu('US'));
     open(/^MicroVitamin\+ Powder/);
     const card = container.querySelector('.supplement-product')!;
-    const [first, second] = [...card.children];
-    expect(first.className).toBe('supplement-product-photo');
-    const img = first.querySelector('img')!;
-    expect([img.getAttribute('alt'), img.getAttribute('width'), img.getAttribute('height')]).toEqual(['', '180', '180']);
+    const [head, second] = [...card.children];
+    expect([...head.children].map(c => c.className)).toEqual(['supplement-product-photo', 'supplement-product-head-text']);
+    const img = head.querySelector('img')!;
+    expect([img.getAttribute('alt'), img.getAttribute('width'), img.getAttribute('height')]).toEqual(['', '104', '104']);
     expect(img.getAttribute('src')).toMatch(/\/supplement-powder\.png$/);
+    expect(head.querySelector('.supplement-product-head-text')!.textContent).toMatch(/^Doses chosen to match the research/);
     expect([second.className, second.textContent]).toEqual(['supplement-safety', expect.stringMatching(/^If you take Warfarin \(Coumadin, Marevan\)/)]);
+    // "What's inside, and why" heads its rows: h5 over h6 rows, under the h4 product title.
+    const inside = card.querySelector('.supplement-inside-title')!;
+    expect([inside.tagName, ...[...card.querySelectorAll('.supplement-inside .suggestion-title')].map(t => t.tagName)].every((t, i) => t === (i ? 'H6' : 'H5'))).toBe(true);
+    // A row with nothing to open is no button and has no chevron; a row that opens has both.
+    const plain = [...card.querySelectorAll('.supplement-inside-plain')];
+    expect(plain.map(p => [p.textContent, p.querySelector('button, .suggestion-chevron')])).toEqual([['CDP-choline, 500 mg', null], ['Acacia fiber, 5 g', null]]);
+    expect(card.querySelector('.supplement-inside .suggestion-head .suggestion-chevron')).not.toBeNull();
+  });
+
+  it('with no headline the photo sits beside the card\'s lines under the warning (the drink), else beside the safety text (Omega-3)', () => {
+    const { container } = draw(menu('US'));
+    open(/^Omega-3/);
+    expect(container.querySelector('.supplement-product-head-text')!.textContent).toMatch(/^If you have atrial fibrillation/);
+    cleanup();
+    const drink = draw(menu('US'));
+    open(/^Potassium Fiber Drink/);
+    const [first, head] = [...drink.container.querySelector('.supplement-product')!.children];
+    expect([first.className, first.textContent]).toEqual(['supplement-safety', expect.stringMatching(/^Contains 500 mg of added potassium/)]);
+    expect(head.querySelector('.supplement-product-head-text')!.textContent).toMatch(/^Each scoop has 8 g of fiber/);
   });
 
   it('AC19: the drink\'s warning is drawn once, first; Sleep has no safety text', () => {
@@ -270,5 +295,77 @@ describe('US-61 AC5, US-80 AC2 and AC12: the market country and the posture from
     expect(tag).toContain('data-surface="{{ shop.metafields.health_roadmap.chat_surface | default: \'doctor\' | escape }}"');
     expect(resolveChatSurface(root({ surface: 'brand' }))).toBe('brand');
     expect(resolveChatSurface(root({}))).toBe('doctor');
+  });
+});
+
+describe('US-80 AC24: the drink is added from inside its card, once its warning is in view', () => {
+  it('a tick on the closed drink row opens its card and saves nothing; the card\'s control adds it; unticking works from the row', () => {
+    const { onSupplementChange, onSupplementDelete } = draw(menu('US'));
+    fireEvent.click(tick('Potassium Fiber Drink'));
+    expect(onSupplementChange).not.toHaveBeenCalled();
+    expect(tick('Potassium Fiber Drink')).toHaveProperty('checked', false);
+    const add = screen.getByRole('button', { name: 'Add to my supplements' });
+    expect(document.activeElement).toBe(add);
+    // The control names the warning it follows, read first in the card.
+    expect(document.getElementById(add.getAttribute('aria-describedby')!)!.textContent).toMatch(/^Contains 500 mg of added potassium/);
+    fireEvent.click(add);
+    expect(onSupplementChange.mock.calls).toEqual([['product_potassium_fiber_drink', 'Potassium Fiber Drink', null, null]]);
+    cleanup();
+    const ticked = draw(menu('US'), [row('product_potassium_fiber_drink', 'Potassium Fiber Drink')]);
+    open(/^Potassium Fiber Drink/);
+    expect(screen.queryByRole('button', { name: 'Add to my supplements' })).toBeNull();
+    fireEvent.click(tick('Potassium Fiber Drink'));
+    expect(ticked.onSupplementDelete.mock.calls).toEqual([['product_potassium_fiber_drink']]);
+    expect(onSupplementDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe('US-80 AC25: an older typed entry ticks the row it names', () => {
+  it('a typed "Taurine" shows the Taurine row ticked, once, and an untick stops that entry', () => {
+    const { container, onSupplementDelete } = draw(menu(null), [row('custom_taurine', 'Taurine', 1, 'g')]);
+    expect(tick('Taurine')).toHaveProperty('checked', true);
+    expect(container.querySelectorAll('.supplement-name:not([hidden])').length).toBe(0);
+    expect((screen.getByRole('textbox', { name: 'Taurine dose' }) as HTMLInputElement).value).toBe('1');
+    fireEvent.click(tick('Taurine'));
+    expect(onSupplementDelete.mock.calls).toEqual([['custom_taurine']]);
+  });
+});
+
+describe('US-80: the web\'s review fixes of 2026-12-21', () => {
+  it('"Which one?" saves on Return as on a blur, once', () => {
+    const { onSupplementChange } = draw(menu(null), [row('magnesium', 'Magnesium', 200, 'mg')]);
+    const which = screen.getByRole('textbox', { name: 'Which one? (optional)' });
+    fireEvent.change(which, { target: { value: 'Brand Q' } });
+    fireEvent.keyDown(which, { key: 'Enter' });
+    fireEvent.blur(which);
+    expect(onSupplementChange.mock.calls).toEqual([['magnesium', 'Brand Q', 200, 'mg']]);
+  });
+
+  it('unticking one of the person\'s own supplements moves the focus to the next tick, or to "Add a supplement"', () => {
+    const supplements = [row('custom_beetroot', 'Beetroot'), row('custom_kale', 'Kale')];
+    const { rerender, onSupplementChange, onSupplementDelete } = draw(menu(null), supplements);
+    onSupplementDelete.mockImplementation((key: string) => rerender(<SupplementsSection menu={menu(null)} supplements={supplements.filter(s => s.supplementKey !== key)} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>));
+    fireEvent.click(tick('Beetroot'));
+    expect(document.activeElement).toBe(tick('Kale'));
+    supplements.splice(0, 1);
+    fireEvent.click(tick('Kale'));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Add a supplement|Add another supplement/ }));
+  });
+
+  it('an open row\'s sticky title follows a theme header that hides and comes back, measured on the header\'s change', async () => {
+    const header = document.createElement('div');
+    header.className = 'section-header';
+    document.body.prepend(header);
+    try {
+      const { container } = draw(menu('US'));
+      const card = container.querySelector('.supplement-list > .supplement-row-card') as HTMLElement;
+      open(/^MicroVitamin\+ Powder/);
+      card.style.setProperty('--supplement-stick', '99px');
+      header.className = 'section-header shopify-section-header-hidden';
+      await new Promise(r => setTimeout(r, 0));
+      expect(card.style.getPropertyValue('--supplement-stick')).toBe('0px');
+    } finally {
+      header.remove();
+    }
   });
 });

@@ -83,10 +83,13 @@ function StatCard({ openKey, label, value, status, evidence }: {
  *  The supplement list (US-80) adds a `line` under the closed title, a `lead` before the title (its tick), an
  *  `openKey` where one card shows in two places, and `onToggle`, called on each press before the card opens or closes
  *  (a product's usage signal, and the list's sticky title row). */
-export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, line, lead, openKey, onToggle, children }: {
+export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, line, lead, openKey, onToggle, level = 4, children }: {
   suggestion: Suggestion; alcoholQuestion?: AlcoholQuestion; shown?: boolean;
-  line?: string | null; lead?: React.ReactNode; openKey?: string; onToggle?: (opening: boolean) => void; children?: React.ReactNode;
+  line?: string | null; lead?: React.ReactNode; openKey?: string; onToggle?: (opening: boolean) => void;
+  /** Its title's heading level: 4 in a topic, deeper under a heading of the supplement list's own (US-80). */
+  level?: 4 | 5 | 6; children?: React.ReactNode;
 }) {
+  const Heading = `h${level}` as const;
   const [opened, flip] = useOpenEvidence(openKey ?? suggestion.id);
   const open = shown || opened;
   // US-73 AC18's usage signal on an opening, never a close or a render: the name alone, once per tab (trackProductEvent).
@@ -101,7 +104,7 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
   return (
     <div className="suggestion-subsection">
       {/* A disclosure: the heading holds the button, which holds only text, never a link (US-07 AC16a). */}
-      <h4 className={lead ? 'suggestion-title suggestion-title--lead' : 'suggestion-title'}>{lead}{shown ? <span className="suggestion-title-text">{suggestion.title}</span> : (
+      <Heading className={lead ? 'suggestion-title suggestion-title--lead' : 'suggestion-title'}>{lead}{shown ? <span className="suggestion-title-text">{suggestion.title}</span> : (
         <button type="button" className="suggestion-head" aria-expanded={open} onClick={toggle}>
           {/* A supplement list row's line sits under its closed title, inside the button's name (US-80 AC8). */}
           {line && !open ? <span className="suggestion-head-text">
@@ -111,7 +114,7 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
           {references.length > 0 && <span className="suggestion-sources">Sources</span>}
           <span className="suggestion-chevron" aria-hidden="true">{open ? '▴' : '▾'}</span>
         </button>
-      )}</h4>
+      )}</Heading>
       {open && <div className="suggestion-open">
         {suggestion.description && <p className="suggestion-desc">{suggestion.description}</p>}
         {suggestion.link && <a className="suggestion-link" href={suggestion.link} target="_blank" rel="noopener noreferrer">View product</a>}

@@ -32,7 +32,7 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
   it('gives a US adult the products, with the ios UTM tag, no Amazon link, the ownership line and the FDA line', () => {
     for (const args of [[true], [false, 'USA'], [undefined, 'USA']]) {
       const list = listOf(sample, ...args);
-      expect(list.rows.map((r) => r.key), String(args)).toEqual(['microvitamin_plus', 'microvitamin_capsules', 'sleep', 'omega3_whc', 'potassium_fiber_drink']);
+      expect(list.rows.map((r) => r.key), String(args)).toEqual(['product_microvitamin_plus', 'product_microvitamin_capsules', 'product_sleep', 'product_omega3_whc', 'product_potassium_fiber_drink']);
       const links = list.rows.map((r) => r.product?.link?.url ?? null);
       expect(links[3], 'omega-3: no link on the iPhone (AC12)').toBeNull();
       for (const url of links.filter((u): u is string => u !== null)) expect(url).toMatch(/^https:\/\/microvitamin\.com\/products\/[a-z-]+\?utm_source=health-tool&utm_medium=ios$/);
@@ -70,10 +70,10 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
 
   it('gives a storefront elsewhere than New Zealand the generic list and the drink; New Zealand no drink (AC4)', () => {
     const elsewhere = listOf(sample, false, 'AUS');
-    expect(elsewhere.rows.at(-1)!.key).toBe('potassium_fiber_drink');
+    expect(elsewhere.rows.at(-1)!.key).toBe('product_potassium_fiber_drink');
     expect(elsewhere.rows.at(-1)!.product!.link!.url).toBe('https://potassiumfiber.com?utm_source=health-tool&utm_medium=ios');
     expect(elsewhere.fdaLine).toBeNull();
-    expect(listOf(sample, false, 'NZL').rows.map((r) => r.key)).not.toContain('potassium_fiber_drink');
+    expect(listOf(sample, false, 'NZL').rows.map((r) => r.key)).not.toContain('product_potassium_fiber_drink');
   });
 
   it('gives a known minor and an unknown age no product, even in the US (medicinesShown)', () => {

@@ -6,35 +6,46 @@
     "medium": "web",
     "minor": false,
     "ticked": [],
+    "named": {},
     "rows": [
       {
-        "key": "microvitamin_plus",
+        "key": "product_microvitamin_plus",
         "title": "MicroVitamin+ Powder",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web"
       },
       {
-        "key": "microvitamin_capsules",
+        "key": "product_microvitamin_capsules",
         "title": "MicroVitamin Capsules",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
       },
       {
-        "key": "sleep",
+        "key": "product_sleep",
         "title": "Sleep",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
       },
       {
-        "key": "omega3_whc",
+        "key": "product_omega3_whc",
         "title": "Omega-3 (WHC UnoCardio 1000)",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://amzn.to/3DslHpb"
       },
       {
-        "key": "potassium_fiber_drink",
+        "key": "product_potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": true,
         "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
       }
     ],
@@ -52,31 +63,40 @@
     "medium": "ios",
     "minor": false,
     "ticked": [
-      "microvitamin_plus"
+      "product_microvitamin_plus"
     ],
+    "named": {},
     "rows": [
       {
-        "key": "microvitamin_plus",
+        "key": "product_microvitamin_plus",
         "title": "MicroVitamin+ Powder",
         "ticked": true,
+        "savedKey": "product_microvitamin_plus",
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=ios"
       },
       {
-        "key": "sleep",
+        "key": "product_sleep",
         "title": "Sleep",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=ios"
       },
       {
-        "key": "omega3_whc",
+        "key": "product_omega3_whc",
         "title": "Omega-3 (WHC UnoCardio 1000)",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
-        "key": "potassium_fiber_drink",
+        "key": "product_potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": true,
         "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=ios"
       }
     ],
@@ -94,33 +114,42 @@
     "medium": "web",
     "minor": false,
     "ticked": [
-      "microvitamin_capsules",
+      "product_microvitamin_capsules",
       "creatine",
       "custom_beetroot"
     ],
+    "named": {},
     "rows": [
       {
-        "key": "microvitamin_capsules",
+        "key": "product_microvitamin_capsules",
         "title": "MicroVitamin Capsules",
         "ticked": true,
+        "savedKey": "product_microvitamin_capsules",
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
       },
       {
-        "key": "sleep",
+        "key": "product_sleep",
         "title": "Sleep",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
       },
       {
-        "key": "omega3_whc",
+        "key": "product_omega3_whc",
         "title": "Omega-3 (WHC UnoCardio 1000)",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://amzn.to/3DslHpb"
       },
       {
-        "key": "potassium_fiber_drink",
+        "key": "product_potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": true,
         "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
       }
     ],
@@ -129,23 +158,90 @@
         "key": "creatine",
         "title": "Creatine",
         "ticked": true,
+        "savedKey": "creatine",
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "collagen",
         "title": "Collagen peptides",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "fiber",
         "title": "Fiber",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       }
     ],
     "others": [
       "custom_beetroot"
+    ],
+    "lines": [
+      "Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale."
+    ],
+    "fdaLine": null
+  },
+  {
+    "name": "US adult, an older Sleep support entry",
+    "market": "US",
+    "posture": "doctor",
+    "medium": "web",
+    "minor": false,
+    "ticked": [
+      "sleep"
+    ],
+    "named": {},
+    "rows": [
+      {
+        "key": "product_microvitamin_plus",
+        "title": "MicroVitamin+ Powder",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "product_microvitamin_capsules",
+        "title": "MicroVitamin Capsules",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "product_sleep",
+        "title": "Sleep",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
+      },
+      {
+        "key": "product_omega3_whc",
+        "title": "Omega-3 (WHC UnoCardio 1000)",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": "https://amzn.to/3DslHpb"
+      },
+      {
+        "key": "product_potassium_fiber_drink",
+        "title": "Potassium Fiber Drink",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": true,
+        "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
+      }
+    ],
+    "group": null,
+    "others": [
+      "sleep"
     ],
     "lines": [
       "Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale."
@@ -161,35 +257,46 @@
     "ticked": [
       "omega3"
     ],
+    "named": {},
     "rows": [
       {
-        "key": "microvitamin_plus",
+        "key": "product_microvitamin_plus",
         "title": "MicroVitamin+ Powder",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web"
       },
       {
-        "key": "microvitamin_capsules",
+        "key": "product_microvitamin_capsules",
         "title": "MicroVitamin Capsules",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web"
       },
       {
-        "key": "sleep",
+        "key": "product_sleep",
         "title": "Sleep",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": "https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web"
       },
       {
         "key": "omega3",
         "title": "Omega-3 (EPA and DHA)",
         "ticked": true,
+        "savedKey": "omega3",
+        "confirmInCard": false,
         "link": null
       },
       {
-        "key": "potassium_fiber_drink",
+        "key": "product_potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": true,
         "link": "https://microvitamin.com/products/potassium-fiber-drink?utm_source=health-tool&utm_medium=web"
       }
     ],
@@ -209,89 +316,249 @@
     "ticked": [
       "magnesium"
     ],
+    "named": {},
     "rows": [
       {
         "key": "microvitamin",
         "title": "Daily multivitamin-mineral",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "vitamin_d3_k2",
         "title": "Vitamin D3 and vitamin K2",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "creatine",
         "title": "Creatine",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "collagen",
         "title": "Collagen peptides",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "hyaluronic_acid",
         "title": "Hyaluronic acid",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "lutein_zeaxanthin",
         "title": "Lutein and zeaxanthin",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "lycopene",
         "title": "Lycopene",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "tmg",
         "title": "TMG (trimethylglycine)",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "taurine",
         "title": "Taurine",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "omega3",
         "title": "Omega-3",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "melatonin",
         "title": "Melatonin",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "glycine",
         "title": "Glycine",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "magnesium",
         "title": "Magnesium",
         "ticked": true,
+        "savedKey": "magnesium",
+        "confirmInCard": false,
         "link": null
       },
       {
-        "key": "potassium_fiber_drink",
+        "key": "product_potassium_fiber_drink",
         "title": "Potassium Fiber Drink",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": true,
+        "link": "https://potassiumfiber.com?utm_source=health-tool&utm_medium=web"
+      }
+    ],
+    "group": null,
+    "others": [],
+    "lines": [],
+    "fdaLine": null
+  },
+  {
+    "name": "Australia, a typed Taurine",
+    "market": "AU",
+    "posture": "doctor",
+    "medium": "web",
+    "minor": false,
+    "ticked": [
+      "custom_taurine"
+    ],
+    "named": {
+      "custom_taurine": "Taurine"
+    },
+    "rows": [
+      {
+        "key": "microvitamin",
+        "title": "Daily multivitamin-mineral",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "vitamin_d3_k2",
+        "title": "Vitamin D3 and vitamin K2",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "creatine",
+        "title": "Creatine",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "collagen",
+        "title": "Collagen peptides",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "hyaluronic_acid",
+        "title": "Hyaluronic acid",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "lutein_zeaxanthin",
+        "title": "Lutein and zeaxanthin",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "lycopene",
+        "title": "Lycopene",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "tmg",
+        "title": "TMG (trimethylglycine)",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "taurine",
+        "title": "Taurine",
+        "ticked": true,
+        "savedKey": "custom_taurine",
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "omega3",
+        "title": "Omega-3",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "melatonin",
+        "title": "Melatonin",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "glycine",
+        "title": "Glycine",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "magnesium",
+        "title": "Magnesium",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
+        "link": null
+      },
+      {
+        "key": "product_potassium_fiber_drink",
+        "title": "Potassium Fiber Drink",
+        "ticked": false,
+        "savedKey": null,
+        "confirmInCard": true,
         "link": "https://potassiumfiber.com?utm_source=health-tool&utm_medium=web"
       }
     ],
@@ -307,83 +574,110 @@
     "medium": "web",
     "minor": false,
     "ticked": [],
+    "named": {},
     "rows": [
       {
         "key": "microvitamin",
         "title": "Daily multivitamin-mineral",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "vitamin_d3_k2",
         "title": "Vitamin D3 and vitamin K2",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "creatine",
         "title": "Creatine",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "collagen",
         "title": "Collagen peptides",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "hyaluronic_acid",
         "title": "Hyaluronic acid",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "lutein_zeaxanthin",
         "title": "Lutein and zeaxanthin",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "lycopene",
         "title": "Lycopene",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "tmg",
         "title": "TMG (trimethylglycine)",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "taurine",
         "title": "Taurine",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "omega3",
         "title": "Omega-3",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "melatonin",
         "title": "Melatonin",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "glycine",
         "title": "Glycine",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "magnesium",
         "title": "Magnesium",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       }
     ],
@@ -401,83 +695,110 @@
     "ticked": [
       "tmg"
     ],
+    "named": {},
     "rows": [
       {
         "key": "microvitamin",
         "title": "Daily multivitamin-mineral",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "vitamin_d3_k2",
         "title": "Vitamin D3 and vitamin K2",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "creatine",
         "title": "Creatine",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "collagen",
         "title": "Collagen peptides",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "hyaluronic_acid",
         "title": "Hyaluronic acid",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "lutein_zeaxanthin",
         "title": "Lutein and zeaxanthin",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "lycopene",
         "title": "Lycopene",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "tmg",
         "title": "TMG (trimethylglycine)",
         "ticked": true,
+        "savedKey": "tmg",
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "taurine",
         "title": "Taurine",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "omega3",
         "title": "Omega-3",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "melatonin",
         "title": "Melatonin",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "glycine",
         "title": "Glycine",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       },
       {
         "key": "magnesium",
         "title": "Magnesium",
         "ticked": false,
+        "savedKey": null,
+        "confirmInCard": false,
         "link": null
       }
     ],
@@ -493,6 +814,7 @@
     "medium": "web",
     "minor": true,
     "ticked": [],
+    "named": {},
     "rows": [],
     "group": null,
     "others": [],

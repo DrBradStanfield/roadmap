@@ -151,8 +151,9 @@
 .supplement-row-card > .suggestion-subsection > .suggestion-title:has(> .suggestion-head[aria-expanded="true"]) { box-shadow: 0 1px 0 var(--bt-ink-100); margin-bottom: 10px; }
 .supplement-which { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-secondary); }
 .health-tool .supplement-which input { padding: 0 10px; }
-/* The "Not in the capsules" group: the page's group label, on a line of its own between the two lists. */
-.supplement-list + .mh-group-label { margin: 0; padding: 14px 0 2px; border-top: 1px solid var(--bt-ink-100); }
+/* The "Not in the capsules" group: its label inside the same card, on a hairline, its rows under it (the iPhone too). */
+.supplement-list > .supplement-group-label { margin: 0; padding: 14px 0 2px; border-top: 1px solid var(--bt-ink-100); }
+.supplement-list > .supplement-group-label + .mh-card > .suggestion-subsection { border-top: 0; }
 /* A product's card: quiet type inside the row, never a banner; one 8px rhythm between its parts. */
 .supplement-product { font-size: 15px; line-height: 1.5; color: var(--color-text); }
 .supplement-product > * { margin: 0; }
@@ -165,18 +166,31 @@
 .supplement-inside-note { font-size: 13px; }
 .supplement-inside-note { margin: 0 0 10px; }
 .supplement-product-points { padding-left: 18px; }
+/* One gap between points whether a citation runs to one line or two: the citation's 44px tap box (tap-targets.css) is
+   all slack under a one-line label, so the list measures from the text and the slack overlaps the next gap. */
 .supplement-product-points li + li { margin-top: 8px; }
 .supplement-product-points .evidence-refs { margin-top: 2px; }
-/* A one-line citation sits under its point, its tap slack below it (tap-targets.css). */
-.supplement-product-points .evidence-refs a { align-items: flex-start; }
+.supplement-product-points .evidence-refs a { align-items: flex-start; min-height: 0; padding: 2px 0; }
+@media (pointer: coarse) {
+  .supplement-product-points .evidence-refs a { position: relative; }
+  .supplement-product-points .evidence-refs a::after { content: ''; position: absolute; inset: -10px 0; }
+}
 /* The link's 44px box holds its text centred: the parts around it pull in by its slack. */
 .supplement-product-link { display: inline-block; padding: 11px 0; font-weight: 600; color: var(--color-brand-text); text-decoration: none; }
 .supplement-product-link:hover { color: var(--color-brand-text-hover); text-decoration: underline; }
 .supplement-product > .supplement-product-link:first-child { margin-top: -10px; }
 .supplement-product > .supplement-product-link + * { margin-top: -6px; }
-/* The photo in a fixed square, so nothing moves as it loads; decorative (alt=""). */
-.supplement-product-photo { width: 180px; max-width: 100%; aspect-ratio: 1 / 1; }
+/* The photo on the left in a fixed square on a white tile (the iPhone's too), the headline and sub-line beside it,
+   centred on each other (owner 2026-12-21: the photo in line with the text). Decorative (alt=""). */
+.supplement-product-head { display: flex; align-items: center; gap: 14px; }
+.supplement-product-head-text { flex: 1; min-width: 0; }
+.supplement-product-head-text > * { margin: 0; }
+.supplement-product-head-text > * + * { margin-top: 4px; }
+.supplement-product-photo { flex: none; box-sizing: border-box; width: 104px; aspect-ratio: 1 / 1; padding: 6px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--bt-ink-100); }
 .supplement-product-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* The control that adds a row that confirms in its card (the drink, US-80 AC24), under its warning. */
+.supplement-product-confirm { display: block; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--color-brand-text); border-radius: 22px; background: #fff; color: var(--color-brand-text); font: inherit; font-weight: 600; cursor: pointer; }
+.supplement-product-confirm:focus-visible { outline: 2px solid var(--color-brand-text); outline-offset: 2px; }
 /* What's inside: a nested list on a quiet inset, its rows smaller than the list's own. */
 .supplement-product > .supplement-inside-title { margin-top: 16px; font-size: 14px; font-weight: 600; }
 .supplement-product > .supplement-inside { margin-top: 6px; padding: 0 12px; border-radius: 10px; background: var(--bt-ink-50); }

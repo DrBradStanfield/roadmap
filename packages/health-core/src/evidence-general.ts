@@ -93,6 +93,8 @@ export const US_SUPPLEMENT_REFERENCES: Readonly<Partial<Record<UsVariantCardId, 
   // Nie 2025 and Cheng 2017 support only the dropped sentences, so these two cite nothing.
   'supplement-taurine': [],
   'supplement-lycopene': [],
+  // The warfarin study only: Kuang 2020 supports only the dropped bone mineral density sentence.
+  'supplement-vitamin-d3-k2': [REF_K2_VKA],
   // The dose and atrial fibrillation meta-analysis only.
   'supplement-omega3': [REF_OMEGA3_AF],
 };

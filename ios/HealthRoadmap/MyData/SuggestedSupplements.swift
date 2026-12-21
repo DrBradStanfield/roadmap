@@ -21,10 +21,7 @@ struct SuggestedSupplementsSection: View {
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
-        if !list.rows.isEmpty { rowsCard(list.rows) }
-        if let group = list.group, !group.rows.isEmpty {
-            rowsCard(group.rows, heading: group.title)
-        }
+        if !list.rows.isEmpty || list.group?.rows.isEmpty == false { rowsCard }
         Section {
             ForEach(supplements.active.filter { list.others.contains($0.key) }) { row in
                 HStack(spacing: 0) {
@@ -54,15 +51,22 @@ struct SuggestedSupplementsSection: View {
         }
     }
 
-    /// Rows in one card, the plan cards' ground and hairlines, under an optional heading ("Not in the capsules"). Each row
-    /// is its own list row, with the card's corners on the first and last, so a closed card can be scrolled back to.
-    private func rowsCard(_ rows: [SupplementListRow], heading: String? = nil) -> some View {
-        Section {
+    /// The rows in one card, the plan cards' ground and hairlines, then, in the same card, "Not in the capsules" over its
+    /// rows while it shows (the web's too). Each row is its own list row, with the card's corners on the first and last,
+    /// so a closed card can be scrolled back to.
+    private var rowsCard: some View {
+        let group = list.group?.rows ?? []
+        let rows = list.rows + group
+        return Section {
             ForEach(rows) { row in
                 let first = row.id == rows.first?.id, last = row.id == rows.last?.id
                 VStack(alignment: .leading, spacing: 0) {
                     if !first { Divider().padding(.leading, 16) }
-                    SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == row.key }, busy: state.busy,
+                    if let title = list.group?.title, row.id == group.first?.id {
+                        PartHeading(text: title).font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 2)
+                    }
+                    SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == (row.savedKey ?? row.key) }, busy: state.busy,
                                            tick: { save(Self.edit(row, ticked: $0, supplements: supplements)) },
                                            rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) },
                                            closed: { reveal(row.key) })
@@ -75,8 +79,6 @@ struct SuggestedSupplementsSection: View {
                 .listRowSeparator(.hidden)
                 .id(row.key)
             }
-        } header: {
-            if let heading { PartHeading(text: heading) }
         }
         .listSectionSpacing(.compact)
     }
@@ -95,11 +97,11 @@ struct SuggestedSupplementsSection: View {
     /// "Which one?" (US-80 AC5): the typed name, as health-core cuts it (the add search's own door), becomes the row's
     /// saved name; nothing typed gives the row's own name back. The key stays the row's.
     private func rename(_ row: SupplementListRow, _ typed: String) {
-        guard let active = supplements.active.first(where: { $0.key == row.key }) else { return }
+        guard let active = supplements.active.first(where: { $0.key == (row.savedKey ?? row.key) }) else { return }
         Task {
             let search = try? await store.engine.supplementSearch(search: typed, choices: [], taken: [])
             guard let name = Self.typedName(search, row: row), name != active.name else { return }
-            save(.supplement(key: row.key, name: name, dose: active.dose, unit: active.unit, stopped: false))
+            save(.supplement(key: active.key, name: name, dose: active.dose, unit: active.unit, stopped: false))
         }
     }
 
@@ -115,7 +117,8 @@ struct SuggestedSupplementsSection: View {
     /// saves its name and no dose; a new generic row its name and the add list's dose for its key. An untick stops the
     /// active row (status "stopped", a history row), as the supplement sheet's Stop does.
     nonisolated static func edit(_ row: SupplementListRow, ticked: Bool, supplements: SupplementsView) -> FormEdit {
-        if !ticked, let active = supplements.active.first(where: { $0.key == row.key }) { return stop(active) }
+        // The record row that ticks it: its own key, or an older typed entry with its name (AC25).
+        if !ticked, let active = supplements.active.first(where: { $0.key == (row.savedKey ?? row.key) }) { return stop(active) }
         if let before = supplements.stopped.first(where: { $0.key == row.key }) {
             return .supplement(key: row.key, name: before.name, dose: before.dose, unit: before.unit, stopped: false)
         }
@@ -144,15 +147,22 @@ private struct SuggestedSupplementRow: View {
     let closed: () -> Void
     @State private var open = false
     @Environment(\.listVisibleBottom) private var visibleBottom
-    @ScaledMetric private var closeHeight: CGFloat = 44
+    /// The Close's tap height; its capsule is drawn smaller, so it hides little of the text being read.
+    @ScaledMetric(relativeTo: .footnote) private var closeHeight: CGFloat = 44
+    /// The title's first line, which the tick centres on at every text size (the headline's line height).
+    @ScaledMetric(relativeTo: .headline) private var titleLine: CGFloat = 22
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The tick leads the title row; the opened card below takes the card's full width (owner 2026-12-21).
             SuggestionRow(title: row.title, line: row.line, details: row.card,
-                          extra: row.product.map { AnyView(SupplementProductBody(product: $0, words: words)) },
-                          lead: AnyView(SupplementTick(title: row.title, ticked: row.ticked, busy: busy, action: { tick(!row.ticked) })
-                            .padding(.top, -10).padding(.leading, -16).padding(.trailing, 8)),
+                          extra: row.product.map { product in
+                              AnyView(SupplementProductBody(product: product, words: words,
+                                                            confirm: row.confirmInCard == true && !row.ticked ? { tick(true) } : nil,
+                                                            close: { shut() }))
+                          },
+                          lead: AnyView(SupplementTick(title: row.title, ticked: row.ticked, busy: busy, line: titleLine, action: tapTick)
+                            .padding(.leading, -16).padding(.trailing, 8)),
                           open: $open)
             if row.ticked, row.dose, let active {
                 VStack(alignment: .leading, spacing: 8) {
@@ -168,27 +178,42 @@ private struct SuggestedSupplementRow: View {
         .overlay(alignment: .topTrailing) { if open { floatingClose } }
     }
 
-    /// While the opened card runs past the bottom of the screen, a Close sits just above the tab bar, so the card can be
-    /// shut without scrolling to its end (owner 2026-12-21); it closes the card and brings the row back into view.
+    /// A tick on a closed row that confirms in its card (the drink, US-80 AC24) opens the card, whose warning comes first
+    /// and whose own control adds it; every other tick saves, and an untick stops.
+    private func tapTick() {
+        if !row.ticked, row.confirmInCard == true {
+            withAnimation(.spring(duration: 0.35, bounce: 0.2)) { open = true }
+        } else {
+            tick(!row.ticked)
+        }
+    }
+
+    private func shut() {
+        withAnimation(.spring(duration: 0.35, bounce: 0.2)) { open = false }
+        closed()
+    }
+
+    /// While the opened card runs past the bottom of the screen, a compact Close sits at the trailing edge just above the
+    /// tab bar, so the card can be shut without scrolling to its end (owner 2026-12-21); it closes the card and brings the
+    /// row back into view. VoiceOver reaches the same Close as an action on the card's texts (AC20).
     private var floatingClose: some View {
         GeometryReader { geometry in
             let frame = geometry.frame(in: .global)
             if let bottom = visibleBottom, frame.maxY > bottom + 8, frame.minY < bottom - closeHeight * 3 {
-                Button {
-                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) { open = false }
-                    closed()
-                } label: {
-                    Text("Close").font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16).frame(minHeight: closeHeight)
+                Button(action: shut) {
+                    Text("Close").font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(Color.accentColor, in: Capsule())
+                        .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+                        .frame(minWidth: 44, minHeight: closeHeight)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .shadow(radius: 4, y: 2)
+                .buttonStyle(.plain)
                 .accessibilityLabel("Close \(row.title)")
                 .accessibilityIdentifier("supplements.floatingClose")
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, 16)
-                .offset(y: bottom - frame.minY - closeHeight - 12)
+                .padding(.trailing, 8)
+                .offset(y: bottom - frame.minY - closeHeight - 4)
             }
         }
     }
@@ -199,20 +224,26 @@ extension EnvironmentValues {
     @Entry var listVisibleBottom: CGFloat? = nil
 }
 
-/// A tick: 44 points square, its state said to VoiceOver as ticked or not, the row's title as its label.
+/// A tick: 44 points square to the touch, its state said to VoiceOver as ticked or not, the row's title as its label.
+/// Given a title's `line` height, it is drawn that tall, centred on the title's first line at every text size, and its
+/// 44-point touch area reaches above and below without making the row taller.
 struct SupplementTick: View {
     let title: String
     let ticked: Bool
     let busy: Bool
+    var line: CGFloat?
     let action: () -> Void
+    @ScaledMetric(relativeTo: .title2) private var side: CGFloat = 44
 
     var body: some View {
+        let height = line ?? side
+        let slack = max(0, (side - height) / 2)
         Button(action: action) {
             Image(systemName: ticked ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
                 .foregroundStyle(ticked ? Color.accentColor : Color.secondary)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                .frame(width: side, height: height)
+                .contentShape(Path(CGRect(x: 0, y: -slack, width: side, height: height + 2 * slack)))
         }
         .buttonStyle(.plain)
         .disabled(busy)
@@ -250,90 +281,6 @@ private struct WhichOne: View {
         }
         .onAppear { text = saved }
         .onChange(of: saved) { _, now in if !focused { text = now } }
-    }
-}
-
-/// A product's card (US-80 AC8): its photo, its safety text first (AC19), headline, sub-line, the evidence points with
-/// their sources, its lines, its link, then "What's inside, and why", each row opening its explainer. The engine's words
-/// only; the link opens the browser, and only on a listed host (AC21).
-struct SupplementProductBody: View {
-    let product: SupplementProductCard
-    let words: SupplementListWords
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Decorative: VoiceOver reads the safety text first.
-            if let photo = ProductPhoto.image(product.image) {
-                // On a white tile in both modes: the two JPEG photos have a white ground, which would show as a box on
-                // the dark card.
-                Image(uiImage: photo).resizable().scaledToFit()
-                    .frame(width: 144, height: 144)
-                    .padding(8)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityHidden(true)
-            }
-            ForEach(product.safety ?? [], id: \.self) { NoteCallout(text: $0) }
-            if let headline = product.headline { Text(headline).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
-            if let subline = product.subline { Text(subline).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-            ForEach(product.points, id: \.text) { point in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(point.text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                    EvidenceDetails(reason: nil, guidelines: [], references: point.sources)
-                }
-            }
-            ForEach(product.lines, id: \.self) { Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-            if let link = product.link, ProductLinks.allows(link.url) {
-                Link(destination: link.url) {
-                    Text("\(link.label) ↗").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }
-                .accessibilityLabel(link.label)
-                .accessibilityHint("Opens in your browser")
-                .accessibilityIdentifier("supplements.productLink")
-            }
-            if !product.inside.isEmpty {
-                Text(words.inside).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 0) {
-                    CardRows(product.inside) { row in
-                        if let card = row.card {
-                            SuggestionRow(title: row.title, details: card,
-                                          extra: row.note.map { AnyView(Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true)) })
-                        } else {
-                            // A label-only row: nothing to open, its line under it.
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(row.title).font(.subheadline.weight(.semibold))
-                                if let note = row.note { Text(note).font(.subheadline).foregroundStyle(.secondary) }
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(16)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                }
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// The hosts a product link may open on the iPhone: health-core's PRODUCT_LINK_HOSTS.ios, pinned to it by
-/// ios/engine/product-links.test.ts. https only, the host itself or its `www.`, no user, password or port (US-80 AC21).
-enum ProductLinks {
-    static let hosts = ["microvitamin.com", "potassiumfiber.com"]
-
-    static func allows(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil, url.port == nil,
-              var host = url.host(percentEncoded: false)?.lowercased() else { return false }
-        if host.hasPrefix("www.") { host.removeFirst(4) }
-        return hosts.contains(host)
-    }
-}
-
-/// A product's photo from the asset catalog, by the stem of the engine's file name; nil for a name it does not hold.
-enum ProductPhoto {
-    static func image(_ name: String?) -> UIImage? {
-        guard let name, let stem = name.split(separator: ".").first else { return nil }
-        return UIImage(named: String(stem))
     }
 }
 

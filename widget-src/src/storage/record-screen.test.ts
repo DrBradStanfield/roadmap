@@ -164,7 +164,7 @@ it('invalidates when the shop market changes', async () => {
     // US-80: the products are the Supplements list's, never the web plan's cards.
     const us = store.recordScreen(now, {});
     expect(us.plan).not.toHaveProperty('usProducts');
-    expect(us.supplementMenu?.rows[0].key).toBe('microvitamin_plus');
+    expect(us.supplementMenu?.rows[0].key).toBe('product_microvitamin_plus');
     market.country = 'NZ';
     expect(store.recordScreen(now, {}).supplementMenu?.rows[0].key).toBe('microvitamin');
   } finally {

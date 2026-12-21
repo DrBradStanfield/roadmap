@@ -246,7 +246,9 @@ struct MyDataView: View {
         // The title where a large title sits, not under the list's top margin (Brad, round 7).
         .contentMargins(.top, 0, for: .scrollContent)
         .contentMargins(.bottom, 12, for: .scrollContent) // The footer clears the floating tab bar (US-73).
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY - $0.safeAreaInsets.bottom } action: { listBottom = $0 }
+        // Where the list stops showing: the foot of an overlay, which keeps to the safe area, so the tab bar's top. The
+        // list's own frame runs under the bar, and its safe-area inset there is not the bar's height (US-80 AC20).
+        .overlay { Color.clear.allowsHitTesting(false).onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listBottom = $0 } }
         .environment(\.listVisibleBottom, listBottom)
         // The worked-out rows read their engine series once per screen drawn (US-73 AC7), then
         // the page is built from them.

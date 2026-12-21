@@ -41,8 +41,12 @@ export function supplementSearchOptions<C extends { name: string }>(search: stri
   const name = typedSupplementName(search);
   const key = supplementNameKey(name);
   const same = (n: string) => supplementNameKey(n) === key;
-  const state = name === '' ? 'empty' : choices.some((c) => same(c.name)) ? 'listed' : taken.some(same) ? 'recorded' : 'new';
-  const matches = name === '' ? choices : choices.filter((c) => supplementNameKey(c.name).includes(key));
+  // A choice whose name the person already takes under another key (a typed "Taurine" before the list had a Taurine row)
+  // is not offered again, so it cannot be added twice (US-80 AC25).
+  const takenKeys = new Set(taken.map(supplementNameKey));
+  const open = choices.filter((c) => !takenKeys.has(supplementNameKey(c.name)));
+  const state = name === '' ? 'empty' : open.some((c) => same(c.name)) ? 'listed' : taken.some(same) ? 'recorded' : 'new';
+  const matches = name === '' ? open : open.filter((c) => supplementNameKey(c.name).includes(key));
   const options: SupplementSearchOption<C>[] = matches.map((choice) => ({ kind: 'choice', choice }));
   return { state, options: state === 'new' ? [...options, { kind: 'custom', name }] : options };
 }

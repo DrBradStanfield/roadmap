@@ -7,10 +7,20 @@ import type { SuggestionReference } from './types';
 import type { SupplementPoint } from './supplement-list';
 import { BASE_K2, OMEGA3_SAFETY } from './suggestions-supplements';
 
+/** The product words the usage events carry (`product_events.product`); the server's schema takes exactly these. */
+export const US_PRODUCT_WORDS = ['microvitamin_plus', 'microvitamin_capsules', 'sleep', 'omega3_whc', 'potassium_fiber_drink'] as const;
+export type UsProduct = typeof US_PRODUCT_WORDS[number];
+
+/** The key a product's tick saves: its word after `product_`, which no add-list choice and no typed `custom_` key can
+ *  be (US-80 AC5; the Sleep product once saved `sleep`, the "Sleep support" choice's key). */
+const saveKey = <P extends UsProduct>(product: P) => `product_${product}` as const;
+
 /** One "What's inside, and why" row: its words, the card id it opens (none: a label only), and a line under it. */
 export interface InsideRow { title: string; cardId: string | null; note?: string }
 
 export interface ProductWords {
+  /** The word its usage events carry. */
+  product: UsProduct;
   /** The key a tick saves and the name it saves. */
   key: string;
   name: string;
@@ -24,6 +34,8 @@ export interface ProductWords {
   points: SupplementPoint[];
   lines: string[];
   button: string;
+  /** Its microvitamin.com page, before the tool's UTM tag. */
+  url: string;
   inside: InsideRow[];
 }
 
@@ -46,7 +58,8 @@ const BASE = 'supplement-micronutrient-base';
 
 /** MicroVitamin+ Powder, version 9 (label 9.1) in every market (products.md: MicroVitamin+ Powder). */
 export const POWDER: ProductWords = {
-  key: 'microvitamin_plus',
+  product: 'microvitamin_plus',
+  key: saveKey('microvitamin_plus'),
   name: 'MicroVitamin+ Powder',
   line: 'A multivitamin and mineral with creatine, collagen, fiber and taurine, in one scoop.',
   image: 'supplement-powder.png',
@@ -60,6 +73,7 @@ export const POWDER: ProductWords = {
   ],
   lines: [],
   button: 'See MicroVitamin+',
+  url: 'https://microvitamin.com/products/microvitamin-plus',
   inside: [
     { title: 'Creatine monohydrate, 5 g', cardId: 'supplement-creatine' },
     { title: 'Hyaluronic acid, 200 mg', cardId: 'supplement-hyaluronic-acid' },
@@ -81,7 +95,8 @@ export const POWDER: ProductWords = {
 
 /** MicroVitamin Capsules, US version 9 (products.md: MicroVitamin Capsules). */
 export const CAPSULES: ProductWords = {
-  key: 'microvitamin_capsules',
+  product: 'microvitamin_capsules',
+  key: saveKey('microvitamin_capsules'),
   name: 'MicroVitamin Capsules',
   line: 'A multivitamin and mineral, five capsules a day.',
   image: 'supplement-capsules.png',
@@ -91,11 +106,13 @@ export const CAPSULES: ProductWords = {
   points: [
     { text: 'No vitamin A or E. A 78-trial review linked vitamin E and beta-carotene to more deaths.', sources: [BJELAKOVIC] },
     { text: 'CDP-choline 500 mg gives about 100 mg of choline. Only 8% of US adults get enough from food.', sources: [WALLACE] },
-    { text: 'TMG 500 mg. A 6-week trial at 2.5 g raised training volume, not strength.', sources: [CHOLEWA] },
+    // The store's own sentence (microvitamin.com /pages/science, 2026-12-21): the trial dose against the product's.
+    { text: 'TMG 500 mg. The exercise trials TMG is best known for used 2.5 g a day, five times the 500 mg here, so their results don\'t apply to this dose.', sources: [CHOLEWA] },
   ],
   // The pointer to the Powder, the same for every US adult (owner's ruling G2): never driven by a tick.
   lines: ['Creatine, collagen and fiber are not in the capsules. MicroVitamin+ Powder has all three in one scoop. It has the same 25 core ingredients, with more magnesium. Take the Powder or the Capsules, not both.'],
   button: 'See MicroVitamin',
+  url: 'https://microvitamin.com/products/microvitamin',
   inside: [
     { title: 'Hyaluronic acid, 200 mg', cardId: 'supplement-hyaluronic-acid' },
     { title: 'Lutein 10 mg and zeaxanthin 2 mg', cardId: 'supplement-lutein-zeaxanthin' },
@@ -112,7 +129,8 @@ export const CAPSULES: ProductWords = {
 
 /** Sleep, version 2 (products.md: Sleep by Dr Brad). No safety line (owner: "do not mark melatonin"). */
 export const SLEEP: ProductWords = {
-  key: 'sleep',
+  product: 'sleep',
+  key: saveKey('sleep'),
   name: 'Sleep',
   line: 'Low-dose melatonin with glycine and magnesium.',
   image: 'supplement-sleep.png',
@@ -126,6 +144,7 @@ export const SLEEP: ProductWords = {
   ],
   lines: [],
   button: 'See Sleep',
+  url: 'https://microvitamin.com/products/sleep',
   inside: [
     { title: 'Melatonin, 0.8 mg', cardId: 'supplement-sleep' },
     { title: 'Glycine, 2,400 mg', cardId: 'supplement-glycine' },
@@ -135,7 +154,8 @@ export const SLEEP: ProductWords = {
 
 /** The fish oil Brad takes; he sells none (products.md: Omega-3). A thin card: its explainer and, on the web, the link. */
 export const OMEGA3 = {
-  key: 'omega3_whc',
+  product: 'omega3_whc',
+  key: saveKey('omega3_whc'),
   name: 'WHC UnoCardio 1000',
   title: 'Omega-3 (WHC UnoCardio 1000)',
   line: 'The fish oil Dr Brad takes. He does not sell an omega-3.',
@@ -154,7 +174,8 @@ export const OMEGA3_BRAND = {
 
 /** The Potassium Fiber Drink (products.md: Potassium Fiber Drink). Nutrient content only, never a health claim. */
 export const DRINK = {
-  key: 'potassium_fiber_drink',
+  product: 'potassium_fiber_drink',
+  key: saveKey('potassium_fiber_drink'),
   name: 'Potassium Fiber Drink',
   button: 'See the drink',
   image: 'supplement-fiber-drink.jpg',

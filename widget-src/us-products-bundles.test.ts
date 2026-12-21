@@ -13,14 +13,13 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { build, type Rollup } from 'vite';
 import standaloneFactory from './vite.config.standalone';
-import { US_PRODUCTS } from '../packages/health-core/src/us-products';
-import { DRINK, OMEGA3, US_LIST_OWNERSHIP_LINE } from '../packages/health-core/src/us-product-cards';
+import { CAPSULES, DRINK, OMEGA3, POWDER, US_LIST_OWNERSHIP_LINE } from '../packages/health-core/src/us-product-cards';
 
 // "MicroVitamin" alone already appears on Pages (the mailing-list wording and
 // the contact address); these markers belong to the product list only: every product name, the Amazon link
 // and the drink's store (US-80 AC2).
-const MARKERS = [US_PRODUCTS.microvitamin_plus.name, US_LIST_OWNERSHIP_LINE, US_PRODUCTS.microvitamin_plus.url, 'utm_source=health-tool',
-  US_PRODUCTS.microvitamin_capsules.name, OMEGA3.name, OMEGA3.link.url, DRINK.name, DRINK.url];
+const MARKERS = [POWDER.name, US_LIST_OWNERSHIP_LINE, POWDER.url, 'utm_source=health-tool',
+  CAPSULES.name, OMEGA3.name, OMEGA3.link.url, DRINK.name, DRINK.url];
 
 function found(text: string): string[] {
   return MARKERS.filter((m) => text.includes(m));

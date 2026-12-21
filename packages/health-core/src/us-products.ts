@@ -17,17 +17,9 @@ import { US_SUPPLEMENT_REFERENCES } from './evidence-general';
 import { genericRow, optionName, supplementMenu, type SupplementMenu, type SupplementMenuRow } from './supplement-list';
 import { CAPSULES, DRINK, FDA_LINE, NOT_IN_CAPSULES, OMEGA3, OMEGA3_BRAND, POWDER, SLEEP, US_LIST_OWNERSHIP_LINE, type ProductWords } from './us-product-cards';
 
-export type UsProduct = 'microvitamin_plus' | 'microvitamin_capsules' | 'sleep' | 'omega3_whc' | 'potassium_fiber_drink';
+// The server's event schema takes these words as `product` (US-61 AC8, US-80 AC17).
+export { US_PRODUCT_WORDS, type UsProduct } from './us-product-cards';
 export type UsProductMedium = 'web' | 'ios';
-
-/** Each product's name and page. The server's event schema takes these keys as the `product` words (US-61 AC8, US-80). */
-export const US_PRODUCTS: Readonly<Record<UsProduct, { name: string; url: string }>> = {
-  microvitamin_plus: { name: 'MicroVitamin+', url: 'https://microvitamin.com/products/microvitamin-plus' },
-  microvitamin_capsules: { name: 'MicroVitamin Capsules', url: 'https://microvitamin.com/products/microvitamin' },
-  sleep: { name: 'Sleep', url: 'https://microvitamin.com/products/sleep' },
-  omega3_whc: { name: OMEGA3.name, url: OMEGA3.link.url },
-  potassium_fiber_drink: { name: DRINK.name, url: DRINK.usUrl },
-};
 
 /** A page with the tool's UTM tag. */
 const tagged = (url: string, medium: UsProductMedium) => `${url}?utm_source=health-tool&utm_medium=${medium}`;
@@ -52,11 +44,6 @@ export function productLinkAllowed(url: string, medium: UsProductMedium): boolea
 
 /** A product's link as the list carries it, or none when its host is not on the list. */
 const checked = (link: { label: string; url: string }, medium: UsProductMedium) => (productLinkAllowed(link.url, medium) ? link : null);
-
-/** The product page with the tool's UTM tag. */
-export function usProductUrl(product: UsProduct, medium: UsProductMedium): string {
-  return tagged(US_PRODUCTS[product].url, medium);
-}
 
 /** Where the list is drawn and for whom (US-80 AC2). `market`: the web's Liquid market country or the iPhone's
  *  App Store storefront (ISO alpha-2 or alpha-3); `posture`: microvitamin.com's brand surface or the doctor's. */
@@ -86,23 +73,23 @@ function usCard(cards: Cards, id: string): Suggestion | null {
 }
 
 function productRow(words: ProductWords, cards: Cards, medium: UsProductMedium): SupplementMenuRow {
-  const product = words.key as UsProduct;
   return {
-    key: words.key, name: words.name, title: words.name, line: words.line, card: null, dose: false,
+    key: words.key, name: words.name, title: words.name, line: words.line, card: null, dose: false, confirmInCard: false,
     product: {
-      product, image: words.image, safety: [...words.safety], headline: words.headline, subline: words.subline, points: words.points, lines: words.lines,
-      link: checked({ label: words.button, url: usProductUrl(product, medium) }, medium), linkNote: null,
+      product: words.product, image: words.image, safety: [...words.safety], headline: words.headline, subline: words.subline, points: words.points, lines: words.lines,
+      link: checked({ label: words.button, url: tagged(words.url, medium) }, medium), linkNote: null,
       inside: words.inside.map(({ title, cardId, note }) => ({ title, card: cardId ? usCard(cards, cardId) : null, note: note ?? null })),
     },
   };
 }
 
-/** The drink's row (US-80 AC4): its full warning first, its nutrients and the profit line; no explainer, no dose. */
+/** The drink's row (US-80 AC4): its full warning first, its nutrients and the profit line; no explainer, no dose.
+ *  A tick opens its card, whose control adds it once the warning is in view (AC24). Never gated on record data. */
 function drinkRow(market: string, medium: UsProductMedium): SupplementMenuRow {
   return {
-    key: DRINK.key, name: DRINK.name, title: DRINK.name, line: null, card: null, dose: false,
+    key: DRINK.key, name: DRINK.name, title: DRINK.name, line: null, card: null, dose: false, confirmInCard: true,
     product: {
-      product: DRINK.key, image: DRINK.image, safety: [...DRINK.safety], headline: null, subline: null, points: [], lines: [...DRINK.lines],
+      product: DRINK.product, image: DRINK.image, safety: [...DRINK.safety], headline: null, subline: null, points: [], lines: [...DRINK.lines],
       link: checked({ label: DRINK.button, url: tagged(market === 'US' ? DRINK.usUrl : DRINK.url, medium) }, medium), linkNote: null, inside: [],
     },
   };
@@ -116,9 +103,9 @@ function omega3Row(cards: Cards, posture: SupplementListContext['posture'], medi
     return card ? genericRow(OMEGA3_BRAND.key, { ...card, title: OMEGA3_BRAND.name, description: OMEGA3_BRAND.criteria, references: [] }) : null;
   }
   return {
-    key: OMEGA3.key, name: OMEGA3.name, title: OMEGA3.title, line: OMEGA3.line, card: null, dose: false,
+    key: OMEGA3.key, name: OMEGA3.name, title: OMEGA3.title, line: OMEGA3.line, card: null, dose: false, confirmInCard: false,
     product: {
-      product: OMEGA3.key, image: OMEGA3.image, safety: [...OMEGA3.safety], headline: null, subline: null, points: [], lines: [],
+      product: OMEGA3.product, image: OMEGA3.image, safety: [...OMEGA3.safety], headline: null, subline: null, points: [], lines: [],
       link: medium === 'web' ? checked({ ...OMEGA3.link }, medium) : null, linkNote: medium === 'web' ? OMEGA3.linkNote : null,
       inside: [{ title: 'Omega-3', card: usCard(cards, 'supplement-omega3'), note: null }],
     },

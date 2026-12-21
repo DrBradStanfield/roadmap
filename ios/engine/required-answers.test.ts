@@ -68,7 +68,7 @@ const records = {
   typical: sample, long,
   // US-80: a US storefront with the capsules ticked sends the "Not in the capsules" group and a saved name.
   conventional: { ...sample, profile: { ...sample.profile, unitSystem: 'conventional' },
-    supplements: [...sample.supplements, supplement('microvitamin_capsules', 'MicroVitamin Capsules', 'active', '2026-01-01', '2026-01-01')] },
+    supplements: [...sample.supplements, supplement('product_microvitamin_capsules', 'MicroVitamin Capsules', 'active', '2026-01-01', '2026-01-01')] },
   erased: buildErasedFile({ stored, own: stored, device: null, ctx: { now, deviceId } }),
   full, pressure: full, labs: full, waist: full,
 };

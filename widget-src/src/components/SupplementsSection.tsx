@@ -137,7 +137,7 @@ useEffect(() => {
   const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => (
     <Fragment key={s.supplementKey}>
       <div className="supplement-row">
-        {stop === 'tick' && <SupplementTick checked labelledBy={nameId(row)} onChange={() => onSupplementDelete(s.supplementKey)}/>}
+        {stop === 'tick' && <SupplementTick checked labelledBy={nameId(row)} onChange={(_, box) => stopOwn(s.supplementKey, box)}/>}
         <span className="supplement-name" id={nameId(row)} hidden={stop === 'row'}>{s.supplementName}</span>
         <div className="supplement-controls">
           <input
@@ -205,6 +205,14 @@ useEffect(() => {
     </Fragment>
   );
   const list = menu && shownSupplements(menu, supplements);
+  /** Unticks one of the person's own supplements, whose row then goes: the focus moves to the next tick in the
+   *  section, or to "Add a supplement" (US-80 AC13). */
+  const stopOwn = (key: string, box: HTMLInputElement) => {
+    const ticks = [...(box.closest('.health-section')?.querySelectorAll<HTMLInputElement>('input.supplement-tick') ?? [])];
+    const next = ticks[ticks.indexOf(box) + 1];
+    flushSync(() => onSupplementDelete(key));
+    (next?.isConnected ? next : supplementAddRef.current)?.focus();
+  };
   const listed = (key: string) => !list || list.others.includes(key);
 
   // A tick saves the row's key and name, a product with no dose and a generic row with its preset's dose, through
@@ -219,13 +227,15 @@ useEffect(() => {
       else onSupplementChange(row.key, row.name, preset?.defaultDose ?? null, preset?.defaultUnit ?? null);
       trackProductEvent('supplement_ticked');
     },
-    untick: row => onSupplementDelete(row.key),
+    // The record row that ticks it: its own key, or an older typed entry with its name (AC25).
+    untick: row => onSupplementDelete(row.savedKey ?? row.key),
     rename: (row, name) => {
-      const s = activeSupplements.find(a => a.supplementKey === row.key);
-      onSupplementChange(row.key, name, s?.doseValue ?? null, s?.doseUnit ?? null);
+      const key = row.savedKey ?? row.key;
+      const s = activeSupplements.find(a => a.supplementKey === key);
+      onSupplementChange(key, name, s?.doseValue ?? null, s?.doseUnit ?? null);
     },
     dose: row => {
-      const at = activeSupplements.findIndex(a => a.supplementKey === row.key);
+      const at = activeSupplements.findIndex(a => a.supplementKey === (row.savedKey ?? row.key));
       return at < 0 ? null : takenRow(activeSupplements[at], at, 'row');
     },
   };

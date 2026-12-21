@@ -33,9 +33,9 @@ describe('US-07 AC35: supplement guide', () => {
     for (const medium of ['web', 'ios'] as const) {
       const shown = usListCards(result.suggestions, result, medium).filter(supplements);
       const plain = cards.filter(c => !(c.id in US_SUPPLEMENT_DESCRIPTIONS));
-      expect(plain.map(c => c.id)).toEqual(['supplement-vitamin-d3-k2', 'supplement-collagen', 'supplement-hyaluronic-acid', 'supplement-sleep', 'supplement-glycine', 'supplement-magnesium']);
+      expect(plain.map(c => c.id)).toEqual(['supplement-collagen', 'supplement-hyaluronic-acid', 'supplement-sleep', 'supplement-glycine', 'supplement-magnesium']);
       for (const card of plain) expect(shown.find(s => s.id === card.id)).toEqual(card);
-      // Beside a product, the multivitamin, TMG, taurine, lycopene and omega-3 take their US text, as creatine and lutein do.
+      // Beside a product, the multivitamin, D3 and K2, TMG, taurine, lycopene and omega-3 take their US text, as creatine and lutein do.
       for (const card of cards.filter(c => (c.id in US_SUPPLEMENT_DESCRIPTIONS) && shown.some(s => s.id === c.id))) {
         expect(shown.find(s => s.id === card.id)!.description).toBe(US_SUPPLEMENT_DESCRIPTIONS[card.id as keyof typeof US_SUPPLEMENT_DESCRIPTIONS]);
       }

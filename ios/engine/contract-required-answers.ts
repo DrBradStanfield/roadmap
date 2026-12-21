@@ -42,10 +42,10 @@ const productCard = z.object({
 }).check(z.meta({ id: 'SupplementProductCard' }));
 const listRow = z.object({
   key: text, name: text, title: text, line: word, card: maybe(suggestion), dose: flag,
-  product: maybe(productCard), ticked: flag, savedName: word,
+  product: maybe(productCard), ticked: flag, savedName: word, savedKey: word, confirmInCard: maybe(flag),
 }).check(z.meta({ id: 'SupplementListRow' }));
 const supplementList = z.object({
-  words: z.object({ inside: text, whichOne: text, placeholder: text }).check(z.meta({ id: 'SupplementListWords' })),
+  words: z.object({ inside: text, whichOne: text, placeholder: text, confirm: word }).check(z.meta({ id: 'SupplementListWords' })),
   rows: z.array(listRow),
   group: maybe(z.object({ title: text, rows: z.array(listRow) }).check(z.meta({ id: 'SupplementListGroup' }))),
   others: strings, lines: strings, fdaLine: word,
