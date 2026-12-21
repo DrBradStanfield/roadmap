@@ -49,6 +49,8 @@ struct MyDataView: View {
     @State private var page: HealthPage?
     @State private var pageBuiltFor: Int?
     @State private var saves = 0
+    /// Where the list stops showing above the tab bar, for a supplement card's floating Close (US-80 AC20).
+    @State private var listBottom: CGFloat?
     @State private var medicines = MedicationPage()
     /// A picker's edit is landing: the pickers wait, so a quick change back is never lost.
     @State var picking = false
@@ -219,21 +221,35 @@ struct MyDataView: View {
             if !page[.skin].isEmpty { topicSection(.skin, page) }
             topicSection(.bloodTests, page, rows: { bloodTestRows(page) })
             let parts = SupplementParts(data.supplements.layout?.value)
-            supplementsTopic(page, parts: parts) {
-                SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
-                                   saved: saved, show: { send(.show($0)) })
+            let list = data.supplements.list?.value
+            supplementsTopic(page, parts: parts, listed: list != nil) {
+                if let list {
+                    SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) },
+                                                reveal: { key in withAnimation { proxy.scrollTo(key, anchor: .top) } })
+                } else {
+                    SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
+                                       saved: saved, show: { send(.show($0)) })
+                }
             }
             if !page[.other].isEmpty { topicSection(.other, page) }
             if let documents = data.documents?.value { DocumentSections(store: store, documents: documents) }
             Section {
             } footer: {
-                Text(PlanText.disclaimer)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(PlanText.disclaimer)
+                    // US-80 G1: the FDA line, the engine's words, for a US adult only (the engine sends it or not).
+                    if let fda = list?.fdaLine { Text(fda).accessibilityIdentifier("disclaimer.fda") }
+                }
             }
         }
         .listStyle(.insetGrouped)
         // The title where a large title sits, not under the list's top margin (Brad, round 7).
         .contentMargins(.top, 0, for: .scrollContent)
         .contentMargins(.bottom, 12, for: .scrollContent) // The footer clears the floating tab bar (US-73).
+        // Where the list stops showing: the foot of an overlay, which keeps to the safe area, so the tab bar's top. The
+        // list's own frame runs under the bar, and its safe-area inset there is not the bar's height (US-80 AC20).
+        .overlay { Color.clear.allowsHitTesting(false).onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listBottom = $0 } }
+        .environment(\.listVisibleBottom, listBottom)
         // The worked-out rows read their engine series once per screen drawn (US-73 AC7), then
         // the page is built from them.
         .task(id: Self.pageKey(store)) {
