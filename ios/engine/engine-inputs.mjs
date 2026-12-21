@@ -27,7 +27,7 @@ export const IPHONE_INPUTS = {
   onboarding: ['onboarding-steps.ts'],
   /** Chat with record access: the payload builder the chat door sends (not chat-context.ts, the server half), the saved conversations, and the chat's proposed edits with their escalation answer lists. */
   chat: [
-    'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
+    'chat-edit-dose.ts', 'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
     'chat-payload.ts', 'chat-save.ts', 'chat-session.ts', 'escalation-options.ts',
   ],
   /** Cloud sync and the phone's record session: adapters, merge-on-write, erase. */

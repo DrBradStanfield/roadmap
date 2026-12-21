@@ -2,7 +2,7 @@
 // value as the person reads it in their unit, so the web's cells and the shared upload read one rule. Pure.
 
 import { commaQuestion, parseLocalisedNumber } from './parseNumber';
-import { cellFromSI, cellLabel, cellNumber, cellRange, cellToSI, isCellMetric, unitFits, type CellUnit } from './cell-unit';
+import { cellFromSI, cellLabel, cellNumber, cellRange, cellText, cellToSI, isCellMetric, unitFits, type CellUnit } from './cell-unit';
 import type { OfferedValue } from './import-review';
 import type { ExtractedValue } from './lab-extraction';
 import { withComparator } from './lab-limits';
@@ -22,6 +22,11 @@ export function sameAsSaved(typed: number, shown: string, candidate: number, sto
   const seen = parseLocalisedNumber(shown);
   return (seen !== undefined && closeTo(typed, seen)) || closeTo(candidate, stored);
 }
+
+/** `valueSI`, stated in `unit`, over a held `storedSI`, changes nothing (US-03 AC3): `sameAsSaved` with the stated
+ *  number and the held value as `unit` shows it. The web's matrix save and the iPhone chat both decide by it (US-67 AC4a). */
+export const restatesHeld = (metric: MetricType, valueSI: number, unit: CellUnit, storedSI: number): boolean =>
+  sameAsSaved(cellFromSI(metric, valueSI, unit), cellText(metric, storedSI, unit), valueSI, storedSI);
 
 /** Equal up to float noise (1e-9 relative), which is all a unit round trip leaves. */
 function closeTo(a: number, b: number): boolean {
