@@ -25,7 +25,7 @@ import { isPairRefusal } from './pressure-halves';
 import type { RoadmapFile } from './roadmap-file';
 import { UNIT_DEFS, type MetricType } from './units';
 import { formatRange, getDisplayRange } from './units-display';
-import { reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
+import { askUnit, reportedToCanonical, UNIT_SWAP_FLOORS } from './units-reported';
 import { comparatorOf } from './lab-limits';
 import { isAlreadyImported } from './import-documents';
 import { documentKey } from './document-rows';
@@ -136,13 +136,14 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
       }
       // Non-null: the dry run just accepted this unit.
       const { valueSI: canonical, system } = reportedToCanonical(metric, row.value, unit)!;
-      const floor = UNIT_SWAP_FLOORS[metric];
-      const swapped = floor !== undefined && canonical < floor;
+      const swapped = askUnit(metric, { valueSI: canonical, system });
       const other = system === 'si' ? def.label.conventional : def.label.si;
+      // Under a floor the converted number says why; in the SI band (US-36 AC4a) it is the printed one.
+      const reads = canonical < (UNIT_SWAP_FLOORS[metric] ?? -Infinity) ? `is ${canonical.toFixed(2)} ${def.label.si}, below any usual result` : `is below any usual result in ${unit}`;
       values.push({
         metric, valueSI: canonical, displayValue: row.value, displayUnit: unit, displaySystem: system,
         confidence: swapped ? 'low' : 'high',
-        ...(swapped ? { question: `${row.value} ${unit} is ${canonical.toFixed(2)} ${def.label.si}, below any usual result; was the printed unit ${other}?` } : null),
+        ...(swapped ? { question: `${row.value} ${unit} ${reads}; was the printed unit ${other}?` } : null),
         printedName, recordedAt: day, ...comparatorOf(row),
       });
     } else {

@@ -78,7 +78,7 @@ export function lipidStepCard(step: LipidStep, statinDrug: string, switchesAtTop
   }
 }
 
-// ---------------------------------------------------------------- Weight medicines (W1, W2, W5)
+// ---------------------------------------------------------------- Weight medicines (W1, W5)
 
 /** The weight trigger's HbA1c reasons, in the plan's words (US-06 AC6). */
 export const HBA1C_DIABETES_REASON = 'an HbA1c in the diabetes range';
@@ -99,16 +99,6 @@ export function glp1CardText(bmi: number, reasons: string[], who: string): strin
     case 'from30': return `Guidelines consider weight medicines from BMI 30, or 27 with a health condition. With ${who}, consider discussing Tirzepatide or Semaglutide with your doctor, alongside diet, exercise and sleep.`;
     case 'from27': return 'Guidelines consider weight medicines at BMI 27 to 29.9 only with a diagnosed health condition. Dr Brad\'s plan raises them at this BMI, alongside diet, exercise and sleep. Consider discussing Tirzepatide or Semaglutide with your doctor.';
     case 'from25': return `Guidelines usually start weight medicines at BMI 30, or 27 with a health condition. With ${who}, Dr Brad's plan raises them earlier, alongside diet, exercise and sleep. A doctor may not prescribe at this BMI. Consider discussing Tirzepatide or Semaglutide with your doctor.`;
-  }
-}
-
-/** W2: the form's weight-medicine intro, by the same bands. */
-export function weightIntroText(bmi: number, reasons: string[], who: string): string {
-  switch (weightBand(bmi, reasons)) {
-    case 'diabetes': return `With ${who}, GLP-1 medicines are approved for type 2 diabetes. Ask your doctor.`;
-    case 'from30': return `At ${who}, guidelines consider weight medicines. Ask your doctor.`;
-    case 'from27': return `At ${who}, guidelines need a diagnosed health condition. Dr Brad raises weight medicines here. Ask your doctor.`;
-    case 'from25': return `At ${who}, Dr Brad raises weight medicines earlier than guidelines do. Ask your doctor.`;
   }
 }
 

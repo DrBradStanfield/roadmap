@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react-router';
 import { safeErrorFields } from './safe-error-fields.server';
+import { scrubText } from '../../packages/health-core/src/sentry-scrub';
 
 const KLAVIYO_BASE = 'https://a.klaviyo.com/api';
 const KLAVIYO_REVISION = '2024-10-15';
@@ -81,7 +82,10 @@ export async function subscribeToKlaviyo(data: KlaviyoProfileData): Promise<void
       Sentry.captureException(new Error(`Klaviyo subscription failed (${subResponse.status})`), {
         // 200, not 500: the Sentry scrub drops any `extra` string longer than
         // 200 characters outright, so a longer slice would reach ops as nothing.
-        extra: { status: subResponse.status, errorText: body.slice(0, 200) },
+        // The submitted address goes first, by its exact text, then the scrub,
+        // then the cut: the cut never splits an address, and a malformed one
+        // the scrub's pattern would miss is still removed.
+        extra: { status: subResponse.status, errorText: scrubText(data.email ? body.split(data.email).join('[email]') : body).slice(0, 200) },
         tags: { feature: 'klaviyo' },
       });
     }
