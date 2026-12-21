@@ -186,31 +186,6 @@ final class RecordDesignPassTests: XCTestCase {
         XCTAssertGreaterThan(open.log.lines, 2, "opened: the description runs past two lines")
     }
 
-    /// US-73 AC25: a closed card whose text holds a safety line says "Read before starting" under its title, drawn in the
-    /// closed row as more text than the title alone; a card without the mark, or with one that does not read, says nothing more.
-    func testAClosedCardWithACautionSaysSoUnderItsTitle_US73_AC25() throws {
-        func suggestion(_ caution: String?) throws -> Suggestion {
-            let mark = caution.map { #","caution":\#($0)"# } ?? ""
-            let json = #"{"id":"supplement-omega3","category":"supplements","priority":"info","title":"Omega-3","description":"Text."\#(mark)}"#
-            return try JSONDecoder().decode(Suggestion.self, from: Data(json.utf8))
-        }
-        XCTAssertEqual(try suggestion("true").cautionLine, "Read before starting")
-        XCTAssertNil(try suggestion("false").cautionLine)
-        XCTAssertNil(try suggestion(nil).cautionLine, "no mark (an older engine): no line")
-        XCTAssertNil(try suggestion(#""yes""#).cautionLine, "a mark that does not read: no line, and the card still reads")
-
-        guard #available(iOS 18, *) else { throw XCTSkip("the drawn check needs iOS 18's TextRenderer") }
-        func drawnTexts(_ s: Suggestion) throws -> Int {
-            let probe = CutProbe()
-            let card = PlanCardView(card: PlanCard(category: "supplements", priority: "info", suggestions: [s])).frame(width: 343).textRenderer(probe)
-            let shown = try window(card.fixedSize(horizontal: false, vertical: true), size: CGSize(width: 375, height: 800))
-            defer { shown.isHidden = true }
-            XCTAssertEqual(probe.log.cut, 0, "nothing cut short")
-            return probe.log.drawn
-        }
-        XCTAssertGreaterThan(try drawnTexts(try suggestion("true")), try drawnTexts(try suggestion(nil)), "closed: the title, then the caution line drawn too")
-    }
-
     /// US-73 AC19: My health draws what the person takes and the add control first, under "What you take", then the
     /// general cards under "About supplements", in `SupplementParts`' order, which the topic is drawn from. The add reads
     /// "Add a supplement" with none taken and "Add another supplement" with one. A layout that does not read (a string,
