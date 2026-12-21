@@ -2,6 +2,7 @@
 // recorded eGFR below 45, the plan's potassium gate threshold, current or outdated. One pure function,
 // drinkWarningApplies; the overlay (productSupplementMenu) reads it, and the record plan hands it the eGFR its own
 // potassium gate read. The medicine half: supplement-drink-medicines.test.ts.
+import { rawDose } from '../src/mappings';
 import { describe, expect, it } from 'vitest';
 import { computeRecordPlan, recordPlanWithKidney } from '../src/record-plan';
 import { derivePlanInputs } from '../src/plan-inputs';
@@ -77,7 +78,7 @@ describe('US-80 AC26: the drink row', () => {
 });
 
 describe('US-80 AC26: the record plan gives the eGFR its potassium gate read', () => {
-  const kidneyOf = (file: RoadmapFile) => kidney(recordPlanWithKidney(file, new Date(NOW), {}, derivePlanInputs(file, new Date(NOW)))!.eGFR);
+  const kidneyOf = (file: RoadmapFile) => kidney(recordPlanWithKidney(file, new Date(NOW), {}, derivePlanInputs(file, rawDose, new Date(NOW)))!.eGFR);
   const potassiumCard = (file: RoadmapFile) => computeRecordPlan(file, new Date(NOW), {})!.suggestions.some((s) => s.id === 'high-potassium');
 
   it('a lab eGFR of 44 hides the drink and withholds the potassium food card; 45 shows both', () => {
@@ -109,6 +110,6 @@ describe('US-80 AC26: the record plan gives the eGFR its potassium gate read', (
 
   it('the plan is the same with or without the kidney reading beside it', () => {
     const file = addLabEgfr(adultFile, 44);
-    expect(recordPlanWithKidney(file, new Date(NOW), {}, derivePlanInputs(file, new Date(NOW)))!.plan).toEqual(computeRecordPlan(file, new Date(NOW), {}));
+    expect(recordPlanWithKidney(file, new Date(NOW), {}, derivePlanInputs(file, rawDose, new Date(NOW)))!.plan).toEqual(computeRecordPlan(file, new Date(NOW), {}));
   });
 });

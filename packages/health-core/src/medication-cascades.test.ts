@@ -15,7 +15,7 @@ import { generateSuggestions } from './suggestions';
 import { weightCascade, lipidCascade } from './medication-cascades';
 import { goldenRecord, type CalculateHealthResults, type GoldenRecord } from './medication-cascades.golden';
 import { MEDICATION_KEYS, UNANSWERED_OF } from './upsert-schemas';
-import { medicationsToInputs } from './mappings';
+import { medicationsToInputs, rawDose } from './mappings';
 import {
   GLP1_DRUGS, STATIN_DRUGS, METFORMIN_OPTIONS, EZETIMIBE_OPTIONS, BEMPEDOIC_ACID_OPTIONS, PCSK9I_OPTIONS,
   type HealthInputs, type MedicationInputs,
@@ -275,7 +275,7 @@ describe('US-06 AC12: each UNANSWERED_OF value leaves the medication steps as no
   it.each([...MEDICATION_KEYS])('%s', (key) => {
     for (const base of bases) {
       const without = base.filter((r) => r.medicationKey !== key);
-      const a = medicationsToInputs(without), b = medicationsToInputs([...without, row(key, UNANSWERED_OF[key])]);
+      const a = medicationsToInputs(without, rawDose), b = medicationsToInputs([...without, row(key, UNANSWERED_OF[key])], rawDose);
       expect(lipidCascade(b), JSON.stringify(base)).toEqual(lipidCascade(a));
       expect(weightCascade(b), JSON.stringify(base)).toEqual(weightCascade(a));
     }

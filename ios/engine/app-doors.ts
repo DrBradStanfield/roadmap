@@ -5,7 +5,7 @@
 import { chatContextOf } from '../../packages/health-core/src/chat-payload';
 import { ChatSession } from '../../packages/health-core/src/chat-session';
 import { fileScreeningRows } from '../../packages/health-core/src/file-inputs';
-import type { ApiMedication } from '../../packages/health-core/src/mappings';
+import { rawDose, type ApiMedication } from '../../packages/health-core/src/mappings';
 import { derivePlanInputs } from '../../packages/health-core/src/plan-inputs';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
 import type { RecordHost } from '../../packages/health-core/src/record-host';
@@ -17,7 +17,7 @@ import { failureOf } from './failure';
 export function chatContextJson(recordJson: string, nowIso: string, deviceId: string): string {
   checkArgs('chatContextJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
-  const { inputs, unitSystem } = derivePlanInputs(file);
+  const { inputs, unitSystem } = derivePlanInputs(file, rawDose);
   // The vitals and the core blood-test rows, as the plan reads them (US-66 AC7).
   const dated = currentValueRows(file);
   return JSON.stringify(chatContextOf(inputs, unitSystem, file.medications as unknown as ApiMedication[], fileScreeningRows(file.screenings), dated));

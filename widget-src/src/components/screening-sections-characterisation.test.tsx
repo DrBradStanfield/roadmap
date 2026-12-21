@@ -10,7 +10,7 @@ import { cleanup, render } from '@testing-library/react';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { labEgfrOf, withLabEgfr } from '@roadmap/health-core/plan';
 import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
-import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs } from '@roadmap/health-core/mappings';
+import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, rawDose } from '@roadmap/health-core/mappings';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
 import { unitSystemOf } from '@roadmap/health-core/units';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
@@ -86,7 +86,7 @@ async function webSide(file: RoadmapFile) {
   const planInputs = withLabEgfr(effective, inputDay('creatinine', 'creatinine'), labEgfrOf(store.loadLabValues()), today);
   const unitSystem = unitSystemOf(file.profile);
   const basis = planInputs.heightCm ? planFromInputs({
-    inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications),
+    inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications, rawDose),
     screenings: screeningsToInputs(latest.screenings, new Date()), psaRows: store.loadAllHistory(), unitOverrides: {}, now: new Date(),
   }).basis : null;
   const forms = panelForms(basis?.screeningAge, inputs.sex, latest.screenings);

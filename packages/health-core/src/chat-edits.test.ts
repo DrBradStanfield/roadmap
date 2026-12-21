@@ -16,7 +16,7 @@ import {
 import { readProposedEdits, chatMedicationChange, unsavedProfile } from './chat-edits-apply';
 import { UNIT_DEFS, toCanonicalValue, type MetricType, type UnitSystem } from './units';
 import { lookupUnit } from './units-reported';
-import { FIELD_TO_METRIC, medicationsToInputs } from './mappings';
+import { FIELD_TO_METRIC, medicationsToInputs, rawDose } from './mappings';
 import { lipidCascade, weightCascade } from './medication-cascades';
 import {
   BEMPEDOIC_ACID_OPTIONS, EZETIMIBE_OPTIONS, GLP1_NAMES, METFORMIN_OPTIONS, PCSK9I_OPTIONS, SGLT2I_NAMES, STATIN_NAMES,
@@ -432,7 +432,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
     const plan = (drugName: string) => lipidCascade(medicationsToInputs([
       { medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 20 },
       { medicationKey: 'ezetimibe', drugName, doseValue: null },
-    ]));
+    ], rawDose));
     expect(plan(saved('ezetimibe', 'none')!)).toEqual(plan('not_yet'));
     expect(plan(saved('ezetimibe', 'none')!).suggest).toEqual(['ezetimibe']);
   });
@@ -443,7 +443,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
 
   it('US-16 AC3: a GLP-1 sent as not_yet keeps the plan on the GLP-1 step', () => {
     const drug = saved('glp1', 'not_yet')!;
-    expect(weightCascade(medicationsToInputs([{ medicationKey: 'glp1', drugName: drug, doseValue: null }])).suggest).toEqual(['glp1']);
+    expect(weightCascade(medicationsToInputs([{ medicationKey: 'glp1', drugName: drug, doseValue: null }], rawDose)).suggest).toEqual(['glp1']);
   });
 
   it.each(['evolocumab', 'Alirocumab', 'inclisiran', 'Repatha', 'praluent', 'Leqvio', 'pcsk9i'])('US-16 AC3: the PCSK9 drug %s under pcsk9i saves as yes', (name) => {
@@ -452,7 +452,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
 
   it('US-16 AC3: ezetimibe named under ezetimibe saves as yes', () => {
     expect(saved('ezetimibe', 'ezetimibe', 10)).toBe('yes');
-    expect(medicationsToInputs([{ medicationKey: 'ezetimibe', drugName: saved('ezetimibe', 'ezetimibe')!, doseValue: null }]).ezetimibe).toBe('yes');
+    expect(medicationsToInputs([{ medicationKey: 'ezetimibe', drugName: saved('ezetimibe', 'ezetimibe')!, doseValue: null }], rawDose).ezetimibe).toBe('yes');
   });
 
   it('US-16 AC3: the question’s own answers save unchanged; a listed drug in another case saves as listed', () => {
@@ -536,13 +536,13 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
       { medicationKey: 'ezetimibe', drugName: 'yes', doseValue: null },
       { medicationKey: 'bempedoic_acid', drugName: 'not_tolerated', doseValue: null },
       { medicationKey: 'pcsk9i', drugName, doseValue: null },
-    ]));
+    ], rawDose));
     expect(plan(saved('pcsk9i', 'none')!)).toEqual(plan('not_yet'));
     expect(plan(saved('pcsk9i', 'none')!).suggest).toEqual(['pcsk9i']);
   });
 
   it('US-16 AC3 R3: an SGLT2 inhibitor sent as not yet keeps the plan on that step', () => {
-    const plan = (rows: Array<[string, string]>) => weightCascade(medicationsToInputs(rows.map(([medicationKey, drugName]) => ({ medicationKey, drugName, doseValue: null }))));
+    const plan = (rows: Array<[string, string]>) => weightCascade(medicationsToInputs(rows.map(([medicationKey, drugName]) => ({ medicationKey, drugName, doseValue: null })), rawDose));
     expect(plan([['glp1', 'not_tolerated'], ['sglt2i', saved('sglt2i', 'not yet')!]]).suggest).toEqual(['sglt2i']);
     expect(plan([['glp1', 'not_tolerated'], ['sglt2i', 'not_tolerated'], ['metformin', saved('metformin', 'not_yet')!]]).suggest).toEqual([]);
   });
@@ -603,7 +603,7 @@ describe('US-16 AC3: a chat medication answer is saved as its question’s own v
   ])('US-16 AC3: the statin brand "%s" saves as the listed %s, and the plan reads it as a statin', (name, generic) => {
     expect(STATIN_NAMES.map((o) => o.value)).toContain(generic);
     expect(saved('statin', name)).toBe(generic);
-    expect(lipidCascade(medicationsToInputs([{ medicationKey: 'statin', drugName: saved('statin', name)!, doseValue: 20 }])).suggest).not.toContain('statin');
+    expect(lipidCascade(medicationsToInputs([{ medicationKey: 'statin', drugName: saved('statin', name)!, doseValue: 20 }], rawDose)).suggest).not.toContain('statin');
   });
 
   it.each([['glp1', 'fluvastatin'], ['statin', 'Victoza'], ['sglt2i', 'liraglutide'], ['statin', 'ertugliflozin']])(

@@ -1,6 +1,8 @@
+import { rawDose } from './mappings';
 import { recordPlanWithKidney, type RecordPlan } from './record-plan';
 import type { RoadmapFile } from './roadmap-file';
 import { derivePlanInputs, labEgfrOf, type PlanInputs } from './plan-inputs';
+import { savedDoseMg } from './chat-edit-dose';
 import { planSections, TOPICS, topicSections, type PlanSection, type TopicLayout } from './plan-sections';
 import type { StatTile } from './stat-tile-about';
 import { shownSupplements, supplementMenu, type DrinkWarningRecord, type SupplementMenu } from './supplement-list';
@@ -35,7 +37,7 @@ export function recordPlanOf(file: RoadmapFile, nowIso: string, choices: UnitCho
 /** The record plan with the eGFR its potassium gate read, which only the supplement list reads (US-80 AC26). */
 function recordPlanParts(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs) {
   const now = new Date(nowIso);
-  const parts = recordPlanWithKidney(file, now, choices, derived ?? derivePlanInputs(file, now));
+  const parts = recordPlanWithKidney(file, now, choices, derived ?? derivePlanInputs(file, rawDose, now));
   if (!parts) throw new RecordPlanError('This record has no usable height');
   return parts;
 }
@@ -46,7 +48,7 @@ function recordPlanParts(file: RoadmapFile, nowIso: string, choices: UnitChoices
 function questionsOf(file: RoadmapFile, nowIso: string, layout: TopicLayout | undefined, derived: PlanInputs | undefined) {
   try {
     const now = new Date(nowIso);
-    const minor = knownMinorOf((derived ?? derivePlanInputs(file, now)).inputs, now);
+    const minor = knownMinorOf((derived ?? derivePlanInputs(file, rawDose, now)).inputs, now);
     return placeQuestionCards((topic) => layout?.sections.find((section) => section.topic === topic)?.cards ?? [], minor);
   } catch {
     return undefined;
@@ -83,7 +85,7 @@ export function prepareRecordScreen<Documents>(
   let inputMs = 0;
   try {
     const elapsed = startTimer?.();
-    saved = derivePlanInputs(file, now);
+    saved = derivePlanInputs(file, savedDoseMg, now);
     inputMs = elapsed?.() ?? 0;
   } catch (error) {
     failure = error;

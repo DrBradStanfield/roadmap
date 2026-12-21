@@ -6,6 +6,7 @@ import type { ChatContextPayload } from './chat-context';
 import type { CreatinineDay, HealthInputs } from './types';
 import type { UnitSystem } from './units';
 import { SCREENING_KEYS } from './upsert-schemas';
+import { savedDoseMg } from './chat-edit-dose';
 import { screeningRange, screeningsToInputs, type ApiMedication, type ApiScreening } from './mappings';
 import { buildMeasurementHistory, newestExactPoint, HISTORY_CAP_PER_METRIC, type MeasurementHistoryMap } from './measurement-history';
 import type { Comparator } from './lab-limits';
@@ -37,9 +38,9 @@ export function chatContextOf(
     ...(sent as Partial<HealthInputs>),
     unitSystem,
     // The mirror is localStorage, so a row may be anything: skip what is not
-    // an object, and the builder drops the rest.
+    // an object, and the builder drops the rest. The dose goes in mg (US-67 AC9).
     medications: medications.flatMap(m => (m && typeof m === 'object'
-      ? [{ medicationKey: m.medicationKey, drugName: m.drugName, doseValue: m.doseValue }] : [])),
+      ? [{ medicationKey: m.medicationKey, drugName: m.drugName, doseValue: savedDoseMg(m) }] : [])),
     screenings: screeningRowsSent,
     ...(Object.keys(measurementHistory).length > 0 ? { measurementHistory } : {}),
   };
