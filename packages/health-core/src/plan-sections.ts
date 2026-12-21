@@ -118,8 +118,6 @@ export interface TopicSection<S extends Suggestion = Suggestion> {
   topic: TopicId;
   title: string;
   cards: TopicCard<S>[];
-  /** US-61 AC7: who owns the products, under the supplement cards, when the input carried it. */
-  ownershipLine?: string;
 }
 
 /**
@@ -188,7 +186,7 @@ const isResult = (card: TopicCard) => card.suggestions.some((s) => s.category ==
  * the fibre card under the protein target.
  */
 export function topicSections<S extends Suggestion>(
-  sections: ReadonlyArray<{ key: PlanSectionKey; cards: ReadonlyArray<{ category: Suggestion['category']; suggestions: S[] }>; ownershipLine?: string }>,
+  sections: ReadonlyArray<{ key: PlanSectionKey; cards: ReadonlyArray<{ category: Suggestion['category']; suggestions: S[] }> }>,
   forms: { medications: readonly FormSection[]; screenings: readonly FormSection[] },
 ): TopicLayout<S> {
   const fieldKey = (f: FormField) => (f.kind === 'measurement' ? f.metric : f.key);
@@ -214,12 +212,8 @@ export function topicSections<S extends Suggestion>(
       for (const [topic, inTopic] of byTopic) push(cards, topic, card(inTopic));
     }
   }
-  const ownershipLine = sections.find((section) => section.ownershipLine)?.ownershipLine;
   return {
-    sections: TOPICS.filter(({ topic }) => cards.has(topic)).map(({ topic, title }) => ({
-      topic, title, cards: ordered(topic, cards.get(topic)!),
-      ...(topic === 'supplements' && ownershipLine ? { ownershipLine } : null),
-    })),
+    sections: TOPICS.filter(({ topic }) => cards.has(topic)).map(({ topic, title }) => ({ topic, title, cards: ordered(topic, cards.get(topic)!) })),
     medicines: [...medicines].map(([key, suggestions]) => ({ key, suggestions })),
     screenings: [...screenings].map(([group, suggestions]) => ({ group, suggestions })),
   };

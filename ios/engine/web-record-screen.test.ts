@@ -24,7 +24,9 @@ it.each(Object.entries(RECORDS))('matches the phone screen for %s', async (_, re
     expect(phone.movedRecord ?? null).toBe(movedRecord(json, NOW, DEVICE));
     delete phone.plan.ms;
     delete phone.movedRecord; // migration payload returned only by the bridge
-    const web = store.recordScreen(new Date(NOW), JSON.parse(units));
+    // The web keeps its supplement list's menu beside the shared answer (US-80); the rest matches the phone's.
+    const { supplementMenu, ...web } = store.recordScreen(new Date(NOW), JSON.parse(units));
+    expect(supplementMenu !== undefined).toBe('sections' in web.plan); // no plan, no list
     expect(JSON.parse(JSON.stringify(web))).toEqual(phone);
   }
 });

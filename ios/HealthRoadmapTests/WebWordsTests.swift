@@ -50,10 +50,12 @@ final class WebWordsTests: XCTestCase {
             AddSupplementSheet.rows(try store.engine.blocking { try $0.supplementSearch(search: search, choices: supplements.choices, taken: taken) },
                                     choices: supplements.choices)
         }
-        XCTAssertFalse(try rows("taurine", taken).contains(.custom("taurine")))
-        XCTAssertEqual(try rows("Glycine", taken).last, .custom("Glycine"))
-        // With no list from the engine, Add shows as before.
-        XCTAssertEqual(try rows("taurine", []).last, .custom("taurine"))
+        // A typed Taurine is taken: no Add, and the Taurine choice US-80 added is not offered again (AC25).
+        XCTAssertEqual(try rows("taurine", taken), [])
+        // Glycine became a listed choice with US-80, so the other name is one no choice holds.
+        XCTAssertEqual(try rows("Beetroot", taken).last, .custom("Beetroot"))
+        // With no list from the engine, Add shows as before: the Taurine choice itself.
+        XCTAssertFalse(try rows("taurine", []).isEmpty)
     }
 
     /// US-25 AC45: a US height shows as the web prints it, 5'10", and VoiceOver says "5 ft 10 in".

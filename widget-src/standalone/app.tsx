@@ -16,8 +16,8 @@ import { GuestContext } from '../src/lib/storage-notice';
 import { CrashBoundary } from './crash-screen';
 import { initRoadmapStore, setPreEraseHook } from '../src/lib/roadmap-data';
 import { setAssistantName, setSkipEmailGate } from '../src/lib/assistant-config';
-import { setMarketCountry } from '../src/lib/market-country';
-import { HOST_ROOT, resolveAssistantName, resolveMarketCountry, resolveSkipEmailGate } from '../src/lib/host-page';
+import { setMarketCountry, setPageSurface } from '../src/lib/market-country';
+import { HOST_ROOT, resolveAssistantName, resolveChatSurface, resolveMarketCountry, resolveSkipEmailGate } from '../src/lib/host-page';
 import { autoEnrolReminders, cancelRemindersForErase, pushReminderSchedule } from './reminders';
 import { RemindersEnrolledNotice } from './reminders-control';
 import { LocalSaveAlert, StorageBar, SyncControl, RemindersSection } from './sync-control';
@@ -50,6 +50,7 @@ async function main() {
   setSkipEmailGate(resolveSkipEmailGate(container));
   // US-61: the market country, for the US product blocks (Shopify build only).
   setMarketCountry(resolveMarketCountry(container));
+  setPageSurface(resolveChatSurface(container));
   // The sync control renders inside the plan panel (where the Shopify "Data
   // synced" line was) via the syncControl prop — not as a separate top banner.
   createRoot(container).render(

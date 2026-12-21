@@ -95,6 +95,7 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
         "bp_widget_viewed",
         "bp_widget_saved",
         "suggestion_opened",
+        "supplement_ticked",
       ],
       "answer": [
         "lpa_check_answered",

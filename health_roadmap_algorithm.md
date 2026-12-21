@@ -1292,7 +1292,7 @@ Source: `suggestions-supplements.ts`
 Both plans show the same generic cards in this order, including for an unknown age. No product names or commerce links.
 All eight guide entries appear verbatim (US-07 AC35, 2026-12-18). Only the multivitamin adds its vitamin K2 warning.
 
-**US overlay exception (US-61, Brad 2026-10-31).** The engine emits these generic
+**US overlay exception (US-61, Brad 2026-10-31; history since 2026-12-21: US-80's list below replaced the per-card blocks on both clients).** The engine emits these generic
 cards in every country, and runRoadmap, get_plan, the CLI and the chat context never
 carry a product. The PDF never carries a product name, link or ownership line; it clones
 the screen, so the US text below (which names no product) may appear. Only the screen (the Shopify web build and the iPhone app)
@@ -1308,6 +1308,30 @@ product:
 only; `supplement-lutein-zeaxanthin` keeps the macular pigment sentences and Wilson
 2021 only (no AREDS outcome). Supplement cards carry no `reason`, so their "Why this
 suggestion?" panel is the reference list alone, and the swapped US references cover it.
+
+**US supplement list (US-80, owner's rulings 2026-12-21).** The Supplements topic draws a suggested list the
+person ticks (`supplement-list.ts`): everyone sees the thirteen cards above as rows, each opening its card in
+full. On the Shopify build and the iPhone, a known adult in the US instead sees Dr Brad's products
+(`us-products.ts` `productSupplementMenu`), each opening to "What's inside, and why" rows that open the cards in
+their US text; a known adult with a known country other than New Zealand also sees the Potassium Fiber Drink row.
+The drink row is left out when the record shows a current eGFR below 45 (US-80 AC26, owner 2026-12-21): the eGFR
+the `high-potassium` gate reads (section 1, rounded), against the same `EGFR_THRESHOLDS.mildlyDecreased`
+(`supplement-list.ts` `drinkWarningApplies`). The rule is the gate's mirror, not its copy: the food card needs a
+current eGFR of 45 or more, while the drink row shows with no eGFR or one a newer creatinine has outdated, and goes
+only on a current one below 45. The drink's own warning, shown first in its card, still names kidney disease, a
+potassium limit and the medicines (ACE inhibitors, angiotensin receptor blockers, potassium-sparing diuretics, other
+potassium supplements); medicines do not hide the row, since the engine holds no list of them. A drink already in the
+record stays among the person's own supplements. The drink sends no usage event.
+The engine's plan is unchanged and stays product-free. Eight cards now have a US text, each the card's own
+sentences with some dropped and only the references that support what is left: creatine and lutein as above;
+`supplement-micronutrient-base` keeps the COSMOS trial sentence and the warfarin line (COSMOS registration,
+Theuwissen 2013, USPSTF 2022; no Vyas 2024), so the US multivitamin no longer matches other markets beside a
+product; `supplement-tmg` keeps "Small trials suggest TMG may improve strength and power." (Lee 2010, Pryor 2012,
+Nobari 2021; no McRae 2013); `supplement-taurine` and `supplement-lycopene` keep their first, descriptive
+sentence and cite nothing; `supplement-omega3` keeps Dr Brad's dose view with its atrial fibrillation clause and
+the "check with your doctor" line (Gencer 2021 only); `supplement-vitamin-d3-k2` (added 2026-12-21) keeps what D3
+and K2 do and the blood thinner line, without the bone mineral density finding (Theuwissen 2013 only; no Kuang
+2020). Since 2026-12-21 the per-card overlay above is gone on both clients: the web and the iPhone draw this list.
 
 | ID | Title | Ingredients / notes | Evidence |
 |----|-------|---------------------|----------|
