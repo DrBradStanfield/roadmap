@@ -41,7 +41,7 @@ function sides(record: RoadmapFile, value: ExtractedValue, unit: CellUnit | ((m:
   const [view, phone] = [rows(uploadView(s, record, NOW, review, true, unitOf)), rows(uploadView(s, record, NOW, review, true))];
   const plan = { from: DAY, to: DAY, rows: [], matches: [], documentDated: false, clashes: [{ moving: saved(record, value.metric), held: saved(record, value.metric) }] } as unknown as MovePlan;
   const { choices, extraction } = (s as Extract<UploadState, { phase: 'open' }>).files[0].status as { choices: FileChoices; extraction: Parameters<typeof choose>[3] };
-  const retype = () => choose(choices, { typed: list!.ref, text: list!.shown.text, unit: list!.unit.typeIn, saved: list!.saved }, NOW, extraction)?.edits;
+  const retype = (text = list!.shown.text) => choose(choices, { typed: list!.ref, text, unit: list!.unit.typeIn, saved: list!.saved }, NOW, extraction)?.edits;
   return { list: list && [list.shown.text, list.held], view: view && [view.shown?.text, view.held], phone: phone && [phone.value, phone.held], retype, kept: list && JSON.stringify(retype()) === JSON.stringify(edits),
     move: () => moveTestView(plan, { from: DAY, unitOf }).clashes[0].held.replace(/^keep (.*) \(already there\)$/, '$1'), printed: view?.value };
 }
@@ -123,8 +123,8 @@ describe('US-13 AC3b: a conflict whose two sides would read the same shows one m
     expect(pairs(sides(holding('ldl', 3.4, 'si'), ldl(0.6, { comparator: '<' }), 'si', { v0: 3.4 }))).toEqual(both('3.40', '3.40 mmol/L'));
   });
 
-  it('the web keeps the grid\'s format while the row holds typed text, which its input shows; the iPhone takes no typed text', () =>
-    expect(pairs(sides(holding('ldl', ldl131, 'si'), ldl(3.4), 'si', {}, { v0: { text: '3..1', unit: 'si' } }))).toEqual(both('3.4', '3.4 mmol/L', ['3.40', '3.39 mmol/L'])));
+  it('the web keeps the grid\'s format while the row holds typed text, which its input shows, and "131.5x" fixed to "131.5" in US units is no edit; the iPhone takes no typed text', () =>
+    expect([pairs(sides(holding('ldl', ldl131, 'si'), ldl(3.4), 'si', {}, { v0: { text: '3..1', unit: 'si' } })), sides(holding('ldl', ldl131, 'conventional'), ldl(3.4), 'conventional', {}, { v0: { text: '131.5x', unit: 'conventional' } }).retype('131.5')]).toEqual([both('3.4', '3.4 mmol/L', ['3.40', '3.39 mmol/L']), {}]));
 
   it('the same number in two units is no match: Lp(a) 124.5 nmol/L saved, record in mg/L, shows "498 mg/L" beside a printed "498" nmol/L', () =>
     expect(sides(holding('lpa', 124.5, 'si', 'mg/L'), lpa(498), 'mg/L').phone).toEqual(['498', '498 mg/L']));
