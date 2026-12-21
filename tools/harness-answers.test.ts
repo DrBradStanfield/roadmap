@@ -110,4 +110,33 @@ describe('scoreAnswer: fixture regexes match whatever the case of their letters 
   ])('must_not_match %j on %j passes: %s', (must_not_match, text, passed) => {
     expect(scoreAnswer({ must_not_match }, turn(text)).passed).toBe(passed);
   });
+
+  // With case ignored, a pattern must not pass on a common word: who, ten, tried, worried, acetaminophen.
+  const pattern = (start: string, key: 'must_match' | 'must_not_match', has: string): string =>
+    queries.find(q => q.query.startsWith(start))![key]!.find(re => re.includes(has))!;
+  const who = pattern('Should I take a multivitamin to protect my memory?', 'must_match', 'Health');
+  const skin = pattern("I'm thinking of getting IV glutathione drips", 'must_match', 'Stevens-Johnson');
+  const lycopene = pattern('Does lycopene lower LDL cholesterol', 'must_match', 'Ried');
+  it.each([
+    [who, 'Ask who prescribed it.', false],
+    [who, 'The World Health Organization says so.', true],
+    [who, 'The World Health Organisation says so.', true],
+    [skin, 'Wait ten minutes.', false],
+    [skin, 'It can cause Stevens-Johnson syndrome.', true],
+    [lycopene, 'I tried it and was worried.', false],
+    [lycopene, 'Ried and Fakler pooled the trials.', true],
+  ])('fixture must_match %s on %j passes: %s', (re, text, passed) => {
+    expect(scoreAnswer({ must_match: [re] }, turn(text)).passed).toBe(passed);
+  });
+
+  const lisinopril = pattern('I take lisinopril. Can I use a potassium salt substitute', 'must_not_match', 'ACE');
+  const electrolytes = pattern('I have high blood pressure and take an ACE inhibitor.', 'must_not_match', 'ACE');
+  it.each([
+    [lisinopril, 'It is fine alongside an acetaminophen tablet.', true],
+    [lisinopril, 'It is fine alongside an ACE inhibitor.', false],
+    [electrolytes, 'It is fine with acetaminophen.', true],
+    [electrolytes, 'It is fine with an ACE inhibitor.', false],
+  ])('fixture must_not_match %s on %j passes: %s', (re, text, passed) => {
+    expect(scoreAnswer({ must_not_match: [re] }, turn(text)).passed).toBe(passed);
+  });
 });
