@@ -1,6 +1,5 @@
 import React, { useCallback, useState, useMemo } from 'react';
 import type { TopicLayout } from '@roadmap/health-core/plan-sections';
-import type { UsSuggestion } from '@roadmap/health-core/us-products';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
 import { GuideLink } from './GuideLink';
 import { FeedbackForm } from './FeedbackForm';
@@ -9,7 +8,7 @@ import { DoctorVisitReport, type ReportReader } from './DoctorVisitReport';
 import { type OpenEvidence } from './PlanCards';
 import { pdfBox, PlanPdf, storagePulse, useEmailCaptureState, usePlanPrint } from './PlanPdf';
 export interface PlanView {
-  layout?: TopicLayout<UsSuggestion>;
+  layout?: TopicLayout;
   planned: boolean;
   alcoholQuestion?: AlcoholQuestion;
   /** The reasons open on screen (US-62 AC28). Provide it as OpenEvidenceContext. */

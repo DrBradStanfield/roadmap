@@ -5,26 +5,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import type { Suggestion } from '@roadmap/health-core/types';
-import type { UsSuggestion } from '@roadmap/health-core/us-products';
-import { PlanCardList } from './PlanCards';
+import { PlanCardList, SuggestionCard } from './PlanCards';
 import { trackProductEvent } from '../lib/server-api';
 import { NO_PLAN } from '../testing/my-health-props';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 afterEach(() => { cleanup(); vi.mocked(trackProductEvent).mockClear(); });
 
-const s = (id: string, category: Suggestion['category'], extra: Partial<UsSuggestion> = {}): UsSuggestion =>
+const s = (id: string, category: Suggestion['category'], extra: Partial<Suggestion> = {}): Suggestion =>
   ({ id, category, priority: 'info', title: `${id} title`, description: `${id} text`, reason: 'Because.',
     references: [{ label: 'A source', url: 'https://example.org/a' }], ...extra });
-const card = (x: UsSuggestion) => ({ category: x.category, priority: x.priority, suggestions: [x] });
+const card = (x: Suggestion) => ({ category: x.category, priority: x.priority, suggestions: [x] });
 
-function drawn(cards: UsSuggestion[]) {
+function drawn(cards: Suggestion[]) {
   const { container } = render(<PlanCardList cards={cards.map(card)} ids={cards.map(c => `mh-card-${c.id}`)} plan={NO_PLAN}/>);
   return container;
 }
 
 const skin = [s('moisturizer', 'skin'), s('sunscreen', 'skin')];
-const supplements = [s('creatine', 'supplements', { usProduct: { product: 'microvitamin_plus', name: 'MicroVitamin+', line: 'A line.', url: 'https://microvitamin.com/x' } }),
+const supplements = [s('creatine', 'supplements'),
   s('omega3', 'supplements')];
 
 describe('US-73 AC24: one suggestion card on the web', () => {
@@ -40,7 +39,7 @@ describe('US-73 AC24: one suggestion card on the web', () => {
   });
 
   it('a Skin row and a Supplements row are the same component, with the same classes and no icon', () => {
-    const classes = (cards: UsSuggestion[]) => {
+    const classes = (cards: Suggestion[]) => {
       const container = drawn(cards);
       const rows = [...container.querySelectorAll('.suggestion-subsection')];
       for (const row of rows) expect(row.querySelector('svg, img, .section-icon, [data-icon]')).toBeNull();
@@ -53,12 +52,13 @@ describe('US-73 AC24: one suggestion card on the web', () => {
     expect(classes(supplements)).toEqual(skinRows);
   });
 
-  it('the supplement row carries its product block as content of the same row, shown once it is opened', () => {
-    const container = drawn(supplements);
-    expect(container.querySelector('.us-product')).toBeNull();
+  // US-80: the web's plan cards carry no product block; the Supplements list holds the products
+  // (SupplementsSection.suggested.test.tsx). A row's children stay inside its own opened row.
+  it('a row\'s extra content is part of the same row, shown once it is opened', () => {
+    const { container } = render(<SuggestionCard suggestion={supplements[0]}><p className="row-extra">Extra</p></SuggestionCard>);
+    expect(container.querySelector('.row-extra')).toBeNull();
     fireEvent.click(within(container).getByRole('button', { name: /^creatine title/ }));
-    const block = container.querySelector('.us-product')!;
-    expect(block.closest('.suggestion-subsection')?.querySelector('.suggestion-title-text')?.textContent).toBe('creatine title');
+    expect(container.querySelector('.row-extra')!.closest('.suggestion-subsection')?.querySelector('.suggestion-title-text')?.textContent).toBe('creatine title');
   });
 
   it('a change of category or priority starts a new card, in order', () => {
@@ -74,7 +74,7 @@ describe('US-73 AC24: one suggestion card on the web', () => {
     const first = cards[0];
     // Closed: the title, the Sources mark and the chevron; none of the description.
     expect(container.textContent).not.toContain(first.description);
-    expect(container.querySelector('.suggestion-desc, .evidence-content, .us-product')).toBeNull();
+    expect(container.querySelector('.suggestion-desc, .evidence-content')).toBeNull();
     const head = within(container).getByRole('button', { name: new RegExp(`^${first.title}`), expanded: false });
     expect(head.querySelector('.suggestion-sources')?.textContent).toBe('Sources');
     fireEvent.click(head);

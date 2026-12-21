@@ -173,7 +173,7 @@ describe('US-07 AC16: the printed plan keeps them', () => {
     const file = createEmptyFile({ deviceId: 'test', now });
     file.profile.heightCm = 175;
     file.measurements.push(createMeasurement({ id: 'm', metricType: 'ldl', value: 4.9, recordedAt: now, createdAt: now }));
-    const screen = buildRecordScreen(file, now, {}, { products: null, idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }) });
+    const screen = buildRecordScreen(file, now, {}, { idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }) });
     const view = render(<ResultsPanel results={calculateHealthResults(inputs)} isValid readReport={() => ({ screen, file })}/>);
     expect(view.container.querySelector('.health-results-panel')).toBeNull(); // not drawn on screen
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));

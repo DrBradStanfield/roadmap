@@ -109,15 +109,24 @@ struct ReadingPieceView: View {
             .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .accessibilityElement(children: .contain)
         case .note(let text):
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(text).font(.callout).foregroundStyle(.secondary).lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            NoteCallout(text: text)
         }
+    }
+}
+
+/// A note with an information symbol on a quiet ground: a library page's note, and a product card's safety text (US-80 AC19).
+struct NoteCallout: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(text).font(.callout).foregroundStyle(.secondary).lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

@@ -61,7 +61,10 @@
   .hr-tabpanel {
     padding: 16px;
     min-width: 0;
+    /* Clip, not hidden: hidden makes the panel a scroll box, and a sticky row inside it (the supplement list's open
+       title) would stick to the panel, never the screen. Hidden stays for a browser without clip. */
     overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .hr-tabpanel .section-card {

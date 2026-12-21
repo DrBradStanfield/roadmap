@@ -51,6 +51,9 @@
   {% comment %} US-61: the market country (as /pages/my-supplements reads it),
        on every placement; the widget shows the US product blocks for "US". {% endcomment %}
   data-country="{{ localization.country.iso_code | escape }}"
+  {% comment %} US-80: the store's posture, as the site chat reads it (chat-embed.liquid): microvitamin.com's
+       supplement list names no brand of omega-3. {% endcomment %}
+  data-surface="{{ shop.metafields.health_roadmap.chat_surface | default: 'doctor' | escape }}"
 >
   <div class="hr-skeleton" aria-hidden="true">
     <div class="hr-skeleton-content">
