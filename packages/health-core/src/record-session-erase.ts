@@ -5,7 +5,6 @@
  * No DOM and no Node: engine-portability.test.ts checks.
  */
 import { ConflictError, ROADMAP_FILE_NAME } from './adapter';
-import { eraseAppleHealth } from './apple-health-erase';
 import { APPLE_HEALTH_WARNING } from './erase-outcome';
 import { buildErasedFile, cancelledMarker } from './erase';
 import { mergeFiles } from './merge';
@@ -251,8 +250,8 @@ export async function deleteAllDataSession(s: RecordSession, steps: EraseSteps =
     }
   }, { reminders: steps.reminders, landed: value => { identity = value; } });
   await steps.afterErase?.();
-  if (result.success && identity && s.host.tier === 'cloud' && s.host.canEraseAppleHealth) {
-    const warning = APPLE_HEALTH_WARNING[await eraseAppleHealth(s.host.store, identity)];
+  if (result.success && identity && s.host.tier === 'cloud' && s.host.eraseAppleHealth) {
+    const warning = APPLE_HEALTH_WARNING[await s.host.eraseAppleHealth(identity)];
     if (warning) result.warning = result.warning ? `${result.warning} ${warning}` : warning;
   }
   return { ...result, chatErased };
