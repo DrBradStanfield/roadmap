@@ -8,7 +8,7 @@ import { planBasisOf, type PlanBasis } from '@roadmap/health-core/plan-basis';
 import { convertValidationErrorsToUnits, getValidationErrors } from '@roadmap/health-core/validation';
 import { computePlan, labEgfrOf, planAndBasis, PlanError, withLabEgfr } from '@roadmap/health-core/plan';
 import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
-import { medicationsToInputs, mergeLongitudinalInputs, METRIC_TO_FIELD, screeningsToInputs } from '@roadmap/health-core/mappings';
+import { medicationsToInputs, mergeLongitudinalInputs, METRIC_TO_FIELD, screeningsToInputs, rawDose } from '@roadmap/health-core/mappings';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
 import { unitSystemOf, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
 import type { HealthInputs, HealthResults, SuggestionInputs } from '@roadmap/health-core/types';
@@ -81,7 +81,7 @@ async function storePlan(file: RoadmapFile, switchUnits = false) {
   if (planInputs.heightCm) {
     const now = new Date();
     const plan = planFromInputs({
-      inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications),
+      inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications, rawDose),
       screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: units, now,
     });
     const { errors } = plan.validation;

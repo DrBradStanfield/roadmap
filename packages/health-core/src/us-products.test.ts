@@ -1,7 +1,7 @@
 /**
- * US-61: the two new supplement cards, the US variants, and the US product
- * overlay. The engine stays product-free in every country; only the overlay
- * (us-products.ts) names a product.
+ * US-61: the two new supplement cards and the US variants. The engine stays
+ * product-free in every country; only the US supplement list (us-products.ts,
+ * tested in test/supplement-list.test.ts, US-80) names a product.
  */
 import { describe, it, expect } from 'vitest';
 import { generateSuggestions, US_SUPPLEMENT_DESCRIPTIONS } from './suggestions';
@@ -9,8 +9,7 @@ import { SUGGESTION_EVIDENCE, US_SUPPLEMENT_REFERENCES } from './evidence';
 import { calculateHealthResults } from './calculations';
 import { createEmptyFile } from './roadmap-file';
 import { computePlan, renderJson } from './plan';
-import { planSections, type PlanSection } from './plan-sections';
-import { usProductSections, usProductUrl, US_OWNERSHIP_LINE, US_PRODUCT_LINES, type UsPlanSection } from './us-products';
+import { productSupplementMenu } from './us-products';
 import type { HealthInputs } from './types';
 
 const NOW = new Date('2026-10-31T12:00:00Z');
@@ -41,7 +40,6 @@ const other: HealthInputs = {
   ldlC: 4.9, triglycerides: 2.6, hba1c: 50, systolicBp: 152, diastolicBp: 94,
 };
 const minor: HealthInputs = { sex: 'female', heightCm: 160, weightKg: 55, birthYear: 2012, birthMonth: 1 };
-const noAge: HealthInputs = { sex: 'male', heightCm: 178, weightKg: 80 };
 const PRODUCT_TEXT = /microvitamin|sleep by|drstanfield|dr brad/i;
 const PRODUCT_NAMES = /microvitamin|sleep by|drstanfield/i;
 /** Only omega-3 names Dr Brad on a supplement card (US-07 AC35). */
@@ -73,9 +71,6 @@ describe('US-61 AC1: the two new supplement cards, in every market', () => {
     expect(SUGGESTION_EVIDENCE['supplement-tmg'].reason).not.toMatch(/dementia|alzheimer/i);
     // Brad 2026-11-01: no cholesterol line and no dose caveat for TMG.
     expect(SUGGESTION_EVIDENCE['supplement-tmg'].reason).not.toMatch(/cholesterol/i);
-    expect(US_PRODUCT_LINES['supplement-tmg'].line).toBe('MicroVitamin+ contains 500 mg of TMG.');
-    // US customers get powder version 9, label 9.1, with 10 g of collagen (Brad 2026-12-21; docs/products.md). These blocks are US-only.
-    expect(US_PRODUCT_LINES['supplement-collagen'].line).toBe('MicroVitamin+ contains 10 g of collagen peptides.');
     expect(SUGGESTION_EVIDENCE['supplement-lutein-zeaxanthin'].reason).toContain('slowed progression in people with intermediate macular degeneration, or advanced disease in one eye');
   });
 
@@ -112,124 +107,47 @@ describe('US-61 AC2-AC3: engine output never carries a product or a US variant, 
     for (const text of Object.values(US_SUPPLEMENT_DESCRIPTIONS)) expect(descriptions).not.toContain(text);
   });
 
-  it('US-61 AC4: a grouped Supplements card takes no block (single cards only, as the web draws them)', () => {
-    const { results, suggestions } = plan(adult);
-    const sections = planSections(suggestions);
-    const supp = sections.find((s) => s.key === 'supplements')!;
-    const grouped: PlanSection[] = sections.map((s) => s === supp ? { ...s, cards: [{ ...supp.cards[0], suggestions: [supp.cards[0].suggestions[0], supp.cards[1].suggestions[0]] }, ...supp.cards.slice(2)] } : s);
-    const overlaid = usProductSections(grouped, results, true, 'web')!;
-    const groupedCard = overlaid.find((s) => s.key === 'supplements')!.cards[0];
-    expect(groupedCard.suggestions.every((s) => !('usProduct' in s) || !s.usProduct)).toBe(true);
-    expect(overlaid.find((s) => s.key === 'supplements')!.cards.slice(1).some((c) => c.suggestions[0].usProduct)).toBe(true);
-  });
-
-  it('US-61 AC3: each variant is its card\'s text minus what it drops, with no product name', () => {
-    expect(US_SUPPLEMENT_DESCRIPTIONS).not.toHaveProperty('supplement-micronutrient-base');
+  it('US-61 AC3, US-80 AC9: each variant is its card\'s text minus what it drops, with no product name', () => {
+    const full = new Map(plan(adult).suggestions.map((s) => [s.id, s]));
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']!).toBe('One of the most-studied supplements: a meta-analysis found creatine (3–5 g/day) significantly increases muscle strength and lean mass with resistance training.');
     expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lutein-zeaxanthin']!).toBe('Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. Trials show supplements raise macular pigment density.');
-    expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(PRODUCT_TEXT);
-    expect(US_SUPPLEMENT_REFERENCES).not.toHaveProperty('supplement-micronutrient-base');
+    // US-80 AC9: the five of the owner's ruling of 2026-12-21, as written in the spec's section B (G5, G6, G7).
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-micronutrient-base']!).toBe('COSMOS randomized 21,442 US adults (women aged 65 and over, men aged 60 and over) to a daily multivitamin-mineral supplement or a placebo. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-tmg']!).toBe('Small trials suggest TMG may improve strength and power.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-taurine']!).toBe('Taurine is an amino acid found in high amounts in heart muscle, skeletal muscle and the brain.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-lycopene']!).toBe('Lycopene is the red carotenoid in tomatoes.');
+    // US-80 AC9 (2026-12-21): what D3 and K2 do and the blood thinner line, no bone mineral density finding.
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-vitamin-d3-k2']!).toBe('Vitamin D3 supports calcium absorption in the gut and plays a role in bone mineralization. Vitamin K2 activates osteocalcin, a protein that binds calcium in bone. MK-7 is the long-chain menaquinone form with the longest half-life of the K2 forms studied. Vitamin K2 can affect blood clotting, so anyone taking a blood thinner such as warfarin should speak to their doctor first.');
+    expect(US_SUPPLEMENT_DESCRIPTIONS['supplement-omega3']!).toBe('Dr Brad thinks it is reasonable for adults to consider up to 1 g a day of EPA and DHA combined; atrial fibrillation risk rises slightly at that dose and more above it. If you have atrial fibrillation or take a blood thinner, check with your doctor first.');
+    for (const [id, text] of Object.entries(US_SUPPLEMENT_DESCRIPTIONS)) {
+      // Every sentence is the card's own; TMG's "it" names TMG so the sentence stands alone.
+      const own = full.get(id)!.description.replace('Small trials suggest it may', 'Small trials suggest TMG may');
+      for (const sentence of text!.split(/(?<=\.) /)) expect(own, `${id}: ${sentence}`).toContain(sentence);
+      expect(text!.length, id).toBeLessThan(full.get(id)!.description.length);
+      // Each kept reference is one the card cites.
+      const cited = (SUGGESTION_EVIDENCE[id].references ?? []).map((r) => r.url);
+      for (const r of US_SUPPLEMENT_REFERENCES[id as keyof typeof US_SUPPLEMENT_REFERENCES]!) expect(cited, `${id}: ${r.label}`).toContain(r.url);
+    }
+    expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(PRODUCT_NAMES);
+    expect(Object.values(US_SUPPLEMENT_DESCRIPTIONS).join(' ')).not.toMatch(/cognit|memory|dementia|homocysteine|blood pressure|cholesterol|glucose|cardiovascular|cardiac death|macular degeneration|bone mineral density/i);
     expect(US_SUPPLEMENT_REFERENCES['supplement-creatine']!.map((r) => r.label.split(' ')[0])).toEqual(['Kreider']);
     expect(US_SUPPLEMENT_REFERENCES['supplement-lutein-zeaxanthin']!.map((r) => r.label)).not.toContainEqual(expect.stringMatching(/AREDS|macular degeneration/i));
+    const labels = (id: keyof typeof US_SUPPLEMENT_REFERENCES) => US_SUPPLEMENT_REFERENCES[id]!.map((r) => r.label.split(/[ ,]/)[0]);
+    expect(labels('supplement-micronutrient-base')).toEqual(['COSMOS', 'Theuwissen', 'USPSTF']);
+    expect(labels('supplement-tmg')).toEqual(['Lee', 'Pryor', 'Nobari']);
+    expect(labels('supplement-taurine')).toEqual([]);
+    expect(labels('supplement-lycopene')).toEqual([]);
+    expect(labels('supplement-omega3')).toEqual(['Gencer']);
+    expect(labels('supplement-vitamin-d3-k2')).toEqual(['Theuwissen']);
     expect(Object.keys(US_SUPPLEMENT_REFERENCES).sort()).toEqual(Object.keys(US_SUPPLEMENT_DESCRIPTIONS).sort());
   });
 });
 
-/** What the overlay shows, flat: each block with its card id, and the line. */
-function shownOf(overlaid: UsPlanSection[] | null) {
-  const cards = (overlaid ?? []).flatMap((section) => section.cards.flatMap((c) => c.suggestions));
-  return {
-    blocks: cards.filter((s) => s.usProduct).map((s) => ({ suggestionId: s.id, ...s.usProduct! })),
-    ownershipLine: overlaid?.find((section) => section.ownershipLine)?.ownershipLine ?? null,
-  };
-}
-
-describe('US-61 AC4-AC7: usProductSections', () => {
-  const overlayFor = (inputs: HealthInputs, isUS = true, medium: 'web' | 'ios' = 'web') => {
-    const { results, suggestions } = plan(inputs);
-    return { sections: planSections(suggestions), overlaid: usProductSections(planSections(suggestions), results, isUS, medium) };
-  };
-  const blocksFor = (inputs: HealthInputs, isUS = true) => shownOf(overlayFor(inputs, isUS).overlaid);
-
-  it('US-61 AC4: two very different adults get the same blocks, in card order, with the final lines', () => {
-    const a = blocksFor(adult);
-    expect(blocksFor(other)).toEqual(a);
-    expect(a.blocks.map((b) => [b.suggestionId, b.product])).toEqual([
-      ['supplement-micronutrient-base', 'microvitamin_plus'],
-      ['supplement-creatine', 'microvitamin_plus'],
-      ['supplement-collagen', 'microvitamin_plus'],
-      ['supplement-lutein-zeaxanthin', 'microvitamin_plus'],
-      ['supplement-tmg', 'microvitamin_plus'],
-      ['supplement-sleep', 'sleep'],
-    ]);
-    expect(a.blocks.find((b) => b.suggestionId === 'supplement-sleep')).toMatchObject({
-      name: 'Sleep',
-      line: 'Sleep contains 0.8 mg of sustained-release melatonin, 2,400 mg of glycine and magnesium bisglycinate.',
-      url: 'https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web',
-    });
-    expect(a.ownershipLine).toBe('Brad Stanfield founded and owns the company that sells MicroVitamin+ and Sleep.');
-  });
-
-  it('US-61 AC2/AC4: only creatine and lutein swap text and references', () => {
-    const { sections, overlaid } = overlayFor(adult);
-    const own = sections.flatMap((section) => section.cards.flatMap((c) => c.suggestions));
-    const shown = overlaid!.flatMap((section) => section.cards.flatMap((c) => c.suggestions));
-    const swapped = shown.filter((s, i) => s.description !== own[i].description).map((s) => s.id);
-    expect(swapped).toEqual(['supplement-creatine', 'supplement-lutein-zeaxanthin']);
-    expect(shown.filter((s, i) => s.references !== own[i].references).map(s => s.id)).toEqual(swapped);
-    for (const id of swapped as (keyof typeof US_SUPPLEMENT_DESCRIPTIONS)[]) {
-      const s = shown.find((x) => x.id === id)!;
-      expect(s.description).toBe(US_SUPPLEMENT_DESCRIPTIONS[id]);
-      expect(s.references).toEqual(US_SUPPLEMENT_REFERENCES[id]);
-    }
-    const tmg = shown.find((s) => s.id === 'supplement-tmg')!;
-    expect(tmg.references).toEqual(own.find((s) => s.id === 'supplement-tmg')!.references);
-    // The input sections are never changed.
-    expect(sections).toEqual(planSections(plan(adult).suggestions));
-  });
-
-  it('US-61 AC5: none for a known minor, an unknown age, or outside the US', () => {
-    expect(overlayFor(minor).overlaid).toBeNull();
-    expect(overlayFor(noAge).overlaid).toBeNull();
-    expect(overlayFor(adult, false).overlaid).toBeNull();
-  });
-
-  it('US-61 AC5: the adult gate is the overlay\'s own, from the results (medicinesShown)', () => {
-    const { suggestions } = plan(adult);
-    const sections = planSections(suggestions);
-    expect(usProductSections(sections, { age: 15, knownMinor: true }, true, 'web')).toBeNull();
-    expect(usProductSections(sections, { age: undefined }, true, 'web')).toBeNull();
-    expect(usProductSections(sections, { age: 40 }, true, 'web')).not.toBeNull();
-  });
-
-  it('US-61 AC6: fiber and omega-3 get no product', () => {
-    const results = plan(adult).results;
-    const card = (id: string) => ({ category: 'supplements' as const, priority: 'info' as const, suggestions: [{ id, category: 'supplements' as const, priority: 'info' as const, title: 'T', description: 'D' }] });
-    const sections: PlanSection[] = [{ key: 'supplements', title: 'Supplements', cards: [card('fiber'), card('supplement-omega3')] }];
-    expect(usProductSections(sections, results, true, 'web')).toBeNull();
-    expect(Object.keys(US_PRODUCT_LINES)).not.toContain('fiber');
-    expect(Object.keys(US_PRODUCT_LINES)).not.toContain('supplement-omega3');
-  });
-
-  it('US-61 AC7: blocks and the one ownership line sit on the Supplements section only', () => {
-    const { results, suggestions } = plan(adult);
-    const sleep = suggestions.find((s) => s.id === 'supplement-sleep')!;
-    // A mapped card outside the Supplements section takes nothing.
-    const sections: PlanSection[] = [
-      { key: 'info', title: 'Foundation', cards: [{ category: 'supplements', priority: 'info', suggestions: [sleep] }] },
-      ...planSections(suggestions),
-    ];
-    const overlaid = usProductSections(sections, results, true, 'web')!;
-    expect(overlaid[0]).toBe(sections[0]);
-    expect(overlaid.filter((section) => section.ownershipLine).map((section) => section.key)).toEqual(['supplements']);
-    expect(overlaid.filter((section) => section.key !== 'supplements').flatMap((section) => section.cards.flatMap((c) => c.suggestions)).some((s) => s.usProduct)).toBe(false);
-  });
-
-  it('US-61 AC8: the links carry utm_source=health-tool and the medium, web or ios', () => {
-    expect(usProductUrl('microvitamin_plus', 'web')).toBe('https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web');
-    expect(usProductUrl('sleep', 'ios')).toBe('https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=ios');
-    const ios = shownOf(overlayFor(adult, true, 'ios').overlaid);
-    expect(ios.blocks.every((b) => b.url.endsWith('?utm_source=health-tool&utm_medium=ios'))).toBe(true);
-    expect(ios.ownershipLine).toBe(US_OWNERSHIP_LINE);
+describe('US-61 AC8: product links', () => {
+  it('carry utm_source=health-tool and the medium, web or ios', () => {
+    const links = (medium: 'web' | 'ios') => productSupplementMenu(plan(adult).suggestions, { results: plan(adult).results, market: 'US', posture: 'doctor', medium, drinkWarning: { eGFR: undefined, potassiumMedicine: false } })!
+      .rows.map((r) => r.product?.link?.url);
+    expect(links('web')[0]).toBe('https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web');
+    expect(links('ios')[2]).toBe('https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=ios');
   });
 });

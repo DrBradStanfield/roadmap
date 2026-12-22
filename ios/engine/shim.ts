@@ -86,6 +86,13 @@ function bufferOf(view: ArrayBuffer | ArrayBufferView): ArrayBuffer {
 
 let native: Natives;
 
+/** The bytes as text, as browsers decode UTF-8: one leading byte order mark dropped. Swift's
+ *  String(decoding:as:) keeps it, and a record saved with one would not parse (US-25 AC11r). */
+function decoded(bytes: ArrayBuffer): string {
+  const text = native.utf8Decode(bytes);
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 class ShimDOMException extends Error {
   constructor(message = '', name = 'Error') {
     super(message);
@@ -153,7 +160,7 @@ class ShimBlob {
     return bufferOf(this.bytes);
   }
   async text(): Promise<string> {
-    return native.utf8Decode(bufferOf(this.bytes));
+    return decoded(bufferOf(this.bytes));
   }
 }
 
@@ -234,7 +241,7 @@ class ShimResponse {
     return this.body.slice(0);
   }
   async text(): Promise<string> {
-    return native.utf8Decode(this.body.slice(0));
+    return decoded(this.body.slice(0));
   }
   async json(): Promise<unknown> {
     return JSON.parse(await this.text());
@@ -286,7 +293,7 @@ class ShimTextEncoder {
 class ShimTextDecoder {
   readonly encoding = 'utf-8';
   decode(bytes?: ArrayBuffer | ArrayBufferView): string {
-    return bytes == null ? '' : native.utf8Decode(bufferOf(bytes));
+    return bytes == null ? '' : decoded(bufferOf(bytes));
   }
 }
 

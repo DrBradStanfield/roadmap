@@ -10,8 +10,7 @@ import { calculateHealthResults, getBMICategory } from './calculations';
 import { screeningForm } from './input-form';
 import { recordMedicationForm } from './record-medication-form';
 import { SUGGESTION_EVIDENCE } from './evidence';
-import { planSections } from './plan-sections';
-import { usProductSections } from './us-products';
+import { usListCards } from './us-list-cards.test-helpers';
 import { limitRepresentative } from './lab-limits';
 import { toCanonicalValue, type UnitSystem } from './units';
 import type { HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, Suggestion } from './types';
@@ -250,7 +249,7 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
     expect(SUGGESTION_EVIDENCE['skin-retinoid'].reason).toMatch(/^Retinoids \(vitamin A derivatives\) are a well-studied topical treatment for skin ageing\./);
   });
 
-  it('K3, K4: only omega-3 names Dr Brad and both markets keep the same multivitamin advice', () => {
+  it('K3, K4: only omega-3 names Dr Brad; beside a product the US multivitamin keeps the trial, the warfarin line and USPSTF (US-80 AC9)', () => {
     const results = calculateHealthResults({ heightCm: 175, sex: 'male', birthYear: 1986 }, 'si', undefined, undefined, undefined, NOW);
     const cards = results.suggestions;
     expect(card(cards, 'supplement-omega3').description).toContain('Dr Brad thinks it is reasonable for adults to consider up to 1 g a day');
@@ -258,9 +257,11 @@ describe('US-07 AC27: colorectal order, skin, supplements, form', () => {
     expect(general.description).toMatch(/compared with placebo\. If you take Warfarin /);
     expect(general.description).not.toMatch(/guideline|Dr Brad/i);
     expect(general.references!.map((r) => r.url)).toContain(USPSTF_2022);
-    const us = usProductSections(planSections(cards), results, true, 'web')!
-      .flatMap((s) => s.cards).flatMap((c) => c.suggestions).find((s) => s.id === 'supplement-micronutrient-base')!;
-    expect(us.description).toBe(general.description);
+    const us = usListCards(cards, results).find((s) => s.id === 'supplement-micronutrient-base')!;
+    // US-80 AC9 (owner's ruling 2026-12-21, reverses US-61 AC2's 2026-12-18 amendment): no cognition finding beside a product.
+    expect(general.description.startsWith(us.description.slice(0, us.description.indexOf(' If you take Warfarin')))).toBe(true);
+    expect(us.description).toMatch(/or a placebo\. If you take Warfarin /);
+    expect(us.description).not.toMatch(/cognition|memory/i);
     expect(us.description).not.toContain('Dr Brad');
     expect(us.references!.map((r) => r.url)).toContain(USPSTF_2022);
     expect(us.references!.map((r) => r.label).join(' ')).not.toMatch(/cancer|cardiovascular|heart/i);

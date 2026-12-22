@@ -27,7 +27,7 @@ export const IPHONE_INPUTS = {
   onboarding: ['onboarding-steps.ts'],
   /** Chat with record access: the payload builder the chat door sends (not chat-context.ts, the server half), the saved conversations, and the chat's proposed edits with their escalation answer lists. */
   chat: [
-    'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
+    'chat-edit-dose.ts', 'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
     'chat-payload.ts', 'chat-save.ts', 'chat-session.ts', 'escalation-options.ts',
   ],
   /** Cloud sync and the phone's record session: adapters, merge-on-write, erase. */
@@ -63,8 +63,8 @@ export const IPHONE_INPUTS = {
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',
     ...RECORD_SCREEN_INPUTS,
     'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-test-sheet.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
-    'state-edits.ts', 'supplement-dose.ts', 'supplement-sheet.ts', 'typed-number.ts', 'types.ts',
-    'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',
+    'state-edits.ts', 'supplement-dose.ts', 'supplement-list.ts', 'supplement-sheet.ts', 'typed-number.ts', 'types.ts',
+    'us-product-cards.ts', 'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',
   ],
 };
 

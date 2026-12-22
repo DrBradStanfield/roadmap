@@ -71,6 +71,7 @@ async function seed(): Promise<void> {
   await seedGuest({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, [['weight', 80]]);
 }
 
+// US-80: "Taurine" became a preset (the suggested list's key), so the custom name here is "Ginger root".
 describe('US-06: collision-safe custom supplement additions', () => {
   it('keeps β-alanine and alanine with separate doses across save, reload and edit', async () => {
     await seed();
@@ -117,33 +118,33 @@ describe('US-06: collision-safe custom supplement additions', () => {
   it('reuses the same custom name across repeated add, stop, restart and reload', async () => {
     await seed();
     const view = await page();
-    addCustom(view.container, 'Taurine');
-    dose(view.container, 'Taurine', 1, 'g');
+    addCustom(view.container, 'Ginger root');
+    dose(view.container, 'Ginger root', 1, 'g');
     await settle();
     const before = await persisted();
     const original = before.supplements[0];
     // An active name is not offered again, as an active preset is not (US-06 AC1a).
-    fireEvent.change(search(view.container), { target: { value: ' taurine ' } });
+    fireEvent.change(search(view.container), { target: { value: ' ginger root ' } });
     expect(view.container.querySelector('.supplement-custom')).toBeNull();
     fireEvent.change(search(view.container), { target: { value: '' } });
     expect(view.container.querySelectorAll('.supplement-row')).toHaveLength(1);
-    expect(row(view.container, 'Taurine').querySelector<HTMLInputElement>('.supplement-dose')!.value).toBe('1');
-    dose(view.container, 'Taurine', 2, 'g');
+    expect(row(view.container, 'Ginger root').querySelector<HTMLInputElement>('.supplement-dose')!.value).toBe('1');
+    dose(view.container, 'Ginger root', 2, 'g');
     await settle();
-    fireEvent.click(row(view.container, 'Taurine').querySelector('.supplement-remove')!);
+    fireEvent.click(row(view.container, 'Ginger root').querySelector('.supplement-row .supplement-tick') /* US-80 AC13: its tick stops it */!);
     // The restart keeps the stored spelling (US-06 AC1a).
-    addCustom(view.container, 'TAURINE');
-    dose(view.container, 'Taurine', 3, 'g');
+    addCustom(view.container, 'GINGER ROOT');
+    dose(view.container, 'Ginger root', 3, 'g');
     await settle();
     view.unmount();
     await initRoadmapStore(new LocalStorageAdapter());
     const reloaded = await page();
     expect(reloaded.container.querySelectorAll('.supplement-row')).toHaveLength(1);
-    dose(reloaded.container, 'Taurine', 4, 'g');
+    dose(reloaded.container, 'Ginger root', 4, 'g');
     await settle();
     const after = await persisted();
     expect(after.supplements).toEqual([expect.objectContaining({
-      id: original.id, supplementKey: original.supplementKey, supplementName: 'Taurine', startedAt: original.startedAt,
+      id: original.id, supplementKey: original.supplementKey, supplementName: 'Ginger root', startedAt: original.startedAt,
       status: 'active', doseValue: 4, doseUnit: 'g',
     })]);
     expect(after.supplementHistory).toEqual(expect.arrayContaining(before.supplementHistory));
@@ -155,13 +156,13 @@ describe('US-06: collision-safe custom supplement additions', () => {
   it('keeps noncolliding names on their existing normalized keys', async () => {
     await seed();
     const view = await page();
-    addCustom(view.container, 'Taurine');
-    dose(view.container, 'Taurine', 1, 'g');
+    addCustom(view.container, 'Ginger root');
+    dose(view.container, 'Ginger root', 1, 'g');
     addCustom(view.container, "Lion's Mane");
     dose(view.container, "Lion's Mane", 500, 'mg');
     await settle();
     expect((await persisted()).supplements).toEqual(expect.arrayContaining([
-      expect.objectContaining({ supplementKey: 'custom_taurine', supplementName: 'Taurine', doseValue: 1, doseUnit: 'g' }),
+      expect.objectContaining({ supplementKey: 'custom_ginger_root', supplementName: 'Ginger root', doseValue: 1, doseUnit: 'g' }),
       expect.objectContaining({ supplementKey: 'custom_lion_s_mane', supplementName: "Lion's Mane", doseValue: 500, doseUnit: 'mg' }),
     ]));
     expect((await persisted()).supplements).toHaveLength(2);
@@ -207,7 +208,7 @@ describe('US-06: collision-safe custom supplement additions', () => {
     const original = (await persisted()).supplements[0];
     const view = await page();
     await waitFor(() => expect(view.container.querySelectorAll('.supplement-row')).toHaveLength(1));
-    fireEvent.click(row(view.container, 'β-alanine').querySelector('.supplement-remove')!);
+    fireEvent.click(row(view.container, 'β-alanine').querySelector('.supplement-row .supplement-tick') /* US-80 AC13: its tick stops it */!);
     addCustom(view.container, 'alanine');
     dose(view.container, 'alanine', 500, 'mg');
     await settle();
@@ -224,12 +225,12 @@ describe('US-06: collision-safe custom supplement additions', () => {
   it('keeps a remove made within the dose save delay across reload', async () => {
     await seed();
     const view = await page();
-    addCustom(view.container, 'Taurine');
+    addCustom(view.container, 'Ginger root');
     await settle();
-    dose(view.container, 'Taurine', 2, 'g');
-    fireEvent.click(row(view.container, 'Taurine').querySelector('.supplement-remove')!);
+    dose(view.container, 'Ginger root', 2, 'g');
+    fireEvent.click(row(view.container, 'Ginger root').querySelector('.supplement-row .supplement-tick') /* US-80 AC13: its tick stops it */!);
     await settle();
-    expect((await persisted()).supplements).toEqual([expect.objectContaining({ supplementKey: 'custom_taurine', status: 'stopped' })]);
+    expect((await persisted()).supplements).toEqual([expect.objectContaining({ supplementKey: 'custom_ginger_root', status: 'stopped' })]);
     view.unmount();
     await initRoadmapStore(new LocalStorageAdapter());
     const reloaded = await page();

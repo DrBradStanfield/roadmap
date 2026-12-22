@@ -15,7 +15,7 @@ import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { createEmptyFile, createMeasurement, type FileLabValue, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
-import { medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs } from '@roadmap/health-core/mappings';
+import { medicationsToInputs, mergeLongitudinalInputs, rawDose, screeningsToInputs } from '@roadmap/health-core/mappings';
 import { localDay, mergeFiles } from '@roadmap/health-core/merge';
 import { migrateFile } from '@roadmap/health-core/migrate';
 import { toOldShape } from '@roadmap/health-core/blood-tests';
@@ -132,11 +132,11 @@ function webPlanAndChat(file: RoadmapFile, web: Partial<HealthInputs>) {
 describe('US-30 AC2 — the CLI computes what the widget computes', () => {
   it('derives byte-identical inputs from the same record file', async () => {
     const file = fixture();
-    expect(derivePlanInputs(file).inputs).toEqual(await widgetInputs(file));
+    expect(derivePlanInputs(file, rawDose).inputs).toEqual(await widgetInputs(file));
   });
 
   it('uses the newest active value per metric, not an older one (US-07 AC4)', () => {
-    const { inputs } = derivePlanInputs(fixture());
+    const { inputs } = derivePlanInputs(fixture(), rawDose);
     expect(inputs.ldlC).toBe(2.1);
     expect(inputs.totalCholesterol).toBe(4.4);
   });
@@ -149,7 +149,7 @@ describe('US-30 AC2 — the CLI computes what the widget computes', () => {
     const widget = calculateHealthResults(
       (await widgetInputs(file)) as HealthInputs,
       'si',
-      medicationsToInputs(latest.medications),
+      medicationsToInputs(latest.medications, rawDose),
       screeningsToInputs(latest.screenings),
     );
     const cli = computePlan(file, NOW).results;

@@ -6,9 +6,6 @@
 import { useState, type ReactNode } from 'react';
 import type { HealthResults } from '@roadmap/health-core/types';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
-import { getMarketCountry } from '../lib/market-country';
-import { SHOPIFY_SURFACE } from '../lib/build-flags';
-import { usProductSections } from '@roadmap/health-core/us-products';
 import { planSections, topicSections } from '@roadmap/health-core/plan-sections';
 import { OpenEvidenceContext, PlanCardList, QuickStats } from '../components/PlanCards';
 import { usePlanView } from '../components/ResultsPanel';
@@ -35,8 +32,8 @@ export function PlanHost({ readReport, results, isValid, tiles = [], showEmailCa
 }) {
   // A successful Delete here moves the erase, as useErase does.
   const [erased, setErased] = useState(0);
-  const plain = planSections(results?.suggestions ?? []);
-  const sections = (SHOPIFY_SURFACE && results && usProductSections(plain, results, getMarketCountry() === 'US', 'web')) || plain;
+  // US-80: the web draws no product on a plan card; the Supplements list holds them (SupplementsSection).
+  const sections = planSections(results?.suggestions ?? []);
   const layout = topicSections(sections, NO_FORMS);
   const plan = usePlanView({ readReport, layout, planned: isValid && !!results, knownMinor: !!results?.knownMinor, shownErase: `${shownErase}:${erased}`, showEmailCapture, formStage, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal });
   const planned = isValid && !!results;
@@ -48,7 +45,6 @@ export function PlanHost({ readReport, results, isValid, tiles = [], showEmailCa
           <section key={section.topic} data-topic={section.topic}>
             <h3>{section.title}</h3>
             <PlanCardList cards={section.cards} ids={section.cards.map((_, i) => `mh-card-${section.topic}-${i}`)} plan={plan}/>
-            {section.ownershipLine && <p className="us-ownership no-print">{section.ownershipLine}</p>}
           </section>
         ))}
         {plan.pdf}

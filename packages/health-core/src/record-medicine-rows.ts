@@ -9,6 +9,7 @@ import type { FileMedication } from './roadmap-file';
 import type { RecordDrugKey } from './record-writes';
 import type { MedicationSave } from './state-edits';
 import { MEDICATION_TEXT as T } from './medication-fields';
+import { savedDoseMg } from './chat-edit-dose';
 import { BEMPEDOIC_ACID_OPTIONS, GLP1_DRUGS, GLP1_NAMES, METFORMIN_OPTIONS, SGLT2I_DRUGS, SGLT2I_NAMES, STATIN_DRUGS, STATIN_NAMES } from './types';
 
 export type MedicineStatus = 'notTaking' | 'taking' | 'notTolerated';
@@ -83,12 +84,15 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   const choice = spec.choices.find((c) => c.value === stored) ?? (spec.key === 'glp1' && value === 'other' ? { value, label: 'Other GLP-1', doses: [] } : undefined);
   if (!choice) return nothing;
   if (spec.key === 'metformin') return { ...base, status: 'taking', summary: choice.label, drug: stored, dose: null };
-  const dose = held?.doseValue ?? null;
+  const saved = held?.doseValue ?? null;
+  // The dose in mg (US-67 AC9); a microgram dose that is no plausible dose reads as none, and the row shows it as saved.
+  const dose = held ? savedDoseMg(held) : null;
   // One-medicine classes show the dose alone ("10 mg"), or "Taking" with none; others the medicine, then its dose.
   // The row names the generic alone ("Semaglutide injection 1 mg"); the sheet lists the brands in brackets.
   const name = spec.choices.length > 1 || value === 'other' ? choice.label.replace(/\s*\(.*\)$/, '') : null;
   const unit = spec.typedDose ? 'mg' : held?.doseUnit || 'mg';
-  const summary = [name, dose == null ? null : `${dose} ${unit}`].filter(Boolean).join(' ') || 'Taking';
+  const shown = dose != null ? `${dose} ${unit}` : saved != null ? `${saved} ${held?.doseUnit?.trim() ?? ''}`.trim() : null;
+  const summary = [name, shown].filter(Boolean).join(' ') || 'Taking';
   return { ...base, status: 'taking', summary, drug: stored, dose, ...(unit !== 'mg' && { doseUnit: unit }) };
 }
 
