@@ -28,6 +28,9 @@ actor LiveHistory {
     /// Writes and removals so far, and how many ran on the main thread (tests).
     private(set) var writes = 0
     private(set) var writesOnMain = 0
+    private var saved: SavedDays?
+    /// Counts `removeAll`s: a save that began before one keeps nothing.
+    private(set) var wipes = 0
 
     init(folder: URL?) {
         self.folder = folder
@@ -166,6 +169,25 @@ actor LiveHistory {
         return LiveMaths.nights(segments, calendar: calendar)
     }
 
+    // MARK: The days saved to the person's own cloud (US-81)
+
+    func savedDays() -> SavedDays? {
+        if saved == nil { saved = read(SavedDays.self, from: Self.savedFile).flatMap { $0.version == SavedDays.current ? $0 : nil } }
+        return saved
+    }
+
+    func keepSaved(_ next: SavedDays, after wipe: Int) {
+        guard wipe == wipes, next != savedDays() else { return }
+        saved = next
+        write(next, to: Self.savedFile)
+    }
+
+    func forgetSaved() {
+        wipes += 1
+        saved = nil
+        delete(Self.savedFile)
+    }
+
     // MARK: Removal
 
     /// Health holds none of `metric`: its kept history and hours go (AC2).
@@ -196,11 +218,13 @@ actor LiveHistory {
     func removeAll() {
         for metric in LiveMetric.allCases { remove(metric) }
         for name in Self.dropped { delete(name) }
+        forgetSaved()
     }
 
     // MARK: Files
 
     private static let sleepFile = "history-sleep.json"
+    private static let savedFile = "saved-days.json"
     private static func daysFile(_ metric: LiveMetric) -> String { "history-\(metric.rawValue).json" }
     private static func hoursFile(_ metric: LiveMetric) -> String { "hours-\(metric.rawValue).json" }
 

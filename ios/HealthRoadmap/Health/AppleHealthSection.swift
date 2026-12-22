@@ -7,6 +7,7 @@ struct AppleHealthSection: View {
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
     /// US-56: the live cards' disclosure lives here now (My health, round 4), said once.
     @Environment(LiveHealth.self) private var live: LiveHealth?
+    @Environment(AppleHealthDays.self) private var days: AppleHealthDays?
 
     var body: some View {
         if let health, health.status != .unavailable {
@@ -21,6 +22,7 @@ struct AppleHealthSection: View {
                         Label("Connect Apple Health", systemImage: "heart.text.square")
                     }
                 }
+                if health.connected, let days, let provider = days.provider { HealthDaysRow(days: days, provider: provider) }
                 recordsRow(health)
             } header: {
                 SectionTitle.appleHealth()
@@ -32,7 +34,7 @@ struct AppleHealthSection: View {
                     // Seen once it was drawn and the person leaves (US-72 AC18).
                     if health.undatedFooter { Text(Self.undated).onDisappear { health.undatedSeen() } }
                     Text("Weight, height, waist and blood pressure come in from Apple Health. Values you type here go to Apple Health. A value you typed is never replaced by Apple Health, and deleting a reading in Apple Health leaves it here.")
-                    if live?.available == true { Text(LiveFooter.cards) }
+                    if live?.available == true { Text(cardsLine) }
                 }
             }
         } else if health != nil || live?.available == true {
@@ -41,9 +43,14 @@ struct AppleHealthSection: View {
             } header: {
                 SectionTitle.appleHealth()
             } footer: {
-                if live?.available == true { Text(LiveFooter.cards) }
+                if live?.available == true { Text(cardsLine) }
             }
         }
+    }
+
+    private var cardsLine: String {
+        guard let days, days.isOn, let provider = days.provider else { return LiveFooter.cards }
+        return "\(HealthDaysText.kept(provider.label)) \(LiveFooter.access)"
     }
 
     private func recordsRow(_ health: AppleHealthSync) -> some View {

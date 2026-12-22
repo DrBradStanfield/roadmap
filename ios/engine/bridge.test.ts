@@ -109,8 +109,8 @@ describe('bridge contract (US-25 AC18)', () => {
         lpaUnit: 'nmol/L', choicesJson: '{}' })],
       shape: { kind: 'string', rowIds: ['string'], title: 'string' },
     },
-    // With no cloud open it answers the cloud failure not-open; its answers are pinned in apple-health-days.test.ts.
-    appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'erase' })], notOpen: true, envelope: true },
+    // With no cloud open every other request answers not-open; its answers are pinned in apple-health-days.test.ts.
+    appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'status', erase: '[0,null]' })], notOpen: true, envelope: true },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8

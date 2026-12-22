@@ -148,6 +148,8 @@ describe('US-81 the iPhone\'s apple-health.json door', () => {
     await a.eraseRecord();
     dropbox.healthAnswers = false;
     expect((await a.eraseDays()).warning).toContain('could not be deleted just now');
+    await a.engine.cloudClose(false);
+    expect((await a.eraseDays()).warning).toContain('could not be deleted just now');
   });
 
   it('AC6 AC7 every Drive copy is emptied', async () => {

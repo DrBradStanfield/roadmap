@@ -14,7 +14,8 @@ struct HealthRoadmapApp: App {
                 LaunchView()
             case .ready(let parts):
                 RootView(engine: parts.engine, store: parts.store, sync: parts.sync, chat: parts.chat)
-                    .environment(parts.reminders).environment(parts.reminderTaps).environment(parts.health).environment(parts.eraser).environment(parts.live)
+                    .environment(parts.reminders).environment(parts.reminderTaps).environment(parts.health).environment(parts.eraser).environment(parts.live).environment(parts.days)
+                    .modifier(SavesHealthDays(days: parts.days))
                     .task { await parts.sync.start() }
                     // Initial: the app may have come on screen while its parts were built.
                     .onChange(of: scenePhase, initial: true) { _, phase in follow(phase, parts) }
@@ -206,6 +207,8 @@ struct AppParts {
         #endif
         return LiveHealth(store: LiveHealthKitStore(calendar: calendar), calendar: calendar, kept: try? LiveHealth.keptFile())
     }()
+    /// US-81: the live readings' days, saved to the person's own cloud once they say yes.
+    let days: AppleHealthDays
     /// The chat history file: Chat's list and the eraser's tombstones, one store.
     let chat: ChatHistoryStore
     let eraser: DataEraser
@@ -246,6 +249,9 @@ struct AppParts {
         sync = CloudSync(engine: engine, store: store, oauth: oauth, reminders: reminders)
         let sync = self.sync
         health = AppleHealthSync(store: store, engine: engine, client: client, live: live) { await sync.syncNow() }
+        let days = AppleHealthDays(store: store, sync: sync, live: live, door: engine)
+        self.days = days
+        health.afterDelivery = { await days.save() }
         health.start()
         chat = ChatHistoryStore(engine: engine, folder: folder, deviceId: store.deviceId)
         eraser = DataEraser(store: store, sync: sync, chat: chat, reminders: reminders, health: health, live: live)

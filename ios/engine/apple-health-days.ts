@@ -100,6 +100,7 @@ export function appleHealthDays(requestText: string): Promise<AppleHealthDaysAns
   const request = requestSchema.parse(JSON.parse(requestText));
   const at = open;
   const run = queue.then(async () => {
+    if (request.kind === 'erase' && (!at || open !== at)) return { kind: 'erased' as const, warning: APPLE_HEALTH_WARNING.unreached };
     if (!at || open !== at) throw new CloudFailure('not-open', NOT_OPEN);
     try {
       return await answer(at, request);

@@ -32,7 +32,7 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['request', text]],
     result: APPLE_HEALTH_DAYS_ANSWER,
-    returns: "US-81: a Promise of whose apple-health.json is, {kind}: \"off\", \"mine\", \"other\" (another phone writes it) or \"recordChanged\" (the open record is at another erase), after a status, turnOn, takeOver, save or turnOff request naming the erase identity the app showed; or {kind: \"erased\", warning} after an erase request. A cloud that cannot be read or written, or none open, is its cloud failure. An engine before it has no such door: the app offers no saving.",
+    returns: "US-81: a Promise of whose apple-health.json is, {kind}: \"off\", \"mine\", \"other\" (another phone writes it) or \"recordChanged\" (the open record is at another erase), after a status, turnOn, takeOver, save or turnOff request naming the erase identity the app showed; or {kind: \"erased\", warning} after an erase request. A cloud that cannot be read or written, or none open, is its cloud failure. An engine before it has no such door: the app's switch says it could not be turned on.",
   },
   labSearchJson: {
     kind: 'sync',

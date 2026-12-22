@@ -84,14 +84,16 @@ final class CloudSync: CloudPort {
     }
 
     let reminders: ReminderScheduler?
-    private let engine: HealthEngine
+    let engine: HealthEngine
+    let emailReminders: ReminderCancelClient
     private let store: RecordStore
     private let oauth: OAuthClient
     private let files: SyncFiles
     private let phone: PhoneFiles
 
-    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient, reminders: ReminderScheduler? = nil) {
+    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient, reminders: ReminderScheduler? = nil, emailReminders: ReminderCancelClient = ReminderCancelClient()) {
         self.reminders = reminders
+        self.emailReminders = emailReminders
         self.engine = engine
         self.store = store
         self.oauth = oauth
@@ -210,7 +212,7 @@ final class CloudSync: CloudPort {
         send(.eraseEnded(session: session, result.success ? .done : .failed(SyncProblem(kind: .unreachable)), at: .now))
         // Done once the screen shows the erased record.
         await shown?.value
-        return result
+        return await emptyHealthDays(after: result)
     }
 
     /// What the engine says of an erase made here, asked at a Disconnect tap (US-25 AC35); nil
