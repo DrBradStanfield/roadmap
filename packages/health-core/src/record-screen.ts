@@ -23,18 +23,15 @@ import { knownMinorOf } from './calc-basic';
 import { withAppAlcoholQuestion } from './alcohol-question-words';
 import { placeQuestionCards } from './library/question-cards';
 
-/** A record that cannot be planned: no usable height, as health-core's full plan refuses it too. */
 export class RecordPlanError extends Error {
   // Keep the prefix in the phone's serialized error and in planJson failures.
   override name = 'PlanError';
 }
 
-/** The record plan for a record (health-core computeRecordPlan, US-77), or a RecordPlanError. */
 export function recordPlanOf(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs): RecordPlan {
   return recordPlanParts(file, nowIso, choices, derived).plan;
 }
 
-/** The record plan with the eGFR its potassium gate read, which only the supplement list reads (US-80 AC26). */
 function recordPlanParts(file: RoadmapFile, nowIso: string, choices: UnitChoices, derived?: PlanInputs) {
   const now = new Date(nowIso);
   const parts = recordPlanWithKidney(file, now, choices, derived ?? derivePlanInputs(file, rawDose, now));
@@ -42,9 +39,8 @@ function recordPlanParts(file: RoadmapFile, nowIso: string, choices: UnitChoices
   return parts;
 }
 
-/** The question cards and where each sits: `layout` is the screen's plan.topics, none when the plan or its layout
- *  could not be made, and then no card sits among plan cards. A known minor is told by the birth data alone, so it
- *  holds with no plan too. Undefined only when even the birth data cannot be read; the app then shows no question row. */
+// A known minor is determined from birth data even without a plan.
+// Undefined means the app shows no question row.
 function questionsOf(file: RoadmapFile, nowIso: string, layout: TopicLayout | undefined, derived: PlanInputs | undefined) {
   try {
     const now = new Date(nowIso);
@@ -55,15 +51,12 @@ function questionsOf(file: RoadmapFile, nowIso: string, layout: TopicLayout | un
   }
 }
 
-/** The caller supplies its navigation ids, document presentation and product selection.
- *  The phone also reports elapsed plan time and a migrated copy of the original record. */
 export interface RecordScreenOptions<Documents> {
   idOf: Parameters<typeof phonePlanRows>[2];
   documentShelf: (file: RoadmapFile) => Documents;
-  /** Session wording for the reduce-alcohol card, when present. */
+  // Session wording for the reduce-alcohol card.
   alcoholQuestion?: Parameters<typeof withAppAlcoholQuestion>[1];
-  /** US-80: the suggested supplement list with products, when the caller may show them (us-products.ts
-   *  productSupplementMenu); null or absent, or a null answer, gives the generic list. */
+  // Supply products only when the caller may show them. A null result gives the generic list.
   supplementMenu?: ((suggestions: readonly Suggestion[], measures: RecordPlan['measures'], drinkWarning: DrinkWarningRecord) => SupplementMenu | null) | null;
   startTimer?: () => () => number;
   movedRecord?: () => string | null;
@@ -73,7 +66,6 @@ const state = Symbol('record screen');
 type ProjectedDraft = ReturnType<typeof projectRecordDraft>;
 type AssemblyOptions = Omit<RecordScreenOptions<unknown>, 'documentShelf'>;
 
-/** Keep the saved rows and the projection basis together for one record, instant and unit selection. */
 export function prepareRecordScreen<Documents>(
   file: RoadmapFile, nowIso: string, choices: UnitChoices,
   { documentShelf, startTimer }: Pick<RecordScreenOptions<Documents>, 'documentShelf' | 'startTimer'>,
@@ -95,7 +87,6 @@ export function prepareRecordScreen<Documents>(
   const fixed = {
     documents: documentShelf(file), screeningHistory: screeningHistories(file),
     screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(),
-    // Every section's heading and shortcut word, so no client keeps its own (US-73 AC23).
     topicLabels: TOPICS,
   };
   return {
@@ -134,22 +125,19 @@ export function assembleRecordScreen<Documents>(
   try {
     if (!derived) throw prepared[state].failure;
     const elapsed = startTimer?.();
-    // Let computeRecordPlan validate height before deriving labs, then reuse them for drafts.
+    // Validate height before deriving labs, then cache labs on saved for drafts.
     const { plan, eGFR } = recordPlanParts(file, nowIso, choices, derived);
     if (saved) saved.labs = plan.labs;
     let tiles: StatTile[] = [];
     try {
       tiles = recordTiles(plan, choices);
     } catch {
-      // tiles stay empty
     }
     const sections = planSections(alcoholQuestion === undefined
       ? plan.suggestions
       : withAppAlcoholQuestion(plan.suggestions, alcoholQuestion));
     const suggestions = sections.flatMap((section) => section.cards.flatMap((card) => card.suggestions));
-    // What the drink's warning names (US-80 AC26, AC27), read here only when a product list may be drawn.
     menu = productMenu?.(suggestions, plan.measures, { eGFR, potassiumMedicine: potassiumRaisingMedicineRecorded(file, nowIso) }) ?? supplementMenu(suggestions);
-    // Dr Brad's screening views: the same fixed notes on every plan, drawn after their screening's cards (US-77).
     view = { sections, tiles, screeningViews: plan.screeningViews, ...(elapsed && { ms: inputMs + elapsed() }) };
   } catch (error) {
     view = { error: String(error), planError: error instanceof RecordPlanError };
@@ -157,7 +145,6 @@ export function assembleRecordScreen<Documents>(
   const rows = draft ? draftRows(prepared[state], draft) : prepared[state].rows;
   const data = {
     ...rows, ...fixed,
-    // US-80: the suggested list as the record ticks it; none when there is no plan, and the app draws today's section.
     supplements: menu ? { ...rows.supplements, list: shownSupplements(menu, file.supplements) } : rows.supplements,
     planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : [], idOf),
   };
@@ -165,7 +152,6 @@ export function assembleRecordScreen<Documents>(
     try {
       view.topics = topicSections(view.sections, data);
     } catch {
-      // no topics: the app draws the sections
     }
   }
   const moved = movedRecord?.();

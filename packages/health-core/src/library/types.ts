@@ -1,9 +1,5 @@
-/**
- * The reference library's shapes: static pages of general education, the same
- * for every reader. Pure data: nothing here reads a person's record.
- */
 
-/** The label every view block shows: where Dr Brad's own view departs from guidelines. */
+// A view marks where Dr Brad's own view departs from guidelines.
 export const VIEW_LABEL = "Dr Brad's view";
 
 export type LibraryGroup = 'Heart and metabolism' | 'Everyday' | 'Screening' | 'Getting care';
@@ -42,7 +38,6 @@ export interface LibraryPage {
   readonly sources: readonly LibrarySource[];
 }
 
-/** A view block, labelled the one way. */
 export const view = (...paragraphs: string[]): LibraryBlock => ({ kind: 'view', label: VIEW_LABEL, paragraphs });
 export const p = (text: string): LibraryBlock => ({ kind: 'paragraph', text });
 export const bullets = (...items: string[]): LibraryBlock => ({ kind: 'bullets', items });

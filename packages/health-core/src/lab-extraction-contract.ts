@@ -1,83 +1,54 @@
-/**
- * What the extraction model is asked for and what it returns: the result types and the unified system prompt.
- * Moved out of lab-extraction.ts unchanged (US-64, lead A2-8); that file
- * re-exports it, so old import paths keep working.
- */
 import { type UnitSystem } from './units';
 import { LAB_CATALOG, LAB_GROUPS, labTestLabel } from './lab-catalog';
 import { DOCUMENT_TYPES } from './validation';
 import { type Comparator } from './lab-limits';
 import { CORE_METRIC_ALIASES, VALID_METRICS } from './lab-extraction-units';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/** What we return to the client (after unit resolution) */
 export interface ExtractedValue {
   metric: string;
   valueSI: number;
   displayValue: number;
   displayUnit: string;
-  /** Which unit system displayUnit/displayValue belong to. Lets the
-   *  review-time edit UI recompute valueSI client-side without a round-trip. */
   displaySystem: UnitSystem;
   confidence: 'high' | 'medium' | 'low';
   question?: string;
-  /** The name as the report printed it, when a caller read the report itself (US-36 AC3). */
   printedName?: string;
-  /** This value's own day, when it differs from the file's (US-36 AC1 `recordedAt`),
-   *  or `UNDATED_PREVIOUS` for a previous column that prints no full day (US-12 AC14). */
+  // This value's own day when it differs from the file's, or `UNDATED_PREVIOUS`.
   recordedAt?: string;
-  /** YYYY-MM, only beside `UNDATED_PREVIOUS`: the month a month-only previous
-   *  column printed, so the review can name it. Never a day (US-12 AC14). */
+  // YYYY-MM, only beside `UNDATED_PREVIOUS`. Never a day.
   printedMonth?: string;
-  /** The printed unit was blank or unknown, so `resolveUnit` guessed it from the number (US-12 AC16). */
+  // `resolveUnit` guessed a blank or unknown unit from the number.
   unitGuessed?: true;
-  /** The result was printed as a limit ("> 60"): the values are its bound (US-12 AC20). */
+  // Both values are bounds when the result is a limit.
   comparator?: Comparator;
 }
 
-/** A lab row the extractor would not convert or save: a creatinine whose unit
- *  is still unknown after its clean-up (US-12 AC15). Listed under "Not saved". */
 export interface RefusedLabValue {
   metric: string;
   value: number;
-  /** As printed; "" when none was. */
+  // As printed. Empty when no unit was printed.
   unit: string;
   reason: string;
   recordedAt?: string;
   printedMonth?: string;
 }
 
-/** Why a lab row was left out unread (US-12 AC19): it could not be read as a
- *  number. A result printed as a limit is saved since AC20, so it is never here. */
 export type UnreadReason = 'unreadable';
 
-/** A lab row the parse left out, by its test's name and why: never its value
- *  (US-12 AC19), so the person knows which result to look for. */
+// Never include the unread value.
 export interface UnreadLabValue {
-  /** "" when the row names no test: kept for its day, counted, never shown. */
+  // An unnamed row is counted but never shown.
   name: string;
   reason: UnreadReason;
-  /** The row's own day, as on a value (AC12, AC14): only a column whose
-   *  values are offered has its unread rows named. */
+  // Name unread rows only for columns whose values are offered.
   recordedAt?: string;
 }
 
-/** The words both review screens show for each reason (US-12 AC19). */
 const UNREAD_REASON_TEXT: Record<UnreadReason, string> = {
   unreadable: 'could not be read',
 };
 
-/**
- * What "Not saved" says (US-12 AC19): each test once, under its own label,
- * with every reason it was not saved for; tests with the same reasons share a
- * line ("HDL Cholesterol, Lp(a)": "printed as a limit"), so no two lines
- * share a label. `refusedValues` (AC15) joins only where the surface lists
- * them in one place (the iPhone). `otherCount` is the dropped rows that name
- * no test.
- */
+// `otherCount` counts dropped rows that name no test.
 export function unreadLines({ droppedValueCount = 0, unreadValues = [], refusedValues = [] }: Pick<UnifiedExtractionResult, 'droppedValueCount' | 'unreadValues' | 'refusedValues'>): { lines: Array<{ label: string; reason: string }>; otherCount: number } {
   const reasons = new Map<string, string[]>();
   const add = (label: string, reason: string) => {
@@ -86,7 +57,7 @@ export function unreadLines({ droppedValueCount = 0, unreadValues = [], refusedV
   };
   for (const v of refusedValues) add(labTestLabel(v.metric), v.reason);
   const named = unreadValues.filter(v => v.name);
-  // A server from before US-12 AC20 may still send `limit`: read any word this build does not know as unreadable.
+  // Older servers may send unknown reasons; fall back to unreadable.
   for (const v of named) add(labTestLabel(v.name), UNREAD_REASON_TEXT[v.reason] ?? UNREAD_REASON_TEXT.unreadable);
   const labelsByReason = new Map<string, string[]>();
   for (const [label, why] of reasons) {
@@ -99,20 +70,10 @@ export function unreadLines({ droppedValueCount = 0, unreadValues = [], refusedV
   };
 }
 
-/**
- * `recordedAt` for a value from a previous-results column that prints no full
- * day: no date, or a month only (US-12 AC14). A reserved string, not a new field: every guard that keeps
- * own-dated values off a path already tests `recordedAt` (the route's strip
- * without `ownDates`, the connector's `previousColumn`), and a reader that
- * takes it for a day finds no date in it. Only the `full` prompt asks for it.
- */
+// A previous column with no date or only a month. Only `full` asks for it.
 export const UNDATED_PREVIOUS = 'undated';
 
-/**
- * Content block from the client. `pdf` is the connector's route (US-35 AC5):
- * a whole PDF, base64, read by the model as pages — the website's route keeps
- * sending `text` and `image`, so its request schema is untouched.
- */
+// The connector sends a whole PDF as base64.
 export interface PageContent {
   type: 'text' | 'image' | 'pdf';
   content: string;
@@ -123,22 +84,16 @@ export interface DocumentResult {
   classification: string;
   title: string;
   documentDate: string | null;
-  /** The whole document as markdown in `full` mode; empty in `metadata` mode (the connector, US-35 AC5). */
+  // The whole document as markdown in `full` mode. Empty in `metadata` mode.
   contentMarkdown: string;
-  /** One line, `metadata` mode only: what the document is about, bounded downstream like `title`. */
+  // One line in `metadata` mode only.
   summary?: string;
   metadata: Record<string, unknown>;
 }
 
-/**
- * How much of a non-lab document the model is asked for. The website keeps
- * the text (`full`); the connector files metadata only and would throw a
- * transcription away, so it asks for none (`metadata`): a four-page letter
- * then answers in seconds instead of running past the call's budget.
- */
 export type DocumentPromptMode = 'full' | 'metadata';
 
-/** A lab value outside the 11 core metrics — stored as-is (no unit conversion). */
+// Stored as printed, without unit conversion.
 export interface AdditionalLabValue {
   name: string;
   value: number;
@@ -147,50 +102,32 @@ export interface AdditionalLabValue {
   referenceHigh?: number | null;
   printedName?: string;
   recordedAt?: string;
-  /** As on `ExtractedValue`. */
   printedMonth?: string;
-  /** As on `ExtractedValue`: `value` is the printed bound. */
+  // `value` is the printed bound.
   comparator?: Comparator;
-  /** The model's own flag, on a row it listed among the core tests (US-12 AC11a):
-   *  kept when the row is offered as a core value. */
+  // Keep the model's flag when the row is offered as a core value.
   confidence?: ExtractedValue['confidence'];
   question?: string;
 }
 
 export interface UnifiedExtractionResult {
   classification: string;
-  /** Lab values (populated when classification is lab_report) */
   reportDate: string | null;
   values: ExtractedValue[];
   additionalValues: AdditionalLabValue[];
   unrecognized: string[];
-  /** Document data (populated when classification is NOT lab_report) */
   document: DocumentResult | null;
-  /** Lab rows the parse refused (an unreadable or ambiguous number, a
-   *  malformed row), so the person is told some were left out (US-12 AC8).
-   *  Absent where nothing was parsed from a model's reply. */
+  // Absent where nothing was parsed from a model's reply.
   droppedValueCount?: number;
-  /** Each dropped row from a column the caller is offered, with why and its
-   *  day; one that names no test has name "" (US-12 AC19). Absent when none
-   *  was. Never longer than `droppedValueCount`. */
+  // Only rows from offered columns. Never longer than `droppedValueCount`.
   unreadValues?: UnreadLabValue[];
-  /** Rows refused rather than guessed (US-12 AC15); absent when none was.
-   *  Never in `droppedValueCount`: only the HTTP route adds them there, for a
-   *  widget that predates this field. */
+  // Only the HTTP route adds refused rows to `droppedValueCount`.
   refusedValues?: RefusedLabValue[];
 }
 
 
-// ---------------------------------------------------------------------------
-// Unified system prompt (classify + extract/convert in one call)
-// ---------------------------------------------------------------------------
-
 export const DOCUMENT_CLASSIFICATIONS = ['lab_report', ...DOCUMENT_TYPES] as const;
 
-/** Rule 2. The website and BYOK read the most recent previous column, dated
- *  (US-12 AC12) or not (AC14); the connector keeps the base rule, held for
- *  OpenAI's MCP 1.0.2 review (US-35 AC5). That review ended 2026-10-29, so
- *  bringing the connector level is open work, not a wait. */
 const PREVIOUS_RESULTS_RULE: Record<DocumentPromptMode, string> = {
   full: `PREVIOUS RESULTS: the current report's primary column (the most recent collection) gives entries with no "recordedAt". One column of earlier results (a "Previous", "Prev. Result" or "Last visit" column, or one column per visit) is extracted too: the ONE most recent previous column, dated or not (with no dates printed, the one beside the current results); ignore every older previous column. Each of its rows is its own entry, even when that row's current result is blank, with "recordedAt" set to that column's collection date as YYYY-MM-DD (rules 3 and 4 apply), or to the exact string "${UNDATED_PREVIOUS}" when that column's date is not printed as a full day anywhere in the document (no date at all, or a month and year only: never invent a day, such as the 1st). For a month and year only, also set "printedMonth" to that month as YYYY-MM. A trend graph, or a value you cannot tie to one column: IGNORE it completely. Return at most ONE entry per metric per date — never duplicate a metric on one date.`,
   metadata: 'If the report shows previous/historical results (in a "Previous" column, "Last visit" column, trend graph, or any side-by-side layout), IGNORE them completely. Extract ONLY values from the current report\'s primary column, even if those historical columns are dated. Return at most ONE entry per metric — never duplicate a metric in the output.',
@@ -293,16 +230,13 @@ RESPONSE FORMAT (strict JSON, no markdown wrapping):
 }`;
 };
 
-/** The one prompt, with the document section the caller needs (US-35 AC5). */
 export function unifiedSystemPrompt(mode: DocumentPromptMode): string {
   return promptHead(mode) + (mode === 'metadata' ? METADATA_DOCUMENT_RULES : FULL_DOCUMENT_RULES) + responseFormat(mode);
 }
 
-/** The website's prompt: classification plus the whole document as markdown. */
 export const UNIFIED_SYSTEM_PROMPT = unifiedSystemPrompt('full');
 
-// Markdown conversion, batch and BYOK upload; Haiku 5.5 spends ~30% more tokens
-// on the same text. The website's single-file call has its own lower cap
-// (anthropic.server.ts), since it must finish inside 60 s (US-15 AC34).
+// Haiku 5.5 spends ~30% more tokens on the same text.
+// The website's single-file call uses a lower cap in anthropic.server.ts to finish inside 60 s.
 export const EXTRACTION_MAX_TOKENS = 12288;
 

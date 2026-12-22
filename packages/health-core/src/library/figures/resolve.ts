@@ -3,26 +3,23 @@ import type { Ink } from './palette';
 import { sample } from './sample';
 import type { Gradient, Layer, Location, Phases, Point, Segment, Shape } from './scene';
 
-// A layer at one moment, everything sampled and every rule applied, in frame units: what a renderer paints, and what
-// SceneDrawing.swift's resolver must give too (figure-command-cases.json). The web draws these as SVG (FigureStage).
+// Resolved layer output in frame units; must match SceneDrawing.swift.
 export type Element = ['M', number, number] | ['L', number, number] | ['Q', number, number, number, number]
   | ['C', number, number, number, number, number, number] | ['Z'];
 export type Drawn =
   | { kind: 'path'; elements: Element[] }
   | { kind: 'ellipse'; center: Point; rx: number; ry: number }
   | { kind: 'line'; from: Point; to: Point }
-  // A rect's corner, size and corner radius, clamped to half its shorter side.
   | { kind: 'rect'; origin: Point; size: Point; radius: number };
 export type Command = {
   name: string;
   opacity: number;
-  // The layer's transform as [a, b, c, d, e, f]: x' = a x + c y + e, y' = b x + d y + f; scaled, turned, then moved.
+  // 2D affine [a, b, c, d, e, f]: x' = ax + cy + e, y' = bx + dy + f (scale, rotate, translate).
   matrix?: [number, number, number, number, number, number];
   clip?: Element[];
-  // A rect with no width or height is left out.
   shapes: Drawn[];
   fill?: Ink | Gradient;
-  // Width in frame units, the thinnest line and the weight applied; no stroke while its trim is 0.
+  // Width in frame units after floor and weight; omitted when trim is 0.
   stroke?: { colour: Ink; width: number; round: boolean };
   trim: number;
 };

@@ -1,8 +1,3 @@
-/**
- * `file_results` (US-36): the rows the assistant read, checked the way the
- * record would check them and shaped as one `ExtractedFile`, so the rest of
- * the import pipeline runs on them unchanged. Split out of mcp-import.ts (file budget).
- */
 import { displayLabUnit, labNameForUnit } from './lab-catalog';
 import {
   type AdditionalLabValue,
@@ -32,29 +27,10 @@ import { documentKey } from './document-rows';
 import type { FileResultsSource } from './mcp-tool-contract';
 import type { ImportBundle, ImportRefusal } from './mcp-import';
 
-// ---------------------------------------------------------------------------
-// file_results — the assistant read the file; the server checks every row (US-36)
-// ---------------------------------------------------------------------------
-
 const describeName = (resolved: ResolvedName): string => (resolved?.kind === 'core' ? resolved.metric : resolved?.kind === 'lab' ? resolved.key : 'nothing this record knows');
 
-/** A lab value past its plausible range (US-21 AC26) is the person's to check, never the agent's to re-unit. */
 export const ASK_NOT_RESEND = 'Ask the user to check the report; never re-send it in another unit.';
 
-/**
- * The rows the assistant read, checked the way `add_measurement` and
- * `add_lab_values` would check them and shaped as one `ExtractedFile`, so the
- * slotting, the receipt and the commit are `import_documents`' own code
- * (AC5). Every refusal is one `unrecognized` line naming the row, the reason
- * and the way round it (AC2); the call itself is refused only when it read
- * nothing it could file. Pure: no clock, no I/O.
- *
- * Per row, in order (AC3, AC4): the printed name is resolved and must agree
- * with the claimed `metric`; a core row's unit must be one the metric is
- * measured in and is converted; the day is resolved; the real append is dry
- * run; a canonical value under the metric's display floor is offered with a
- * question, because a unit swap on a floor-0 metric passes every range.
- */
 export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile, ctx: EditContext): ImportBundle | ImportRefusal {
   const name = oneLine(request.sourceFileName).slice(0, MAX_FILE_NAME_LENGTH);
   const { classification } = request;
@@ -62,8 +38,7 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
   if (isLab && !request.collectedOn) {
     return { refusal: 'A lab report needs collectedOn: the date the sample was taken, YYYY-MM-DD. If the report prints none, ask the user — never guess. Nothing was read.' };
   }
-  // The file's own day is the call's to get right: refused here in its own name, or the file would fail
-  // downstream with the folder route's `fileDates` advice, an argument this tool has not got.
+  // Downstream advice would point to fileDates, which this tool does not accept.
   const collected = isLab ? resolveRecordedAt(request.collectedOn, ctx) : null;
   if (collected !== null && typeof collected !== 'string') {
     return { refusal: `collectedOn: ${oneLine(collected.message)}. Ask the user for the date the sample was taken, then re-send. Nothing was read.` };
@@ -91,7 +66,7 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
       refuse(`printedName is the name as the report prints it, not the key ${row.metric}. Re-send with the printed name.`);
       continue;
     }
-    const printed = resolveName(labNameForUnit(printedName, unit)); // both names routed by unit (US-21 AC28)
+    const printed = resolveName(labNameForUnit(printedName, unit));
     const claimed: ResolvedName = claimedIsCore ? { kind: 'core', metric: row.metric as MetricType } : resolveName(labNameForUnit(row.metric, unit));
     if (claimed?.kind === 'core') {
       if (!printed) {
@@ -120,9 +95,7 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
     if (claimed?.kind === 'core') {
       const metric = claimed.metric;
       const def = UNIT_DEFS[metric];
-      // The real append, dry run under the printed unit: it refuses an unknown
-      // unit, an out-of-range number and a bad day in the record's own words.
-      // A blood pressure half is judged with its pair by prepareImport (US-02 AC8).
+      // Blood pressure halves are judged together by prepareImport.
       const check = appendMeasurement(file, { metricType: metric, value: row.value, unit, recordedAt: day, now: ctx.now, latestDay: ctx.latestDay });
       if (!check.ok && check.reason !== 'slot-occupied' && !isPairRefusal(check.message)) {
         const si = getDisplayRange(metric, 'si');
@@ -134,11 +107,10 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
             : `${oneLine(check.message)}.`);
         continue;
       }
-      // Non-null: the dry run just accepted this unit.
       const { valueSI: canonical, system } = reportedToCanonical(metric, row.value, unit)!;
+      // A unit swap can pass every range check on a metric with a zero floor.
       const swapped = askUnit(metric, { valueSI: canonical, system });
       const other = system === 'si' ? def.label.conventional : def.label.si;
-      // Under a floor the converted number says why; in the SI band (US-36 AC4a) it is the printed one.
       const reads = canonical < (UNIT_SWAP_FLOORS[metric] ?? -Infinity) ? `is ${canonical.toFixed(2)} ${def.label.si}, below any usual result` : `is below any usual result in ${unit}`;
       values.push({
         metric, valueSI: canonical, displayValue: row.value, displayUnit: unit, displaySystem: system,
@@ -148,10 +120,8 @@ export function fileResultsBundle(request: FileResultsSource, file: RoadmapFile,
       });
     } else {
       const entry = printed?.kind === 'lab' ? printed.entry : undefined;
-      // The PRINTED name all the way through — the dry run, the row, the
-      // candidate and the commit. It is what decides a conversion ("BUN" in
-      // mg/dL converts, the bare molecule name does not), and the slot it
-      // lands in is the same either way: `labSlotKey` folds both to `urea`.
+      // Keep printedName through dry run, candidate and commit. It decides conversion.
+      // BUN and urea share a slot, but only BUN converts from mg/dL here.
       const check = appendLabValue(file, {
         metricName: printedName, value: row.value, unit, referenceLow: row.referenceLow, referenceHigh: row.referenceHigh,
         recordedAt: day, now: ctx.now, latestDay: ctx.latestDay,

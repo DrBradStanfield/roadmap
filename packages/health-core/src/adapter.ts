@@ -5,7 +5,7 @@
  */
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from './transfer-deadline';
 
-/** Adapters need this name to map legacy slots and keys. Other names belong in DocumentSpec. */
+export const APPLE_HEALTH_FILE_NAME = 'apple-health.json';
 export const ROADMAP_FILE_NAME = 'health-roadmap.json';
 
 export type StorageBackendId =

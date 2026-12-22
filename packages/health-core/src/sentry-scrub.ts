@@ -1,18 +1,9 @@
-/**
- * Sentry PII/PHI scrubbing utilities.
- *
- * Pure functions (no Sentry dependency) that strip sensitive health data,
- * demographics, and identifiers from objects before they leave the app
- * via Sentry error reports.
- */
 
 import {
   EMAIL_RE, FINAL_PASSES, METRIC_THEN_VALUE_RE, REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS, UNIT_VALUE_RE,
   VALUE_THEN_METRIC_RE,
 } from './scrub-vocabulary';
 
-// The word lists and regexes live in scrub-vocabulary.ts, shared with the
-// server scrubber (sentry-scrub-server.ts); importers keep reading them here.
 export { EMAIL_SOURCE, SCRUB_METRIC_WORDS, SCRUB_UNIT_PATTERN, SCRUB_UNITS, SENSITIVE_EXACT_KEYS } from './scrub-vocabulary';
 
 function isSensitiveKey(key: string): boolean {
@@ -21,10 +12,6 @@ function isSensitiveKey(key: string): boolean {
   return SENSITIVE_SUBSTRINGS.some(sub => lower.includes(sub));
 }
 
-/**
- * Recursively scrub sensitive fields from an object.
- * Returns a new object with sensitive values replaced by '[Filtered]'.
- */
 export function scrubSensitiveData(
   input: unknown,
   maxDepth = 10,
@@ -55,23 +42,12 @@ function decodePath(path: string): string {
   try { return decodeURIComponent(path); } catch { return path; }
 }
 
-/**
- * Reduce a request URL to origin + path, dropping the query whole and running
- * the path through the free-text scrub.
- *
- * An allowlist of param names (2026-09-10) loses to the next provider: a query
- * carries a clinical filename (`?path=/Apps/roadmap/Jane Roe lipids.pdf`), a
- * search term or a token just as readily as it carries `code`. An accepted
- * residual: an attack payload carried in a query string is no longer visible
- * (the 2026-08-23 sentry-fix diagnosis of JAVASCRIPT-REMIX-62 read the
- * `exitIframe` query); the path and the exception text still are. The path is scrubbed too — a REST route can spell a
- * document or a value into its segments. Breadcrumbs keep only the origin.
- */
+// Queries can carry clinical filenames, searches or tokens. Dropping them also hides attack payloads.
+// A REST path can spell a document or a value into its segments.
 export function scrubUrl(url: string): string {
   try {
     const parsed = new URL(url, 'https://placeholder.invalid');
-    // Decoded first: a percent-encoded path hides both the value scrub's
-    // spacing ("ldl%203.2") and the filename a reader would recognise.
+    // A percent-encoded path hides spacing ("ldl%203.2") and filenames.
     const path = scrubText(decodePath(parsed.pathname));
     return url.startsWith('http') ? parsed.origin + path : path;
   } catch {
@@ -79,18 +55,8 @@ export function scrubUrl(url: string): string {
   }
 }
 
-/**
- * Scrub fetch/xhr/http breadcrumb data.
- *
- * An ALLOWLIST, not a denylist (2026-09-10): a breadcrumb's `data` is whatever
- * the SDK, an integration, or our own `addBreadcrumb` call put there, so naming
- * the fields to delete loses to the next field nobody listed. Three fields are
- * what a breadcrumb is read for — method, host, status — and everything else
- * goes, bodies and sizes included.
- *
- * The URL is reduced to its origin: an arbitrary WebDAV/GitHub path or a Drive
- * lookup query names a clinical document, and no param list catches that.
- */
+// Allowlist breadcrumb fields because the SDK or an integration can add arbitrary data.
+// Keep only the origin of a URL. Paths and Drive queries can name clinical documents.
 export function scrubBreadcrumbData(
   data: Record<string, unknown> | undefined,
 ): Record<string, unknown> | undefined {
@@ -108,12 +74,7 @@ export function scrubBreadcrumbData(
   return kept;
 }
 
-// ---------------------------------------------------------------------------
-// Free-text scrub (added 2026-09-10 after a ChatGPT audit of the server hook)
-// ---------------------------------------------------------------------------
-// The vocabulary these rules read is in scrub-vocabulary.ts.
 
-/** Redact health values and emails written into free text. */
 export function scrubText(text: string): string {
   return text
     .replace(EMAIL_RE, '[email]')
@@ -122,11 +83,7 @@ export function scrubText(text: string): string {
     .replace(VALUE_THEN_METRIC_RE, '[value]$2$3');
 }
 
-/**
- * The first match `scrubText` would turn into "[value]", by its own rules in
- * its own order, or null when it would redact none. The feedback guard refuses
- * what this finds, so a filed report holds nothing the scrub would hide (US-32 AC9b).
- */
+// The feedback guard refuses what this finds so a filed report omits those health values.
 export function firstScrubbedValue(text: string): string | null {
   const unemailed = text.replace(EMAIL_RE, '[email]');
   for (const rule of [UNIT_VALUE_RE, METRIC_THEN_VALUE_RE, VALUE_THEN_METRIC_RE]) {
@@ -136,7 +93,7 @@ export function firstScrubbedValue(text: string): string | null {
   return null;
 }
 
-/** Apply `scrubText` to every string anywhere in a value. */
+// Objects at the depth limit pass through unscrubbed.
 export function scrubStrings(input: unknown, maxDepth = 10, currentDepth = 0): unknown {
   if (typeof input === 'string') return scrubText(input);
   if (input === null || typeof input !== 'object') return input;
@@ -149,12 +106,7 @@ export function scrubStrings(input: unknown, maxDepth = 10, currentDepth = 0): u
   return out;
 }
 
-/**
- * The passes a field's last scrub adds (US-09 AC7m), run over every string in
- * `scrubbed`, which is what the rules above already wrote, down to the depth
- * `scrubStrings` reaches. Each pass only turns more digits into "[value]" and
- * never shortens the text, so a field never shows more than it did without them.
- */
+// Run on already scrubbed strings. Never shorten text or a field could show more.
 export function finalPasses(scrubbed: unknown, maxDepth = 10, currentDepth = 0): unknown {
   if (typeof scrubbed === 'string') {
     return FINAL_PASSES.reduce((text, [re, to, needs]) => (needs && !text.includes(needs) ? text : text.replace(re, to)), scrubbed);
@@ -166,13 +118,11 @@ export function finalPasses(scrubbed: unknown, maxDepth = 10, currentDepth = 0):
   return out;
 }
 
-// The SDK's trace and span ids, each in the one shape it takes (US-09 AC7h). A
-// hex lab name and digits ("e2" then "123") sit inside a random id, and the
-// name-then-value rule would put "[value]" inside it.
+// A random SDK ID can contain a lab name and digits ("e2123").
+// Restore only IDs in the exact shape the SDK takes.
 const ID_SHAPE: Record<string, RegExp> = { trace_id: /^[0-9a-f]{32}$/, span_id: /^[0-9a-f]{16}$/, parent_span_id: /^[0-9a-f]{16}$/ };
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-/** Put back each id `raw` holds at `keys` in its exact shape; any other value stays scrubbed. */
 export function keepIds(raw: unknown, out: unknown, keys: string[]): void {
   if (!isObject(raw) || !isObject(out)) return;
   for (const key of keys) {
@@ -181,8 +131,6 @@ export function keepIds(raw: unknown, out: unknown, keys: string[]): void {
   }
 }
 
-/** `contexts` through the text scrub, keeping only `trace.trace_id`, `trace.span_id`,
- *  `trace.parent_span_id` and each `trace.links[]` entry's `trace_id` and `span_id`. */
 function scrubContexts(contexts: unknown): unknown {
   const out = scrubStrings(contexts);
   const trace = isObject(contexts) ? contexts.trace : undefined;
@@ -194,7 +142,6 @@ function scrubContexts(contexts: unknown): unknown {
   return out;
 }
 
-/** The free-text fields of a Sentry event, structurally (no SDK dependency). */
 export interface TextScrubbableEvent {
   message?: unknown;
   logentry?: unknown;
@@ -206,8 +153,6 @@ export interface TextScrubbableEvent {
   request?: { url?: unknown; query_string?: unknown };
 }
 
-/** Scrub every free-text field of an event in place. Stack frames untouched.
- *  The last scrub of each field, so each also gets `finalPasses`. */
 export function scrubEventText(event: TextScrubbableEvent): void {
   if (event.message) event.message = finalPasses(scrubStrings(event.message));
   if (event.logentry) event.logentry = finalPasses(scrubStrings(event.logentry));
@@ -229,11 +174,7 @@ export function scrubEventText(event: TextScrubbableEvent): void {
   }
 }
 
-/**
- * Drop string values longer than `max` entirely (the key goes with them).
- * A long free-text blob is a paste of something — a prompt, a response body,
- * a record — and no rule reads it reliably, so the server keeps none of it.
- */
+// A long string can contain a pasted prompt, response body or record. No rule reads it reliably.
 export function dropLongStrings(input: unknown, max = 200): unknown {
   if (Array.isArray(input)) {
     return input.map(v => (typeof v === 'string' && v.length > max ? REDACTED : dropLongStrings(v, max)));

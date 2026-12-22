@@ -2,24 +2,14 @@ import type { InputLimits } from './lab-limits';
 import { LUNG_PACK_YEARS, screeningMinAge } from './screening-rules';
 import type { AlcoholAnswer } from './profile-codes';
 
-/**
- * Health input data from user.
- *
- * ALL numeric values are in SI canonical units:
- *   height/waist: cm | weight: kg | BP: mmHg
- *   HbA1c: mmol/mol (IFCC) | lipids: mmol/L
- *
- * Conversion to/from display units is handled by units.ts.
- */
 export interface HealthInputs {
   heightCm: number;
   weightKg?: number;
   waistCm?: number;
-  /** Absent until the person answers: every sex-dependent output is then left out (US-07 AC8). */
+  // Until the person answers, leave out every sex-dependent output.
   sex?: 'male' | 'female';
   birthYear?: number;
   birthMonth?: number;
-  // Blood test values (SI canonical units)
   hba1c?: number;       // mmol/mol (IFCC)
   ldlC?: number;        // mmol/L
   totalCholesterol?: number; // mmol/L
@@ -28,84 +18,63 @@ export interface HealthInputs {
   apoB?: number;          // g/L
   creatinine?: number;  // µmol/L
   psa?: number;         // ng/mL (no unit conversion)
-  lpa?: number;         // nmol/L (canonical; US units display mg/dL)
+  lpa?: number;         // nmol/L (US units display mg/dL)
   systolicBp?: number;  // mmHg
   diastolicBp?: number; // mmHg
-  /** US-07 AC7: the lab's printed creatinine eGFR (mL/min/1.73m²) and its day,
-   *  set by `withLabEgfr` only when it is the plan's eGFR (newer than the
-   *  creatinine, or from the same day). */
+  // The lab's printed creatinine eGFR (mL/min/1.73m²). Set only when newer than creatinine or same day.
   labEgfr?: number;
   labEgfrDate?: string; // YYYY-MM-DD
-  /** US-07 AC8: a newer creatinine the plan cannot read yet (no sex or no age) outdates the lab eGFR.
-   *  It still shows and sets the protein target, but opens no potassium advice. */
+  // A newer creatinine cannot be read yet without sex or age.
+  // The lab eGFR still sets the protein target but opens no potassium advice.
   labEgfrOutdated?: true;
-  // User preference (stored as 1=si, 2=conventional in DB)
+  // Stored as 1=si, 2=conventional in DB.
   unitSystem?: 'si' | 'conventional';
-  /** US-60: "Do you drink alcohol?", from `profile.alcohol`. Absent: not answered. */
+  // Absent if unanswered.
   alcohol?: AlcoholAnswer;
-  /** US-12 AC20: the fields read from a result printed as a limit. Such a field
-   *  holds the plan's representative when the limit decides, else nothing. */
+  // Fields printed as limits hold the plan's representative when the limit decides, else nothing.
   limits?: InputLimits;
 }
 
-/**
- * US-07 AC7: the day (YYYY-MM-DD) of the creatinine the inputs hold. The
- * calculated eGFR uses the age on that day. Set by `withLabEgfr` on the
- * client's plan, by the chat context builders (from the newest saved
- * creatinine point; the website chat's record context uses it only for its
- * plain eGFR) and by `runRoadmap` for a value stated in the Pages chat. Kept out of HealthInputs on purpose: it never travels in a chat
- * context (chatContextOf drops it).
- */
+// The calculated eGFR uses the age on the creatinine day (YYYY-MM-DD).
+// The day must never travel in a chat context.
 export type CreatinineDay = { creatinineDay?: string };
 
-/** What the plan computes from: the inputs, plus `pressureOrder` (US-07 AC11) when the
- *  newest pair was the wrong way up and the caller left both halves out (US-02 AC8). The
- *  blood pressure prompt then asks to check the reading. Never stored or sent. */
+// `pressureOrder` means the newest pair was the wrong way up and both halves were left out.
+// Never stored or sent.
 export type SuggestionInputs = HealthInputs & CreatinineDay & { pressureOrder?: true };
 
-// The alcohol answers and the sex and unit-system codes live in profile-codes.ts, so a caller can read them without
-// this file's screening tables; importers keep this path.
 export {
   ALCOHOL_ANSWERS, isAlcoholAnswer, SEX_DB, UNIT_SYSTEM_DB, SEXES, isSex, encodeSex, decodeSex, encodeUnitSystem, decodeUnitSystem,
   type AlcoholAnswer,
 } from './profile-codes';
 
-/**
- * Calculated health results
- */
 export interface HealthResults {
   heightCm: number;
-  /** Both need sex (US-07 AC8). */
+  // Both need sex.
   idealBodyWeight?: number;
   proteinTarget?: number;
   bmi?: number;
-  bmiCategory?: string;         // e.g. 'Normal', 'Overweight', 'Obese (Class I)' — computed by getBMICategory
+  bmiCategory?: string;
   waistToHeightRatio?: number;
-  nonHdlCholesterol?: number; // mmol/L (total cholesterol - HDL)
-  apoB?: number;              // g/L (passthrough from inputs)
-  ldlC?: number;              // mmol/L (passthrough from inputs)
-  eGFR?: number;              // mL/min/1.73m² (CKD-EPI 2021, or the lab's own: US-07 AC7)
-  /** US-12 AC20: the inputs' limits, so every surface shows a limit's bound, never the representative. */
+  nonHdlCholesterol?: number; // mmol/L
+  apoB?: number;              // g/L
+  ldlC?: number;              // mmol/L
+  eGFR?: number;              // mL/min/1.73m² (CKD-EPI 2021 or the lab's own)
+  // Show a limit's bound, never the representative.
   limits?: InputLimits;
-  /** The eGFR is the lab's printed one, not calculated from creatinine. */
   eGFRFromLab?: true;
-  lpa?: number;               // nmol/L (passthrough from inputs)
-  hba1c?: number;             // mmol/mol IFCC (passthrough from inputs)
+  lpa?: number;               // nmol/L
+  hba1c?: number;             // mmol/mol IFCC
   age?: number;
-  /** US-07 AC6: a known age under 18 (`knownMinorOf`). The plan is the
-   *  adults-only card, and every surface withholds its adult readings. */
+  // Known age under 18. Every surface withholds adult readings.
   knownMinor?: true;
   suggestions: Suggestion[];
 }
 
-/** The cards with a US text beside a named product (US-61 AC2, US-80 AC9): the keys of the US text
- *  (suggestions-supplements.ts) and references (evidence.ts). No product name here. */
+// Keys for the US text and references. No product names.
 export type UsVariantCardId = 'supplement-micronutrient-base' | 'supplement-creatine' | 'supplement-vitamin-d3-k2'
   | 'supplement-lutein-zeaxanthin' | 'supplement-tmg' | 'supplement-taurine' | 'supplement-lycopene' | 'supplement-omega3';
 
-/**
- * A health suggestion
- */
 export interface SuggestionReference {
   label: string;
   url: string;
@@ -117,7 +86,6 @@ export interface Suggestion {
   priority: 'info' | 'attention' | 'urgent';
   title: string;
   description: string;
-  /** Optional ingredient list rendered as bullets (e.g. supplement profiles). */
   ingredients?: string[];
   link?: string;
   reason?: string;
@@ -125,7 +93,6 @@ export interface Suggestion {
   references?: SuggestionReference[];
 }
 
-// Medication options, dose rules and inputs live in medication-options.ts; importers keep this path.
 export {
   STATIN_DRUGS, STATIN_NAMES, STATIN_POTENCY, MAX_STATIN_POTENCY, getStatinDoses, getCurrentPotency, gradedDose,
   canIncreaseDose, shouldSuggestSwitch, EZETIMIBE_OPTIONS, BEMPEDOIC_ACID_OPTIONS, PCSK9I_OPTIONS,
@@ -137,41 +104,33 @@ export type {
   StatinInput, Glp1Input, Sglt2iInput, MedicationInputs,
 } from './medication-options';
 
-/** Result of a screening test. */
 export type ScreeningResult = 'normal' | 'abnormal' | 'awaiting';
 
-/** Follow-up status after an abnormal screening result. */
 export type ScreeningFollowupStatus = 'not_organized' | 'scheduled' | 'completed';
 
-/**
- * Cancer screening inputs for the screening cascade.
- * Date fields use "YYYY-MM" format (month precision).
- */
+// Date fields use YYYY-MM (month precision).
 export interface ScreeningInputs {
-  // Colorectal
   colorectalMethod?: 'fit_annual' | 'colonoscopy_10yr' | 'other' | 'not_yet_started';
   colorectalLastDate?: string; // YYYY-MM
   colorectalResult?: ScreeningResult;
   colorectalFollowupStatus?: ScreeningFollowupStatus;
   colorectalFollowupDate?: string; // YYYY-MM
-  /** The colonoscopy report's follow-up time, whole years 1 to 10 (US-07 AC1j); read only while abnormal and completed. */
+  // The colonoscopy report's follow-up time in whole years, 1 to 10.
+  // Read only while abnormal and completed.
   colorectalFollowupIntervalYears?: number;
 
-  // Breast
   breastFrequency?: 'annual' | 'biennial' | 'not_yet_started';
   breastLastDate?: string;
   breastResult?: ScreeningResult;
   breastFollowupStatus?: ScreeningFollowupStatus;
   breastFollowupDate?: string;
 
-  // Cervical
   cervicalMethod?: 'hpv_every_5yr' | 'pap_every_3yr' | 'other' | 'not_yet_started';
   cervicalLastDate?: string;
   cervicalResult?: ScreeningResult;
   cervicalFollowupStatus?: ScreeningFollowupStatus;
   cervicalFollowupDate?: string;
 
-  // Lung
   lungSmokingHistory?: 'never_smoked' | 'former_smoker' | 'current_smoker';
   lungPackYears?: number;
   lungScreening?: 'annual_ldct' | 'not_yet_started';
@@ -180,20 +139,18 @@ export interface ScreeningInputs {
   lungFollowupStatus?: ScreeningFollowupStatus;
   lungFollowupDate?: string;
 
-  // Prostate
   prostateDiscussion?: 'not_yet' | 'elected_not_to' | 'will_screen';
   prostatePsaValue?: number;
-  /** The saved PSA was printed as this limit (US-12 AC20): the card shows it, never `prostatePsaValue`. Derived, never stored. */
+  // Show the printed limit, never `prostatePsaValue`. Derived, never stored.
   prostatePsaLimit?: { comparator: import('./lab-limits').Comparator; bound: number };
-  /** The newest PSA (a limit that does not decide, or an old answer with a date and no usable value) does not show it is below 4.0, and an earlier PSA was 4.0 or above: the 3-month rule holds (US-06 AC21). Derived, never stored. */
+  // An earlier PSA was at least 4.0 and the newest does not show it is below 4.0.
+  // The 3-month rule holds. Derived, never stored.
   prostatePsaRaisedBefore?: true;
   prostateLastDate?: string;
 
-  // Endometrial
   endometrialDiscussion?: 'not_yet' | 'discussed';
   endometrialAbnormalBleeding?: 'no' | 'yes_reported' | 'yes_need_to_report';
 
-  // Bone Density (DEXA)
   dexaScreening?: 'dexa_scan' | 'not_yet_started';
   dexaLastDate?: string; // YYYY-MM
   dexaResult?: 'normal' | 'osteopenia' | 'osteoporosis' | 'awaiting';
@@ -201,24 +158,11 @@ export interface ScreeningInputs {
   dexaFollowupDate?: string; // YYYY-MM
 }
 
-// The screening intervals and the next-due date live in followup-due.ts, so the plans read them without the rest of
-// this file; importers keep this path.
 export { SCREENING_INTERVALS, getScreeningNextDueDate } from './followup-due';
 
-/**
- * Minimum age (and required sex) for the user to be offered a "save this
- * screening" affordance during lab/document upload review. Permissive
- * gate — separate from the clinical suggestion rules in `suggestions.ts`
- * which fire recommendations based on the same+more state.
- *
- * DEXA gates at age 50 to allow saving a one-off male scan (e.g. doctor-
- * ordered for non-routine reasons); the algorithm only suggests DEXA for
- * males at 70+, but blocking save would be hostile.
- * The values are the screening table's rows (screening-rules.ts uploadMinAge, uploadSex).
- */
+// Upload review allows saving a male DEXA scan at 50. The plan suggests it at 70+.
 export const SCREENING_MIN_AGE: Record<string, { age: number; sex?: 'male' | 'female' }> = screeningMinAge();
 
-/** Lung screening's pack-years threshold lives with the screening table; re-exported for its readers. */
 export { LUNG_PACK_YEARS };
 
 export function isScreeningEligible(
@@ -234,15 +178,10 @@ export function isScreeningEligible(
 }
 
 
-// The repeat due date after a follow-up lives in followup-due.ts; importers keep this path.
 export { POST_FOLLOWUP_INTERVALS, getPostFollowupDueDate } from './followup-due';
 
-// Moved byte-pure to screening-followup-info.ts (keeps types.ts from growing); importers keep this path.
 export { SCREENING_FOLLOWUP_INFO } from './screening-followup-info';
 
-/**
- * Supplement option for the curated supplement list.
- */
 export interface SupplementOption {
   key: string;
   name: string;
@@ -252,37 +191,30 @@ export interface SupplementOption {
 }
 
 export const SUPPLEMENT_OPTIONS: SupplementOption[] = [
-  // Featured — generic, evidence-based profiles (no product names/links).
-  // NOTE: keys are kept stable to avoid orphaning previously-tracked data in
-  // users' local-first RoadmapFiles. Only the display labels changed:
-  //   sleep still tracks a serving of the blend, separate from the three plan cards.
+  // Keep keys stable to avoid orphaning tracked data in RoadmapFiles.
+  // `sleep` tracks a serving of the blend, separate from the three plan cards.
   { key: 'microvitamin', name: 'Daily multivitamin-mineral', category: 'featured', defaultDose: 1, defaultUnit: 'serving' },
   { key: 'creatine', name: 'Creatine', category: 'featured', defaultDose: 5, defaultUnit: 'g' },
   { key: 'collagen', name: 'Collagen peptides', category: 'featured', defaultDose: 10, defaultUnit: 'g' },
   { key: 'omega3', name: 'Omega-3 (EPA/DHA)', category: 'featured', defaultUnit: 'mg' },
   { key: 'sleep', name: 'Sleep support', category: 'featured', defaultDose: 1, defaultUnit: 'serving' },
-  // Cardiovascular
   { key: 'coq10', name: 'CoQ10', category: 'cardiovascular', defaultUnit: 'mg' },
   { key: 'plant_sterols', name: 'Plant sterols', category: 'cardiovascular', defaultUnit: 'mg' },
   { key: 'red_yeast_rice', name: 'Red yeast rice', category: 'cardiovascular', defaultUnit: 'mg' },
   { key: 'berberine', name: 'Berberine', category: 'cardiovascular', defaultUnit: 'mg' },
   { key: 'niacin', name: 'Niacin', category: 'cardiovascular', defaultUnit: 'mg' },
   { key: 'citrus_bergamot', name: 'Citrus bergamot', category: 'cardiovascular', defaultUnit: 'mg' },
-  // Metabolic
   { key: 'vitamin_d', name: 'Vitamin D', category: 'metabolic', defaultUnit: 'IU' },
   { key: 'magnesium', name: 'Magnesium', category: 'metabolic', defaultUnit: 'mg' },
   { key: 'chromium', name: 'Chromium', category: 'metabolic', defaultUnit: 'mcg' },
   { key: 'alpha_lipoic_acid', name: 'Alpha-lipoic acid', category: 'metabolic', defaultUnit: 'mg' },
-  // Bone Health
   { key: 'calcium', name: 'Calcium', category: 'bone_health', defaultUnit: 'mg' },
   { key: 'vitamin_k2', name: 'Vitamin K2', category: 'bone_health', defaultUnit: 'mcg' },
-  // General
   { key: 'multivitamin', name: 'Multivitamin', category: 'general' },
   { key: 'iron', name: 'Iron', category: 'general', defaultUnit: 'mg' },
   { key: 'zinc', name: 'Zinc', category: 'general', defaultUnit: 'mg' },
   { key: 'b_complex', name: 'B-complex', category: 'general' },
   { key: 'probiotics', name: 'Probiotics', category: 'general' },
-  // US-80 AC5: the suggested list's rows, keyed so a tick saves the row's key; named by their cards.
   { key: 'vitamin_d3_k2', name: 'Vitamin D3 and vitamin K2', category: 'general' },
   { key: 'hyaluronic_acid', name: 'Hyaluronic acid', category: 'general' },
   { key: 'lutein_zeaxanthin', name: 'Lutein and zeaxanthin', category: 'general' },

@@ -19,6 +19,7 @@ const GUEST_TEXT = 'SYNTHETIC_GUEST_QUESTION';
 const NAMED_FILES: Record<string, { health: boolean }> = {
   'health-roadmap.json': { health: true },
   'chat-history.json': { health: true },
+  'apple-health.json': { health: true },
 };
 
 /** Every named file the sources declare: `fileName: '…json'` or `…_FILE_NAME = '…json'`. */

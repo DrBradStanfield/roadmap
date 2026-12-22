@@ -1,7 +1,4 @@
-/**
- * The list-view property's generator: each seed's reads, record and steps, drawn from mulberry32 in a fixed order (seed N
- * draws the same sequence only while that order holds). The harness: upload-view.property.test-helpers.ts.
- */
+// Keep draw order fixed so each seed reproduces the same sequence.
 import { UNDATED_PREVIOUS, type AdditionalLabValue, type ExtractedValue, type UnifiedExtractionResult } from './lab-extraction';
 import { validDay } from './record-edits';
 import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
@@ -17,22 +14,16 @@ import type { UnitSystem } from './units';
 import { NOW, DAY, PAST, PICKED_DAY, FUTURE, EARLY, COLUMN, REPORT_FUTURE, type Setup, type Step, rowsOf, isActive, allRows, columnFixes, writeRows } from './upload-view.property.base.test-helpers';
 import { Run } from './upload-view.property.run.test-helpers';
 
-// --- setup: what the reads answer and what the record holds ---------------------------------
-
 const core = (over: Partial<ExtractedValue>): ExtractedValue => ({ metric: 'ldl', valueSI: 3.1, displayValue: 3.1, displayUnit: 'mmol/L', displaySystem: 'si', confidence: 'high', ...over });
 const extra = (over: Partial<AdditionalLabValue>): AdditionalLabValue => ({ name: 'Ferritin', value: 80, unit: 'µg/L', ...over });
 
-/** One lab report: core values (ldl, hba1c) and labs from a small pool, each on no day, a past day or (rarely) a future one;
- *  where the platform asks the server for it (`requestFlags` undatedPrev: the web), sometimes the undated previous column,
- *  and some values on a second past day (`COLUMN`), a dated previous column the web's review can move (US-13 AC24). */
 function genLab(r: () => number, platform: UploadPlatform): UnifiedExtractionResult {
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const coin = (p: number) => r() < p;
   const reportDate = coin(0.65) ? DAY : coin(0.9) ? null : REPORT_FUTURE;
-  // The server keeps an own day only before the report's full day (lab-extraction.ts `ownDay`): none on an undated
-  // report, and a future one only before a future report date.
   const undatedPrev = requestFlags(platform).undatedPrev;
   const past = () => (undatedPrev && coin(0.4) ? COLUMN : PAST);
+  // The server keeps a value’s own date only before the report’s full date.
   const own = () => (undatedPrev && coin(0.15) ? UNDATED_PREVIOUS : reportDate === null || coin(0.6) ? undefined : reportDate === REPORT_FUTURE && coin(0.5) ? FUTURE : past());
   const values: ExtractedValue[] = [];
   const additionalValues: AdditionalLabValue[] = [];
@@ -50,17 +41,12 @@ function genLab(r: () => number, platform: UploadPlatform): UnifiedExtractionRes
     if (kind === 'ldlHigh') values.push(core({ valueSI: 500, displayValue: 500, ...day }));
     if (kind === 'ferritin') additionalValues.push(extra({ value: pick([80, 95]), ...day }));
     if (kind === 'refusedAlone') additionalValues.push(extra({ name: 'Ferritin', unit: 'zzz', ...day }));
-    // A blood pressure pair, sometimes the wrong way up (the write refuses both halves, US-02 AC8).
     if (kind === 'bp') {
       const [sys, dia] = coin(0.3) ? [80, 120] : [120, 80];
       values.push(core({ metric: 'systolic_bp', valueSI: sys, displayValue: sys, displayUnit: 'mmHg', ...day }), core({ metric: 'diastolic_bp', valueSI: dia, displayValue: dia, displayUnit: 'mmHg', ...day }));
     }
-    // Printed as a limit ("< 0.6", US-12 AC20).
     if (kind === 'ldlLimit') values.push(core({ valueSI: 0.6, displayValue: 0.6, comparator: '<', ...day }));
-    // A lab the write files as a core value (bulk-row-target.ts).
     if (kind === 'ldlAsLab') additionalValues.push(extra({ name: 'LDL Cholesterol', value: 2.9, unit: 'mmol/L', ...day }));
-    // Printed in mg/dL: the row shows the printed number, the record stores its SI conversion.
-    // A core metric this build does not know (the schema takes any text): the write refuses it alone (round one, F1).
     if (kind === 'unknownCore') values.push(core({ metric: 'vitamin_zz', valueSI: 12, displayValue: 12, displayUnit: 'zz/L', ...day }));
     if (kind === 'ldlMgdl') values.push(core({ valueSI: reportedToCanonical('ldl', 116, 'mg/dL')!.valueSI, displayValue: 116, displayUnit: 'mg/dL', displaySystem: 'conventional', ...day }));
   }
@@ -79,7 +65,6 @@ function genLetter(r: () => number): UnifiedExtractionResult {
 
 const EMPTY = createEmptyFile({ deviceId: 'test', now: NOW });
 
-/** A record holding some of the slots the pool lands on: the same value, a different one, and one row entered in error. */
 function genRecord(r: () => number): RoadmapFile {
   const rows: BulkRow[] = [];
   const add = (p: number, row: BulkRow) => { if (r() < p) rows.push(row); };
@@ -90,9 +75,7 @@ function genRecord(r: () => number): RoadmapFile {
   add(0.2, { kind: 'measurement', metricType: 'systolic_bp', value: 130, recordedAt: DAY, source: 'manual' });
   add(0.15, { kind: 'measurement', metricType: 'diastolic_bp', value: 140, recordedAt: DAY, source: 'manual' });
   let file = writeRows(EMPTY, rows);
-  // A letter held as a metadata-only row (no original): picking its bytes again is an archive-only known file (US-14 AC4).
   if (r() < 0.25) file = { ...file, documents: [{ id: 'held-doc', title: 'Held letter', type: 'clinic_letter', date: '2026-01-01', fileRef: '', contentHash: `h-f${Math.floor(r() * 3)}`, mimeType: '', extractedText: '', addedAt: NOW, metadata: {}, sourceFileName: 'held.pdf' }] };
-  // One row entered in error, its slot left free (a deletion), or corrected (its slot moved to a new row).
   if (r() < 0.4) {
     const err = bulkAppendValues(file, [{ kind: 'measurement', metricType: 'hba1c', value: 45, recordedAt: PAST, source: 'manual' }], NOW).file;
     file = { ...err, labValues: err.labValues.map((l) => (l.recordedAt.startsWith(PAST) && l.metricName === 'hba1c' ? { ...l, status: 'entered-in-error' } : l)) };
@@ -100,21 +83,18 @@ function genRecord(r: () => number): RoadmapFile {
   return file;
 }
 
-/** The next step for this run, from its state: landings first, chosen values among them, then Save. */
 export function genStep(r: () => number, run: Run, phase: { saves: number; chosen: number; resolved: number }): Step | null {
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const coin = (p: number) => r() < p;
   const s = run.s;
   if (s.phase === 'choosing') {
     const n = 1 + Math.floor(r() * 3);
-    // Some are a photo or a scan (`original: false`, US-52 AC13e): never an original or an archive row.
-    // Sometimes every file has one name (a phone's "IMG_0001.jpg" twice): ids, never names, key the rows.
+    // File names can repeat. Key rows by ID.
     const same = coin(0.15);
-    // Sometimes a name longer than any surface keeps (cut to MAX_FILE_NAME_LENGTH); on the web sometimes one ZIP, whose
-    // members (f0...) are named by their path inside it (`uploadFileName`, web list PR 1d review G3).
     const long = coin(0.1);
     const name = (i: number) => (same ? 'report.pdf' : long && i === 0 ? `${'a very long report name '.repeat(12)}${i}.pdf` : `report-${i}.pdf`);
     if (run.setup.platform === 'web' && coin(0.15)) return { type: 'event', e: { type: 'picked', files: [{ id: 'zip', name: 'labs.zip', bytes: 1, kind: 'zip' }], needsConsent: false, now: NOW } };
+    // A photo or scan marked original: false must never produce an original or an archive row.
     const files: PickedFile[] = Array.from({ length: n }, (_, i) => ({ id: `f${i}`, name: name(i), bytes: 1, kind: 'file', ...(coin(0.25) ? { original: false as const } : {}) }));
     return { type: 'event', e: { type: 'picked', files, needsConsent: coin(0.2), now: NOW } };
   }
@@ -129,19 +109,16 @@ export function genStep(r: () => number, run: Run, phase: { saves: number; chose
   const run_ = s.run;
   if (s.phase === 'saving') {
     const meanwhile = coin(0.25) ? otherWriter(r, run) : null;
-    // Another writer between Save and the commit: appends rows, or frees a held slot (a kept conflict's held row deleted).
     const free = coin(0.15) ? freeable(r, run) : null;
     return { type: 'save', ok: phase.saves > 0 || coin(0.85), meanwhile: meanwhile ?? (free ? [] : null), merge: coin(0.5), free, when: coin(0.5) ? 'beforeSave' : 'beforeCommit' };
   }
   if (s.phase === 'saveFailed') {
     phase.saves++;
-    // A choice on a row the view shows (an erroring one first, when Save waits on it), or Save again when the view lets it.
     const shown = run.last ? surface(run) : [];
     const row = shown.find((x) => x.blocks) ?? (shown.length && coin(0.3) ? pick(shown) : undefined);
     if (row) return { type: 'event', e: { type: 'chose', id: row.fileId, change: { tick: row.ref, on: !row.ticked }, now: NOW } };
     return run.last?.view.save.enabled ? tapOrSave(r, run) : null;
   }
-  // open
   const busy = s.files.filter((f) => ['hashing', 'converting', 'sending'].includes(f.status.s));
   const read = s.files.filter((f) => f.status.s === 'read');
   const roll = r();
@@ -150,7 +127,6 @@ export function genStep(r: () => number, run: Run, phase: { saves: number; chose
     if (f.status.s === 'hashing') {
       const twin = coin(0.05) && s.files[0].id !== f.id ? s.files[0].hash ?? `h-${f.id}` : `h-${f.id}`;
       if (coin(0.03)) return { type: 'event', e: { type: 'hashFailed', run: run_, id: f.id } };
-      // Known as the engine door says it (knownAs on the record), and sometimes a known the record does not show.
       const known = knownAs(knownIndex(run.record), twin) ?? (coin(0.05) ? { as: pick(['document', 'labReport'] as const), archiveOnly: coin(0.5) } : null);
       return { type: 'event', e: { type: 'hashed', run: run_, id: f.id, hash: twin, known } };
     }
@@ -164,7 +140,6 @@ export function genStep(r: () => number, run: Run, phase: { saves: number; chose
   if (roll < 0.74) return { type: 'event', e: { type: 'retry', id: 'all' } };
   if (roll < 0.76 && busy.length) return { type: 'event', e: { type: 'stop' } };
   if (roll < 0.8 && phase.chosen < 30) {
-    // Mostly a write; sometimes a deletion of a held row, often the one a Replace aims at.
     const aimed = s.files.flatMap((f) => (f.status.s === 'read' ? Object.values(f.status.choices.replace) : []));
     const live = rowsOf(run.record).filter(isActive).map((x) => x.id);
     const target = aimed.find((id) => live.includes(id)) ?? (live.length ? pick(live) : null);
@@ -178,7 +153,6 @@ export function genStep(r: () => number, run: Run, phase: { saves: number; chose
     if (change) return { type: 'event', e: { type: 'chose', id: f.id, change, now: NOW } };
   }
   if (busy.length) return { type: 'event', e: { type: 'retry', id: 'all' } };
-  // Save blocked: clear it as the person would, through the control the view gives (P4 checked it exists).
   const v = run.last?.view;
   if (v && !v.save.enabled && phase.resolved < 12 && coin(0.9)) {
     phase.resolved++;
@@ -191,17 +165,10 @@ export function genStep(r: () => number, run: Run, phase: { saves: number; chose
     const column = run.last?.review.labFiles.find((f) => f.needsColumnDay);
     if (column) return { type: 'event', e: { type: 'chose', id: column.fileId, change: columnFixes(s, column)[0], now: NOW } };
   }
-  // Nothing in flight: Save as the person would, only when the view enables it; else give up the sequence.
   if (run.last?.view.save.enabled) return tapOrSave(r, run);
   return null;
 }
 
-/**
- * A change the list lets the person make: on a row it shows (tick, Replace with the row's held id or
- * a stale one, an edit), the test's day only while the undated section asks it, a document's fixes.
- * The previous column's day on the web, while the file prints one (the phone never asks for one): a past day before the
- * report's, one on or after it, a partial pick, or none; a dated previous column's day on the web (US-13 AC24).
- */
 function genChange(r: () => number, run: Run, fileId: string): ChoiceChange | null {
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const coin = (p: number) => r() < p;
@@ -216,13 +183,10 @@ function genChange(r: () => number, run: Run, fileId: string): ChoiceChange | nu
   }
   const rows = surface(run).filter((row) => row.fileId === fileId);
   const asksDay = view.sections.some((x) => x.kind === 'undated' && x.fileId === fileId);
-  // The phone's pickers offer only days up to today (UploadReviewView.swift `in: ...Date.now`, DayCalendar).
-  // The web's date input has no limit (UploadListDays.tsx), so a day to come too.
+  // The phone’s test day picker stops at today. The web allows future days.
   if (asksDay && (!rows.length || coin(0.4))) return { testDay: pick(run.setup.platform === 'web' ? [PICKED_DAY, DAY, PAST, FUTURE] : [PICKED_DAY, DAY, PAST]) };
   const printsUndated = [...(f.status.extraction.values ?? []), ...(f.status.extraction.additionalValues ?? [])].some((x) => x.recordedAt === UNDATED_PREVIOUS);
   if (printsUndated && coin(0.3)) return { previousDay: pick([EARLY, PAST, PICKED_DAY, DAY, '2026-10', null]) };
-  // A dated previous column's day, on the web only (US-13 AC24): a valid early day, a partial pick that waits, another column's
-  // printed day, or a real day on or after the test's (DAY, PICKED_DAY: it waits, PR 1926 R1).
   const columns = printedDays(f.status.extraction);
   if (run.setup.platform === 'web' && columns.length && coin(0.25)) {
     const columnDay = pick(columns);
@@ -232,7 +196,6 @@ function genChange(r: () => number, run: Run, fileId: string): ChoiceChange | nu
   if (!rows.length) return null;
   const row = pick(rows);
   const k = r();
-  // Sometimes a tick on a ticked row that holds text (a tap on a checked box): it must keep the text (L7).
   if (k < 0.45) return { tick: row.ref, on: !row.ticked || (k < 0.15 && !!row.typed) };
   if (k < 0.75) {
     if (row.replacing) return { replace: row.ref, correctsId: null };
@@ -240,41 +203,34 @@ function genChange(r: () => number, run: Run, fileId: string): ChoiceChange | nu
     const correctsId = row.replaces && coin(0.8) ? row.replaces : stale.length ? pick(stale) : 'no-such-row';
     return row.replaces || coin(0.2) ? { replace: row.ref, correctsId } : { tick: row.ref, on: !row.ticked };
   }
-  // Text typed into a row, on the web (US-13 AC12): a number, one the cells question, one that is no number, or nothing.
   if (run.setup.platform === 'web' && coin(0.5)) {
     const at = valueAt(f.status.extraction, row.ref);
-    // Mostly the unit the person reads; sometimes one that does not fit the value (round one, F3: refused, never a throw).
     const unit = coin(0.15) ? pick(['nmol/L', 'mg/L', 'mg/dL', 'si', null] as const) : at?.kind === 'core' ? run.setup.system : null;
     return { typed: row.ref, text: pick(['abc', '3..5', '1,234', '3.6', '12.9', '500', '', '3.14']), unit };
   }
   return { edit: row.ref, value: pick([2.0, 3.1, 52, 500, null, Number.NaN]) };
 }
 
-/** The rows the platform draws, as a person acts on them: the web's list, the phone's view. `blocks`: it holds up Save. */
 function surface(run: Run): Array<{ fileId: string; ref: string; ticked: boolean; replaces: string | null; replacing: boolean; blocks: boolean; typed: TypedText | null }> {
   if (!run.last) return [];
   if (run.setup.platform === 'web') return run.last.list.rows.map((r) => ({ ...r, blocks: r.status.kind === 'error' }));
   return allRows(run.last.view).map((r) => ({ ...r, blocks: !!r.error && r.ticked, typed: null }));
 }
 
-/** The real past days a report's values printed: each a dated column the web's review can move (US-13 AC24). */
 const printedDays = (x: UnifiedExtractionResult): string[] =>
   [...new Set(offeredValues(x).map(({ value }) => value.recordedAt).filter((d): d is string => !!d && !!validDay(d, { now: NOW })))];
 
-/** Save as the person taps it; sometimes another writer acts between the drawn page and the tap. */
 function tapOrSave(r: () => number, run: Run): Step {
   if (r() >= 0.25) return { type: 'event', e: { type: 'saveStarted' } };
   const free = r() < 0.5 ? freeable(r, run) : null;
   return { type: 'tap', rows: free ? [] : otherWriter(r, run), merge: r() < 0.3, free };
 }
 
-/** A held row to delete, often one a value of the upload meets in its slot. */
 function freeable(r: () => number, run: Run): string | null {
   const live = rowsOf(run.record).filter(isActive).map((x) => x.id);
   return live.length ? live[Math.floor(r() * live.length)] : null;
 }
 
-/** Another writer's rows: fill a slot the upload aims at, or correct a held row (a Replace's target moves). */
 function otherWriter(r: () => number, run: Run): BulkRow[] {
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const held = rowsOf(run.record).filter(isActive);
@@ -292,7 +248,6 @@ function otherWriter(r: () => number, run: Run): BulkRow[] {
   ])];
 }
 
-/** `system` is given, not drawn, so every seed draws the same values as before it was added. */
 export function genSetup(r: () => number, system: UnitSystem): Setup {
   const extractions: Record<string, UnifiedExtractionResult> = {};
   const platform: UploadPlatform = r() < 0.5 ? 'web' : 'phone';

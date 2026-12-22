@@ -20,6 +20,7 @@ import {
 import { getDeviceId } from './device-id';
 import { adoptLegacyEntries, BACKEND_KEY, clearOffFileHealthData, dropDraftsOnScreen, healthWritesAllowed, logOffId, noteCloudPage, noteDevicePage, ownsOffFileData, safeGetItem, safeRemoveItem, safeSetItem, type LogOffId } from '../lib/storage';
 import { clearedEraseFor, noteClearedFor } from '../lib/cleared-erase';
+import { eraseAppleHealth } from '@roadmap/health-core/apple-health-erase';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { Sentry } from '../lib/sentry';
 import { trackProductEvent } from '../lib/server-api';
@@ -221,6 +222,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
   return {
     ...base,
     tier: 'cloud',
+    eraseAppleHealth: (identity) => eraseAppleHealth(store, identity),
     mirror: {
       adapter: device,
       sync: device,

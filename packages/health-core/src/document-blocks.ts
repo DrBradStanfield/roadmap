@@ -1,45 +1,32 @@
-/**
- * A stored document's markdown as typed blocks: the one splitter the web's document viewer and the
- * iPhone's document page draw from (US-14 AC17). Brad ruled on 2026-12-04 that where the two clients
- * split a document differently, both take the iPhone's richer rules: headings to level 6, "+" bullets,
- * numbered lines ("1." and "1)", the marker kept as written), and a first heading that only repeats
- * the document's title is left out. The differences not yet ruled on stay per client, in BlockRules.
- * Text inside a block (bold, links, HTML) is left as written: each client formats and escapes it.
- */
+/** Inline markdown and HTML are unescaped. Callers must format and escape them. */
 
 export type DocumentBlock =
   | { kind: 'heading'; level: number; text: string }
   | { kind: 'paragraph'; text: string }
-  /** Consecutive bullet lines; a blank or any other line ends the list. */
   | { kind: 'bullets'; items: string[] }
-  /** Consecutive numbered lines, each with its marker as written ("1.", "2)"). */
+  /** `marker` is kept as written (e.g. "1.", "2)"). */
   | { kind: 'numbered'; items: { marker: string; text: string }[] }
-  /** The first row is the header. */
+  /** First row is the header. */
   | { kind: 'table'; rows: string[][] };
 
-/** How each client still splits where Brad has not ruled (listed for him, US-14 AC17). */
 export interface BlockRules {
-  /** 'any': every newline character ends a line, so "\r\n" also leaves a blank line between (iPhone).
-   *  'lf': only "\n" does, and a "\r" stays in the line, where it stops a heading (web). */
+  /** With 'any', "\r\n" leaves a blank line. With 'lf', a trailing "\r" stops a heading. */
   lineBreaks: 'any' | 'lf';
-  /** true: a line is read with its spaces and tabs trimmed, so an indented "- x" is a bullet and a
-   *  marker with nothing after it is text (iPhone). false: read as written (web). */
+  /** Trimming spaces and tabs lets indented bullets count and leaves bare markers as text. */
   trimLines: boolean;
-  /** true: consecutive plain lines make one paragraph, joined by "\n" (iPhone). false: one each (web). */
+  /** Join consecutive plain lines with "\n". */
   joinParagraphs: boolean;
-  /** 'iphone': a lone "|" is text, and a row of only bars, dashes, colons and spaces is a separator.
-   *  'web': a lone "|" is a one-cell row, and a separator needs a character between its outer bars,
-   *  any whitespace counting as a space. */
+  /** On iPhone a lone "|" is text and "||" is a separator. Both are one-cell rows on the web.
+   *  Separators allow any whitespace on the web, only ordinary spaces on iPhone. */
   tableEdges: 'iphone' | 'web';
 }
 
 export const IPHONE_BLOCK_RULES: BlockRules = { lineBreaks: 'any', trimLines: true, joinParagraphs: true, tableEdges: 'iphone' };
 export const WEB_BLOCK_RULES: BlockRules = { lineBreaks: 'lf', trimLines: false, joinParagraphs: false, tableEdges: 'web' };
 
-/** Swift's CharacterSet.newlines, each character a break of its own. */
+// Matches Swift CharacterSet.newlines.
 const ANY_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
-/** Swift's CharacterSet.whitespaces (space separators and tab), trimmed from both ends. A loop, not
- *  a pattern: a pattern for the trailing run backtracks over every run inside a line (review, PR 2509). */
+// Matches Swift CharacterSet.whitespaces.
 const isSpace = (char: string) => char === '\t' || /\p{Zs}/u.test(char);
 function trimSpaces(text: string): string {
   let start = 0;
@@ -49,35 +36,28 @@ function trimSpaces(text: string): string {
   return text.slice(start, end);
 }
 
-/** The characters a pattern's `.` does not match. */
 const LINE_END = /[\n\r\u2028\u2029]/;
-/** What `^<marker>\s+(.+)$` captures from `line` after a marker of `length` characters, or null
- *  when it does not match; found in one pass, where the pattern backtracks over a long run of spaces. */
 function textAfter(line: string, length: number): string | null {
   let end = length;
   while (end < line.length && /\s/.test(line[end])) end++;
-  // All whitespace: `\s+` gives back its last character for `.+`, so it needs two.
   if (end === line.length) end -= 1;
   if (end <= length) return null;
   const text = line.slice(end);
   return LINE_END.test(text) ? null : text;
 }
 
-/** `^(#{1,6})\s+(.+)$`: the level and text, or null. */
 function headingOf(line: string): { level: number; text: string } | null {
   const level = /^#*/.exec(line)![0].length;
   const text = level >= 1 && level <= 6 ? textAfter(line, level) : null;
   return text === null ? null : { level, text };
 }
 
-/** `^(\d+[.)])\s+(.+)$`: the marker as written and the text, or null. */
 function numberedOf(line: string): { marker: string; text: string } | null {
   const marker = /^\d+[.)]/.exec(line)?.[0];
   const text = marker ? textAfter(line, marker.length) : null;
   return marker && text !== null ? { marker, text } : null;
 }
 
-/** A table row's cells, 'separator' for an alignment row, or null for a line that is no table row. */
 function tableRow(raw: string, edges: BlockRules['tableEdges']): string[] | 'separator' | null {
   const trim = edges === 'web' ? (text: string) => text.trim() : trimSpaces;
   const line = trim(raw);
@@ -89,7 +69,6 @@ function tableRow(raw: string, edges: BlockRules['tableEdges']): string[] | 'sep
 export function documentBlocks(markdown: string, title: string | null, rules: BlockRules): DocumentBlock[] {
   const blocks: DocumentBlock[] = [];
   let paragraph: string[] = [];
-  // The list or table the previous line added to, which the next such line extends.
   let open: DocumentBlock | null = null;
   const flush = () => {
     if (paragraph.length > 0) blocks.push({ kind: 'paragraph', text: paragraph.join('\n') });
@@ -118,7 +97,6 @@ export function documentBlocks(markdown: string, title: string | null, rules: Bl
       continue;
     }
     const heading = headingOf(line);
-    // iPhone `^[-*+]\s+(.+)$`; web `^[-*+]\s+([\s\S]*)$`, which never backtracks.
     const bullet = '-*+'.includes(line[0]) ? (rules.trimLines ? textAfter(line, 1) : /^.\s+([\s\S]*)$/.exec(line)?.[1] ?? null) : null;
     const numbered = numberedOf(line);
     if (heading) {

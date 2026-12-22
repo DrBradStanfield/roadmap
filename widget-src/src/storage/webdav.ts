@@ -53,6 +53,11 @@ export class WebDavAdapter implements SignInAdapter {
     this.config = config ?? loadConfig();
   }
 
+  sameAccount(): boolean {
+    const stored = loadConfig();
+    return !!this.config && stored?.url === this.config.url && stored.username === this.config.username && stored.password === this.config.password;
+  }
+
   isConnected(): boolean {
     return !!(this.config?.url && this.config.username);
   }

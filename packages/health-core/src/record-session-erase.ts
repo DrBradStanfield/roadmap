@@ -5,6 +5,7 @@
  * No DOM and no Node: engine-portability.test.ts checks.
  */
 import { ConflictError, ROADMAP_FILE_NAME } from './adapter';
+import { APPLE_HEALTH_WARNING } from './erase-outcome';
 import { buildErasedFile, cancelledMarker } from './erase';
 import { mergeFiles } from './merge';
 import { SchemaTooNewError } from './migrate';
@@ -54,6 +55,8 @@ export interface EraseSteps {
    *  check, or the device copy's merge; undefined when none was read). For the
    *  caller's teardown, which cancels each active row's token (US-11 AC15). */
   reminders?: (observed: FileReminderOptIn | undefined, landed?: FileReminderOptIn) => void;
+  /** The caller's server step, before any further cloud call: a tab closed during one must not lose it (US-11 AC4c). */
+  afterErase?: () => Promise<void>;
 }
 
 /** A read while erasing joins the observed set (I1); once the erase is swapped in (`writing`), only a
@@ -75,7 +78,7 @@ export function observeEraseRead(s: RecordSession, file: RoadmapFile, writing: b
  * teardown on Brad's server, the chat-history tombstones), so an erase
  * refused here has changed nothing anywhere (US-09 AC23).
  */
-export async function eraseSession(s: RecordSession, beforeErase?: () => Promise<void>, { reminders }: Pick<EraseSteps, 'reminders'> = {}): Promise<EraseResult> {
+export async function eraseSession(s: RecordSession, beforeErase?: () => Promise<void>, { reminders, landed }: Pick<EraseSteps, 'reminders'> & { landed?(identity: string): void } = {}): Promise<EraseResult> {
   // Refused before anything moves: a session on-device because the cloud could not be read, as an erase
   // lists the rows it removes from the record it reads (a reload would not help it); a tab off the record
   // this browser has chosen, read live here (US-11 AC6); and a second erase while one runs (US-16 AC2f).
@@ -165,6 +168,7 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
     try {
       if (readError && host.tier === 'device') await s.replaceUnreadable(host.sync, revision);
       else await s.flush();
+      if (s.landedOptIn) landed?.(s.landedOptIn.identity);
     } finally {
       s.eraseSeen = null;
       s.dispatch({ type: 'eraseEnded' });
@@ -228,6 +232,7 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
  */
 export async function deleteAllDataSession(s: RecordSession, steps: EraseSteps = {}): Promise<EraseResult & { chatErased: boolean }> {
   let chatErased = false;
+  let identity: string | undefined;
   const result = await eraseSession(s, async () => {
     try {
       await steps.teardown?.();
@@ -243,7 +248,12 @@ export async function deleteAllDataSession(s: RecordSession, steps: EraseSteps =
     } catch (error) {
       s.host.report(error, { op: 'chat-erase', repeat: false });
     }
-  }, steps);
+  }, { reminders: steps.reminders, landed: value => { identity = value; } });
+  await steps.afterErase?.();
+  if (result.success && identity && s.host.tier === 'cloud' && s.host.eraseAppleHealth) {
+    const warning = APPLE_HEALTH_WARNING[await s.host.eraseAppleHealth(identity)];
+    if (warning) result.warning = result.warning ? `${result.warning} ${warning}` : warning;
+  }
   return { ...result, chatErased };
 }
 

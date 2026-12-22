@@ -1,8 +1,3 @@
-/**
- * Library pages: cholesterol and ApoB, and Lp(a). Published (Brad, 2026-12-10).
- * Every fact comes from health_roadmap_algorithm.md, evidence.ts, roadmap_text.html
- * or docs/guideline; library.test.ts pins each threshold to its engine constant.
- */
 import { bullets, note, p, view, type LibraryPage } from './types';
 
 export const CHOLESTEROL_PAGE: LibraryPage = {

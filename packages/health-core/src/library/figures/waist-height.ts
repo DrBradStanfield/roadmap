@@ -30,13 +30,11 @@ function waistEdge(offset: number): Point[] {
   });
 }
 const [start, ...edge] = waistEdge(-0.012);
-// The upright tape rises from the ground to the halfway tick across this window of the play.
 const phases = { rise: { from: 0.55, to: 0.9 } };
 const tickGap = 0.022, tabClearance = 0.016;
 const rise = (x: number, dy = 0) => across<Point>('rise', finePoint([x, ground + dy]), finePoint([x, half + dy]));
 const rule = { colour: 'rule', width: 0.005, round: true } as const;
 
-// Each tick appears once the tab clears it: the tab's rise is the rise phase's progress, so that is when.
 const ticks: Layer[] = [];
 for (let n = 1; ground - n * tickGap > half + tabClearance; n++) {
   const y = fine(ground - n * tickGap);
@@ -65,14 +63,13 @@ export const waistHeight: Scene = {
       opacity: smooth([0.12, 0], [0.4, 0.5]) },
     { name: 'bracket', shapes: [path([0.955, top], lines([[0.98, top], [0.98, ground], [0.955, ground]]), false)],
       stroke: { ...rule, trim: smooth([0.12, 0], [0.4, 1]) } },
-    // Drawn out by its trim, so it has no stroke at all until it has length.
     { name: 'half', shapes: [line([0.95, half], [1.108, half])], stroke: { ...rule, trim: smooth([0.4, 0], [0.52, 1]) } },
     { name: 'tape', shapes: [polygon(rise(left), rise(right), [right, ground], [left, ground])],
       fill: { kind: 'linear', from: [left, 0], to: [right, 0], stops: [
         { at: 0, colour: 'tapeDark' }, { at: 0.5, colour: 'tapeLight' }, { at: 1, colour: 'tape' },
       ] } },
     ...ticks,
-    // The clip cuts the tab at the ground only. It overhangs the tape's sides, so no edge is anti-aliased twice.
+    // The clip overhangs the tape's sides so no edge is anti-aliased twice.
     { name: 'tab', shapes: [polygon(rise(left), rise(right), rise(right, 0.012), rise(left, 0.012))],
       clip: polygon([left - 0.01, half], [right + 0.01, half], [right + 0.01, ground], [left - 0.01, ground]), fill: 'tab' },
   ],
