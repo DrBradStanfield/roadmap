@@ -32,9 +32,8 @@ type Extras = {
   mixed?: Record<string, string>;
 };
 
-// The screen omits previous readings for mixed series. Keep the printed unit with the earlier value.
-// The minor fact comes from the profile the screen shows (a confirmed draft included), so the notes and the
-// rest of the page agree; the saved record is the fallback when there is no screen.
+// Keep the previous reading’s own unit when a series mixes units.
+// Pass the displayed profile, including a confirmed draft, so minor status matches the screen.
 export function visitExtras(file: RoadmapFile | null | undefined, now: Date,
   shown?: { birthYear?: number | null; birthMonth?: number | null }): Extras {
   const day = localDay(now);
@@ -105,7 +104,7 @@ function readings({ myData: data, plan }: Screen, { mixed }: Extras) {
       if (row) rows.push(row);
       remaining.delete(metric);
     }
-    // PSA is asked on the screening form. Print it once with the remaining blood tests.
+    // Print PSA once with blood tests even though screening collects it.
     if (topic === 'bloodTests') rows.push(...remaining.values(), ...labs);
     const vitals = rows.filter(r => !r.series && vital.has(r.metric)).flatMap(line);
     const tests = rows.filter(r => r.series || !vital.has(r.metric)).flatMap(line);
@@ -156,7 +155,7 @@ function screeningAnswers(data: Data) {
     if (section.intro) blocks.push({ lines: [section.intro] });
     blocks.push(...answers);
   }
-  // A test can outlive its form, which closes when its group asks nothing. Never replace open form answers with older saved data.
+  // A group with no fields is closed. Never replace open form answers with saved history.
   for (const id of Object.keys(data.screeningHistory) as ScreeningTestId[]) {
     const { latest: test } = latestAndPast(data.screeningHistory[id]);
     if (test && !groups.has(id)) blocks.push({ kind: 'answer', heading: ruleOf(id).title || SCREENING_TEXT.boneTitle,
@@ -185,7 +184,7 @@ export function buildVisitReport(screen: Screen | null | undefined, extras: Extr
     const cards: ReturnType<typeof card>[] = [];
     const notes: Lines[] = [];
     if ('sections' in plan) {
-      // No interactive rows on paper. Keep their suggestions in the topic, without product overlays.
+      // Keep suggestions in their topics without product overlays on paper.
       const topics = topicSections(plan.sections, { medications: [], screenings: [] });
       for (const topic of topics.sections) {
         const items = [];
@@ -197,7 +196,7 @@ export function buildVisitReport(screen: Screen | null | undefined, extras: Extr
         if (topic.topic === 'screening') cards.push(...items);
         else general.push({ heading: topic.title, cards: items });
       }
-      // Routine dates and open follow-ups are already resolved by the record plan.
+      // The plan already accounts for routine dates and open follow-ups.
       if (!extras.knownMinor) for (const view of plan.screeningViews) notes.push({
         heading: join([view.label, ruleOf(view.screening).title || SCREENING_TEXT.boneTitle]), lines: [...view.paragraphs],
       });
