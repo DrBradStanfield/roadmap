@@ -1,7 +1,5 @@
 import type { Fraction, Location, Phases, Point } from './scene';
 
-// Hold the first and last values outside the authored interval. A track on a phase runs on that phase's eased
-// progress: smoothstep across its window, 0 before it and 1 after.
 export function sample(track: Fraction, t: number, phases?: Phases): number;
 export function sample(track: Location, t: number, phases?: Phases): Point;
 export function sample(track: Fraction | Location, t: number, phases?: Phases): number | Point {
@@ -25,7 +23,6 @@ export function sample(track: Fraction | Location, t: number, phases?: Phases): 
   throw new Error('Mixed keyframe types');
 }
 
-/** Smoothstep of t across start...end: 0 before, 1 after (FrameSpace.ease on the iPhone). */
 export function ease(t: number, start: number, end: number) {
   const x = Math.min(Math.max((t - start) / (end - start), 0), 1);
   return x * x * (3 - 2 * x);

@@ -1,10 +1,4 @@
-/**
- * Two full records for record-writes.preservation.test.ts (US-77 AC1): every
- * top-level part of the file holds data (erased rows and an older reminder
- * token included), with escalation answers, screening follow-up chains, a PSA
- * history with a correction, and document metadata. Synthetic:
- * plain ids, round numbers, an example.com address and a test token.
- */
+// Every top-level part of both records must hold data, including erased rows and an older reminder token.
 import { provider, decision } from './medication-record.fixtures';
 import { createCoreRow } from './blood-tests';
 import {
@@ -13,11 +7,9 @@ import {
 } from './roadmap-file';
 
 const BEFORE = '2026-06-01T09:00:00.000Z';
-/** The write clock of every case: later than anything the records hold. */
+// The write clock must be later than every write in both records.
 export const NOW = '2026-12-09T10:00:00.000Z';
 
-/** A singleton with a stamp for every field, as a file written since field stamps began holds it. Built by
- *  hand, not through the writers, so every stamp is the same known BEFORE clock. */
 function stamped<T extends object>(fields: T): T & FieldStamped {
   const stamp = { updatedAt: BEFORE, lamport: 4 };
   return { ...fields, ...stamp, fieldStamps: Object.fromEntries(Object.keys(fields).map((k) => [k, stamp])) };
@@ -32,7 +24,6 @@ const med = (id: string, medicationKey: string, drugName: string, doseValue: num
 const history = (id: string, medicationKey: string, drugName: string, doseValue: number | null, changeType: FileMedication['changeType'], updatedAt: string): FileMedication =>
   ({ id, medicationKey, drugName, doseValue, doseUnit: doseValue === null ? null : 'mg', changeType, updatedAt });
 
-/** What both records share: vitals, labs, medicines, supplements, documents, reminders. */
 function base(profile: RoadmapProfile, screenings: FileScreenings, extraLabs: FileLabValue[]): RoadmapFile {
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -96,8 +87,6 @@ function base(profile: RoadmapProfile, screenings: FileScreenings, extraLabs: Fi
   };
 }
 
-/** A man of 68: colorectal chain completed with an interval, a booked lung follow-up, a DEXA follow-up not
- *  organised, PSA every year with one corrected value. */
 function maleRecord(): RoadmapFile {
   const profile = stamped<Omit<RoadmapProfile, 'updatedAt'>>({
     sex: 'male', birthYear: 1958, birthMonth: 3, heightCm: 178, unitSystem: 'si', unitOverrides: { ldl: 'conventional' }, alcohol: 'drinks',
@@ -118,8 +107,6 @@ function maleRecord(): RoadmapFile {
   ]);
 }
 
-/** A woman of 56: a booked breast follow-up, cervical normal, endometrial answered, a current smoker not yet
- *  screened, DEXA osteopenia. */
 function femaleRecord(): RoadmapFile {
   const profile = stamped<Omit<RoadmapProfile, 'updatedAt'>>({ sex: 'female', birthYear: 1970, birthMonth: 8, heightCm: 165, unitSystem: 'conventional', lpaUnit: 'nmol/L' });
   const screenings = stamped<Omit<FileScreenings, 'updatedAt'>>({

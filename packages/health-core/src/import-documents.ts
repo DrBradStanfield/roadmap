@@ -1,8 +1,3 @@
-/**
- * The connector's document rows (US-35 AC6, AC8): which files the record
- * already holds, and the rows a commit files for the rest. Split from
- * mcp-import.ts (file budget); mcp-import re-exports `isAlreadyImported`.
- */
 import { dedupFileName, documentRow, documentView, isLabArchiveDocument, labArchiveFields, listedRows, withStoredOriginal, type DocumentFields } from './document-rows';
 import { LAB_ARCHIVE_TITLE } from './document-path';
 import type { ImportDocument } from './mcp-import';
@@ -10,27 +5,15 @@ import { isReadableRow } from './readable-rows';
 import type { FileDocument, RoadmapFile } from './roadmap-file';
 import { knownIndex } from './upload-known';
 
-/** The live row a file already has in the record, and which key found it. */
 export interface ImportedMatch {
   row: FileDocument;
   by: 'hash' | 'name' | 'name_date';
 }
 
-/**
- * AC6 — a document the record already holds. Hash first: the bytes' own
- * `contentHash` (the archive's key, shared with the website) names the file
- * whatever it is called. The name alone counts ONLY against a row that has no
- * hash — a website row from before hashes — because a lab portal that names
- * every download `Results.pdf` must not make the second report "already
- * imported". A candidate that has NO hash — the assistant route, where the
- * server never sees the bytes (US-36 AC5) — matches a live row of the same
- * name AND the same `date`, hashed or not: the same report re-read is a
- * duplicate, the portal's next `Results.pdf` on another date is not. Only
- * live rows count: a tombstoned document was deleted on purpose, and
- * importing it again is a decision, not a duplicate.
- */
+// A portal may name every download Results.pdf. Name alone counts only against a hashless row.
+// A deliberately deleted document must never count as a duplicate.
 export function isAlreadyImported(file: RoadmapFile, name: string, contentHash: string, date?: string | null): ImportedMatch | null {
-  // Only rows this build reads (US-65): a hidden one's fields may be anything.
+  // Only check rows this build reads. An unreadable row's fields may be anything.
   const dead = deadLabRow(file);
   const live = file.documents.filter((d) => isReadableRow('documents', d) && !d.deleted && !dead(d));
   const byHash = contentHash === '' ? undefined : live.find((d) => d.contentHash === contentHash);
@@ -38,34 +21,20 @@ export function isAlreadyImported(file: RoadmapFile, name: string, contentHash: 
   const sameName = (d: FileDocument) => d.sourceFileName != null && dedupFileName(d.sourceFileName) === dedupFileName(name);
   const byNameDate = contentHash === '' && date ? live.find((d) => sameName(d) && d.date === date) : undefined;
   if (byNameDate) return { row: byNameDate, by: 'name_date' };
-  // A dated candidate against a hashless row dated differently is the portal's next `Results.pdf`, not a twin.
+  // Different dates can mean two reports from the same portal.
   const byName = live.find((d) => d.contentHash === '' && sameName(d) && (!date || !d.date || d.date === date));
   return byName ? { row: byName, by: 'name' } : null;
 }
 
-/**
- * A hashed lab archive row that lists its values counts as the app counts it
- * (`knownIndex`): once every value it lists is gone it is not "already
- * imported" (US-14 AC10). One with no list stays imported, values or not: a
- * declined report's row is how it stops being offered (the commit's words).
- */
+// Once all listed values are gone, allow re-import.
+// A declined report has no list and must stay imported.
 function deadLabRow(file: RoadmapFile): (d: FileDocument) => boolean {
   const known = knownIndex(file);
   return (d) => isReadableRow('documents', d) && !!d.contentHash && listedRows(d) !== null && isLabArchiveDocument(documentView(d)) && !known.has(d.contentHash);
 }
 
-/**
- * The rows a commit files for `filing` (the documents not already imported),
- * and the record's documents with what they replace tombstoned. A lab report's
- * row is the website's and the iPhone's hidden archive row (`labArchive:
- * true`), told apart by the signature the extract gave it, so a receipt parked
- * before this rule commits the same way. It lists the lab rows its values
- * wrote (`labRows`, US-14 AC10), keyed by the file's folder entry: one name is
- * one file in a payload (a folder lists a name once, a ZIP member carries its
- * ZIP, twin bytes file nothing). A lab archive row the record holds for these
- * bytes but no longer knows (its values gone) passes on its list and its
- * stored original, and is tombstoned, never edited, as the app's save does.
- */
+// Each name must identify one file in the payload.
+// Tombstone replaced archives, never edit them, and carry forward their lists and original.
 export function importDocumentRows(
   file: RoadmapFile, filing: readonly ImportDocument[], labRows: ReadonlyMap<string, string[]>, metadata: Record<string, unknown>, now: string,
 ): { rows: FileDocument[]; documents: FileDocument[] } {

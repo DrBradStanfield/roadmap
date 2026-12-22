@@ -1,7 +1,3 @@
-/**
- * The tool surface an MCP client sees: `MCP_TOOLS` and `MCP_PROMPTS`, the
- * published text. Split out of `mcp-tools.ts`, which re-exports it (issue #429).
- */
 import type { McpToolDefinition } from './mcp-tool-definition';
 import { READ_TOOLS } from './mcp-tool-catalogue-reads';
 import { WRITE_TOOLS } from './mcp-tool-catalogue-writes';
@@ -9,25 +5,14 @@ import { IMPORT_TOOLS } from './mcp-tool-catalogue-imports';
 
 export { KEY_ORDER_EXCEPTIONS } from './mcp-tool-definition';
 
-/**
- * The nine tools, as an MCP client lists them. Annotations are HINTS — the
- * spec says a client must not trust them and "always allow" is one click — so
- * they describe the tool honestly rather than standing in for a check: the two
- * reads never write, the two adds only append, and `correct_value` is marked
- * destructive because the row it supersedes is `entered-in-error` for good.
- */
+// MCP annotations are hints. Clients must never trust them as checks.
+// A correction permanently marks the superseded row entered-in-error.
 export const MCP_TOOLS: McpToolDefinition[] = [...READ_TOOLS, ...WRITE_TOOLS, ...IMPORT_TOOLS];
 
-/**
- * The four starting points a client offers by name (MCP `prompts`). Claude
- * shows a connector's prompts in its own menu, so these are for the person who
- * has connected the record and does not know what to type. Static text: a
- * prompt names a tool, it never carries a value.
- */
 export interface McpPrompt {
   name: string;
   title: string;
-  /** The words the client puts in the user's message when they pick it. */
+  /** Static user message. A prompt names a tool but never carries a record value. */
   text: string;
 }
 
