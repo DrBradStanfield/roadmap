@@ -47,11 +47,27 @@ describe('US-74 AC2a: an entered weight or waist is judged in the units it was t
     expect([retyped.errors.weightKg, retyped.values.weightKg, retyped.entered.has('weight')]).toEqual([rangeMessage('weight', 'conventional', 'below'), undefined, false]);
   });
 
+  it.each([
+    ['weight', '19', 'si', 'below', 'Min 20 kg'], ['weight', '310', 'si', 'above', 'Max 300 kg'], ['waist', '35', 'si', 'below', 'Min 40 cm'],
+    ['weight', '30', 'conventional', 'below', 'Min 45 lbs'], ['weight', '700', 'conventional', 'above', 'Max 661 lbs'], ['waist', '90', 'conventional', 'above', 'Max 78.7 in'],
+  ] as Array<['weight' | 'waist', string, UnitSystem, 'below' | 'above', string]>)('%s %s typed in %s, out of range in either units (%s), says "%s" through three switches', (field, text, system, fault, words) => {
+    expect(rangeMessage(field, system, fault)).toBe(words);
+    let boxes = typeInto(boxesFor({ heightCm: 170 }, system), field, text, system);
+    let shownIn = system;
+    for (let i = 0; i < 4; i++) {
+      const read = readBoxes(boxes, shownIn);
+      expect([read.errors[key[field]], read.values[key[field]]]).toEqual([words, undefined]);
+      boxes = switchBoxes(boxes, shownIn, other(shownIn));
+      shownIn = other(shownIn);
+    }
+  });
+
   it('a new number typed after the switch is judged in the units shown: 44.2 lbs over a 20 kg entry is refused', () => {
     const us = switchBoxes(typeInto(boxesFor({ heightCm: 170 }, 'si'), 'weight', '20', 'si'), 'si', 'conventional');
     const retyped = typeInto(us, 'weight', '44.2', 'conventional');
     expect(readBoxes(retyped, 'conventional').errors.weightKg).toBe(rangeMessage('weight', 'conventional', 'below'));
     expect(readBoxes(retyped, 'conventional').values.weightKg).toBeUndefined();
+    expect(readBoxes(switchBoxes(retyped, 'conventional', 'si'), 'si').errors.weightKg).toBe(rangeMessage('weight', 'conventional', 'below'));
   });
 
   it('control: a value only filled from the record is never range-checked, before or after a switch', () => {

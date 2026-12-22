@@ -112,17 +112,16 @@ export function readBox(field: Field, box: Box, system: UnitSystem): Reading {
 
 /** Why an entry is out of its range, or null: height by About you's rule
  *  (validateHealthInputs, words in the units shown), weight and waist by the
- *  vitals grid's (typedRangeError) in the units `typedIn` they were typed in, as
- *  the grid judges a typed cell (US-05 AC2a), so a unit switch never changes what
- *  was typed (review C2, AC2a); the words are the units shown's where those refuse it too. */
+ *  vitals grid's (typedRangeError) in the units `typedIn` they were typed in, words
+ *  included, as the grid judges a typed cell (US-05 AC2a), so a unit switch never
+ *  changes what was typed or what its error says (review C2, AC2a). */
 function rangeError(field: Field, value: number, system: UnitSystem, typedIn: UnitSystem): string | null {
   if (field === 'height') {
     const validation = validateHealthInputs({ heightCm: value });
     const fault = validation.errors ? getValidationErrors(validation.errors).heightCm : undefined;
     return fault ? convertValidationErrorsToUnits({ heightCm: fault }, system).heightCm : null;
   }
-  const judged = (units: UnitSystem) => typedRangeError(field, fromCanonicalValue(field, value, units), units);
-  return judged(typedIn) && (judged(system) ?? judged(typedIn));
+  return typedRangeError(field, fromCanonicalValue(field, value, typedIn), typedIn);
 }
 
 /** The boxes read: their values, which of them the person entered, each box's
