@@ -8,12 +8,12 @@
       {"op":"write","device":"B","now":"2024-02-29T16:00:00Z","days":{"2024-02-27":{"steps":800},"2024-02-28":{"steps":800},"2024-02-29":{"steps":900}}}
     ],
     "expected": {
-      "schemaVersion":1,"meta":{"eraseEpoch":0,"lamport":0},
+      "schemaVersion":1,"meta":{"erasedAt":null,"eraseEpoch":0,"lamport":0},
       "sharing":{"on":true,"generation":2,"floor":0,"writer":"B","from":"2024-02-29"},
       "days":{
-        "2024-02-27":{"g":1,"at":"2024-02-28T18:00:00Z","steps":8000},
-        "2024-02-28":{"g":1,"at":"2024-02-28T18:00:00Z","steps":8000},
-        "2024-02-29":{"g":2,"at":"2024-02-29T16:00:00Z","steps":900}
+        "2024-02-27":{"g":1,"w":"A","n":1,"at":"2024-02-28T18:00:00Z","steps":8000},
+        "2024-02-28":{"g":1,"w":"A","n":1,"at":"2024-02-28T18:00:00Z","steps":8000},
+        "2024-02-29":{"g":2,"w":"B","n":1,"at":"2024-02-29T16:00:00Z","steps":900}
       }
     }
   },
@@ -26,9 +26,9 @@
       {"op":"merge","index":1}
     ],
     "expected":{
-      "schemaVersion":1,"meta":{"eraseEpoch":3,"lamport":1},
+      "schemaVersion":1,"meta":{"erasedAt":null,"eraseEpoch":3,"lamport":1},
       "sharing":{"on":true,"generation":1,"floor":0,"writer":"A","from":null},
-      "days":{"2026-01-01":{"g":1,"at":"2026-02-01T12:00:00Z"}}
+      "days":{"2026-01-01":{"g":1,"w":"A","n":2,"at":"2026-02-01T12:00:00Z"}}
     }
   },
   {
@@ -41,20 +41,20 @@
       {"op":"merge","index":1}
     ],
     "expected":{
-      "schemaVersion":1,"meta":{"eraseEpoch":0,"lamport":1},
+      "schemaVersion":1,"meta":{"erasedAt":null,"eraseEpoch":0,"lamport":1},
       "sharing":{"on":true,"generation":3,"floor":2,"writer":"B","from":null},"days":{}
     }
   },
   {
     "name":"US-81 AC6 erase wins against offline writer",
     "operations":[
-      {"op":"turnOn","device":"A","epoch":2},
+      {"op":"turnOn","device":"A","epoch":3,"erasedAt":"2026-01-01T00:00:00Z"},
       {"op":"write","device":"A","now":"2026-01-01T12:00:00Z","days":{"2026-01-01":{"steps":1}}},
-      {"op":"erase","epoch":3},
+      {"op":"erase","epoch":3,"erasedAt":"2026-01-02T00:00:00Z"},
       {"op":"merge","index":1}
     ],
     "expected":{
-      "schemaVersion":1,"meta":{"eraseEpoch":3,"lamport":1},
+      "schemaVersion":1,"meta":{"erasedAt":"2026-01-02T00:00:00Z","eraseEpoch":3,"lamport":1},
       "sharing":{"on":false,"generation":0,"floor":0,"writer":null,"from":null},"days":{}
     }
   }

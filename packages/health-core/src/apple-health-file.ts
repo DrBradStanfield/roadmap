@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { eraseLater, readErase } from './erase-identity';
+import { isCalendarDay } from './measurement-history';
 import { MAX_COUNTER } from './merge';
 import { isObject, SchemaTooNewError } from './migrate';
 import { cmpStr, stampInstant } from './record-time';
@@ -24,6 +26,9 @@ type Measure = keyof typeof measures;
 const keys = Object.keys(measures) as Measure[];
 const day = z.object({
   g: counter.positive(),
+  w: z.string().min(1),
+  n: counter.positive(),
+  inherited: z.literal(true).optional(),
   at: instant,
   restingHeartRate: value.optional().catch(undefined),
   vo2Max: value.optional().catch(undefined),
@@ -46,46 +51,44 @@ const sharing = z.object({
 
 const schema = z.object({
   schemaVersion: z.literal(1),
-  meta: z.object({ lamport: counter, eraseEpoch: counter }),
+  meta: z.object({ lamport: counter, eraseEpoch: counter, erasedAt: z.string().nullable() }),
   sharing,
   days: z.record(z.string(), day.optional().catch(undefined)),
 });
 
 export interface AppleHealthFile {
   schemaVersion: 1;
-  meta: { lamport: number; eraseEpoch: number };
+  meta: z.infer<typeof schema>['meta'];
   sharing: z.infer<typeof sharing>;
   days: Days;
 }
 
-function empty(eraseEpoch: number): AppleHealthFile {
+function identity({ meta }: AppleHealthFile): string {
+  return JSON.stringify([meta.eraseEpoch, meta.erasedAt]);
+}
+
+export function emptied(record: string, _ctx?: SyncContext): AppleHealthFile {
+  const erase = readErase(record);
+  if (!erase || !counter.safeParse(erase[0]).success) throw new Error('Invalid record erase identity');
+  const [eraseEpoch, erasedAt] = erase;
   return {
     schemaVersion: 1,
-    meta: { lamport: 0, eraseEpoch },
+    meta: { lamport: 0, eraseEpoch, erasedAt },
     sharing: { on: false, generation: 0, floor: 0, writer: null, from: null },
     days: {},
   };
 }
 
-export function emptied(recordEpoch: number, _ctx: SyncContext): AppleHealthFile {
-  return empty(recordEpoch);
-}
-
-function validDay(key: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(key) && Number.isFinite(stampInstant(key));
-}
-
 export function migrate(raw: unknown, ctx: SyncContext): AppleHealthFile {
-  if (raw == null) return emptied(0, ctx);
   if (isObject(raw) && typeof raw.schemaVersion === 'number' && raw.schemaVersion > 1) {
     throw new SchemaTooNewError(raw.schemaVersion, 1);
   }
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) throw new Error('Invalid apple-health.json');
+  if (!parsed.success) return emptied('[0,null]', ctx);
   const file = parsed.data;
   const days: Days = {};
   for (const [key, entry] of Object.entries(file.days)) {
-    if (!entry || !validDay(key) || entry.g <= file.sharing.floor || entry.g > file.sharing.generation) continue;
+    if (!entry || !isCalendarDay(key) || entry.g <= file.sharing.floor || entry.g > file.sharing.generation) continue;
     if (!hasValue(entry) && keys.some(k => k in entry)) continue;
     for (const k of keys) if (entry[k] === undefined) delete entry[k];
     days[key] = entry;
@@ -101,20 +104,18 @@ function compareSharing(a: Sharing, b: Sharing): number {
 }
 
 function compareDays(a: Day, b: Day): number {
-  return a.g - b.g || stampInstant(a.at) - stampInstant(b.at)
+  return a.g - b.g || cmpStr(a.w, b.w) || a.n - b.n || stampInstant(a.at) - stampInstant(b.at)
     || keys.filter(k => b[k] !== undefined).length - keys.filter(k => a[k] !== undefined).length
     || cmpStr(stableStringify(a), stableStringify(b));
 }
 
 export function merge(a: AppleHealthFile, b: AppleHealthFile, _ctx: SyncContext): AppleHealthFile {
-  const meta = {
-    eraseEpoch: Math.max(a.meta.eraseEpoch, b.meta.eraseEpoch),
-    lamport: Math.min(MAX_COUNTER, Math.max(a.meta.lamport, b.meta.lamport) + 1),
-  };
-  if (a.meta.eraseEpoch !== b.meta.eraseEpoch) {
-    return { ...(a.meta.eraseEpoch > b.meta.eraseEpoch ? a : b), meta };
+  const lamport = Math.min(MAX_COUNTER, Math.max(a.meta.lamport, b.meta.lamport) + 1);
+  if (identity(a) !== identity(b)) {
+    const newer = eraseLater(identity(a), identity(b)) ? a : b;
+    return { ...newer, meta: { ...newer.meta, lamport } };
   }
-
+  const meta = { ...a.meta, lamport };
   const winner = compareSharing(a.sharing, b.sharing) >= 0 ? a.sharing : b.sharing;
   const floor = Math.max(a.sharing.floor, b.sharing.floor);
   const days: Days = {};
@@ -128,23 +129,25 @@ export function merge(a: AppleHealthFile, b: AppleHealthFile, _ctx: SyncContext)
 
 function assignWriter(file: AppleHealthFile, writer: string, from: string | null): AppleHealthFile {
   const { generation, floor } = file.sharing;
-  return { ...file, sharing: { on: true, generation: generation + 1, floor, writer, from } };
+  return { ...file, sharing: sharing.parse({ on: true, generation: generation + 1, floor, writer, from }) };
 }
 
-export function turnOn(file: AppleHealthFile, device: string, recordEpoch: number): AppleHealthFile {
-  if (recordEpoch < file.meta.eraseEpoch) throw new Error('Record is behind Apple Health');
-  const base = recordEpoch === file.meta.eraseEpoch ? file : empty(recordEpoch);
+export function turnOn(file: AppleHealthFile, device: string, record: string): AppleHealthFile {
+  if (eraseLater(identity(file), record)) throw new Error('Record is behind Apple Health');
+  const base = identity(file) === record ? file : emptied(record);
+  if (base.sharing.on) throw new Error('Apple Health is already on');
   return assignWriter(base, device, null);
 }
 
 export function takeOver(file: AppleHealthFile, device: string, today: string): AppleHealthFile {
+  if (!file.sharing.on) throw new Error('Apple Health is off');
   const tomorrow = new Date(today + 'T00:00:00Z');
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   return assignWriter(file, device, tomorrow.toISOString().slice(0, 10));
 }
 
 export function turnOff(file: AppleHealthFile): AppleHealthFile {
-  const generation = file.sharing.generation + 1;
+  const generation = counter.parse(file.sharing.generation + 1);
   return {
     ...file,
     sharing: { on: false, generation, floor: generation, writer: null, from: null },
@@ -161,24 +164,44 @@ function hasValue(entry: Day): boolean {
   return keys.some(k => entry[k] !== undefined);
 }
 
+function roundedSleep(input: unknown) {
+  if (!isObject(input)) return input;
+  return Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)
+    .map(([k, v]) => [k, typeof v === 'number' && v >= 0 ? Math.round(v) : v]));
+}
+
 export function writeDays(file: AppleHealthFile, device: string, readings: Readings, now: string): AppleHealthFile | null {
   const { on, writer, from, generation } = file.sharing;
-  if (!on || writer !== device) return null;
+  if (!on || writer !== device || !instant.safeParse(now).success) return null;
 
+  const protectedDay = (key: string) => {
+    const saved = file.days[key];
+    return from && key < from && saved && (saved.g !== generation || saved.w !== writer || saved.inherited);
+  };
   const changes = new Map<string, Values>();
   for (const [key, values] of Object.entries(readings.days ?? {})) {
-    const present = keys.filter(k => values[k] !== undefined);
-    if (present.length) changes.set(key, Object.fromEntries(present.map(k => [k, values[k]])));
+    if (protectedDay(key) || !isObject(values)) continue;
+    const patch: Values = {};
+    for (const k of keys) {
+      if (values[k] === undefined) continue;
+      const input = k === 'sleep' ? roundedSleep(values[k]) : values[k];
+      const parsed = measures[k].safeParse(input);
+      if (parsed.success) Object.assign(patch, { [k]: parsed.data });
+    }
+    if (keys.some(k => patch[k] !== undefined)) changes.set(key, patch);
   }
   for (const { day, measure } of readings.deleted ?? []) {
+    if (!keys.includes(measure)) continue;
     changes.set(day, { ...changes.get(day), [measure]: undefined });
   }
 
   let days: Days | undefined;
   for (const [key, patch] of changes) {
-    if (!validDay(key) || (from && key < from)) continue;
+    if (!isCalendarDay(key)) continue;
     const saved = file.days[key];
-    const next = { ...saved, ...patch, g: generation, at: now };
+    const next: Day = { ...saved, ...patch, g: generation, w: device, n: (saved?.n ?? 0) + 1, at: now };
+    if (protectedDay(key)) next.inherited = true;
+    if (!Number.isSafeInteger(next.n)) continue;
     for (const k of keys) if (next[k] === undefined) delete next[k];
     if (saved && keys.every(k => stableStringify(saved[k]) === stableStringify(next[k]))) continue;
     days ??= { ...file.days };
@@ -187,14 +210,33 @@ export function writeDays(file: AppleHealthFile, device: string, readings: Readi
   return days ? { ...file, days } : null;
 }
 
-export function readable(file: AppleHealthFile, recordEpoch: number): { days: Days; stale: boolean } {
-  const { eraseEpoch } = file.meta;
-  const days = file.sharing.on && eraseEpoch === recordEpoch
+export function readable(file: AppleHealthFile, record: string): { days: Days; stale: boolean } {
+  const kept = identity(file);
+  const days = file.sharing.on && kept === record
     ? Object.fromEntries(Object.entries(file.days).filter(([, entry]) => hasValue(entry)))
     : {};
-  return { days, stale: eraseEpoch < recordEpoch };
+  return { days, stale: eraseLater(record, kept) };
+}
+
+function lostWrite(expected: AppleHealthFile, parsed: AppleHealthFile): string | null {
+  if (identity(expected) !== identity(parsed)) {
+    return eraseLater(identity(parsed), identity(expected)) ? null : 'erase';
+  }
+  if (parsed.sharing.generation < expected.sharing.generation || parsed.sharing.floor < expected.sharing.floor)
+    return 'sharing change';
+  for (const [key, entry] of Object.entries(expected.days)) {
+    if (entry.g <= parsed.sharing.floor) continue;
+    const kept = parsed.days[key];
+    if (!kept || compareDays(kept, entry) < 0) return 'day';
+  }
+  return null;
 }
 
 export const appleHealthSpec: DocumentSpec<AppleHealthFile> = {
-  fileName: 'apple-health.json', verify: true, migrate, merge,
+  fileName: 'apple-health.json', verify: true, migrate, merge, lostWrite,
+};
+
+export const turnOffSpec: DocumentSpec<AppleHealthFile> = {
+  ...appleHealthSpec,
+  merge: (local, base, ctx) => turnOff(merge(local, base, ctx)),
 };
