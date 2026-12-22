@@ -202,8 +202,8 @@ export function uploadList(s: UploadState, record: RoadmapFile, now: string, rev
     const plain = shownValue(c.at, c.edit, c.at.kind === 'core' && isCellMetric(c.at.value.metric) ? unitOf(c.at.value.metric) : 'si', choices.editUnits?.[c.ref]);
     const error = errorWords(c.fault, unitOf);
     const replaces = c.v.copy ? null : review.held.get(`${c.file}:${c.ref}`) ?? null;
-    // US-13 AC3b: the input's number and the saved value one decimal finer when they read the same, never over held text; `saved` goes with a typed commit.
-    const saved = heldSide(replaces ? rowsById.get(replaces) : undefined, record, unitOf);
+    // US-13 AC3b: the input's number and the saved value one decimal finer when they read the same, never over held text; `saved` goes with a typed commit, so it is in the unit the row types in.
+    const saved = heldSide(replaces ? rowsById.get(replaces) : undefined, record, (m) => c.typed?.unit ?? unitOf(m));
     const finer = c.typed ? null : finerSides(shownSide(plain, c.at, c.edit), saved);
     const shown = finer ? { ...plain, text: finer.text, number: finer.number } : plain;
     // A row is named with the day its control shows; one under no control (a column printed on a day still to come) with none.

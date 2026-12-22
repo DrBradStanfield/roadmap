@@ -12,9 +12,9 @@ export interface ConflictSide { text: string; unit: string; value: number; compa
 const atPlaces = (s: ConflictSide, places: number): string => (s.comparator ? limitNumber(s.value, places, s.comparator) : s.value.toFixed(places));
 
 /** When the two sides read the same, each at one more decimal than shown (a limit's bound rounded away from its band, US-12 AC20), so a real
- *  conflict stays visible (US-13 AC3); null when they already differ or a side is missing. Both sides are in the unit `heldSide` is given. */
+ *  conflict stays visible (US-13 AC3); null when they already differ, in number or in unit, or a side is missing. */
 export function finerSides(report: ConflictSide | null, saved: ConflictSide | null): { number: string; text: string; saved: string } | null {
-  if (!report || !saved || report.text !== saved.text) return null;
+  if (!report || !saved || report.unit !== saved.unit || report.text !== saved.text) return null;
   const places = (/\.(\d+)$/.exec(saved.text)?.[1].length ?? 0) + 1;
   const number = atPlaces(report, places);
   return { number, text: withComparator(number, report.comparator), saved: `${withComparator(atPlaces(saved, places), saved.comparator)} ${saved.unit}` };
