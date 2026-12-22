@@ -309,14 +309,19 @@ final class AppleHealthDaysTests: XCTestCase {
         XCTAssertTrue(saved.isEmpty)
     }
 
-    func testAHeldEraseOnAPhoneThatNeverSavedAsksNothingOfTheFile_AC6() async throws {
-        let app = try await app()
+    func testAHeldEraseOnASecondPhoneEmptiesTheFileOnceItLands_AC6() async throws {
+        _ = try await turnedOn()
+        memory.consent = nil
+        memory.zones = nil
+        let second = try await app(device: "phone-b", history: "Apple Health B")
         dropbox.uploadsWork = false
-        _ = try await app.sync.erase(chatHistory: nil) { _ in true }
+        let answer = try await second.sync.erase(chatHistory: nil) { _ in true }
+        XCTAssertEqual(answer?.success, false)
+        XCTAssertFalse(saved.isEmpty)
         dropbox.uploadsWork = true
-        await app.sync.syncNow()
-        await app.sync.payHealthDaysErase()
-        XCTAssertEqual(dropbox.healthRequests, 0)
+        await second.sync.syncNow()
+        await second.sync.payHealthDaysErase()
+        XCTAssertTrue(saved.isEmpty)
     }
 
     func testAnEraseTheDoorDidNotAnswerIsNeverClean_AC6() async throws {
@@ -370,6 +375,49 @@ final class AppleHealthDaysTests: XCTestCase {
         XCTAssertNil(saved["2026-10-14"]?["steps"], "a day deleted after travel goes")
         XCTAssertEqual(saved.compactMapValues { $0["steps"] as? Int }, ["2026-10-15": 2000, "2026-10-16": 3500])
         XCTAssertEqual(saved.compactMapValues { $0["sleep"] as? NSDictionary }, abroad.compactMapValues(\.1))
+    }
+
+    func testAZoneIsCutWhereEitherClockChanges_AC1() {
+        let (auckland, london, phoenix) = (TimeZone(identifier: "Pacific/Auckland")!, TimeZone(identifier: "Europe/London")!, TimeZone(identifier: "America/Phoenix")!)
+        let (from, to) = (at("2026-01-10T00:00:00Z"), at("2027-01-10T00:00:00Z"))
+        let changes = ["2026-03-29T01:00:00Z", "2026-04-04T14:00:00Z", "2026-09-26T14:00:00Z", "2026-10-25T01:00:00Z"].map(at)
+        let table: [(zone: TimeZone, phone: TimeZone, cuts: [Date])] = [
+            (auckland, london, changes),
+            (auckland, phoenix, [changes[1], changes[2]]),
+            (phoenix, london, [changes[0], changes[3]]),
+            (phoenix, TimeZone(identifier: "Asia/Tokyo")!, []),
+            (auckland, auckland, []),
+        ]
+        for row in table {
+            let pieces = HealthZones.cut(from: from, to: to, zone: row.zone, phone: row.phone)
+            XCTAssertEqual(pieces.map(\.from), [from] + row.cuts)
+            XCTAssertEqual(pieces.map(\.to), row.cuts + [to])
+            for piece in pieces {
+                let calendar = Self.calendar(row.zone.identifier)
+                XCTAssertEqual(calendar.startOfDay(for: piece.anchor), piece.anchor, "its own midnight")
+                XCTAssertTrue(row.cuts.isEmpty || (piece.from...piece.to).contains(piece.anchor), "on this side of the change")
+            }
+        }
+        XCTAssertTrue(HealthZones.cut(from: to, to: from, zone: auckland, phone: london).isEmpty)
+    }
+
+    func testEveryDayOfAYearKeepsItsStepsReadFromAnotherZone_AC1() async throws {
+        let auckland = Self.calendar("Pacific/Auckland")
+        let first = at("2026-01-09T11:00:00Z") // midnight, 10 Jan, Auckland
+        let midnights = (0..<365).map { auckland.date(byAdding: .day, value: $0, to: first)! }
+        // The first and last half hours of each day: a boundary an hour out moves one of them.
+        health.set(.steps, days: midnights.flatMap { day in
+            [LivePoint(start: day.addingTimeInterval(1800), value: 1),
+             LivePoint(start: auckland.date(byAdding: .day, value: 1, to: day)!.addingTimeInterval(-1800), value: 10)]
+        })
+        let zones = HealthZones(auckland.timeZone, at: first)
+        for step in [nil, Self.calendar("Europe/London")] {
+            health.dayStep = step
+            let reads = try await HealthDays.read(health, LiveHistory(folder: nil), since: SavedDays(), now: at("2027-01-20T00:00:00Z"), zones: zones, phone: TimeZone(identifier: "Europe/London")!)
+            let steps = try XCTUnwrap(reads.first { $0.metric == .steps }).days
+            XCTAssertEqual(steps.count, 365)
+            XCTAssertEqual(steps.filter { $0.value != .number(11) }.keys.sorted(), [])
+        }
     }
 
     // MARK: Turning off

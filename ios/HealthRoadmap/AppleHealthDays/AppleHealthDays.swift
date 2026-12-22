@@ -109,7 +109,7 @@ final class AppleHealthDays {
         let (history, now) = (live.history, live.now())
         let wipe = await history.wipes
         var saved = await history.savedDays() ?? SavedDays()
-        guard let reads = try? await HealthDays.read(live.reader(ticket), history, since: saved, now: now, zones: zones) else { return }
+        guard let reads = try? await HealthDays.read(live.reader(ticket), history, since: saved, now: now, zones: zones, phone: live.calendar.timeZone) else { return }
         let change = await Self.change(reads, since: saved)
         let holds = { self.live.holds(ticket) && self.consent == consent && self.here == consent }
         guard holds() else { return }

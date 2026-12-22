@@ -93,11 +93,11 @@ enum HealthDays {
 
     /// Every measure that could be read, each finished. Throws only when the read was called off.
     @concurrent
-    static func read(_ store: any LiveHealthStore, _ history: LiveHistory, since saved: SavedDays, now: Date, zones: HealthZones) async throws -> [HealthDaysRead] {
+    static func read(_ store: any LiveHealthStore, _ history: LiveHistory, since saved: SavedDays, now: Date, zones: HealthZones, phone: TimeZone) async throws -> [HealthDaysRead] {
         var reads: [HealthDaysRead] = []
         for metric in LiveMetric.allCases {
             do {
-                reads.append(try await read(metric, store, history, since: saved, now: now, zones: zones))
+                reads.append(try await read(metric, store, history, since: saved, now: now, zones: zones, phone: phone))
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -107,7 +107,7 @@ enum HealthDays {
         return reads
     }
 
-    private static func read(_ metric: LiveMetric, _ store: any LiveHealthStore, _ history: LiveHistory, since saved: SavedDays, now: Date, zones: HealthZones) async throws -> HealthDaysRead {
+    private static func read(_ metric: LiveMetric, _ store: any LiveHealthStore, _ history: LiveHistory, since saved: SavedDays, now: Date, zones: HealthZones, phone: TimeZone) async throws -> HealthDaysRead {
         let before = saved.anchors[metric]
         // The anchor comes before the days, so a sample that lands between the two is read again next time.
         var change = try await store.changes(metric, after: before, from: before == nil ? now.addingTimeInterval(-3600) : nil)
@@ -120,36 +120,36 @@ enum HealthDays {
         let days: [String: HealthDayValue] = if metric == .sleep {
             nights(try await history.refreshSleep(store), now: now, zones: zones)
         } else if before == nil || sawDeletion {
-            try await wholeHistory(metric, store, now: now, zones: zones)
+            try await wholeHistory(metric, store, now: now, zones: zones, phone: phone)
         } else if let first = added.min() {
-            try await recent(metric, store, since: first, now: now, zones: zones)
+            try await recent(metric, store, since: first, now: now, zones: zones, phone: phone)
         } else {
             [:]
         }
         return HealthDaysRead(metric: metric, days: days, sawDeletion: sawDeletion, anchor: change.anchor)
     }
 
-    private static func wholeHistory(_ metric: LiveMetric, _ store: any LiveHealthStore, now: Date, zones: HealthZones) async throws -> [String: HealthDayValue] {
+    private static func wholeHistory(_ metric: LiveMetric, _ store: any LiveHealthStore, now: Date, zones: HealthZones, phone: TimeZone) async throws -> [String: HealthDayValue] {
         guard let first = try await store.earliest(metric) else { return [:] }
-        return try await days(metric, store, from: max(first, LiveHistory.floor), to: now, zones: zones)
+        return try await days(metric, store, from: max(first, LiveHistory.floor), to: now, zones: zones, phone: phone)
     }
 
     /// The days from two before `first`, read from three days earlier still: after a flight west the same date comes
     /// round again, so the earliest date read may be only part of itself and is left out.
-    private static func recent(_ metric: LiveMetric, _ store: any LiveHealthStore, since first: Date, now: Date, zones: HealthZones) async throws -> [String: HealthDayValue] {
+    private static func recent(_ metric: LiveMetric, _ store: any LiveHealthStore, since first: Date, now: Date, zones: HealthZones, phone: TimeZone) async throws -> [String: HealthDayValue] {
         let day: TimeInterval = 86_400
         let oldest = zones.key(max(first, LiveHistory.floor).addingTimeInterval(-2 * day))
         let from = max(first.addingTimeInterval(-5 * day), LiveHistory.floor)
-        return try await days(metric, store, from: from, to: now, zones: zones).filter { $0.key >= oldest }
+        return try await days(metric, store, from: from, to: now, zones: zones, phone: phone).filter { $0.key >= oldest }
     }
 
-    /// A date lived in two zones adds its steps, and takes the mean of its two averages.
-    private static func days(_ metric: LiveMetric, _ store: any LiveHealthStore, from start: Date, to end: Date, zones: HealthZones) async throws -> [String: HealthDayValue] {
+    /// A date read in two pieces adds its steps, and takes the mean of its two averages.
+    private static func days(_ metric: LiveMetric, _ store: any LiveHealthStore, from start: Date, to end: Date, zones: HealthZones, phone: TimeZone) async throws -> [String: HealthDayValue] {
         var parts: [String: [Double]] = [:]
-        for stretch in zones.stretches(from: start, to: end) {
-            for point in try await store.days(metric, from: stretch.from, to: stretch.to, in: stretch.calendar) {
+        for piece in zones.pieces(from: start, to: end, phone: phone) {
+            for point in try await store.days(metric, from: piece.from, to: piece.to, anchor: piece.anchor) {
                 guard let value = point.value else { continue }
-                parts[key(point.start, zone: stretch.calendar.timeZone), default: []].append(value)
+                parts[key(max(point.start, piece.from), zone: piece.zone), default: []].append(value)
             }
         }
         return parts.mapValues { values in

@@ -13,8 +13,8 @@ protocol LiveHealthStore: Sendable {
     /// One point per `component` (an hour or a day) from `start` to `end`, HealthKit's own
     /// statistics: steps summed; resting heart rate and VO2 max averaged. Not sleep.
     func points(_ metric: LiveMetric, from start: Date, to end: Date, every component: Calendar.Component) async throws -> [LivePoint]
-    /// `points` by day in `calendar`, of the samples that start from `start` until `end` (US-81).
-    func days(_ metric: LiveMetric, from start: Date, to end: Date, in calendar: Calendar) async throws -> [LivePoint]
+    /// `points` by day, counted from the midnight `anchor`, of the samples that start from `start` until `end` (US-81).
+    func days(_ metric: LiveMetric, from start: Date, to end: Date, anchor: Date) async throws -> [LivePoint]
     /// The metric's newest sample, however old: its value and when it ended. Each card
     /// starts from it, so a reading older than a card's trend still shows (Codex R2).
     /// Sleep has no value, only a date.
@@ -62,8 +62,8 @@ struct GatedLiveStore: LiveHealthStore {
         try await gated { try await base.points(metric, from: start, to: end, every: component) }
     }
 
-    func days(_ metric: LiveMetric, from start: Date, to end: Date, in calendar: Calendar) async throws -> [LivePoint] {
-        try await gated { try await base.days(metric, from: start, to: end, in: calendar) }
+    func days(_ metric: LiveMetric, from start: Date, to end: Date, anchor: Date) async throws -> [LivePoint] {
+        try await gated { try await base.days(metric, from: start, to: end, anchor: anchor) }
     }
 
     func latest(_ metric: LiveMetric) async throws -> (value: Double?, date: Date)? {
@@ -113,22 +113,22 @@ final class LiveHealthKitStore: LiveHealthStore {
 
     @concurrent
     func points(_ metric: LiveMetric, from start: Date, to end: Date, every component: Calendar.Component) async throws -> [LivePoint] {
-        try await statistics(metric, from: start, to: end, every: component, in: calendar, [])
+        try await statistics(metric, from: start, to: end, every: component,
+                             anchor: calendar.dateInterval(of: component, for: start)?.start ?? start, [])
     }
 
     @concurrent
-    func days(_ metric: LiveMetric, from start: Date, to end: Date, in calendar: Calendar) async throws -> [LivePoint] {
-        try await statistics(metric, from: start, to: end, every: .day, in: calendar, .strictStartDate)
+    func days(_ metric: LiveMetric, from start: Date, to end: Date, anchor: Date) async throws -> [LivePoint] {
+        try await statistics(metric, from: start, to: end, every: .day, anchor: anchor, .strictStartDate)
     }
 
     @concurrent
-    private func statistics(_ metric: LiveMetric, from start: Date, to end: Date, every component: Calendar.Component, in calendar: Calendar, _ window: HKQueryOptions) async throws -> [LivePoint] {
+    private func statistics(_ metric: LiveMetric, from start: Date, to end: Date, every component: Calendar.Component, anchor: Date, _ window: HKQueryOptions) async throws -> [LivePoint] {
         guard let type = Self.type(of: metric) as? HKQuantityType else { return [] }
         let options: HKStatisticsOptions = switch metric.aggregation {
         case .sum: .cumulativeSum
         case .mean: .discreteAverage
         }
-        let anchor = calendar.dateInterval(of: component, for: start)?.start ?? start
         var interval = DateComponents()
         interval.setValue(1, for: component)
         let descriptor = HKStatisticsCollectionQueryDescriptor(

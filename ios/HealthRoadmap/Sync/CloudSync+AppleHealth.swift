@@ -3,11 +3,10 @@ import Foundation
 extension CloudSync {
     /// After an erase made here: the email reminders stop first (US-11 AC4c), then the person's own
     /// apple-health.json is emptied (US-81 AC6), its warning joined to the erase's. An erase the cloud has not taken
-    /// yet owes the emptying, on a phone that has saved days. The tokens are spent here, so DataEraser sends no
+    /// yet, or an emptying that failed, is owed: another phone may have saved the days. The tokens are spent here, so DataEraser sends no
     /// second cancel.
     func emptyHealthDays(after erased: HealthEngine.CloudErase) async -> HealthEngine.CloudErase {
-        let savedDays = healthDays.zones != nil
-        guard erased.success || (erased.erased && savedDays) else { return erased }
+        guard erased.success || erased.erased else { return erased }
         var answer = erased
         if let tokens = answer.cancel, !tokens.isEmpty {
             await cancelReminders(tokens)
@@ -17,7 +16,7 @@ extension CloudSync {
         if let account = store.recordSource {
             if warning == "" {
                 healthDays.emptied(account, at: store.cloudErase)
-            } else if savedDays {
+            } else {
                 healthDays.owe(account, epoch: erased.view?.eraseEpoch ?? store.screen.epoch ?? 0)
             }
         }
@@ -25,7 +24,7 @@ extension CloudSync {
             answer.warning = [answer.warning, warning].compactMap { $0 }.joined(separator: " ")
         }
         // It may have landed while the cancel was sent.
-        if !erased.success { Task { await payHealthDaysErase() } }
+        if !erased.success, case .synced = status { Task { await payHealthDaysErase() } }
         return answer
     }
 

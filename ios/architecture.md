@@ -1453,6 +1453,8 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   shifted copies. `HealthZones` logs the zones the phone was in from the first yes on, noted when the app next runs; each
   sample is dated in the zone then in force (time before the first entry takes the first zone). Each zone's stretch of
   HealthKit statistics is its own query, by the samples' start, so a full recompute gives the same days.
+  HealthKit does not say whose days its interval steps by, so a stretch in another zone than the phone's is also cut
+  wherever either zone's clocks change (`HealthZones.cut`), each piece counted from its own zone's midnight.
 - One optional door, `appleHealthDaysJson` (`ios/engine/apple-health-days.ts`), takes a tagged request and answers whose
   file it is. Requests run one at a time, so an erase waits for a save already on its way and a later save meets the erase.
   The bridge id and the engine floor stay. No new route: the file uses the record's Dropbox and Drive calls.
@@ -1460,8 +1462,8 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   A background launch opens no cloud session, so it saves nothing: the current erase cannot be known.
 - **The erase is its own step (US-11 AC4c).** The phone's host does not supply `eraseAppleHealth`, because `cloudErase` names the
   reminders to stop only once it answers. `CloudSync.emptyHealthDays` sends the cancel first (waiting at most 5 s), then
-  asks the door to empty the file, and joins its warning to the erase's (no answer is a warning too). On a phone that has
-  saved days, a held erase or a failed emptying leaves `HealthDaysMemory.owes`, an account and an epoch. `payHealthDaysErase`
+  asks the door to empty the file, and joins its warning to the erase's (no answer is a warning too). On any phone
+  a held erase or a failed emptying leaves `HealthDaysMemory.owes`, an account and an epoch. `payHealthDaysErase`
   settles it when that account's record syncs at that erase or a later one.
 
 ### D7 · Reminders: on-device notifications only (Brad, 2026-10-21)
