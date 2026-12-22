@@ -15,8 +15,11 @@
  * The local-first widget keeps no transcript server-side, only a masked
  * question row (US-15 AC7), so its twin lives in the client (widget-src chat-api.ts sendMessage): the same
  * adjacent-pair rule, window and no-fallback check over the widget's own
- * file (the POST response carries `isFallback` for it). Not shared on purpose
- * — a package export for four lines would cost more than the twin.
+ * file (the POST response carries `isFallback` for it), plus a fourth check
+ * this helper does not have: it never re-serves a reply marked Not saved
+ * (`notSaved`, US-15 AC92a). That mark lives only in the widget's file; stored
+ * rows carry no such mark, so the server has nothing to skip. Not shared on
+ * purpose: a package export for a few lines would cost more than the twin.
  *
  * See claude_business docs/chat-architecture.md § Consecutive-duplicate dedup.
  *

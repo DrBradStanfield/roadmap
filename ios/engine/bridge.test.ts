@@ -385,7 +385,8 @@ describe('bridge contract (US-25 AC18)', () => {
     const bytes = readFileSync(join(__dirname, 'bridge-contract.json'));
     expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('7f19eeb6cad4bb11');
     expect(contract.doors.screenJson.args).toEqual(['recordJson', 'nowIso', 'deviceId', 'unitsJson']);
-    expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS']);
+    // US-80: the storefront code trails isUS, outside the hash.
+    expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS', 'market']);
   });
 
   // US-72 (D10): an engine without the healthRecords case would throw on it, so the

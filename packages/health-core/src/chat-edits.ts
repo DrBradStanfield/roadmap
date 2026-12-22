@@ -25,6 +25,7 @@
 import * as z from './zod';
 import { type MetricType, type UnitSystem } from './units';
 import { lookupUnit, reportedToCanonical } from './units-reported';
+import { chatDose, DOSE_UNIT_ASK } from './chat-edit-dose';
 import { FIELD_TO_METRIC, LONGITUDINAL_FIELDS } from './mappings';
 import { MEDICATION_KEYS, sanitizeInputs } from './validation';
 import { escalationOptions } from './escalation-options';
@@ -430,15 +431,10 @@ export function parseProposedEdit(toolName: string, rawInput: unknown): Proposed
     if (medicationKey === 'metformin') {
       return { kind: 'medication', medicationKey, drugName: answer.drugName, doseValue: null, doseUnit: null };
     }
-    // A dose stated after the name is the dose, unless the model gave one.
-    const statedDose = doseValue == null ? answer.dose : null;
-    return {
-      kind: 'medication',
-      medicationKey,
-      drugName: answer.drugName,
-      doseValue: doseValue ?? statedDose,
-      doseUnit: doseUnit ?? (statedDose !== null ? 'mg' : null),
-    };
+    // A dose stated after the name is the dose, in mg, unless the model gave one. "250 mcg" saves as 0.25 mg; a
+    // doubtful unit saves nothing and the model asks (medicationDoseAsk, US-67 AC2b).
+    const dose = chatDose(medicationKey, answer.drugName, doseValue ?? null, doseUnit ?? null, doseValue == null ? answer.dose : null);
+    return dose === null ? null : { kind: 'medication', medicationKey, drugName: answer.drugName, ...dose };
   }
 
   if (toolName === PROPOSE_PROFILE_EDIT_TOOL.name) {
@@ -464,6 +460,14 @@ export function medicationAnswerMisfit(toolName: string, rawInput: unknown): str
   if (savedAnswer(medicationKey, drugName) !== null) return null;
   return `Not saved: "${drugName}" is not an answer to the ${medicationKey} question. Ask the user which of these applies, ` +
     `then propose it again with that answer: ${answersText(medicationKey)}.`;
+}
+
+/** The tool_result for a medication dose `chatDose` will not save (US-67 AC2b): not saved, ask the user. */
+export function medicationDoseAsk(toolName: string, rawInput: unknown): string | null {
+  const parsed = toolName === PROPOSE_MEDICATION_EDIT_TOOL.name ? rawMedicationEditSchema.safeParse(rawInput) : null;
+  const answer = parsed?.success ? savedAnswer(parsed.data.medicationKey, parsed.data.drugName) : null;
+  if (!parsed?.success || answer === null || parsed.data.medicationKey === 'metformin') return null;
+  return chatDose(parsed.data.medicationKey, answer.drugName, parsed.data.doseValue ?? null, parsed.data.doseUnit ?? null) ? null : DOSE_UNIT_ASK;
 }
 
 /**

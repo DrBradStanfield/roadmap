@@ -1,3 +1,4 @@
+import { rawDose } from '../../../packages/health-core/src/mappings';
 import { displayedRows } from './record-rows.fixture';
 import { subjectKey } from '../lib/my-data-rows';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -55,7 +56,7 @@ describe('the Blood pressure row is the plan\'s reading, on both clients (US-07 
     const file = RECORDS[name]();
     const web = webRows(file).blood_pressure, engine = engineRows(file).blood_pressure;
     expect(engine).toMatchObject({ day: web.day, previous: web.previous });
-    const plan = derivePlanInputs(file, new Date(NOW)).currentRows.filter((r) => r.metricType.endsWith('_bp'));
+    const plan = derivePlanInputs(file, rawDose, new Date(NOW)).currentRows.filter((r) => r.metricType.endsWith('_bp'));
     const sys = plan.find((r) => r.metricType === 'systolic_bp'), dia = plan.find((r) => r.metricType === 'diastolic_bp');
     expect(web.day).toBe(sys ? sys.recordedAt.slice(0, 10) : null);
     expect(dia?.recordedAt.slice(0, 10)).toBe(sys?.recordedAt.slice(0, 10));

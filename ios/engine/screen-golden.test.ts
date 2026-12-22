@@ -45,35 +45,45 @@ function answers(): Record<string, string> {
  *  US-77 AC35: removing only foldSources from question cards reproduced all 30 hashes. US-77 AC46 and US-73 AC19:
  *  removing only myData.planRows.egfrOnPage and myData.supplements.layout reproduced all 30 hashes (checked 2026-12-20).
  *  US-73 AC23 and US-77 AC48: removing only myData.topicLabels and myData.planRows.listsPsa and offersPsa reproduced all 30 hashes
- *  (checked 2026-12-20). */
+ *  (checked 2026-12-20). US-73 AC25: removing only each suggestion's caution reproduced all 30 hashes (checked 2026-12-21).
+ *  US-80: removing only myData.supplements.list and the nine new supplement choices, and giving the US overlay's
+ *  multivitamin and TMG cards their earlier text and references, reproduced all 30 hashes (checked 2026-12-21).
+ *  US-80 phase 2: plan.usProducts is no longer sent, and the topics are built from the plain sections; only the four
+ *  plans with a US storefront (screen-units-us) moved, the other 26 hashes held (checked 2026-12-21). Merged with main's
+ *  removal of each suggestion's caution (US-73 AC25 retired): every answer equals this branch's earlier answer with
+ *  only `caution` taken out, and differs from main's only in myData.supplements (choices, list) and the US plan's
+ *  supplement cards, usProduct, ownershipLine and usProducts (checked 2026-12-21). US-80 AC18 to AC22: the
+ *  version 9 Powder words, each product's image and safety, the drink's warning moved from its lines to its safety:
+ *  only myData.supplements.list's product fields moved, on the four screen-units-us answers (checked 2026-12-21). US-80 AC27:
+ *  putting back only the drink link's UTM tag reproduced the four earlier screen-units-us hashes (checked 2026-12-21). */
 const PINNED: Record<string, string> = {
-  'empty/screen': 'a867f7aa317ac027b58ef6f465ff865621ff70c45b6b089e7b0fd9ea8250d01a',
-  'empty/screen-units-us': '9a3be8d1709162ee879c4de3b5bacda7f0523c485652447dd025ba306faf0651',
+  'empty/screen': '089eacc0800e07edc3bda70c6beaaa9b21bae07e656f87cbcc985dfb1100e935',
+  'empty/screen-units-us': '7f57d2b6ddfbc8ec31f2e2616aba0490df4685c5dd9c649e6e7ca78d3213cb51',
   'empty/plan': '9533949051ff52939d9378502edfd66308cb6e62579f0b73c7d7a0ed8ddc8a23',
   'empty/bp-history': 'c2f2fbf5e5b5e296d087b65be3e72b6eb6e374ccf416fc53a6557c1015697ad9',
   'empty/statin-edit': '249a4d470f0e6cee530cab31793020e1ca57016dd1dea04052b7bd0b33743cf8',
-  'typical/screen': '80597b4a51d6f4970c46e6c75cff6454c1643c3498696497f9aba713e883ee0a',
-  'typical/screen-units-us': '85e4bb411f69f8bc88026c504b2e386cc2e6c86e94040f1a5f9294ae084f46eb',
+  'typical/screen': '01c5007a53ddd477e49230eed4814b0a7b2096a21a849207d2fd15a7a213c098',
+  'typical/screen-units-us': '1c3db48371845e914535af6fae9bd5f98d3c59f94ce6cc01b383d3972fc94ccb',
   'typical/plan': '3665648117e1a89f24fd7a4ca2fad583d012b2cc7ec5beefa7f5c37c84bc0013',
   'typical/bp-history': 'c57d2dcfc0b153aa6eaf4bd614444d15d4e584d28c01acabf516135c3a3a6946',
   'typical/statin-edit': '9942493f71da23a20a620d985c4b5c27879c1b37f04990aa1590e9667585b0d7',
-  'tenYears/screen': 'a6de61d68c84ed2d59ab3717b8df4973a27166a0a31e43de8f47e88d2c5dc37d',
-  'tenYears/screen-units-us': 'df492d47af117329902bd9ee141584529b1dd04fda9a577733f31b0a4d402873',
+  'tenYears/screen': '907bf1fe68126cb45736067ccaa3f83271daf5748ee0e400e3232fa3b3c8057f',
+  'tenYears/screen-units-us': 'c825adcf713bc098f127bbbac5753ddfe006fb4fad10d701eae797b726b00796',
   'tenYears/plan': '842732f8013e4b338ce8f5bd7bdafc8f1eaf6c8cf7f261689fee44bafc57f7a0',
   'tenYears/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
   'tenYears/statin-edit': '73c36360ecbf1cdaacfbd9caae967c3a68cf5baa097bf7c79ab527708e3ece0d',
-  'tenYearsUS/screen': '729b8e666dfd4ef5eb97f24b2ccbec54842b656110a776e5d69dd6d3c57644a5',
-  'tenYearsUS/screen-units-us': '51b638403a527450a82b9ee3e3ba3020d90ba4c5f220acd09eaa52df12dff9c6',
+  'tenYearsUS/screen': '9ac225c933b8a4f4999f6bbeab81aef12e9724ed2af036774fa9202fa200e820',
+  'tenYearsUS/screen-units-us': '51d7df71de2ef186e0817d70c279e0081b6cb8e80ff2566e79b0269c1cac3d39',
   'tenYearsUS/plan': '50570ae06b92a52a3f94380cb08177a54b28260d9fa66a318be5e3bf86bbf6b1',
   'tenYearsUS/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
   'tenYearsUS/statin-edit': 'a7f29304c6ef19cb3cdfe7d7a47b1f2933d85c2f6b7e55ae8c62ad52e12d88f3',
-  'editedTail/screen': '2de63644395ae2bd0b63d3f8e89c605af04c601ba70681b84693afe4e8012df9',
-  'editedTail/screen-units-us': '50feaaed5de44654acb316d171b0be823c00d5f1f82348b645e5ec7412823199',
+  'editedTail/screen': 'd32127460674fd1e1d626e75f070397509ca9a9f27cb08c32716968a46abe84f',
+  'editedTail/screen-units-us': '9edb9005c7c536ca42f5c309c27a35fc29783b00cbe10f8fa5a26a6e3a9fac89',
   'editedTail/plan': '9aa7d18f05e9a6bb535359bacac784052844b0eb0b84fa23c286bcfb6633da86',
   'editedTail/bp-history': '25895f0bfd227a365b063b06ea77889cde764d46073cedac9cb0b90d97b070f7',
   'editedTail/statin-edit': 'cb32fab7fb7a26f618bb5ebd5ee1b7c5ce99ec8a2311e108687ae3c86d45cd78',
-  'afterErase/screen': 'dd73d60daf5d3bfe4525418ca65a223a45823cde41c79e3036b860e7c5050b46',
-  'afterErase/screen-units-us': 'df463a25774c7f41b79b258cb01ecd34a6e80962d48b32067fc53ab3e652889c',
+  'afterErase/screen': '39fedadcf88fabb789b6127574b0c755c46755dd71030df740d3c07f100ab4a2',
+  'afterErase/screen-units-us': '82b16b31912d840cf4c07dd2081f6cc3f2153e6a4b056ea92424ae900fd7330c',
   'afterErase/plan': '9533949051ff52939d9378502edfd66308cb6e62579f0b73c7d7a0ed8ddc8a23',
   'afterErase/bp-history': 'c2f2fbf5e5b5e296d087b65be3e72b6eb6e374ccf416fc53a6557c1015697ad9',
   'afterErase/statin-edit': '401f1f6e6c0b6539f6271d2243cc5db65a159e30bcebbdf6b6fe47d6d27ad6bb',

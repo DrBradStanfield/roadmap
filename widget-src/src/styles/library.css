@@ -49,7 +49,9 @@
 .health-tool .hr-library .hr-prose p { margin: 0; }
 .health-tool .hr-library .hr-prose { margin-block: 12px; }
 .health-tool .hr-library .hr-prose p + p { margin-top: var(--spacing-sm); }
-.health-tool .hr-library .hr-note {
+/* The note callout; a product card's safety text uses it too (US-80 AC19). */
+.health-tool .hr-library .hr-note,
+.health-tool .supplement-safety {
   display: flex;
   align-items: baseline;
   gap: 10px;

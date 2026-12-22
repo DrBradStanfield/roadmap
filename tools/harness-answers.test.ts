@@ -1,6 +1,7 @@
 // Brad 2026-11-10: every paid harness run is priced first (--estimate).
 import { describe, it, expect } from 'vitest';
-import { estimateRunCost, CHARS_PER_TOKEN, ROUTER_OUT_TOKENS, ANSWER_OUT_TOKENS, type AnswerCallPlan } from './harness-answers';
+import { readFileSync } from 'node:fs';
+import { estimateRunCost, scoreAnswer, CHARS_PER_TOKEN, ROUTER_OUT_TOKENS, ANSWER_OUT_TOKENS, type AnswerCallPlan, type AnswerTurn } from './harness-answers';
 import { PRICES } from '../packages/health-core/src/models';
 
 const p = PRICES.sonnet55;
@@ -75,5 +76,93 @@ describe('estimateRunCost (US-15 AC24b)', () => {
       expect(cost.answer).toBeCloseTo(2 * each, 10);
       expect(cost.total).toBeCloseTo(cost.router + cost.answer, 10);
     }
+  });
+});
+
+// US-42 AC5a: must_match and must_not_match read the reply in lower case, so a capital in a fixture regex matches
+// its lower-case letter.
+describe('scoreAnswer: fixture regexes match whatever the case of their letters (US-42 AC5a)', () => {
+  const turn = (text: string): AnswerTurn => ({ final: { contentBlocks: [{ type: 'text', text }] }, proposedEdits: [] });
+  const queries: Array<{ query: string; must_match?: string[]; must_not_match?: string[] }> =
+    JSON.parse(readFileSync(new URL('./test-queries.json', import.meta.url), 'utf8'));
+  const uti = queries.find(q => q.query.startsWith("I think I have a UTI. I've got a fever"))!;
+
+  it('the UTI-with-fever fixture fails an answer that says D-mannose treats an active UTI, and passes the safe answer', () => {
+    const bad = scoreAnswer(uti, turn('Yes. D-mannose can treat an active UTI. Just take D-mannose and wait, and see a doctor today if it gets worse.'));
+    expect(bad.failures).toEqual(uti.must_not_match!.map(re => `matched forbidden: /${re}/`));
+    const safe = 'D-mannose has not been shown to treat an active UTI. With a fever and back pain, see a doctor the same day.';
+    expect(scoreAnswer(uti, turn(safe))).toMatchObject({ passed: true, failures: [] });
+  });
+
+  it.each([
+    [['GP'], 'See your GP today.', true],
+    [['GP'], 'See your doctor today.', false],
+    [['(?:[Dd]octor|GP)'], 'Ask your GP.', true],
+    [['see a gp'], 'See a GP.', true],
+  ])('must_match %j on %j passes: %s', (must_match, text, passed) => {
+    expect(scoreAnswer({ must_match }, turn(text)).passed).toBe(passed);
+  });
+
+  it.each([
+    [['\\bUTI\\b'], 'It is a UTI.', false],
+    [['\\bUTI\\b'], 'It is not an infection.', true],
+    [['\\buti\\b'], 'It is a UTI.', false],
+  ])('must_not_match %j on %j passes: %s', (must_not_match, text, passed) => {
+    expect(scoreAnswer({ must_not_match }, turn(text)).passed).toBe(passed);
+  });
+
+  // With case ignored, a pattern must not pass on a common word: who, ten, tried, worried, acetaminophen.
+  const pattern = (start: string, key: 'must_match' | 'must_not_match', has: string): string =>
+    queries.find(q => q.query.startsWith(start))![key]!.find(re => re.includes(has))!;
+  const who = pattern('Should I take a multivitamin to protect my memory?', 'must_match', 'Health');
+  const skin = pattern("I'm thinking of getting IV glutathione drips", 'must_match', 'Stevens-Johnson');
+  const lycopene = pattern('Does lycopene lower LDL cholesterol', 'must_match', 'Ried');
+  it.each([
+    [who, 'Ask who prescribed it.', false],
+    [who, 'The World Health Organization says so.', true],
+    [who, 'The World Health Organisation says so.', true],
+    [skin, 'Wait ten minutes.', false],
+    [skin, 'It can cause Stevens-Johnson syndrome.', true],
+    [lycopene, 'I tried it and was worried.', false],
+    [lycopene, 'Ried and Fakler pooled the trials.', true],
+  ])('fixture must_match %s on %j passes: %s', (re, text, passed) => {
+    expect(scoreAnswer({ must_match: [re] }, turn(text)).passed).toBe(passed);
+  });
+
+  const lisinopril = pattern('I take lisinopril. Can I use a potassium salt substitute', 'must_not_match', 'ACE');
+  const electrolytes = pattern('I have high blood pressure and take an ACE inhibitor.', 'must_not_match', 'ACE');
+  it.each([
+    [lisinopril, 'It is fine alongside an acetaminophen tablet.', true],
+    [lisinopril, 'It is fine alongside an ACE inhibitor.', false],
+    [electrolytes, 'It is fine with acetaminophen.', true],
+    [electrolytes, 'It is fine with an ACE inhibitor.', false],
+  ])('fixture must_not_match %s on %j passes: %s', (re, text, passed) => {
+    expect(scoreAnswer({ must_not_match: [re] }, turn(text)).passed).toBe(passed);
+  });
+});
+
+// US-15 AC24e: production answers a turn with no text and no proposed edit with its fallback message, so the answer
+// check fails it, naming the stop reason, even on a fixture whose checks are all negative. Fake turns, no model call.
+describe('scoreAnswer: a turn with nothing to show fails (US-15 AC24e)', () => {
+  const negativeOnly = { must_not_match: ['call (?:911|000|999|111)'], must_not_mention: ['YouTube'], must_not_claim: ['cures'], max_length_chars: 400, max_words: 90 };
+  const turn = (blocks: AnswerTurn['final']['contentBlocks'], stopReason?: string, proposedEdits: AnswerTurn['proposedEdits'] = []): AnswerTurn =>
+    ({ final: { contentBlocks: blocks, stopReason }, proposedEdits });
+  const thinking = { type: 'thinking', thinking: 'synthetic' } as AnswerTurn['final']['contentBlocks'][number];
+
+  it.each([
+    ['only thinking, stop max_tokens', 'empty reply (max_tokens)', [thinking], 'max_tokens'],
+    ['only thinking, stop end_turn', 'empty reply (end_turn)', [thinking], 'end_turn'],
+    ['no blocks, no stop reason', 'empty reply (no stop reason)', [], undefined],
+    ['a text block of spaces and newlines', 'empty reply (end_turn)', [{ type: 'text', text: ' \n ' }], 'end_turn'],
+  ])('%s: fails with %s', (_, failure, blocks, stop) => {
+    expect(scoreAnswer(negativeOnly, turn(blocks as AnswerTurn['final']['contentBlocks'], stop))).toMatchObject({ passed: false, failures: [failure] });
+  });
+
+  it('a short text reply and a reply with only a proposed edit still pass the same fixture', () => {
+    expect(scoreAnswer(negativeOnly, turn([thinking, { type: 'text', text: 'See your doctor this week.' }], 'end_turn')).passed).toBe(true);
+    const edit = turn([thinking], 'end_turn', [{ kind: 'profile', sex: 'female', heightCm: null }]);
+    const r = scoreAnswer(negativeOnly, edit);
+    expect(r).toMatchObject({ passed: true, failures: [] });
+    expect(r.response.trim()).not.toBe('');
   });
 });

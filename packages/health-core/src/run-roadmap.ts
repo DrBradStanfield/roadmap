@@ -32,7 +32,7 @@ import { formToolStub } from './chat-tools';
 import { dropLimits } from './lab-limits';
 import {
   PROPOSE_MEDICATION_EDIT_TOOL,
-  EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, medicationAnswerMisfit, parseProposedEdit, parseProposedEdits,
+  EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL, medicationAnswerMisfit, medicationDoseAsk, parseProposedEdit, parseProposedEdits,
   type EditableField, type ProposedEdit,
 } from './chat-edits';
 import { RUN_ROADMAP_MAX_VALUES, RUN_ROADMAP_TOOL } from './run-roadmap-tool';
@@ -340,11 +340,11 @@ function unitSuspect(b: ChatContentBlock): boolean {
   return askUnit(metric, { valueSI: toCanonicalValue(metric, edit.displayValue, edit.unitSystem), system: edit.unitSystem });
 }
 
-/** The tool_result telling the model to ask before it proposes: a suspect value (UNIT_SUSPECT) or a medication
- *  answer its question does not offer (US-16 AC3); null for the rest. */
+/** The tool_result telling the model to ask before it proposes: a suspect value (UNIT_SUSPECT), a medication
+ *  answer its question does not offer (US-16 AC3) or a dose unit it will not save (US-67 AC2b); null for the rest. */
 function askFirst(b: ChatContentBlock): string | null {
   if (unitSuspect(b)) return UNIT_SUSPECT;
-  return b.type === 'tool_use' && b.name ? medicationAnswerMisfit(b.name, b.input) : null;
+  return b.type === 'tool_use' && b.name ? medicationAnswerMisfit(b.name, b.input) ?? medicationDoseAsk(b.name, b.input) : null;
 }
 
 /** Every run_roadmap call of one reply as one input: the values in order, each profile field from the first call that gives it. */

@@ -6,7 +6,8 @@ import SwiftUI
 /// removal, and a stopped one can be taken again. The list, its names and its
 /// units come from health-core. The web twin is InputPanel.tsx renderSupplements.
 /// On My health, with no intro or quick-add chips (US-73 AC10), before the general cards under the engine's heading
-/// (US-73 AC19); the add sheet lists the same featured ones.
+/// (US-73 AC19); the add sheet lists the same featured ones. An engine that sends the suggested list (US-80) draws
+/// `SuggestedSupplementsSection` instead; this is the section for an engine without it.
 struct SupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
@@ -33,21 +34,7 @@ struct SupplementsSection: View {
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
 
         if !supplements.stopped.isEmpty {
-            Section {
-                ForEach(supplements.stopped) { row in
-                    HStack {
-                        SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
-                        Button("Taking again") { take(row) }
-                            .disabled(state.busy)
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                    }
-                }
-            } header: {
-                Text("Stopped")
-            } footer: {
-                Text("Kept in your record with the day you stopped.")
-            }
+            StoppedSupplements(rows: supplements.stopped, busy: state.busy, take: take)
         }
     }
 
@@ -64,7 +51,7 @@ struct SupplementsSection: View {
 }
 
 /// A supplement's name, its dose, and since when, or for a stopped one the day it stopped.
-private struct SupplementRow: View {
+struct SupplementRow: View {
     let row: SupplementsView.Row
     var stopped = false
 

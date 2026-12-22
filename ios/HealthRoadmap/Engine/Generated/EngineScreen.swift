@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: b1b9a373dac61e78
+// contractHash: fe267547ae4c6f9e
 
 import Foundation
 
@@ -375,11 +375,69 @@ struct SupplementEntry: Decodable, Equatable, Sendable {
     var stoppedDay: String?
 }
 
+struct SupplementInsideRow: Decodable, Equatable, Sendable {
+    let title: String
+    var card: Suggestion?
+    var note: String?
+}
+
 struct SupplementLayout: Decodable, Equatable, Sendable {
     let order: [String]
     let taking: String
     let cards: String
     let add: String
+}
+
+struct SupplementList: Decodable, Equatable, Sendable {
+    let words: SupplementListWords
+    let rows: [SupplementListRow]
+    var group: SupplementListGroup?
+    let others: [String]
+    let lines: [String]
+    var fdaLine: String?
+}
+
+struct SupplementListGroup: Decodable, Equatable, Sendable {
+    let title: String
+    let rows: [SupplementListRow]
+}
+
+struct SupplementListRow: Decodable, Equatable, Sendable {
+    let key: String
+    let name: String
+    let title: String
+    var line: String?
+    var card: Suggestion?
+    let dose: Bool
+    var product: SupplementProductCard?
+    let ticked: Bool
+    var savedName: String?
+    var savedKey: String?
+    var confirmInCard: Bool?
+}
+
+struct SupplementListWords: Decodable, Equatable, Sendable {
+    let inside: String
+    let whichOne: String
+    let placeholder: String
+    var confirm: String?
+}
+
+struct SupplementPoint: Decodable, Equatable, Sendable {
+    let text: String
+    let sources: [PlanReference]
+}
+
+struct SupplementProductCard: Decodable, Equatable, Sendable {
+    let product: String
+    var headline: String?
+    var subline: String?
+    let points: [SupplementPoint]
+    let lines: [String]
+    var link: PlanReference?
+    let inside: [SupplementInsideRow]
+    var image: String?
+    var safety: [String]?
 }
 
 struct SupplementsView: Decodable, Equatable, Sendable {
@@ -389,6 +447,7 @@ struct SupplementsView: Decodable, Equatable, Sendable {
     let units: [String]
     var takenNames: [String]?
     var layout: Lenient<SupplementLayout>?
+    var list: Lenient<SupplementList>?
 }
 
 struct TileStatus: Decodable, Equatable, Sendable {
@@ -412,7 +471,7 @@ struct TopicSection: Decodable, Equatable, Sendable {
     var ownershipLine: String?
 }
 
-struct USProduct: Equatable, Sendable {
+struct USProduct: Decodable, Equatable, Sendable {
     let name: String
     let line: String
     let url: URL

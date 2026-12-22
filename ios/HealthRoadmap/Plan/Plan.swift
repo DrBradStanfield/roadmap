@@ -58,27 +58,6 @@ extension PlanCard: Identifiable {
     }
 }
 
-/// Dr Brad's product on one supplement card (US-61). The engine's `screenJson` gives the
-/// sections ready to draw in `plan.usProducts` from health-core's us-products.ts: blocks only
-/// for a known adult on a US App Store storefront, so every word, link and card choice
-/// updates with the engine. The app only draws them.
-extension USProduct: Decodable {
-    private enum CodingKeys: CodingKey { case name, line, url }
-
-    /// Refuses a link that is not https on microvitamin.com, so a signed engine cannot point
-    /// one anywhere else (US-61): the whole `usProducts` then fails to decode and the plan
-    /// shows with no block.
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        name = try c.decode(String.self, forKey: .name)
-        line = try c.decode(String.self, forKey: .line)
-        url = try c.decode(URL.self, forKey: .url)
-        guard url.scheme?.lowercased() == "https", url.host()?.lowercased() == "microvitamin.com" else {
-            throw DecodingError.dataCorruptedError(forKey: .url, in: c, debugDescription: "a product link must be https on microvitamin.com")
-        }
-    }
-}
-
 extension StatTile: Identifiable {
     typealias Status = TileStatus
     var id: String { key }

@@ -27,6 +27,7 @@ import { toCanonicalValue, type MetricType } from '../../packages/health-core/sr
 import { getDisplayLabel } from '../../packages/health-core/src/units-display';
 import { cellLabel, cellText, limitCellText } from '../../packages/health-core/src/cell-unit';
 import { sameAsTyped } from '../../packages/health-core/src/typed-number';
+import { restatesHeld } from '../../packages/health-core/src/cell-input';
 import { applyPressure } from './blood-pressure';
 import { cellUnitFor, unitsOf, type UnitChoices } from '../../packages/health-core/src/record-display-units';
 import { isReadableRow, readableView } from '../../packages/health-core/src/readable-rows';
@@ -259,12 +260,13 @@ function reviewPart(file: RoadmapFile, edits: ProposedEdit[], refusal: string | 
       seen.push([key, held.map((row) => row?.id ?? null)]);
       continue;
     }
-    const { metric, day, valueSI } = values.get(key)!;
+    const { metric, day, valueSI, edit } = values.get(key)!;
     const shown = cellUnitFor(view, metric, choices);
     const label = METRIC_LABELS[metric] ?? metric;
     const held = findActiveInSlot(file, 'measurement', metric, day);
     const was = shownRow(held);
-    if (was && Math.abs(was.value - valueSI) < 1e-9) continue;
+    // The number shown, restated in the unit it was stated in, or the stored value itself: no change (the web's rule).
+    if (was && restatesHeld(metric, valueSI, edit.unitSystem, was.value)) continue;
     const result = held
       ? correctValue(next, { id: held.id, newValue: valueSI, now })
       : appendMeasurement(next, { metricType: metric, value: valueSI, recordedAt: day, now, latestDay: today });

@@ -172,7 +172,7 @@ describe('US-06 AC1b: supplement dose autosave', () => {
   it('removes a supplement with a rejected draft and restarts it without that draft', async () => {
     const view = await page(25);
     fireEvent.change(dose(view.container), { target: { value: '100000' } });
-    fireEvent.click(view.container.querySelector('.supplement-remove')!);
+    fireEvent.click(view.container.querySelector('.supplement-row .supplement-tick') /* US-80 AC13: its tick stops it */!);
     await settle();
     expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 25, status: 'stopped' });
     expect(view.container.querySelector('.supplement-dose')).toBeNull();
