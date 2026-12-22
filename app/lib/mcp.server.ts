@@ -1,16 +1,5 @@
-/**
- * Hosted MCP server: JSON-RPC over HTTP POST against the user's cloud folder
- * (Dropbox or Google Drive; US-32, design §3/§6/§7).
- *
- * Uses the same pure tool layer (`packages/health-core/src/mcp-tools.ts`) as
- * the local stdio server and CLI so hosted calls cannot make writes the local
- * path refuses. Adds bearer-token unsealing, cloud sync via `SyncManager`, and
- * the four corrections mitigations (design §3): `expectedValue`, 90-day age
- * limit, per-call caps, and a weighted write budget.
- *
- * Deep imports into health-core (never `@roadmap/health-core`): the Fly Docker
- * build has no workspace symlink, so the package name breaks at deploy.
- */
+/** Use deep imports into health-core, not `@roadmap/health-core`: the Fly Docker
+ *  build has no workspace symlink. */
 import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
@@ -42,17 +31,10 @@ import { unpackSealed } from './mcp-seal.server';
 import { clockFrom } from './mcp-step.server';
 import { checkConfirm, isTwoPhase, splitConfirm, withProposal } from './mcp-confirm.server';
 
-/** One JSON-RPC message. A lab panel of 50 rows is a few KB; this is slack. */
 const RPC_BODY_CAP = 1024 * 1024;
 
-/**
- * The next revision removed sessions, the GET stream, DELETE, and
- * `Last-Event-ID`, none of which we built. A client announcing it may skip
- * `initialize` and is still served.
- */
 const SUPPORTED_PROTOCOLS = new Set([PROTOCOL_VERSION, '2025-06-18', '2025-03-26']);
 
-/** What every assistant is told at connect. Exported so a test can pin it. */
 export const INSTRUCTIONS =
   'These tools read and write ONE health record — the user’s own file in their own cloud folder. Read before ' +
   'you write: values are slotted one per metric per day, and a day that already holds a value is corrected, ' +
@@ -65,24 +47,16 @@ export const INSTRUCTIONS =
   'permanent, so here they take two calls: the first answers with a confirm receipt, and only the second, after the user’s ' +
   'own yes and carrying their words as approval, does it.' + DOCUMENT_TEXT_NOTE + SI_NOTE + OPEN_SOURCE_NOTE;
 
-/**
- * Listing overlaps the read but can delay the response until the two-second timeout.
- * Listing errors skip the nudge. 200 entries is 20x the names a nudge displays.
- */
 export const FOLDER_LIST_TIMEOUT_MS = 2_000;
 export const FOLDER_LIST_MAX_ENTRIES = 200;
 
-/** Test seam: the suite hands in its own in-memory folder. */
 export type AdapterFactory = (provider: McpProvider, accessToken: string) => StorageAdapter;
 
-/**
- * Tool arguments must never select the user, record file or provider.
- * The sealed bearer token selects the provider. Drive's adapter includes §7 conflict handling.
- */
+// Tool arguments must never select the user, record file or provider.
+// The sealed bearer token selects the provider.
 const REAL_ADAPTER: AdapterFactory = (provider, token) =>
   provider === 'google' ? new DriveAdapter(token) : new DropboxAdapter(token);
 
-/** What the endpoint takes from tests: their own folder, model call and clock (the routes pass none). Inside a call the clock is always set. */
 type EndpointWiring = HostedWiring & { makeAdapter?: AdapterFactory; clock?: () => number };
 type CallWiring = EndpointWiring & { clock: () => number };
 
@@ -90,19 +64,13 @@ function refuse(text: string, reason: McpRefusalReason = 'other'): ToolAnswer {
   return { text, isError: true, reason };
 }
 
-/** Hourly write allowance cost per tool, read from `tool.cost`, never
- *  `annotations` (untrusted client hints). */
+/** Read from `tool.cost`, never `annotations` (untrusted client hints). */
 const WRITE_COSTS = new Map(
   MCP_TOOLS.flatMap((tool) => (tool.cost === 'none' ? [] : [[tool.name, WRITE_COST[tool.cost]] as const])),
 );
-/** The reads that visit the folder (US-37), by declaration; a function narrows by arguments. */
 const NUDGED = new Map(MCP_TOOLS.flatMap((tool) => (tool.nudge ? [[tool.name, tool.nudge === true ? () => true : tool.nudge] as const] : [])));
 
-/**
- * Hosted pre-call guards (design §3): corrections checks and weighted write
- * budget. Charged ahead of the tool so refused writes still cost allowance,
- * preventing free `expectedValue` probing (§3, mitigation 4).
- */
+// Charge before tool execution to prevent free expectedValue probes. Guard refusals precede charging.
 function beforeHostedCall(token: AccessPayload, name: string, file: RoadmapFile, args: unknown, now: string, charge = true): GuardRefusal | null {
   if (name === 'correct_value') {
     const refusal = checkCorrection(file, args, now);
@@ -112,15 +80,9 @@ function beforeHostedCall(token: AccessPayload, name: string, file: RoadmapFile,
     const refusal = checkProfileUpdate(args, file);
     if (refusal) return refusal;
   }
-  // The confirmed half of a two-phase write was charged at its proposal.
   return charge ? chargeTool(token, name) : null;
 }
 
-/**
- * Weighted write budget check. Split from `beforeHostedCall` because
- * `report_feedback` opens no record (skipping `beforeCall`) yet writes to a
- * public issue tracker.
- */
 function chargeTool(token: AccessPayload, name: string): GuardRefusal | null {
   const cost = WRITE_COSTS.get(name);
   if (cost === undefined) return null;
@@ -128,19 +90,13 @@ function chargeTool(token: AccessPayload, name: string): GuardRefusal | null {
   return spent === null ? null : { text: spent, reason: 'allowance' };
 }
 
-/**
- * Run one tool against the user's folder. Never bypass `SyncManager`: the
- * conditional write with `strict_conflict` is what stops a stale write
- * resurrecting a record the user erased (design §7).
- */
+/** Never bypass `SyncManager`: conditional writes stop a stale write resurrecting an erased record. */
 async function callHostedTool(
   token: AccessPayload, name: string, args: unknown, now: string, wiring: CallWiring,
 ): Promise<ToolAnswer & { confirmReason?: McpConfirmReason }> {
   if (!isToolName(name)) return refuse(`No tool named ${name}.`, 'malformed');
-  /** The record as the loop loaded it: the nudge reads it (no second read), and a refusal knows a read answered (AC21). */
   let opened: RoadmapFile | undefined;
   const twoPhase = isTwoPhase(name) ? splitConfirm(args) : null;
-  /** A verified confirm receipt: this is the second call, and the write runs uncharged. */
   let matchesErase: ((file: RoadmapFile) => boolean) | undefined;
   if (twoPhase) {
     args = twoPhase.args;
@@ -150,12 +106,13 @@ async function callHostedTool(
       matchesErase = checked.matchesErase;
     }
   }
+  // A verified confirmation was charged at proposal. The proposal must save nothing.
   const charge = matchesErase === undefined;
 
   const provider = providerLabel(token.provider);
 
-  // report_feedback must work without minting a provider access token.
   let accessToken = '';
+  // Feedback must work without a provider token. Charge it separately because it skips beforeCall.
   if (RECORD_FREE_TOOLS.has(name)) {
     const refusal = charge ? chargeTool(token, name) : null;
     if (refusal) return { ...refusal, isError: true };
@@ -173,8 +130,7 @@ async function callHostedTool(
 
   const adapter = (wiring.makeAdapter ?? REAL_ADAPTER)(token.provider, accessToken);
   const importer = hostedImporter({ token, adapter, client: mcpClientLabel(token.clientId), maxCorrectionAgeDays: MAX_CORRECTION_AGE_DAYS, extract: wiring.extract, clock: wiring.clock });
-  // Overlap Dropbox folder listing with the record read (US-37). Dropbox only:
-  // Drive's `drive.file` scope cannot see user-dropped files (US-35 AC3).
+  // Dropbox only: Drive's `drive.file` scope cannot see user-dropped files.
   const listing = token.provider === 'dropbox' && NUDGED.get(name)?.((args ?? {}) as Record<string, unknown>) && adapter.list
     ? adapter.list('', AbortSignal.timeout(FOLDER_LIST_TIMEOUT_MS), FOLDER_LIST_MAX_ENTRIES).catch(() => null)
     : null;
@@ -184,17 +140,11 @@ async function callHostedTool(
       beforeCall: (file) => matchesErase && !matchesErase(file)
         ? { reason: 'value-changed', text: RECORD_CHANGED_SINCE_ASKED }
         : beforeHostedCall(token, name, file, args, now, charge),
-      // The first call of a two-phase write runs every guard, is charged, and saves nothing.
       dryRun: twoPhase !== null && charge,
-      // This server runs in UTC and cannot know the user's timezone, so the
-      // future check is the widest day anyone has reached (US-31 AC6/AC11).
+      // The user’s timezone is unknown. Allow the latest day reached anywhere on Earth.
       latestDay: latestDayOnEarth(now),
       savedNote: () => `Saved to the user’s ${provider}.`,
-      // Without a GitHub token, falls back to a prefilled URL the user submits.
       fileFeedback: name === 'report_feedback' ? (githubFiler(token.provider, connectionKey(token)) ?? undefined) : undefined,
-      // The import reads files through the user's own folder and parks its
-      // candidates there (US-35). Built per call and holding nothing, so it
-      // is built for every call; which tool uses it is the tool's declaration.
       importer,
     });
     if (importer.claimFailure) return { ...answer, reason: 'confirm', confirmReason: importer.claimFailure };
@@ -202,10 +152,7 @@ async function callHostedTool(
     const listed = listing && !answer.isError ? await listing : null;
     return listed && opened ? withFolderNudge(answer, listed, opened) : answer;
   } catch (error) {
-    // Storage failures are user-actionable refusals. Non-storage errors are
-    // internal bugs: rethrow so dispatch returns -32603 on this request's id
-    // instead of blaming the user's cloud folder. Nothing is logged so health
-    // data never enters logs.
+    // Never log these errors. They can contain health data.
     if (!isStorageFailure(error)) throw error;
     const reason = error instanceof StorageError ? error.reason : undefined;
     const needsUser = accessRefused(reason) || reason === 'storage-full' || reason === 'reconnect' || reason === 'writes-stopped';
@@ -223,14 +170,8 @@ async function callHostedTool(
   }
 }
 
-/**
- * What a refused access token (401/403) tells the assistant. A refusal on the
- * save's verify read comes after the upload stored the change, and SyncManager
- * marks it may-have-landed: the shared wording then says both, reconnect and
- * read the record before retrying (US-10 AC4a). Before any upload, nothing was written, and
- * nothing read unless the save's own read (AC20) or the call's load (`loaded`, AC21) answered.
- */
 function accessRefusedText(error: StorageError, provider: string, loaded: boolean): string {
+  // A refused verify read can follow a successful upload. Reconnect and read before retrying.
   if (mayHaveLanded(error)) {
     const failed = describeStorageFailure(error, `The record in ${provider}`);
     return `${failed.message}. ${failed.hint}`;
@@ -241,11 +182,7 @@ function accessRefusedText(error: StorageError, provider: string, loaded: boolea
   );
 }
 
-/**
- * Re-serializes the structured answer into `text` so older clients that parse
- * `text` still read JSON. Failed or timed-out listings never reach here, so a
- * nudge never fails a read (US-37 AC2).
- */
+/** Re-serialize `structured` into `text` for older clients that parse `text` as JSON. */
 function withFolderNudge(answer: ToolAnswer, listed: StoredFile[], file: RoadmapFile): ToolAnswer {
   const folder = folderNudge(file, listed.map((entry) => entry.name));
   if (!folder) return answer;
@@ -254,13 +191,11 @@ function withFolderNudge(answer: ToolAnswer, listed: StoredFile[], file: Roadmap
   return { ...answer, structured, text: JSON.stringify(structured) };
 }
 
-// Identify the assistant only by its pinned client-table label.
+// Identify the assistant only by its pinned label. Client IDs are caller-chosen text.
 export function mcpClientLabel(clientId: string): McpClientLabel {
   return KNOWN_CLIENTS.get(clientId)?.label ?? 'other';
 }
 
-/** One counter row per tool call: tool, assistant, outcome, step and the
- *  closed-list refusal reasons; why only these: docs/mcp-architecture.md §1. */
 function countToolCall(
   clientId: string,
   tool: string,
@@ -268,21 +203,14 @@ function countToolCall(
   refusal: { reason?: unknown; confirmReason?: McpConfirmReason } = {},
   step?: 'propose' | 'confirm',
 ): void {
-  // A name that is not a published tool was never a tool call, and free text
-  // in a counter is how a counter becomes a log. The knowledge tools are
-  // published only while their switch is on (US-41 AC12).
+  // Drop unpublished names so free text never enters telemetry counters.
   const published: readonly string[] = knowledgeToolsEnabled() ? [...MCP_TOOL_NAMES, ...MCP_KNOWLEDGE_TOOL_NAMES] : MCP_TOOL_NAMES;
   if (!published.includes(tool)) return;
-  // Only refusals carry a reason, constrained to the closed vocabulary (US-32 AC29); a refused confirm adds its kind.
   // Map unknown refusal reasons to 'other' so free text never reaches telemetry.
   const why = outcome === 'refused' ? { reason: isRefusalReason(refusal.reason) ? refusal.reason : 'other', ...(refusal.confirmReason ? { confirmReason: refusal.confirmReason } : null) } : null;
   void recordServerEvent('mcp_tool_call', { tool: tool as McpToolName, client: mcpClientLabel(clientId), outcome, ...why, ...(step ? { step } : null) });
 }
 
-/**
- * Usage signal for two-phase writes (US-36 AC9): a `propose` without a
- * following `confirm` indicates a declined or client-blocked write.
- */
 function stepOf(name: string, args: unknown): 'propose' | 'confirm' | undefined {
   if (!isTwoPhase(name)) return undefined;
   return splitConfirm(args).confirm === undefined ? 'propose' : 'confirm';
@@ -297,12 +225,7 @@ function writesRecord(name: string, args: unknown): boolean {
   return true;
 }
 
-/**
- * Hosted surface for shared `mcp-rpc.ts` dispatch so method handling, envelopes,
- * and error codes match the stdio server.
- */
 function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
-  // When disabled, omit knowledge tools and KNOWLEDGE_NOTE. Keep INSTRUCTIONS.
   const knowledge = knowledgeToolsEnabled();
   let ended = false;
   return {
@@ -312,11 +235,7 @@ function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
     instructions: knowledge ? INSTRUCTIONS + KNOWLEDGE_NOTE : INSTRUCTIONS,
     tools: knowledge ? [...MCP_TOOLS, ...KNOWLEDGE_TOOLS] : undefined,
     async callTool(name: string, args: unknown): Promise<RpcToolOutcome> {
-      // Per connection: every tool call refreshes a provider access token under
-      // our one shared app identity, so a loop here is a loop at the provider.
-      // Not counted: a client stuck in a loop would otherwise write the
-      // counter thousands of times and drown the tool it is looping on.
-      // The knowledge tools also have their own, tighter brake, and every answer of theirs opens with the notice (US-41 AC10, AC11).
+      // Do not count rate-limited calls; a looping client would flood the telemetry counter.
       const library = knowledge && isKnowledgeTool(name);
       if (!allowToolCall(connectionKey(token)) || (library && !allowKnowledgeCall(connectionKey(token)))) {
         const text = 'Too many tool calls from this connection in the last minute. Wait a moment, then try again.';
@@ -334,10 +253,8 @@ function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
           return { answer };
         }
       }
-      // Internal errors must return a JSON-RPC error with this request's id,
-      // never an HTTP 500. Storage failures are already handled as refusals.
+      // Internal failures need a JSON-RPC error with this request’s id, never HTTP 500.
       try {
-        // The knowledge tools open no record and mint no provider token: bundled files only.
         const answer = library ? callKnowledgeTool(name, args) : await callHostedTool(token, name, args, now, wiring);
         countToolCall(token.clientId, name, answer.isError ? 'refused' : 'ok', answer, stepOf(name, args));
         return { answer };
@@ -349,20 +266,13 @@ function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
   };
 }
 
-/**
- * MCP clients are servers, not browsers: nothing here ever emits a CORS
- * header, `ALLOWED_ORIGINS` is untouched, and a present-but-foreign `Origin`
- * is a browser that has no business here (design §6).
- */
+/** MCP clients are servers, not browsers: reject foreign Origin headers and never emit CORS. */
 export function originRejected(request: Request): boolean {
   const origin = request.headers.get('Origin');
   return origin !== null && origin !== issuer();
 }
 
-/**
- * The 401 Claude needs to start OAuth. It ignores this header on a 200, so the
- * unauthenticated answer must be a real 401 with the PRM pointer on it.
- */
+// Claude ignores WWW-Authenticate on 200. Return 401 with the resource metadata URL.
 export function unauthorized(): Response {
   return Response.json(
     { error: 'invalid_token', error_description: 'A bearer token is required' },
@@ -381,11 +291,6 @@ function bearer(request: Request): string | null {
   return match ? match[1].trim() : null;
 }
 
-/**
- * `/mcp` endpoint. GET and DELETE return 405 (no event stream or sessions).
- * `Mcp-Session-Id` is never minted; incoming `Mcp-Session-Id` and
- * `Last-Event-ID` are ignored. `wiring` is for tests; routes pass none.
- */
 export async function mcpEndpoint(request: Request, now = new Date().toISOString(), wiring: EndpointWiring = {}): Promise<Response> {
   const clock = wiring.clock ?? clockFrom(now);
   if (!isMcpEnabled()) return new Response('Not found', { status: 404 });
@@ -398,8 +303,7 @@ export async function mcpEndpoint(request: Request, now = new Date().toISOString
   if (!presented) return unauthorized();
   const token = unpackSealed<AccessPayload>('access', presented);
   if (!token) return unauthorized();
-  // Revoked reviewer grants (unset or rotated secrets) must fail every request,
-  // including initialize and tools/list, not only provider refreshes (US-32 AC38).
+  // Check before dispatch so revoked reviewer grants fail initialize and tools/list too.
   if (!grantLive(token)) return unauthorized();
 
   const text = await cappedBody(request, RPC_BODY_CAP);

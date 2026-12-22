@@ -1,9 +1,3 @@
-// Lp(a)'s unit, three ways on one control (US-05 AC2): where every other
-// field has a two-way unit chip, Lp(a) has nmol/L | mg/dL | mg/L, the active
-// unit highlighted. Shared by the blood-test matrix and the upload review.
-// A radio group by keyboard: one tab stop, the checked unit; the arrow keys
-// move and select, wrapping at either end.
-
 import { useRef, type KeyboardEvent } from 'react';
 import { LPA_UNITS, type LpaUnit } from '@roadmap/health-core/units';
 

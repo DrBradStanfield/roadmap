@@ -1,7 +1,4 @@
-// Single shared timer for save-on-blur flows. `schedule(fn)` queues fn for
-// `delayMs`, replacing any pending call. `flush()` runs the queued fn now.
-// `cancel()` drops without firing; `take()` drops it and hands it back.
-// Cleans up on unmount.
+// Scheduling replaces any pending save.
 
 import { useEffect, useRef } from 'react';
 
@@ -9,12 +6,9 @@ export interface DebouncedSave<F extends () => void = () => void> {
   schedule(fn: F): void;
   flush(): void;
   cancel(): void;
-  /** Run `fn` now, cancelling anything currently scheduled. Use when a UI
-   *  affordance (e.g. mobile commit ✓) needs to commit regardless of whether
-   *  a prior blur had already queued a save — a plain `flush()` is a no-op on
-   *  an empty queue. */
+  // Run `fn` now, cancelling any pending save. `flush()` does nothing on an empty queue.
   commit(fn: () => void): void;
-  /** The waiting fn, removed and not run, or null: its caller runs it its own way. */
+  // Removes the waiting fn without running it. The caller must run it.
   take(): F | null;
 }
 
@@ -74,8 +68,7 @@ export function createDebouncedSave<F extends Save = Save>(delayMs: number): Deb
 export function useDebouncedSave<F extends () => void = () => void>(delayMs: number = 500): DebouncedSave<F> {
   const ref = useRef<DebouncedSave<F> | null>(null);
   if (!ref.current) ref.current = createDebouncedSave<F>(delayMs);
-  // Drop pending timer on unmount; do NOT flush (component is gone, the
-  // caller is responsible for any final-save coordination via beforeunload).
+  // Do NOT flush on unmount. The caller is responsible for the final save via beforeunload.
   useEffect(() => () => ref.current?.cancel(), []);
   return ref.current;
 }

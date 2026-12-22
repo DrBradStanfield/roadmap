@@ -1,11 +1,4 @@
-/**
- * Anthropic API wrapper for health document processing.
- * System prompt is hardcoded server-side — client sends only content.
- *
- * extractOrClassify() auto-classifies each file and either extracts lab
- * values or converts it to markdown + metadata, in a single LLM call, under
- * the prompt health-core renders from its own alias and unit tables.
- */
+// Keep the system prompt server-side. The client sends only content.
 import * as Sentry from '@sentry/react-router';
 import {
   unifiedSystemPrompt,
@@ -24,15 +17,10 @@ import {
   ANTHROPIC_TIMEOUT_MS, fetchAnthropicRaw, readJson, toErrorType, toResult, toUsage,
   type AnthropicContentBlock, type AnthropicResult, type ReadControl, type TokenUsage,
 } from './anthropic-fetch.server';
-// The HTTP layer moved to anthropic-fetch.server.ts; its public names keep this import path.
 export { isNetworkOrTimeoutError, type AnthropicUsage, type AnthropicResult } from './anthropic-fetch.server';
 
-/**
- * What a model call is for. Each has its own optional key, ANTHROPIC_API_KEY_<PURPOSE>, so the
- * Console shows spend by feature; an unset, empty or whitespace-only one falls back to ANTHROPIC_API_KEY (US-76).
- */
 export type AnthropicPurpose = 'CHAT' | 'YOUTUBE' | 'DISCORD' | 'PURGE' | 'LABS' | 'CONNECTOR';
-/** The chat pipeline's purposes: the surface whose turn it is (classifier, router and answer alike). */
+// Use the same surface key for the classifier, router and answer.
 export type ChatPurpose = Extract<AnthropicPurpose, 'CHAT' | 'YOUTUBE' | 'DISCORD'>;
 
 export function anthropicKey(purpose: AnthropicPurpose): string {
@@ -41,10 +29,6 @@ export function anthropicKey(purpose: AnthropicPurpose): string {
   return apiKey;
 }
 
-// The pure extraction pieces (prompt, schema parsing, unit resolution) live in
-// health-core/lab-extraction.ts — shared with the standalone BYOK upload path
-// so the two can never drift. Re-exported here so existing importers + tests
-// keep their import paths.
 export {
   resolveUnit,
   resolveLabValues,
@@ -60,24 +44,13 @@ export type {
   UnifiedExtractionResult,
 } from '../../packages/health-core/src/lab-extraction';
 
-// ---------------------------------------------------------------------------
-// Unified document processing (classify + extract/convert in one call)
-// ---------------------------------------------------------------------------
 
-/** Plenty for a lab panel or a document's metadata; the larger caps exist for markdown transcription. */
 const METADATA_MAX_TOKENS = 3072;
 
-/**
- * The website's single file, below the BYOK read's EXTRACTION_MAX_TOKENS: the call
- * is not streamed and times out at 60 s. Haiku 5.5 wrote 219 tokens/s in one
- * measurement (2026-10-16), so 10000 takes ~46 s and 12288 ~56 s (US-15 AC34).
- */
+// The non-streamed call has a default timeout of 60 s.
 const SINGLE_FILE_MAX_TOKENS = 10000;
 
-/**
- * Thrown by `extractOrClassify` on a refusal or a max_tokens stop. The same
- * request stops the same way again, so nothing re-sends it (US-15 AC34).
- */
+// Do not resend a refusal or max_tokens stop. The same request stops the same way again.
 export class ExtractionStopError extends Error {
   constructor(readonly code: ExtractionStopCode, readonly refusalCategory?: RefusalCategory) {
     super(code === 'refused' ? 'Anthropic refusal' : 'Anthropic answer hit max_tokens');
@@ -85,7 +58,7 @@ export class ExtractionStopError extends Error {
   }
 }
 
-/** One bounded Sentry signal per stopped file: the code and refusal category, never text. */
+// Never send document text.
 export function reportExtractionStop(
   code: ExtractionStopCode, refusalCategory: RefusalCategory | undefined, path: 'single' | 'connector',
 ): void {
@@ -95,39 +68,20 @@ export function reportExtractionStop(
   });
 }
 
-/**
- * The stop check, then the parse, for one call.
- * Throws ExtractionStopError on a refusal or a max_tokens stop; `undefined`
- * means the answer will not parse.
- */
+// `undefined` means the answer will not parse.
 function readExtraction(result: AnthropicResult, mode: DocumentPromptMode): UnifiedExtractionResult | undefined {
   const stop = extractionStopCode(result.stopReason);
   if (stop) throw new ExtractionStopError(stop, result.refusalCategory);
   try {
     return toUnifiedResult(parseUnifiedResult(parseExtractionJson(result.content)), mode);
   } catch {
-    // The error CLASS only, never its message: a SyntaxError quotes ~10 chars
-    // of the model's answer and Zod names the values it received — both are
-    // document text, and the callers' errors reach console.error and Sentry.
+    // Never log parse errors. SyntaxError and Zod messages can quote document text.
     return undefined;
   }
 }
 
-/**
- * Unified extraction: classifies the document and either extracts lab values
- * or converts to markdown + metadata, in a single LLM call.
- *
- * At most two calls (US-15 AC34). A refusal or a max_tokens stop fails the
- * file at once: the same request stops the same way again. Only an answer
- * that ended normally but did not parse is re-sent, once, as the SAME request
- * (Haiku 5.5 400s on the `{` prefill this used to send). `timeoutMs` is ONE
- * deadline for both calls, the re-send getting what is left, so the
- * connector's import (US-35 AC5, AC10) cannot be run past its tool-call
- * budget; it also passes `httpAttempts: 1` so a hung call fails fast.
- * `oneDeadline` puts the HTTP retries on that deadline too: a timed-out attempt
- * is not retried, and a capacity retry gets what is left (US-52 AC7c).
- * `retryRateLimit` retries an Anthropic 429 once inside the deadline (lab reads only, US-12 AC1a).
- */
+// Haiku 5.5 rejects a `{` prefill. Resend the same request on a parse failure.
+// `timeoutMs` spans both calls. Use `oneDeadline` to bound HTTP retries too.
 export async function extractOrClassify(
   pages: PageContent[],
   opts: { purpose: AnthropicPurpose; timeoutMs?: number; httpAttempts?: number; oneDeadline?: true; retryRateLimit?: true; documentMode?: DocumentPromptMode; onRetry?: () => void },
@@ -152,33 +106,22 @@ export async function extractOrClassify(
   for (let call = 1; ; call++) {
     const parsed = readExtraction(await fetchAnthropicRaw(apiKey, body, left(), opts.httpAttempts, readJson, opts.oneDeadline && until, opts.onRetry, rateLimit), documentMode);
     if (parsed) return parsed;
-    // A fixed message and no `cause`: Sentry serialises it (api.lab-import-v2).
+    // Fixed message and no `cause` because Sentry serialises it.
     if (call >= 2) throw new Error('extraction returned malformed JSON');
   }
 }
 
-// ---------------------------------------------------------------------------
-// Streaming (US-15 AC16/AC17): the web chat shows the answer and the thinking
-// summary as they are written. Discord and YouTube stay on the JSON call.
-// ---------------------------------------------------------------------------
 
-/** A delta the web chat forwards: the thinking summary or the answer text. */
 export interface AnthropicStreamEvent { type: 'thinking' | 'text'; text: string }
 
-/** Longest silence between chunks once a stream has begun. */
 const STREAM_IDLE_TIMEOUT_MS = 30_000;
 
-/** One delta's fields that readEventStream reads. The last member is a missing delta (the `?? {}` below). */
 type StreamDelta =
   | { type: 'text_delta'; text: string } | { type: 'thinking_delta'; thinking: string }
   | { type: 'signature_delta'; signature: string } | { type: 'input_json_delta'; partial_json: string }
   | { type?: undefined };
 
-/**
- * The fields readEventStream reads from one SSE event, by `type`. It describes
- * what the code reads; nothing checks it: each `data:` line goes in as parsed.
- * Other event and delta types fall through and are ignored.
- */
+// Each `data:` line goes in as parsed. Nothing checks it against this type.
 type StreamEvent =
   | { type: 'message_start'; message?: { usage?: TokenUsage } }
   | { type: 'content_block_start'; index: number; content_block: AnthropicContentBlock }
@@ -188,16 +131,7 @@ type StreamEvent =
   | { type: 'message_stop' | 'ping' }
   | { type: 'error'; error?: { type?: unknown } };
 
-/**
- * Read the SSE body into the same result the JSON read returns: text,
- * thinking and tool_use blocks (tool input parsed at its block's end), usage
- * from message_start merged with message_delta, and the stop reason. A
- * refusal returns the empty refusal result even though text already went to
- * `onEvent` — the client replaces it with the refusal line. A tool input that
- * is not whole JSON (max_tokens cut it) drops that block. An `error` event, a
- * malformed line, or a stream that ends before message_stop throws; none of
- * them quote the provider's text.
- */
+// On refusal the client must replace text already sent to `onEvent` with the refusal line.
 async function readEventStream(
   response: Response, onEvent: (event: AnthropicStreamEvent) => void, control: ReadControl,
 ): Promise<AnthropicResult> {
@@ -215,7 +149,7 @@ async function readEventStream(
         break;
       case 'content_block_start':
         blocks[event.index] = { ...event.content_block };
-        // `content_block` is typed required for the spread; the reply is not validated, so `?.` stays.
+        // The reply is unvalidated despite the required `content_block` type.
         if (event.content_block?.type === 'tool_use') toolJson.set(event.index, '');
         break;
       case 'content_block_delta': {
@@ -238,7 +172,7 @@ async function readEventStream(
       case 'content_block_stop': {
         const json = toolJson.get(event.index);
         if (json === undefined || !blocks[event.index]) break;
-        // max_tokens can cut a tool's input mid-JSON: drop that block, keep the text.
+        // max_tokens can cut a tool's input mid-JSON.
         try { blocks[event.index].input = json ? JSON.parse(json) : {}; } catch { delete blocks[event.index]; }
         break;
       }
@@ -251,7 +185,7 @@ async function readEventStream(
         stopped = true;
         break;
       case 'error': {
-        // The type only, from the closed set: the message can echo the conversation.
+        // Keep only the type from the closed set. The message can echo the conversation.
         throw new Error(`Anthropic stream error (${toErrorType(event.error?.type)})`);
       }
     }
@@ -277,14 +211,14 @@ async function readEventStream(
       while ((newline = buffer.indexOf('\n')) >= 0) {
         const line = buffer.slice(0, newline).replace(/\r$/, '');
         buffer = buffer.slice(newline + 1);
-        // One JSON object per `data:` line; `event:` names repeat its type.
+        // One JSON object per `data:` line. `event:` names repeat its type.
         if (!line.startsWith('data:')) continue;
         handle(JSON.parse(line.slice(5)));
       }
     }
   } catch (err) {
     await reader.cancel().catch(() => {});
-    // A `data:` line that failed JSON.parse: same fixed message as parseJsonBody.
+    // Replace SyntaxError with a fixed message so malformed provider text is never quoted.
     if (err instanceof SyntaxError) throw new SyntaxError('Anthropic response was not JSON');
     throw err;
   } finally {
@@ -295,15 +229,12 @@ async function readEventStream(
   return toResult(blocks.filter(Boolean), toUsage(rawUsage), stopReason, category);
 }
 
-/** Text + usage + raw content blocks wrapper — for chat (prompt caching
- *  metrics + tool_use parsing). `maxAttempts: 1` turns the retry off (US-15 AC44's scrub). */
 export async function callAnthropicWithUsage(
   body: Record<string, unknown>, purpose: AnthropicPurpose, timeoutMs = ANTHROPIC_TIMEOUT_MS, maxAttempts?: number,
 ): Promise<AnthropicResult> {
   return fetchAnthropicRaw(anthropicKey(purpose), body, timeoutMs, maxAttempts);
 }
 
-/** callAnthropicWithUsage, streamed: deltas go to `onEvent`, the result is the same shape. */
 export async function streamAnthropicWithUsage(
   body: Record<string, unknown>, onEvent: (event: AnthropicStreamEvent) => void, purpose: ChatPurpose, timeoutMs = ANTHROPIC_TIMEOUT_MS,
 ): Promise<AnthropicResult> {
@@ -311,5 +242,3 @@ export async function streamAnthropicWithUsage(
     (response, control) => readEventStream(response, onEvent, control));
 }
 
-// stripCodeFences / extractJsonObject moved to health-core/lab-extraction.ts
-// (re-exported at the top of this file).

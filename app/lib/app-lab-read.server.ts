@@ -1,14 +1,5 @@
-/**
- * POST lab-read (US-52 AC7e): /lab-import's gate and read, answered as a stream.
- * A refusal is /lab-import's own answer and status. Once the gate has spent the
- * App Attest counter, the headers go at once (200, NDJSON), so the phone's lock,
- * held from signing until headers arrive, frees the next send while this read
- * runs. Lines: `{"accepted":true}`, a blank line every 15 s while the read runs,
- * then `{"status", "body"}` with the status and body /lab-import would answer.
- * Reads in flight are capped per machine and per key: the gate admits a read
- * once its signature verifies and before it charges anything, and a refusal is
- * the 503 the app already treats as "try again", before any stream (lab-read-slots).
- */
+// Send 200 headers as soon as the App Attest counter is spent.
+// The phone holds its signing lock until headers arrive.
 import * as Sentry from '@sentry/react-router';
 import type { KeyStore } from './app-gate.server';
 import { labGate, labRead, type AcceptedLab } from './app-routes.server';
@@ -18,11 +9,13 @@ import { labReadSlots, type ReadSlots } from './lab-read-slots.server';
 const KEEP_ALIVE_MS = 15_000;
 
 export async function appLabRead(request: Request, store?: KeyStore, slots: ReadSlots = labReadSlots): Promise<Response> {
+  // Admit reads per machine and key after signature verification, before charging.
+  // Return a slot refusal before streaming so the phone can retry on 503.
   const gate = await labGate(request, store, slots);
   return gate instanceof Response ? gate : stream(gate);
 }
 
-/** The accepted read's stream. Its admission is released when the read ends, on every path; a reader that goes away stops only the blank lines. */
+// The final NDJSON line carries the /lab-import status and body. Blank lines are keep-alives.
 function stream(gate: AcceptedLab): Response {
   let keepAlive: ReturnType<typeof setInterval> | undefined;
   const body = new ReadableStream<Uint8Array>({
@@ -33,15 +26,13 @@ function stream(gate: AcceptedLab): Response {
       };
       write(JSON.stringify({ accepted: true }));
       keepAlive = setInterval(() => write(''), KEEP_ALIVE_MS);
-      // The read runs on when the reader goes away: its budget ends it (AC7c), and
-      // it holds its pages until then, so its slots stay taken until it ends.
+      // A disconnected read still holds its pages. Release its slots only when the read ends.
       void (async () => {
         let last;
         try {
           const res = await labRead(gate);
           last = { status: res.status, body: await res.json() };
         } catch (err) {
-          // labRead answers its own failures; anything else is unexpected.
           Sentry.captureException(err);
           last = { status: 500, body: { success: false, error: 'Failed to process request' } };
         } finally {

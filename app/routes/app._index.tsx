@@ -36,7 +36,7 @@ function trendTone(dir: TrendDirection): "success" | "critical" | "neutral" {
 
 function trendLabel(dir: TrendDirection, pct: number): string {
   if (dir === "flat") return "No change vs prior 30d";
-  const arrow = dir === "up" ? "▲" : "▼"; // ▲ / ▼
+  const arrow = dir === "up" ? "▲" : "▼";
   return `${arrow} ${Math.abs(pct)}% vs prior 30d`;
 }
 
@@ -82,7 +82,6 @@ export default function Index() {
           </s-text>
         </s-banner>
 
-        {/* Headline KPIs */}
         <s-grid gridTemplateColumns="repeat(5, 1fr)" gap="base">
           <KpiCard title="Chat Messages (30d)" value={stats.chatMessages30d} />
           <KpiCard title="Active Chatters (30d)" value={stats.activeChatters30d} />
@@ -92,7 +91,6 @@ export default function Index() {
         </s-grid>
 
         <s-grid gridTemplateColumns="2fr 1fr" gap="large">
-          {/* Chatbot usage */}
           <s-section heading="Chatbot Usage">
             <s-table>
               <s-table-header-row>
@@ -119,7 +117,6 @@ export default function Index() {
           </s-section>
 
           <s-stack gap="large">
-            {/* Email reminders (v2) */}
             <s-section heading="Email Reminders">
               <s-stack gap="base">
                 <s-stack direction="inline" justifyContent="space-between">
@@ -148,7 +145,6 @@ export default function Index() {
               </s-stack>
             </s-section>
 
-            {/* Email capture — live from the Klaviyo guest list */}
             <s-section heading="Email Capture (Klaviyo)">
               {klaviyo ? (
                 <s-stack gap="base">
@@ -181,7 +177,6 @@ export default function Index() {
         </s-grid>
 
         <s-grid gridTemplateColumns="2fr 1fr" gap="large">
-          {/* A/B testing headline */}
           <s-section heading="A/B Testing">
             {ab.activeTestName ? (
               <s-stack gap="base">
@@ -216,7 +211,7 @@ export default function Index() {
             )}
           </s-section>
 
-          {/* Recent chat activity (no content — platform + time only) */}
+          {/* Show only platform and time. Never show chat content here. */}
           <s-section heading="Recent Chat Activity">
             {stats.recentChats.length > 0 ? (
               <s-stack gap="small">

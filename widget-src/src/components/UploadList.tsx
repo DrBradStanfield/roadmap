@@ -1,11 +1,3 @@
-/**
- * The web upload review as a list (US-13 AC26, web list PR 2; design docs/drafts/upload-list-screen.md), mounted in
- * UploadModal through UploadReviewList.tsx. It draws only what the engine exposes (`uploadList`, `uploadView`) and adds
- * no rule: it never decides a status, a caption, an error, a blocker or whether an input takes typing, never parses a
- * number and never counts. Its one state is the focused input's draft (lib/upload-list-draft.ts). Its view state: Show
- * all, a latch set closed once when the review first has rows (Brad 2026-11-23) and then only by its press;
- * which row holds the focus, which is never hidden (owner rulings 2026-11-21, 2026-11-22); and the last error announced.
- */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ChoiceChange } from '@roadmap/health-core/upload-choices';
 import type { ListRow, UploadList as List } from '@roadmap/health-core/upload-list';
@@ -25,58 +17,48 @@ import './UploadList.css';
 export interface UploadListProps {
   list: List;
   view: UploadView;
-  /** Save's and close's words, and each letter's text (`uploadListPage`). */
   page: ListPage;
-  /** One choice for one read file (upload-flow `chose`), applied before it returns. */
+  // Apply the choice before returning.
   choose: (fileId: string, change: ChoiceChange) => void;
-  /** The host's contract: the view of the state after every `choose` already called, read at once, never React state.
-   *  useUploadFlow's `send` (hooks/useUploadFlow.ts, the port's `send`) sets `live.current` to the transition's state
-   *  before it returns, so a read of `live.current` after it holds the change. A Save press commits the draft, then reads
-   *  this; a commit by blur or Enter has already landed. */
+  // Save commits the draft, then immediately reads the view after every `choose`.
+  // React state may still be stale.
   reread: () => UploadView;
   save: () => void;
   stop: () => void;
   retry: () => void;
   cancel: () => void;
   done: () => void;
-  /** A row's unit press: the web's unit setters (hooks/useUnits.ts, lib/lpa-unit.ts); the engine reads it back. Each must
-   *  SET the unit it is given (a flip can disagree while the record's units are held, US-34 AC7a). */
+  // Set the given unit. A flip can disagree while the record's units are held.
   unitTo: (metric: MetricType, unit: CellUnit) => void;
   lpaUnitTo: (unit: LpaUnit) => void;
-  /** The person opened "Show all": the review's `showAll` count (US-13 AC13). */
   openedAll?: () => void;
 }
 
-/** The element that removes a blocker: a row's input (its tick when it takes none) or a day control's picker button. */
 export function controlAt(root: ParentNode | null, at: string): HTMLElement | null {
   const el = [...(root?.querySelectorAll<HTMLElement>('[data-at]') ?? [])].find((e) => e.dataset.at === at);
   return el && !el.matches('input, button') ? el.querySelector<HTMLElement>('button') : el ?? null;
 }
 
-/** The rows under each day they printed on, in the order of each day's first row (`row.section` is fixed per row). */
 function bySection(rows: ListRow[]): Array<{ key: string; rows: ListRow[] }> {
   const groups = new Map<string, ListRow[]>();
   for (const r of rows) groups.set(r.section, [...(groups.get(r.section) ?? []), r]);
   return [...groups].map(([key, rs]) => ({ key, rows: rs }));
 }
 
-/** The errors a person's step made: an error text a row did not have in the list before it (adversary F8, R3). */
 const newErrors = (before: List, after: List) => {
   const had = new Map(before.rows.map((r) => [r.key, r.error]));
   return after.rows.filter((r) => r.error && had.get(r.key) !== r.error).map((r) => r.error!);
 };
 
 export function UploadList({ list, view, page, choose, reread, save, stop, retry, cancel, done, unitTo, lpaUnitTo, openedAll }: UploadListProps) {
-  // The draft, read synchronously as well as drawn: a blur and the next row's typing land in one batch.
+  // A blur and the next row's typing can land in one batch. Read the draft synchronously.
   const live = useRef<Draft>(null);
   const [draft, setDraft] = useState<Draft>(null);
-  // Show all: a latch, set once when the review first has rows, then only by its press (adversary F4, owner ruling); and
-  // the rows shown since that press, which stay shown, so no row hides under the person's hand (owner ruling, K3i).
+  // Rows shown since the last Show all press stay shown so none hides under the person's hand.
   const [latch, setLatch] = useState<{ open: boolean | null; kept: ReadonlySet<string> }>({ open: null, kept: new Set() });
   const [focused, setFocused] = useState<string | null>(null);
-  // The list the errors were last compared on, whether the person chose since, and the last announcement. A choice's
-  // list lands in the same render (the host's contract), so a render with `acted` and no new list was a choice that
-  // changed nothing: `acted` clears, and a later engine step is never announced (adversary R2).
+  // A choice's new list must land in the same render as `acted`.
+  // Clearing `acted` on an unchanged list keeps a later engine step from being announced.
   const [said, setSaid] = useState({ list, acted: false, n: 0, text: '' });
   if (said.list !== list || said.acted) {
     const fresh = said.acted && said.list !== list ? newErrors(said.list, list) : [];
@@ -84,8 +66,6 @@ export function UploadList({ list, view, page, choose, reread, save, stop, retry
   }
   const root = useRef<HTMLDivElement>(null);
   const rowsId = useId();
-  // What each value and day control is named with (US-13 AC28): `rowName`'s words, drawn once and hidden, each file's name
-  // in Files and each day control's shown day, by their place in the engine's lists.
   const namesId = useId();
   const names = useMemo((): ListNameIds => {
     const file = new Map(view.files.rows.map((f, i) => [f.fileId, `${namesId}f${i}`]));
@@ -96,12 +76,11 @@ export function UploadList({ list, view, page, choose, reread, save, stop, retry
   const editable = view.editable ?? false;
   const open = latch.open ?? (list.rows.length > 0 ? false : null);
   const all = open ?? list.check === null;
-  // The row being typed in, or holding the focus, is never hidden; nor is one shown since Show all was last pressed.
   const shown = (row: ListRow) => all || row.attention || row.key === draft?.key || row.key === focused || latch.kept.has(row.key);
   const newlyShown = list.rows.filter((r) => shown(r) && !latch.kept.has(r.key)).map((r) => r.key);
   if (open !== latch.open || newlyShown.length) setLatch({ open, kept: newlyShown.length ? new Set([...latch.kept, ...newlyShown]) : latch.kept });
 
-  /** Every choice the person makes goes through here, so an error it makes is announced. */
+  // Route every user choice through here so its errors are announced.
   const pick = (fileId: string, change: ChoiceChange) => {
     setSaid((s) => (s.acted ? s : { ...s, acted: true }));
     choose(fileId, change);
@@ -117,7 +96,7 @@ export function UploadList({ list, view, page, choose, reread, save, stop, retry
     if (row) pick(row.fileId, { typed: row.ref, text: sent.text, unit: sent.unit, ...(row.saved && { saved: row.saved }) });
     else if (letter) pick(letter.fileId, { document: { title: sent.text } });
   };
-  // A draft whose input is gone (the review closed) is dropped unsent.
+  // A draft whose input is gone is dropped unsent.
   const inputs = useMemo(() => new Set([...list.rows.filter((r) => r.input === 'number').map((r) => r.key), ...(view.documents?.rows ?? []).map((d) => titleKey(d.fileId))]), [list, view.documents]);
   useEffect(() => { if (live.current && !inputs.has(live.current.key)) dispatch({ type: 'rows', inputs }); }, [inputs]);
 
@@ -127,12 +106,11 @@ export function UploadList({ list, view, page, choose, reread, save, stop, retry
     focus: (key) => dispatch({ type: 'focus', key }),
     escape: () => { const had = live.current !== null; dispatch({ type: 'escape' }); return had; },
     choose: pick,
-    // A press commits any open draft first: iOS Safari may not blur on a tap of a control that takes no focus (F3).
+    // Commit first. iOS Safari may not blur on a tap of a control that takes no focus.
     unitTo: (metric, unit) => { dispatch({ type: 'commit' }); unitTo(metric, unit); },
     lpaUnitTo: (unit) => { dispatch({ type: 'commit' }); lpaUnitTo(unit); },
   };
 
-  // Commit, then read the view the commit reached (the host applies a choice before it returns).
   const pressSave = () => {
     dispatch({ type: 'commit' });
     const now = reread();
@@ -151,8 +129,7 @@ export function UploadList({ list, view, page, choose, reread, save, stop, retry
       onFocus={(e) => setFocused(e.target.closest<HTMLElement>('li[data-key]')?.dataset.key ?? null)}
       onBlur={(e) => { if (!root.current?.contains(e.relatedTarget as Node | null)) setFocused(null); }}
     >
-      {/* The list's one announcement: an error text the person's last step made, said once (adversary F8, R3); polite, so
-          a check after a blur never cuts off the next field's name. */}
+      {/* A polite announcement keeps a check after blur from cutting off the next field's name. */}
       <div className="hr-sr-only" aria-live="polite">{said.text && <p key={said.n}>{said.text}</p>}</div>
       <span id={names.valueFrom} hidden>{ROW_NAME_PARTS.valueFrom}</span>
       {names.commas.map((id) => <span key={id} id={id} hidden>,</span>)}

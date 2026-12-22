@@ -8,31 +8,8 @@ import type { useRecordState } from './useRecordState';
 
 type RecordPatches = Pick<ReturnType<typeof useRecordState>, 'patchMedication' | 'patchScreening' | 'patchSupplement' | 'stopSupplement'>;
 
-/**
- * The medication, screening and supplement saves (US-06 AC13, US-16 AC2a).
- *
- * Each row (one medication, screening or supplement key) is in one of two
- * states:
- * - idle: nothing waits;
- * - waiting: a change is on its 300 ms timer, carrying the erase the page
- *   showed when the change was made. A newer change to the same row restarts
- *   it.
- * A change is shown at once (the record copy is patched ahead of its save).
- * A waiting save then fires on its timer, or now when the page goes away or
- * a whole re-read is about to replace the lists (`flushListSaves`, only while
- * its erase is still shown), or is dropped unsaved: by an erase (`dropListSaves`),
- * by the page unmounting, or by the supplement's own stop.
- *
- * After every medication or screening save, refused or not, the chat copy
- * takes the lists the store holds (US-15 AC10); a refusal is also reported
- * (`writeRefused`). A supplement's save or stop that the store refuses is
- * reported; the chat copy holds no supplements.
- */
-
-/** The lists the store holds, for the chat copy (US-15 AC10). Never the
- *  form's: a failed save would leave a row the record lacks, and a re-read
- *  inside the debounce would put the old list back with nothing to undo it.
- *  The PSA flag is worked out again from them (US-34 AC11). */
+/** Mirror the store's lists, never the form's: a failed save or a re-read during
+ *  debounce would leave the chat copy out of sync with the record. */
 function mirrorSavedLists() {
   const result = loadLatestMeasurementsSync();
   if (result) writeMirror({ medications: result.medications, screenings: result.screenings, latest: result.previousMeasurements, history: result.history });
@@ -49,11 +26,12 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
     if (!saved) writeRefused(erase);
     return mirrorSavedLists();
   }, [writeRefused]);
+  // Drop pending edits on erase. Flush before leaving or replacing the lists on a re-read.
+  // Only flush edits whose erase stamp is still shown.
   const dropListSaves = useCallback(() => listSaves.dropListSaves(all()), []);
   const flushListSaves = useCallback(() => listSaves.flushShown(all()), []);
   // Unmounting drops what waits: a save after the page is gone would be stale.
   useEffect(() => () => listSaves.dropListSaves(all()), []);
-  /** A medication's save still waits (the chat's Undo reads it, US-16). */
   const medicationWaiting = useCallback((key: string) => medSaves.current.has(key), []);
 
   const handleMedicationChange = useCallback((
@@ -63,7 +41,6 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
     doseUnit: string | null,
     answer?: Parameters<typeof saveMedicine>[0],
   ) => {
-    // Shown at once, ahead of the save.
     patchMedication(medicationKey, old => ({
       id: old?.id ?? '',
       medicationKey,
@@ -94,7 +71,7 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
     handleMedicationChange(answer.medicationKey, answer.drugName, answer.doseValue, answer.doseUnit, answer);
   }, [handleMedicationChange]);
 
-  // `erase`: a caller that asked before now, such as an upload (US-16 AC2a).
+  // Optional erase stamp from a caller that started before now, such as an upload.
   const handleScreeningChange = useCallback((screeningKey: string, value: string, erase?: string) => {
     patchScreening(screeningKey, old => ({
       id: old?.id ?? '',

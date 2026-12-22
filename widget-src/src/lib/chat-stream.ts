@@ -1,17 +1,12 @@
 import type { ChatDelta, ChatReply } from './chat-api';
 
-/** The stream's own failures: fixed words that never quote the stream, so reported as they are. */
+/** Fixed messages that never quote the stream, so safe to report as-is. */
 export class ChatStreamError extends Error {
   constructor(readonly failure: 'Chat stream line was not JSON' | 'Chat stream ended without an answer') { super(failure); }
 }
 
-/**
- * Read an NDJSON answer (US-15 AC16): hand each delta to `onDelta` and return
- * the `done` line, which is the JSON the non-streamed reply would have been.
- * The body decides, not the header (a proxy can rewrite it): a first line
- * that is not `{"type":…` returns null, as a non-JSON reply always has.
- * A stream that ends without `done` throws, so the caller reports a network error.
- */
+// A proxy can rewrite headers. The first nonblank line must start with a "type" field.
+// A missing body or unrecognized first line returns null. A stream without `done` throws.
 export async function readChatStream(response: Response, onDelta: (delta: ChatDelta) => void): Promise<ChatReply | null> {
   if (!response.body) return null;
   const reader = response.body.getReader();
@@ -31,9 +26,8 @@ export async function readChatStream(response: Response, onDelta: (delta: ChatDe
         return null;
       }
       first = false;
-      // A fixed message: V8 quotes the offending input in its SyntaxError, and
-      // a corrupted line can hold answer or thinking text, which must not
-      // reach the caller's Sentry capture in chat-api.ts (the server scrubs the same case).
+      // V8 can quote the offending input in a SyntaxError.
+      // Answer or thinking text must never reach Sentry.
       let event;
       try { event = JSON.parse(line); } catch { throw new ChatStreamError('Chat stream line was not JSON'); }
       if (event.type === 'done') {

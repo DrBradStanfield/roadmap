@@ -1,8 +1,3 @@
-// Test support: the plan's parts as My health draws them (US-62 phase 5),
-// without the rest of the page, for the suites that test the plan alone: the
-// real usePlanView, its cards by topic, the tiles, the foot, and Settings' plan
-// parts (reminders, the record, Delete all my data) as HealthTool passes them.
-// Imported by tests only.
 import { useState, type ReactNode } from 'react';
 import type { HealthResults } from '@roadmap/health-core/types';
 import type { StatTile } from '@roadmap/health-core/stat-tiles';
@@ -27,12 +22,10 @@ export function PlanHost({ readReport, results, isValid, tiles = [], showEmailCa
   alcoholQuestion?: AlcoholQuestion;
   hasUnsavedLongitudinal?: boolean;
   onSaveLongitudinal?: () => Promise<unknown>;
-  /** The erase the screen shows: a new one is another device's erase, re-read. */
+  /** A new value means another device's erase was re-read. */
   shownErase?: string;
 }) {
-  // A successful Delete here moves the erase, as useErase does.
   const [erased, setErased] = useState(0);
-  // US-80: the web draws no product on a plan card; the Supplements list holds them (SupplementsSection).
   const sections = planSections(results?.suggestions ?? []);
   const layout = topicSections(sections, NO_FORMS);
   const plan = usePlanView({ readReport, layout, planned: isValid && !!results, knownMinor: !!results?.knownMinor, shownErase: `${shownErase}:${erased}`, showEmailCapture, formStage, alcoholQuestion, hasUnsavedLongitudinal, onSaveLongitudinal });

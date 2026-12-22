@@ -1,14 +1,4 @@
-/**
- * Supabase server access: operational data only (chat, A/B, reminders, audit,
- * cron lock, profiles). No health data.
- *
- * Split by concern (issue #429): supabase-client.server.ts (env, admin and
- * user clients), supabase-identity.server.ts (customer mapping, audit),
- * supabase-guest.server.ts (guest sessions), supabase-cron-lock.server.ts,
- * supabase-dashboard.server.ts and supabase-ab.server.ts. Import client,
- * identity, guest and cron-lock names from their own module (S-14).
- * Only the dashboard and A/B names are re-exported here.
- */
+// Operational data only. No health data.
 export {
   DASHBOARD_WINDOW_DAYS,
   chatTurnStats,

@@ -1,8 +1,4 @@
-// US-04 AC5: move a saved blood test to the day it was really drawn. A saved
-// column's date header picks the day; picking writes nothing (iOS fires the
-// date input's change while its wheel spins). It opens this panel, which
-// names every value that moves and asks about each clash. The page owns one
-// move for both matrices (InputPanel); only the Move button writes.
+// Picking a date writes nothing (iOS fires change while its wheel spins). Only the Move button writes.
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react';
 import { METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
@@ -18,15 +14,13 @@ import { SAVE_ERRORS, useLiveRegion } from './MatrixSavedCells';
 
 export { MOVE_CHANGED };
 
-/** The record's side of a move: HealthTool's, which re-reads the record after one. */
 export interface MoveTestApi {
   preview: (from: string, to: string) => MovePlan | MoveRejection | null;
   move: (from: string, to: string, expectedIds: string[], keep: MoveKeep, erase: string) => Promise<MoveOutcome>;
 }
 
-/** What a matrix's saved headers take from the page's one move. A matrix
- *  calls `onHeld(day, true)` when a day starts holding typed text or an open
- *  editor and `onHeld(day, false)` when it stops, once per hold. */
+// Both matrices share one move. Typed text or an open editor holds a day.
+// Call onHeld(day, true) once per hold and onHeld(day, false) once on release.
 export interface MoveHeaders {
   onPick: (from: string, to: string) => void;
   picked: { from: string; to: string } | null;
@@ -37,26 +31,16 @@ export interface MoveHeaders {
 export const MOVE_TYPED = 'Save or clear the values you typed in this column first.';
 export const MOVE_LPA = "First answer the question about this test's Lp(a) result, just above.";
 
-/** Typed text or an open editor on the day the test moves to (US-04 AC5b). */
 const moveTypedOn = (day: string) => `Save or clear the values you typed on ${shortDay(day)} first.`;
 
-/** Why the press writes nothing, or null: a column the move reads holds typed
- *  text or an open editor, the test's own day (AC5) or the new day (AC5b), where
- *  the moved row would fill the slot a typed value waits in. */
 function typedHold(from: string, to: string, isHeld: (day: string) => boolean): string | null {
   if (isHeld(from)) return MOVE_TYPED;
   return isHeld(to) ? moveTypedOn(to) : null;
 }
 
-/**
- * The page's one move: the headers both matrices take, and the panel with the
- * line that says how the move went. Holds are counted here, and `held` changes
- * only when a day starts or stops holding, so a memoised lab group does not
- * re-render as each editor opens and closes. Without `api` the headers stay plain.
- */
 export function useMoveTest({ api, unitSystem, unitOverrides, bloodTestHistory, labValues }: {
   api?: MoveTestApi; unitSystem: UnitSystem; unitOverrides?: Record<string, UnitSystem>;
-  /** The record the page holds: the panel's plan is read again when it changes. */
+  /** Pass the current record so the panel refreshes its plan. */
   bloodTestHistory: unknown; labValues: unknown;
 }): { headers?: MoveHeaders; panel: ReactNode } {
   const [move, send] = useReducer(transition, MOVE_UNASKED);
@@ -85,7 +69,6 @@ export function useMoveTest({ api, unitSystem, unitOverrides, bloodTestHistory, 
         unitSystem={unitSystem} unitOverrides={unitOverrides} bloodTestHistory={bloodTestHistory} labValues={labValues}
         isHeld={day => (counts.current.get(day) ?? 0) > 0} say={say}/>
     )}
-    {/* The status line shows from the first pick on, so the page carries no empty line before then. */}
     {move.phase !== 'unasked' && status}
   </>;
   return { headers, panel };
@@ -103,9 +86,8 @@ function MoveTestPanel({ move, send, api, unitSystem, unitOverrides, bloodTestHi
   const error = failure && (failure.status === 'invalid' ? refusalText(failure.refusal) : SAVE_ERRORS.error);
   const onClose = () => send({ type: 'close' });
   const [lpaUnit] = useLpaUnit(unitSystem);
-  useLpaKept(); // the check's "keep as saved" answer frees Move
+  useLpaKept(); // "Keep as saved" clears the Lp(a) hold.
   const plan = useMemo(() => api.preview(from, to), [api, from, to, bloodTestHistory, labValues]);
-  // On a phone the panel opens below the whole table, out of sight of the header just tapped.
   const panelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { panelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); }, [from, to]);
   if (!plan) return null;
@@ -130,19 +112,19 @@ function MoveTestPanel({ move, send, api, unitSystem, unitOverrides, bloodTestHi
     ))}
   </>;
 
-  // The Lp(a) check reads a row's createdAt, which the moved row would lose (adversary R1).
-  // A moved Lp(a) row is a core lab row; the check reads it as the measurement it was (US-66 AC9).
+  // The Lp(a) check reads createdAt, which a moved row loses.
+  // Check Lp(a) core lab rows as Lp(a) measurements.
   const lpaWaits = !refused && lpaRowsToCheck(plan.rows.filter(r => coreOf(r) === 'lpa').map(r => ({ ...r, metricType: 'lpa' })), unitSystem).length > 0;
   const answered = !refused && canMove(plan, answers, lpaWaits);
 
   const press = async () => {
     if (refused || !view) return;
-    // Typed since the picker opened, or on the new day: nothing is written (Codex R2).
+    // Recheck both days at press. A moved row could fill a slot waiting for typed text.
     const typed = typedHold(from, plan.to, isHeld);
     if (typed) { onClose(); say(typed); return; }
     send({ type: 'press' });
     const keep = moveAnswers(plan, answers);
-    // A throw is a failed save, never a panel stuck saving (US-04 AC5c). The erase is the one shown at the press.
+    // Use the erase identity shown at the press.
     const outcome = await api.move(from, plan.to, plan.rows.map(r => r.id), keep, getShownErase()).catch(() => ({ status: 'error' as const }));
     if (outcome.status === 'ok') say(view.success);
     else if (outcome.status === 'changed') say(MOVE_CHANGED);

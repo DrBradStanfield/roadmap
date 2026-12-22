@@ -1,8 +1,3 @@
-/**
- * The web chat's stored conversations (app/routes/api.chat.ts): the ownership
- * check, the reads of a thread and of the list, the stored history a turn
- * runs on, and the delete. Every read goes through the caller's own client.
- */
 import type { AdminApiContext } from '../shopify.server';
 import type { SupabaseClient } from './supabase-client.server';
 import { logAudit } from './supabase-identity.server';
@@ -11,6 +6,7 @@ import type { DedupHistoryItem } from './chat-dedup.server';
 import { PURGED_TEXT, clearConversationMatchEvents } from './chat-purge-cron.server';
 
 export interface AuthResult {
+  // Every read must use the caller’s own client.
   client: SupabaseClient | null;
   userId: string;
   customerId: string | null;
@@ -19,8 +15,7 @@ export interface AuthResult {
   sessionToken?: string;
 }
 
-// A guest's 404 hands back its session, which a changed IP may just have
-// minted, so the client's one resend reuses it (US-15 AC6a).
+// A changed IP may have minted a new guest session. Return its token on 404 for the resend.
 export const conversationNotFound = (auth?: AuthResult) => Response.json({
   success: false, error: 'Conversation not found',
   ...(auth?.isGuest ? { sessionToken: auth.sessionToken, isGuest: true } : {}),
@@ -40,7 +35,6 @@ export async function checkConversationParent(auth: AuthResult, conversationId: 
   return parent ? null : conversationNotFound(auth);
 }
 
-/** GET with a conversationId: the ownership check, then the thread. */
 export async function loadMessages(auth: AuthResult, conversationId: string): Promise<Response> {
   const parentFailure = await checkConversationParent(auth, conversationId);
   if (parentFailure) return parentFailure;
@@ -57,11 +51,10 @@ export async function loadMessages(auth: AuthResult, conversationId: string): Pr
 
   return Response.json({
     success: true,
-    // A turn past the 30-day window keeps its place in the thread but not
-    // its words (US-15 AC8, chat-purge-cron.server.ts).
     messages: (data ?? []).map((m: { id: string; role: string; content: string | null; created_at: string }) => ({
       id: m.id,
       role: m.role,
+      // A turn past the 30-day window keeps its place in the thread but loses its words.
       content: m.content ?? PURGED_TEXT,
       createdAt: m.created_at,
     })),
@@ -69,7 +62,6 @@ export async function loadMessages(auth: AuthResult, conversationId: string): Pr
   });
 }
 
-/** GET with no conversationId: the caller's 50 latest conversations. */
 export async function listConversations(auth: AuthResult): Promise<Response> {
   const { data: convData, error: convError } = await auth.client!
     .from('chat_conversations')
@@ -94,7 +86,6 @@ export async function listConversations(auth: AuthResult): Promise<Response> {
   });
 }
 
-/** DELETE: the ownership check, the delete, then the match rows blanked. */
 export async function deleteConversation(auth: AuthResult, conversationId: string): Promise<Response> {
   const parentFailure = await checkConversationParent(auth, conversationId);
   if (parentFailure) return parentFailure;
@@ -109,10 +100,8 @@ export async function deleteConversation(auth: AuthResult, conversationId: strin
     return Response.json({ success: false, error: 'Failed to delete' }, { status: 500 });
   }
 
-  // US-15 AC44: blank the conversation's router rows too, through the
-  // service role (the user's client has no UPDATE grant on that table),
-  // filtered by this user. A failure is reported and the delete stands:
-  // the archive step also skips a question whose conversation is gone.
+  // The user's client has no UPDATE grant on match events. Filter service-role updates by this user.
+  // If clearing fails, the delete stands. The archive skips deleted conversations.
   try {
     await clearConversationMatchEvents(conversationId, auth.userId);
   } catch {
@@ -123,7 +112,7 @@ export async function deleteConversation(auth: AuthResult, conversationId: strin
   return Response.json({ success: true });
 }
 
-/** A stored conversation's history for the turn; run only after the ownership check passed. */
+/** Run only after the ownership check has passed. */
 export async function readStoredHistory(auth: AuthResult, conversationId: string): Promise<DedupHistoryItem[]> {
   const { data: historyRows, error: historyError } = await auth.client!
     .from('chat_messages')
@@ -131,13 +120,10 @@ export async function readStoredHistory(auth: AuthResult, conversationId: string
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true });
   if (historyError) reportChatError('Chat: Failed to load conversation history');
-  // Purged turns are gone, not empty: send the model only the words that
-  // are still there, and never dedup against a blank (US-15 AC8).
+  // Keep purged turns out of model history and dedup.
   const live = (historyRows ?? []).filter(
     (m: { content: string | null }) => m.content !== null,
   ) as DedupHistoryItem[];
-  // The purge is per row, so on the one tick where the cutoff falls between
-  // a question and its reply the history could open on an assistant turn.
-  // Start it at the first user turn, as readClientHistory does.
+  // Per-row purge can leave a leading reply. Start at the first user turn if one remains.
   return live.slice(Math.max(0, live.findIndex((m) => m.role === 'user')));
 }

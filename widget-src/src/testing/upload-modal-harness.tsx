@@ -1,9 +1,3 @@
-// A page that mounts the real upload modal (mount 3b) over a real record in memory, for screenshots and real-WebKit
-// checks. Not shipped: no build entry names upload-modal-harness.html; serve it with
-// `npx vite --config src/testing/upload-harness.vite.ts` (from widget-src), which stands testing/upload-stub.ts in for
-// lib/upload-bundle.ts. Every read is synthetic: `fetch` to the lab-import endpoint is answered here and nothing leaves
-// the page; the upload engine is a stand-in whose page text is the file's name, with the real shared engine. `?s=` picks
-// a scenario. No real record.
 import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -25,7 +19,7 @@ const letter = (title: string, metadata: object = {}) => ({
   classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [],
   document: { classification: 'clinic_letter', title, documentDate: '2026-10-20', contentMarkdown: 'Synthetic letter text. Seen in clinic; no change to plan.', metadata },
 });
-/** Each file's synthetic read, by its name (the stand-in bundle's page text). */
+// The stub uses the file name as page text. Lab imports stay on the page.
 const READS: Record<string, object> = {
   'blood-tests-nov.pdf': lab(DAY, [core('ldl', 2.8, { confidence: 'medium', question: 'Is this LDL or total cholesterol?' }), core('hdl', 1.4), core('lpa', 90, { displayUnit: 'nmol/L' })], [{ name: 'Ferritin', value: 80, unit: 'µg/L', referenceLow: 30, referenceHigh: 300 }]),
   'colonoscopy-letter.pdf': letter('Synthetic colonoscopy report', { screeningType: 'colorectal' }),
@@ -48,7 +42,6 @@ const SCENARIOS: Record<string, { files: string[]; held?: boolean; save?: 'hang'
 const name = new URLSearchParams(location.search).get('s') ?? 'review';
 const scenario = SCENARIOS[name] ?? SCENARIOS.review;
 
-// The lab-import endpoint, answered here: the quota allows, and each page's text names its read. `slow.pdf` waits.
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -82,12 +75,11 @@ async function start() {
   if (scenario.save === 'throw') RoadmapStore.prototype.saveUpload = async () => { throw new Error('Synthetic: the store threw'); };
   await initRoadmapStore(new HarnessCloud(cloud));
   createRoot(document.getElementById('root')!).render(<Page />);
-  // The person's pick, once the dropzone is drawn.
   const pick = () => {
     const input = document.querySelector<HTMLInputElement>('input[type=file]');
     if (!input) return void setTimeout(pick, 50);
     const files = new DataTransfer();
-    // A `big-` file is over the 10 MB cap, never read (US-12 AC9).
+    // A big- file exceeds the 10 MB cap and must never be read.
     for (const f of scenario.files) files.items.add(new File([f.startsWith('big-') ? new Uint8Array(11 * 1024 * 1024) : f], f, { type: 'application/pdf' }));
     input.files = files.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -96,7 +88,7 @@ async function start() {
 }
 
 function Page() {
-  // As HealthTool: a button passes itself as the opener; the floating indicator and the first render pass none (US-12 AC4a).
+  // Only the button passes itself as opener. The floating indicator and first render pass none.
   const [open, setOpen] = useState<UploadOpen>({ opener: null });
   const [units, setUnits] = useState<Partial<Record<MetricType, UnitSystem>>>({});
   return (

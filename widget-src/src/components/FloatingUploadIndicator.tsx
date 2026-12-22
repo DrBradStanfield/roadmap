@@ -2,9 +2,7 @@ import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { UploadPhase } from '../hooks/useUploadFlow';
 
-/** Floating indicator shown when modal is hidden during processing.
- *  Portaled to body for the same reason as the modal — position:fixed must
- *  resolve against the viewport, not the transform'd .health-tool ancestor. */
+/** Portaled to body so position:fixed resolves against the viewport, not the transformed .health-tool ancestor. */
 export function FloatingUploadIndicator({ progress, phase, onClick, buttonRef }: {
   progress: { current: number; total: number; fileName: string };
   phase: UploadPhase;

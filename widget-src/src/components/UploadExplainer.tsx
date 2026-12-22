@@ -3,13 +3,6 @@ import { UPLOAD_EXPLAINER_TEXT as TEXT } from '@roadmap/health-core/upload-text'
 import type { UploadReader } from '@roadmap/health-core/upload-rules';
 import './UploadExplainer.css';
 
-/**
- * What the upload does, drawn before anything is picked (US-12 AC32), as the iPhone draws it
- * (LabUploadExplainer.swift, US-52 AC13b): a lab report and a clinic letter are read, their results
- * lift off the page and land in the person's record, each with a tick. One 6 s loop in CSS
- * (UploadExplainer.css); still under reduced motion. The drawing is hidden from screen readers;
- * the sentences below it are the text.
- */
 export function UploadExplainer({ reader }: { reader: UploadReader }) {
   return (
     <div className="upload-explainer">
