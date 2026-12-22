@@ -90,7 +90,7 @@ export function trendGeometry(points: number[], limits: boolean[] | undefined, w
 export const savedCellText = limitCellText;
 
 // Reading typed text lives in health-core (cell-input.ts), which the shared upload reads too.
-export { sameAsSaved, hasNumericSyntax, readNumericCell, readTypedValue, NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
+export { sameAsSaved, restatesHeld, hasNumericSyntax, readNumericCell, readTypedValue, NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
 
 /** Text kept for refusal because stripping it could change the number
  *  (US-02 AC4). Lab flag arrows and a unit's own superscript ('5.2 ↑',

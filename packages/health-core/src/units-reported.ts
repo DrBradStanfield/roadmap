@@ -10,6 +10,14 @@ function normaliseUnit(raw: string): string {
     .replace(/\s+/g, '');
 }
 
+/** A dose unit as mg ("MG", "milligrams"), mg per week or day ("mg/week", "mg daily"), or micrograms ("mcg", "µg",
+ *  "ug", "micrograms"), folded as above, or null for any other unit (US-67 AC2b). */
+export function doseUnitOf(unit: string): 'mg' | 'mg/period' | 'mcg' | null {
+  const u = normaliseUnit(unit);
+  if (['mg/week', 'mg/day', 'mgweekly', 'mgdaily'].includes(u)) return 'mg/period';
+  return ['mg', 'milligram', 'milligrams'].includes(u) ? 'mg' : ['mcg', 'ug', 'microgram', 'micrograms'].includes(u) ? 'mcg' : null;
+}
+
 /**
  * A unit spelling a report may print, and how to read the number under it:
  * which of the metric's two systems it belongs to, and `scale` when the

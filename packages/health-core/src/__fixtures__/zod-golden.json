@@ -12092,7 +12092,7 @@
    "1/1.doseValue:object returned null",
    "1/1.doseUnit:delete returned {\"kind\":\"medication\",\"medicationKey\":\"statin\",\"drugName\":\"atorvastatin\",\"doseValue\":10,\"doseUnit\":null}",
    "1/1.doseUnit:null returned {\"kind\":\"medication\",\"medicationKey\":\"statin\",\"drugName\":\"atorvastatin\",\"doseValue\":10,\"doseUnit\":null}",
-   "1/1.doseUnit:word returned {\"kind\":\"medication\",\"medicationKey\":\"statin\",\"drugName\":\"atorvastatin\",\"doseValue\":10,\"doseUnit\":\"abc\"}",
+   "1/1.doseUnit:word returned null",
    "1/1.doseUnit:zero returned null",
    "1/1.doseUnit:true returned null",
    "1/1.doseUnit:object returned null",

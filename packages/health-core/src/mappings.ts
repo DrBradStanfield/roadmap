@@ -172,8 +172,17 @@ export interface ApiMedication {
  * Convert API medication records into a MedicationInputs object.
  * Handles FHIR-compliant data (actual drug names) and converts to UI format.
  */
+/** A saved medication row as `medicationsToInputs` reads it. */
+export type SavedMedicationRow = Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'> & { doseUnit?: string | null };
+/** How a caller reads a saved row's dose in mg, which every caller states. The medicine layer passes chat-edit-dose.ts
+ *  `savedDoseMg` (US-67 AC9); a caller that uses no dose number, or whose rows already hold mg, passes `rawDose`, so
+ *  the record plan stays free of the dose tables (US-77 AC2). */
+export type DoseReader = (row: SavedMedicationRow) => number | null;
+/** The saved number as it is. */
+export const rawDose: DoseReader = (m) => m.doseValue;
+
 export function medicationsToInputs(
-  medications: ReadonlyArray<Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'>>,
+  medications: ReadonlyArray<SavedMedicationRow>, readDose: DoseReader,
 ): import('./types').MedicationInputs {
   const inputs: import('./types').MedicationInputs = {};
   for (const m of medications) {
@@ -182,9 +191,10 @@ export function medicationsToInputs(
     if (typeof m.drugName !== 'string') continue;
     switch (m.medicationKey) {
       case 'statin':
+        // The dose as `readDose` reads it (US-67 AC9).
         inputs.statin = {
           drug: m.drugName,
-          dose: m.doseValue,
+          dose: readDose(m),
         };
         break;
       case 'ezetimibe':
@@ -211,13 +221,13 @@ export function medicationsToInputs(
         break;
       // Weight & diabetes cascade
       case 'glp1':
-        inputs.glp1 = { drug: m.drugName, dose: m.doseValue };
+        inputs.glp1 = { drug: m.drugName, dose: readDose(m) };
         break;
       case 'glp1_escalation':
         inputs.glp1Escalation = m.drugName as 'not_yet' | 'not_tolerated';
         break;
       case 'sglt2i':
-        inputs.sglt2i = { drug: m.drugName, dose: m.doseValue };
+        inputs.sglt2i = { drug: m.drugName, dose: readDose(m) };
         break;
       case 'metformin':
         inputs.metformin = m.drugName as import('./types').MetforminValue;

@@ -52,9 +52,9 @@ actor HealthEngine {
     let natives: EngineNatives
     /// Set when this is a downloaded engine on trial (EngineBoot, US-25 AC18).
     @MainActor var trial: EngineTrial?
-    /// Whether the App Store storefront is the US (US-61, `AppStoreCountry`): every screen
-    /// draw passes it, so the plan's supplement cards show Dr Brad's products to a known adult.
-    private(set) var storefrontIsUS = false
+    /// The App Store storefront's country code (US-61, US-80, `AppStoreCountry`): every screen draw passes it, and the
+    /// engine decides from it which suggested supplements a known adult sees. Nil until StoreKit has given one.
+    private(set) var storefront: String?
 
     /// The engine shipped in the app. `session`: the URLSession the engine's fetch
     /// runs on (EngineHTTP's own by default); tests pass a stubbed one.
@@ -96,8 +96,8 @@ actor HealthEngine {
     }
 
     /// The storefront's country changed (US-61): the next draw follows it.
-    func useStorefront(isUS: Bool) {
-        storefrontIsUS = isUS
+    func useStorefront(_ code: String?) {
+        storefront = code
     }
 
     /// Where the engine reaches the phone: tokens and news on the main actor, the
@@ -126,7 +126,8 @@ actor HealthEngine {
     /// the plan. My health's rows the engine cannot draw throw the whole call.
     /// `units`: the phone's per-test units as JSON (UnitChoices, US-25 AC17e); "{}" for none.
     func screen(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> Drawn {
-        let answer = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units, isUS: storefrontIsUS)
+        let answer = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units,
+                                     isUS: storefront == AppStoreCountry.us, market: storefront)
         return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord,
                      screeningViews: answer.plan.screeningViews ?? [], questions: answer.plan.questions)
     }
@@ -392,14 +393,13 @@ actor HealthEngine {
 }
 
 extension ScreenPlan: Decodable {
-    enum CodingKeys: CodingKey { case sections, tiles, error, planError, usProducts, topics, screeningViews, questions }
+    enum CodingKeys: CodingKey { case sections, tiles, error, planError, topics, screeningViews, questions }
     /// Sections decode strictly: sections Swift cannot read fail the plan, never My health.
     /// A tile Swift cannot read leaves no tiles, never a blank plan.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         tiles = (try? c.decode([StatTile].self, forKey: .tiles)) ?? []
         planError = (try? c.decodeIfPresent(Bool.self, forKey: .planError)) == true
-        usProducts = (try? c.decodeIfPresent([PlanSection].self, forKey: .usProducts)) ?? nil
         topics = (try? c.decodeIfPresent(TopicLayout.self, forKey: .topics)) ?? nil
         screeningViews = (try? c.decodeIfPresent([ScreeningView].self, forKey: .screeningViews)) ?? []
         // US-77 AC32: question cards Swift cannot read show no question row, never a blank My health.
@@ -412,7 +412,7 @@ extension ScreenPlan: Decodable {
     }
 
     var state: PlanState {
-        if let sections { return .planned(tiles: tiles ?? [], sections: usProducts ?? sections) }
+        if let sections { return .planned(tiles: tiles ?? [], sections: sections) }
         if planError == true { return .needsDetails }
         return .failed(HealthEngine.EngineError.callFailed(error ?? "no cards").localizedDescription)
     }

@@ -1,7 +1,7 @@
 # Independent review contract
 
 The shared mandate for every adversarial reviewer in this repo, whichever
-model runs it: the CI reviewer (`claude-review.yml`), the fresh Opus 5.5
+model runs it: the CI reviewer (`claude-review.yml`), the fresh Opus 5.6
 adversarial check (the `adversary` agent), and the local cross-model
 reviewers (Neon beside the adversary where the class needs it, Codex gpt-6.3-astra as the further review; plain commands:
 `.claude/skills/codex-review/SKILL.md`).

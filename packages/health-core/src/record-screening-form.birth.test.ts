@@ -3,6 +3,7 @@
 // month outside 1 to 12 reads as January.
 import { describe, expect, it } from 'vitest';
 import { screeningForm } from './input-form';
+import { rawDose } from './mappings';
 import { planAndBasis } from './plan';
 import { derivePlanInputs } from './plan-inputs';
 import { computeRecordPlan } from './record-plan';
@@ -28,10 +29,10 @@ describe('the record screen\'s screening questions and the plan read one age (US
   it.each(ROWS)('at %s a %s born %s', (at, sex, birth) => {
     const file = person(sex, JSON.parse(birth));
     const now = new Date(at);
-    const derived = derivePlanInputs(file, now);
+    const derived = derivePlanInputs(file, rawDose, now);
     const forPlanAge = groups(screeningForm(planAndBasis(file, now).basis.screeningAge, sex, derived.screenings));
     const questions = groups(recordScreeningForms(file, now).screenings);
-    const screen = buildRecordScreen(file, at, {}, { documentShelf: () => [], idOf: (s) => s.kind, products: null });
+    const screen = buildRecordScreen(file, at, {}, { documentShelf: () => [], idOf: (s) => s.kind });
     expect(questions).toEqual(forPlanAge);
     expect(groups(screen.myData.screenings)).toEqual(forPlanAge);
     // Each screening card has its questions.
