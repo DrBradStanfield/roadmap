@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { eraseLater, readErase } from './erase-identity';
 import { isCalendarDay } from './measurement-history';
 import { MAX_COUNTER } from './merge';
@@ -6,54 +5,57 @@ import { isObject, SchemaTooNewError } from './migrate';
 import { cmpStr, stampInstant } from './record-time';
 import { stableStringify } from './roadmap-file';
 import type { DocumentSpec, SyncContext } from './sync-manager';
+import * as z from './zod';
 
-const counter = z.int().nonnegative();
-const instant = z.iso.datetime({ offset: true }).refine(s => Number.isFinite(stampInstant(s)));
+const counter = z.int().check(z.nonnegative());
+const positive = z.int().check(z.positive());
+const text = z.string().check(z.minLength(1));
+const instant = z.iso.datetime({ offset: true }).check(z.refine(s => Number.isFinite(stampInstant(s))));
 const sleep = z.object({
   asleep: counter,
-  inBed: counter.optional(),
-  core: counter.optional(),
-  deep: counter.optional(),
-  rem: counter.optional(),
-  awake: counter.optional(),
+  inBed: z.optional(counter),
+  core: z.optional(counter),
+  deep: z.optional(counter),
+  rem: z.optional(counter),
+  awake: z.optional(counter),
   start: instant,
   end: instant,
-}).refine(s => stampInstant(s.end) >= stampInstant(s.start));
+}).check(z.refine(s => stampInstant(s.end) >= stampInstant(s.start)));
 
-const value = z.number().nonnegative();
+const value = z.number().check(z.nonnegative());
 const measures = { restingHeartRate: value, vo2Max: value, steps: value, sleep };
 type Measure = keyof typeof measures;
 const keys = Object.keys(measures) as Measure[];
 const day = z.object({
-  g: counter.positive(),
-  w: z.string().min(1),
-  n: counter.positive(),
-  inherited: z.literal(true).optional(),
+  g: positive,
+  w: text,
+  n: positive,
+  inherited: z.optional(z.literal(true)),
   at: instant,
-  restingHeartRate: value.optional().catch(undefined),
-  vo2Max: value.optional().catch(undefined),
-  steps: value.optional().catch(undefined),
-  sleep: sleep.optional().catch(undefined),
+  restingHeartRate: z.catch(z.optional(value), undefined),
+  vo2Max: z.catch(z.optional(value), undefined),
+  steps: z.catch(z.optional(value), undefined),
+  sleep: z.catch(z.optional(sleep), undefined),
 });
-type Day = z.infer<typeof day>;
-type Values = Pick<Day, Measure>;
+type Values = { restingHeartRate?: number; vo2Max?: number; steps?: number; sleep?: z.infer<typeof sleep> };
+type Day = Omit<z.infer<typeof day>, Measure> & Values;
 type Days = Record<string, Day>;
 
 const sharing = z.object({
   on: z.boolean(),
   generation: counter,
   floor: counter,
-  writer: z.string().min(1).nullable(),
-  from: z.iso.date().nullable(),
-}).refine(s => s.floor <= s.generation && (s.on
+  writer: z.nullable(text),
+  from: z.nullable(z.iso.date()),
+}).check(z.refine(s => s.floor <= s.generation && (s.on
   ? s.writer !== null && s.generation > s.floor
-  : s.writer === null && s.floor === s.generation));
+  : s.writer === null && s.floor === s.generation)));
 
 const schema = z.object({
   schemaVersion: z.literal(1),
-  meta: z.object({ lamport: counter, eraseEpoch: counter, erasedAt: z.string().nullable() }),
+  meta: z.object({ lamport: counter, eraseEpoch: counter, erasedAt: z.nullable(z.string()) }),
   sharing,
-  days: z.record(z.string(), day.optional().catch(undefined)),
+  days: z.record(z.string(), z.catch(z.optional(day), undefined)),
 });
 
 export interface AppleHealthFile {
