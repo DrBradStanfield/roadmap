@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Every word of US-81 on the iPhone (drafts for Brad).
+/// Every word of US-81 on the iPhone (Brad approved them 2026-12-23).
 enum HealthDaysText {
     static func title(_ provider: String) -> String { "Save your Apple Health days to \(provider)?" }
     static func body(_ provider: String) -> String {
