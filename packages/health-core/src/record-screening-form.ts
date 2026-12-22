@@ -3,6 +3,7 @@
 // person types. One change: the group note that gives Dr Brad's colorectal start by the person's age is left out,
 // because his view is a fixed note every user gets (record-screening.ts RECORD_SCREENING_VIEWS). The iPhone engine
 // draws these and checks an answer against them; the record plan does not import this file.
+import { birthInBounds } from './calc-basic';
 import { rawDose } from './mappings';
 import { screeningForm, type FormSection } from './input-form';
 import { derivePlanInputs, type PlanInputs } from './plan-inputs';
@@ -22,11 +23,11 @@ export interface RecordScreeningForms {
   screeningNote: string | null;
 }
 
-/** The screening questions for `file` at `now`, with the age every screening gate reads (US-23 AC6c).
+/** The screening questions for `file` at `now`, with the age every screening gate reads (US-23 AC6c), from the birth the plan keeps (AC6d).
  *  `derived`: the record's inputs at `now`, when the caller has them already. */
 export function recordScreeningForms(file: RoadmapFile, now: Date, derived: PlanInputs = derivePlanInputs(file, rawDose, now)): RecordScreeningForms {
   const { inputs, screenings } = derived;
-  const age = screeningAge(inputs, now);
+  const age = screeningAge(birthInBounds(inputs, now), now);
   const sections = screeningForm(age, inputs.sex, screenings).map((section) => ({
     ...section,
     ...(section.id === 'cancer-screening' ? { intro: RECORD_SCREENING_INTRO } : {}),

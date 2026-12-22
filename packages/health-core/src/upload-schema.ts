@@ -140,7 +140,7 @@ const phoneChanges = [
 /** The changes the iPhone's page makes: its door takes no other (ios/engine/upload-doors.ts, US-13 AC24). */
 export const PHONE_CHANGE = z.union(phoneChanges);
 /** Every change: the web's review adds a dated previous column's day, text typed into a row, and a letter's screening tick. */
-const change = z.union([...phoneChanges, strict({ columnDay: text, day: maybeText }), strict({ typed: text, text: z.string(), unit: cellUnit }), strict({ document: webDocumentFix })]);
+const change = z.union([...phoneChanges, strict({ columnDay: text, day: maybeText }), strict({ typed: text, text: z.string(), unit: cellUnit, saved: z.optional(z.nullable(strict({ text: z.string(), unit: z.string(), value: z.number(), comparator: z.nullable(z.enum(COMPARATORS)) }))) }), strict({ document: webDocumentFix })]);
 const failure = z.enum(UPLOAD_FAILURES);
 
 /** Each event by its type, for a caller that sends some of them in a shape of its own (the doors' wire). */

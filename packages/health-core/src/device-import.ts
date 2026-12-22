@@ -15,7 +15,8 @@
  *  - The two halves of a blood pressure land together or not at all.
  *  - Deletions in the store are not handed over at all: the record is
  *    append-only (Brad 2026-09-24).
- *  - Height is the profile's, not a row: it fills an empty height only.
+ *  - Height is the profile's, not a row: it fills an empty height only, and
+ *    one the person cleared only from a reading measured after the clear.
  *  These hold on one device. Across devices the merge (merge.ts) keeps the
  *  newest-written row of a slot, which can undo them: cloud-sync work.
  *
@@ -27,10 +28,12 @@
  * wall-clock time labelled Z would show on the wrong day (review R1, 2026-10-21).
  */
 import { isActive } from './blood-tests';
+import { fieldWrittenAt } from './merge-fields';
 import { slotKeeps } from './merge-rows';
 import { isBloodTestKey } from './core-rows';
 import { isCalendarDay } from './measurement-history';
 import { measurementValueFault, newId, stampUpdatedAt } from './record-edits';
+import { stampInstant } from './record-time';
 import { slotKey } from './record-edit-rules';
 import { createMeasurement, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { stampProfile } from './state-edits';
@@ -203,7 +206,10 @@ export function importDeviceSamples(
     result.file = stampUpdatedAt({ ...file, measurements }, now);
   }
   if (height) {
-    if (file.profile.heightCm === undefined) {
+    // A cleared height is a stamped null (US-10 AC9): only a reading measured after the clear fills it (US-25 AC13i).
+    const held = file.profile.heightCm as number | null | undefined;
+    const clearedAt = held === null ? fieldWrittenAt(file.profile, 'heightCm') : undefined;
+    if (held === undefined || (clearedAt !== undefined && Date.parse(height.measuredAt) > stampInstant(clearedAt))) {
       result.file = stampProfile(result.file, { heightCm: height.value }, now);
       result.heightSet = true;
     } else {

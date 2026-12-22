@@ -292,12 +292,12 @@ describe('US-74 AC3: the results are the plan\'s own', () => {
 describe('US-74 second review round', () => {
   const activeWaists = () => persisted().measurements.filter((m) => m.metricType === 'waist' && m.status === 'active').map((m) => m.value);
 
-  it('C2: a unit switch keeps an out-of-range draft\'s meaning: 35 cm stays 35 cm, refused in either unit', () => {
+  it('C2: a unit switch keeps an out-of-range draft\'s meaning: 35 cm stays 35 cm, refused in either unit, in the words of the unit typed in (AC2a)', () => {
     const si = typeInto(empty(), { height: '178', waist: '35' });
     expect(readBoxes(si, 'si').errors.waistCm).toBe(rangeMessage('waist', 'si', 'below'));
     const us = switchBoxes(si, 'si', 'conventional');
     expect(us.waist.text).toBe('13.8');
-    expect(readBoxes(us, 'conventional').errors.waistCm).toBe(rangeMessage('waist', 'conventional', 'below'));
+    expect(readBoxes(us, 'conventional').errors.waistCm).toBe(rangeMessage('waist', 'si', 'below'));
     expect(readBoxes(us, 'conventional').values.waistCm).toBeUndefined();
     expect(us.waist.base).toBe(35);
   });
