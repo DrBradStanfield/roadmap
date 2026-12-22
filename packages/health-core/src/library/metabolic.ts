@@ -1,8 +1,3 @@
-/**
- * Library pages: blood pressure, blood sugar and HbA1c, kidney function. Published
- * (Brad, 2026-12-10). Facts from the three clinical files and docs/guideline;
- * library.test.ts pins each threshold to its engine constant.
- */
 import { bullets, note, p, view, type LibraryPage } from './types';
 
 export const BLOOD_PRESSURE_PAGE: LibraryPage = {

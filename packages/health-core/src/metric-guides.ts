@@ -1,21 +1,6 @@
 /**
- * "About this measure" guides (US-58), shown below a metric's page in the iPhone app
- * and behind each medication question's info button, as Apple Health does.
- *
- * DISPLAY-ONLY CLINICAL TEXT. A guide may only restate thresholds and claims that
- * health_roadmap_algorithm.md, evidence.ts and roadmap_text.html already hold, plus the
- * standard prescribing facts Brad approved (side effects, how a drug works; Brad
- * 2026-10-25), the standard measuring and preparation tips he approved as a category,
- * and the lines he restored (Brad 2026-10-26; docs/drafts/metric-guides.md). Sources are evidence.ts's own references, never a new citation.
- * The four Apple Health guides (Brad 2026-10-31, heart rate's deleted 2026-11-06; docs/drafts/live-metric-guides.md) restate the claims he
- * approved there, which roadmap_text.html now states and cites; Apple sources back only device facts.
- * metric-guides.test.ts holds both rules: every source resolves to an evidence.ts
- * reference, and every number is on its entry's list, found in the clinical files.
- *
- * Keys: metric types from mappings.ts (blood pressure as one, `blood_pressure`), height,
- * MEDICATION_KEYS without the two escalation answers, and the four Apple Health metrics in snake case
- * (the app's `LiveMetric.guideKey`). The iOS engine serves them on
- * My health (record-rows.ts), so a correction ships over the air (ios/architecture.md D3).
+ * Use clinical file claims and Dr Brad’s approved prescribing facts and measurement or preparation tips.
+ * Cite only evidence.ts references. Apple sources back device facts only.
  */
 import { GUIDE_REFERENCES, SUGGESTION_EVIDENCE, STAT_CARD_EVIDENCE, getBmiEvidence, getIbwEvidence, type SuggestionReference } from './evidence';
 
@@ -23,7 +8,6 @@ export interface MetricGuide {
   title: string;
   whatItIs: string;
   whyItMatters: string;
-  /** "How to measure", "How to prepare" or "How it works and side effects", then its points. */
   howTo: { heading: string; points: string[] };
   sources: SuggestionReference[];
 }
@@ -32,7 +16,6 @@ const EVIDENCE_REFS = [
   ...Object.values(SUGGESTION_EVIDENCE), ...Object.values(STAT_CARD_EVIDENCE), getIbwEvidence('male'), getBmiEvidence(27, 'male'),
 ].flatMap((e) => e.references).concat(GUIDE_REFERENCES);
 
-/** evidence.ts's reference whose label starts so; throws on none, so a renamed one fails every test that loads this file. */
 function ref(labelStart: string): SuggestionReference {
   const found = EVIDENCE_REFS.find((r) => r.label.startsWith(labelStart));
   if (!found) throw new Error(`metric-guides: no evidence.ts reference starts "${labelStart}"`);
@@ -48,7 +31,6 @@ const FAST_REPEAT = 'If your triglycerides come back high, your doctor may repea
 const TALK = 'Whether it suits you is worth discussing with your doctor, as is any side effect you notice.';
 
 export const METRIC_GUIDES: Record<string, MetricGuide> = {
-  // ── Vitals ──────────────────────────────────────────────────
   weight: {
     title: 'Weight',
     whatItIs: 'Your body weight, measured on a scale. The app uses it with your height to work out your BMI.',
@@ -97,7 +79,6 @@ export const METRIC_GUIDES: Record<string, MetricGuide> = {
     sources: [ref('Peterson 2016')],
   },
 
-  // ── Blood tests ─────────────────────────────────────────────
   hba1c: {
     title: 'HbA1c',
     whatItIs: 'A blood test that shows how much sugar has stuck to your red blood cells. The result reflects your average blood sugar over the past 2 to 3 months.',
@@ -186,7 +167,6 @@ export const METRIC_GUIDES: Record<string, MetricGuide> = {
     sources: [ref('Kronenberg 2022'), ref('2026 ACC/AHA Dyslipidemia Guideline')],
   },
 
-  // ── Medicines ───────────────────────────────────────────────
   statin: {
     title: 'Statins',
     whatItIs: 'Daily tablets that lower LDL cholesterol and ApoB. The app lists Atorvastatin, Rosuvastatin, Pravastatin, Simvastatin and Pitavastatin.',
@@ -275,8 +255,6 @@ export const METRIC_GUIDES: Record<string, MetricGuide> = {
     sources: [ref('Knowler 2002'), ref('Lee 2021'), ref('Konopka 2019'), ref('Moreno-Cabanas 2022')],
   },
 
-  // ── Apple Health (US-56 pages; US-58 AC7, Brad 2026-10-31) ──
-  // Apple's pages are cited only for how its devices measure, never for a clinical claim.
   resting_heart_rate: {
     title: 'Resting heart rate',
     whatItIs: 'Your heart rate when you are calm and still: the lowest it runs while you are awake and resting. Apple Watch estimates it each day from readings taken while you sit still, so the day\'s value can change as more readings come in.',

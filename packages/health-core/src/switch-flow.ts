@@ -1,43 +1,20 @@
-/**
- * The cloud picker runs one move at a time (US-09 AC45), and the reconnect
- * panel's Drive reconnect and "Use this browser only" are moves too. A move outlives the
- * picker's mount (closing is allowed while it runs), so its state lives in
- * widget-src/standalone/switch-flow.ts, for the page's life, not in the picker.
- * One union, one pure transition, here; no storage, DOM or effects, so a native
- * port can be held to its table (__fixtures__/switch-flow-cases.json). The
- * web's `dispatch` updates synchronously, so it is its own claim: a second
- * start in the same turn already sees the first.
- *
- * Every running state carries its move's `run` id, and `failed`, `navigating`
- * and `settled` name the run they report on, so a report from an older move
- * changes nothing. A move that hands the page to a redirect or a reload is
- * `navigating`; only then can the browser's back-forward cache show this page
- * again with nothing running (`restored`), and only then does a reopened
- * picker mean the page did not leave (`reopened`), so the move is over. A
- * stopped load tells the page nothing, so a page still here `HAND_OFF_MS` after
- * its hand-off did not leave either (`stayed`, US-09 AC45a). A move
- * still waiting on a fetch stays claimed. `cancel` is "Stop reconnecting": it
- * ends only a reconnect whose popup answer is not yet saved, with no error text.
- * Once the answer is saved (`saved`), the reconnect is `reconnected` and runs
- * to its reload. A popup answer is kept only while `isCurrentRun` holds for its
- * reconnect.
- */
 import type { StorageBackendId } from './adapter';
 
-/** The picker step a move started from, where a reopened picker shows it. */
+/** The picker step a move started from, shown when reopened. */
 export type MoveStep = 'list' | 'github' | 'self-host' | 'log-off';
 
-/** Where a move goes: every record home a person can choose (the web's `Backend`). */
 export type SwitchTarget = Exclude<StorageBackendId, 'file' | 'memory'>;
 
-/** `run` is the latest move's id; idle keeps it so the next move's is new. */
+// A move outlives the picker. Keep its state for the page’s life.
+// Idle keeps the latest run id so the next move gets a new one.
 export type SwitchFlow =
   | { kind: 'idle'; run: number; error: string | null }
   | { kind: 'switching'; run: number; to: SwitchTarget; step: MoveStep }
   | { kind: 'loggingOff'; run: number }
+  /** Handed off to a redirect or reload. A pending fetch stays claimed. */
   | { kind: 'navigating'; run: number; step: MoveStep }
   | { kind: 'reconnecting'; run: number }
-  /** The popup's grant is saved: local edits go up, then the page reloads. Nothing stops it. */
+  /** The popup grant is saved. Upload local edits and reload. Cannot be cancelled. */
   | { kind: 'reconnected'; run: number };
 
 export type SwitchEvent =
@@ -48,20 +25,21 @@ export type SwitchEvent =
   | { type: 'settled'; run: number }
   | { type: 'failed'; run: number; message: string }
   | { type: 'cancel'; run: number }
+  // Keep a popup answer only while its reconnect is the current run.
   | { type: 'saved'; run: number }
   | { type: 'clearError' }
-  | { type: 'restored' }
+  | { type: 'restored' } // browser back-forward cache showed the page again
   | { type: 'reopened' }
-  | { type: 'stayed'; run: number };
+  | { type: 'stayed'; run: number }; // Still here after the hand-off timeout. A stopped load gives no signal.
 
-/** The step a running state shows on a reopened picker. */
 export function stepOf(state: SwitchFlow): MoveStep | null {
   if (state.kind === 'idle') return null;
   if (state.kind === 'reconnecting' || state.kind === 'reconnected') return 'list';
   return state.kind === 'loggingOff' ? 'log-off' : state.step;
 }
 
-/** `run` is true only when the event claimed the flow: its caller then runs the move. */
+/** Apply `next` synchronously so a second start sees the first.
+ *  Run the move only when `run` is true. */
 export function transition(state: SwitchFlow, event: SwitchEvent): { next: SwitchFlow; run: boolean } {
   const same = { next: state, run: false };
   if (state.kind === 'idle') {

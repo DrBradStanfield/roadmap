@@ -16,7 +16,7 @@ export interface QuestionCard {
   readonly sources: readonly LibrarySource[];
 }
 
-/** Pass the record plan's measures.knownMinor (knownMinorOf). Unknown age leaves the full list visible. */
+// Pass the record plan's measures.knownMinor. Unknown age leaves all cards for the topic visible.
 export function questionCardsFor(topic: QuestionCard['topic'], { minor }: { minor: boolean | undefined }): readonly QuestionCard[] {
   return offered(QUESTION_CARDS, topic, minor);
 }
@@ -24,17 +24,14 @@ export function questionCardsFor(topic: QuestionCard['topic'], { minor }: { mino
 const offered = (cards: readonly QuestionCard[], topic: QuestionCard['topic'], minor: boolean | undefined) =>
   cards.filter(card => card.topic === topic && (!minor || card.id === 'protein'));
 
-/** Where each card sits in its topic on My health (US-77 AC32, the owner's ruling 2026-12-18). */
 const QUESTION_SLOT: Record<QuestionCardId, 'underRows' | 'amongCards' | 'last'> = {
   'weight-sugar': 'underRows', protein: 'amongCards', apob: 'last', 'blood-pressure': 'last',
 };
 
-/** A topic's question cards by where they sit: under its value rows; among its cards, after the first `cardsAbove`
- *  of them; or last, after everything else in the topic, its medicines included. */
+// underRows follows the value rows. amongCards follows the first cardsAbove plan cards, before medicines.
+// last follows everything in the topic, including medicines.
 export interface QuestionPlacement { underRows: string[]; amongCards: string[]; cardsAbove: number; last: string[] }
 
-/** The cards drawn above the questions among a topic's cards: through the last card holding the alcohol suggestion,
- *  else the last nutrition card, else every card. Never more than every card, so never below Medications. */
 export function cardsAboveQuestions(cards: readonly Pick<TopicCard, 'category' | 'suggestions'>[]): number {
   const last = (test: (card: Pick<TopicCard, 'category' | 'suggestions'>) => boolean) => cards.reduce((at, card, i) => (test(card) ? i : at), -1);
   const alcohol = last(card => card.suggestions.some(s => s.id === REDUCE_ALCOHOL_ID));
@@ -42,11 +39,8 @@ export function cardsAboveQuestions(cards: readonly Pick<TopicCard, 'category' |
   return anchor >= 0 ? anchor + 1 : cards.length;
 }
 
-/**
- * The question cards a person is offered and where each sits (US-79 AC7, US-77 AC32), for every topic that has one:
- * `topicCards` gives a topic's plan cards in the engine's order (none without a plan), `minor` is knownMinorOf the
- * record's birth data. A known minor is offered protein alone. A card with no place throws: it never lands last unseen.
- */
+// Return plan cards in engine order, or none without a plan.
+// Pass knownMinorOf the record's birth data as minor. Known minors get protein alone.
 export function placeQuestionCards(
   topicCards: (topic: QuestionCard['topic']) => readonly Pick<TopicCard, 'category' | 'suggestions'>[],
   minor: boolean,
@@ -73,12 +67,10 @@ const fiber = "Fiber: 25 to 35 g a day from whole grains, fruits and vegetables.
 const discussInOrder = "To discuss with your doctor, in this order:";
 const noDoses = "No doses are given here. Your doctor chooses the medicine and the dose.";
 
-/** US-77 AC12. Approved text in display order; the iPhone reads it in the screen answer's plan.questions. */
 export const QUESTION_CARDS: readonly QuestionCard[] = [
   {
     id: 'weight-sugar',
     topic: 'weight',
-    // The owner's ruling, 2026-12-18: the ratio's approved line leads; the write-up follows unchanged, its former lead first.
     label: "What is waist-to-height ratio?",
     lead: STAT_TILE_ABOUT.whtr,
     intro: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",

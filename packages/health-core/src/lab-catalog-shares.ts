@@ -1,16 +1,9 @@
-/**
- * US-21 AC28 (Brad 2026-11-15): a share of the white or red cells is a test of
- * its own, never worked out from a count and never stored as one.
- *
- * `lab-catalog.ts` spreads these entries into LAB_CATALOG and re-exports
- * `labNameForUnit`. The two files import each other, so everything the catalogue
- * reads while it loads is a function declaration (hoisted, ready before either
- * body runs); nothing here reads the catalogue until a row is filed.
- */
+// A share is a test of its own. Never work it out from a count or store it as one.
 import { canonicalLabValue, resolveLabCatalogEntry, type LabCatalogEntry } from './lab-catalog';
 import type { ValidationRange } from './units';
 
-/** The eight shares, each with the count it is a share of (`shareOf`). */
+// The files import each other. Keep functions used at load time hoisted.
+// Do not read the catalogue until a row is filed.
 export function shareEntries(): LabCatalogEntry[] {
   return [
     { key: 'neutrophils_pct', label: 'Neutrophils (%)', group: 'haematology', unit: '%', aliases: ['neutrophils %', 'neutrophil %', 'neut %', 'neutrophils percent'], shareOf: 'neutrophils' },
@@ -25,29 +18,17 @@ export function shareEntries(): LabCatalogEntry[] {
   ];
 }
 
-/**
- * Typing-mistake bounds (US-21 AC26 rules): a share of the cells is 0 to 100.
- * NRBC per 100 WBC is a ratio, not a share, since NRBC are not counted among
- * the white cells: reported values pass 100 (up to 327), so its ceiling is 1000.
- */
+// NRBC are excluded from the white count, so NRBC per 100 WBC can exceed 100.
+// The ceiling of 1000 guards against typing mistakes.
 export function shareRanges(): Record<string, ValidationRange> {
   const ranges: Record<string, ValidationRange> = Object.fromEntries(shareEntries().map((e) => [e.key, { min: 0, max: 100 }]));
   return { ...ranges, nrbc_per_100_wbc: { min: 0, max: 1000 } };
 }
 
-/** Each count → the test that is its share: `neutrophils` → `neutrophils_pct`. */
 const SHARE_OF_COUNT: ReadonlyMap<string, LabCatalogEntry> = new Map(shareEntries().map((e) => [e.shareOf!, e]));
 
-/**
- * The name a lab row is filed under, given its printed unit: a name that
- * resolves to a count ("Neutrophils"), printed in a unit its share takes (%),
- * is that share's key (`neutrophils_pct`); any other name comes back as it came,
- * so a printed name's own factor (BUN) is kept. Every door that takes a printed
- * name and unit reads it first (the upload's extraction, the connector's import
- * and `file_results`, `appendLabValue`, `addLabValue`, `bulkAppendValues`,
- * `sameLabQuantity`), so a report that prints both lines files both, each in
- * its own slot.
- */
+// Keep the printed name's own factor (BUN) unless the unit identifies a share.
+// File the count and its share in separate slots.
 export function labNameForUnit(name: string, unit: string): string {
   const share = SHARE_OF_COUNT.get(resolveLabCatalogEntry(name)?.key ?? '');
   return share && canonicalLabValue(share, 0, unit) !== null ? share.key : name;

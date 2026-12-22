@@ -1,9 +1,4 @@
-/**
- * Test-only: the records US-66 AC7's golden test plans before and after the
- * move. Each holds core tests in `measurements` and no old core-named lab row,
- * so the move must leave the plan, the reminder dates and every tile alone.
- * Synthetic data only.
- */
+// Synthetic data only. Keep core tests in measurements, with no core-named lab rows.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parityFixtures } from '../../../ios/engine/fixtures.mjs';
@@ -12,12 +7,10 @@ import { computePlan, planPayload } from './plan';
 import { computeReminderSchedule } from './reminder-schedule';
 import { createEmptyFile, createLabValue, createMeasurement, type RoadmapFile } from './roadmap-file';
 
-/** The clock every golden run uses. */
 export const GOLDEN_NOW = new Date('2026-10-01T12:00:00Z');
 
 const SAMPLE = resolve(__dirname, '../../../docs/examples/health-roadmap.sample.json');
 
-/** A record touching every blood-test reader: all nine tests, corrections, a quarantined id, a lab eGFR and a vital. */
 function handBuilt(): RoadmapFile {
   const file = createEmptyFile({ deviceId: 'golden', now: '2026-09-01T00:00:00Z' });
   file.profile = { ...file.profile, sex: 'male', birthYear: 1965, birthMonth: 3, heightCm: 180, unitSystem: 'conventional', lpaUnit: 'mg/dL' };
@@ -39,7 +32,7 @@ function handBuilt(): RoadmapFile {
     m('cr', 'creatinine', 95, '2026-03-01'),
     m('psa', 'psa', 1.4, '2025-11-01'),
     m('lpa', 'lpa', 180, '2024-01-01'),
-    // A quarantined copy: the same id reused for another value on another day.
+    // A quarantined copy after the same id was reused for another value on another day.
     m('a1c-dup#dup-0a1b2c3d', 'hba1c', 41, '2025-09-01'),
     m('a1c-dup', 'hba1c', 40, '2025-03-01'),
   ];
@@ -51,13 +44,11 @@ function handBuilt(): RoadmapFile {
   return file;
 }
 
-/** name → raw record, as a file on disk would hold it. */
 export function goldenRecords(): Record<string, unknown> {
   const sample = JSON.parse(readFileSync(SAMPLE, 'utf8'));
   return { ...parityFixtures(sample), 'hand-built': JSON.parse(JSON.stringify(handBuilt())) };
 }
 
-/** What the golden test compares: the plan payload (or its refusal) and the reminder dates. */
 export function goldenOf(raw: unknown): unknown {
   const file = migrateFile(raw, { deviceId: 'golden', now: GOLDEN_NOW.toISOString() });
   let plan: unknown;

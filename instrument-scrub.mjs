@@ -873,7 +873,6 @@ function metricNameWords(minLength) {
 // packages/health-core/src/scrub-vocabulary.ts
 var REDACTED = "[Filtered]";
 var SENSITIVE_EXACT_KEYS = /* @__PURE__ */ new Set([
-  // Health measurements
   "weightkg",
   "weight_kg",
   "weight",
@@ -902,10 +901,9 @@ var SENSITIVE_EXACT_KEYS = /* @__PURE__ */ new Set([
   "systolic_bp",
   "diastolicbp",
   "diastolic_bp",
-  // Metric type identifier (reveals what someone tracks)
+  // The metric type reveals what someone tracks.
   "metrictype",
   "metric_type",
-  // Calculated results
   "idealbodyweight",
   "ideal_body_weight",
   "proteintarget",
@@ -916,21 +914,19 @@ var SENSITIVE_EXACT_KEYS = /* @__PURE__ */ new Set([
   "nonhdlcholesterol",
   "non_hdl_cholesterol",
   "egfr",
-  // A lab result printed as a limit (US-12 AC20): its bound, its code, and the plan's limits.
+  // A bound and comparator can carry a lab result printed as a limit.
   "labegfr",
   "labegfrlimit",
   "limits",
   "limit",
   "bound",
   "comparator",
-  // Medications
   "drugname",
   "drug_name",
   "dosevalue",
   "dose_value",
   "doseunit",
   "dose_unit",
-  // Demographics
   "firstname",
   "first_name",
   "lastname",
@@ -948,16 +944,14 @@ var SENSITIVE_EXACT_KEYS = /* @__PURE__ */ new Set([
   "birthdate",
   "patientname",
   "patient_name",
-  // Identifiers
   "shopify_customer_id",
   "customerid",
   "userid",
   "user_id",
-  // Patient identifiers a lab report or an import carries
+  // Patient identifiers from a lab report or import.
   "nhi",
   "mrn",
-  // Generic carriers: whatever a row, a lab result or an extraction is called,
-  // this is the field its number or its text sits in.
+  // Generic fields can hold the number or text of a lab result.
   "value",
   "values",
   "result",
@@ -972,9 +966,7 @@ var SENSITIVE_EXACT_KEYS = /* @__PURE__ */ new Set([
   "value_si",
   "contentmarkdown",
   "content_markdown",
-  // An extracted row or document, field by field (US-09 AC7c). `metric` is
-  // the health-specific name of `metricType`. `name` is NOT here: the SDK
-  // names the OS and runtime by it in `contexts`.
+  // Omit `name`: the SDK uses it for OS and runtime in `contexts`.
   "metric",
   "metricname",
   "metric_name",
@@ -1003,7 +995,6 @@ var SENSITIVE_EXACT_KEYS = /* @__PURE__ */ new Set([
   "existingvalue",
   "documenttype",
   "documentcontent",
-  // Screening-specific
   "prostatepsavalue",
   "prostate_psa_value",
   "lungpackyears",
@@ -1013,16 +1004,14 @@ var SENSITIVE_SUBSTRINGS = [
   "password",
   "secret",
   "credential",
-  // Every credential family, by the word it is named after: `token` covers
-  // unsubscribe_token, refreshToken and access_token in one rule.
   "token",
   "auth",
   "bearer",
   "apikey",
   "api_key",
-  // A cookie is a session: the SDK copies each one into span data by name.
+  // A cookie can carry a session. The SDK copies cookies into span data by name.
   "cookie",
-  // A clinical document is named by its file: "Brad Stanfield lipids Mar 2026.pdf".
+  // A filename can name a patient and a clinical document.
   "filename",
   "sourcefilename",
   "screening",
@@ -1037,18 +1026,13 @@ var SENSITIVE_SUBSTRINGS = [
 ];
 var caselessUnique = (units) => units.filter((unit, i) => units.findIndex((u) => u.toLowerCase() === unit.toLowerCase()) === i);
 var SCRUB_UNITS = caselessUnique([
-  // Every unit the record can print, read off UNIT_DEFS and the lab catalogue,
-  // then every spelling the catalogue reads as one (US-09 AC7e). An alias that
-  // is only letters ("ratio", "fraction") is English first, so it is left out.
-  // The other spellings normalizeLabUnit folds into these are matched by
-  // unitPattern below.
+  // Letter-only aliases like "ratio" and "fraction" are English words.
   ...CATALOG_UNITS,
   ...LAB_CATALOG.flatMap((entry) => [...entry.unitAliases ?? [], ...Object.keys(entry.conversions ?? {})]).filter((spelling) => !/^[a-z]+$/i.test(spelling)),
-  // Spellings no catalogue list holds.
   "mm Hg",
   "micromol/L",
   "lb",
-  // Dose units — "metformin 500mg" is a health value with no metric name in it.
+  // "metformin 500mg" is a health value with no metric name in it.
   "mcg",
   "µg",
   "mg",
@@ -1057,19 +1041,15 @@ var SCRUB_UNITS = caselessUnique([
   "mL",
   "ml",
   "units",
-  // Inches: matched by a stricter rule (see INCH_UNIT) — "5 in the morning"
-  // is English, not a height.
+  // Inches use INCH_UNIT so "5 in the morning" is not treated as a height.
   '"'
 ]);
 var EXTRA_METRIC_NAMES = ["blood pressure", "apo b", "lp(a)", "a1c", "bp", "bmi", "height", "vit"];
 var SCRUB_METRIC_WORDS = [.../* @__PURE__ */ new Set([
-  // Every word a metric or catalogued test is known by. 3 is the floor for a
-  // word split out of a name: "mg" and "na" are a unit and a word long before
-  // they are magnesium and sodium.
+  // Short words like "mg" and "na" can be a unit or a word.
   ...metricNameWords(3),
-  // Every name a catalogued test is known by, whole: a whole name is that test
-  // however short ("Na 140", "Ca 2.4"), and a name ending in a digit keeps the
-  // digit while the value goes ("IGF 1 200", "Free T4 15").
+  // Even a short whole name can identify a test ("Na 140").
+  // Keep the digit in the name and scrub the value ("Free T4 15").
   ...LAB_CATALOG.flatMap((entry) => [entry.key, entry.label, ...entry.aliases]).map((name) => name.toLowerCase()),
   ...EXTRA_METRIC_NAMES
 ])];

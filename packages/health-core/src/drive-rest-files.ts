@@ -1,9 +1,3 @@
-/**
- * Google Drive v3 file calls: the constants, the request helpers and the
- * per-file primitives (find, create, upload, download, version, liveness,
- * the version-checked update). Moved whole out of drive-rest.ts (file budget);
- * drive-rest.ts re-exports the public names, so callers import from there.
- */
 import {
   answerOutcome,
   ConflictError,
@@ -15,48 +9,36 @@ import {
 } from './adapter';
 import { documentUploadMs, TRANSFER_DEADLINE_MS } from './transfer-deadline';
 
-/** Exported for the browser adapter's two cosmetic PATCHes (rename, re-parent). */
 export const DRIVE_API = 'https://www.googleapis.com/drive/v3';
-/** Exported for the engine's route table (ios/engine/engine-routes-cases.test.ts). */
 export const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 
-/** Everything the app creates lives here (parity with Dropbox's app folder). */
 export const DRIVE_FOLDER_NAME = 'Health Plan by Dr Brad';
-/** Pre-rename folder name (the brand moved off "roadmap", 2026-06-10). */
 export const DRIVE_LEGACY_FOLDER_NAME = 'Health Roadmap by Dr Brad';
 export const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
 
 export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 export const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
-/** The only scope. `drive.file` is non-sensitive: brand verification, no CASA. */
+// The only scope. Drive classifies drive.file as non-sensitive.
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
 export function auth(accessToken: string): Record<string, string> {
   return { Authorization: `Bearer ${accessToken}` };
 }
 
-/** Drive's query language quotes with `'` and escapes with `\`, so a name
- *  must escape both, the backslash first. Otherwise a name ending in `\`
- *  swallows its closing quote and breaks the query. */
+// Drive quotes with ' and escapes with \. Escape the backslash first
+// or a trailing backslash can swallow the closing quote.
 function quoted(name: string): string {
   return name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
-/** The provider's user-facing name. One copy: the adapter's `label`, the
- *  non-ok message below, and every `request()` failure all read it from here. */
 export const PROVIDER = 'Google Drive';
 
-/** `fetch` with this module's provider name already bound, so no call site can
- *  hand `fetchOrFail` the wrong one. Reach for this, never the bare global. */
 export const request = (url: string | URL, init?: Parameters<typeof fetchOrFail>[2]): Promise<Response> => fetchOrFail(PROVIDER, url, init);
 
-/** Drive's own reasons for a rate or daily limit (the error body's `errors[].reason`). A
- *  limit passes, so it is retried and never called an access refusal. Not
- *  `dailyLimitExceededUnreg`: that is a call with no valid credentials. */
+// Drive limits are retryable even on a 403.
+// dailyLimitExceededUnreg means no valid credentials.
 const LIMITS: ReadonlySet<string> = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded']);
 
-/** `rate-limited` for a 403 whose body names a limit, `storage-full` for one that names a full
- *  Drive (`storageQuotaExceeded`); else none, so the status sets it. */
 function limitOf(status: number, text: string): StorageFailureReason | undefined {
   if (status !== 403) return undefined;
   try {
@@ -68,18 +50,14 @@ function limitOf(status: number, text: string): StorageFailureReason | undefined
   }
 }
 
-/** A non-ok answer, as a typed failure. `wrote`: the call sent a write to a
- *  file (an upload, a create, a delete), so an answer that is not a refusal may
- *  have landed. A folder create stores no file, so it sends none (US-10 AC16). */
+// Set wrote for file writes that may have landed, including deletes.
+// A folder create stores no file.
 export async function fail(what: string, res: Response, wrote = false): Promise<never> {
   const text = await res.text();
   throw new StorageError(`${PROVIDER} ${what} failed (${res.status}): ${text}`, undefined, undefined, res.status, limitOf(res.status, text), answerOutcome(res.status, wrote));
 }
 
-/** Find one file by name, optionally inside one parent. Undefined = not there.
- *  First match: named files (chat history, documents) keep it on purpose. The
- *  record has its own every-copy discovery below (US-10 AC4a). `oldestFirst`
- *  makes the match the oldest copy, so every device picks the same one. */
+// Drive allows duplicate names. oldestFirst lets devices pick the same copy.
 export async function driveFindFileId(
   accessToken: string,
   name: string,
@@ -99,10 +77,7 @@ export async function driveFindFileId(
   return (await jsonBody<{ files?: Array<{ id: string }> }>(res)).files?.[0]?.id;
 }
 
-/**
- * Find the app folder by any of the names it has ever had, so a user who
- * connected before the 2026-06 rename is not given a second folder.
- */
+// Check both names to avoid giving the user a second app folder.
 export async function driveFindFolder(
   accessToken: string,
   names: readonly string[] = [DRIVE_FOLDER_NAME, DRIVE_LEGACY_FOLDER_NAME],
@@ -134,18 +109,11 @@ export async function driveCreateFolder(accessToken: string, name: string, paren
   return id;
 }
 
-/** Find-or-create the folder `name` inside `parentId`: a document folder
- *  such as 'Lab results', for the browser adapter and the opted-in one. */
 export async function driveEnsureSubfolder(accessToken: string, name: string, parentId: string): Promise<string> {
   return (await driveFindFolder(accessToken, [name], parentId))?.id ?? (await driveCreateFolder(accessToken, name, parentId));
 }
 
-/**
- * The app's own files whose name starts with `prefix` — the connector's
- * pending imports (US-35 AC7). Drive has no folders in a name, so
- * `imports/pending-x.json` is one flat name; `drive.file` already limits the
- * answer to files this app created.
- */
+// Drive treats imports/pending-x.json as one flat name.
 export async function driveListByPrefix(accessToken: string, prefix: string, signal?: AbortSignal): Promise<StoredFile[]> {
   const q = encodeURIComponent(`name contains '${quoted(prefix)}' and trashed = false`);
   const res = await request(`${DRIVE_API}/files?q=${q}&fields=files(id,name,size,modifiedTime)&pageSize=100`, { headers: auth(accessToken), signal });
@@ -154,13 +122,11 @@ export async function driveListByPrefix(accessToken: string, prefix: string, sig
   return files.filter((f) => f.name.startsWith(prefix)).map((f) => ({ name: f.name, ref: f.id, size: Number(f.size ?? 0), modified: f.modifiedTime ?? '' }));
 }
 
-/** Delete one file by id. Already gone (404) is not a failure. */
 export async function driveDelete(accessToken: string, fileId: string, signal?: AbortSignal): Promise<void> {
   const res = await request(`${DRIVE_API}/files/${encodeURIComponent(fileId)}`, { method: 'DELETE', headers: auth(accessToken), signal });
   if (!res.ok && res.status !== 404) await fail('delete', res, true);
 }
 
-/** Create a file inside `parentId` — metadata and content in one multipart POST. */
 export function driveCreateFile(
   accessToken: string,
   name: string,
@@ -180,34 +146,22 @@ export function driveCreateFile(
     method: 'POST',
     headers: { ...auth(accessToken), 'Content-Type': `multipart/related; boundary=${boundary}` },
     body,
-    // A record file is a few KB and answers inside the default bound; an
-    // uploaded document is up to 10 MB, which a slow phone uplink spends
-    // minutes sending, so the bound scales with the bytes.
     timeoutMs: documentUploadMs(body.size),
-    signal, mayHaveWritten: true, // a create with no answer may have landed (US-09 AC43)
+    signal, mayHaveWritten: true, // A create with no answer may have landed.
   });
 }
 
-/**
- * Store one uploaded document inside `parentId`. Created directly, with no
- * pre-write existence lookup (it halved every upload's round trips for a case
- * that can't happen: refs are unique by construction, collision-suffixed
- * against the file's refs + content-hash deduped). The one exception —
- * retrying after an interrupted save left an orphan blob — produces a
- * same-named duplicate with identical bytes, which Drive allows and
- * `driveDownloadDocument` resolves by name; accepted orphan semantics (§5.3).
- */
+// Refs must be unique. Drive allows same-named duplicates after an interrupted save.
+// They must have identical bytes because downloads resolve by name.
 export async function driveUploadDocument(accessToken: string, name: string, bytes: Blob, parentId: string): Promise<void> {
   const res = await driveCreateFile(accessToken, name, bytes.type || 'application/octet-stream', bytes, parentId);
   if (!res.ok) {
-    // Drive's named limits are its reasons, as on the record's writes (`fail`).
     const text = await res.text();
     throw new StorageError(`${PROVIDER} document create failed (${res.status}).`, undefined, undefined, res.status, limitOf(res.status, text), answerOutcome(res.status, true));
   }
 }
 
-/** The bytes of the document named `name` inside `parentId`, under the document deadline and
- *  the caller's own signal (US-09 AC53); not res.blob(), which the engine shim lacks (US-73 AC12). */
+// The engine shim lacks res.blob().
 export async function driveDownloadDocument(accessToken: string, name: string, parentId: string, signal?: AbortSignal): Promise<Blob> {
   const id = await driveFindFileId(accessToken, name, parentId, signal);
   if (!id) throw new StorageError(`${PROVIDER} document not found.`, undefined, undefined, undefined, 'not-found', 'refused');
@@ -216,7 +170,7 @@ export async function driveDownloadDocument(accessToken: string, name: string, p
   return new Blob([await res.arrayBuffer()], { type: res.headers.get('content-type') ?? '' });
 }
 
-/** Overwrite a file's bytes. Unconditional — Drive offers no precondition. */
+// Unconditional overwrite. Drive offers no version precondition.
 export async function driveUpdateFile(accessToken: string, fileId: string, json: string, signal?: AbortSignal): Promise<string> {
   const res = await request(`${UPLOAD}/files/${fileId}?uploadType=media&fields=id,version`, {
     method: 'PATCH',
@@ -228,12 +182,8 @@ export async function driveUpdateFile(accessToken: string, fileId: string, json:
   return JSON.stringify([fileId, String((await jsonBody<{ version?: string }>(res)).version ?? '')]);
 }
 
-/**
- * The file's change counter. Drive bumps it on every change, so it is the
- * closest thing to a rev — read-only, which is why it can only ever be
- * compared and never sent as a precondition. Return an opaque token binding
- * that counter to this file ID: another read cannot rebind an older token.
- */
+// Drive's change counter is read-only. Bind it to the file id
+// so another read cannot rebind an older token.
 export async function driveFileVersion(accessToken: string, fileId: string, signal?: AbortSignal): Promise<string | null> {
   const res = await request(`${DRIVE_API}/files/${fileId}?fields=version`, { headers: auth(accessToken), signal });
   if (res.status === 404) return null;
@@ -242,16 +192,8 @@ export async function driveFileVersion(accessToken: string, fileId: string, sign
   return version == null ? null : JSON.stringify([fileId, version]);
 }
 
-/**
- * Whether a file id from a cache still names a live file: Drive serves a
- * trashed file by id (read, version, PATCH) though a `trashed=false` search
- * leaves it out, and a file deleted for good answers 404. A search result
- * needs no check; a cached id does, or writes land in the trash and, once it
- * is emptied, fail on every save. With `name`, a file renamed away from it is
- * not live either: other devices search by name and would not find it, as the
- * record's known-id check rules (readDriveRecord). Any other failure throws and
- * changes nothing, so a passing error never makes a caller forget an id.
- */
+// Drive accepts writes to trashed files by id. Check cached ids or writes land in the trash.
+// Other devices cannot find a renamed file by its old name.
 export async function driveFileIsLive(accessToken: string, fileId: string, name?: string, signal?: AbortSignal): Promise<boolean> {
   const res = await request(`${DRIVE_API}/files/${fileId}?fields=id,name,trashed`, { headers: auth(accessToken), signal });
   if (res.status === 404) return false;
@@ -260,14 +202,8 @@ export async function driveFileIsLive(accessToken: string, fileId: string, name?
   return meta.trashed !== true && (name === undefined || meta.name === name);
 }
 
-/**
- * Drive's substitute for a conditional write (design §7 step 2), shared by the
- * hosted and the browser adapter. Drive cannot be told "only if the version is
- * still X", so ask it what the version is at the last possible moment and
- * refuse the upload ourselves if it moved. That is a narrower window, not a
- * closed one: `SyncManager`'s verify-after-write is what catches a writer who
- * lands between this check and the upload.
- */
+// A writer can land between the version check and upload.
+// SyncManager must verify after writing to catch lost rows.
 export async function driveUpdateIfVersion(
   accessToken: string,
   fileId: string,
@@ -279,15 +215,14 @@ export async function driveUpdateIfVersion(
   return driveUpdateFile(accessToken, fileId, json, signal);
 }
 
-/** `driveUpdateIfVersion`'s check alone. It sends no upload, so any failure
- *  here stored nothing (the record's save keeps it apart, lead S62b). */
+// A failure here stored nothing.
 export async function driveCheckVersion(accessToken: string, fileId: string, expectedVersion: string | null, signal?: AbortSignal): Promise<void> {
   if (await driveFileVersion(accessToken, fileId, signal) !== expectedVersion) {
     throw new ConflictError(`${PROVIDER} file identity or version changed since it was read`);
   }
 }
 
-/** Download a file's bytes as JSON. Null = the file is gone. */
+// Null can mean a 404, an empty file or JSON null.
 export async function driveDownloadJson(accessToken: string, fileId: string, signal?: AbortSignal): Promise<unknown | null> {
   const res = await request(`${DRIVE_API}/files/${fileId}?alt=media`, { headers: auth(accessToken), signal });
   if (res.status === 404) return null;
