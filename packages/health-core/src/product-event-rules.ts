@@ -1,4 +1,5 @@
-// Product events must never carry an id, free text or a health value.
+/** US-62 AC1, lead S-9: the metadata keys and closed words each product event may carry, held once
+ *  for both server parsers (app/lib/product-events.server.ts). Never an id, free text or a health value. */
 import {
   DRIVE_RECONNECT_OUTCOMES, EVENT_REASONS, GUIDE_PLACEMENTS, ONBOARDING_STEPS, SIGNIN_PLACEMENTS,
   UPLOAD_LABS_PLACEMENTS, UPLOAD_OUTCOME_KEYS, UPLOAD_REVIEW_KEYS, type ProductEventName,
@@ -9,6 +10,7 @@ import { SAVE_RETRY_OUTCOMES } from './save-retry-words';
 export const MCP_TOOL_STEPS = ['propose', 'confirm'] as const;
 export const MCP_TOOL_OUTCOMES = ['ok', 'refused', 'error'] as const;
 
+// Older counters accept these common fields. Each newer counter lists all its fields.
 const shared = ['provider', 'count', 'tool', 'client', 'route', 'phase', 'files', 'fromNudge', 'backend'];
 interface Rule {
   shared?: true;
@@ -67,12 +69,14 @@ const rules: Partial<Record<ProductEventName, Rule>> = {
   drive_reconnect_check: { required: ['outcome'], words: { outcome: DRIVE_RECONNECT_OUTCOMES } },
 };
 
+/** Both event parsers check the same keys after parsing the values. */
 export function checkMetadata(name: ProductEventName, metadata: Record<string, unknown> | undefined, reject: (key: string, message: string) => void): void {
   const rule: Rule = rules[name] ?? { shared: true };
   for (const key of rule.required ?? []) {
     if (metadata?.[key] === undefined) reject(key, 'this event needs its key');
   }
   for (const [key, value] of Object.entries(metadata ?? {})) {
+    // The older counters ignore unset optional fields from server callers.
     if (rule.shared && (value === undefined || shared.includes(key))) continue;
     if (!rule.required?.includes(key) && !rule.optional?.includes(key)) reject(key, 'key is not one this event may carry');
     else if (value !== undefined && rule.words?.[key] && !rule.words[key].includes(value as string)) {
