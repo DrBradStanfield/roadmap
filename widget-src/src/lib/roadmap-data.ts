@@ -401,15 +401,16 @@ export async function deleteUserData(): Promise<{ success: boolean; error?: stri
   let commit = null as EraseCommit | null;
   // The erase's observed set and the copy that took its write, handed over by the erase (US-11 AC15); memory only.
   const seen: EraseSeen = { observed: undefined, landed: undefined };
-  const before = store.eraseIdentity;
-  const { chatErased, ...result } = await store.deleteAllData({
+  const erasing = store;
+  const before = erasing.eraseIdentity;
+  const { chatErased, ...result } = await erasing.deleteAllData({
     teardown: prepare ? async () => { commit = await prepare(); } : undefined,
     chat,
     reminders: (observed, landed) => { seen.observed = observed; seen.landed = landed; },
+    // The erased copy stands, landed or held for a retry (useErase's signal): only
+    // then does the server step run, once. A refused erase cancels nothing (S59).
+    afterErase: async () => { if (erasing.eraseIdentity !== before) await commit?.(seen); },
   });
-  // The erased copy stands, landed or held for a retry (useErase's signal): only
-  // then does the server step run, once. A refused erase cancels nothing (S59).
-  if (store.eraseIdentity !== before) await commit?.(seen);
   const ran = step as EraseChatStep | null; // set in the closures above, which TS's narrowing does not see
   return { ...result, chat: ran && (chatErased ? 'erased' : ran) };
 }

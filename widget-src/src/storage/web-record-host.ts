@@ -221,6 +221,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
   return {
     ...base,
     tier: 'cloud',
+    canEraseAppleHealth: true,
     mirror: {
       adapter: device,
       sync: device,

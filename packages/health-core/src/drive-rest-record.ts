@@ -6,6 +6,7 @@
 import {
   ConflictError,
   LostUpdateError,
+  APPLE_HEALTH_FILE_NAME,
   ROADMAP_FILE_NAME,
   jsonBody,
   StorageError,
@@ -79,14 +80,14 @@ const updateFailed = (message: string, error: unknown): StorageError =>
  * `known` (the copies this adapter last found or made) that search misses is
  * asked for by id; `known` leaves holding exactly the copies found.
  */
-async function discoverRecord(token: string, known: Set<string>, signal?: AbortSignal): Promise<RecordCopy[]> {
+export async function discoverCopies(token: string, known: Set<string>, signal?: AbortSignal, name: typeof ROADMAP_FILE_NAME | typeof APPLE_HEALTH_FILE_NAME = ROADMAP_FILE_NAME): Promise<RecordCopy[]> {
   const copies = new Map<string, RecordCopy>();
   const seen = new Set<string>();
   let page: string | undefined;
   do {
     signal?.throwIfAborted();
     // Shared core also runs in native JS engines without URL/URLSearchParams.
-    const query = `q=${encodeURIComponent(`name='${ROADMAP_FILE_NAME}' and trashed=false`)}`
+    const query = `q=${encodeURIComponent(`name='${name}' and trashed=false`)}`
       + '&spaces=drive&fields=files(id%2CcreatedTime)%2CnextPageToken%2CincompleteSearch&pageSize=1000'
       + (page ? `&pageToken=${encodeURIComponent(page)}` : '');
     const res = await request(`${DRIVE_API}/files?${query}`, { headers: auth(token), signal });
@@ -117,7 +118,7 @@ async function discoverRecord(token: string, known: Set<string>, signal?: AbortS
     if (res.status === 404) continue;
     if (!res.ok) await fail('record lookup', res);
     const meta = await jsonBody<RecordCopy & { name?: string; trashed?: boolean }>(res);
-    if (meta.name === ROADMAP_FILE_NAME && !meta.trashed) copies.set(id, { id, createdTime: meta.createdTime });
+    if (meta.name === name && !meta.trashed) copies.set(id, { id, createdTime: meta.createdTime });
   }
   // Legacy/missing creation metadata: use ID order for the entire set, never
   // silently drop a copy or mix incomparable metadata. Invalid dates refuse.
@@ -132,7 +133,7 @@ async function discoverRecord(token: string, known: Set<string>, signal?: AbortS
 /** The copies and their versions, as one token. One copy keeps the plain
  *  per-file token; several bind every id and version, winner first. */
 async function recordSnapshot(token: string, known: Set<string>, signal?: AbortSignal, expectedId?: string): Promise<{ copies: RecordCopy[]; versions: string[]; token: string | null }> {
-  const copies = await discoverRecord(token, known, signal);
+  const copies = await discoverCopies(token, known, signal);
   // US-09 AC65: every transfer attempt includes the remembered copy, even when another wins.
   if (expectedId && !copies.some(copy => copy.id === expectedId)) throw unusable(`${PROVIDER} record membership or contributing version changed`);
   const versions: string[] = [];
@@ -286,7 +287,7 @@ export async function writeDriveRecord(token: string, requested: object, expecte
       version = confirmed;
       // Another device's create may have landed beside this one: reread and
       // merge both onto the winner. `known` keeps this copy in the retry's view.
-      if ((await discoverRecord(token, known, signal)).length > 1) {
+      if ((await discoverCopies(token, known, signal)).length > 1) {
         throw new LostUpdateError(`${PROVIDER} create landed alongside another record; reread and merge`);
       }
     } catch (error) {
