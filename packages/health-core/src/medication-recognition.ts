@@ -25,7 +25,7 @@ export const HEALTH_RECORDS_MEDICATIONS = [
   ['sglt2i', 'canagliflozin', 'canagliflozin', 'Invokana'], // approved 2026-12-14
 ] as const;
 
-const word = (pattern: string) => new RegExp('(?:^|[^\\p{L}\\p{M}])(?:' + pattern + ')(?![\\p{L}\\p{M}])', 'iu');
+export const word = (pattern: string) => new RegExp('(?:^|[^\\p{L}\\p{M}])(?:' + pattern + ')(?![\\p{L}\\p{M}])', 'iu');
 const excluded = word('no|not|never|avoid|hold|held|stop|stopped|discontinue|discontinued|allergy|allergies|allergic|intolerant');
 const table = HEALTH_RECORDS_MEDICATIONS.map(([key, drug, generic, ...brands]) => ({
   key, drug, generic, brand: word(brands.join('|')), ingredients: generic.split(' + '),

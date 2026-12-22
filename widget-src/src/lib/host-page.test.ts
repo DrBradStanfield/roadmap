@@ -44,7 +44,7 @@ const WIDGET_BLOCKS = [
 ];
 
 const ID_ROOTS = [
-  { file: 'app-block.liquid', id: HOST_ROOT.tool, reads: [HOST_ATTR.loggedIn, HOST_ATTR.assistantName, HOST_ATTR.skipEmailGate, HOST_ATTR.country] },
+  { file: 'app-block.liquid', id: HOST_ROOT.tool, reads: [HOST_ATTR.loggedIn, HOST_ATTR.assistantName, HOST_ATTR.skipEmailGate, HOST_ATTR.country, HOST_ATTR.surface] },
   { file: 'chat-embed.liquid', id: HOST_ROOT.siteChat, reads: [HOST_ATTR.loggedIn, HOST_ATTR.assistantName, HOST_ATTR.surface, HOST_ATTR.fabLabel, HOST_ATTR.productTitle] },
   { file: 'chatbot-embed.liquid', id: HOST_ROOT.chatbotEmbed, reads: [HOST_ATTR.loggedIn, HOST_ATTR.assistantName] },
 ];

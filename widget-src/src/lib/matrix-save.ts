@@ -12,7 +12,7 @@
 //     half alone is refused (US-02 AC16);
 //   - the row expected is corrected (`onCorrect`: a new active row with
 //     `correctsId`, the old one flipped to `entered-in-error`);
-//   - a value that changes nothing (`sameAsSaved`, in the unit it was typed
+//   - a value that changes nothing (`restatesHeld`, in the unit it was typed
 //     in) writes nothing;
 //   - every write's answer is read, slot by slot: the caller keeps what was
 //     refused, with why, and only that (US-03 AC4);
@@ -23,7 +23,7 @@ import { pressureInverted } from '@roadmap/health-core/validation';
 import { activeBySlot as activeRowIndex, slotOf } from '@roadmap/health-core/day-readings';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { MetricType } from '@roadmap/health-core/units';
-import { cellFromSI, cellText, sameAsSaved, type CellUnit } from './blood-test-cell';
+import { restatesHeld, type CellUnit } from './blood-test-cell';
 import type { CorrectStatus } from '../storage/roadmap-store';
 
 /** One cell's values on its day: one test, or a blood pressure's halves. */
@@ -93,7 +93,7 @@ export async function routeTasksToSaves(
     if (pair && metric === 'diastolic_bp') return;
     const status = pair ? await onInsertPair(date, values.systolic_bp, values.diastolic_bp)
       : !held ? await onInsert(date, metric, value)
-      : sameAsSaved(cellFromSI(metric, value, unit), cellText(metric, held.value, unit), value, held.value) ? 'ok'
+      : restatesHeld(metric, value, unit, held.value) ? 'ok'
       : await onCorrect(held.id, value);
     if (status !== 'ok') refused.set(key, status);
     if (status !== 'ok' && pair) refused.set(diaKey, status);

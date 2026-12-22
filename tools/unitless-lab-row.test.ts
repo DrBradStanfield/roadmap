@@ -8,6 +8,7 @@ import { isReadableRow, readableView } from '../packages/health-core/src/readabl
 import { RECORDS, NOW } from '../packages/health-core/src/record-preservation.fixtures';
 import { createLabValue, createMeasurement } from '../packages/health-core/src/roadmap-file';
 import { computePlan, derivePlanInputs } from '../packages/health-core/src/plan';
+import { rawDose } from '../packages/health-core/src/mappings';
 import { computeRecordPlan } from '../packages/health-core/src/record-plan';
 import { recordReminderSchedule } from '../packages/health-core/src/record-reminders';
 import { labSeriesRows, labTestSeries } from '../packages/health-core/src/lab-series';
@@ -115,7 +116,7 @@ describe('US-65 AC1a: a lab row with no unit reads as the same row with an empty
   });
 
   it('a lab eGFR with no unit is not the eGFR the plan reads; in its catalogue unit it is', () => {
-    const egfr = (unit: unknown, drop = false) => derivePlanInputs(viewOf(recordText('l-egfr-1', unit, drop)), now).inputs.labEgfr;
+    const egfr = (unit: unknown, drop = false) => derivePlanInputs(viewOf(recordText('l-egfr-1', unit, drop)), rawDose, now).inputs.labEgfr;
     expect([egfr('mL/min/1.73m²'), egfr(''), egfr(undefined, true), egfr(null)]).toEqual([75, undefined, undefined, undefined]);
   });
 });

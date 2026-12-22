@@ -108,6 +108,14 @@ it('drops the widget result status class from a click breadcrumb', () => {
   expect(bare.message).toBe('form.hr-widget-form > div');
 });
 
+// US-80 AC26: only the drink's card draws this control, and its row depends on the record.
+it('drops the drink card control class from a click breadcrumb', () => {
+  document.body.innerHTML = '<div class="supplement-product"><button class="supplement-product-confirm">Add</button></div>';
+  const target = document.querySelector('button')!;
+  const crumb = scrubBreadcrumb({ category: 'ui.click', message: 'x' }, { event: { target } } as never)!;
+  expect(crumb.message).toBe('body > div.supplement-product > button');
+});
+
 it('US-09 AC7d, US-79 AC29: My health clicks send no finding or value', async () => {
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
   const envelopes: unknown[] = [];

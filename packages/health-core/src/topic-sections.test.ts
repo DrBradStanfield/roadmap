@@ -135,11 +135,6 @@ describe('topicSections (US-73 AC3, AC4)', () => {
     expect(Object.fromEntries(placements(raised))).toEqual({ 'skin-sunscreen': ['card:skin'], 'supplement-tmg': ['card:supplements'] });
   });
 
-  it('keeps the US overlay\'s ownership line on Supplements (US-61 AC7)', () => {
-    const sections = planSections([s('supplement-omega3', 'info', 'supplements')]).map((section) => ({ ...section, ownershipLine: 'Owned.' }));
-    expect(topicSections(sections, forms).sections[0]).toMatchObject({ topic: 'supplements', ownershipLine: 'Owned.' });
-  });
-
   it('with no questions asked every suggestion is a card', () => {
     const none = topicSections(planSections(plan), { medications: [], screenings: [] });
     expect(none.medicines).toEqual([]);

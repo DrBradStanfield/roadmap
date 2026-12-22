@@ -29,6 +29,22 @@ export function topMargin(el: HTMLElement): string {
   return `${Math.max(stickyTop(), Math.round(hidden)) + 12}px`;
 }
 
+/** Calls `measure` each time the theme's header may reach a different depth: Dawn (microvitamin.com) hides its sticky
+ *  header on the way down and brings it back on the way up by a class on its section, then a slide. Watches that class
+ *  and the slide's end, never the scroll itself. Returns the stop; nothing to watch on a page with no such header. */
+export function onHeaderChange(measure: () => void): () => void {
+  const headers = [...document.querySelectorAll('.shopify-section-group-header-group, .section-header')];
+  const observer = new MutationObserver(() => measure());
+  for (const header of headers) {
+    observer.observe(header, { attributes: true, attributeFilter: ['class', 'style'] });
+    header.addEventListener('transitionend', measure);
+  }
+  return () => {
+    observer.disconnect();
+    for (const header of headers) header.removeEventListener('transitionend', measure);
+  };
+}
+
 /** Scroll an element to the top of the viewport, clear of the theme's sticky header, 12px below it.
  *  Not smooth means at once: 'auto' would take the theme's `scroll-behavior: smooth`, which on
  *  drstanfield.com slid a value page in from 7000px away for up to a second. */

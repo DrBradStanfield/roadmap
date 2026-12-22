@@ -1,6 +1,8 @@
 // US-06 and US-62 AC30c, AC30e: Supplements' own list, each with its dose and
 // unit, and the add row, whose search adds a preset or a custom
 // name. Split from InputPanel.tsx (2026-11-09) when the touch fix grew it.
+// US-80: with the screen's menu, the suggested list comes first, ticked from the rows as saved here, then the
+// person's other supplements, the add row and the lines under the list.
 
 import type { SupplementsView } from '@roadmap/health-core/record-forms';
 import { formatShortDate } from '../lib/constants';
@@ -15,9 +17,15 @@ import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
 import type { ApiSupplement } from '../lib/api-types';
+import { shownSupplements, type SupplementMenu } from '@roadmap/health-core/supplement-list';
+import { trackProductEvent } from '../lib/server-api';
+import { eventProduct } from '@roadmap/health-core/us-products';
+import { SuggestedSupplements, SupplementTick, type SuggestedRowActions } from './SuggestedSupplements';
 
-export function SupplementsSection({ view, supplements, onSupplementChange, onSupplementDelete }: {
+export function SupplementsSection({ view, menu, supplements, onSupplementChange, onSupplementDelete }: {
   view?: SupplementsView;
+  /** US-80: the suggested list's rows (the record screen's `supplementMenu`); none draws today's section. */
+  menu?: SupplementMenu;
   supplements: ApiSupplement[];
   onSupplementChange: (key: string, name: string, doseValue: number | null, doseUnit: string | null) => void;
   onSupplementDelete: (key: string) => void;
@@ -123,84 +131,119 @@ useEffect(() => {
     ? addSupplement(option.choice.key, option.choice.name, option.choice.defaultDose, option.choice.defaultUnit)
     : addCustomSupplement(option.name);
 
-  return (
-    <div className="section-card">
-      <section className="health-section" aria-label={SUPPLEMENT_TEXT.title}>
-        {/* Active supplements list; the fixed words that name each row's controls (US-06 AC1c) */}
-        <span hidden id={wordId('dose')}>dose</span>
-        <span hidden id={wordId('unit')}>dose unit</span>
-        <span hidden id={wordId('remove')}>Remove</span>
-        {activeSupplements.map((s, row) => (
-          <Fragment key={s.supplementKey}>
-            <div className="supplement-row">
-              <span className="supplement-name" id={nameId(row)}>{s.supplementName}</span>
-              <div className="supplement-controls">
-                <input
-                  // A text box, as NumericInputCell's: a number box can join "2,5" into 25 before the shared reader sees it (US-06 AC32).
-                  type="text"
-                  inputMode="decimal"
-                  className="supplement-dose"
-                  aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
-                  placeholder="Dose"
-                  onKeyDown={blockBadNumericKeys}
-                  value={typedDose(s) ?? s.doseValue ?? ''}
-                  aria-invalid={refusedDose(s) || undefined}
-                  aria-describedby={refusedDose(s) ? doseErrorId(row) : undefined}
-                  onChange={e => {
-                    const raw = e.target.value;
-                    const draft = supplementDoseDrafts[s.supplementKey];
-                    const stored = s.doseValue ?? null;
-                    // An edit lasts until the box loses focus (onBlur) or a dose arrives from elsewhere; it keeps its start.
-                    const start = draft ? draft.start : stored;
-                    // Each change saves, so a box left as it loaded sends nothing: no stored dose to compare.
-                    const save = supplementDoseSave(raw, null);
-                    setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
-                    if (save.kind === 'refused') {
-                      // Text that reads as no number at all ("5,000", "2,5,1"): a partial dose this edit sent on the way
-                      // ("5") meant something else, so the dose from before the edit goes back, unless a dose from elsewhere
-                      // has replaced it since (US-06 AC32). So does text ending in a decimal mark and exactly three digits
-                      // ("1.000", "0,250"), which may group thousands (AC32a). A number past the rule ("100000") keeps the last one (AC1b).
-                      const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
-                      if ((parseLocalisedNumber(raw) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
-                        onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
-                      }
-                      return;
-                    }
-                    onSupplementChange(s.supplementKey, s.supplementName, save.dose, s.doseUnit);
-                  }}
-                  onBlur={() => setSupplementDoseDrafts(prev => {
-                    const draft = prev[s.supplementKey];
-                    return draft ? { ...prev, [s.supplementKey]: { ...draft, start: s.doseValue ?? null } } : prev;
-                  })}
-                />
-                <select
-                  className="supplement-unit"
-                  aria-labelledby={`${nameId(row)} ${wordId('unit')}`}
-                  value={s.doseUnit ?? ''}
-                  onChange={e => onSupplementChange(s.supplementKey, s.supplementName, s.doseValue, e.target.value || null)}
-                >
-                  <option value="">Unit</option>
-                  {(view?.units ?? SUPPLEMENT_DOSE_UNITS).map(unit => <option key={unit} value={unit}>{unit}</option>)}
-                </select>
-                <button
-                  type="button"
-                  className="supplement-remove"
-                  aria-labelledby={`${wordId('remove')} ${nameId(row)}`}
-                  onClick={() => onSupplementDelete(s.supplementKey)}
-                  title="Remove"
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-            {started.has(s.supplementKey) && <span className="md-row-meta">Since {formatShortDate(started.get(s.supplementKey)!)}</span>}
-            {refusedDose(s) && (
-              <span className="error-message" id={doseErrorId(row)} role="alert">{SUPPLEMENT_DOSE_REFUSED}</span>
-            )}
-          </Fragment>
-        ))}
+  /** One taken supplement's dose, unit and remove controls (US-06). `stop`: how it is stopped: its remove button
+   *  (today's section), a ticked box beside its name (the person's other supplements in the suggested list, US-80
+   *  AC13), or the list row's own tick, whose dose controls leave out the name (AC5). `row` is its place among the
+   *  active rows (US-09 AC7k). */
+  const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => (
+    <Fragment key={s.supplementKey}>
+      <div className="supplement-row">
+        {stop === 'tick' && <SupplementTick checked labelledBy={nameId(row)} onChange={(_, box) => stopOwn(s.supplementKey, box)}/>}
+        <span className="supplement-name" id={nameId(row)} hidden={stop === 'row'}>{s.supplementName}</span>
+        <div className="supplement-controls">
+          <input
+            // A text box, as NumericInputCell's: a number box can join "2,5" into 25 before the shared reader sees it (US-06 AC32).
+            type="text"
+            inputMode="decimal"
+            className="supplement-dose"
+            aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
+            placeholder="Dose"
+            onKeyDown={blockBadNumericKeys}
+            value={typedDose(s) ?? s.doseValue ?? ''}
+            aria-invalid={refusedDose(s) || undefined}
+            aria-describedby={refusedDose(s) ? doseErrorId(row) : undefined}
+            onChange={e => {
+              const raw = e.target.value;
+              const draft = supplementDoseDrafts[s.supplementKey];
+              const stored = s.doseValue ?? null;
+              // An edit lasts until the box loses focus (onBlur) or a dose arrives from elsewhere; it keeps its start.
+              const start = draft ? draft.start : stored;
+              // Each change saves, so a box left as it loaded sends nothing: no stored dose to compare.
+              const save = supplementDoseSave(raw, null);
+              setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
+              if (save.kind === 'refused') {
+                // Text that reads as no number at all ("5,000", "2,5,1"): a partial dose this edit sent on the way
+                // ("5") meant something else, so the dose from before the edit goes back, unless a dose from elsewhere
+                // has replaced it since (US-06 AC32). So does text ending in a decimal mark and exactly three digits
+                // ("1.000", "0,250"), which may group thousands (AC32a). A number past the rule ("100000") keeps the last one (AC1b).
+                const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
+                if ((parseLocalisedNumber(raw) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                  onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
+                }
+                return;
+              }
+              onSupplementChange(s.supplementKey, s.supplementName, save.dose, s.doseUnit);
+            }}
+            onBlur={() => setSupplementDoseDrafts(prev => {
+              const draft = prev[s.supplementKey];
+              return draft ? { ...prev, [s.supplementKey]: { ...draft, start: s.doseValue ?? null } } : prev;
+            })}
+          />
+          <select
+            className="supplement-unit"
+            aria-labelledby={`${nameId(row)} ${wordId('unit')}`}
+            value={s.doseUnit ?? ''}
+            onChange={e => onSupplementChange(s.supplementKey, s.supplementName, s.doseValue, e.target.value || null)}
+          >
+            <option value="">Unit</option>
+            {(view?.units ?? SUPPLEMENT_DOSE_UNITS).map(unit => <option key={unit} value={unit}>{unit}</option>)}
+          </select>
+          {stop === 'remove' && <button
+            type="button"
+            className="supplement-remove"
+            aria-labelledby={`${wordId('remove')} ${nameId(row)}`}
+            onClick={() => onSupplementDelete(s.supplementKey)}
+            title="Remove"
+          >
+            ×
+          </button>}
+        </div>
+      </div>
+      {started.has(s.supplementKey) && <span className="md-row-meta">Since {formatShortDate(started.get(s.supplementKey)!)}</span>}
+      {refusedDose(s) && (
+        <span className="error-message" id={doseErrorId(row)} role="alert">{SUPPLEMENT_DOSE_REFUSED}</span>
+      )}
+    </Fragment>
+  );
+  const list = menu && shownSupplements(menu, supplements);
+  /** Unticks one of the person's own supplements, whose row then goes: the focus moves to the next tick in the
+   *  section, or to "Add a supplement" (US-80 AC13). */
+  const stopOwn = (key: string, box: HTMLInputElement) => {
+    const ticks = [...(box.closest('.health-section')?.querySelectorAll<HTMLInputElement>('input.supplement-tick') ?? [])];
+    const next = ticks[ticks.indexOf(box) + 1];
+    flushSync(() => onSupplementDelete(key));
+    (next?.isConnected ? next : supplementAddRef.current)?.focus();
+  };
+  const listed = (key: string) => !list || list.others.includes(key);
 
-        {!!stopped?.length && <>
+  // A tick saves the row's key and name, a product with no dose and a generic row with its preset's dose, through
+  // the save path the add row uses; an untick stops it (US-80 AC5). The usage signal is the name alone (AC17).
+  const actions: SuggestedRowActions = {
+    tick: row => {
+      // A row stopped before comes back as it was, as "Taking again" does; a new one takes its preset's dose.
+      const before = view?.stopped.find(s => s.key === row.key);
+      const preset = row.dose ? SUPPLEMENT_OPTIONS.find(o => o.key === row.key) : undefined;
+      setSupplementDoseDrafts(prev => ({ ...prev, [row.key]: undefined }));
+      if (before) onSupplementChange(row.key, before.name, before.dose, before.unit);
+      else onSupplementChange(row.key, row.name, preset?.defaultDose ?? null, preset?.defaultUnit ?? null);
+      // The drink sends no event: whether its row shows depends on the record (AC26).
+      if (!row.product || eventProduct(row.product.product)) trackProductEvent('supplement_ticked');
+    },
+    // The record row that ticks it: its own key, or an older typed entry with its name (AC25).
+    untick: row => onSupplementDelete(row.savedKey ?? row.key),
+    rename: (row, name) => {
+      const key = row.savedKey ?? row.key;
+      const s = activeSupplements.find(a => a.supplementKey === key);
+      onSupplementChange(key, name, s?.doseValue ?? null, s?.doseUnit ?? null);
+    },
+    dose: row => {
+      const at = activeSupplements.findIndex(a => a.supplementKey === (row.savedKey ?? row.key));
+      return at < 0 ? null : takenRow(activeSupplements[at], at, 'row');
+    },
+  };
+
+  // The stopped rows: before the add row, or with the suggested list after it, so the add row sits under the list (US-80 AC13).
+  const stoppedRows = !!stopped?.length && <>
           <h4 className="mh-group-label">Stopped</h4>
           {stopped.map(s => <div key={s.key} className="mh-record-row">
             <span>{s.name}
@@ -209,7 +252,19 @@ useEffect(() => {
             </span>
             <button type="button" className="md-back" onClick={() => addSupplement(s.key, s.name, s.dose ?? undefined, s.unit ?? undefined)}>Taking again</button>
           </div>)}
-        </>}
+  </>;
+
+  return (
+    <div className="section-card">
+      <section className="health-section" aria-label={SUPPLEMENT_TEXT.title}>
+        {/* Active supplements list; the fixed words that name each row's controls (US-06 AC1c) */}
+        <span hidden id={wordId('dose')}>dose</span>
+        <span hidden id={wordId('unit')}>dose unit</span>
+        <span hidden id={wordId('remove')}>Remove</span>
+        {list && <SuggestedSupplements list={list} actions={actions}/>}
+        {activeSupplements.map((s, row) => listed(s.supplementKey) && takenRow(s, row, list ? 'tick' : 'remove'))}
+
+        {!list && stoppedRows}
 
         {/* Add other supplement: a row like Add a blood test, its search behind it. */}
         <div className="supplement-add mh-add-test" ref={supplementDropdownRef} onBlur={e => {
@@ -273,6 +328,8 @@ useEffect(() => {
           )}
           </>)}
         </div>
+        {list && stoppedRows}
+        {list?.lines.map(line => <p key={line} className="us-ownership no-print">{line}</p>)}
       </section>
     </div>
   );
