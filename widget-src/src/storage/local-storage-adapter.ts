@@ -1,13 +1,3 @@
-/**
- * The "no-sync / single-device" tier (implementation plan §5.1) — a real
- * StorageAdapter backed by localStorage. This is what a user gets before they
- * connect a cloud, and it's how the standalone app runs on GitHub Pages with no
- * Brad server and no cloud key. Same SyncManager code path as the cloud
- * adapters, so wiring the app once covers both.
- *
- * Caveat (surfaced to the user elsewhere): localStorage is device-only and can
- * be evicted by the browser. The cloud file is the durable store; this is a cache.
- */
 import { fileKey, versionKey, NAMED_FILE_PREFIX, LOG_OFF_SIGNAL_KEY, LOCAL_ERASE_GENERATION_KEY } from '../lib/browser-keys';
 import {
   logOffId, logOffIdAtLoad, chosenRecord, DOC_KEY_PREFIX, healthWritesAllowed, newLogOffId, noteLogOffHeard, removeByPrefix, safeGetItem, safeRemoveItem, safeSetItem, stopLocalHealthWrites, storageFull,
@@ -51,7 +41,6 @@ export function localEraseGeneration(): string | null {
   return safeGetItem(LOCAL_ERASE_GENERATION_KEY);
 }
 export function clearLocalNamedFiles(): void {
-  // Shared stores also run without a browser; then there is no device copy.
   if (typeof localStorage === 'undefined') return;
   removeByPrefix(NAMED_FILE_PREFIX);
   try {
@@ -75,6 +64,7 @@ function readFrom(fileName: string, getItem: (key: string) => string | null): Re
   return { body, version: getItem(versionKey(fileName)) ?? '0' };
 }
 
+// This copy is device-only. The browser can evict it.
 export class LocalStorageAdapter implements StorageAdapter {
   readonly id = 'local' as const;
   readonly label = 'This browser only';
@@ -82,16 +72,13 @@ export class LocalStorageAdapter implements StorageAdapter {
   async disconnect(): Promise<void> {
     safeRemoveItem(fileKey(ROADMAP_FILE_NAME));
     safeRemoveItem(versionKey(ROADMAP_FILE_NAME));
-    // Named record files (chat-history.json, …) and stored documents live under
-    // their prefixes — clear both so log-off leaves no health data behind on a
-    // shared device. Documents go first: the named-file fence write can throw.
+    // Clear both prefixes so log-off leaves no health data on a shared device.
+    // Documents go first because writing the erase fence can throw.
     removeByPrefix(DOC_KEY_PREFIX);
     clearLocalNamedFiles();
   }
 
-  // localStorage is synchronous, so read and write wrap readSync and writeSync.
-  // The tab-close save calls those directly, so its write lands before the
-  // handler returns (US-10 AC5).
+  // Sync variants are used directly by tab-close saves so writes land before unload.
   async read(fileName: string): Promise<ReadResult> {
     return this.readSync(fileName);
   }
@@ -104,54 +91,42 @@ export class LocalStorageAdapter implements StorageAdapter {
     return readFrom(fileName, safeGetItem);
   }
 
-  /** readSync, but a localStorage that throws (a SecurityError) throws here
-   *  instead of reading as no record (S69 R2). */
+  // A SecurityError here must never count as an empty record.
   readSyncStrict(fileName: string): ReadResult {
     return readFrom(fileName, (key) => localStorage.getItem(key));
   }
 
   writeSync(fileName: string, body: object, expectedVersion: string | null): WriteResult {
-    // Check at the synchronous write boundary, including saves whose async
-    // read/merge began BEFORE logout. A catch-only guard is too early.
-    // Every named file takes the record's write rule (US-09 AC2c): each one
-    // written here holds health data (the record, the chat history), so a new
-    // file is refused by default. A guest page that opened with no log-off on
-    // this device since it loaded always may write.
-    if (roadmapLocalWritesStopped()) throw new WritesStoppedError(); // raised refused by its constructor
-    // `?? '0'` is defensive: localStorage is externally mutable, so tolerate a
-    // present file with a missing version key (treat it as version 0).
+    // Every named file can hold health data. Check at the synchronous write boundary
+    // to block saves whose read or merge began before log-off.
+    if (roadmapLocalWritesStopped()) throw new WritesStoppedError();
+    // A file can lose its version key. Treat it as version 0.
     const current = safeGetItem(fileKey(fileName)) == null ? null : safeGetItem(versionKey(fileName)) ?? '0';
     if (expectedVersion !== current) {
-      // Best-effort multi-tab guard: catches a tab that wrote in between, on its
-      // next save. This is NOT a true cross-tab compare-and-swap (localStorage
-      // has none): two tabs can read one version before either hears the
-      // other's write. SyncManager re-reads & re-merges.
+      // localStorage has no atomic compare-and-swap. Two tabs can read the same version.
+      // SyncManager must re-read and merge on conflict.
       throw new ConflictError(`expected version ${expectedVersion}, but local is ${current}`);
     }
-    // A count and a random suffix: a record removed (a log-off) and made again
-    // must never repeat a revision a tab has already seen (US-34 AC6). Only
-    // equality is ever asked of it, so an older bundle's plain count checks too.
+    // A recreated record must never reuse a revision. Compare only for equality, even with plain counts.
     const next = `${(parseInt(current ?? '0', 10) || 0) + 1}-${Math.random().toString(36).slice(2, 10)}`;
     const previous = safeGetItem(fileKey(fileName));
     const written = JSON.stringify(body);
     try {
       localStorage.setItem(fileKey(fileName), written);
     } catch (error) {
+      // If setItem throws, nothing was stored.
       noteRecordSave(fileName, false);
-      throw new StorageError(FULL, undefined, error, undefined, fullReason(error), 'refused'); // a setItem that throws stored nothing
+      throw new StorageError(FULL, undefined, error, undefined, fullReason(error), 'refused');
     }
     try {
       localStorage.setItem(versionKey(fileName), next);
     } catch (error) {
-      // A record left under the old revision would let a stale tab's save
-      // pass the check above and replace it, so the old record goes back
-      // (US-34 AC6a). It fitted before this save. If another tab wrote in
-      // between, or the old record will not fit, the revision goes instead:
-      // removing a key cannot hit the quota, and every tab then re-reads.
+      // Restore the old body so a stale tab cannot overwrite the new one under the old version.
+      // If rollback fails, removing the version cannot hit quota. Tabs must re-read on mismatch.
       const restored = safeGetItem(fileKey(fileName)) === written && restoreItem(fileKey(fileName), previous);
       if (!restored) safeRemoveItem(versionKey(fileName));
       noteRecordSave(fileName, safeGetItem(fileKey(fileName)) === written);
-      // Not put back, the record may have stored: never a definite refusal (S69).
+      // Without a restore the new body may remain stored. Never report a definite refusal.
       throw restored
         ? new StorageError(FULL, undefined, error, undefined, fullReason(error), 'refused')
         : new StorageError(FULL, 'This change may have been stored. Read the record again before trying it a second time.', error, undefined, fullReason(error), 'may-have-landed');
@@ -160,15 +135,12 @@ export class LocalStorageAdapter implements StorageAdapter {
     return { version: next };
   }
 
-  /** The file's stored revision, null when there is none: the version
-   *  writeSync checks, so an erase can replace bytes no record reads (US-11
-   *  AC9). Cheap, so a tab can ask each time it comes back (US-34 AC6). */
+  // Match writeSync even for unreadable JSON so an erase can replace it.
   revision(fileName: string): string | null {
     return safeGetItem(fileKey(fileName)) == null ? null : safeGetItem(versionKey(fileName)) ?? '0';
   }
 
-  /** Remove the file at the revision it was read at, as writeSync checks:
-   *  another tab's write since stays (US-06 AC13). */
+  // Pass the revision read with the file so a later save by another tab is detected.
   removeSync(fileName: string, expectedVersion: string | null): void {
     const current = this.revision(fileName);
     if (expectedVersion !== current) throw new ConflictError(`expected version ${expectedVersion}, but local is ${current}`);
@@ -176,9 +148,7 @@ export class LocalStorageAdapter implements StorageAdapter {
     safeRemoveItem(versionKey(fileName));
   }
 
-  /** Another tab's save. The browser fires `storage` in every OTHER tab of
-   *  this origin when one tab changes a key (US-34 AC6). Only this file's key
-   *  counts, and a clear(), which names no key. */
+  // The writing tab gets no storage event. A clear names no key.
   watch(fileName: string, onChange: () => void, signal: AbortSignal): void {
     const key = fileKey(fileName);
     const heard = (event: StorageEvent) => {
@@ -190,17 +160,17 @@ export class LocalStorageAdapter implements StorageAdapter {
   async readDocument(ref: string): Promise<Blob> {
     const dataUrl = documentUrl(safeGetItem(DOC_KEY_PREFIX + ref));
     if (dataUrl == null) throw new StorageError(`document not found: ${ref}`, undefined, undefined, undefined, undefined, 'refused');
-    return (await fetch(dataUrl)).blob(); // data: URLs are fetchable → preserves mime type
+    // Fetching the data URL preserves its MIME type.
+    return (await fetch(dataUrl)).blob();
   }
 
   async writeDocument(ref: string, bytes: Blob): Promise<void> {
-    const erase = shownErase(); // the erase the upload was asked under, read before the wait (US-11 AC6)
+    // Keep the erase generation the upload began under, even if it changes during conversion.
+    const erase = shownErase();
     const dataUrl = await blobToDataUrl(bytes);
-    // The record's write rule (US-09 AC2c): every device document's bytes pass here.
-    if (roadmapLocalWritesStopped()) throw new WritesStoppedError(); // raised refused by its constructor
+    if (roadmapLocalWritesStopped()) throw new WritesStoppedError();
     try {
-      // Direct setItem (not safeSetItem) so a quota overflow surfaces instead of
-      // silently dropping the document — no silent data loss.
+      // Direct setItem (not safeSetItem) so quota overflow throws instead of silently dropping the document.
       localStorage.setItem(DOC_KEY_PREFIX + ref, JSON.stringify({ erase, record: chosenRecord(), value: dataUrl }));
     } catch (error) {
       throw new StorageError(
@@ -217,21 +187,17 @@ export class LocalStorageAdapter implements StorageAdapter {
 
 export const FULL = 'Could not save on this device (local storage may be full).';
 
-/** `storage-full` when the browser named a refused write a full store, as a full cloud is named
- *  (US-09 AC69); any other refusal, blocked storage among them, names no reason. */
 function fullReason(error: unknown): 'storage-full' | undefined {
   return storageFull(error) ? 'storage-full' : undefined;
 }
 
-/** This browser stores a copy of the record (US-09 AC49); unreadable storage stores none. */
+// Unreadable storage also counts as no copy.
 export function deviceRecordStored(): boolean {
   return safeGetItem(fileKey(ROADMAP_FILE_NAME)) !== null;
 }
 
-/** US-01 AC5: the last write of the record on this device was refused and
- *  left none of its change stored. Set and cleared here, at the write, the
- *  one place that knows; the guest's status line listens for the event. */
 export const LOCAL_SAVE_EVENT = 'hr:local-save-changed';
+// Only record saves count. An unreadable write can still have landed.
 let saveRefused = false;
 export function localSaveRefused(): boolean {
   return saveRefused;
@@ -242,11 +208,9 @@ function noteRecordSave(fileName: string, stored: boolean): void {
   try {
     window.dispatchEvent(new Event(LOCAL_SAVE_EVENT));
   } catch {
-    /* non-browser environment */
   }
 }
 
-/** Put a key back as it was (`null`: absent). False when the write refuses. */
 function restoreItem(key: string, value: string | null): boolean {
   try {
     if (value === null) localStorage.removeItem(key);

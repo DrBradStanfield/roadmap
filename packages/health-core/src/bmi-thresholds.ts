@@ -1,6 +1,4 @@
-/** BMI cut-offs in kg/m², each a lower bound of its class. getBMICategory,
- *  the plan's BMI rules and the BMI evidence note all read these, so the
- *  classes and the rules cannot drift apart (US-64, lead A2-3). */
+// BMI cut-offs in kg/m², each a lower bound of its class.
 export const BMI_THRESHOLDS = {
   normal: 18.5,
   overweight: 25,
@@ -9,6 +7,6 @@ export const BMI_THRESHOLDS = {
   obeseClass3: 40,
 } as const;
 
-/** Over this BMI, an elevated BMI category alone opens the weight-medicine
- *  card, with no other marker raised (US-06 AC6). */
+// Above this BMI, the plan opens the weight-medicine card for an elevated
+// BMI category even with no other marker raised.
 export const BMI_WEIGHT_MEDICINE_ALONE = 28;

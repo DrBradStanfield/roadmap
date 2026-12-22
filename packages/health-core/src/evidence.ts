@@ -1,18 +1,3 @@
-/**
- * Evidence data for health suggestions.
- *
- * Maps suggestion IDs to:
- * - reason: Patient-facing explanation of WHY this recommendation is made
- * - guidelines: Short labels for always-visible guideline tags
- * - references: Clickable study/guideline links (DOI or stable URLs)
- *
- * SCREENING VARIANTS: Suggestions with dynamic suffixes (-overdue, -upcoming, -followup)
- * share evidence with their base ID. The attachment code in suggestions.ts handles
- * prefix matching for these.
- *
- * DOI STATUS:
- * - All DOIs verified via web lookup against roadmap_text.html citations
- */
 import { SCREENING_EVIDENCE } from './evidence-screening';
 import { BMI_THRESHOLDS } from './bmi-thresholds';
 import { BP_MEASURE_EVIDENCE, REFS_PROTEIN, SCOPE_AND_LIFESTYLE_EVIDENCE, SUPPLEMENT_AND_SKIN_EVIDENCE, WAIST_EVIDENCE } from './evidence-general';
@@ -30,16 +15,11 @@ export interface SuggestionEvidence {
   reason: string;
   guidelines: string[];
   references: SuggestionReference[];
-  /** Use when the card cites a subset of the evidence. */
+  // Use when the card cites a subset of the evidence.
   cardReferences?: SuggestionReference[];
 }
 
-// ============================================================
-// Evidence map
-// ============================================================
-
-// One map per card family (evidence-general.ts, -flags.ts, -medicines.ts, -screening.ts),
-// joined in this order so the key order stays what it was before the split (US-07 AC33).
+// Keep the maps in this order to preserve key order.
 export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   ...SCOPE_AND_LIFESTYLE_EVIDENCE,
   ...WEIGHT_MEDICINE_EVIDENCE,
@@ -48,14 +28,10 @@ export const SUGGESTION_EVIDENCE: Record<string, SuggestionEvidence> = {
   ...BP_MEASURE_EVIDENCE,
   ...BP_RESULT_EVIDENCE,
   ...CHOLESTEROL_MEDICINE_EVIDENCE,
-  // ── Cancer Screening (evidence-screening.ts) ───────────────
+  // Screening variants share evidence with their base ID.
   ...SCREENING_EVIDENCE,
   ...SUPPLEMENT_AND_SKIN_EVIDENCE,
 };
-
-// ============================================================
-// Stat card evidence (expandable detail for health snapshot cards)
-// ============================================================
 
 const REFS_BMI: SuggestionReference[] = [
   { label: 'Global BMI Mortality Collaboration 2016 – BMI & all-cause mortality (Lancet)', url: 'https://doi.org/10.1016/S0140-6736(16)30175-1' },
@@ -77,12 +53,7 @@ const REFS_WHTR: SuggestionReference[] = [
   { label: 'Ashwell 2005 – Six reasons to use waist-to-height ratio (Int J Food Sci Nutr)', url: 'https://doi.org/10.1080/09637480500195066' },
 ];
 
-/**
- * References listed in roadmap_text.html that support the app’s metric
- * guides (metric-guides.ts, US-58). Titles as roadmap_text.html gives them.
- * Every DOI here was checked against Crossref (title, journal, first author, year) on 2026-10-26.
- * The Metformin guide cites Knowler 2002 [122] for prevention and Lee 2021 for mortality.
- */
+// The Metformin guide cites Knowler 2002 [122] for prevention and Lee 2021 for mortality.
 export const GUIDE_REFERENCES: SuggestionReference[] = [
   { label: 'Cannon 2015 – IMPROVE-IT: ezetimibe added to statin therapy after acute coronary syndromes (NEJM)', url: 'https://doi.org/10.1056/NEJMoa1410489' },
   { label: 'He 2022 – GLP-1 receptor agonist use & risk of gallbladder and biliary diseases (JAMA Intern Med)', url: 'https://doi.org/10.1001/jamainternmed.2022.0338' },
@@ -90,9 +61,7 @@ export const GUIDE_REFERENCES: SuggestionReference[] = [
   { label: 'Moreno-Cabanas 2022 – Chronic metformin treatment & training adaptations with hyperglycemia (Obesity)', url: 'https://doi.org/10.1002/oby.23410' },
   { label: 'Knowler 2002 – Diabetes Prevention Program: lifestyle or metformin & incidence of type 2 diabetes (NEJM)', url: 'https://doi.org/10.1056/NEJMoa012512' },
   { label: 'Lee 2021 – Metformin & mortality in Diabetes Prevention Program (Diabetes Care)', url: 'https://doi.org/10.2337/dc21-1046' },
-  // The Apple Health guides (US-58 AC7; docs/drafts/live-metric-guides.md, Brad 2026-10-31).
-  // DOIs checked against Crossref on 2026-10-30 and 2026-10-31. Apple's pages back only how
-  // its devices measure, never a clinical claim (Brad's decision 2).
+  // Apple's pages back only how its devices measure, never a clinical claim.
   { label: 'Zhang 2016 – Resting heart rate & all-cause and cardiovascular mortality: meta-analysis (CMAJ)', url: 'https://doi.org/10.1503/cmaj.150535' },
   { label: 'Aune 2017 – Resting heart rate & cardiovascular disease, cancer and mortality: dose-response meta-analysis (Nutr Metab Cardiovasc Dis)', url: 'https://doi.org/10.1016/j.numecd.2017.04.004' },
   { label: 'Reimers 2018 – Effects of exercise on resting heart rate: meta-analysis of interventional studies (J Clin Med)', url: 'https://doi.org/10.3390/jcm7120503' },
@@ -104,7 +73,6 @@ export const GUIDE_REFERENCES: SuggestionReference[] = [
   { label: 'Apple 2026 – Track your cardio fitness levels (Apple Support; what feeds the estimate)', url: 'https://support.apple.com/en-us/108790' },
 ];
 
-/** Static stat card evidence entries. */
 export const STAT_CARD_EVIDENCE: Record<string, SuggestionEvidence> = {
   'apob': {
     reason: 'Apolipoprotein B (ApoB) counts the total number of atherogenic lipoprotein particles in your blood and is the most accurate single predictor of cardiovascular risk — more precise than LDL-cholesterol, which only measures cholesterol content. Each atherogenic particle carries exactly one ApoB molecule. The 2026 ACC/AHA Dyslipidemia Guideline recommends ApoB measurement to assess residual ASCVD risk, with treatment targets based on cardiovascular risk category: below 90 mg/dL for borderline-intermediate risk, below 70 mg/dL for high risk, and below 55 mg/dL for very high risk. ApoB is preferred over LDL-C because it captures all atherogenic particles including VLDL remnants and Lp(a). This tool calls ApoB optimal only below 0.5 g/L (50 mg/dL), Dr Brad\'s target, lower than the goals above.',
@@ -154,7 +122,7 @@ export const STAT_CARD_EVIDENCE: Record<string, SuggestionEvidence> = {
     ],
   },
 
-  // US-56 AC8: the iPhone app's VO2 max bands (display only; table in vo2max-bands.ts).
+  // The iPhone app's VO2 max bands are for display only.
   'vo2max': {
     reason: 'VO2 max is the most oxygen your body can use during hard exercise, a measure of cardiorespiratory fitness. The bands compare your value with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles: Low is below the 20th, Below Average up to the 50th, Above Average up to the 80th, and High from the 80th. From age 60, Low uses Apple\'s Low Cardio Fitness alert line (below 18 mL/kg/min for men, 15 for women). Apple uses fixed lines from 60, which it ties to the fitness that independent living may need, so at older ages Low is a functional line rather than a percentile. Apple Watch estimates VO2 max from outdoor walks, runs and hikes; the FRIEND values come from lab treadmill tests.',
     guidelines: [],
@@ -165,7 +133,6 @@ export const STAT_CARD_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 };
 
-/** Build IBW stat card evidence with sex-specific detail. */
 export function getIbwEvidence(sex: 'male' | 'female'): SuggestionEvidence {
   const bmiTarget = sex === 'male' ? 24 : 22;
   const range = sex === 'male' ? '23-26' : '20-23';
@@ -176,7 +143,6 @@ export function getIbwEvidence(sex: 'male' | 'female'): SuggestionEvidence {
   };
 }
 
-/** Build protein stat card evidence with eGFR-aware detail. */
 export function getProteinEvidence(ibwKg: number, proteinRate: number, eGFR?: number): SuggestionEvidence {
   const ckdNote = eGFR !== undefined && eGFR < 45
     ? ' Your protein target is reduced to 1.0g/kg due to kidney function (eGFR < 45 mL/min). High protein intake may accelerate kidney decline in CKD Stage 3b+.'
@@ -188,10 +154,8 @@ export function getProteinEvidence(ibwKg: number, proteinRate: number, eGFR?: nu
   };
 }
 
-/** Build BMI stat card evidence: at BMI 25–29.9 with no waist on record, it asks for one. */
 export function getBmiEvidence(bmi: number, sex: 'male' | 'female', waistToHeightRatio?: number): SuggestionEvidence {
   const range = sex === 'male' ? '23-26' : '20-23';
-  // BMI 25–29.9 is the band a healthy waist reclassifies as Normal (getBMICategory)
   const whtrNote = bmi >= BMI_THRESHOLDS.overweight && bmi < BMI_THRESHOLDS.obese && waistToHeightRatio === undefined
     ? '\n\nMeasuring your waist circumference would help refine this — a waist-to-height ratio <0.5 can reclassify Overweight BMI as Normal per AACE 2025.'
     : '';

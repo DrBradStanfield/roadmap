@@ -1,14 +1,3 @@
-/**
- * Evidence for the general cards: who the plan is for, nutrition, exercise, sleep,
- * waist and blood pressure measuring, supplements and skin. evidence.ts joins these
- * maps into SUGGESTION_EVIDENCE in its key order. This file imports no other family.
- *
- * iPhone record build (US-77, health_roadmap_algorithm.md section 14, roadmap_text.html "On the iPhone App"): the
- * record plan reads these maps and adds its own, built from the entries here and the references the repo records:
- * RECORD_ALCOHOL_EVIDENCE, RECORD_SLEEP_FITNESS_EVIDENCE and RECORD_SHORTER_REASONS in
- * suggestions-lifestyle-always.ts, and each screening authority's statement and references in record-screening.ts.
- * The cool-room, dark-room and light-evening sleep cards carry no reason.
- */
 import { SUPPLEMENT_GUIDE } from './card-wording-general';
 import type { UsVariantCardId } from './types';
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
@@ -38,9 +27,9 @@ const REFS_EXERCISE: SuggestionReference[] = [
   { label: 'Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)', url: 'https://doi.org/10.1001/jama.2009.681' },
 ];
 
-/** KDIGO 2024 Rec 3.3.1.1: 0.8 g/kg body weight a day in CKD stages 3 to 5 (US-07 AC26). */
+/** KDIGO 2024 Rec 3.3.1.1: 0.8 g/kg body weight a day in CKD stages 3 to 5. */
 const REF_KDIGO_2024_CKD: SuggestionReference = { label: 'KDIGO 2024 – Clinical practice guideline for the evaluation and management of CKD', url: 'https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf' };
-/** USPSTF 2022 on multivitamins (US-07 AC27). The label names no disease: it also shows on the US product card (US-61). */
+/** The label must name no disease because it also appears on the US product card. */
 const REF_USPSTF_2022_VITAMINS: SuggestionReference = { label: 'USPSTF 2022 – Vitamin, mineral and multivitamin supplementation: recommendation statement', url: 'https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/vitamin-supplementation-to-prevent-cvd-and-cancer-preventive-medication' };
 
 export const REFS_BP_TRIALS: SuggestionReference[] = [
@@ -76,48 +65,39 @@ const REFS_TMG_STRENGTH: SuggestionReference[] = [
 ];
 const REF_OMEGA3_AF: SuggestionReference = { label: 'Gencer 2021 – Omega-3 dose & atrial fibrillation: meta-analysis of RCTs (Circulation)', url: 'https://doi.org/10.1161/CIRCULATIONAHA.121.055654' };
 
-/**
- * The references of the US variants (US-61 AC3), keyed by card id like
- * suggestions-supplements.ts's US_SUPPLEMENT_DESCRIPTIONS. Read only by the US product
- * overlay (us-products.ts); never attached by the engine.
- */
+/** Only the US product overlay may attach these references. */
 export const US_SUPPLEMENT_REFERENCES: Readonly<Partial<Record<UsVariantCardId, SuggestionReference[]>>> = {
   // No cognition or memory references.
   'supplement-creatine': [REF_CREATINE_STRENGTH],
   // No macular degeneration trials.
   'supplement-lutein-zeaxanthin': [REF_MPOD],
-  // US-80 AC9: only what supports the sentences kept. The trial registration, the warfarin study and USPSTF; no Vyas 2024.
+  // Cite only what the US card says. Exclude Vyas 2024.
   'supplement-micronutrient-base': [COSMOS_GUIDE_LINKS[0], REF_K2_VKA, REF_USPSTF_2022_VITAMINS],
-  // The strength trials; no homocysteine meta-analysis.
+  // Strength trials only. Exclude the homocysteine meta-analysis.
   'supplement-tmg': REFS_TMG_STRENGTH,
-  // Nie 2025 and Cheng 2017 support only the dropped sentences, so these two cite nothing.
+  // Nie 2025 and Cheng 2017 support no claims on these US cards.
   'supplement-taurine': [],
   'supplement-lycopene': [],
-  // The warfarin study only: Kuang 2020 supports only the dropped bone mineral density sentence.
+  // Kuang 2020 supports only the bone mineral density claim absent from the US card.
   'supplement-vitamin-d3-k2': [REF_K2_VKA],
-  // The dose and atrial fibrillation meta-analysis only.
+  // Dose and atrial fibrillation meta-analysis only.
   'supplement-omega3': [REF_OMEGA3_AF],
 };
 
 export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = {
-  // ── Who the plan is for ────────────────────────────────────
-
-  // No guideline tag or reference: this card states the plan's own scope, not
-  // a finding. The guidelines behind the other cards are written for adults.
+  // No guideline or reference: states the plan's adult scope, not a finding.
   'adults-only': {
     reason: 'The thresholds, targets and medicines in this plan come from research and guidelines written for adults. Children and teenagers are still growing, and their doctors judge weight, blood pressure and blood tests against ranges for their age, so adult targets could mislead.',
     guidelines: [],
     references: [],
   },
 
-  // Same scope rule, for an unknown age: it stands in for the medicine cards.
+  // This scope rule stands in for medicine cards when age is unknown.
   'add-birth-year': {
     reason: 'The medicines this plan can suggest discussing with your doctor come from guidelines written for adults aged 18 and over. Without your birth year the plan cannot tell whether they apply to you, so it leaves them out until you add it.',
     guidelines: [],
     references: [],
   },
-
-  // ── Nutrition ──────────────────────────────────────────────
 
   'protein-target': {
     reason: 'Higher protein intake supports muscle maintenance, metabolic health, and healthy aging. Research shows that 1.2g per kg of ideal body weight optimises muscle protein synthesis. If kidney function is reduced (eGFR below 45), Dr Brad lowers the target to 1.0 g/kg of ideal body weight; KDIGO 2024 suggests 0.8 g/kg of body weight for adults with chronic kidney disease, stages 3 to 5, who are not on dialysis.',
@@ -177,15 +157,11 @@ export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = 
     references: REFS_BP_LIFESTYLE,
   },
 
-  // ── Exercise ───────────────────────────────────────────────
-
   'exercise': {
     reason: 'The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.',
     guidelines: ['WHO 2020', 'Physical Activity Guidelines 2018'],
     references: REFS_EXERCISE,
   },
-
-  // ── Sleep ──────────────────────────────────────────────────
 
   'sleep': {
     reason: 'Consistent sleep of 7–9 hours per night is essential for cardiovascular health, immune function, and cognitive performance. A large meta-analysis of over 1.3 million participants found that both short sleep (<6 hours) and long sleep (>8–9 hours) are associated with significantly increased mortality risk.',
@@ -197,8 +173,6 @@ export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = 
 };
 
 export const WAIST_EVIDENCE: Record<string, SuggestionEvidence> = {
-  // ── General ────────────────────────────────────────────────
-
   'measure-waist': {
     reason: 'Fat around the middle is linked to heart and metabolic risk. Waist-to-height ratio can flag risk that a healthy BMI misses; the AACE 2025 and NICE guidelines suggest keeping it under 0.5.',
     guidelines: ['AACE 2025', 'NICE'],
@@ -209,8 +183,6 @@ export const WAIST_EVIDENCE: Record<string, SuggestionEvidence> = {
 };
 
 export const BP_MEASURE_EVIDENCE: Record<string, SuggestionEvidence> = {
-  // ── Blood Pressure ─────────────────────────────────────────
-
   'measure-bp': {
     reason: 'High blood pressure usually causes no symptoms, so a reading is the only way to know. Home readings with an automated upper-arm cuff, taken seated after a few minutes of rest, are a practical way to track it; every 2–4 weeks is enough to see a trend.\n\nThis plan aims for <120/80 mmHg, as some doctors do, based on the SPRINT and ESPRIT trials, or <130/80 mmHg if you\'re frail.',
     guidelines: ['ACC/AHA 2017', 'SPRINT 2015', 'ESPRIT 2024'],
@@ -219,8 +191,6 @@ export const BP_MEASURE_EVIDENCE: Record<string, SuggestionEvidence> = {
 };
 
 export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = {
-  // ── Supplements ────────────────────────────────────────────
-
   'supplement-micronutrient-base': {
     reason: SUPPLEMENT_GUIDE.COSMOS + ' The effect on global cognition was equivalent to about 2 years less cognitive ageing.\n\nThe US Preventive Services Task Force (2022) found the evidence insufficient to weigh the benefits and harms of multivitamins for preventing heart disease or cancer in non-pregnant adults.\n\nThe base includes vitamin K2. In healthy volunteers taking a vitamin K antagonist, MK-7 (a form of vitamin K2) at 10 to 20 mcg a day lowered the INR enough to matter clinically in at least 40 to 60% of people, and 45 mcg a day lowered the group\'s average INR by about 40%. The study authors concluded that MK-7 supplements should be avoided with vitamin K antagonist therapy. If you take Warfarin (Coumadin, Marevan) or another vitamin K antagonist, check with your doctor or anticoagulation clinic before starting or stopping vitamin K2, because it can change your INR.',
     guidelines: [],
@@ -271,8 +241,6 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
     ],
   },
 
-  // US-61: AREDS framing (Brad): beta-carotene in AREDS slowed progression; in
-  // AREDS2 lutein and zeaxanthin worked as well, without the lung cancer signal.
   'supplement-lutein-zeaxanthin': {
     reason: 'Lutein and zeaxanthin are the pigments of the macula, the part of the eye that sees fine detail. A meta-analysis of 46 studies in adults with healthy eyes found that lutein and zeaxanthin supplements raise macular pigment optical density, more at higher doses. In the AREDS trial, a formula of vitamins C and E, beta-carotene and zinc slowed progression in people with intermediate macular degeneration, or advanced disease in one eye. In AREDS2, 10 mg of lutein and 2 mg of zeaxanthin worked as well as beta-carotene in that formula. Beta-carotene brought more lung cancers, mostly in former smokers; lutein and zeaxanthin did not.',
     guidelines: [],
@@ -280,7 +248,7 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
       REF_MPOD,
       { label: 'AREDS 2001 – Vitamins C and E, beta-carotene and zinc for age-related macular degeneration: AREDS Report 8 (Arch Ophthalmol)', url: 'https://doi.org/10.1001/archopht.119.10.1417' },
       { label: 'AREDS2 2013 – Lutein + zeaxanthin and omega-3 fatty acids for age-related macular degeneration (JAMA)', url: 'https://doi.org/10.1001/jama.2013.4997' },
-      // The 10-year follow-up is what shows lutein and zeaxanthin carry no lung cancer signal.
+      // The 10-year follow-up shows no lung cancer signal for lutein and zeaxanthin.
       { label: 'AREDS2 Report 28, 2022 – Long-term outcomes of lutein/zeaxanthin vs beta-carotene, including lung cancer (JAMA Ophthalmol)', url: 'https://doi.org/10.1001/jamaophthalmol.2022.1640' },
     ],
   },
@@ -293,8 +261,6 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
     ],
   },
 
-  // US-61: the muscle evidence is small trials with mixed results, far weaker
-  // than creatine's. Homocysteine and dementia stay off the card.
   'supplement-tmg': {
     reason: 'TMG (trimethylglycine, also called betaine) lowers blood homocysteine: a meta-analysis of randomized trials in healthy adults found that at least 4 g a day for 6 to 24 weeks lowered it. Small trials suggest it may improve strength and power, though results are mixed and the evidence is much weaker than for creatine.',
     guidelines: [],
@@ -354,8 +320,6 @@ export const SUPPLEMENT_AND_SKIN_EVIDENCE: Record<string, SuggestionEvidence> = 
       { label: 'Uwitonze & Razzaque, J Am Osteopath Assoc 2018', url: 'https://pubmed.ncbi.nlm.nih.gov/29480918/' },
     ],
   },
-
-  // ── Skin Health ────────────────────────────────────────────
 
   'skin-moisturizer': {
     reason: 'Ceramides are the primary lipids in the skin barrier — a randomised trial showed ceramide-containing moisturisers significantly improved skin hydration and barrier function for up to 7 days. Niacinamide (vitamin B3) is a well-studied ingredient that reduces pigmentation, improves skin texture, and enhances the skin barrier.',

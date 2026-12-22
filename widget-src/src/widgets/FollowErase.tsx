@@ -1,24 +1,13 @@
-/**
- * A widget follows a newer erase by starting over (US-75 AC8). Another writer's erase reaches the widgets page
- * only by a re-read (the live refresh, or the flush inside a save), announced as REMOTE_CHANGED_EVENT. Then the
- * tree under FollowErase remounts, keyed by the erase it shows, so nothing typed under the old erase stays on
- * screen, and the store's mark moves once the new tree is committed, as the full app's useErase moves it (US-16 AC2d).
- *
- * Each block is its own React root, yet the page follows once (US-75 AC9): one listener however many blocks, and
- * one erase they all show, so when one block follows, every block starts over with it. A tree's saves still take
- * the erase it was mounted under (useTreeErase), never the page's mark: a save queued under the old erase writes
- * nothing, as the store refuses it.
- */
 import { createContext, useContext, useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { getEraseIdentity, getShownErase, markEraseShown } from '../lib/roadmap-data';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 
 const TreeErase = createContext<string | null>(null);
 
-/** The page's one follow: the erase every block shows (null while no block is mounted), and the blocks to tell. */
+// Separate React roots share one listener and one erase. Null means no block is subscribed.
 const page = { shown: null as string | null, blocks: new Set<() => void>() };
 
-// On the widgets page only FollowErase moves the store's mark; nothing else there calls markEraseShown.
+// A live refresh or a save's flush can pick up another writer's erase.
 function followPage() {
   const next = getEraseIdentity();
   if (next === page.shown) return;
@@ -40,7 +29,8 @@ function subscribe(notify: () => void): () => void {
 
 const shownOnPage = () => page.shown ?? getShownErase();
 
-/** The erase this tree was mounted under; it never changes for the tree's life. Only under FollowErase. */
+// Pass the erase this tree was mounted under to saves, never the page's mark.
+// The store must refuse a save queued under an old erase.
 export function useTreeErase(): string {
   const erase = useContext(TreeErase);
   if (erase === null) throw new Error('useTreeErase outside FollowErase');
@@ -49,6 +39,8 @@ export function useTreeErase(): string {
 
 export function FollowErase({ children }: { children: ReactNode }) {
   const shown = useSyncExternalStore(subscribe, shownOnPage);
+  // Only FollowErase moves the widgets page's mark, after the new tree commits.
   useLayoutEffect(() => { markEraseShown(shown); }, [shown]);
+  // Remount so nothing typed under the old erase stays on screen.
   return <TreeErase.Provider key={shown} value={shown}>{children}</TreeErase.Provider>;
 }

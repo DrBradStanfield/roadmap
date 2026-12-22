@@ -1,8 +1,3 @@
-/**
- * Library pages: lung, prostate and bone density screening. Published (Brad,
- * 2026-12-10). Authorities named as evidence-screening.ts and roadmap_text.html
- * record them; library.test.ts pins each age and interval to the engine.
- */
 import { bullets, note, p, view, type LibraryPage } from './types';
 
 import { ACS, WOLF_2023, ACS_PROSTATE, USPSTF_2025, USPSTF_SCREENING, LEBOFF_2022, BONE_DENSITY_NOTE } from './screening-shared';

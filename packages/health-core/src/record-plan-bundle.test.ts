@@ -26,7 +26,7 @@ const HC = 'packages/health-core/src/';
  *  sought. merge.ts and mappings.ts name it for merging and counting rows. The record plan's output test
  *  covers what it reads. */
 /** Each with its count of mentions, so a new mention in one of them fails too. */
-const NAMES_A_DOCUMENT_FIELD: Record<string, number> = { 'followup-due.ts': 1, 'roadmap-file.ts': 4 };
+const NAMES_A_DOCUMENT_FIELD: Record<string, number> = { 'followup-due.ts': 1, 'roadmap-file.ts': 3 };
 const DOCUMENT_FIELD = /\b(diagnoses|findings|medicationsMentioned|screeningType|pathology|metadata|extractedText)\b/g;
 const mentions = (file: string) => readFileSync(join(SRC, file), 'utf8').match(DOCUMENT_FIELD)?.length ?? 0;
 

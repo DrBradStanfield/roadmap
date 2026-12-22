@@ -1,7 +1,4 @@
-// Test support: one pick run through the shared upload state (health-core upload-flow.ts) with
-// the web's real effects (lib/upload-effects.ts), as hooks/useUploadFlow.ts runs them, with no
-// React. The caller stubs the transport (fetch or labImport) and hands the upload bundle in.
-// Imported by tests only.
+// The caller stubs the transport (fetch or labImport).
 import { initialUpload, transition, type PickedFile, type UploadEvent, type UploadState } from '@roadmap/health-core/upload-flow';
 import { runEffect, type UploadPort } from '../lib/upload-effects';
 import { emptyHeld, readOutcome, type Held } from '../lib/upload-read';
@@ -11,14 +8,14 @@ import type { HealthUploadAPI } from '../upload-entry';
 export interface Driven {
   state: () => UploadState;
   held: Held;
-  /** Every state the run passed through, in order. */
+  /** States in order, excluding the initial state. */
   states: UploadState[];
   send: (event: UploadEvent) => void;
-  /** The review's results and the notices, as the modal is handed them. */
+  /** The review's results and notices. */
   outcome: (cloud?: boolean) => ReturnType<typeof readOutcome>;
 }
 
-/** Starts a run of `files` (a ZIP by its name) and returns its handle; the effects run on. */
+/** The effects run on after drive returns. */
 export function drive(upload: HealthUploadAPI, files: File[]): Driven {
   let s: UploadState = initialUpload('web');
   const held = emptyHeld(1);
