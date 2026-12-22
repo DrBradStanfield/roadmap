@@ -141,6 +141,7 @@ The user-perspective spec for every journey in the tool. Written 2026-08-07, gro
 - [US-61 · A US adult sees Brad's own products on the plan's supplement cards](stories/US-61.md)
 
 - [US-80 · I tick the supplements I take from a suggested list, and a US adult sees Dr Brad's products there](stories/US-80.md)
+- [US-81 · Apple Health days in the person's own cloud, shown on the web](stories/US-81.md)
 
 - [US-62 · The web app looks and works like the iPhone app](stories/US-62.md)
 
