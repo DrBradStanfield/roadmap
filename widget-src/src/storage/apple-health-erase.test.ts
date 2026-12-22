@@ -99,3 +99,16 @@ it('US-81 AC6 keeps the identity that landed even if another save replaces it du
   expect((await session.deleteAllData()).success).toBe(true);
   expect((await store.read(name)).body).toEqual(emptied(session.eraseIdentity));
 });
+
+it('US-11 AC4c the server step runs before the Apple Health file is read', async () => {
+  const { store, host } = cloud();
+  const session = await RecordSession.open(host);
+  const steps: string[] = [];
+  const read = store.read.bind(store);
+  vi.spyOn(store, 'read').mockImplementation((key) => {
+    if (key === name) steps.push('apple health');
+    return read(key);
+  });
+  await session.deleteAllData({ afterErase: async () => { steps.push('server step'); } });
+  expect(steps).toEqual(['server step', 'apple health']);
+});

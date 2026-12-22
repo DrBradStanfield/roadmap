@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { appleHealthSpec, emptied, turnOn, writeDays } from './apple-health-file';
 import { eraseAppleHealth } from './apple-health-erase';
+import { StorageError } from './adapter';
 import { MemoryAdapter } from './memory-adapter';
 
 const name = appleHealthSpec.fileName;
@@ -69,5 +70,11 @@ describe('US-81 AC6 Apple Health erase', () => {
     const write = vi.spyOn(store, 'write');
     expect(await eraseAppleHealth(store, record)).toBe('unread');
     expect(write).not.toHaveBeenCalled();
+  });
+
+  it('calls a file that is not JSON unread, since trying again cannot help', async () => {
+    const store = new MemoryAdapter();
+    vi.spyOn(store, 'read').mockRejectedValue(new StorageError('not valid JSON', undefined, new SyntaxError(), undefined, undefined, 'no-answer'));
+    expect(await eraseAppleHealth(store, record)).toBe('unread');
   });
 });

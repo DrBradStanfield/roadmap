@@ -56,6 +56,8 @@ export interface EraseSteps {
    *  check, or the device copy's merge; undefined when none was read). For the
    *  caller's teardown, which cancels each active row's token (US-11 AC15). */
   reminders?: (observed: FileReminderOptIn | undefined, landed?: FileReminderOptIn) => void;
+  /** The caller's server step, before any further cloud call: a tab closed during one must not lose it (US-11 AC4c). */
+  afterErase?: () => Promise<void>;
 }
 
 /** A read while erasing joins the observed set (I1); once the erase is swapped in (`writing`), only a
@@ -248,6 +250,7 @@ export async function deleteAllDataSession(s: RecordSession, steps: EraseSteps =
       s.host.report(error, { op: 'chat-erase', repeat: false });
     }
   }, { reminders: steps.reminders, landed: value => { identity = value; } });
+  await steps.afterErase?.();
   if (result.success && identity && s.host.tier === 'cloud' && s.host.canEraseAppleHealth) {
     const warning = APPLE_HEALTH_WARNING[await eraseAppleHealth(s.host.store, identity)];
     if (warning) result.warning = result.warning ? `${result.warning} ${warning}` : warning;

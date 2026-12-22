@@ -23,7 +23,7 @@ async function eraseCopy(store: StorageAdapter, identity: string): Promise<Outco
   } catch (error) {
     const cause = error instanceof StorageError && error.cause ? error.cause : error;
     if (cause === skip) return 'erased';
-    return cause instanceof SchemaTooNewError ? 'unread' : 'unreached';
+    return cause instanceof SchemaTooNewError || cause instanceof SyntaxError ? 'unread' : 'unreached';
   }
 }
 
