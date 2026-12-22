@@ -68,6 +68,7 @@ export function TimeSeriesChart({
   color,
   annotations,
   single = false,
+  hidePoints = false,
 }: {
   title: string;
   /** False where a heading above already names the chart (the value page, US-62 AC14). */
@@ -77,6 +78,7 @@ export function TimeSeriesChart({
   unit: string;
   color: string;
   single?: boolean;
+  hidePoints?: boolean;
   annotations?: ChartAnnotation[];
 }) {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
@@ -115,7 +117,8 @@ export function TimeSeriesChart({
           backgroundColor: color + '1a',
           pointBackgroundColor: color,
           clip: 8,
-          pointRadius: 4,
+          pointRadius: hidePoints ? 0 : 4,
+          pointHitRadius: hidePoints ? 5 : 1,
           pointHoverRadius: 7,
           borderWidth: 2,
           tension: 0.3,
@@ -216,7 +219,7 @@ export function TimeSeriesChart({
         chartRef.current = null;
       }
     };
-  }, [single, data, title, unit, color, annotations, maxDecimals]);
+  }, [single, data, title, unit, color, annotations, maxDecimals, hidePoints]);
 
   useEffect(() => showSelectedEvent(labelsRef.current, selectedEventId, chartRef.current), [selectedEventId]);
 

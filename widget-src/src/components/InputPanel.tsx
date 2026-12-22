@@ -174,7 +174,7 @@ export function InputPanel({
     setSheetErase(shownErase);
     send({ kind: 'closed' });
   }
-  const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages } =
+  const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, drop, showTable, pageDirty, panelMessages } =
     useValuePage(revealCell, panelRef, send);
   // The value page's history, one array until the vitals or blood test lists change, so its chart is not drawn again (US-62 AC10c).
   const pageHistory = useMemo(() => [...vitalsHistory, ...bloodTestHistory], [vitalsHistory, bloodTestHistory]);
@@ -389,7 +389,7 @@ export function InputPanel({
   const panel = children({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
     sheet, send, pageOpen: !!pageShown,
-    applePage: pageShown?.kind === 'appleHealth' ? { key: pageShown.key, close: closePage } : null,
+    applePage: pageShown?.kind === 'appleHealth' ? { key: pageShown.key, close: closePage, drop } : null,
     reading: reading && { reader: <LibraryRoute id={reading.id} back={closePage}/>, back: closePage },
     renderPage: (tiles, tilePages, egfrPage) => <>
       {pageShown && pageShown.kind !== 'appleHealth' && <div hidden={!!reading} onKeyDown={e => {

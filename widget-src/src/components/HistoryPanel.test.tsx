@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCoreRow, currentValueRows } from '@roadmap/health-core/blood-tests';
+import { AppleHistory } from './AppleHealth';
+import { appleHealthCards } from '@roadmap/health-core/apple-health-view';
 import { ValuePage } from './ValuePage';
 import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 import { localDay } from '@roadmap/health-core/merge';
@@ -164,4 +166,49 @@ it('US-81 AC8 keeps the formatted duration on a sleep chart point', () => {
   const raw = { x: 1, y: 425, text: '7 hr 5 min' };
   render(<TimeSeriesChart title="Sleep" unit="min" color="#000" data={[raw]}/>);
   expect(charts[0].options.plugins.tooltip.callbacks.label({ raw, parsed: raw })).toBe(raw.text);
+});
+
+function sleepHistory(count: number) {
+  vi.stubGlobal('scrollTo', vi.fn());
+  const at = '2026-01-01T00:00:00Z';
+  const days = Object.fromEntries(Array.from({ length: count }, (_, i) => [
+    new Date(Date.UTC(2015, 0, i + 1)).toISOString().slice(0, 10),
+    { at, g: 1, w: 'A', n: i, sleep: { asleep: 420 + i % 60, start: at, end: at } },
+  ]));
+  const [card] = appleHealthCards(days, null, new Date(at));
+  return render(<AppleHistory card={card} close={vi.fn()}/>);
+}
+
+it('US-81 AC8 plots sleep in hours and keeps the tooltip', async () => {
+  sleepHistory(2);
+  await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+  const { data, options } = charts.at(-1);
+  expect(options.scales.y.title.text).toBe('hours');
+  const raw = data.datasets[0].data[1];
+  expect(raw.y).toBeCloseTo(421 / 60);
+  expect(options.plugins.tooltip.callbacks.label({ raw })).toBe('7 hr 1 min');
+});
+
+it('US-81 AC8 limits history and expands the list alone', async () => {
+  const view = sleepHistory(3650);
+  await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+  const rows = () => view.container.querySelectorAll('.md-history-row');
+  expect(rows()).toHaveLength(90);
+  expect(rows()[0].textContent).toContain('7 hr 49 min');
+  fireEvent.click(view.getByRole('button', { name: /^Show all/ }));
+  expect(rows()).toHaveLength(3650);
+  const points = charts.at(-1).data.datasets[0].data;
+  expect(points).toHaveLength(365);
+  expect(points.at(-1).text).toBe('7 hr 49 min');
+});
+
+it.each([40, 41])('US-81 AC8 Apple chart dots at %i readings', async count => {
+  sleepHistory(count);
+  await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+  const line = charts.at(-1).data.datasets[0];
+  expect(line.pointRadius).toBe(count > 40 ? 0 : 4);
+  expect(line.pointHoverRadius).toBe(7);
+  if (count > 40) expect(line.pointHitRadius).toBeGreaterThanOrEqual(5);
+  render(<TimeSeriesChart title="Weight" unit="kg" color="black" data={line.data}/>);
+  expect(charts.at(-1).data.datasets[0].pointRadius).toBe(4);
 });

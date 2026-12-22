@@ -38,6 +38,9 @@ function dropHostScroll() {
   window.history.replaceState(kept, '');
 }
 
+const droppedEntries = new WeakSet<PopStateEvent>();
+export const isPageDrop = (event: PopStateEvent) => droppedEntries.has(event);
+
 export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDivElement | null>,
   sendSheet: (event: { kind: 'open' | 'close' | 'drop' }) => void) {
   const [view, send] = useReducer(transition, ROWS);
@@ -88,7 +91,12 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     send({ type: 'drop' });
     pageDirty.current = false;
     const steps = Math.min(level, entryDepth());
-    if (steps) window.history.go(-steps);
+    if (steps) {
+      if (pageShown?.kind === 'appleHealth') {
+        window.addEventListener('popstate', event => droppedEntries.add(event), { capture: true, once: true });
+      }
+      window.history.go(-steps);
+    }
   };
   // "‹ Back": goes back, so its popstate closes the page.
   const closePage = () => {
@@ -151,7 +159,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     drop();
   }, [revealing]);
 
-  return { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages };
+  return { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, drop, showTable, pageDirty, panelMessages };
 }
 
 /** Where a table's grid opens (US-62 AC11): at its right edge, or, given its date column's width, at the last whole

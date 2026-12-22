@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryAdapter } from '@roadmap/health-core/memory-adapter';
 import { APPLE_HEALTH_FILE_NAME, ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { emptied, turnOn } from '@roadmap/health-core/apple-health-file';
@@ -9,6 +9,7 @@ import { BACKEND_KEY } from '../lib/storage';
 import { bootSignIn, resetSignIn } from '../storage/sign-in-state';
 import { trackProductEvent } from '../lib/server-api';
 import { seedGuest, settle, stopLiveRefresh, trackLiveRefresh, useHealthToolLifecycle } from '../testing/health-tool-harness';
+import { closeSettings, deleteButton, openSettings, settingsShown } from '../testing/settings';
 import { HealthTool } from './HealthTool';
 
 vi.mock('../lib/server-api', async original => ({ ...await original<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
@@ -23,9 +24,9 @@ const day = { vo2Max: 30, restingHeartRate: 60, at, g: 1, w: 'A', n: 1, steps: 1
 const file = turnOn(emptied('[0,null]'), 'A', '[0,null]');
 file.days = { '2026-01-01': day, '2026-01-02': { ...day, steps: 4321, sleep: { asleep: 420, start: at, end: at } } };
 
-async function open(body: object | null, { fallback = false, fails = false } = {}) {
+async function open(body: object | null, { fallback = false, fails = false, noHeight = false, lab = false, idle = false } = {}) {
   trackLiveRefresh();
-  await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1970, birthMonth: 1 }, [['weight', 70]]);
+  await seedGuest({ sex: 'female', heightCm: noHeight ? undefined : 165, birthYear: 1970, birthMonth: 1 }, lab ? [['weight', 70], ['ldl', 3.1]] : [['weight', 70]]);
   const adapter = new MemoryAdapter();  Object.defineProperty(adapter, 'id', { value: 'dropbox' });
   Object.assign(adapter, { sameAccount: () => true });
   await adapter.write(ROADMAP_FILE_NAME, recordFileSync()!, null);
@@ -38,9 +39,10 @@ async function open(body: object | null, { fallback = false, fails = false } = {
   const write = vi.spyOn(adapter, 'write');
   const seen: Array<() => void> = [];
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(private notify: IntersectionObserverCallback) {}
+    constructor(private notify: IntersectionObserverCallback, private options?: IntersectionObserverInit) {}
     observe(target: Element) {
-      if (target.closest('[data-topic="fitness"],[data-topic="sleep"]')) {
+      if (this.options?.rootMargin === '200px 0px' &&
+          target.matches(noHeight ? '.mh-topics' : '[data-topic="fitness"],[data-topic="sleep"]')) {
         seen.push(() => this.notify([{ target, isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
       }
     }
@@ -52,12 +54,19 @@ async function open(body: object | null, { fallback = false, fails = false } = {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 3000, 300, 100));
   }
   vi.stubGlobal('scrollTo', vi.fn());
-  render(<HealthTool/>);
+  const view = render(<HealthTool/>);
   await settle();
   const reads = () => read.mock.calls.filter(([name]) => name === APPLE_HEALTH_FILE_NAME).length;
+  if (noHeight) expect(document.querySelector('[data-topic="sleep"],[data-topic="fitness"]')).toBeNull();
+  if (idle) {
+    const count = seen.length;
+    expect(count).toBeGreaterThan(0);
+    view.rerender(<HealthTool/>);
+    expect(seen).toHaveLength(count);
+  }
   expect(reads()).toBe(0);
   if (fallback) {
-    vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue(new DOMRect(0, 50, 300, 100));
+    vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue(new DOMRect(0, 50, 300, noHeight ? 0 : 100));
     await act(async () => { window.dispatchEvent(new Event('scroll')); });
   } else await act(async () => seen.forEach(show => show()));
   expect(reads()).toBe(1);
@@ -66,8 +75,8 @@ async function open(body: object | null, { fallback = false, fails = false } = {
 
 it('US-81 AC8 reads once near either topic, and opens a read-only history', async () => {
   const { reads, write } = await open(file);
-  expect(screen.getAllByText('From Apple Health')).toHaveLength(4);
-  expect(screen.getAllByText(/^Updated /)).toHaveLength(4);
+  expect(screen.getAllByText('From Apple Health')).toHaveLength(2);
+  expect(screen.getAllByText(/^Updated /)).toHaveLength(2);
   const steps = screen.getByRole('button', { name: /Steps.*4,321 steps/ });
   expect(steps.closest('[data-topic="fitness"]')).toBeTruthy();
   fireEvent.click(steps);
@@ -88,12 +97,52 @@ it.each([null, { ...file, days: {} }, { ...file, sharing: emptied('[0,null]').sh
   expect(screen.queryByText('From Apple Health')).toBeNull();
 });
 
-it('US-81 AC8 drops the page and cards on a backend change', async () => {
+it.each([true, false])('US-81 AC8 reads near the topics without height, lab present %s', async lab => {
+  await open(file, { noHeight: true, lab });
+  expect(screen.getAllByText('From Apple Health')).toHaveLength(2);
+});
+
+it('US-81 AC8 watches a nearby empty topics container without IntersectionObserver', async () => {
+  await open(file, { noHeight: true, fallback: true });
+  expect(screen.getAllByText('From Apple Health')).toHaveLength(2);
+});
+
+it('US-81 AC8 keeps idle observers on rerender', async () => {
+  await open(file, { idle: true });
+});
+
+it.each(['Settings', 'hidden tab', 'rows'])('US-81 AC8 drops a vanished page under %s', async place => {
+  if (place === 'hidden tab') vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {},
+  }));
   await open(file);
   fireEvent.click(screen.getByRole('button', { name: /Steps.*4,321 steps/ }));
+  if (place !== 'rows') openSettings();
+  const back = vi.spyOn(history, 'back');
   localStorage.setItem(BACKEND_KEY, 'google-drive');
   act(() => { window.dispatchEvent(new StorageEvent('storage', { key: BACKEND_KEY })); });
   expect(screen.queryByText('From Apple Health')).toBeNull();
+  await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());
+  expect(settingsShown()).toBe(place !== 'rows');
+  if (place !== 'rows') closeSettings();
+  expect(document.querySelector('.mh-page.md-page-open')).toBeNull();
+  expect(screen.getByRole('button', { name: /^Weight/ })).toBeTruthy();
+  expect(back).not.toHaveBeenCalled();
+});
+
+it('US-81 AC8 leaves the drop to the erase', async () => {
+  await open(file);
+  fireEvent.click(screen.getByRole('button', { name: /Steps.*4,321 steps/ }));
+  vi.stubGlobal('confirm', () => true);
+  const back = vi.spyOn(history, 'back');
+  const go = vi.spyOn(history, 'go');
+  fireEvent.click(deleteButton());
+  expect(document.querySelector('.mh-page-host .md-page')).toBeNull();
+  expect(back).not.toHaveBeenCalled();
+  expect(go).not.toHaveBeenCalled();
+  await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());
+  expect(go).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('.mh-page.md-page-open')).toBeNull();
 });
 
 it('US-81 AC8 shows the iPhone order, returns to the cards and reads the file once', async () => {
@@ -111,7 +160,7 @@ it('US-81 AC8 shows the iPhone order, returns to the cards and reads the file on
 
 it('US-81 AC8 waits for a nearby section even without IntersectionObserver', async () => {
   await open(file, { fallback: true });
-  expect(screen.getAllByText('From Apple Health')).toHaveLength(4);
+  expect(screen.getAllByText('From Apple Health')).toHaveLength(2);
 });
 
 it('US-81 AC8 a failed read shows nothing', async () => {
