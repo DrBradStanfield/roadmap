@@ -1,7 +1,7 @@
 // US-25 AC13i: Apple Health's height fills a height never set, and one the person cleared (a stamped null, US-10 AC9)
 // only from a reading measured after the clear; an older reading, as at a Connect that reads everything, leaves the
 // clear in place. A held number is never replaced (AC13). Each case runs the import and the phone's `appleHealth` edit.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import { importDeviceSamples, type DeviceSample } from '../../packages/health-core/src/device-import';
 import { stampProfile } from '../../packages/health-core/src/state-edits';
@@ -15,7 +15,8 @@ const height = (measuredAt: string, value = 172): DeviceSample => ({ externalId:
 const blank = () => newRecord('2026-10-01T00:00:00.000Z', 'phone', 'en-NZ', 'Pacific/Auckland');
 const held = () => stampProfile(blank(), { heightCm: 180 }, '2026-10-02T00:00:00.000Z');
 /** The web's clear (US-10 AC9): the key kept as a stamped null. */
-const cleared = () => stampProfile(held(), { heightCm: null } as unknown as Partial<RoadmapProfile>, CLEARED);
+const clearedAt = (at: string) => stampProfile(held(), { heightCm: null } as unknown as Partial<RoadmapProfile>, at);
+const cleared = () => clearedAt(CLEARED);
 /** Another field saved after the clear: the profile's own stamp moves on, the height's does not. */
 const clearedThenSex = () => stampProfile(cleared(), { sex: 'female' }, '2026-10-15T00:00:00.000Z');
 /** A clear by a writer that stamps no fields: the profile's own stamp is the clear's, as the merge reads it. */
@@ -29,6 +30,23 @@ const OLDER = '2026-10-02T09:00:00+13:00';
 const AFTER = '2026-10-10T09:00:00+13:00';
 
 describe('US-25 AC13i: Apple Health fills a cleared height only from a reading measured after the clear', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  // The merge reads a stamp with no zone as UTC (`stampInstant`). Each zone is set here, so the machine's own does not count.
+  it.each(['UTC', 'Pacific/Auckland', 'America/Los_Angeles'])('a clear stamped with no zone is read as UTC on a phone in %s', (zone) => {
+    vi.stubEnv('TZ', zone);
+    const file = clearedAt('2026-10-03T00:00:00');
+    const fill = (at: string) => importDeviceSamples(file, [height(at)], { now: NOW, source: 'apple_health' }).file.profile.heightCm;
+    expect([fill('2026-10-02T23:00:00Z'), fill('2026-10-03T01:00:00Z')]).toEqual([null, 172]);
+  });
+
+  it('a clear whose stamp is not a time leaves the clear in place', () => {
+    // The profile's own stamp is the clear's here, as the merge reads it.
+    const file = clearedUnstamped();
+    file.profile.updatedAt = 'unknown';
+    expect(importDeviceSamples(file, [height(AFTER)], { now: NOW, source: 'apple_health' }).file).toBe(file);
+  });
+
   it.each<[string, () => RoadmapFile, string[], number | null]>([
     ['never set, an older reading', blank, [OLDER], 172],
     ['cleared, a reading measured after the clear', cleared, [AFTER], 172],

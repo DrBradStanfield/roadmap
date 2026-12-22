@@ -33,6 +33,7 @@ import { slotKeeps } from './merge-rows';
 import { isBloodTestKey } from './core-rows';
 import { isCalendarDay } from './measurement-history';
 import { measurementValueFault, newId, stampUpdatedAt } from './record-edits';
+import { stampInstant } from './record-time';
 import { slotKey } from './record-edit-rules';
 import { createMeasurement, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import { stampProfile } from './state-edits';
@@ -208,7 +209,7 @@ export function importDeviceSamples(
     // A cleared height is a stamped null (US-10 AC9): only a reading measured after the clear fills it (US-25 AC13i).
     const held = file.profile.heightCm as number | null | undefined;
     const clearedAt = held === null ? fieldWrittenAt(file.profile, 'heightCm') : undefined;
-    if (held === undefined || (clearedAt !== undefined && Date.parse(height.measuredAt) > Date.parse(clearedAt))) {
+    if (held === undefined || (clearedAt !== undefined && Date.parse(height.measuredAt) > stampInstant(clearedAt))) {
       result.file = stampProfile(result.file, { heightCm: height.value }, now);
       result.heightSet = true;
     } else {
