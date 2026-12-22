@@ -53,6 +53,7 @@ struct MedicineRowView: View {
 
 /// The one medicine sheet: status, then the medicine when the class has more than one, then the dose from the repo's
 /// list, typed (where the class takes a typed dose) or not sure. Nothing is saved until Save, and never a made-up dose.
+/// The rules are health-core's record-medicine-sheet.ts; MedicineSheetTableTests replays its case table against these.
 struct MedicineSheet: View {
     let row: MyData.MedicineRow
     let save: (FormEdit) async -> RecordStore.ApplyResult
@@ -60,6 +61,8 @@ struct MedicineSheet: View {
     /// The sheet's dose answer.
     enum Dose: Hashable {
         case listed(Double)
+        /// The recorded dose, shown in its own unit, where the class takes no typed dose and the sheet lists no such dose (US-79 AC35).
+        case held(Double)
         case typed
         case notSure
     }
@@ -89,7 +92,7 @@ struct MedicineSheet: View {
         choice.map { !$0.doses.isEmpty || row.typedDose } == true
     }
 
-    private var layout: Layout { Self.layout(status: status, row: row, choice: choice) }
+    private var layout: Layout { Self.layout(status: status, row: row, choice: choice, dose: dose) }
 
     /// Where the engine's words show under the fields (US-77 AC19).
     enum WordsPlace: Equatable { case status, medicine, dose }
@@ -101,9 +104,9 @@ struct MedicineSheet: View {
         let words: WordsPlace?
     }
 
-    nonisolated static func layout(status: MyData.MedicineStatus, row: MyData.MedicineRow, choice: MyData.MedicineChoice?) -> Layout {
+    nonisolated static func layout(status: MyData.MedicineStatus, row: MyData.MedicineRow, choice: MyData.MedicineChoice?, dose: Dose?) -> Layout {
         let medicine = status == .taking && row.choices.count > 1
-        let dose = status == .taking && needsDose(row: row, choice: choice)
+        let dose = status == .taking && needsDose(row: row, choice: choice) || unchanged(status: status, dose: dose)
         return Layout(medicine: medicine, dose: dose, words: dose ? .dose : medicine ? .medicine : .status)
     }
 
@@ -139,6 +142,9 @@ struct MedicineSheet: View {
                 }
                 if layout.dose, let choice {
                     Section {
+                        if case .held(let recorded) = dose {
+                            Text("\(SupplementSheet.doseText(recorded)) \(row.doseUnit ?? "mg")").foregroundStyle(.secondary)
+                        }
                         DoseChips(doses: choice.doses, typedDose: row.typedDose, dose: $dose)
                         if dose == .typed {
                             HStack {
@@ -162,14 +168,14 @@ struct MedicineSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(state.busy || answer == nil) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(state.busy || answer == nil && !unchanged) }
             }
             .onAppear(perform: start)
             // A changed answer clears the engine's words, as typing does in the value sheets (US-77 AC19).
             .onChange(of: status) { SheetSave.send(&state, .wordsStale) }
             .onChange(of: drug) {
                 SheetSave.send(&state, .wordsStale)
-                let kept = Self.dose(dose, afterPicking: choice)
+                let kept = Self.dose(dose, afterPicking: drug, row: row)
                 if kept != dose { dose = kept }
             }
             .onChange(of: dose) { SheetSave.send(&state, .wordsStale); typing = dose == .typed }
@@ -199,12 +205,14 @@ struct MedicineSheet: View {
         let drug = row.drug ?? (row.choices.count == 1 ? row.choices.first?.value : nil)
         var opened = Answers(status: row.status ?? .taking, drug: drug)
         guard row.status == .taking else { return opened }
-        if let held = row.dose {
-            if choice(row: row, drug: drug)?.doses.contains(held) == true {
-                opened.dose = .listed(held)
+        if let recorded = row.dose {
+            if ["", "mg"].contains(row.doseUnit ?? "mg"), choice(row: row, drug: drug)?.doses.contains(recorded) == true {
+                opened.dose = .listed(recorded)
+            } else if !row.typedDose {
+                opened.dose = .held(recorded)
             } else {
                 opened.dose = .typed
-                opened.typed = SupplementSheet.doseText(held)
+                opened.typed = SupplementSheet.doseText(recorded)
             }
         } else {
             opened.dose = .notSure
@@ -212,15 +220,26 @@ struct MedicineSheet: View {
         return opened
     }
 
-    /// A new medicine picked keeps the dose, unless it is a listed strength the new medicine does not list.
-    nonisolated static func dose(_ dose: Dose?, afterPicking choice: MyData.MedicineChoice?) -> Dose? {
-        if case .listed(let mg) = dose, choice?.doses.contains(mg) != true { return nil }
-        return dose
+    /// A new medicine picked keeps the dose, unless it is the recorded medicine's held dose or a listed strength the
+    /// new medicine does not list. Opening the sheet also lands here, with the recorded medicine: its held dose stays.
+    nonisolated static func dose(_ dose: Dose?, afterPicking drug: String?, row: MyData.MedicineRow) -> Dose? {
+        switch dose {
+        case .held where drug != row.drug: nil
+        case .listed(let mg) where choice(row: row, drug: drug)?.doses.contains(mg) != true: nil
+        default: dose
+        }
     }
+
+    /// The recorded dose still held while Taking: Save closes and writes nothing (US-79 AC35).
+    nonisolated static func unchanged(status: MyData.MedicineStatus, dose: Dose?) -> Bool {
+        if case .held = dose { status == .taking } else { false }
+    }
+
+    private var unchanged: Bool { Self.unchanged(status: status, dose: dose) }
 
     private var answer: FormEdit? { Self.answer(row: row, status: status, choice: choice, dose: dose, typed: typed) }
 
-    /// The edit Save sends, or nil while the answer is incomplete (no medicine, no dose choice, an empty typed dose).
+    /// The edit Save sends, or nil when there is none: no medicine, no dose choice, an empty typed dose, or a held dose.
     nonisolated static func answer(row: MyData.MedicineRow, status: MyData.MedicineStatus, choice: MyData.MedicineChoice?,
                                    dose: Dose?, typed: String) -> FormEdit? {
         switch status {
@@ -234,6 +253,7 @@ struct MedicineSheet: View {
             case .listed(let value): mg = value
             case .typed: guard let value = TypedNumber.read(typed), value > 0 else { return nil }; mg = value
             case .notSure: mg = nil
+            case .held: return nil
             case nil: if needsDose { return nil } else { mg = nil }
             }
             return .medicine(key: row.key, status: status.rawValue, drug: choice.value, dose: mg)
@@ -241,6 +261,7 @@ struct MedicineSheet: View {
     }
 
     private func submit() {
+        if unchanged { return dismiss() }
         guard let answer else { return }
         SheetSave.submit($state, dismiss: { dismiss() }) { await save(answer) }
     }

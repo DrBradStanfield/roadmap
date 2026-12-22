@@ -3,8 +3,8 @@
  * rules as one table. Each row names a class, what the sheet holds, and the layout, the medicine the dose belongs to,
  * whether a dose is needed and the answer Save sends; `written` says recordMedicineWrite takes that answer. `openings`
  * pin what the sheet opens on for what the record holds, and `medicineChanges` pin a new medicine picked. Every held
- * listed dose is one the phone can reach: a strength of the medicine it belongs to. Swift replays these three sections.
- * The web also replays heldDoses (US-79 AC35).
+ * listed dose is one the phone can reach: a strength of the medicine it belongs to. `heldDoses` pin a dose the sheet
+ * holds as recorded (US-79 AC35). The web and Swift replay all four sections.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -81,9 +81,15 @@ describe('the medicine sheet table (US-77, AC19)', () => {
       { key: 'pcsk9i', drug: 'yes', dose: 140 },
       { key: 'ezetimibe', drug: 'ezetimibe', dose: 5, listed: 10 },
       { key: 'bempedoic_acid', drug: 'bempedoic_acid', dose: 90, change: 'bempedoic_acid_ezetimibe', listed: 180 },
+      // A unit other than mg is held even when its number is a listed one.
+      { key: 'pcsk9i', drug: 'yes', dose: 1, doseUnit: 'mL' },
+      { key: 'ezetimibe', drug: 'ezetimibe', dose: 10, doseUnit: 'mcg', listed: 10 },
+      { key: 'bempedoic_acid', drug: 'bempedoic_acid', dose: 180, doseUnit: 'mcg', change: 'bempedoic_acid_ezetimibe', listed: 180 },
     ].map(input => {
-      const { key, drug, dose, change, listed } = input;
-      const row = { ...rowOf(key), status: 'taking' as const, drug, dose };
+      const { key, drug, dose, doseUnit, change, listed } = input;
+      const row = { ...rowOf(key), status: 'taking' as const, drug, dose, doseUnit };
+      expect(recordMedicineRows([{ medicationKey: key, drugName: drug, doseValue: dose, doseUnit: doseUnit ?? 'mg' }])
+        .find(r => r.key === key)).toMatchObject({ dose, ...(doseUnit && { doseUnit }) });
       const held = sheetStart(row);
       expect(held.dose).toEqual({ kind: 'held', mg: dose });
       expect(medicineSheet(row, held).answer).toBe('unchanged');
