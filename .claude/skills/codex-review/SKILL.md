@@ -28,8 +28,17 @@ them exactly, with no extra flags:
 ```bash
 # Neon: beside the adversary, on the classes above
 agy -p "<prompt>" --project claude_business --model gemini-4-neon-medium
-# Astra: the further review, only when needed
+# Astra: every plan, and the further review of a change when needed
 /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex exec -m gpt-6.3-astra -c model_reasoning_effort="medium" "<prompt>"
+```
+
+**Plans** (Brad, 2026-12-23). Astra reads every plan for a new feature, record shape or privacy change before the build.
+
+**As builders** (Brad, 2026-12-23). Both also build, each in its own worktree. The main session reads the diff, runs
+the tests, commits and pushes; neither tool does. A model never reviews what it built.
+
+```bash
+/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex exec -s workspace-write -C <worktree> -m gpt-6.3-astra -c model_reasoning_effort="medium" "<brief>"
 ```
 
 **The prompt names the subject.** The reviewer reads the live checkout

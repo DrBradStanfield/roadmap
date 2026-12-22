@@ -254,7 +254,7 @@ and each time merges were blocked.
 - **Small self-contained items the owner delegates** (tooling, workflow files, reviews) go to fresh subagents spawned
   from the owner thread, each in its own worktree (spawn with an isolated worktree: a subagent writes only where
   its session was at spawn, docs/gotchas.md), briefed with docs/delegated-work.md. Whether to delegate at all is
-  the main session's call (CLAUDE.md, Models and delegation).
+  the main session's call (CLAUDE.md, Who Does the Work).
 - **A deep multi-step series** stays with its builder thread until the series ends. That thread then writes a
   handover (open leads, unmerged branches, what it learned that is not in the ledger), cleans its worktrees and
   closes.
