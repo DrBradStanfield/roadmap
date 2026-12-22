@@ -17,7 +17,6 @@ struct SectionTitle: View {
     }
 
     static func aboutYou() -> Self { Self(title: "About you", symbol: "person.crop.circle.fill", tint: .orange) }
-    static func medications(_ title: String) -> Self { Self(title: title, symbol: "pills.fill", tint: .teal) }
     static func reminders() -> Self { Self(title: "Reminders", symbol: "bell.fill", tint: .orange) }
     static func appleHealth() -> Self { Self(title: "Apple Health", symbol: "heart.text.square.fill", tint: .pink) }
     static func scanResults() -> Self { Self(title: "Scan results", symbol: "photo.on.rectangle.angled", tint: .mint) }

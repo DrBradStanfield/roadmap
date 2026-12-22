@@ -33,6 +33,7 @@ struct SupplementSheet: View {
                             .keyboardType(.decimalPad)
                             .focused($editingDose)
                             .typedNumber($dose, .dose, editing: editingDose)
+                            .onChange(of: dose) { SheetSave.send(&state, .wordsStale) }
                             .font(.title2.weight(.semibold))
                             .monospacedDigit()
                         Picker("Unit", selection: $unit) {
@@ -40,6 +41,7 @@ struct SupplementSheet: View {
                             ForEach(unitChoices, id: \.self) { Text($0).tag($0) }
                         }
                         .labelsHidden()
+                        .onChange(of: unit) { SheetSave.send(&state, .wordsStale) }
                     }
                 } footer: {
                     if let message = state.message { Text(message).foregroundStyle(.red) } else { Text(row.dayLine(stopped: false)) }

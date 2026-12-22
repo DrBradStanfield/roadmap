@@ -46,6 +46,31 @@ final class RowSheetsUITests: XCTestCase {
         firstOpenStays(row, sheet: app.navigationBars.firstMatch, in: app, "supplement")
     }
 
+    /// US-06 AC27: a refused dose's words go once the dose or the unit changes, before the next Save.
+    @MainActor
+    func testARefusedDosesWordsGoWhenTheDoseOrUnitChanges_US06_AC27() throws {
+        let app = launch()
+        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Vitamin D3, Since")).firstMatch
+        firstOpenStays(row, sheet: app.navigationBars["Vitamin D3"], in: app, "supplement")
+        let dose = app.textFields["Dose"].firstMatch, save = app.buttons["Save"].firstMatch
+        let words = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Enter a dose greater than 0")).firstMatch
+        dose.tap()
+        dose.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "0")
+        save.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "0 is refused")
+        dose.typeText(".")
+        XCTAssertTrue(words.waitForNonExistence(timeout: 3), "a changed dose clears the words")
+
+        save.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "still 0: refused again")
+        let unit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Unit")).firstMatch
+        unit.tap()
+        let other = app.buttons["mg"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5), "the units open")
+        other.tap()
+        XCTAssertTrue(words.waitForNonExistence(timeout: 3), "a changed unit clears the words")
+    }
+
     @MainActor
     func testAMedicineRowOpensItsSheetFirstTime_US73_AC17() throws {
         let app = launch()
