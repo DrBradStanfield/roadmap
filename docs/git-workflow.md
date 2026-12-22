@@ -187,7 +187,7 @@ Brad 2026-11-13. Each PR gets one review round, chosen by what it touches:
 | Clinical, record save/merge/FHIR, security, privacy, agent contract | A fresh `adversary` and Neon together, once; Astra as the further review, and in Neon's place on a change Neon built (US-40 AC22, AC23, AC26) |
 | Visible UI | Its class's review, plus a design review from real-WebKit screenshots |
 | Tooling | One fresh `adversary` alone, no Neon (US-40 AC23) |
-| Byte-pure splits, docs | None; a byte-identity proof instead (docs: the diff itself) |
+| Byte-pure splits, docs | None; a byte-identity proof instead (docs: the diff itself; comment-only: plus one reader of the deleted lines, docs/review-format.md) |
 
 Hooks, guards and merge or ship tooling (`.claude/hooks/`, `tools/merge-gated.sh`, `tools/merge-batch.mjs`, `.github/workflows/auto-ship.yml`) count as agent contract and get the adversary plus Neon; "tooling" means other local scripts and docs tooling.
 

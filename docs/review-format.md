@@ -158,9 +158,9 @@ further round. **One round, by class** (Brad 2026-11-13; the class table: docs/g
 clinical, record save/merge/FHIR, security, privacy and agent-contract changes get a fresh adversary and Neon
 together, once (their one re-check: below); visible UI adds a design review from real-WebKit screenshots; tooling gets one adversary (hooks, guards and merge or ship tooling count as agent contract: docs/git-workflow.md § Reviews);
 byte-pure splits and docs get none, a byte-identity proof instead. A comment-only change also gets one reader of the
-deleted lines, who hunts for a lost source, warning or reason: a proof that the code is unchanged cannot see that. **Neon
+deleted lines (Neon, Astra or a fresh `adversary`, never the author), who hunts for a lost source, warning or reason: a proof that the code is unchanged cannot see that. **Neon
 and Astra never review what they built** (US-40 AC26): when Neon built the change, Astra takes its place in the round, the
-re-check and the final-head read, and `helper` is the further reader; when Neon built part of a checkpoint's batch, Astra
+re-check and the final-head read, and when either built it, `helper` is the further reader; when Neon built part of a checkpoint's batch, Astra
 reads that part. The `adversary` is always a fresh Opus, whoever built the change. Neon runs only beside the adversary on the
 classes above that name it, and at checkpoints (US-40 AC23); loops and cloud sessions use the fresh `adversary` alone. Only findings
 that risk data loss, security, privacy or clinical correctness are fixed before merge, and so is code the PR

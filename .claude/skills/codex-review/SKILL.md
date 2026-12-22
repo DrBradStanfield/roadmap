@@ -43,7 +43,8 @@ fresh Opus whoever built it. Run both from the main checkout, and name the workt
 agy -p "<brief>" --project claude_business --model gemini-4-neon-medium --mode accept-edits --add-dir <worktree>
 ```
 
-Neon edits files but its shell commands are refused, so the main session runs its tests.
+Neon edits files but its shell commands are refused, so the main session runs its tests. It can also
+reach the main checkout: check `git status --short` there afterwards.
 
 **The prompt names the subject.** The reviewer reads the live checkout
 itself: whatever is on disk, uncommitted and gitignored files included.
