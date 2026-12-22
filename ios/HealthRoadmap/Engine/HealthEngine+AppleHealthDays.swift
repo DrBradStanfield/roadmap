@@ -9,9 +9,14 @@ protocol HealthDaysDoor: Sendable {
 
 extension HealthEngine: HealthDaysDoor {
     func healthDays(_ request: HealthDaysRequest) async throws -> AppleHealthDaysAnswer? {
-        let json = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
-        guard let text = try await doorAppleHealthDaysJson(request: json) else { return nil }
+        guard let text = try await doorAppleHealthDaysJson(request: Self.json(request)) else { return nil }
         return try Self.readAppleHealthDaysJson(text)
+    }
+
+    /// Years of days take a while to encode: off the main thread and off the engine's queue.
+    @concurrent
+    private nonisolated static func json(_ request: HealthDaysRequest) async throws -> String {
+        String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
     }
 }
 

@@ -86,13 +86,16 @@ final class CloudSync: CloudPort {
     let reminders: ReminderScheduler?
     let engine: HealthEngine
     let emailReminders: ReminderCancelClient
-    private let store: RecordStore
+    let healthDays: HealthDaysMemory
+    let store: RecordStore
     private let oauth: OAuthClient
     private let files: SyncFiles
     private let phone: PhoneFiles
 
-    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient, reminders: ReminderScheduler? = nil, emailReminders: ReminderCancelClient = ReminderCancelClient()) {
+    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient, reminders: ReminderScheduler? = nil, emailReminders: ReminderCancelClient = ReminderCancelClient(),
+         healthDays: HealthDaysMemory = HealthDaysMemory()) {
         self.reminders = reminders
+        self.healthDays = healthDays
         self.emailReminders = emailReminders
         self.engine = engine
         self.store = store

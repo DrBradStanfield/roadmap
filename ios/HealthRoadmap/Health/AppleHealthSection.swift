@@ -22,7 +22,7 @@ struct AppleHealthSection: View {
                         Label("Connect Apple Health", systemImage: "heart.text.square")
                     }
                 }
-                if health.connected, let days, let provider = days.provider { HealthDaysRow(days: days, provider: provider) }
+                daysRow(connected: health.connected)
                 recordsRow(health)
             } header: {
                 SectionTitle.appleHealth()
@@ -39,12 +39,23 @@ struct AppleHealthSection: View {
             }
         } else if health != nil || live?.available == true {
             Section {
+                daysRow(connected: false)
                 if let health { recordsRow(health) }
             } header: {
                 SectionTitle.appleHealth()
             } footer: {
                 if live?.available == true { Text(cardsLine) }
             }
+        }
+    }
+
+    /// Off is never out of reach: a switch that is on shows even while Apple Health is not connected (US-81 AC7).
+    static func showsDays(connected: Bool, isOn: Bool) -> Bool { connected || isOn }
+
+    @ViewBuilder
+    private func daysRow(connected: Bool) -> some View {
+        if let days, let provider = days.provider, Self.showsDays(connected: connected, isOn: days.isOn) {
+            HealthDaysRow(days: days, provider: provider)
         }
     }
 

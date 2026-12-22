@@ -182,4 +182,45 @@ describe('US-81 the iPhone\'s apple-health.json door', () => {
     expect(JSON.parse(await engine.appleHealthDaysJson('{"kind":"erase"}'))).toEqual({ kind: 'erased', warning: '' });
     for (const copy of copies.values()) expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false }, days: {}, meta: { eraseEpoch: 1 } });
   });
+
+  it('AC6 AC7 a Drive token that lapses after the copies are found is refreshed for each read and write', async () => {
+    const drive = new FakeDrive();
+    drive.put(await recordWith([], 'web'));
+    const { engine, state } = await phone(drive);
+    const { erase } = JSON.parse(await engine.cloudOpen('google-drive', 'phone-a', false, false)) as { erase: string };
+    const box = new FakeDropbox();
+    const other = await openOn(box);
+    await other.ask('turnOn');
+    await other.save({ days: { [day]: { steps: 100 } } });
+    const full = box.health!.text.replaceAll(other.erase.slice(1, -1), erase.slice(1, -1));
+    const copy = { text: full, version: 1 };
+    let tokens = 1;
+    let lapseAtPatch = false;
+    const lapse = () => { drive.bearer = state.refreshedToken = `token-${++tokens}`; };
+    const answer = drive.answer.bind(drive);
+    drive.answer = (url, headers, body, method) => {
+      const u = new URL(url);
+      const ok = (json: unknown) => ({ status: 200, headers: {}, body: JSON.stringify(json) });
+      const mine = u.pathname.endsWith('/copy-1');
+      if (mine && method === 'PATCH' && lapseAtPatch) {
+        lapseAtPatch = false;
+        lapse();
+      }
+      if (headers.authorization !== `Bearer ${drive.bearer}`) return answer(url, headers, body, method);
+      if (u.searchParams.get('q')?.includes('apple-health.json')) {
+        lapse();
+        return ok({ files: [{ id: 'copy-1' }] });
+      }
+      if (!mine) return answer(url, headers, body, method);
+      if (method === 'PATCH') Object.assign(copy, { text: body, version: copy.version + 1 });
+      return u.searchParams.get('alt') === 'media' ? { status: 200, headers: {}, body: copy.text } : ok({ version: String(copy.version), name: 'apple-health.json' });
+    };
+    const turnOff = async () => JSON.parse(await engine.appleHealthDaysJson(JSON.stringify({ kind: 'turnOff', erase }))) as object;
+    expect(await turnOff()).toEqual({ kind: 'off' });
+    expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false }, days: {} });
+    copy.text = full;
+    lapseAtPatch = true;
+    expect(await turnOff()).toEqual({ kind: 'off' });
+    expect(JSON.parse(copy.text)).toMatchObject({ sharing: { on: false }, days: {} });
+  });
 });

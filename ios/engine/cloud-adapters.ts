@@ -188,8 +188,16 @@ export class PhoneCloudAdapter implements StorageAdapter {
     return written;
   }
 
-  appleHealthCopies(): Promise<StorageAdapter[]> {
-    return this.run(async (cloud) => (cloud instanceof DriveAdapter ? cloud.appleHealthCopies() : [this]));
+  async appleHealthCopies(): Promise<StorageAdapter[]> {
+    const ids = await this.run(async (cloud) => (cloud instanceof DriveAdapter ? cloud.appleHealthCopyIds() : null));
+    return ids === null ? [this] : ids.map((id) => ({
+      id: this.id,
+      label: this.label,
+      read: (name) => this.run((cloud) => (cloud instanceof DriveAdapter ? cloud.readCopy(id) : cloud.read(name))),
+      write: (name, body, expected) => this.run((cloud) => (cloud instanceof DriveAdapter ? cloud.writeCopy(id, body, expected) : cloud.write(name, body, expected))),
+      readDocument: (ref, signal) => this.readDocument(ref, signal),
+      writeDocument: (ref, bytes) => this.writeDocument(ref, bytes),
+    }));
   }
 
   readDocument(ref: string, signal?: AbortSignal): Promise<Blob> {

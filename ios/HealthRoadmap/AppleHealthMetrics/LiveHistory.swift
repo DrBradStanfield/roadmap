@@ -138,6 +138,10 @@ actor LiveHistory {
     /// Brings the kept sleep up to date (samples added or removed by id since the kept anchor;
     /// every sample from 2014 the first time) and returns its nights.
     func refreshNights(_ store: any LiveHealthStore, now: Date, calendar: Calendar) async throws -> [SleepNight] {
+        LiveMaths.nights(try await refreshSleep(store), calendar: calendar)
+    }
+
+    func refreshSleep(_ store: any LiveHealthStore) async throws -> [SleepSegment] {
         let begun = epoch
         let segments: [SleepSegment]
         let anchor: Data?
@@ -166,7 +170,7 @@ actor LiveHistory {
                 write(file, to: Self.sleepFile)
             }
         }
-        return LiveMaths.nights(segments, calendar: calendar)
+        return segments
     }
 
     // MARK: The days saved to the person's own cloud (US-81)

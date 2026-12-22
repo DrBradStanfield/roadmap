@@ -93,6 +93,7 @@ final class AppleHealthDays {
         guard answer == .mine else { return }
         await forgetConsent()
         remember(here)
+        memory.zones = memory.zones ?? HealthZones(live.calendar.timeZone, at: live.now())
         await save()
     }
 
@@ -101,13 +102,14 @@ final class AppleHealthDays {
     /// What changed since the last save, at most once an hour (AC4). Nothing is queued: a save that fails is
     /// tried again when the app next comes forward.
     func save() async {
-        guard !saving, let consent, consent == here, !phase.busy, memory.due(live.now()), let ticket = live.ticket() else { return }
+        noteZone()
+        guard !saving, let consent, consent == here, !phase.busy, memory.due(live.now()), let zones = memory.zones, let ticket = live.ticket() else { return }
         saving = true
         defer { saving = false }
         let (history, now) = (live.history, live.now())
         let wipe = await history.wipes
         var saved = await history.savedDays() ?? SavedDays()
-        guard let reads = try? await HealthDays.read(live.reader(ticket), history, since: saved, now: now, calendar: live.calendar) else { return }
+        guard let reads = try? await HealthDays.read(live.reader(ticket), history, since: saved, now: now, zones: zones) else { return }
         let change = await Self.change(reads, since: saved)
         let holds = { self.live.holds(ticket) && self.consent == consent && self.here == consent }
         guard holds() else { return }
@@ -125,6 +127,12 @@ final class AppleHealthDays {
         }
         saved.take(reads)
         await history.keepSaved(saved, after: wipe)
+    }
+
+    private func noteZone() {
+        guard var zones = memory.zones else { return }
+        zones.note(live.calendar.timeZone, at: live.now())
+        if zones != memory.zones { memory.zones = zones }
     }
 
     @concurrent

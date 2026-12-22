@@ -4,12 +4,15 @@ import SwiftUI
 enum HealthDaysText {
     static func title(_ provider: String) -> String { "Save your Apple Health days to \(provider)?" }
     static func body(_ provider: String) -> String {
-        "Your resting heart rate, VO2 max, steps and sleep, one entry per day, for all the days Apple Health has. They go to your own \(provider) folder, in apple-health.json, and show on your plan's website when you sign in there. Dr Brad never receives them. You can turn this off at any time, which empties the file."
+        "Your resting heart rate, VO2 max, steps and sleep, one entry per day, for all the days Apple Health has. They go to your own \(provider), in a file called apple-health.json, and show on the website when you connect the same \(provider) there. Dr Brad's server never receives them. You can turn this off at any time, which empties the file."
     }
     static let agree = "Save them"
     static let decline = "Not now"
-    static let takeOver = "Your other iPhone saves these. Use this one instead?"
+    static let takeOver = "Save from this iPhone from now on?"
+    static let takeOverBody = "These days are already being saved, from another iPhone or from this app before it was reinstalled. Days already saved are kept."
     static let takeOverAgree = "Use this iPhone"
+    /// Health-core's words (erase-outcome.ts) for a file that was not reached.
+    static let eraseUnreached = "Any Apple Health data saved in your cloud folder could not be deleted just now. Delete all your data again to finish."
     static func row(_ provider: String) -> String { "Save Apple Health days to \(provider)" }
     static func kept(_ provider: String) -> String {
         "From Apple Health. Kept on this iPhone, and saved by day to your own \(provider) in apple-health.json. Not in your record."
@@ -18,8 +21,8 @@ enum HealthDaysText {
         switch problem {
         case .notRead: "\(provider) could not be read, so nothing changed. Try again."
         case .notTurnedOn: "This could not be turned on. Try again."
-        case .notTurnedOff: "This could not be turned off, so it is still on and the file is not emptied. Try again."
-        case .otherPhone: "Your other iPhone saves these now, so this one stopped."
+        case .notTurnedOff: "This could not be turned off just now, so it is still on. Try again."
+        case .otherPhone: "Another iPhone saves these now, so this one stopped."
         }
     }
 }
@@ -71,7 +74,7 @@ struct HealthDaysCard: View {
                 Text(offer == .takeOver ? HealthDaysText.takeOver : HealthDaysText.title(provider.label))
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text(HealthDaysText.body(provider.label))
+                Text(offer == .takeOver ? HealthDaysText.takeOverBody : HealthDaysText.body(provider.label))
                     .foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -104,14 +107,18 @@ struct HealthDaysCard: View {
     }
 }
 
-/// Saves when the record opens and whenever the app comes forward.
+/// Saves when the record opens and whenever the app comes forward; a synced record pays an erase's owed emptying.
 struct SavesHealthDays: ViewModifier {
     let days: AppleHealthDays
+    let sync: CloudSync
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         content
             .onChange(of: days.isOn, initial: true) { _, on in if on { save() } }
+            .onChange(of: sync.status, initial: true) { _, status in
+                if case .synced = status { Task { await sync.payHealthDaysErase() } }
+            }
             .onChange(of: scenePhase) { _, phase in if phase == .active { save() } }
     }
 

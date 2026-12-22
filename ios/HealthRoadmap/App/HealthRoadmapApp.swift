@@ -15,7 +15,7 @@ struct HealthRoadmapApp: App {
             case .ready(let parts):
                 RootView(engine: parts.engine, store: parts.store, sync: parts.sync, chat: parts.chat)
                     .environment(parts.reminders).environment(parts.reminderTaps).environment(parts.health).environment(parts.eraser).environment(parts.live).environment(parts.days)
-                    .modifier(SavesHealthDays(days: parts.days))
+                    .modifier(SavesHealthDays(days: parts.days, sync: parts.sync))
                     .task { await parts.sync.start() }
                     // Initial: the app may have come on screen while its parts were built.
                     .onChange(of: scenePhase, initial: true) { _, phase in follow(phase, parts) }

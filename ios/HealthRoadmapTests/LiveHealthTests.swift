@@ -1366,6 +1366,21 @@ final class FakeLiveStore: LiveHealthStore, @unchecked Sendable {
         }
     }
 
+    /// Each kept point is one sample at its start.
+    func days(_ metric: LiveMetric, from start: Date, to end: Date, in calendar: Calendar) async throws -> [LivePoint] {
+        try await wait()
+        return try with { state in
+            state.reads += 1
+            if state.locked { throw HealthStoreError.locked }
+            try count(metric, &state)
+            let samples = state.empty.contains(metric) ? [] : (state.days[metric] ?? []).filter { $0.start >= start && $0.start < end }
+            return Dictionary(grouping: samples) { calendar.startOfDay(for: $0.start) }.sorted { $0.key < $1.key }.map { day, points in
+                let total = points.compactMap(\.value).reduce(0, +)
+                return LivePoint(start: day, value: metric.aggregation == .sum ? total : total / Double(points.count))
+            }
+        }
+    }
+
     func latest(_ metric: LiveMetric) async throws -> (value: Double?, date: Date)? {
         with { $0.latestCalls += 1 }
         try await wait()
