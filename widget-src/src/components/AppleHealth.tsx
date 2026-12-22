@@ -43,7 +43,15 @@ export function useAppleHealth(panel: RefObject<HTMLDivElement>, enabled: boolea
 
 function Source({ updated }: { updated: string }) {
   const when = new Date(updated).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  return <span className="md-row-meta"><span>From Apple Health</span> · <time dateTime={updated}>Updated {when}</time></span>;
+  return <span className="md-row-meta"><span>From Apple Health</span> · <time className="md-row-date" dateTime={updated}>Updated {when}</time></span>;
+}
+
+function Latest({ card, className, unitClass }: { card: AppleHealthCard; className: string; unitClass: string }) {
+  if (card.key === 'sleep') return <span className={className}>{card.latest.text}</span>;
+  return <>
+    <span className={className}>{card.latest.text.slice(0, -card.unit.length - 1)}</span>{' '}
+    <span className={unitClass}>{card.unit}</span>
+  </>;
 }
 
 export function AppleCards({ cards, open }: { cards: AppleHealthCard[]; open: FormSlots['rows']['open'] }) {
@@ -59,7 +67,7 @@ export function AppleCards({ cards, open }: { cards: AppleHealthCard[]; open: Fo
         </span>
         <RowTrend points={card.trend} tint={card.tint}/>
         <span className="md-row-reading">
-          <span className="md-row-value">{card.latest.text}</span>
+          <Latest card={card} className="md-row-value" unitClass="md-row-unit"/>
           {card.band && <span className="md-row-meta">{card.band}</span>}
         </span>
       </button>
@@ -87,7 +95,8 @@ export function AppleHistory({ card, close }: { card?: AppleHealthCard; close: (
       <button type="button" className="md-back" onClick={close}>‹ Back</button>
       <h3 ref={title} tabIndex={-1} className="health-section-title md-page-title">{card.title}</h3>
       <p className="md-page-latest">
-        <span className="md-page-latest-value">{card.latest.text}</span> {card.band}
+        <Latest card={card} className="md-page-latest-value" unitClass="md-page-latest-unit"/>
+        {card.band && <span className="md-page-latest-day">{card.band}</span>}
         <span className="md-page-latest-day">{formatShortDate(card.latest.day)}</span>
       </p>
       <Source updated={card.updated}/>

@@ -60,7 +60,7 @@ export function RowTrend({ points, tint, width = TREND_WIDTH, height = 18, band 
   const { coords, line, area } = trendGeometry(points, undefined, width, drawn, drawn);
   const [lastX, lastY] = coords[coords.length - 1];
   return (
-    <svg className="md-row-trend" width={width} height={height} aria-hidden="true" focusable="false">
+    <svg className="md-row-trend" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={tint} stopOpacity="0.125"/>
