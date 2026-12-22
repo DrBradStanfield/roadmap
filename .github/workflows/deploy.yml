@@ -428,8 +428,19 @@ jobs:
       # ---------- Fly (both apps; canary = a boot-crashing image never reaches serving machines) ----------
       # SHA-pinned (audit MED-4): @master on a secret-bearing job is a supply-
       # chain hole. This SHA = tag v1/1.6.
+      # flyctl 0.5.40 gives up on the canary's removal after about 10 s; ours takes 11 to 14 s (run 51163265506).
+      # Until 26 December 2026 (UTC) use 0.5.38, then the latest again: delete this step and `with:` after that day.
+      - name: Pick the flyctl version
+        id: flyctl
+        if: inputs.surfaces != 'shopify-only'
+        run: |
+          version=latest
+          if [[ "$(date -u +%F)" < 2026-12-26 ]]; then version=0.5.38; fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # v1 / 1.6
         if: inputs.surfaces != 'shopify-only'
+        with:
+          version: ${{ steps.flyctl.outputs.version }}
 
       - name: Fly deploy — health-tool-app (commerce)
         if: inputs.surfaces != 'shopify-only'
