@@ -175,7 +175,7 @@ the source of truth; never commit the `.html`: Pages builds it, US-64 AC11).
   and your recommendation with its reason. Never a bare "accept X?" or "see above"; assume he remembers nothing.
 - **Say "I don't know" over guessing** — a confident wrong answer is worse, especially clinically.
 - **Every feature/behavior change includes unit tests**; bug fix = failing test first. A test checks what the
-  caller sees: one that would still pass if every function returned nothing gets thrown out. Run your touched test files yourself, or in a subagent when the run is long.
+  caller sees: one that would still pass if every function returned nothing gets thrown out. Run your touched test files yourself, or in a subagent when the run is long. Run the tests for what changed once. Don't re-run passing tests or add checks nobody asked for.
 - **A mode is one named state (Brad 2026-11-10):** a flow with modes (saving, reading, sending, reviewing) holds one
   discriminated union that carries its own data, changed only through a pure `transition(state, event)` with a table
   test. Never add a boolean, ref or timer beside it to encode a mode. Synchronous claim refs stay. Plain view state
@@ -186,7 +186,7 @@ the source of truth; never commit the `.html`: Pages builds it, US-64 AC11).
 - **Verify beyond tests:** UI/CSS/Liquid via Chrome DevTools MCP AND real
   WebKit (`tools/webkit-verify.mjs` — Chrome mobile emulation is Blink and
   misses iOS bugs; theme CSS only reproduces LIVE), live at the checkpoint (docs/git-workflow.md). Traps: docs/gotchas.md.
-- **If an approach is failing, stop and re-plan.**
+- **If an approach is failing, stop and re-plan.** Do what was asked. List other work at the end instead of starting it.
 - **Every gotcha gets archived, same commit as the fix** — symptom / root
   cause / fix / evidence commit, in the docs/gotchas.md archive. Promote to
   the curated list below ONLY if silent (no error, no test catches it) or
