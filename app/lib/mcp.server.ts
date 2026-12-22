@@ -66,9 +66,8 @@ export const INSTRUCTIONS =
   'own yes and carrying their words as approval, does it.' + DOCUMENT_TEXT_NOTE + SI_NOTE + OPEN_SOURCE_NOTE;
 
 /**
- * Folder nudge limits (US-37): Dropbox root listing runs under a short timeout
- * so errors or timeouts leave reads untouched. 2s exceeds a normal Dropbox page
- * without delaying readers; 200 entries is 20x the names a nudge displays.
+ * Listing overlaps the read but can delay the response until the two-second timeout.
+ * Listing errors skip the nudge. 200 entries is 20x the names a nudge displays.
  */
 export const FOLDER_LIST_TIMEOUT_MS = 2_000;
 export const FOLDER_LIST_MAX_ENTRIES = 200;
@@ -77,8 +76,8 @@ export const FOLDER_LIST_MAX_ENTRIES = 200;
 export type AdapterFactory = (provider: McpProvider, accessToken: string) => StorageAdapter;
 
 /**
- * Provider comes only from the sealed bearer token, never from tool arguments
- * (design §4, tenant isolation). Drive's adapter includes §7 conflict handling.
+ * Tool arguments must never select the user, record file or provider.
+ * The sealed bearer token selects the provider. Drive's adapter includes §7 conflict handling.
  */
 const REAL_ADAPTER: AdapterFactory = (provider, token) =>
   provider === 'google' ? new DriveAdapter(token) : new DropboxAdapter(token);
@@ -155,8 +154,7 @@ async function callHostedTool(
 
   const provider = providerLabel(token.provider);
 
-  // Record-free tools open nothing so report_feedback still works when the cloud
-  // provider is unreachable or disconnected.
+  // report_feedback must work without minting a provider access token.
   let accessToken = '';
   if (RECORD_FREE_TOOLS.has(name)) {
     const refusal = charge ? chargeTool(token, name) : null;
@@ -256,6 +254,7 @@ function withFolderNudge(answer: ToolAnswer, listed: StoredFile[], file: Roadmap
   return { ...answer, structured, text: JSON.stringify(structured) };
 }
 
+// Identify the assistant only by its pinned client-table label.
 export function mcpClientLabel(clientId: string): McpClientLabel {
   return KNOWN_CLIENTS.get(clientId)?.label ?? 'other';
 }
@@ -275,6 +274,7 @@ function countToolCall(
   const published: readonly string[] = knowledgeToolsEnabled() ? [...MCP_TOOL_NAMES, ...MCP_KNOWLEDGE_TOOL_NAMES] : MCP_TOOL_NAMES;
   if (!published.includes(tool)) return;
   // Only refusals carry a reason, constrained to the closed vocabulary (US-32 AC29); a refused confirm adds its kind.
+  // Map unknown refusal reasons to 'other' so free text never reaches telemetry.
   const why = outcome === 'refused' ? { reason: isRefusalReason(refusal.reason) ? refusal.reason : 'other', ...(refusal.confirmReason ? { confirmReason: refusal.confirmReason } : null) } : null;
   void recordServerEvent('mcp_tool_call', { tool: tool as McpToolName, client: mcpClientLabel(clientId), outcome, ...why, ...(step ? { step } : null) });
 }
@@ -302,7 +302,7 @@ function writesRecord(name: string, args: unknown): boolean {
  * and error codes match the stdio server.
  */
 function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
-  // When disabled, omit knowledge tools and instructions (US-41 AC6).
+  // When disabled, omit knowledge tools and KNOWLEDGE_NOTE. Keep INSTRUCTIONS.
   const knowledge = knowledgeToolsEnabled();
   let ended = false;
   return {

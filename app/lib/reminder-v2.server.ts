@@ -9,7 +9,7 @@
  * The capability token is minted at opt-in and also saved in the user's cloud
  * file so it follows them across devices. It is stored raw, not hashed, because
  * the cron embeds it in each email's unsubscribe link. The token can only touch
- * the reminder schedule.
+ * the reminder schedule. Revoke and reissue a leaked reminder token.
  *
  * Email verification (no storage credential ever reaches this server):
  *  - google-drive: signed ID token verified via Google's tokeninfo endpoint
@@ -104,6 +104,7 @@ export type Enrolment = { isNew: true; token: string } | { isNew: false; token?:
  * Refreshes can refill an address-lane tombstone (re-consent); Google-verified
  * rows are excluded by the UPDATE filter. `isNew` drives the one-time
  * plan-ready email, opt-in count, and this lane's only token handout.
+ * Anyone knowing the address can also refill its tombstone. Reminder cooldowns and one-click unsubscribe bound the risk.
  * 'google-drive' is excluded from `provider` because only upsertVerifiedOptin
  * may write it.
  */
@@ -122,6 +123,7 @@ export async function enrolByEmail(
 
   if (data) {
     // Do not overwrite a Google-verified row's schedule (US-23 AC7): its owner pushes by token.
+    // Filter verified rows in the UPDATE so both lanes give the same reply and database round trips.
     const { error: updateError } = await requireAdmin()
       .from('reminder_optin_v2')
       .update({ schedule: ensureAnnualFloor(schedule), updated_at: new Date().toISOString() })
@@ -136,6 +138,7 @@ export async function enrolByEmail(
 }
 
 /**
+ * Concurrent callers must receive the same winning token. Only the creator gets isNew.
  * Google-verified enrolment: the signed ID token proves inbox ownership.
  * Always returns the token so a new device can push schedules and toggle off.
  * Cooldowns (`last_sent`) are never overwritten. Keeps the existing token only
@@ -322,7 +325,8 @@ export async function getOptinsBatch(
 /** How long a switched-off row keeps its address and token before deletion. */
 export const TOMBSTONE_TTL_DAYS = 90;
 
-/** Ids per tombstone DELETE: 100 uuids keep its URL near 4 KB. */
+// Batch deletes because PostgREST puts the IDs in the URL.
+// 100 UUIDs keep the URL near 4 KB.
 const TOMBSTONE_DELETE_BATCH = 100;
 
 /**

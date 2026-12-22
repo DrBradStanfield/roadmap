@@ -49,9 +49,9 @@ export const PRODUCT_EVENT_NAMES = [
   // A rejected unit prevents the write. Only catalogue key and unit spelling,
   // never the value. Spellings inform the catalogue (US-21).
   'lab_unit_refused',
-  // A refused core blood test blocks the upload save. Send a MEASUREMENT_REFUSAL_REASONS
-  // code and a METRIC_TYPES id only where MEASUREMENT_REFUSALS_WITH_METRIC permits it.
-  // Never send a value or printed name (US-35 AC17).
+  // Refused core blood test row is skipped at upload save (not written). Send a
+  // MEASUREMENT_REFUSAL_REASONS code and METRIC_TYPES id only where
+  // MEASUREMENT_REFUSALS_WITH_METRIC permits it. Never send a value or printed name (US-35 AC17).
   'measurement_refused',
   // Plan-ready email events (US-22).
   'report_email_sent',
@@ -229,8 +229,9 @@ const UNIT_CONSTRUCTIONS = new RegExp(`${POWER_OF_TEN.source}|\\/1\\.73(?: ?m[2�
 /** Consume the multiplier in x10^9 so x is never checked as a unit word. */
 const MULTIPLIED_CONSTRUCTIONS = new RegExp(`[xX×]?(?:${UNIT_CONSTRUCTIONS.source})`, 'g');
 
-/** Keep catalogue and UNIT_DEFS spellings plus lab terms in English, Polish, German,
- * Spanish, Portuguese and French. Never allow flags or result words. */
+/** Lower-case words only (matched after toLowerCase). Keep catalogue and UNIT_DEFS
+ * spellings plus lab terms in English, Polish, German, Spanish, Portuguese and French.
+ * Never allow flags or result words. */
 const UNIT_ATOMS = new Set([
   'mol', 'mmol', 'µmol', 'umol', 'nmol', 'pmol', 'fmol',
   'g', 'gm', 'kg', 'mg', 'µg', 'ug', 'mcg', 'ng', 'pg', 'fg',

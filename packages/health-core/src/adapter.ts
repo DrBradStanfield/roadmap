@@ -39,7 +39,7 @@ export class LostUpdateError extends ConflictError {
  * describeStorageFailure shows hint as the next action on the second line.
  * Use the provider's HTTP status and reason without parsing message text.
  * A revoked grant requires sign-in. Never retry reconnect failures (US-09 AC30).
- * Rate limits can pass, including some 403s. Override the default forbidden reason.
+ * Rate limits can pass and are retried, including some 403s. Override the default forbidden reason.
  * Log-off can stop device writes. Do not report writes-stopped (US-09 AC2c).
  *
  * Set outcome at the failure site. Never infer it from error names, text or

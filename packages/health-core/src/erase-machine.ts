@@ -13,11 +13,11 @@
  * cause every save to fail. The first load must still show something. If its
  * identity moved, show it without dispatching read and retry the arrival at loaded
  * (US-34 AC4). Dispatch loaded with the last page write or on first-read failure.
- * Only a successful first read enables saves. Failure still allows Delete and
- * pending remote reads, but saves stay disabled until reload.
- *
- * `unreachable` (idle, the first read shown, failed) is what the page will
- * tell the person (H39 PR 2); a failed first read (L2) keeps its own note.
+ * idle means this tab has no erase in progress. erasing lasts from own-start
+ * until own-end or own-failed.
+ * read is pending until the first load finishes, shown if the record was
+ * displayed and failed if the first read failed. Saves stay off until shown.
+ * Failure still allows Delete and remote reads, but saves need a reload.
  *
  * shows reads memory within the requesting turn. Cloud polling runs separately.
  * If shows ever uses the network, decide how to handle a stalled read or timeout.
@@ -30,14 +30,13 @@
  * once per remote identity that reaches the screen. Dispatch committed in the
  * layout effect that updates the store mark (US-16 AC2d).
  *
- * - L1, a heard erase whose read fails. The person sees the old record,
- *   whole; the store is at the new erase, so every save from the screen is
- *   refused. The first refusal under each erase says WRITE_REFUSED, and
- *   every refused save while the erase is heard re-reads (Q3). Ends with: that re-read, the next arrival, own-start, any
- *   whole re-read (upload, refused, left), or a reload. While its latest
- *   read has failed the machine holds `unreachable` (H39). Residual until
- *   H39 PR 2 shows it: a second refused save under the same erase loses its
- *   typed value with no words.
+ * A failed read of a heard erase leaves the old record in memory. Saves
+ * against it fail. After the first record is shown, `unreachable` hides it
+ * while the latest remote read has failed, even during Delete. A failed
+ * first read has its own notice.
+ * While idle, every refused save with a heard erase retries the read.
+ * Only the first refusal per erase alerts with WRITE_REFUSED. Another
+ * refusal can lose the typed value without another alert.
  */
 
 import { epochOf } from './erase-identity';
@@ -54,14 +53,18 @@ interface EraseCommon {
   shown: EraseIdentity;
   /** Track origin separately. An already counted remote erase leaves pending null. */
   shownBy: 'own' | 'remote';
-  /** Only an arrival proves another writer. A read can see our own erase before flush. */
+  /** Only an arrival proves another writer. A read can see our own erase before flush.
+   * A completed read clears heard while idle after first load. own-end clears it
+   * unless the heard epoch is higher than the ending epoch. */
   heard: null | { identity: EraseIdentity; reach: Reach };
   /** Last issued read id. */
   reads: number;
   said: ReadonlySet<EraseIdentity>;
   counted: ReadonlySet<EraseIdentity>;
+  /** Remote erase now shown, counted on committed (never own or already counted). */
   pending: EraseIdentity | null;
 }
+/** `refused` holds the first erase identity under which a save was refused during this erase, or null. */
 type Erasing = EraseCommon & { phase: 'erasing'; refused: EraseIdentity | null };
 export type EraseState = (EraseCommon & { phase: 'idle' }) | Erasing;
 

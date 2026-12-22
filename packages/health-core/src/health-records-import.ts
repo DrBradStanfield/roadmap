@@ -14,8 +14,8 @@
  * Rules in order:
  *  - Known versions (including entered-in-error and markers) never land again;
  *    a withdrawal still flips an active copy brought back by merge unless newer.
- *  - Versions not later than any existing row for the identity (by lastUpdated,
- *    else whole-number versionId) are stale and ignored.
+ *  - Ignore older versions by lastUpdated, else whole-number versionId.
+ *    Equal stamps block replacement but permit withdrawal. Unordered versions are not stale.
  *  - `entered-in-error` withdraws the active row and records a marker (AC7).
  *  - Only `final`, `amended`, and `corrected` land; other statuses are not read.
  *  - Versions dated only by `issued` keep their existing day (AC3).
@@ -24,10 +24,9 @@
  *    preserving user edits or rejections, except after a lab withdrawal (AC5, AC8).
  *  - A newer version with different content replaces an active row as a FHIR
  *    correction (AC6).
- *  - Import is source of truth: corrects a conflicting typed, uploaded, or
- *    other-source row on the same (metric, day), and appends nothing if equal
- *    (AC9). A row that won a merge without correcting the newest landed version
- *    is treated as such a conflict.
+ *  - Import corrects a conflicting typed, uploaded or other non-Health Records
+ *    row on the same (metric, day) (AC9). Equal rows normally append nothing.
+ *    Another Health Records source keeps its slot. An equal merge conflict can still append a version marker.
  * Unreadable results (AC4) are counted, never guessed.
  */
 import * as z from './zod';
@@ -56,6 +55,7 @@ export const HEALTH_RECORDS_RULES_VERSION = 4;
 
 /**
  * LOINC code to core blood test (`CORE_BLOOD_UNITS`) or lab catalogue key.
+ * Mapping sources include LOINC 2.83 via NLM Clinical Tables (LONG_COMMON_NAME and PROPERTY) and tx.fhir.org CodeSystem/$lookup. Brad reviews the list before merge.
  * The printed unit, not the LOINC code, chooses conversion (HL7's lipid example
  * files HDL under mass code 2085-9 in mmol/L). No glucose: plain serum glucose
  * does not specify fasting.
@@ -358,6 +358,7 @@ export function importHealthRecords(
     // row ids (AC5), so any copy counts.
     const landed = newest(mine.filter((at) => !isMarkerId(String(rows[at].externalId))));
     const copies = new Set(mine.filter((at) => landed !== undefined && rows[at].externalId === rows[landed].externalId).map((at) => rows[at].id));
+    // A correction of an older version that wins over a newer lab amendment also counts as a lost merge.
     const lostMerge = established !== undefined && active === undefined && old !== undefined && !correctsRow(rows, old, copies);
     // AC5, AC8: the same value, unit and comparator as the result holds now: a
     // marker only; the person's rejection or hand edit stands.

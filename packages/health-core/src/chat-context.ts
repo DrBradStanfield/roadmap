@@ -12,6 +12,8 @@
  * `profile.alcohol` (US-60) maps to 'does not drink' or 'drinks'. A PSA point's
  * `raisedBefore` boolean (US-06 AC21 item 6) is derived by the client from the
  * full record, passed to the plan, and stripped from the model JSON.
+ * raisedBefore means an earlier PSA was at least 4.0. The flag adds no earlier value or date.
+ * labEgfr, labEgfrDate and labEgfrOutdated feed the plan. Only derivedValues.eGFR reaches the prompt.
  */
 import * as z from './zod';
 import type { HealthInputs, HealthResults, SuggestionInputs } from './types';
@@ -138,6 +140,7 @@ function recordOf(payload: unknown, now = new Date()) {
   ])];
   const unitSystem: UnitSystem = raw.unitSystem === 'conventional' ? 'conventional' : 'si';
   const medicationRowsOnRecord = medicationRows(raw.medications);
+  // Pass numbers intact. Keep only listed options and real dates, with last-done dates no later than this month.
   const screenings = screeningsToInputs(screeningRows(raw.screenings), now);
   // Unlisted drug names become UNLISTED and doses outside (0, MAX_DOSE] become
   // null in prompt JSON. buildChatContextJson passes raw names/doses to the plan,
@@ -170,6 +173,7 @@ function contextJson(r: RecordParts, age: number | undefined, derivedValues: Der
   missingInputs?: string[]; currentSuggestions?: Array<{ id: string; category: string; priority: string; title: string; description?: string }>;
 } = {}): string {
   const { inputs, unitSystem, knownMinor, excludedFields, measurementHistory, hasHistory } = r;
+  // Clients select the latest value by clinical date. Snapshot values are SI regardless of display units.
   const latestValues: Record<string, string> = {};
   for (const field of LONGITUDINAL_FIELDS) {
     const limit = limitOf(inputs, field);
