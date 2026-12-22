@@ -52,12 +52,17 @@ struct ScreeningSheet: View {
                     ForEach(suggestions) { ScreeningPlanLine(suggestion: $0, full: true) }
                 }
             }
-            let (latest, past, others) = screening.sheet(data.screeningHistory?.value?[screening.id])
+            let history = data.screeningHistory?.value?[screening.id]
+            let (latest, past, others) = screening.sheet(history)
             if let current = latest {
                 Section(ScreeningText.latest) {
-                    plain(screening.methodField, current.method, shown: screening.methods.count > 1)
-                    plain(screening.dateField, current.date)
-                    plain(screening.resultField, current.result)
+                    if let line = screening.latestLine(history) {
+                        Text(line)
+                    } else {
+                        plain(screening.methodField, current.method, shown: screening.methods.count > 1)
+                        plain(screening.dateField, current.date)
+                        plain(screening.resultField, current.result)
+                    }
                     Button { route = .edit(current) } label: {
                         Label(ScreeningText.edit, systemImage: "pencil").frame(minHeight: 34, alignment: .leading)
                     }
