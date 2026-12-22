@@ -79,7 +79,7 @@ it('US-81 AC6 appends the unread warning to an existing cleanup warning', async 
 it.each(['unset', 'refused', 'failed', 'device'])('US-81 AC6 makes no Apple Health request for %s', async kind => {
   const { store, host } = cloud();
   const device = new LocalStorageAdapter();
-  if (kind === 'unset') delete host.canEraseAppleHealth;
+  if (kind === 'unset') delete host.eraseAppleHealth;
   if (kind === 'refused') host.ownsOffFileData = () => false;
   const read = vi.spyOn(store, 'read');
   const localRead = vi.spyOn(device, 'read');
