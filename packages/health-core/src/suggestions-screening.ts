@@ -75,7 +75,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
     }
 
     // ACS 2023 covers current and former smokers aged 50-80 with 20+ pack-years.
-    // Below 20 or past 80, keep abnormal CT follow-up until completed.
+    // Dr Brad's rule: below 20 or past 80, keep abnormal CT follow-up until completed.
     const lungSmoker = inAges(LUNG.cardAges, age, sex, LUNG.followupIgnoresUpperAge) && SCREENING_REFS.lungSmoker(screenings);
     if (lungSmoker && (!inAges(LUNG.cardAges, age, sex) || !SCREENING_REFS.lungPackYears(screenings))) {
       const followup = screenings.lungScreening && !notStarted(LUNG, screenings.lungScreening) && screenings.lungLastDate

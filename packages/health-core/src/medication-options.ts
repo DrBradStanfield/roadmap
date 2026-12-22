@@ -1,4 +1,4 @@
-// Clinical source: BPAC 2021 (https://bpac.org.nz/2021/statins.aspx).
+// Statin drugs, doses and potency only: BPAC 2021 (https://bpac.org.nz/2021/statins.aspx).
 
 export const STATIN_DRUGS: Record<string, { doses: number[]; unit: string }> = {
   atorvastatin: { doses: [10, 20, 40, 80], unit: 'mg' },

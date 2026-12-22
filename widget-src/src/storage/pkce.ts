@@ -1,6 +1,6 @@
 import { logOffId, type LogOffId, type SignInWrite } from '../lib/storage';
 
-// Keep OAuth tokens only in the browser.
+// Tokens are stored only in the browser. Drive's pass through our stateless endpoint, which must never store or log them.
 // RFC 7636 requires base64url without padding.
 function base64UrlEncode(bytes: ArrayBuffer): string {
   let str = '';

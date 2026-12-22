@@ -80,7 +80,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
     const value = rawInputs.psa ?? (inputs.psa !== undefined ? String(inputs.psa) : '');
     const psaDay = psaDate ?? today;
     const psaDayError = !psaDay || psaDay > today ? 'Choose a day up to today.' : null;
-    // One PSA per day. A new value for the same day replaces the previous one.
+    // One PSA per day. A new value for the same day corrects the saved row.
     const psaHeld = inputs.psa === undefined ? undefined
       : bloodTestHistory.find(m => m.metricType === 'psa' && dayOf(m.recordedAt) === psaDay);
     const psaMeasurement = newestUsablePsa(bloodTestHistory, new Date());

@@ -40,7 +40,7 @@ const TRIGLYCERIDES_FACTOR = 88.57; // mg/dL per mmol/L
 
 const APOB_FACTOR = 100; // mg/dL per g/L
 export const CREATININE_FACTOR = 88.4; // µmol/L per mg/dL
-// Interim only. Kronenberg et al., EAS consensus, Eur Heart J 2022 do not recommend a standard factor.
+// 2.5 is the interim factor EAS 2022 itself uses; it recommends no standard one (Kronenberg et al., Eur Heart J 2022).
 // ~2.0–2.5 by apo(a) isoform size (Marcovina & Albers, J Lipid Res 2016;57:526).
 const LPA_FACTOR = 2.5; // nmol/L per mg/dL
 
@@ -373,7 +373,7 @@ export const PSA_THRESHOLDS = {
 export const LPA_UNITS = ['nmol/L', 'mg/dL', 'mg/L'] as const;
 export type LpaUnit = (typeof LPA_UNITS)[number];
 
-// Normal below 75 nmol/L (30 mg/dL). Elevated at ≥125 nmol/L.
+// EAS 2022 pairs 30 mg/dL with 75 nmol/L and 50 mg/dL with 125 nmol/L.
 // ACC/AHA risk enhancer ≥50 mg/dL ≈ ≥125 nmol/L.
 export const LPA_THRESHOLDS = {
   normal: 75,

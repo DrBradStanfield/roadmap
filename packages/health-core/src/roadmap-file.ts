@@ -59,7 +59,7 @@ export interface RoadmapFileMeta {
    *  With full list coverage, keep losing rows whose root ids no erase listed. */
   eraseEpoch?: number;
   /** Stamp every epoch bump in ISO 8601 UTC, at least 1 ms past the last seen write.
-   *  Without list coverage, only measurements, labs and documents created at or after this instant survive from the losing copy. */
+   *  Without list coverage, only rows in merge.ts CREATED_STAMPS created at or after this instant survive from the losing copy. */
   erasedAt?: string;      // If both list coverage and timestamp are missing, none survive.
 }
 

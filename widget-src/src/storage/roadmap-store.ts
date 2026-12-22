@@ -176,7 +176,7 @@ export class RoadmapStore {
   }
 
   // `newValue` must be in the row's stored unit (SI for a core metric).
-  // Append on the same day with correctsId and mark the old row inactive.
+  // Append on the same day with correctsId and flip the old row to entered-in-error.
   correctValue(id: string, newValue: number, erase: string): CorrectStatus {
     // Only a running erase refuses the record's own stamp, even after the copy swaps.
     if (this.refuses(erase)) return this.refuses(this.eraseIdentity) ? 'erasing' : 'erased';
