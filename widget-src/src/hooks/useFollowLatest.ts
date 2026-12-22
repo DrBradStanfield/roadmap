@@ -15,7 +15,8 @@ const nearBottom = (el: HTMLElement) => distanceFromBottom(el) < NEAR_BOTTOM_PX;
  *  conversation from History, even mid-reply) files nothing under it. A list element is read when it
  *  mounts. Until there is a reading for the messages now shown (once another conversation's messages
  *  are in the same list: the panel's History drawer, New Chat, a choice made in another tab), the
- *  list is read as it stands, as before. */
+ *  list is read as it stands, as before. The button is set from the distance measured as each reading
+ *  is filed, after any follow, so it does not outlive the list it was measured on. */
 export function useFollowLatest(
   ref: React.RefObject<HTMLElement | null>,
   conversation: unknown,
@@ -26,6 +27,10 @@ export function useFollowLatest(
   const reader = useRef<{ el: HTMLElement | null; conversation: unknown; atBottom: boolean }>({ el: null, conversation: undefined, atBottom: false });
   const onScreen = useRef({ messages, conversation });
   if (onScreen.current.messages !== messages) onScreen.current = { messages, conversation };
+  const file = useCallback((el: HTMLElement, atBottom: boolean) => {
+    reader.current = { el, conversation: onScreen.current.conversation, atBottom };
+    setShowScrollBtn(distanceFromBottom(el) > NEAR_BOTTOM_PX); // React skips the render when the value is unchanged
+  }, []);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -33,21 +38,18 @@ export function useFollowLatest(
     const known = reader.current.el === el && reader.current.conversation === shown;
     const atBottom = known ? reader.current.atBottom : nearBottom(el);
     if (atBottom) el.scrollTop = el.scrollHeight;
-    reader.current = { el, conversation: shown, atBottom };
+    file(el, atBottom);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `changes` is the caller's dependency list
-  }, [ref, messages, ...changes]);
+  }, [ref, messages, file, ...changes]);
   // A list mounted with nothing else changed (the bubble's History, then Back) is read as it mounts,
   // before the next message can grow it. Runs after every render; it only acts on a new element.
   useEffect(() => {
     const el = ref.current;
-    if (el && reader.current.el !== el) reader.current = { el, conversation: onScreen.current.conversation, atBottom: nearBottom(el) };
+    if (el && reader.current.el !== el) file(el, nearBottom(el));
   });
   const onScroll = useCallback(() => {
     const el = ref.current;
-    if (!el) return;
-    const distance = distanceFromBottom(el);
-    reader.current = { el, conversation: onScreen.current.conversation, atBottom: distance < NEAR_BOTTOM_PX };
-    setShowScrollBtn(distance > NEAR_BOTTOM_PX); // React skips the render when the value is unchanged
-  }, [ref]);
+    if (el) file(el, nearBottom(el));
+  }, [ref, file]);
   return { showScrollBtn, onScroll };
 }

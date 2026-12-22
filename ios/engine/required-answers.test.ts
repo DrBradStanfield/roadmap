@@ -51,7 +51,9 @@ const full = {
     lab('total-1', 'total_cholesterol', 5.2, 'mmol/L', '2026-09-01'), lab('hdl-1', 'hdl', 1.3, 'mmol/L', '2026-09-01'),
     lab('ferritin-1', 'ferritin', 120, 'µg/L', '2026-09-01', { core: undefined, referenceLow: 30, referenceHigh: 300 }),
     lab('ferritin-0', 'ferritin', 110, 'mmol/L', '2026-03-01', { core: undefined })],
-  medications: sample.medications.map((row: object) => ({ ...row, doseValue: null, doseUnit: null })),
+  medications: [...sample.medications.map((row: object) => ({ ...row, doseValue: null, doseUnit: null })),
+    // US-79 AC35: a dose recorded in another unit sends that unit on its medicine row.
+    { id: 'pcsk9i-ml', medicationKey: 'pcsk9i', drugName: 'yes', doseValue: 1, doseUnit: 'mL', updatedAt: at('2026-06-01'), lamport: 1 }],
   medicationHistory: [{ id: 'statin-start', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg', changeType: 'started', updatedAt: at('2026-06-01'), lamport: 1 }],
   supplements: [supplement('vitamin_d', 'Vitamin D', 'active', '2026-01-01', '2026-01-01'), supplement('omega_3', 'Omega-3', 'stopped', '2025-01-01', '2026-02-01')],
   supplementHistory: [supplement('omega_3', 'Omega-3', 'active', '2025-01-01', '2025-01-01'), supplement('omega_3', 'Omega-3', 'stopped', '2025-01-01', '2026-02-01'),

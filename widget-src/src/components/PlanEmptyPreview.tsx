@@ -16,7 +16,7 @@ export function PlanEmptyPreview() {
       </div>
       <div className="plan-empty-example">
         <span className="plan-empty-example-label">Example suggestion</span>
-        <div className="suggestion-card priority-low plan-empty-example-card">
+        <div className="suggestion-card plan-empty-example-card">
           <div className="suggestion-body">
             <h4 className="suggestion-title">Increase potassium-rich foods</h4>
             <p className="suggestion-desc">Aim for 3,500–5,000mg of potassium daily from fruits, vegetables, and legumes. High potassium intake supports healthy blood pressure and cardiovascular function.</p>

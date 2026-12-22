@@ -1401,6 +1401,88 @@
         "drug": "bempedoic_acid_ezetimibe",
         "dose": 180
       }
+    },
+    {
+      "key": "pcsk9i",
+      "drug": "yes",
+      "dose": 1,
+      "doseUnit": "mL",
+      "held": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": {
+          "kind": "held",
+          "mg": 1
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": {
+          "kind": "held",
+          "mg": 1
+        }
+      },
+      "answer": "unchanged"
+    },
+    {
+      "key": "ezetimibe",
+      "drug": "ezetimibe",
+      "dose": 10,
+      "doseUnit": "mcg",
+      "listed": 10,
+      "held": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "held",
+          "mg": 10
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "held",
+          "mg": 10
+        }
+      },
+      "answer": {
+        "key": "ezetimibe",
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": 10
+      }
+    },
+    {
+      "key": "bempedoic_acid",
+      "drug": "bempedoic_acid",
+      "dose": 180,
+      "doseUnit": "mcg",
+      "change": "bempedoic_acid_ezetimibe",
+      "listed": 180,
+      "held": {
+        "status": "taking",
+        "drug": "bempedoic_acid",
+        "dose": {
+          "kind": "held",
+          "mg": 180
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": null
+      },
+      "answer": {
+        "key": "bempedoic_acid",
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": 180
+      }
     }
   ]
 }
