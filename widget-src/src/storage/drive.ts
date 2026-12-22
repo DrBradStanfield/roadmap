@@ -71,6 +71,11 @@ export class GoogleDriveAdapter implements SignInAdapter {
     if (cached) this.recordIds.add(cached);
   }
 
+  sameAccount(): boolean {
+    const stored = getSignIn<DriveTokens>(TOKENS_KEY);
+    return !!this.tokens && !!stored && (this.tokens.refreshToken ?? this.tokens.accessToken) === (stored.refreshToken ?? stored.accessToken);
+  }
+
   isConnected(): boolean {
     return this.stored !== null;
   }
@@ -287,7 +292,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
     // and only while it still names a live file (SE-6).
     const fileId = (await this.findFileId(fileName)) ?? (await this.liveCachedFileId(fileName));
     if (!fileId) return { body: null, version: null };
-    this.rememberFileId(fileName, fileId);
+    if (fileName !== APPLE_HEALTH_FILE_NAME) this.rememberFileId(fileName, fileId);
     // Version BEFORE bytes: a writer landing mid-download then conflicts at
     // write time instead of handing us their version on our stale bytes.
     const token = await this.getToken();
@@ -394,7 +399,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
     const cached = this.cachedFileId(fileName);
     if (!cached) return undefined;
     if (await driveFileIsLive(await this.getToken(), cached, fileName)) return cached;
-    this.forgetFileId(fileName);
+    if (fileName !== APPLE_HEALTH_FILE_NAME) this.forgetFileId(fileName);
     return undefined;
   }
 

@@ -49,6 +49,11 @@ export class GitHubAdapter implements SignInAdapter {
     this.config = config ?? loadConfig();
   }
 
+  sameAccount(): boolean {
+    const stored = loadConfig();
+    return !!this.config && stored?.owner === this.config.owner && stored.repo === this.config.repo && stored.token === this.config.token;
+  }
+
   isConnected(): boolean {
     return !!(this.config?.token && this.config.owner && this.config.repo);
   }

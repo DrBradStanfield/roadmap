@@ -452,6 +452,7 @@
 .mh-record-row .mh-record-summary { display: block; margin-top: 3px; font-size: 14px; color: var(--color-text-secondary); }
 /* The rows card pads only 4px; the medicines' label takes its own room above. */
 .mh-rows-card > .mh-group-label { margin: 0; padding-top: 10px; }
+.mh-rows-card > .md-row-meta { display: block; margin: 4px 0 10px; }
 /* A section's footnote under its card, as the iPhone's section footer. */
 .mh-card-foot { margin: -4px 4px 0; font-size: 13px; line-height: 1.4; color: var(--color-text-secondary); }
 /* An empty foot (no storage card) holds no gap; the storefront theme's div:empty rule does the same. */
