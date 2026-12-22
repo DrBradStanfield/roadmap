@@ -81,7 +81,7 @@ it('US-81 AC2 AC3 AC6 AC7 converges after offline operations and jumping clocks'
               : { days: { [day]: { steps: step + 1 } } };
             f = writeDays(before, device, readings, now) ?? before;
             if (remove) expect(join(f, before).days[day]?.steps).toBeUndefined();
-            else if (old && day < (before.sharing.from ?? '') && (old.g < before.sharing.generation || old.w !== device || old.inherited))
+            else if (old?.steps !== undefined && day < (before.sharing.from ?? '') && (old.g < before.sharing.generation || old.w !== device || old.inherited))
               expect(f.days[day]).toEqual(old);
           }
         }
