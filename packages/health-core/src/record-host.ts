@@ -240,7 +240,7 @@ export type RecordHost =
       /** True while this page may read and write this device's health files; read at each use, and left out means open (the iPhone), as with ownsOffFileData. */
       deviceFilesOpen?(): boolean;
     })
-  | (HostBase & { tier: 'cloud'; mirror: DeviceMirror; sync?: never });
+  | (HostBase & { tier: 'cloud'; mirror: DeviceMirror; sync?: never; canEraseAppleHealth?: boolean });
 
 /**
  * At a session's open: a device copy written after the connect's lift read it

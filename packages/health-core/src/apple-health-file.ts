@@ -1,3 +1,4 @@
+import { APPLE_HEALTH_FILE_NAME } from './adapter';
 import { z } from 'zod';
 import { eraseLater, readErase } from './erase-identity';
 import { isCalendarDay } from './measurement-history';
@@ -235,7 +236,7 @@ function lostWrite(expected: AppleHealthFile, parsed: AppleHealthFile): string |
 }
 
 export const appleHealthSpec: DocumentSpec<AppleHealthFile> = {
-  fileName: 'apple-health.json', verify: true, migrate, merge, lostWrite,
+  fileName: APPLE_HEALTH_FILE_NAME, verify: true, migrate, merge, lostWrite,
 };
 
 /** Every change goes through one of these, so each save attempt applies it to what the cloud holds now. */
