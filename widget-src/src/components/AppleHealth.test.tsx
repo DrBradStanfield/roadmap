@@ -23,7 +23,7 @@ const day = { vo2Max: 30, restingHeartRate: 60, at, g: 1, w: 'A', n: 1, steps: 1
 const file = turnOn(emptied('[0,null]'), 'A', '[0,null]');
 file.days = { '2026-01-01': day, '2026-01-02': { ...day, steps: 4321, sleep: { asleep: 420, start: at, end: at } } };
 
-async function open(body: object | null, fallback = false) {
+async function open(body: object | null, { fallback = false, fails = false } = {}) {
   trackLiveRefresh();
   await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1970, birthMonth: 1 }, [['weight', 70]]);
   const adapter = new MemoryAdapter();  Object.defineProperty(adapter, 'id', { value: 'dropbox' });
@@ -34,6 +34,7 @@ async function open(body: object | null, fallback = false) {
   bootSignIn({ kind: 'signedIn', provider: 'dropbox' });
   await initRoadmapStore(adapter);
   const read = vi.spyOn(adapter, 'read');
+  if (fails) read.mockRejectedValue(new Error('private'));
   const write = vi.spyOn(adapter, 'write');
   const seen: Array<() => void> = [];
   vi.stubGlobal('IntersectionObserver', class {
@@ -63,8 +64,8 @@ async function open(body: object | null, fallback = false) {
   return { reads, read, write };
 }
 
-it('US-81 AC8 reads once near either topic, opens a read-only history and refreshes only on Sync now', async () => {
-  const { reads, read, write } = await open(file);
+it('US-81 AC8 reads once near either topic, and opens a read-only history', async () => {
+  const { reads, write } = await open(file);
   expect(screen.getAllByText('From Apple Health')).toHaveLength(4);
   expect(screen.getAllByText(/^Updated /)).toHaveLength(4);
   const steps = screen.getByRole('button', { name: /Steps.*4,321 steps/ });
@@ -78,11 +79,6 @@ it('US-81 AC8 reads once near either topic, opens a read-only history and refres
   expect([...page.querySelectorAll('.md-history-value')].map(el => el.textContent)).toEqual(['4,321 steps', '1,234 steps']);
   expect(vi.mocked(trackProductEvent).mock.calls.filter(([name]) => String(name) === 'apple_health_history_opened')).toEqual([['apple_health_history_opened']]);
   expect(reads()).toBe(1);
-  read.mockRejectedValueOnce(new Error('private'));
-  fireEvent.click(screen.getByText('Sync now'));
-  await settle();
-  expect(reads()).toBe(2);
-  expect(screen.queryByText('From Apple Health')).toBeNull();
   expect(write.mock.calls.some(([name]) => name === APPLE_HEALTH_FILE_NAME)).toBe(false);
 });
 
@@ -100,8 +96,8 @@ it('US-81 AC8 drops the page and cards on a backend change', async () => {
   expect(screen.queryByText('From Apple Health')).toBeNull();
 });
 
-it('US-81 AC8 shows the iPhone order, returns to the cards and updates without another open event', async () => {
-  const { reads, read } = await open(file);
+it('US-81 AC8 shows the iPhone order, returns to the cards and reads the file once', async () => {
+  const { reads } = await open(file);
   const labels = (topic: string) => [...document.querySelectorAll(`[data-topic="${topic}"] .md-row-label`)].map(el => el.textContent);
   expect(labels('fitness').slice(0, 3)).toEqual(['VO2 max', 'Resting Heart Rate', 'Steps']);
   expect(labels('sleep')).toContain('Sleep');
@@ -110,15 +106,15 @@ it('US-81 AC8 shows the iPhone order, returns to the cards and updates without a
   await settle();
   fireEvent.click(screen.getByRole('button', { name: /Steps.*4,321 steps/ }));
   expect(reads()).toBe(1);
-  read.mockResolvedValueOnce({ body: { ...file, days: { '2026-01-03': day } }, version: '2' });
-  fireEvent.click(screen.getByText('Sync now'));
-  await settle();
-  expect(document.querySelector('.md-page-latest-value')?.textContent).toBe('1,234 steps');
-  expect(reads()).toBe(2);
   expect(vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'apple_health_history_opened')).toHaveLength(2);
 });
 
 it('US-81 AC8 waits for a nearby section even without IntersectionObserver', async () => {
-  await open(file, true);
+  await open(file, { fallback: true });
   expect(screen.getAllByText('From Apple Health')).toHaveLength(4);
+});
+
+it('US-81 AC8 a failed read shows nothing', async () => {
+  await open(file, { fails: true });
+  expect(screen.queryByText('From Apple Health')).toBeNull();
 });

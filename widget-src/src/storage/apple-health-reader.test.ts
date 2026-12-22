@@ -38,7 +38,7 @@ it('US-81 AC8 does not read signed out, drops a replaced Dropbox account and ref
     localStorage.setItem(DROPBOX_TOKEN_KEY, JSON.stringify({ refreshToken: 'test-token-other' }));
     window.dispatchEvent(new StorageEvent('storage', { key: DROPBOX_TOKEN_KEY }));
     expect(appleHealthSnapshot()).toBeNull();
-    await readAppleHealth(true);
+    await readAppleHealth();
     expect(read).toHaveBeenCalledTimes(1);
   } finally { stop(); }
 });
@@ -55,12 +55,11 @@ it('US-81 AC8 a changed erase time at the same count rejects an outstanding answ
 });
 
 it('US-81 AC8 an old request cannot answer a new one at the same erase', () => {
-  const read = { type: 'read', erase: initial, refresh: false } as const;
+  const read = { type: 'read', erase: initial } as const;
   const first = transition({ phase: 'idle' }, read);
   expect(transition(first, read)).toBe(first);
   const second = transition(transition(first, { type: 'drop' }), read);
   expect(transition(second, { type: 'answer', request: first, days: file.days })).toBe(second);
   const done = transition(second, { type: 'answer', request: second, days: file.days });
   expect(transition(done, read)).toBe(done);
-  expect(transition(done, { ...read, refresh: true }).phase).toBe('reading');
 });
