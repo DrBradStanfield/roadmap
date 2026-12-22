@@ -38,6 +38,9 @@ function fieldClock(obj: FieldStamped): (field: string) => Clock | null {
     (stale ? undefined : stamps.get(field)) ?? (stamps.has(field) || fieldValue(obj, field) !== undefined ? own : null);
 }
 
+/** When `field` was last written, as the merge reads it (`fieldClock`); undefined for one nobody has written. */
+export const fieldWrittenAt = (obj: FieldStamped, field: string): string | undefined => fieldClock(obj)(field)?.updatedAt;
+
 /** The keys a clock is read for: every field the object holds or has stamped. */
 function fieldNames(...objs: FieldStamped[]): string[] {
   const names = new Set(objs.flatMap((obj) => [...Object.keys(obj), ...Object.keys(obj.fieldStamps ?? {})]));
