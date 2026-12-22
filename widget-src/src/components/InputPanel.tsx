@@ -389,9 +389,10 @@ export function InputPanel({
   const panel = children({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
     sheet, send, pageOpen: !!pageShown,
+    applePage: pageShown?.kind === 'appleHealth' ? { key: pageShown.key, close: closePage } : null,
     reading: reading && { reader: <LibraryRoute id={reading.id} back={closePage}/>, back: closePage },
     renderPage: (tiles, tilePages, egfrPage) => <>
-      {pageShown && <div hidden={!!reading} onKeyDown={e => {
+      {pageShown && pageShown.kind !== 'appleHealth' && <div hidden={!!reading} onKeyDown={e => {
         if (sheet.kind === 'released' && e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) closePage();
       }}>
         <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}

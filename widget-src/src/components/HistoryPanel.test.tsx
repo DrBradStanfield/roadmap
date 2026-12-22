@@ -159,3 +159,9 @@ it('US-77 AC47 one plotted day lists the change without a chart or a pin control
   expect(charts).toHaveLength(0);
   expect(trackProductEvent).toHaveBeenCalledWith('medication_history_viewed');
 });
+
+it('US-81 AC8 keeps the formatted duration on a sleep chart point', () => {
+  const raw = { x: 1, y: 425, text: '7 hr 5 min' };
+  render(<TimeSeriesChart title="Sleep" unit="min" color="#000" data={[raw]}/>);
+  expect(charts[0].options.plugins.tooltip.callbacks.label({ raw, parsed: raw })).toBe(raw.text);
+});

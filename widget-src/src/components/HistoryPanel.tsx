@@ -34,7 +34,7 @@ function showSelectedEvent(labels: Map<string, { display: boolean }>, selectedId
 
 /** A chart point. `limit`: the value was printed as a limit, and this is how
  *  it reads ("> 1.55"); `y` is its bound (US-12 AC20). */
-export interface ChartPoint { x: number; y: number; limit?: string }
+export interface ChartPoint { x: number; y: number; limit?: string; text?: string }
 
 // Work in whole increments of the finest displayed reading.
 // Expand a narrow or flat range instead of rounding neighbouring ticks to the same label.
@@ -147,7 +147,7 @@ export function TimeSeriesChart({
                 if (x == null) return '';
                 return formatShortDate(x);
               },
-              label: (item) => `${(item.raw as ChartPoint).limit ?? +Number(item.parsed.y).toPrecision(10)} ${unit}`,
+              label: (item) => (item.raw as ChartPoint).text ?? `${(item.raw as ChartPoint).limit ?? +Number(item.parsed.y).toPrecision(10)} ${unit}`,
             },
           },
           annotation: annotations && annotations.length > 0 ? {

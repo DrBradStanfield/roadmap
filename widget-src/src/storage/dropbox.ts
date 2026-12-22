@@ -99,6 +99,10 @@ export class DropboxAdapter implements SignInAdapter {
     if (this.tokens && getSignIn(CONFIG_KEY) === null) setSignIn(CONFIG_KEY, {}, this.gen);
   }
 
+  sameAccount(): boolean {
+    return !!this.tokens?.refreshToken && loadTokens()?.refreshToken === this.tokens.refreshToken;
+  }
+
   isConnected(): boolean {
     return !!this.tokens?.refreshToken || getSignIn(CONFIG_KEY) !== null;
   }

@@ -5,7 +5,7 @@ import { useEffect, useReducer, useRef, type RefObject } from 'react';
 import { DRAFTS_CLEARED_EVENT } from './storage';
 import { useLiveRegion } from '../components/MatrixSavedCells';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
-import { ROWS, depth, type ValueViewEvent, shown, transition, type CameFrom, type RevealCell } from './value-view-machine';
+import { ROWS, depth, type PageSubject, type ValueViewEvent, shown, transition, type CameFrom, type RevealCell } from './value-view-machine';
 
 export type { RevealCell };
 
@@ -62,7 +62,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
     pushPageEntry(depth(next));
   };
   const openReading = (id: LibraryPageId, el: HTMLElement) => enter({ type: 'reading', id, from: origin(el), reveal: revealCell });
-  const openPage = (subject: ValueSubject, from?: Element) =>
+  const openPage = (subject: PageSubject, from?: Element) =>
     enter({ type: 'open', subject, from: origin(from ?? document.activeElement), reveal: revealCell });
   /** From one page to another: asks first if the page holds typed input. */
   const switchPage = (subject: ValueSubject) => { if (mayLeave()) openPage(subject); };
