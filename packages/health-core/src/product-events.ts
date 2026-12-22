@@ -1,10 +1,7 @@
 /**
- * Product funnel events — the single source of truth for event names, shared by
- * the widget's trackProductEvent() (client) and api.events (server Zod enum).
- *
- * These are anonymous behavioral counters only: event name + visitor UUID.
- * NEVER attach health values, free text, or identifying data to an event —
- * the allowed metadata shape is enforced server-side in product-events.server.ts.
+ * Shared by trackProductEvent and the api.events Zod enum. Send only the event
+ * name, visitor UUID and metadata allowed by product-events.server.ts.
+ * Never attach health values, free text or identifying data.
  */
 export const PRODUCT_EVENT_NAMES = [
   'results_viewed',
@@ -12,197 +9,150 @@ export const PRODUCT_EVENT_NAMES = [
   'upload_started',
   'upload_extract_failed',
   'upload_saved',
-  // US-12 AC10: one per upload run, how many files ended each way. Metadata is
-  // the UPLOAD_OUTCOME_KEYS counts below and nothing else: never a file name.
+  // Once per upload run. Only UPLOAD_OUTCOME_KEYS counts, never file names (US-12 AC10).
   'upload_outcome',
-  // US-13 AC13: one per import review end, UPLOAD_REVIEW_KEYS counts only.
+  // Only UPLOAD_REVIEW_KEYS counts when each import review ends (US-13 AC13).
   'upload_review',
   'cloud_connect_started',
   'cloud_connect_success',
   'cloud_connect_refused',
-  // US-09 AC22: Cancel or Deny at Google or Dropbox (`error=access_denied`).
-  // Metadata `{ provider }` only.
+  // Google or Dropbox access_denied on Cancel or Deny. Provider only (US-09 AC22).
   'cloud_connect_cancelled',
   'correction_made',
-  // US-04 AC5: a saved blood test moved to the day it was drawn. Name only:
-  // never a date, a value or how many rows moved.
+  // Moving a saved test to its draw day sends no date, value or row count. Name only (US-04 AC5).
   'blood_test_moved',
-  // US-17 default-on reminders: optin fires SERVER-side when a new row lands
-  // (every lane, since 2026-09-10 — only the server knows it landed, and abuse
-  // enrolments count rather than hide), optout client-side on disable. The
-  // RATIO is the honest measure of the opt-out model — sustained optout > ~30%
-  // of optins means the default-on call was wrong.
+  // Only the server knows a new row landed. Count every enrolment, including abuse.
+  // Count opt-outs on client disable. Sustained opt-outs above about 30% of opt-ins
+  // indicate a problem with default-on reminders (US-17).
   'reminder_optin',
   'reminder_optout',
-  // US-17 AC19: a Turn off that posted a cancel for more than one token, landed
-  // or not. Metadata: the provider (closed list) and how many cancels, nothing else.
+  // Count Turn off if it posted multiple token cancellations, even on failure.
+  // Only the allowed provider and cancellation count (US-17 AC19).
   'reminder_cancel_many',
-  // Fired by the reminder cron on each successful send (server-originated,
-  // nil-UUID sentinel; metadata = provider + due-item count only) — sends
-  // were invisible until the first real one (2026-08-28) surfaced the gap.
+  // Once per successful cron send. Provider and due-item count only.
   'reminder_sent',
   'chat_opened',
-  // US-15 AC77: the inline chat panel came into view (beside the tool, the
-  // phone's Chat tab, the storefront embed). Its own name, so chat_opened stays
-  // the pop-up's alone and its trend comparable. Name only.
+  // Count inline panel visibility separately to preserve the pop-up trend for chat_opened.
+  // Name only (US-15 AC77).
   'chat_panel_shown',
-  // US-15 AC17: the "Show how I approached this" toggle was opened. Name only,
-  // fired once per answer (the client throttle then keeps one per tab session).
+  // Opening "Show how I approached this" fires once per answer. The client keeps one
+  // per tab session. Name only (US-15 AC17).
   'chat_thinking_opened',
-  // US-59: a signed-in customer confirmed a subscription change card in the
-  // chat and the store accepted it. Recorded by the server's confirm route
-  // (SERVER_ONLY), so it counts on every bundle that shows the card. Name
-  // only: never the action, the subscription or the customer.
+  // Count signed-in chat confirmations only after store acceptance, via the server confirm route.
+  // Name only. Never include action, subscription or customer (US-59).
   'subscription_action_confirmed',
-  // US-34: the open page re-read the record and something had changed under it
-  // (another tab, another device, or an AI connector). Metadata: `backend`
-  // only, `local` (another tab of this browser) or `cloud` — never what changed.
+  // Count changes applied from another tab, device or connector. Send only backend
+  // (local for another browser tab or cloud). Never send what changed (US-34).
   'remote_change_applied',
-  // US-21 additional blood tests: phase-1 surfacing + phase-2 manual add.
+  // Count manual additions separately from views (US-21).
   'lab_rows_viewed', 'lab_row_added',
-  // US-21 phase 3: a lab row was refused for its unit, so nothing was written.
-  // Metadata is the catalogue KEY and the unit spelling — never the value.
+  // A rejected unit prevents the write. Only catalogue key and unit spelling,
+  // never the value. Spellings inform the catalogue (US-21).
   'lab_unit_refused',
-  // US-35 AC17: a core blood test value was refused at the upload save, so
-  // nothing was written. Metadata is a MEASUREMENT_REFUSAL_REASONS word, plus
-  // the METRIC_TYPES id only where MEASUREMENT_REFUSALS_WITH_METRIC allows it —
-  // never the value, never a printed name.
-  // Not `lab_unit_refused`: that counter lists spellings to teach the catalogue.
+  // A refused core blood test blocks the upload save. Send a MEASUREMENT_REFUSAL_REASONS
+  // code and a METRIC_TYPES id only where MEASUREMENT_REFUSALS_WITH_METRIC permits it.
+  // Never send a value or printed name (US-35 AC17).
   'measurement_refused',
-  // US-22 plan-ready email. Server-originated (no browser visitor): recorded
-  // with the nil-UUID sentinel, see SERVER_VISITOR_ID in product-events.server.
+  // Plan-ready email events (US-22).
   'report_email_sent',
   'report_email_bounced',
   'report_email_complained',
   'report_email_clicked',
-  // US-23 AC10: a reminder email's button, counted apart from the plan-ready
-  // one by the same server redirect. Server-originated, no metadata.
+  // The same redirect counts reminder clicks separately. No metadata (US-23 AC10).
   'reminder_email_clicked',
-  // US-22 AC13: a guest arrived from an email and this browser held no plan,
-  // so the landing notice showed. Name only. Recovery is the same visitor then
-  // firing results_viewed or cloud_connect_success.
+  // Guest saw the missing-plan notice after email arrival. Name only. Recovery requires
+  // results_viewed or cloud_connect_success from the same visitor (US-22 AC13).
   'email_landing_empty',
-  // US-22 AC14: on that notice, the reader pressed Copy link to open the tool
-  // in the browser that holds the plan. Name only; the recovery happens under
-  // another visitor id, so this counts intent, never success.
+  // Copy link on that notice measures intent only. Recovery in a different browser
+  // uses another visitor id. Name only (US-22 AC14).
   'email_landing_link_copied',
-  // US-79: the PDF gate accepted a valid email or the print window opened.
-  // Names only. Never send the address or any health value.
+  // Count email acceptance and print window opening. Names only. Never send the address
+  // or a health value (US-79).
   'pdf_email_submitted',
   'pdf_window_opened',
-  // US-18 AC6: the browser refused the save-as-PDF window (window.open gave
-  // null, as mail and social apps' own browsers often do). Name only.
+  // window.open returned null. Name only (US-18 AC6).
   'pdf_window_blocked',
-  // US-32 hosted connector. Value-free counters: which tool, which assistant,
-  // whether it worked (mcp_tool_call), and one row per completed connection
-  // (mcp_connect). Never a value, never an identifier, never a connection key.
+  // Count tool, assistant and outcome per call and each completed connection once.
+  // Never include values, identifiers or connection keys (US-32).
   'mcp_tool_call',
   'mcp_connect',
-  // US-32 AC34, the OAuth front door's own funnel. `mcp_connect` counts
-  // successes only, so for two weeks a refused ChatGPT reviewer left no trace
-  // anywhere we could query. These four make every exit countable: the consent
-  // page rendering, a refusal on the authorize GET, the consent press, and any
-  // later exit that never reaches a code. Metadata is the same closed words —
-  // never a URL, a client id, a `state` or a query value.
+  // mcp_connect counts only successes. Track consent display, authorize GET refusal,
+  // consent submission and later exits before code issuance separately. Only approved
+  // terms. Never send a URL, client id, state or query value (US-32 AC34).
   'mcp_authorize_shown',
   'mcp_authorize_refused',
   'mcp_consent_posted',
   'mcp_connect_failed',
-  // US-35 import_documents: which route people use (Dropbox folder, a file
-  // dragged into ChatGPT, or a Drive user refused), which phase, and how many
-  // files as a bucket; US-36 adds the `assistant` route and US-37 the `nudge`
-  // phase plus `fromNudge` on an extract. Never a file name, never a value.
+  // Send import route, phase and file count bucket. Extract may include fromNudge.
+  // Never include file names or values (US-35, US-36, US-37).
   'mcp_import',
-  // US-38: the open-source hub link in the tool (metadata: placement, header
-  // or footer). The usage signal for the entry-point story.
+  // Open-source hub link placement (US-38).
   'guide_opened',
-  // US-05 AC2: the Lp(a) field's unit was changed. Metadata is the two unit
-  // labels, `{ unit, from }` (LPA_UNITS) — never the value in the field.
+  // Send only LPA_UNITS labels in { unit, from }. Never send the field value (US-05 AC2).
   'lpa_unit_selected',
-  // US-05 AC3: the Lp(a) check was answered, sent once the answer took effect.
-  // Metadata `{ answer }`, one of LPA_CHECK_ANSWERS, never a value.
+  // Send only { answer } from LPA_CHECK_ANSWERS after it takes effect. Never send a value (US-05 AC3).
   'lpa_check_answered',
-  // US-16 AC2: the chat proposed saving a sex or height, and the user saw,
-  // saved or declined it. Metadata `{ field, choice }` (CHAT_PROFILE_FIELDS,
-  // CHAT_PROFILE_CHOICES): the field's name, never its value.
+  // For proposed chat edits send only { field, choice } from CHAT_PROFILE_FIELDS
+  // and CHAT_PROFILE_CHOICES. Never include the field value (US-16 AC2).
   'chat_profile_edit',
-  // US-15 AC44: one daily purge run's question archive. Server-originated.
-  // Metadata `{ eligible, kept, skipped }`, counts only: never a question.
+  // Per daily purge, send only { eligible, kept, skipped } counts. Never send a question (US-15 AC44).
   'chat_question_archived',
-  // US-60: "Do you drink alcohol?" was answered in the plan card's Dismiss
-  // dialog (not About you). Name only: whether someone drinks is health information.
+  // Count answers in the plan card's Dismiss dialog only. Exclude About you.
+  // Name only. Drinking status is health information (US-60).
   'alcohol_question_answered',
-  // US-61 AC8: the US product blocks were scrolled into view, and a block's
-  // link was clicked. Metadata `{ product }` only: never the card it sat on,
-  // since which cards show can reveal a health state.
+  // Count scroll into view and link clicks. Send only { product }. Never identify
+  // the containing card because it can reveal health status (US-61 AC8).
   'us_product_shown',
   'us_product_link_clicked',
-  // US-62 AC1, the web redesign's usage signal. `tool_opened` is the
-  // denominator, metadata `{ device }` (TOOL_DEVICES); `onboarding_step` names
-  // the step (ONBOARDING_STEPS), never its answer; `onboarding_done` is the
-  // name alone; `signin_opened` carries its own SIGNIN_PLACEMENTS.
+  // Use tool_opened with { device } as the denominator. Send only step names, never
+  // answers. Completion is name only. Sign-in uses SIGNIN_PLACEMENTS (US-62 AC1).
   'tool_opened',
   'onboarding_step',
   'onboarding_done',
   'signin_opened',
-  // US-62 AC31: the "Your plan is ready." card showed after the onboarding, and
-  // its Got it was pressed. The names alone, never what the plan holds.
+  // Count the post-onboarding card and Got it press by name alone. Never send plan contents (US-62 AC31).
   'plan_ready_shown', 'plan_ready_dismissed',
-  // US-65 AC6: the record opened with entries this build could not read, so
-  // the page showed the kept-unchanged line. Metadata `{ count }` only, capped
-  // at 1000: never a row, a field name or a value. Once per tab session.
+  // Once per tab session when the page reports unreadable entries kept unchanged.
+  // Send only { count } capped at 1000. Never send rows, field names or values (US-65 AC6).
   'record_unreadable_kept',
-  // US-66 AC13: an open moved blood tests into the one table and wrote the
-  // record. Metadata `{ moved, folded, keptApart }`, counts only, each capped
-  // at 1000: never a test name or a value.
+  // Count only after opening and saving the unified table. Cap moved, folded and keptApart
+  // at 1000 each. Never include test names or values (US-66 AC13).
   'blood_tests_unified',
-  // US-07 AC11: a waist or blood pressure was saved, the plan's two prompts.
-  // Metadata `{ measure }` (MEASURES) only: never the value or another metric.
+  // Only { measure } from MEASURES for saved plan prompts. Never a value or other metric (US-07 AC11).
   'measurement_added',
-  'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', // US-74, US-75: a widget block mounted / saved; the names alone, never a value, grade or unit
-  'save_retry', // US-09 AC30: a retry of a failed cloud save; metadata { trigger, outcome } (save-retry-words.ts) only
-  'upload_labs_opened', // US-73 AC14: an "Upload labs" heading button pressed; metadata { placement } (UPLOAD_LABS_PLACEMENTS) only
-  // US-73 AC18: a visitor opened a suggestion card on My health (never its close, never a render), once per tab.
-  // The name alone: a card's category, title or id can hint at a health state.
+  'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', // Count mounts and saves by name only. Never send values, grades or units (US-74, US-75).
+  'save_retry', // Cloud retries allow only { trigger, outcome } from save-retry-words.ts (US-09 AC30).
+  'upload_labs_opened', // Heading button presses allow only { placement } from UPLOAD_LABS_PLACEMENTS (US-73 AC14).
+  // Count suggestion opens once per tab on My health. Exclude renders and closes.
+  // Name only. Category, title or id could reveal health status (US-73 AC18).
   'suggestion_opened',
-  // US-80 AC17: a visitor ticked a row of the suggested supplement list. The name alone: a row, product or count
-  // tied to the visitor id would say what that visitor takes.
+  // Name only. A row, product or count linked to a visitor could reveal supplement use (US-80 AC17).
   'supplement_ticked',
-  // US-09 AC67: whether the cloud account id can be read, and how many record copies Drive lists as owned.
-  // Closed words only (cloud-identity.ts): never an id, an email, a file id or a body.
+  // Account id readability and owned Drive copy counts use only cloud-identity.ts terms.
+  // Never include an id, email, file id or body (US-09 AC67).
   'cloud_identity_read', 'drive_record_copies',
   'drive_reconnect_check',
 ] as const;
 
-/** The `measurement_added` counter's words (US-07 AC11): which prompted measure was saved. */
 export const MEASURES = ['waist', 'blood_pressure'] as const;
 
-/** The `chat_profile_edit` counter's words (US-16 AC2): which profile field, and what the user did. */
 export const CHAT_PROFILE_FIELDS = ['sex', 'heightCm'] as const;
 export const CHAT_PROFILE_CHOICES = ['shown', 'saved', 'declined'] as const;
 
-/** US-35 AC17: why the record refused a core value. `MeasurementRefusal.reason`
- *  (record-edits-bulk.ts) is typed from this list, so the two cannot drift. */
+/** MeasurementRefusal.reason derives from this list to keep bulk edits and analytics aligned. */
 export const MEASUREMENT_REFUSAL_REASONS = ['unknown-metric', 'invalid-value', 'out-of-range'] as const;
 
-/** The one reason `measurement_refused` may name its metric for (Brad,
- *  2026-10-20). An `out-of-range` row with a metric would tell analytics that
- *  this visitor's value for that test is past a clinical bound, and an
- *  unknown metric's name is free text. */
+/** Naming the metric for an out-of-range result reveals a breached clinical bound.
+ * Unknown metric names are free text. */
 export const MEASUREMENT_REFUSALS_WITH_METRIC: readonly (typeof MEASUREMENT_REFUSAL_REASONS)[number][] = ['invalid-value'];
 
-/** US-05 AC3: the Lp(a) check's answers. The report's unit, when the answer
- *  wrote a correction, or `keep`: the report matches neither number, or its
- *  correction would save the value already stored. */
+/** Send the report unit for a correction. Use keep if neither number matches
+ * or the correction would save the existing value. */
 export const LPA_CHECK_ANSWERS = ['mg/dL', 'nmol/L', 'mg/L', 'keep'] as const;
 export type ProductEventName = (typeof PRODUCT_EVENT_NAMES)[number];
 
-/**
- * Events only the SERVER originates (recorded under the nil-UUID sentinel —
- * see SERVER_VISITOR_ID in product-events.server.ts). The client event route
- * rejects these: a browser POST claiming one would be indistinguishable from
- * the real cron/webhook counter (adversarial review, 2026-08-30).
- */
+/** Use the nil UUID (SERVER_VISITOR_ID in product-events.server.ts). Reject client
+ * submissions because they would be indistinguishable from genuine server counts. */
 export const SERVER_ONLY_EVENT_NAMES = [
   'reminder_optin',
   'reminder_sent',
@@ -222,52 +172,38 @@ export const SERVER_ONLY_EVENT_NAMES = [
   'chat_question_archived',
 ] as const satisfies readonly ProductEventName[];
 
-/**
- * Events the browser sends on every occurrence, not once per tab: each one is
- * a distinct user action whose count is the signal (US-12 AC10, one per upload
- * run). The events route's per-visitor and per-IP limits still bound them.
- */
-export const PER_ACTION_EVENT_NAMES = ['upload_outcome', 'upload_review', 'save_retry', 'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', 'reminder_optout', 'reminder_cancel_many', 'cloud_identity_read', 'drive_record_copies', 'drive_reconnect_check'] as const satisfies readonly ProductEventName[]; // US-74: once per page view, which the widget itself ensures; US-17 AC19: once per Turn off; US-09 AC67: once per day per provider, by its own day key
+/** Count each action without tab throttling. Visitor and IP limits still apply.
+ * Widgets enforce once per page view, cancellations count once per Turn off,
+ * and cloud identity checks use a daily key per provider. */
+export const PER_ACTION_EVENT_NAMES = ['upload_outcome', 'upload_review', 'save_retry', 'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', 'reminder_optout', 'reminder_cancel_many', 'cloud_identity_read', 'drive_record_copies', 'drive_reconnect_check'] as const satisfies readonly ProductEventName[];
 
-/** The `mcp_import` counter's three closed vocabularies (US-35 usage signal). */
 export const MCP_IMPORT_ROUTES = ['dropbox', 'drive_refused', 'assistant'] as const;
-/** The `guide_opened` counter's surfaces (US-38): the column header, or its
- *  mobile foot; `plan_footer` is the redesign's foot of the plan (US-62 AC1). */
+/** footer is the mobile column footer. plan_footer belongs to the plan. */
 export const GUIDE_PLACEMENTS = ['header', 'footer', 'plan_footer'] as const;
-/** The `signin_opened` counter's surfaces (US-62 AC1). Its own list: a
- *  guide placement on a sign-in row, or the reverse, would split both counts. */
+/** Mixing guide and sign-in placements would split both counts. */
 export const SIGNIN_PLACEMENTS = ['top_bar', 'plan_panel'] as const;
-/** The `tool_opened` counter's device (US-62 AC1). */
 export const TOOL_DEVICES = ['phone', 'desktop'] as const;
-/** The `onboarding_step` counter's step names (US-62 AC1): which question, never its answer. */
 export const ONBOARDING_STEPS = ['measurements', 'sex', 'birth'] as const;
 export { UPLOAD_LABS_PLACEMENTS, UPLOAD_OUTCOME_KEYS, UPLOAD_OUTCOME_MAX, UPLOAD_REVIEW_KEYS, UPLOAD_REVIEW_FLAGS, type UploadOutcomeKey, type UploadReviewKey } from './upload-events';
-/** The `remote_change_applied` counter's tiers (US-34): another tab, or a cloud. */
 export const REMOTE_CHANGE_BACKENDS = ['local', 'cloud'] as const;
-/** `nudge`: a read found folder files not in the record and said so (US-37). */
+/** A nudge reports folder files missing from the record. */
 export const MCP_IMPORT_PHASES = ['extract', 'commit', 'nudge'] as const;
 export const MCP_IMPORT_FILE_BUCKETS = ['0', '1', '2-5', '6-20'] as const;
 export type McpImportRoute = (typeof MCP_IMPORT_ROUTES)[number];
 export type McpImportFileBucket = (typeof MCP_IMPORT_FILE_BUCKETS)[number];
 
-// US-09 AC78: how an AC65 record-file check ended. No cached file skips the lookup. A changed sign-in leaves the check incomplete.
+// Skip when no file is cached. A sign-in change leaves the check incomplete (US-09 AC78).
 export const DRIVE_RECONNECT_OUTCOMES = ['ok', 'missing', 'failed', 'skipped', 'incomplete'] as const;
 export type DriveReconnectOutcome = (typeof DRIVE_RECONNECT_OUTCOMES)[number];
 
 import { MCP_REFUSAL_REASONS } from './mcp-vocab';
 import { MCP_OAUTH_REASONS } from './mcp-oauth-events';
-// mcp-feedback.ts and mcp-tool-contract.ts (over 500 lines) still read the refusal type from here.
+// mcp-feedback.ts and mcp-tool-contract.ts import the refusal type here.
 export { type McpRefusalReason } from './mcp-vocab';
 export { MCP_OAUTH_REASONS, MCP_OAUTH_DETAILS, type McpOAuthReason, type McpOAuthDetail } from './mcp-oauth-events';
 
-/**
- * Which events may carry which `reason` words. The two vocabularies share one
- * `reason` column, and nothing before this said WHICH list an event draws
- * from: a tool-refusal word on an OAuth row, or the reverse, would have
- * validated and then split a query in two. The pairing is checked where the
- * row is written (`product-events.server.ts`); events absent here carry no
- * reason at all.
- */
+/** Tool and OAuth events share a reason column. Enforce the pairing at write time
+ * to avoid splitting queries. Unlisted events must never carry a reason. */
 export const EVENT_REASONS = {
   mcp_tool_call: MCP_REFUSAL_REASONS,
   mcp_authorize_refused: MCP_OAUTH_REASONS,
@@ -275,70 +211,48 @@ export const EVENT_REASONS = {
 } as const satisfies Partial<Record<ProductEventName, readonly string[]>>;
 
 /**
- * The two words a `lab_unit_refused` row may carry (US-21 phase 3), checked
- * where the row is written. A catalogue key is a lower-case word; a unit is a
- * short printed spelling, and it must not BE or HOLD a value. Both halves of
- * the check fail closed (US-21 AC11).
+ * Fail closed on both catalogue key and unit at write time (US-21 AC11).
+ * A counter must never store a result. Even "Reactive" or "mmol/L H" reveals one.
+ * Allow only known unit words because no list of flags covers every language.
+ * Reject isolated letters even when valid atoms. "mmol/L L" and "mmol/L-H"
+ * can carry flags. "U/L" and "g/dL" each form a single token.
  *
- * Digits are structural. The only digits are ASCII and the superscripts (no
- * "１４１", "Ⅴ" or "½"), and once the few constructions units are spelled with
- * are cut out, no digit may remain. Those are a power of ten (10^9, 10E9,
- * 10*3, ×10⁹, 10(3), 10^(9)), eGFR's /1.73 m², a cubic millimetre (mm3, mm³), /100 WBC and
- * /24h. A number units use is no licence elsewhere: "10 mmol/L", "6%",
- * "mmol/L12", "3·6 mmol/L" and "¹⁴¹ mmol/L" are refused. A power of ten takes
- * only the exponents units use (3, 4, 5, 6, 9, 12), so "x10^47/L" is refused
- * too, a unit holds one power of ten at most ("10(4)10(5)" is refused), and a
- * "*" left once 10*3 is cut is a flag, not a unit.
- *
- * Words are an allowlist of unit atoms, because a result is a value too
- * ("mmol/L H" on a potassium row says it was high; "Reactive" is the result)
- * and no list of flag words in every language is ever complete. Once the
- * constructions are cut, every run of letters, in any case, must be one of
- * UNIT_ATOMS, and the unit must hold at least one atom, a '%' or a
- * construction. A letter standing alone as a token (split on spaces, brackets
- * and , ; : . - * ! ? ·) is refused even when it is an atom: "mmol/L L" and
- * "mmol/L-H" are flags, while "U/L" and "g/dL" are one token each. So is a
- * token made only of dashes ("-", "mmol/L --"). "Unit(s)" reads as "Units".
- * Anything else is dropped rather than stored: a counter must never become a
- * log of somebody's results.
+ * Digits belong only in unit notation such as 10^9, /1.73 m², mm³, /100 WBC
+ * and /24h. Reject other numbers, including superscript results, fractions and
+ * full-width digits. Restrict exponents so "x10^47/L" cannot encode a value.
+ * A stray asterisk or standalone dash can be a result flag.
  */
 const LAB_KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 const LAB_UNIT_PATTERN = /^[\p{L}0-9⁰¹²³⁴⁵⁶⁷⁸⁹⁻µ×°%^*/().·\- ]{1,24}$/u;
 const POWER_OF_TEN = /10(?:[\^*eE][+-]?(?:12|[34569])(?!\d)|[\^*]?\((?:12|[34569])\)|⁻?(?:¹²|[³⁴⁵⁶⁹])(?![⁰¹²³⁴⁵⁶⁷⁸⁹]))/g;
 const UNIT_CONSTRUCTIONS = new RegExp(`${POWER_OF_TEN.source}|\\/1\\.73(?: ?m[2²])?|mm[3³]|\\/100|\\/24 ?h`, 'g');
-/** The same cut for the word checks, taking the "x" of "x10^9" with it. */
+/** Consume the multiplier in x10^9 so x is never checked as a unit word. */
 const MULTIPLIED_CONSTRUCTIONS = new RegExp(`[xX×]?(?:${UNIT_CONSTRUCTIONS.source})`, 'g');
 
-/** Every word a unit may be built of, lower case. Gathered from the catalogue
- *  and UNIT_DEFS spellings (a test holds them to it) and the count, time and
- *  pressure words labs print in English, Polish, German, Spanish, Portuguese
- *  and French. Never a flag or a result word. */
+/** Keep catalogue and UNIT_DEFS spellings plus lab terms in English, Polish, German,
+ * Spanish, Portuguese and French. Never allow flags or result words. */
 const UNIT_ATOMS = new Set([
-  // Amount, mass, volume, equivalents, katals, osmoles.
   'mol', 'mmol', 'µmol', 'umol', 'nmol', 'pmol', 'fmol',
   'g', 'gm', 'kg', 'mg', 'µg', 'ug', 'mcg', 'ng', 'pg', 'fg',
   'l', 'dl', 'ml', 'µl', 'ul', 'mcl', 'fl', 'nl',
   'eq', 'meq', 'kat', 'ukat', 'µkat', 'nkat', 'osm', 'mosm', 'osmol', 'mosmol',
-  // Enzyme and international units, English and Romance spellings.
   'u', 'iu', 'miu', 'µiu', 'uiu', 'microiu', 'mciu', 'kiu', 'ku', 'mu', 'µu', 'uu', 'ui', 'mui', 'µui', 'au', 'unit', 'units',
-  // Counts and what is counted.
   'cells', 'cell', 'cel', 'células', 'celulas', 'cellules', 'komórek', 'komorek', 'zellen', 'leu', 'wbc', 'rbc', 'lymphs',
   'tys', 'mln', 'mio', 'tsd', 'thou', 'thousand', 'million', 'mil', 'k', 'giga', 'tera', 't', 'gpt', 'tpt',
   'cumm', 'cmm', 'cu', 'c', 'mm', 'hpf', 'lpf', 'feu', 'ddu',
   'ratio', 'index', 'fraction', 'titre', 'titer',
-  // What a ratio is per: "mg/g creat" (US-21 AC17).
+  // Ratio denominator in "mg/g creat" (US-21 AC17).
   'creat', 'creatinine',
-  // Time, pressure, length and weight.
   'min', 'sec', 'seg', 's', 'h', 'hr', 'hrs', 'hour', 'hours', 'day', 'd',
   'mmhg', 'kpa', 'pa', 'm', 'cm', 'in', 'ft', 'lb', 'lbs',
 ]);
 
 export function isLabUnitWord(value: unknown): value is string {
   if (typeof value !== 'string' || !LAB_UNIT_PATTERN.test(value)) return false;
-  // One power of ten at most: "10(4)10(5)" spells no unit.
+  // Repeated powers such as "10(4)10(5)" form no unit.
   if ((value.match(POWER_OF_TEN) ?? []).length > 1 || /[0-9⁰¹²³⁴⁵⁶⁷⁸⁹*]/.test(value.replace(UNIT_CONSTRUCTIONS, ' '))) return false;
-  // '#' marks a cut construction; LAB_UNIT_PATTERN lets none in. "/24 h" keeps
-  // its h, so "g/24hr" reads as g # hr.
+  // Input excludes #, so it safely marks a construction. Keep h so "g/24hr"
+  // retains hr as a unit word. Treat "Unit(s)" as "Units".
   const words = value.replace(/(\p{L})\(s\)/gu, '$1s').replace(MULTIPLIED_CONSTRUCTIONS, (cut) => (cut.endsWith('h') ? '#h' : '#'));
   const runs = words.match(/\p{L}+/gu) ?? [];
   return runs.every((run) => UNIT_ATOMS.has(run.toLowerCase().replace(/μ/g, 'µ')))
@@ -347,13 +261,9 @@ export function isLabUnitWord(value: unknown): value is string {
     && (runs.length > 0 || /[%#]/.test(words));
 }
 
-/** The `unit` a `lab_unit_refused` row carries when none was printed (US-21
- *  AC22): a closed word, so a blank reads apart from a spelling the check
- *  above refused, which the row leaves out. */
+/** Distinguish a missing printed unit from a rejected spelling, which must be omitted (US-21 AC22). */
 export const LAB_UNIT_BLANK = '(blank)';
 
-/** The unit a `lab_unit_refused` row carries: the spelling when it is a unit
- *  word, LAB_UNIT_BLANK when none was printed, else none. */
 export function labUnitForEvent(unit: unknown): string | undefined {
   if (unit == null || (typeof unit === 'string' && !unit.trim())) return LAB_UNIT_BLANK;
   return isLabUnitWord(unit) ? unit : undefined;
@@ -363,7 +273,7 @@ export function isLabKeyWord(value: unknown): value is string {
   return typeof value === 'string' && LAB_KEY_PATTERN.test(value);
 }
 
-/** A file count as the counter names it: coarse enough to identify nobody. */
+/** Coarse buckets protect visitor anonymity. */
 export function importFilesBucket(files: number): McpImportFileBucket {
   if (files <= 0) return '0';
   if (files === 1) return '1';

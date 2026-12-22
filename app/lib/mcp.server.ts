@@ -1,18 +1,15 @@
 /**
- * The hosted MCP server: JSON-RPC over one HTTP POST, against the user's own
- * cloud folder — Dropbox or Google Drive (US-32 Phases 1–2, design §3/§6/§7).
+ * Hosted MCP server: JSON-RPC over HTTP POST against the user's cloud folder
+ * (Dropbox or Google Drive; US-32, design §3/§6/§7).
  *
- * The tool layer is `packages/health-core/src/mcp-tools.ts` — the SAME pure
- * functions the local stdio server (Phase 0) and the CLI run, so a hosted
- * call cannot invent a legal write the local path would refuse. What this file
- * adds is everything the hosted surface needs and the local one does not: a
- * bearer token to unseal, a cloud folder to read and write through
- * `SyncManager`, and the four MANDATORY corrections mitigations of design §3
- * — `expectedValue` required, a 90-day age limit, per-call caps, and a
- * weighted write budget.
+ * Uses the same pure tool layer (`packages/health-core/src/mcp-tools.ts`) as
+ * the local stdio server and CLI so hosted calls cannot make writes the local
+ * path refuses. Adds bearer-token unsealing, cloud sync via `SyncManager`, and
+ * the four corrections mitigations (design §3): `expectedValue`, 90-day age
+ * limit, per-call caps, and a weighted write budget.
  *
- * Deep imports into health-core, never `@roadmap/health-core`: the Fly Docker
- * build has no workspace symlink, and the package name only breaks at deploy.
+ * Deep imports into health-core (never `@roadmap/health-core`): the Fly Docker
+ * build has no workspace symlink, so the package name breaks at deploy.
  */
 import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 import { latestDayOnEarth } from '../../packages/health-core/src/merge';
@@ -49,9 +46,9 @@ import { checkConfirm, isTwoPhase, splitConfirm, withProposal } from './mcp-conf
 const RPC_BODY_CAP = 1024 * 1024;
 
 /**
- * The next revision removed sessions, the GET stream, DELETE and
- * `Last-Event-ID` — every stateful mechanism, none of which we built. A
- * client announcing it may therefore skip `initialize`, and is served anyway.
+ * The next revision removed sessions, the GET stream, DELETE, and
+ * `Last-Event-ID`, none of which we built. A client announcing it may skip
+ * `initialize` and is still served.
  */
 const SUPPORTED_PROTOCOLS = new Set([PROTOCOL_VERSION, '2025-06-18', '2025-03-26']);
 
@@ -69,26 +66,19 @@ export const INSTRUCTIONS =
   'own yes and carrying their words as approval, does it.' + DOCUMENT_TEXT_NOTE + SI_NOTE + OPEN_SOURCE_NOTE;
 
 /**
- * The folder nudge (US-37): a read on Dropbox lists the folder root under its
- * own short clock, and a listing that errors or runs out of time leaves the
- * read exactly as it was. Two seconds is longer than one Dropbox page takes
- * and shorter than a reader notices; 200 entries is twenty times the names
- * a nudge shows.
+ * Folder nudge limits (US-37): Dropbox root listing runs under a short timeout
+ * so errors or timeouts leave reads untouched. 2s exceeds a normal Dropbox page
+ * without delaying readers; 200 entries is 20x the names a nudge displays.
  */
 export const FOLDER_LIST_TIMEOUT_MS = 2_000;
 export const FOLDER_LIST_MAX_ENTRIES = 200;
-
-// ---------------------------------------------------------------------------
-// The user's folder, as a StorageAdapter
-// ---------------------------------------------------------------------------
 
 /** Test seam: the suite hands in its own in-memory folder. */
 export type AdapterFactory = (provider: McpProvider, accessToken: string) => StorageAdapter;
 
 /**
- * Which cloud comes from the sealed bearer token and nothing else — no tool
- * argument ever names a user, a file or a provider (design §4, tenant
- * isolation). Drive's adapter carries the §7 algorithm Dropbox does not need.
+ * Provider comes only from the sealed bearer token, never from tool arguments
+ * (design §4, tenant isolation). Drive's adapter includes §7 conflict handling.
  */
 const REAL_ADAPTER: AdapterFactory = (provider, token) =>
   provider === 'google' ? new DriveAdapter(token) : new DropboxAdapter(token);
@@ -97,17 +87,12 @@ const REAL_ADAPTER: AdapterFactory = (provider, token) =>
 type EndpointWiring = HostedWiring & { makeAdapter?: AdapterFactory; clock?: () => number };
 type CallWiring = EndpointWiring & { clock: () => number };
 
-// ---------------------------------------------------------------------------
-// One tool call
-// ---------------------------------------------------------------------------
-
-/** A refusal this surface decides, with the word the counter files it under. */
 function refuse(text: string, reason: McpRefusalReason = 'other'): ToolAnswer {
   return { text, isError: true, reason };
 }
 
-/** What each write costs the hourly allowance, read off each tool's own
- *  `cost` — never `annotations`, which are hints a client may not trust (C4). */
+/** Hourly write allowance cost per tool, read from `tool.cost`, never
+ *  `annotations` (untrusted client hints). */
 const WRITE_COSTS = new Map(
   MCP_TOOLS.flatMap((tool) => (tool.cost === 'none' ? [] : [[tool.name, WRITE_COST[tool.cost]] as const])),
 );
@@ -115,12 +100,9 @@ const WRITE_COSTS = new Map(
 const NUDGED = new Map(MCP_TOOLS.flatMap((tool) => (tool.nudge ? [[tool.name, tool.nudge === true ? () => true : tool.nudge] as const] : [])));
 
 /**
- * Everything this surface adds before a tool runs: the two corrections guards
- * of design §3, and the weighted write budget. It is charged HERE, ahead of
- * the tool, so a refused write still costs its allowance — an agent probing
- * `expectedValue` for a value it does not know must pay per attempt (§3,
- * mitigation 4). The loop itself is `runToolOverSync`, shared with the stdio
- * server (docs §7).
+ * Hosted pre-call guards (design §3): corrections checks and weighted write
+ * budget. Charged ahead of the tool so refused writes still cost allowance,
+ * preventing free `expectedValue` probing (§3, mitigation 4).
  */
 function beforeHostedCall(token: AccessPayload, name: string, file: RoadmapFile, args: unknown, now: string, charge = true): GuardRefusal | null {
   if (name === 'correct_value') {
@@ -136,11 +118,9 @@ function beforeHostedCall(token: AccessPayload, name: string, file: RoadmapFile,
 }
 
 /**
- * The weighted write budget, charged before the tool runs so a refused write
- * still costs its allowance — free guesses at a value an agent does not know
- * ARE the falsification attack (§3, mitigation 4). Split out because
- * `report_feedback` opens no record and so never reaches `beforeCall`, and an
- * uncharged tool that writes to a public issue tracker is a megaphone.
+ * Weighted write budget check. Split from `beforeHostedCall` because
+ * `report_feedback` opens no record (skipping `beforeCall`) yet writes to a
+ * public issue tracker.
  */
 function chargeTool(token: AccessPayload, name: string): GuardRefusal | null {
   const cost = WRITE_COSTS.get(name);
@@ -175,9 +155,8 @@ async function callHostedTool(
 
   const provider = providerLabel(token.provider);
 
-  // Record-free tools open nothing, exactly as the stdio server runs them: the
-  // likeliest moment to report a bug is the moment the record would not open,
-  // so `report_feedback` must not need the provider — nor a token minted for it.
+  // Record-free tools open nothing so report_feedback still works when the cloud
+  // provider is unreachable or disconnected.
   let accessToken = '';
   if (RECORD_FREE_TOOLS.has(name)) {
     const refusal = charge ? chargeTool(token, name) : null;
@@ -196,9 +175,8 @@ async function callHostedTool(
 
   const adapter = (wiring.makeAdapter ?? REAL_ADAPTER)(token.provider, accessToken);
   const importer = hostedImporter({ token, adapter, client: mcpClientLabel(token.clientId), maxCorrectionAgeDays: MAX_CORRECTION_AGE_DAYS, extract: wiring.extract, clock: wiring.clock });
-  // The folder listing for the nudge (US-37) starts now and overlaps the record
-  // read: it depends on nothing the tool produces. Only on Dropbox — Drive's
-  // `drive.file` scope cannot see files the user dropped in (US-35 AC3).
+  // Overlap Dropbox folder listing with the record read (US-37). Dropbox only:
+  // Drive's `drive.file` scope cannot see user-dropped files (US-35 AC3).
   const listing = token.provider === 'dropbox' && NUDGED.get(name)?.((args ?? {}) as Record<string, unknown>) && adapter.list
     ? adapter.list('', AbortSignal.timeout(FOLDER_LIST_TIMEOUT_MS), FOLDER_LIST_MAX_ENTRIES).catch(() => null)
     : null;
@@ -214,8 +192,7 @@ async function callHostedTool(
       // future check is the widest day anyone has reached (US-31 AC6/AC11).
       latestDay: latestDayOnEarth(now),
       savedNote: () => `Saved to the user’s ${provider}.`,
-      // With no GitHub token configured the tool falls back to a prefilled URL
-      // the user submits — which is all the stdio server can ever do.
+      // Without a GitHub token, falls back to a prefilled URL the user submits.
       fileFeedback: name === 'report_feedback' ? (githubFiler(token.provider, connectionKey(token)) ?? undefined) : undefined,
       // The import reads files through the user's own folder and parks its
       // candidates there (US-35). Built per call and holding nothing, so it
@@ -227,13 +204,10 @@ async function callHostedTool(
     const listed = listing && !answer.isError ? await listing : null;
     return listed && opened ? withFolderNudge(answer, listed, opened) : answer;
   } catch (error) {
-    // Storage is allowed to fail, and the user can act on that, so it is worded
-    // as a refusal. Anything else is a bug in us: dressing one up as "the
-    // record did not answer" sends the user to check a cloud folder that is
-    // perfectly fine. It is rethrown instead, and the dispatch turns it into
-    // -32603 on this request's id — exactly what the stdio server does. The
-    // failure is counted there, as `outcome: 'error'`; nothing is logged,
-    // because health data never enters a log.
+    // Storage failures are user-actionable refusals. Non-storage errors are
+    // internal bugs: rethrow so dispatch returns -32603 on this request's id
+    // instead of blaming the user's cloud folder. Nothing is logged so health
+    // data never enters logs.
     if (!isStorageFailure(error)) throw error;
     const reason = error instanceof StorageError ? error.reason : undefined;
     const needsUser = accessRefused(reason) || reason === 'storage-full' || reason === 'reconnect' || reason === 'writes-stopped';
@@ -269,16 +243,10 @@ function accessRefusedText(error: StorageError, provider: string, loaded: boolea
   );
 }
 
-// ---------------------------------------------------------------------------
-// The folder nudge (US-37)
-// ---------------------------------------------------------------------------
-
 /**
- * If the folder root holds files the record does not, say so in the answer.
- * The text is the structured answer re-serialised, so older clients that
- * parse the text still read JSON. A listing that failed — a Dropbox error,
- * the two-second clock — never reaches here, and the answer is untouched: a
- * nudge is never worth a failed read (AC2).
+ * Re-serializes the structured answer into `text` so older clients that parse
+ * `text` still read JSON. Failed or timed-out listings never reach here, so a
+ * nudge never fails a read (US-37 AC2).
  */
 function withFolderNudge(answer: ToolAnswer, listed: StoredFile[], file: RoadmapFile): ToolAnswer {
   const folder = folderNudge(file, listed.map((entry) => entry.name));
@@ -288,11 +256,6 @@ function withFolderNudge(answer: ToolAnswer, listed: StoredFile[], file: Roadmap
   return { ...answer, structured, text: JSON.stringify(structured) };
 }
 
-// ---------------------------------------------------------------------------
-// Telemetry — how much the connector is used, never what it holds
-// ---------------------------------------------------------------------------
-
-/** Which assistant is calling, read off the pinned client table's own label. */
 export function mcpClientLabel(clientId: string): McpClientLabel {
   return KNOWN_CLIENTS.get(clientId)?.label ?? 'other';
 }
@@ -311,25 +274,19 @@ function countToolCall(
   // published only while their switch is on (US-41 AC12).
   const published: readonly string[] = knowledgeToolsEnabled() ? [...MCP_TOOL_NAMES, ...MCP_KNOWLEDGE_TOOL_NAMES] : MCP_TOOL_NAMES;
   if (!published.includes(tool)) return;
-  // Only a refusal has a reason, and only a word the closed vocabulary names:
-  // anything else counts as `other` rather than reaching the row (US-32 AC29); a refused confirm adds its kind (H59).
+  // Only refusals carry a reason, constrained to the closed vocabulary (US-32 AC29); a refused confirm adds its kind.
   const why = outcome === 'refused' ? { reason: isRefusalReason(refusal.reason) ? refusal.reason : 'other', ...(refusal.confirmReason ? { confirmReason: refusal.confirmReason } : null) } : null;
   void recordServerEvent('mcp_tool_call', { tool: tool as McpToolName, client: mcpClientLabel(clientId), outcome, ...why, ...(step ? { step } : null) });
 }
 
 /**
- * Which half of a two-phase write a call is (US-36 AC9's usage signal): a
- * proposal with no confirm after it is a write the user declined or the
- * client blocked, the failure ChatGPT's safety layer produced on 2026-10-07.
+ * Usage signal for two-phase writes (US-36 AC9): a `propose` without a
+ * following `confirm` indicates a declined or client-blocked write.
  */
 function stepOf(name: string, args: unknown): 'propose' | 'confirm' | undefined {
   if (!isTwoPhase(name)) return undefined;
   return splitConfirm(args).confirm === undefined ? 'propose' : 'confirm';
 }
-
-// ---------------------------------------------------------------------------
-// JSON-RPC
-// ---------------------------------------------------------------------------
 
 function writesRecord(name: string, args: unknown): boolean {
   if (!isToolName(name) || RECORD_FREE_TOOLS.has(name) || !WRITE_COSTS.has(name)) return false;
@@ -341,14 +298,11 @@ function writesRecord(name: string, args: unknown): boolean {
 }
 
 /**
- * The hosted surface's half of the shared dispatch (`mcp-rpc.ts`): a
- * negotiated protocol version, this server's identity, and a tool call with
- * the per-connection rate limit around it. Everything else — the method
- * switch, the envelopes, the error codes — is the same code the stdio server
- * runs, so the two cannot answer differently.
+ * Hosted surface for shared `mcp-rpc.ts` dispatch so method handling, envelopes,
+ * and error codes match the stdio server.
  */
 function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
-  // Off, the surface is exactly what it was before the knowledge tools (US-41 AC6).
+  // When disabled, omit knowledge tools and instructions (US-41 AC6).
   const knowledge = knowledgeToolsEnabled();
   let ended = false;
   return {
@@ -380,10 +334,8 @@ function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
           return { answer };
         }
       }
-      // A bug in us must reach the client as an error carrying THIS request's
-      // id, never as a 500 the vendor cannot match to anything — the stdio
-      // server has answered this way since phase 0. Storage failures are
-      // already words by here; what lands in this catch is ours.
+      // Internal errors must return a JSON-RPC error with this request's id,
+      // never an HTTP 500. Storage failures are already handled as refusals.
       try {
         // The knowledge tools open no record and mint no provider token: bundled files only.
         const answer = library ? callKnowledgeTool(name, args) : await callHostedTool(token, name, args, now, wiring);
@@ -396,10 +348,6 @@ function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
     },
   };
 }
-
-// ---------------------------------------------------------------------------
-// HTTP
-// ---------------------------------------------------------------------------
 
 /**
  * MCP clients are servers, not browsers: nothing here ever emits a CORS
@@ -434,9 +382,9 @@ function bearer(request: Request): string | null {
 }
 
 /**
- * The whole `/mcp` endpoint. GET and DELETE are 405 — we have no event stream
- * and no session to delete — and `Mcp-Session-Id` is never minted; an incoming
- * one, like `Last-Event-ID`, is ignored. `wiring` is for tests: the routes pass none.
+ * `/mcp` endpoint. GET and DELETE return 405 (no event stream or sessions).
+ * `Mcp-Session-Id` is never minted; incoming `Mcp-Session-Id` and
+ * `Last-Event-ID` are ignored. `wiring` is for tests; routes pass none.
  */
 export async function mcpEndpoint(request: Request, now = new Date().toISOString(), wiring: EndpointWiring = {}): Promise<Response> {
   const clock = wiring.clock ?? clockFrom(now);
@@ -450,9 +398,8 @@ export async function mcpEndpoint(request: Request, now = new Date().toISOString
   if (!presented) return unauthorized();
   const token = unpackSealed<AccessPayload>('access', presented);
   if (!token) return unauthorized();
-  // A reviewer grant whose generation is gone (secrets unset or rotated) is
-  // dead for EVERY request — initialize and tools/list included — not only
-  // the ones that would refresh at Dropbox (US-32 AC38).
+  // Revoked reviewer grants (unset or rotated secrets) must fail every request,
+  // including initialize and tools/list, not only provider refreshes (US-32 AC38).
   if (!grantLive(token)) return unauthorized();
 
   const text = await cappedBody(request, RPC_BODY_CAP);
