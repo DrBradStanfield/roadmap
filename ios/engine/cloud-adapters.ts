@@ -188,6 +188,10 @@ export class PhoneCloudAdapter implements StorageAdapter {
     return written;
   }
 
+  appleHealthCopies(): Promise<StorageAdapter[]> {
+    return this.run(async (cloud) => (cloud instanceof DriveAdapter ? cloud.appleHealthCopies() : [this]));
+  }
+
   readDocument(ref: string, signal?: AbortSignal): Promise<Blob> {
     return this.run((cloud) => cloud.readDocument(ref, signal));
   }

@@ -98,7 +98,7 @@ describe('bridge contract (US-25 AC18)', () => {
   // The Save, a Promise door, with AC51's bridge move; documentOriginal and cloudEraseHeld with AC52's.
   const provider = JSON.stringify(read(sample()));
   const snapshot = JSON.parse(entry.medicationReviewJson(provider, 'phone', false, now, 'phone'));
-  const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; words?: string[]; envelope?: true }> = {
+  const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; notOpen?: true; words?: string[]; envelope?: true }> = {
     phoneEdit: {
       args: ['recordJson', 'editJson', 'shownEpoch', 'shownUnits', 'shownLpaUnit', 'nowIso', 'deviceId', 'unitsJson'],
       call: [SAMPLE, '{"kind":"units","unitSystem":"si"}', 0, 'si', 'nmol/L', NOW, 'phone', '{}'], shape: { ok: 'boolean', record: 'string' }, envelope: true,
@@ -109,6 +109,8 @@ describe('bridge contract (US-25 AC18)', () => {
         lpaUnit: 'nmol/L', choicesJson: '{}' })],
       shape: { kind: 'string', rowIds: ['string'], title: 'string' },
     },
+    // With no cloud open it answers the cloud failure not-open; its answers are pinned in apple-health-days.test.ts.
+    appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'erase' })], notOpen: true, envelope: true },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
@@ -210,7 +212,7 @@ describe('bridge contract (US-25 AC18)', () => {
         const answered = await door(...frozen.call);
         return frozen.envelope ? (answered as { value: unknown }).value : answered;
       };
-      if (frozen.bytes) expect(await door(...frozen.call), name).toMatchObject({ ok: false, kind: 'cloud', reason: 'not-open' });
+      if (frozen.bytes || frozen.notOpen) expect(await door(...frozen.call), name).toMatchObject({ ok: false, kind: 'cloud', reason: 'not-open' });
       else if (frozen.words) expect(frozen.words, name).toContain(await answer());
       else expect(shapeFaults(frozen.shape, JSON.parse(await answer() as string)), name).toEqual([]);
     }

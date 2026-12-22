@@ -28,6 +28,7 @@
  * adapter (`widget-src/src/storage/drive.ts`) runs the same steps 1 and 2.
  */
 import {
+  APPLE_HEALTH_FILE_NAME,
   ConflictError,
   ROADMAP_FILE_NAME,
   jsonBody,
@@ -63,7 +64,7 @@ import {
   PROVIDER,
   request,
 } from './drive-rest-files';
-import { readDriveRecord, writeDriveRecord } from './drive-rest-record';
+import { discoverCopies, readDriveRecord, writeDriveRecord } from './drive-rest-record';
 
 // The file calls and the record live in drive-rest-files.ts and
 // drive-rest-record.ts (file budget); every public name stays importable here.
@@ -166,6 +167,24 @@ export class DriveAdapter implements StorageAdapter {
     }
 
     return { version: await driveUpdateIfVersion(this.accessToken, fileId, json, expectedVersion, signal) };
+  }
+
+  /** Every copy of apple-health.json, each its own store, so an erase or a turn-off leaves none behind (US-81 AC6). */
+  async appleHealthCopies(): Promise<StorageAdapter[]> {
+    const cached = this.fileIds.get(APPLE_HEALTH_FILE_NAME);
+    const copies = await discoverCopies(this.accessToken, new Set(cached ? [cached] : []), undefined, APPLE_HEALTH_FILE_NAME);
+    return copies.map(({ id }) => ({
+      id: this.id,
+      label: this.label,
+      readDocument: (ref, signal) => this.readDocument(ref, signal),
+      writeDocument: (ref, bytes) => this.writeDocument(ref, bytes),
+      read: async () => {
+        const version = await driveFileVersion(this.accessToken, id);
+        if (version === null) throw new ConflictError();
+        return { version, body: await driveDownloadJson(this.accessToken, id) };
+      },
+      write: async (_name, body, expected) => ({ version: await driveUpdateIfVersion(this.accessToken, id, JSON.stringify(body), expected) }),
+    }));
   }
 
   async readDocument(ref: string, signal?: AbortSignal): Promise<Blob> {

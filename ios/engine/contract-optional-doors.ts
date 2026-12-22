@@ -6,6 +6,7 @@ import type { Door } from './contract';
 import { callback, flag, text } from './contract-wire';
 import { UPLOAD_STEP } from './contract-upload-step';
 import { UPLOAD_VIEW } from './contract-upload-view';
+import { APPLE_HEALTH_DAYS_ANSWER } from './contract-apple-health-days';
 import { LAB_SEARCH } from './contract-lab-search';
 import { UPLOAD_VERDICTS } from './contract-upload-verdicts';
 import { UPLOAD_SAVE_PLAN } from './contract-upload-save-plan';
@@ -24,6 +25,14 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['request', text]],
     returns: "US-04 AC10: eligible blood test rows, a preview, or the result of moving the whole test. Without this door the app offers no move.",
+  },
+  appleHealthDaysJson: {
+    kind: 'promise',
+    envelope: true,
+    optionalDoor: true,
+    args: [['request', text]],
+    result: APPLE_HEALTH_DAYS_ANSWER,
+    returns: "US-81: a Promise of whose apple-health.json is, {kind}: \"off\", \"mine\", \"other\" (another phone writes it) or \"recordChanged\" (the open record is at another erase), after a status, turnOn, takeOver, save or turnOff request naming the erase identity the app showed; or {kind: \"erased\", warning} after an erase request. A cloud that cannot be read or written, or none open, is its cloud failure. An engine before it has no such door: the app offers no saving.",
   },
   labSearchJson: {
     kind: 'sync',

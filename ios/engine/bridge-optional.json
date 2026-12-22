@@ -37,6 +37,12 @@
       ],
       "returns": "US-04 AC10: eligible blood test rows, a preview, or the result of moving the whole test. Without this door the app offers no move."
     },
+    "appleHealthDaysJson": {
+      "args": [
+        "request"
+      ],
+      "returns": "US-81: a Promise of whose apple-health.json is, {kind}: \"off\", \"mine\", \"other\" (another phone writes it) or \"recordChanged\" (the open record is at another erase), after a status, turnOn, takeOver, save or turnOff request naming the erase identity the app showed; or {kind: \"erased\", warning} after an erase request. A cloud that cannot be read or written, or none open, is its cloud failure. An engine before it has no such door: the app offers no saving."
+    },
     "labSearchJson": {
       "args": [
         "text"
