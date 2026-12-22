@@ -35,7 +35,7 @@ final class MedicationsSectionTests: XCTestCase {
             ("taking, two medicines, doses", .taking, twoWithDoses, twoWithDoses.choices.last, .init(medicine: true, dose: true, words: .dose)),
         ]
         for (name, status, row, choice, expected) in cases {
-            XCTAssertEqual(MedicineSheet.layout(status: status, row: row, choice: choice), expected, name)
+            XCTAssertEqual(MedicineSheet.layout(status: status, row: row, choice: choice, dose: nil), expected, name)
         }
     }
 
@@ -44,7 +44,7 @@ final class MedicationsSectionTests: XCTestCase {
         for status in MyData.MedicineStatus.allCases {
             for row in [oneWithDoses, oneNoDoses, oneTyped, twoNoDoses, twoWithDoses] {
                 for choice in [nil] + row.choices {
-                    let layout = MedicineSheet.layout(status: status, row: row, choice: choice)
+                    let layout = MedicineSheet.layout(status: status, row: row, choice: choice, dose: nil)
                     switch layout.words {
                     case .status: XCTAssertFalse(layout.medicine || layout.dose, "\(status) \(row.choices.count)")
                     case .medicine: XCTAssertTrue(layout.medicine && !layout.dose, "\(status) \(row.choices.count)")

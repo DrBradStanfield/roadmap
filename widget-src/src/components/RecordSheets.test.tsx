@@ -97,8 +97,8 @@ it('US-79 AC35 uses the shared layout and Save decision throughout the medicine 
       sheetPickMedicine(row, held as SheetAnswers, drug));
   }
   for (const entry of fixture.heldDoses) {
-    const { key, drug, dose } = entry;
-    const row = { ...rowOf(key), status: 'taking' as const, drug, dose };
+    const { key, drug, dose, doseUnit } = entry;
+    const row = { ...rowOf(key), status: 'taking' as const, drug, dose, doseUnit };
     let state = sheetTransition(closed, { ...open, row });
     let answers = sheetStart(row);
     check(state, answers);

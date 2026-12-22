@@ -70,4 +70,27 @@ final class ScreeningLineTests: XCTestCase {
         let entry = try XCTUnwrap(store.myData?.screeningHistory?.value?["cervical"]?.first)
         XCTAssertEqual(cervical.line(entry, dateFirst: true), "\(ScreeningRecord.shortMonth(month)) · Awaiting results")
     }
+
+    /// Once the form no longer asks about a screening, its Latest test reads as one line, the current test's: cervical
+    /// at 66 and colorectal at 80. While the form asks (at 50) the line is nil and the form's own rows show.
+    func testTheLatestTestKeepsALineWhenTheFormNoLongerAsks_US77_AC10() async throws {
+        let year = Calendar(identifier: .gregorian).component(.year, from: .now)
+        for (id, method, age, asks) in [("cervical", "hpv_every_5yr", 66, false), ("colorectal", "fit_annual", 80, false),
+                                        ("cervical", "hpv_every_5yr", 50, true), ("colorectal", "fit_annual", 50, true)] {
+            let why = "\(id) at \(age)"
+            let place = folder.appending(path: why)
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            let store = try RecordStore(folder: place, engine: try HealthEngine(), deviceId: "test")
+            await XCTAssertSaved(await store.apply(.profile(sex: "female", birthYear: year - age, birthMonth: 1, height: 165)))
+            let months = try XCTUnwrap(store.myData?.months.past)
+            let (older, newer) = (try XCTUnwrap(months.dropLast(36).last), try XCTUnwrap(months.dropLast(24).last))
+            await XCTAssertSaved(await store.apply(.screeningTest(screening: id, method: method, date: older, result: "normal")))
+            await XCTAssertSaved(await store.apply(.screeningTest(screening: id, method: method, date: newer, result: "awaiting")))
+            let screening = try XCTUnwrap(ScreeningRecord.find(id, in: store.myData), why)
+            let history = store.myData?.screeningHistory?.value?[id]
+            XCTAssertEqual(screening.sheet(history).latest?.date, newer, "\(why): the sheet has a latest test")
+            XCTAssertEqual(screening.dateField != nil, asks, "\(why): whether the form asks the date")
+            XCTAssertEqual(screening.latestLine(history), asks ? nil : "\(ScreeningRecord.shortMonth(newer)) · Awaiting results", why)
+        }
+    }
 }

@@ -74,6 +74,13 @@ struct ScreeningRecord: Identifiable, Equatable {
         return (latest, past, current == nil ? fields : otherFields)
     }
 
+    /// The current test as one line, for a Latest test whose date the form no longer asks (cervical at 66, colorectal at
+    /// 80), so there are no answers to show; nil while the form asks it (US-77 AC10).
+    func latestLine(_ history: [ScreeningHistoryEntry]?) -> String? {
+        guard dateField == nil else { return nil }
+        return history?.first { $0.current == true }.map { line($0, dateFirst: true) }
+    }
+
     private var formTest: ScreeningTest? {
         let method = value(methodField), date = value(dateField)
         guard !method.isEmpty, method != Self.notStarted, !date.isEmpty else { return nil }
