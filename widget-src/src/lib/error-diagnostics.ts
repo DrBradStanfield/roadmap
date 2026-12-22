@@ -18,6 +18,7 @@ type RecordFailure =
   | 'Chat-history erase failed'
   | 'Chat-history save failed'
   | 'Chat reply mark failed'
+  | 'Apple Health read failed'
   | 'Chat-history read failed'
   | 'Chat send failed'
   | 'Chat delete failed'

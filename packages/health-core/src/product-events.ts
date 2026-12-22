@@ -110,6 +110,7 @@ export const PRODUCT_EVENT_NAMES = [
   'onboarding_step',
   'onboarding_done',
   'signin_opened',
+  'apple_health_history_opened',
   // Count the post-onboarding card and Got it press by name alone. Never send plan contents (US-62 AC31).
   'plan_ready_shown', 'plan_ready_dismissed',
   // Once per tab session when the page reports unreadable entries kept unchanged.
@@ -175,7 +176,7 @@ export const SERVER_ONLY_EVENT_NAMES = [
 /** Count each action without tab throttling. Visitor and IP limits still apply.
  * Widgets enforce once per page view, cancellations count once per Turn off,
  * and cloud identity checks use a daily key per provider. */
-export const PER_ACTION_EVENT_NAMES = ['upload_outcome', 'upload_review', 'save_retry', 'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', 'reminder_optout', 'reminder_cancel_many', 'cloud_identity_read', 'drive_record_copies', 'drive_reconnect_check'] as const satisfies readonly ProductEventName[];
+export const PER_ACTION_EVENT_NAMES = ['apple_health_history_opened', 'upload_outcome', 'upload_review', 'save_retry', 'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', 'reminder_optout', 'reminder_cancel_many', 'cloud_identity_read', 'drive_record_copies', 'drive_reconnect_check'] as const satisfies readonly ProductEventName[];
 
 export const MCP_IMPORT_ROUTES = ['dropbox', 'drive_refused', 'assistant'] as const;
 /** footer is the mobile column footer. plan_footer belongs to the plan. */

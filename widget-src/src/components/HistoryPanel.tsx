@@ -34,7 +34,7 @@ function showSelectedEvent(labels: Map<string, { display: boolean }>, selectedId
 
 /** A chart point. `limit`: the value was printed as a limit, and this is how
  *  it reads ("> 1.55"); `y` is its bound (US-12 AC20). */
-export interface ChartPoint { x: number; y: number; limit?: string }
+export interface ChartPoint { x: number; y: number; limit?: string; text?: string }
 
 // Work in whole increments of the finest displayed reading.
 // Expand a narrow or flat range instead of rounding neighbouring ticks to the same label.
@@ -68,6 +68,7 @@ export function TimeSeriesChart({
   color,
   annotations,
   single = false,
+  hidePoints = false,
 }: {
   title: string;
   /** False where a heading above already names the chart (the value page, US-62 AC14). */
@@ -77,6 +78,7 @@ export function TimeSeriesChart({
   unit: string;
   color: string;
   single?: boolean;
+  hidePoints?: boolean;
   annotations?: ChartAnnotation[];
 }) {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
@@ -115,7 +117,8 @@ export function TimeSeriesChart({
           backgroundColor: color + '1a',
           pointBackgroundColor: color,
           clip: 8,
-          pointRadius: 4,
+          pointRadius: hidePoints ? 0 : 4,
+          pointHitRadius: hidePoints ? 5 : 1,
           pointHoverRadius: 7,
           borderWidth: 2,
           tension: 0.3,
@@ -147,7 +150,7 @@ export function TimeSeriesChart({
                 if (x == null) return '';
                 return formatShortDate(x);
               },
-              label: (item) => `${(item.raw as ChartPoint).limit ?? +Number(item.parsed.y).toPrecision(10)} ${unit}`,
+              label: (item) => (item.raw as ChartPoint).text ?? `${(item.raw as ChartPoint).limit ?? +Number(item.parsed.y).toPrecision(10)} ${unit}`,
             },
           },
           annotation: annotations && annotations.length > 0 ? {
@@ -216,7 +219,7 @@ export function TimeSeriesChart({
         chartRef.current = null;
       }
     };
-  }, [single, data, title, unit, color, annotations, maxDecimals]);
+  }, [single, data, title, unit, color, annotations, maxDecimals, hidePoints]);
 
   useEffect(() => showSelectedEvent(labelsRef.current, selectedEventId, chartRef.current), [selectedEventId]);
 
