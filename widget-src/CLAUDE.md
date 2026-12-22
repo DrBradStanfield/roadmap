@@ -6,7 +6,8 @@ this file adds only what is specific to the web.
 ## Both clients, one engine
 
 - Every UI change lands on the web and the iPhone app in the same task. Name the web twin (`widget-src/src/components/...`)
-  and the iOS twin (`ios/HealthRoadmap/...`). Ship both, or say which side waits and why.
+  and the iOS twin (`ios/HealthRoadmap/...`). Ship both, or say which side waits and why. When Brad's request names one
+  app's layout, ask before mirroring it.
 - Rules, words and maths live once, in health-core. A component draws what the engine gives it and adds no rule.
 
 ## Two builds, one source
@@ -25,6 +26,5 @@ this file adds only what is specific to the web.
 ## Silent traps
 
 - The theme hides empty divs (`div:empty{display:none}`): hold a cell's space with a non-breaking space.
-- The server already retries a failed lab read. Never add a client retry.
 
 More: search [docs/gotchas.md](../docs/gotchas.md) for "theme", "Safari", "WebKit" and "widget".
