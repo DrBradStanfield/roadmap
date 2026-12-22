@@ -1,14 +1,3 @@
-/**
- * End-to-end self-test of the storage spine (SyncManager + an in-memory cloud).
- * It proves the Phase-0 acceptance criteria in a real runtime:
- *   - two simulated devices converge with no dup/loss
- *   - a write conflict is retried and resolved without losing the other device's data
- *   - the same-day double-entry and schema-too-new guards behave
- *
- * Pure (no real network, injected clock) so it runs identically in the browser
- * (GitHub Pages harness), in vitest and, on bundle load, in the iPhone app's
- * JavaScriptCore (ios/architecture.md D3, D4). Returns structured results.
- */
 import { createCoreRow } from './blood-tests';
 import {
   createEmptyFile,
@@ -29,7 +18,6 @@ export interface SelfTestResult {
 }
 
 let clock = 0;
-/** Deterministic monotonic clock for reproducible runs. */
 function tick(): string {
   clock += 1000;
   return new Date(Date.UTC(2026, 5, 8, 0, 0, 0) + clock).toISOString();
@@ -39,7 +27,6 @@ function measurement(id: string, metricType: string, value: number, day: string)
   return createMeasurement({ id, metricType, value, recordedAt: day, createdAt: `${day}T08:00:00Z` });
 }
 
-/** A blood test, as every blood test is stored: a core row in labValues (US-66). */
 function bloodTest(id: string, metric: string, value: number, day: string): FileLabValue {
   return createCoreRow({ id, metric, value, recordedAt: day, createdAt: `${day}T08:00:00Z` });
 }
@@ -52,8 +39,6 @@ function activeRows(file: RoadmapFile): Array<FileMeasurement | FileLabValue> {
   return [...file.measurements, ...file.labValues].filter((m) => m.status === 'active');
 }
 
-/** Wraps an adapter and injects ONE competing write before the first write, to
- *  force exactly one ConflictError and exercise the SyncManager retry path. */
 class ConflictOnceAdapter implements StorageAdapter {
   readonly id = 'memory' as const;
   readonly label = 'memory(conflict-once)';
@@ -65,7 +50,7 @@ class ConflictOnceAdapter implements StorageAdapter {
   async write(fileName: string, body: object, expectedVersion: string | null): Promise<WriteResult> {
     if (!this.fired) {
       this.fired = true;
-      await this.intrude(); // a competing device writes — makes expectedVersion stale
+      await this.intrude();
     }
     return this.inner.write(fileName, body, expectedVersion);
   }
@@ -82,7 +67,6 @@ export async function runStorageSelfTest(): Promise<SelfTestResult[]> {
   const results: SelfTestResult[] = [];
   const check = (name: string, pass: boolean, detail: string) => results.push({ name, pass, detail });
 
-  // --- Test 1: two devices converge with no dup/loss ------------------------
   try {
     const cloud = new MemoryCloud();
     const dev1 = recordSync(new MemoryAdapter(cloud), 'dev1', tick);
@@ -99,7 +83,7 @@ export async function runStorageSelfTest(): Promise<SelfTestResult[]> {
     ];
     await dev2.save(d2Local);
 
-    const d1Final = await dev1.save(d1Local); // dev1 syncs again, pulls dev2's changes
+    const d1Final = await dev1.save(d1Local);
     const ids = activeRows(d1Final.file).map((m) => m.id).sort();
     const meds = d1Final.file.medications.length;
     const pass = ids.length === 2 && ids[0] === 'd1_ldl' && ids[1] === 'd2_hba1c' && meds === 1;
@@ -108,10 +92,8 @@ export async function runStorageSelfTest(): Promise<SelfTestResult[]> {
     check('Two devices converge (no dup/loss)', false, `threw: ${(e as Error).message}`);
   }
 
-  // --- Test 2: write conflict is retried & resolved without loss -------------
   try {
     const cloud = new MemoryCloud();
-    // Seed the cloud with an existing record.
     await recordSync(new MemoryAdapter(cloud), 'seed', tick).save(emptyFor('seed'));
 
     const intruderAdapter = new MemoryAdapter(cloud);
@@ -136,7 +118,6 @@ export async function runStorageSelfTest(): Promise<SelfTestResult[]> {
     check('Conflict retried & resolved (no loss)', false, `threw: ${(e as Error).message}`);
   }
 
-  // --- Test 3: same-day double entry → one active, older preserved -----------
   try {
     const cloud = new MemoryCloud();
     const a = recordSync(new MemoryAdapter(cloud), 'devX', tick);

@@ -1,14 +1,3 @@
-/**
- * An in-memory StorageAdapter that faithfully models optimistic concurrency
- * (a per-file version token that bumps on every write; a ConflictError when the
- * caller's expectedVersion is stale). Two adapters pointing at the SAME
- * `MemoryCloud` simulate two devices syncing through one cloud — which is
- * exactly the Phase-0 acceptance scenario ("two simulated devices converge with
- * no dup/loss").
- *
- * Used by the GitHub Pages storage self-test and (later) by unit tests. It is
- * NOT shipped as a user-selectable backend.
- */
 import {
   ConflictError,
   type ReadResult,
@@ -17,9 +6,8 @@ import {
   type WriteResult,
 } from './adapter';
 
-/** The shared "cloud" — one per simulated user, shared by their devices. */
+// One per simulated user, shared by their devices.
 export class MemoryCloud {
-  /** Serialized record files, keyed by file name. */
   files = new Map<string, { json: string; version: number; modified?: string }>();
   docs = new Map<string, Blob>();
 }
@@ -60,7 +48,6 @@ export class MemoryAdapter implements StorageAdapter {
     this.cloud.docs.set(ref, bytes);
   }
 
-  /** Records and documents alike, one level deep — a folder root holds both, as a real one does. */
   async list(folder: string, signal?: AbortSignal): Promise<StoredFile[]> {
     signal?.throwIfAborted();
     const inFolder = (name: string) => (folder ? name.startsWith(`${folder}/`) : !name.includes('/'));

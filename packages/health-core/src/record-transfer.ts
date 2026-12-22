@@ -1,10 +1,5 @@
 /**
- * Moving the record between this device's copy and a cloud, outside a
- * session: the lift on first connect and the copy-down before a switch
- * (US-09 AC2, AC3, AC4, AC23). Shared by the web widget and the iPhone app
- * (ios/architecture.md D4). Both are plain merges: against an erased cloud,
- * the rows this device holds survive because no erase listed them.
- * No DOM and no Node: engine-portability.test.ts checks.
+ * Device rows survive a cloud erase that never listed them.
  */
 import { ROADMAP_FILE_NAME } from './adapter';
 import { contextOf, type RecordHost } from './record-host';
@@ -13,13 +8,7 @@ import { recordSync, ROADMAP_DOC } from './roadmap-doc';
 
 type CloudHost = Extract<RecordHost, { tier: 'cloud' }>;
 
-/**
- * First connect: merge this device's copy up into the cloud (US-09 AC3). A
- * device copy that cannot be read is skipped: it is unrecoverable anyway, and
- * must never block the connect. A failed cloud save marks the device copy
- * pending, so the next session (which opens right after) and every later one
- * merge it up, and is re-thrown for the caller to report (US-09 AC4).
- */
+// An unreadable device copy must never block the connection.
 export async function liftDeviceCopy(host: CloudHost): Promise<'lifted' | 'empty' | 'unreadable'> {
   let body: unknown;
   let version: string | null;
@@ -28,8 +17,7 @@ export async function liftDeviceCopy(host: CloudHost): Promise<'lifted' | 'empty
   } catch {
     return 'unreadable';
   }
-  // The revision lifted, for the new cloud's first session to compare: a copy
-  // another tab writes after this read is taken in there (liftMissed, #974).
+  // Record the lifted revision so the next session merges any copy written after this read.
   if (body == null) {
     host.mirror.lifted?.set('');
     return 'empty';
@@ -38,6 +26,7 @@ export async function liftDeviceCopy(host: CloudHost): Promise<'lifted' | 'empty
     const { verified } = await saveRecordInto(host.store, body, contextOf(host));
     if (verified) host.mirror.verified?.(verified.meta.eraseEpoch ?? 0);
   } catch (error) {
+    // Keep the device copy pending so later sessions merge it up.
     host.mirror.pending.set();
     throw error;
   }
@@ -45,11 +34,7 @@ export async function liftDeviceCopy(host: CloudHost): Promise<'lifted' | 'empty
   return 'lifted';
 }
 
-/**
- * Before leaving a cloud: copy its record down onto this device, merged
- * (US-09 AC2). A cloud that cannot be read throws, and the caller stops the
- * switch; the cloud file itself is never written.
- */
+/** Stop the switch if the cloud read fails. Never write the cloud file here. */
 export async function copyCloudDown(host: CloudHost): Promise<void> {
   const { body } = await host.store.read(ROADMAP_FILE_NAME);
   if (body == null) return;

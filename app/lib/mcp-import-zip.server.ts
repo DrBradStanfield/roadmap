@@ -1,27 +1,15 @@
-/**
- * The bytes half of `import_documents` (US-35): what kind a file is, by magic
- * bytes alone, and what a ZIP holds, opened under the caps. Split from
- * `mcp-import.server.ts`, which reads, extracts and parks.
- *
- * NOTHING HERE MAY LOG A FILE NAME, A URL, A VALUE OR EXTRACTED TEXT (AC9).
- */
+// Nothing here may log a file name, URL, value or extracted text.
 import JSZip from 'jszip';
 import { IMPORT_LIMITS } from '../../packages/health-core/src/import-hints';
 import { isImportableEntryName, fileNameLine, inflateCapped } from '../../packages/health-core/src/lab-extraction';
 import { MAX_IMPORT_FILES_PER_CALL } from '../../packages/health-core/src/mcp-tool-contract';
 
-/** One PDF or image. Pages reach the model as images, so 5 MB of scans is already many pages. The hint table names the number. */
 export const MAX_IMPORT_FILE_BYTES = IMPORT_LIMITS.fileMb * 1024 * 1024;
-/** One ZIP, as downloaded. */
 export const MAX_IMPORT_ZIP_BYTES = IMPORT_LIMITS.zipMb * 1024 * 1024;
-
-// ---------------------------------------------------------------------------
-// Bytes: what kind, and what is inside
-// ---------------------------------------------------------------------------
 
 export type SniffedType = 'application/pdf' | 'application/zip' | 'image/jpeg' | 'image/png';
 
-/** The type the bytes say they are. A declared mime type or a name is never consulted (AC4). */
+// Never trust a declared MIME type or file name.
 export function sniff(bytes: Uint8Array): SniffedType | null {
   if (bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d) return 'application/pdf';
   if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) return 'application/zip';
@@ -36,22 +24,12 @@ export interface ZipEntryBytes {
   mimeType: SniffedType;
 }
 
-/** Skipped members a ZIP names one by one; past these, one count per reason (AC5b). */
 const MAX_SKIPPED_ROWS = 20;
-/** Members a ZIP may list at all: parsing the directory costs CPU per entry, before any inflate (AC5b). */
+// JSZip spends CPU per entry before inflation, regardless of the declared count.
 export const MAX_ZIP_ENTRIES = IMPORT_LIMITS.zipEntries;
 
-/**
- * Why JSZip must not parse these bytes, or null (AC5b), in one pass of plain
- * byte compares (a native search crawls on bytes like `PPPP…`). Over
- * `MAX_ZIP_ENTRIES` central-directory signatures is `too_many`: JSZip parses
- * every record it finds, whatever count the directory declares, and each starts
- * with the signature, so the count can run high but never low. An end record
- * that sends JSZip to its ZIP64 reader is `unreadable`: that reader's loop over
- * the record's extra data never advances, and crafted bytes keep it spinning
- * until the reader runs out. The check is JSZip's own, on the record it uses
- * (the last), so a ZIP64 signature inside compressed data refuses nothing.
- */
+// Run before JSZip parses. Counting signatures can overcount but never undercount.
+// A native search crawls on repeated 0x50 bytes.
 export function zipRefusal(bytes: Uint8Array): 'too_many' | 'unreadable' | null {
   let entries = 0;
   let end = -1;
@@ -60,26 +38,15 @@ export function zipRefusal(bytes: Uint8Array): 'too_many' | 'unreadable' | null 
     if (bytes[i + 2] === 0x01 && bytes[i + 3] === 0x02 && ++entries > MAX_ZIP_ENTRIES) return 'too_many';
     if (bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) end = i;
   }
+  // Only the last end record can send JSZip into its ZIP64 extra-data loop.
+  // Crafted bytes can keep that loop spinning.
   if (end < 0 || end + 22 > bytes.length) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset + end, 22);
   const zip64 = [4, 6, 8, 10].some((at) => view.getUint16(at, true) === 0xffff) || [12, 16].some((at) => view.getUint32(at, true) === 0xffffffff);
   return zip64 ? 'unreadable' : null;
 }
 
-/**
- * Open a ZIP under the caps (AC5): it opens at most `MAX_IMPORT_FILES_PER_CALL`
- * importable entries, kept or skipped (AC5a), each at most `MAX_IMPORT_FILE_BYTES` INFLATED — the
- * bytes are counted as they inflate and the stream is stopped past the cap,
- * so a bomb declaring 1 MB never fills memory. `budget` is the CALL's: every
- * ZIP in one call draws on it, so a call inflates at most that many members
- * in all (AC5b). A ZIP the budget cut short before its own cap is `deferred`,
- * and the caller hands it back in `remaining`. Entries are taken by position;
- * a name is a label (the entry's path inside the ZIP), never a path anything
- * is read from. Nested zips and anything the junk filter drops are skipped by name.
- * A name is one line but NOT cut: `zipMemberName` does the only cut, from the
- * whole path, as the website's upload does, so both file it under one name.
- * Past `MAX_SKIPPED_ROWS` skipped members are counted by reason in `more`, not named.
- */
+// Share one budget across all ZIPs in a call. Return deferred ZIPs in remaining.
 export async function unzip(bytes: Uint8Array, budget = { left: MAX_IMPORT_FILES_PER_CALL }): Promise<{
   entries: ZipEntryBytes[];
   skipped: Array<{ name: string; reason: string }>;
@@ -99,10 +66,11 @@ export async function unzip(bytes: Uint8Array, budget = { left: MAX_IMPORT_FILES
   const listed: Array<{ name: string; entry: JSZip.JSZipObject }> = [];
   zip.forEach((relativePath, entry) => {
     if (entry.dir) return;
+    // Names are untrusted labels. Never read from those paths.
+    // Only zipMemberName cuts the full name, matching web upload.
     listed.push({ name: fileNameLine(relativePath), entry });
   });
-  // Every member opened counts, kept or skipped, so oversized or unreadable
-  // members cannot keep it inflating (US-35 AC5a).
+  // Count every member opened, even oversized or unreadable ones.
   let opened = 0;
   let deferred = false;
   for (const { name, entry } of listed) {
@@ -117,6 +85,7 @@ export async function unzip(bytes: Uint8Array, budget = { left: MAX_IMPORT_FILES
     }
     opened++;
     budget.left--;
+    // Cap bytes as they inflate. A ZIP bomb can declare a small size.
     const inflated = await inflateCapped(entry, MAX_IMPORT_FILE_BYTES);
     if (!inflated) {
       skip(name, 'too_large');

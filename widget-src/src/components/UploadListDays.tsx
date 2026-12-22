@@ -1,7 +1,4 @@
-// A day control of the web upload list (US-13 AC24, US-12 AC14; web list PR 2), heading the rows that printed on its
-// day: the engine's label, printed day and file name, its picker showing the engine's `picker` day, and its `hint` beside
-// it. The picker is named from the text it shows: its label, a dated column's printed day, its file (US-13 AC28);
-// described by its shown day and hint. `shownId`: its shown day's id, which the rows under it are named with.
+// shownId identifies the shown day used in the accessible names of the rows below.
 import { useId } from 'react';
 import type { ChoiceChange } from '@roadmap/health-core/upload-choices';
 import type { DayControl } from '@roadmap/health-core/upload-list';

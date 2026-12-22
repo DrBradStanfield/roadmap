@@ -1,11 +1,3 @@
-/**
- * Chat feature — context assembly and system prompt construction.
- *
- * Grounded in health_roadmap_algorithm.md and evidence.ts.
- * Health data is local-first (v2): the client sends the user's record as
- * `guestInputs` with every message, and the server keeps no health record. It
- * does keep chat text: see US-15 AC7/AC8 and app/lib/chat-purge-cron.server.ts.
- */
 import * as Sentry from '@sentry/react-router';
 import { loadBlogArticle, loadMatchedContent } from './matched-content';
 import { buildRecordChatContextJson } from '../../packages/health-core/src/chat-context';
@@ -15,86 +7,33 @@ import { withRoadmapRound, type ChatTurnMessage, type ToolResultFor } from '../.
 import { callAnthropicWithUsage, streamAnthropicWithUsage, isNetworkOrTimeoutError, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, PROMPT_CACHE, REFUSAL_RESPONSES, modelParams, refusalLine } from '../../packages/health-core/src/models';
 import { cutText } from '../../packages/health-core/src/chat-history';
-import { MAX_CHARS as MAX_MESSAGE_LENGTH } from '../../packages/health-core/src/chat-turn'; // the web box's cap too (US-15 AC26)
+import { MAX_CHARS as MAX_MESSAGE_LENGTH } from '../../packages/health-core/src/chat-turn';
 import { PROPOSE_SUBSCRIPTION_CHANGE_TOOL, parseSubscriptionProposal } from './subscription-gateway.server';
 import type { ChatCompletionResult, ChatErrorKind, ChatStreamEvent } from './chat-completion-result.server';
-import { requireChatDocs } from './chat-system-prompt.server'; // Every chat doc is one load state, read once at server start (US-15 AC65, AC72, AC80).
+import { requireChatDocs } from './chat-system-prompt.server';
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-// The main answer runs on Sonnet 5.5 (CHAT_MODEL, pinned in health-core models.ts with
-// every other hop; YouTube's passes YOUTUBE_MODEL, Haiku 5.5, as `opts.model`);
-// the router is Sonnet 5.5 with thinking off, the classifier Haiku 5.5 with thinking off.
-// The 2026-08-06 audit's failures were self-check failures in the ANSWER
-// (fabricated citation ids), so the answer is the hop worth the better model;
-// 5.5 reasons better than Sonnet 5 at the same price and tokenizer.
-//
-// Request shape (modelParams; differs from Haiku, never copy between them):
-//   • No `temperature`/`top_p`/`top_k`: non-default sampling params return 400.
-//   • Adaptive thinking at effort medium: thinking is the self-check ("do I
-//     have a DOI for this in context?"). `display: 'summarized'` lets a stream
-//     show it later. `max_tokens` caps thinking plus answer together.
-//   • On 5.5, text written before a tool call can come back as a `thinking`
-//     block, not `text` (with `display: 'summarized'` that block carries a
-//     summary; it is not empty): a form-edit turn with no `text` then shows
-//     toolOnlyAck (below).
-//   • A refusal returns 200 with `stop_reason: 'refusal'`: its own outcome.
-// Persistence paths tag rows with the result's `model`, else CHAT_MODEL re-exported
-// from here; never re-declare the string locally (Discord once did, and mislabelled its rows).
 const HISTORY_TOKEN_BUDGET = 8000;
-
-// ---------------------------------------------------------------------------
-// Surface posture blocks — the per-surface override layer (identity, voice, and
-// product policy) injected after the shared cached base. The base stays
-// byte-identical across surfaces so its Anthropic prompt cache is shared; the
-// posture block is small and uncached. DOCTOR is the strict default (used by
-// drstanfield.com web, Discord, and YouTube); BRAND loosens it for the
-// microvitamin.com store. See claude_business docs/chat-architecture.md → "Surface posture".
-// ---------------------------------------------------------------------------
 
 export function surfacePosture(surface: 'doctor' | 'brand'): string {
   const docs = requireChatDocs();
   return surface === 'brand' ? docs.brandPosture : docs.doctorPosture;
 }
 
-// ---------------------------------------------------------------------------
-// Context assembly — always from the client-supplied record (local-first v2)
-// ---------------------------------------------------------------------------
-
 export interface ChatContext {
   userContextJson: string;
 }
 
-/** No-data context: chat still answers general questions. */
 export const EMPTY_CHAT_CONTEXT: ChatContext = Object.freeze({
   userContextJson: '{}',
 });
 
-/**
- * Resolve the health context for a chat turn — signed-in or guest alike.
- *
- * The v1 server-side health tables were purged June 2026, so the
- * client-supplied `guestInputs` is the ONLY possible source of health context.
- * Inputs that are absent or hold nothing (an empty form — v2 invites chat
- * before any data entry — or a malformed payload) degrade to the empty
- * context, never an error; saved values with no sex or height still reach the
- * model (US-15 AC36). (Regression: Sentry 7563968375 — the signed-in
- * path used to read the purged tables and 500 on every message.) The context is
- * the record only, never the plan (US-15 AC110); the Pages BYOK chat's plan
- * context shares its anti-injection boundary: see health-core chat-context.ts (US-15 AC11).
- */
+// Even signed-in customers supply their record in guestInputs. Chat may retain text, never the health record.
+// Only the record goes into health context. Never include the plan.
 export function resolveChatContext(guestInputs: unknown): ChatContext {
   const userContextJson = guestInputs ? buildRecordChatContextJson(guestInputs) : null;
   return userContextJson === null ? EMPTY_CHAT_CONTEXT : { userContextJson };
 }
 
-/**
- * The router's handles as answer context (loadMatchedContent in
- * matched-content.ts), plus a Sentry warning for a handle with no file.
- * Null when nothing loaded.
- */
 export function loadMatchedArticlesFromHandles(handles: string[]): { content: string; titles: string[]; skipped: string[]; reduced: string[] } | null {
   for (const handle of handles) {
     if (!loadBlogArticle(handle)) Sentry.captureMessage(`Router picked handle with no content: ${handle}`, { level: 'warning' });
@@ -102,10 +41,6 @@ export function loadMatchedArticlesFromHandles(handles: string[]): { content: st
   const { content, ...rest } = loadMatchedContent(handles);
   return content ? { content, ...rest } : null;
 }
-
-// ---------------------------------------------------------------------------
-// Message building (system blocks + conversation messages)
-// ---------------------------------------------------------------------------
 
 interface SystemBlock {
   type: 'text';
@@ -117,11 +52,7 @@ export function buildSystemBlocks(
   userContextJson: string,
   opts?: { surfaceContext?: string; savedChat: string; orderSummary?: string; subscriptionBlock?: string | null; blogArticles?: string | null },
 ): SystemBlock[] {
-  // Cached blocks first (shared across all users AND all surfaces — keep
-  // byte-identical so the prompt cache is shared), then the per-surface posture
-  // block (uncached), then per-user blocks. All four markers are 1-hour
-  // (PROMPT_CACHE): in chat_timing only 170 of 456 turns (37%) came within
-  // 5 minutes of the one before (router calls: 38 of 169, 22%; audit F9).
+  // Keep shared cached blocks first and byte-identical across surfaces so Anthropic prompt caching is shared.
   const docs = requireChatDocs();
   const blocks: SystemBlock[] = [
     {
@@ -145,7 +76,7 @@ export function buildSystemBlocks(
       cache_control: PROMPT_CACHE,
     }] : []),
     ...(opts?.surfaceContext ? [{ type: 'text' as const, text: opts.surfaceContext }] : []),
-    // C1: what this surface's chat leaves on our server (chat-save-answers.ts), right after the posture. Required in opts: a caller that passes a posture cannot leave it out.
+    // savedChat tells the model what this surface leaves on the server.
     ...(opts?.savedChat ? [{ type: 'text' as const, text: opts.savedChat }] : []),
     {
       type: 'text',
@@ -160,8 +91,6 @@ export function buildSystemBlocks(
     });
   }
 
-  // US-59: the signed-in customer's subscriptions and the rules for proposing a
-  // change (brand surface, while enabled). Per request and uncached, like orders.
   if (opts?.subscriptionBlock) {
     blocks.push({ type: 'text', text: opts.subscriptionBlock });
   }
@@ -186,21 +115,15 @@ export function buildConversationMessages(
 ): Array<{ role: 'user' | 'assistant'; content: string }> {
   const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
 
-  // An error line is the server's words, not the model's answer (US-15 AC42):
-  // drop it by its stored flag or by the exact line, keep the question it followed.
-  // A Discord thread's history carries the bot's `<@userId> ` reply prefix.
+  // Discord prefixes bot replies with a user mention. Ignore it when matching server error lines.
   const history = rows.filter((m) => !(m.role === 'assistant' && (
     m.is_fallback === true || m.failure_mode === 'refusal' || ERROR_LINES.has(m.content.replace(/^<@!?\d+> /, '')))));
 
-  // History rows come straight from chat_messages and carry extra columns
-  // (created_at, is_fallback). The Anthropic Messages API strict-validates
-  // message objects and 400s on unexpected keys, so reduce every row to the
-  // two API-valid fields before it enters the outgoing messages array.
+  // Anthropic Messages API 400s on extra keys; strip DB columns to role and content.
   const toApiMessage = (m: { role: 'user' | 'assistant'; content: string }) =>
     ({ role: m.role, content: m.content });
 
   if (history.length > 0) {
-    // Always keep the first user message for topic context
     let budget = HISTORY_TOKEN_BUDGET;
     const firstMsg = history[0];
     if (firstMsg.role === 'user') {
@@ -209,7 +132,6 @@ export function buildConversationMessages(
       budget -= tokens;
     }
 
-    // Add most recent messages that fit within budget (from newest to oldest)
     const remaining = firstMsg.role === 'user' ? history.slice(1) : history;
     const recentMessages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
 
@@ -223,24 +145,17 @@ export function buildConversationMessages(
     messages.push(...recentMessages);
   }
 
-  // Append new user message
   messages.push({ role: 'user', content: newMessage });
 
   return messages;
 }
 
-// ---------------------------------------------------------------------------
-// Main chat completion
-// ---------------------------------------------------------------------------
-
-/** User-facing message when the main LLM call fails or returns no content. Exported so api.chat.ts and tests can reference the exact string. */
 export const FALLBACK_RESPONSE =
   "Sorry — I'm having trouble responding right now. Please try again, or email brad@microvitamin.com if it keeps happening.";
 
-/** Its earlier wordings. A history from the widget, Discord or the iPhone app has no fallback flag, so a copy is known by its words: keep the old line here when it is reworded (US-15 AC42a). */
+// Keep old fallback lines here so histories without flags still filter them out.
 const EARLIER_FALLBACK_RESPONSES = ["Sorry — I'm having trouble responding right now. Please try again, or email brad@drstanfield.com if it keeps happening."];
 
-/** The server's own lines, never the model's answer (US-15 AC42). */
 const ERROR_LINES = new Set([FALLBACK_RESPONSE, ...EARLIER_FALLBACK_RESPONSES, REFUSAL_RESPONSES.clinical, REFUSAL_RESPONSES.request]);
 
 export function classifyChatError(err: unknown): ChatErrorKind {
@@ -253,7 +168,6 @@ export function classifyChatError(err: unknown): ChatErrorKind {
   return 'other';
 }
 
-/** Shown when the model proposed a subscription change with no prose; the card carries the detail (US-59). */
 export const SUBSCRIPTION_TOOL_ONLY_ACK = 'Here is the change for you to confirm.';
 
 export const addUsage = (a: AnthropicUsage, b: AnthropicUsage): AnthropicUsage => ({
@@ -266,41 +180,14 @@ export const addUsage = (a: AnthropicUsage, b: AnthropicUsage): AnthropicUsage =
 const SUBSCRIPTION_PROPOSED = 'Proposed: a card under your reply asks the customer to confirm this change. Nothing has changed yet; it changes only if they press Confirm.';
 const SUBSCRIPTION_NOT_PROPOSED = 'Not proposed: no card shows for this call. One change per reply, for a subscription and action marked "yes" in the list.';
 
-/** The tool_result for propose_subscription_change in a tool round (US-59): the call that becomes the card
- *  (the reply's first valid one, as parseSubscriptionProposal picks it) is proposed; any other is not. */
+// Only the first valid proposal can become the card. Keep tool results aligned with parseSubscriptionProposal.
 const subscriptionToolResult: ToolResultFor = (b, blocks) => {
   if (b.name !== PROPOSE_SUBSCRIPTION_CHANGE_TOOL.name) return undefined;
   return blocks.find((x) => parseSubscriptionProposal([x])) === b ? SUBSCRIPTION_PROPOSED : SUBSCRIPTION_NOT_PROPOSED;
 };
 
-/**
- * With `onEvent` the answer streams (the web chat, US-15 AC16/AC17); the
- * result is the same either way. Deltas already sent are not the answer on a
- * refusal or a fallback: the reply goes out with `isFallback: true`, and the
- * client replaces them with its content.
- *
- * `canApplyEdits`: the form tools go only to a client that applies them (the
- * widget's own chat, US-15 AC19). `tools` render before `system`, so each tool
- * list caches separately. The chat never runs the plan (US-15 AC110): no
- * run_roadmap. A reply that proposes a value that looks like the wrong unit
- * (US-67 AC2) or a medication answer its question does not offer (US-16 AC3)
- * gets one tool round (health-core `withRoadmapRound`): the second call's text
- * is the answer, and usage is the two calls' sum. A failed second call is the
- * api-error fallback that keeps the first call's usage.
- *
- * `opts.subscriptionTool` (US-59): the propose-only subscription tool, sent on
- * every brand-surface turn while subscription actions are enabled, signed in or
- * not, so that surface keeps one cached prefix shape. In a tool round its
- * call gets its own tool_result, and the proposal is read from both calls' blocks.
- *
- * `opts.profileEdits` (US-16 AC2): propose_profile_edit goes only to a client
- * that says it applies it. A widget built before it applies any edit that is
- * not a field as a medication, so it gets neither the tool nor a profile edit.
- *
- * `opts.app` (US-67 AC3): the iPhone app's turn. The form tools, their stub
- * results and the tool-only line say a value waits in a Save banner, since the
- * app has no form to pre-fill.
- */
+// On refusal or fallback, replace any streamed text with the final content.
+// Offer form tools only to clients that apply them. Gate profile edits separately.
 export async function getChatCompletion(
   systemBlocks: SystemBlock[],
   messages: ChatTurnMessage[],
@@ -308,17 +195,21 @@ export async function getChatCompletion(
   onEvent: ((event: ChatStreamEvent) => void) | undefined,
   opts: { purpose: ChatPurpose; subscriptionTool?: boolean; profileEdits?: boolean; app?: boolean; model?: string },
 ): Promise<ChatCompletionResult> {
-  requireChatDocs(); // backstop for blocks built without the docs (US-15 AC65)
+  requireChatDocs();
   const profileEdits = opts?.profileEdits === true;
+  // The iPhone app has a Save banner and no form to pre-fill.
   const app = opts?.app === true;
+  // Anthropic renders tools before system. Each tool list caches separately.
   const tools = [...(canApplyEdits ? chatEditToolsFor(profileEdits, app) : []), ...(opts?.subscriptionTool ? [PROPOSE_SUBSCRIPTION_CHANGE_TOOL] : [])];
+  // Persist the returned model so overrides are credited to the right model.
   const model = opts.model ?? CHAT_MODEL;
   const body = {
+    // Sonnet 5.5 rejects non-default sampling parameters with HTTP 400. max_tokens covers thinking and answer.
     ...modelParams(model, CHAT_MAX_TOKENS, CHAT_EFFORT),
     system: systemBlocks,
     ...(tools.length ? { tools } : {}),
   };
-  // Every call's usage, and whether a round ran, survive a failed second call (S4).
+  // A failed second call must preserve the first call’s usage and the tool-round flag.
   let usage: AnthropicUsage = { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 };
   let round: { toolRound?: true } = {};
   let calls = 0;
@@ -330,12 +221,13 @@ export async function getChatCompletion(
   };
 
   try {
-    // The form tools' round (US-67 AC2, US-16 AC3); the plan never runs (US-15 AC110).
+    // Chat must never run the plan.
     const turn = canApplyEdits
       ? await withRoadmapRound(messages, send, null, undefined, subscriptionToolResult, app, false)
       : null;
     const result = turn ? turn.final : await send({ messages });
     const { stopReason } = result;
+    // Anthropic can return a refusal with HTTP 200.
     if (stopReason === 'refusal') {
       const refusalCategory = result.refusalCategory ?? 'other';
       return {
@@ -349,15 +241,12 @@ export async function getChatCompletion(
         ...round,
       };
     }
-    // Truncated: keep the answer, add nothing the user sees, log the stop only.
     if (stopReason === 'max_tokens') console.warn(JSON.stringify({ evt: 'chat_truncated', stopReason }));
     const proposedEdits = (turn?.proposedEdits ?? []).filter(e => profileEdits || e.kind !== 'profile');
-    // A round's proposal may be in its first call, so read both.
+    // A second call must not discard a proposal from the first.
     const blocks = turn && turn.final !== turn.first ? [...turn.first.contentBlocks, ...result.contentBlocks] : result.contentBlocks;
     const subscriptionProposal = opts?.subscriptionTool ? parseSubscriptionProposal(blocks) : null;
-    // Empty-response check: API returned 200 but no usable text. A tool-only
-    // response (model proposed an edit with no prose) is NOT empty — give the
-    // thread a short line; the confirmation card carries the detail.
+    // Sonnet 5.5 can return prose before a tool call as thinking. A tool-only reply can still be valid.
     if (!result.content || result.content.trim().length === 0) {
       const refused = turn?.refused ?? 0;
       if (proposedEdits.length > 0 || refused > 0) {
@@ -393,14 +282,9 @@ export async function getChatCompletion(
       ...round,
     };
   } catch (err) {
-    // API errors (timeout, 5xx, network, malformed response). fetchAnthropicRaw
-    // already Sentry-captures the low-level error; reportChatFallback() below
-    // adds chat-specific context from the call site (web vs Discord).
     const errorDetail = err instanceof Error ? err.message : String(err);
     return {
       content: FALLBACK_RESPONSE,
-      // The failed call's usage is unknown, so it counts zero; a first call that
-      // returned before a failed second one keeps its usage and its round.
       usage, model,
       isFallback: true,
       failureMode: 'api-error',
@@ -413,10 +297,7 @@ export async function getChatCompletion(
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Report only bounded diagnostics. Conversation content never belongs in telemetry.
- * `conversationId` is an opaque UUID: the join key from an alert to the `chat_*` failure row.
- */
+// Never send conversation content or the API explanation to fallback telemetry.
 export function reportChatFallback(params: {
   completion: ChatCompletionResult;
   platform: 'shopify' | 'discord' | 'youtube';
@@ -424,11 +305,10 @@ export function reportChatFallback(params: {
   conversationId?: string | null;
 }): void {
   const { completion } = params;
-  // Accept only a UUID shape: anything else is not a join key and must not leave the process.
+  // Only a UUID can join the alert to a failure row. Never send arbitrary strings.
   const conversationId = UUID_SHAPE.test(params.conversationId ?? '') ? params.conversationId : null;
   const extra = { latencyMs: params.latencyMs, conversationId };
   if (completion.isRefusal) {
-    // Bounded tags only: never the question, the partial answer or the API's explanation.
     Sentry.captureMessage('Chat: main-LLM refusal', {
       level: 'warning',
       tags: { feature: 'chat', subsystem: 'main-llm', platform: params.platform, stopReason: 'refusal', refusalCategory: completion.refusalCategory ?? 'other' },
@@ -449,11 +329,6 @@ export function reportChatFallback(params: {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Conversation title generation
-// ---------------------------------------------------------------------------
-
-/** Generate a conversation title from the first user message. */
 export function generateTitle(firstMessage: string): string {
   const sentenceMatch = firstMessage.match(/^(.+?[.?!])\s/);
   if (sentenceMatch && sentenceMatch[1].length > 15 && sentenceMatch[1].length <= 80) {
@@ -464,9 +339,5 @@ export function generateTitle(firstMessage: string): string {
   const lastSpace = truncated.lastIndexOf(' ');
   return lastSpace > 40 ? truncated.slice(0, lastSpace) + '…' : truncated + '…';
 }
-
-// ---------------------------------------------------------------------------
-// Exports for testing
-// ---------------------------------------------------------------------------
 
 export { CHAT_MODEL, MAX_MESSAGE_LENGTH };

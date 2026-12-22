@@ -1,14 +1,14 @@
 import type { SaveStatus } from '@roadmap/health-core/save-state';
 
-/** US-09 AC80. Standalone tabs stay stopped while their own cloud and the browser finish. */
+// Standalone tabs stay stopped while their cloud save and browser cleanup finish.
 export type HealthWrites =
   | { mode: 'loading'; logOffHeard: boolean }
   | { mode: 'device' }
   | { mode: 'fallback'; backend: string }
   | { mode: 'cloud'; storeId: string }
   | { mode: 'stopped'; phase?: 'saving' | 'savingAfterCleanup' | 'cleanup' | 'reload' | 'cloudStopped' | 'deviceStopped' };
-/** deviceOpened's `sameSignIn`: the log-off id is still the one the page loaded
- *  with; `chosen`: the store this browser has chosen ('local': none, a guest). */
+// sameSignIn: log-off id still matches page load.
+// chosen: browser's chosen store ('local' means guest).
 export type HealthWritesEvent =
   | { type: 'deviceOpened'; sameSignIn: boolean; chosen: string }
   | { type: 'cloudOpened'; storeId: string }
@@ -35,15 +35,14 @@ export function healthWritesTransition(state: HealthWrites, event: HealthWritesE
   if (event.type === 'saved' || event.type === 'failed' || event.type === 'cleared') return state;
   if (event.type === 'logOffHeard') {
     if (state.mode === 'loading') return { mode: 'loading', logOffHeard: true };
-    // The standalone log-off watcher sends hide to stop guest writes. healthWritesAllowed also checks the id on every write.
+    // The standalone log-off watcher must send hide to stop guest writes.
+    // healthWritesAllowed also checks the id on every write.
     return state.mode === 'device' ? state : { mode: 'stopped' };
   }
   if (event.type === 'cloudOpened') return state.mode === 'loading' && state.logOffHeard ? { mode: 'stopped' } : { mode: 'cloud', storeId: event.storeId };
-  // A second host on the same page (the chat history's) changes nothing.
+  // A second deviceOpened on the same page must preserve the chosen store.
   if (state.mode === 'device' || state.mode === 'fallback') return state;
-  // A heard log-off, or a changed id, which proves one: the device copy may
-  // be a new sign-in's mirror, so the page stops. Otherwise the device store
-  // decides.
+  // A log-off or changed id means the device copy may belong to a new sign-in, so stop.
   if (state.mode === 'loading' && state.logOffHeard) return { mode: 'stopped' };
   if (!event.sameSignIn) return { mode: 'stopped' };
   return event.chosen === 'local' ? { mode: 'device' } : { mode: 'fallback', backend: event.chosen };

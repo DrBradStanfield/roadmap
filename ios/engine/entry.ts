@@ -20,6 +20,7 @@ import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
 import { productSupplementMenu } from '../../packages/health-core/src/us-products';
 import { editPhoneRecord } from './phone-edit';
+import { appleHealthDays } from './apple-health-days';
 import { moveTestAnswer } from './move-test-door';
 import { movedRecord, idOf, newRecord, readRecord, readView, Refusal } from './my-data';
 import { newerRecord } from './contract-reminder-refusal';
@@ -159,6 +160,11 @@ export function phoneEdit(recordJson: string, editJson: string, shownEpoch: numb
 export function moveTestJson(request: string): string {
   checkArgs('moveTestJson', arguments);
   return JSON.stringify(moveTestAnswer(request));
+}
+
+export async function appleHealthDaysJson(request: string): Promise<string> {
+  checkArgs('appleHealthDaysJson', arguments);
+  return JSON.stringify(await appleHealthDays(request));
 }
 
 /** What the chat's proposed edits would do (US-67 AC3), as JSON: `{ medications: { lines, undo } | null,

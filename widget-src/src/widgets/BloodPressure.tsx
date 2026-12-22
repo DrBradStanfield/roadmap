@@ -1,10 +1,5 @@
-// The blood pressure widget (US-75): one or two readings, their average, its
-// stage and the full roadmap's own card for it, live as they are typed, and
-// the average saved as today's pair. No save messages (Brad 2026-11-18).
-//
-// Clarity records class, style and attribute values as they are, and the
-// length of masked text (US-74 AC5): nothing here varies with the stage or the
-// value, and every result text is padded to one length (US-75 AC7).
+// Clarity records classes, styles, attributes and masked text length.
+// Keep tier colours off DOM styles and classes. Pad each result field to a fixed length.
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BP_TIER_SHORT, type BpTier } from '@roadmap/health-core/bp-tier';
 import { localDay } from '@roadmap/health-core/merge';
@@ -21,20 +16,13 @@ import { FollowErase, useTreeErase } from './FollowErase';
 import { NEXT_STEP_DEFAULT, type WidgetProps } from './WaistToHeight';
 import { PILL, canvasDraws, drawPill, fixed } from './WidgetResults';
 
-/** Result text lengths, each padded with WidgetResults' word joiner (fixed), which Clarity counts and
- *  no one sees: "250/150", the longest tier name, and the plan's longest card (the stage 2 card with
- *  its medicine and both lifestyle sentences), with room. Tested against every card. */
 export const WIDTH = { value: 7, tier: Math.max(...Object.values(BP_TIER_SHORT).map((label) => label.length)), advice: 1000 } as const;
-/** The plan's card opens "Your BP of"; on this page the abbreviation is spelled out on first use (Brad
- *  2026-11-19). Only the page's copy changes; the card itself, everywhere else, is the engine's. */
 export const spelledOut = (text: string | undefined) => text?.replace(/^Your BP of /, 'Your blood pressure of ');
-/** The pill's colour by tier (Brad 2026-11-18): green Normal, amber Elevated and Stage 1, red Stage 2 and crisis. */
 const TONE: Record<BpTier, keyof typeof PILL> = { normal: 'green', elevated: 'amber', stage1: 'amber', stage2: 'red', crisis: 'red' };
 
 const NONE: Ids = { sys: null, dia: null };
-const LABEL = { sys: 'Systolic', dia: 'Diastolic' } as const; // Brad 2026-11-19
+const LABEL = { sys: 'Systolic', dia: 'Diastolic' } as const;
 
-/** One reading's two boxes: the full app's blood pressure pair (useBpPair, US-75 AC2). */
 function ReadingBoxes({ index, typed, note, onChange, onEnter, next, sysRef }: {
   index: number; typed: Typed; note: string | null;
   onChange: (typed: Typed) => void; onEnter: () => void;
@@ -50,7 +38,6 @@ function ReadingBoxes({ index, typed, note, onChange, onEnter, next, sysRef }: {
   const box = (h: 'sys' | 'dia') => {
     const error = h === 'sys' ? pair.sysError : diaOwn;
     const invalid = !!(h === 'sys' ? pair.sysError : pair.diaError);
-    // A pair's error shows once, under the top number, and describes both boxes.
     const described = [invalid ? (h === 'dia' && !diaOwn ? errorId('sys') : errorId(h)) : '', note ? `${id}-day` : ''].filter(Boolean).join(' ') || undefined;
     return (
       <div className="health-field">
@@ -71,15 +58,12 @@ function ReadingBoxes({ index, typed, note, onChange, onEnter, next, sysRef }: {
   );
 }
 
-/** The average, its stage and the plan's card, in a live region on the page before they arrive. The
- *  stage's colour is a pill drawn on a canvas, as the waist widget's grade (review P1); where it draws,
- *  the stage's words are read out, not shown twice. That depends on the browser, never on the result. */
 function BpResults({ result }: { result: Result | null }) {
   const pill = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState(false);
   const tier = result ? result.tier ?? 'none' : null;
   useLayoutEffect(() => {
-    // A known minor's result has no stage: the canvas is left blank, and `drawn` still says only whether it draws.
+    // Minors have no stage. Only canvas support may determine the span class.
     if (tier) setDrawn(tier === 'none' ? canvasDraws(pill.current) : drawPill(pill.current, BP_TIER_SHORT[tier], PILL[TONE[tier]], true));
   }, [tier]);
   return (
@@ -92,10 +76,8 @@ function BpResults({ result }: { result: Result | null }) {
             <canvas ref={pill} className="hr-widget-pill hr-widget-bp-pill" aria-hidden="true" />
             <span className={drawn ? 'hr-widget-sr' : 'hr-widget-status'}>{fixed(result.tier ? BP_TIER_SHORT[result.tier] : '', WIDTH.tier)}</span>
           </div>
-          {/* One element whatever the card: its paragraphs are line breaks (pre-line), so their count is not
-              in the page's structure. With no card (Normal, Elevated, a known minor) it is hidden, so the box
-              ends under the pill (Brad 2026-11-19): its padded text still has a line's height. That a card shows
-              is already in the page's height, an accepted gap (US-75); its words and length stay masked. */}
+          {/* One element hides the paragraph count. The hidden attribute and page height reveal card presence.
+              Keep the words and length masked. */}
           <div className="hr-widget-advice" hidden={!result.card}>{fixed(spelledOut(result.card?.description), WIDTH.advice)}</div>
         </div>
       )}
@@ -104,8 +86,7 @@ function BpResults({ result }: { result: Result | null }) {
 }
 
 export function BloodPressureWidget(props: WidgetProps) {
-  // One view event per page view, however many blood pressure blocks the page holds (AC1, as US-74). Counted
-  // above FollowErase: starting over after a newer erase is the same page view (AC8).
+  // Counted above FollowErase so remounting after an erase does not fire a second view event.
   useEffect(() => {
     if (bpPageView.mounted++ === 0) { bpPageView.savedCounted = false; trackProductEvent('bp_widget_viewed'); }
     return () => { bpPageView.mounted--; };
@@ -114,45 +95,36 @@ export function BloodPressureWidget(props: WidgetProps) {
 }
 
 function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.location.assign(href) }: WidgetProps) {
-  // The erase this tree was mounted under: every save of its typing writes under it or not at all (AC8).
+  // Saves write under this mount's erase token or not at all.
   const erase = useTreeErase();
-  // The record's latest pair, shown until the person types (AC3): never averaged in, never saved. Shown as its
-  // boxes hold it, a whole mmHg, so a stored 120.5 opens as "121" (US-02 AC20).
+  // The prefill shows whole mmHg. Never mix it with typed readings or save it back.
   const [start] = useState(recordPair);
-  // Prefilled or typed, with the day each reading was typed on: one named state (bp-entry).
   const [entry, sendEntry] = useReducer(entryTransition, null, () => entryFrom(start && { sys: typedText('systolic_bp', start.pair.sys), dia: typedText('diastolic_bp', start.pair.dia) }));
   const { readings } = entry;
   const sysRefs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)] as const;
   const form = useRef<HTMLFormElement>(null);
-  // Saves (AC5), bound to what was asked: a save carries its edit's number, day and pair, and the state the rows
-  // the next save expects (Saves). Held in a ref: the saves run outside renders and draw nothing.
   const saves = useRef<Saves>(savesFrom({ day: localDay(new Date()), ids: start?.day === localDay(new Date()) ? start.ids : NONE, asOf: 0 }));
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  // Only readings typed today count, and the record's while it shows: one typed before midnight is never
-  // averaged into a new day's result or save (Codex 1876b R5); a save already asked keeps its own day.
+  // Never average readings from different days. A queued save keeps its own day.
   const today = localDay(new Date());
   const read = useMemo(() => readings.map((typed, i) => (counts(entry, i as 0 | 1, today) ? readReading(typed) : { kind: 'blank' as const })), [entry, today]);
   const pairs = read.flatMap((r) => (r.kind === 'pair' ? [r.pair] : []));
-  // Worked out once per set of readings, not per keystroke: the plan engine reads the whole record.
   const key = pairs.map((p) => `${p.sys}/${p.dia}`).join(' ');
-  const result = useMemo(() => (pairs.length > 0 ? resultFor(pairs) : null), [key]); // `pairs` is new each render; `key` is its value
+  const result = useMemo(() => (pairs.length > 0 ? resultFor(pairs) : null), [key]);
 
-  /** Save the readings as typed now. Resolves true when nothing valid is waiting or the store kept it (AC5, AC6).
-   *  `atOnce`: run now, not behind the queue, so the store holds the pair before this returns (AC5a). */
+  // `atOnce` starts the write without waiting for the queue. It can still fail.
   const save = (atOnce = false): Promise<boolean> => {
     const s = saves.current;
     if (s.edits <= s.kept || pairs.length === 0) return queue.current.then(() => true, () => true);
-    // A complete reading held back by another reading's error: blocked, so the next step stays (Codex 1876b R7).
-    // Settled with an edit not kept: its typing was dropped, and nothing has been typed since.
+    // Another reading's error blocks even a complete pair. A settled unkept edit was dropped.
     if (read.some((r) => r.kind === 'error') || s.kind === 'settled') return Promise.resolve(false);
-    // The queued write lands under the tree's erase or not at all (US-16 AC2a, US-75 AC8).
     const seq = s.edits, pair = averageOf(pairs), day = localDay(new Date());
     const run = async (): Promise<boolean> => {
       if (seq <= saves.current.dropped) return false;
       if (stale(saves.current)) saves.current = transition(saves.current, { type: 'reread', seq, day, ids: rowsOn(day) });
       const out = await savePair(pair, day, expectedOn(saves.current, day), erase).catch((): SaveOutcome => ({ kind: 'failed' }));
-      // At once, a changed pair may be an earlier save's own, its write unanswered: the edit stays for the next save (AC5a).
+      // With atOnce, a changed pair may be from an earlier unanswered save. Keep the edit for the next save.
       if (out.kind === 'changed') { if (!atOnce) saves.current = transition(saves.current, { type: 'dropped', seq }); return false; }
       if (out.kind === 'failed') { if (out.ids) saves.current = transition(saves.current, { type: 'failed', seq, day, ids: out.ids }); return false; }
       saves.current = transition(saves.current, { type: 'kept', seq, day, ids: out.ids });
@@ -164,21 +136,16 @@ function BloodPressureForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     return next.catch(() => false);
   };
   useSaveOnLeave(form, () => { void save(); });
-  // A closing tab fires no leave: the readings are staged before the page-hide write, on a close only, as the full
-  // app's weight box (US-75 AC5a).
+  // A tab can close without a leave event. Start the save before the page-hide write.
   useOnPageHide((closing) => { if (closing) void save(true); });
-  // The next step leaves only once a valid typed reading is kept (as US-74 review R6); otherwise it stays, silently.
   const follow = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     const to = e.currentTarget.getAttribute('href')!;
     if (await save()) navigate(to);
   };
 
-  // The first edit clears the record's reading: a half from another day is never kept beside a typed one (AC3).
   const change = (i: 0 | 1) => (typed: Typed) => {
     saves.current = transition(saves.current, { type: 'typed' });
-    // The load reserve for a returning visitor (the block's inline script) has done its job once they type:
-    // from then on the card fits what it holds (Brad 2026-11-19).
     form.current?.closest('.hr-widget')?.classList.remove('hr-widget--saved');
     sendEntry({ type: 'typed', index: i, typed, day: localDay(new Date()) });
   };

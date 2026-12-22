@@ -13,34 +13,29 @@ import './DocumentLightbox.css';
 
 interface DocumentLightboxProps {
   doc: DocumentView;
-  /** The row clicked to open it, where the focus goes back on close; null when none (US-14 AC15). */
+  /** The row to return focus to on close. */
   opener?: HTMLElement | null;
   onClose: () => void;
   onDeleted?: (docId: string) => void;
 }
 
 export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: DocumentLightboxProps) {
-  // Two flows that run apart: a person may view the original while a delete waits for its confirm.
   const [deleteStep, sendDelete] = useReducer(deleteTransition, 'idle');
   const [original, sendOriginal] = useReducer(originalTransition, 'idle');
   const isMobile = useIsMobile(768);
 
-  // A modal <dialog>, as the standalone's lightboxes are (US-09 AC34): the browser keeps the page behind
-  // out of reach, Escape sends `cancel`, and the focus goes back to the opener (US-14 AC7a). The title
-  // names it; a missing or blank one shows "Untitled", the chat list's word, so the dialog always has a name.
   const dialogRef = useModalDialog(opener);
   const titleId = useId();
 
   const renderedHtml = useMemo(() => {
     try {
-      // A first heading that repeats the title is left out (US-14 AC17); a legacy row may lack one.
       return renderDocumentMarkdown(doc.contentMd, doc.title ?? null);
     } catch {
       return `<pre style="white-space:pre-wrap">${doc.contentMd.replace(/</g, '&lt;')}</pre>`;
     }
   }, [doc.contentMd, doc.title]);
 
-  // View the archived original (v2 local-first only — fileRef is absent on v1).
+  // v1 documents lack fileRef.
   const handleViewOriginal = async () => {
     if (!doc.fileRef || original === 'opening') return;
     sendOriginal('open');
@@ -50,8 +45,8 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
       return;
     }
     sendOriginal('opened');
-    // Only a vetted passive type opens in a tab, re-typed by the shared table; anything else
-    // (an SVG, HTML) would run script with this page's origin, so it downloads (US-14 AC3, AC14).
+    // Open only vetted passive types, retyped by the shared table. Download everything else.
+    // SVG or HTML could run script with this page's origin.
     const type = originalPreview(doc.fileRef, doc.mimeType, blob.type)?.type;
     const url = URL.createObjectURL(new Blob([blob], { type: type ?? 'application/octet-stream' }));
     if (type) {
@@ -71,7 +66,8 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
   const handleDelete = async () => {
     sendDelete('press');
     if (deleteStep !== 'confirming') return;
-    const success = await deleteDocument(doc.id, getShownErase()).catch(() => false); // the erase shown at the press (US-16 AC2a)
+    // Use the erase shown at the confirmation press.
+    const success = await deleteDocument(doc.id, getShownErase()).catch(() => false);
     if (success) {
       onDeleted?.(doc.id);
       onClose();
@@ -79,8 +75,7 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
     sendDelete('settled');
   };
 
-  // On <body>: `.health-tool` is transformed, so a fixed backdrop inside it would cover
-  // the widget, not the screen (US-14 AC7). Outside the widget root it masks itself (US-09 AC8).
+  // Outside the widget root the dialog needs its own Clarity mask.
   return createPortal((
     <dialog ref={dialogRef} className="upload-modal-backdrop doc-lightbox-dialog" aria-labelledby={titleId} data-clarity-mask="true"
       onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>

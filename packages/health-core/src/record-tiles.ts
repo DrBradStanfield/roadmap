@@ -1,14 +1,9 @@
-// The record profile's summary numbers (US-77): the record plan's plain measures as tiles, in
-// the tiles' shape the app already draws. A number with its unit and its "what it is" line;
-// no status word, tone or explainer that grades it. Ideal body weight carries the height it is for.
 import { nonHdlCholesterol } from './plan-measures';
 import type { RecordPlan } from './record-plan';
 import { STAT_TILE_ABOUT, type StatTile } from './stat-tile-about';
 import type { MetricType, UnitSystem } from './units';
 import { formatDisplayValue, formatHeightDisplay, getDisplayLabel } from './units-display';
 
-/** The "what it is" lines of the tiles the record shows (drafts, Brad 2026-12-10): the full plan's lines, less what
- *  only the full plan does with a number. The full plan and the web keep STAT_TILE_ABOUT. */
 export const RECORD_TILE_ABOUT = {
   whtr: STAT_TILE_ABOUT.whtr,
   bmi: 'Body mass index: your weight in kilograms divided by your height in metres, squared. It cannot tell muscle from fat.',
@@ -18,7 +13,6 @@ export const RECORD_TILE_ABOUT = {
   nonHdl: 'Your total cholesterol minus your HDL cholesterol: the cholesterol in every particle that can build up in artery walls.',
 } as const;
 
-/** The record plan's tiles, in the full plan's order: waist-to-height, BMI, ideal body weight, protein. */
 export function recordTiles(plan: RecordPlan, unitOverrides: Partial<Record<MetricType, UnitSystem>> = {}): StatTile[] {
   const { measures, unitSystem } = plan;
   const weightUnits = unitOverrides.weight ?? unitSystem;
@@ -29,7 +23,7 @@ export function recordTiles(plan: RecordPlan, unitOverrides: Partial<Record<Metr
   if (measures.bmi !== undefined) {
     tiles.push({ key: 'bmi', label: 'BMI', value: String(measures.bmi), unit: '', about: measures.knownMinor ? RECORD_TILE_ABOUT.minorBmi : RECORD_TILE_ABOUT.bmi });
   }
-  // The record plan gives both or neither, and neither for a known minor.
+  // The record plan must supply both or neither, and neither for a known minor.
   if (measures.idealBodyWeight !== undefined && measures.proteinTarget !== undefined) {
     tiles.push({
       key: 'ibw', label: 'Ideal body weight',

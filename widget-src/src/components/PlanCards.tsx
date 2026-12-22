@@ -10,19 +10,15 @@ import { trackProductEvent } from '../lib/server-api';
 import { alcoholDismiss, type AlcoholQuestion } from './AlcoholQuestion';
 import type { PlanView } from './ResultsPanel';
 
-/** Which reasons are open, by suggestion or tile on screen (US-62 AC28). */
+/** Open reasons keyed by suggestion or tile. */
 export interface OpenEvidence { opened: ReadonlySet<string>; toggle: (key: string) => void }
 export const OpenEvidenceContext = createContext<OpenEvidence | null>(null);
-/** One reason's open state: the plan's shared one, or, outside a plan, its own. */
 function useOpenEvidence(key: string): [boolean, () => void] {
   const shared = useContext(OpenEvidenceContext);
   const [own, setOwn] = useState(false);
   return shared ? [shared.opened.has(key), () => shared.toggle(key)] : [own, () => setOwn(o => !o)];
 }
 
-/** A control that opens a card's evidence by mouse or keyboard (US-07 AC16):
- *  focusable, says whether it is open, and Enter or Space toggles it. It holds
- *  only text, never a link (US-07 AC16a). Without `toggle`, nothing. */
 function evidenceToggle(open: boolean, toggle: (() => void) | undefined, labelledBy?: string) {
   if (!toggle) return {};
   return {
@@ -45,8 +41,7 @@ function StatCard({ openKey, label, value, status, evidence }: {
   const [open, toggle] = useOpenEvidence(openKey);
   const hasDetail = !!evidence;
   const id = useId();
-  // The summary is the button, named by the title, value and status, so the open
-  // tile's links sit outside it (US-07 AC16a). A click anywhere on the tile toggles.
+  // The summary is the button. Keep links outside it.
   const { onClick, ...control } = evidenceToggle(open, hasDetail ? toggle : undefined, status ? `${id}l ${id}v ${id}s` : `${id}l ${id}v`);
   return (
     <div className={`stat-card${hasDetail ? ' stat-card-clickable' : ''}${open ? ' stat-card-open' : ''}`} onClick={onClick}>
@@ -76,23 +71,18 @@ function StatCard({ openKey, label, value, status, evidence }: {
   );
 }
 
-/** One suggestion, a row of its card, the same for every topic (owner's rulings 2026-12-21). Closed, it shows its title,
- *  a quiet "Sources" when it cites any, and the chevron; the title row opens it (US-73 AC18): the whole description,
- *  the details, then any control it carries (US-60's Dismiss) and `children`. Each row opens on its own.
- *  `shown`: drawn open with no control and no event, as a screening sheet draws its suggestions (the iPhone's too).
- *  The supplement list (US-80) adds a `line` under the closed title, a `lead` before the title (its tick), an
- *  `openKey` where one card shows in two places, and `onToggle`, called on each press before the card opens or closes
- *  (a product's usage signal, and the list's sticky title row). */
+/** `shown` forces the card open without a control or event.
+ * Use `openKey` when one card shows in two places. */
 export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, line, lead, openKey, onToggle, level = 4, children }: {
   suggestion: Suggestion; alcoholQuestion?: AlcoholQuestion; shown?: boolean;
   line?: string | null; lead?: React.ReactNode; openKey?: string; onToggle?: (opening: boolean) => void;
-  /** Its title's heading level: 4 in a topic, deeper under a heading of the supplement list's own (US-80). */
+  /** Title heading level. */
   level?: 4 | 5 | 6; children?: React.ReactNode;
 }) {
   const Heading = `h${level}` as const;
   const [opened, flip] = useOpenEvidence(openKey ?? suggestion.id);
   const open = shown || opened;
-  // US-73 AC18's usage signal on an opening, never a close or a render: the name alone, once per tab (trackProductEvent).
+  // Send the event name alone on opening, never on close or render.
   const toggle = () => {
     if (!open) trackProductEvent('suggestion_opened');
     onToggle?.(!open);
@@ -103,10 +93,9 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
   const guidelines = suggestion.guidelines ?? [];
   return (
     <div className="suggestion-subsection">
-      {/* A disclosure: the heading holds the button, which holds only text, never a link (US-07 AC16a). */}
+      {/* The button holds only text, never a link. */}
       <Heading className={lead ? 'suggestion-title suggestion-title--lead' : 'suggestion-title'}>{lead}{shown ? <span className="suggestion-title-text">{suggestion.title}</span> : (
         <button type="button" className="suggestion-head" aria-expanded={open} onClick={toggle}>
-          {/* A supplement list row's line sits under its closed title, inside the button's name (US-80 AC8). */}
           {line && !open ? <span className="suggestion-head-text">
             <span className="suggestion-title-text">{suggestion.title}</span>{' '}
             <span className="suggestion-line">{line}</span>
@@ -140,16 +129,13 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
   );
 }
 
-/** The DOM id of a list's card `i` (US-09 AC7d). One missing is a bug: development throws; production falls back to its place in the list. */
 export function cardIdAt(ids: readonly string[], i: number): string {
   if (ids[i] !== undefined) return ids[i];
   if (import.meta.env.DEV) throw new Error(`PlanCardList: no DOM id for card ${i} of ${ids.length}`);
   return `mh-card-at-${i}`;
 }
 
-/** One topic's cards, each with its DOM id (`ids`, in the same order). Each run of one category and priority is one
- *  card, its suggestions as rows with a line between, in every topic (owner's ruling 2026-12-21; the iPhone's
- *  `PlanCard.grouped`). No card carries an icon: the topic's heading does. */
+/** Supply one DOM id per card, in the same order. */
 export function PlanCardList({ cards, ids, plan, shown }: {
   cards: ReadonlyArray<TopicCard>; ids: readonly string[]; plan: PlanView; shown?: boolean;
 }) {
@@ -168,7 +154,6 @@ export function PlanCardList({ cards, ids, plan, shown }: {
   </div>)}</>;
 }
 
-/** The plan's tiles (US-25 AC22), under the onboarding while it runs (US-62 AC25). */
 export function QuickStats({ tiles }: { tiles: StatTile[] }) {
   return (
     <section className="quick-stats">
@@ -179,7 +164,6 @@ export function QuickStats({ tiles }: { tiles: StatTile[] }) {
   );
 }
 
-/** One tile, its evidence a press away: in the tiles, and on its row's page (US-62 AC26). */
 export function PlanTile({ tile }: { tile: StatTile }) {
   return (
     <StatCard

@@ -322,29 +322,31 @@ enum LiveMaths {
     /// no stages, every writer's "asleep" is joined; "In Bed" is joined from all of them.
     static func nights(_ segments: [SleepSegment], calendar: Calendar) -> [SleepNight] {
         let byDay = Dictionary(grouping: segments.filter { $0.end > $0.start }) { nightDay(of: $0, calendar: calendar) }
-        return byDay.keys.sorted().map { day in
-            let all = byDay[day]!
-            let staged = Dictionary(grouping: all.filter(\.stage.isStage), by: \.source)
-                .mapValues { covered($0.map { ($0.start, $0.end) }) }
-            let chosen: [SleepSegment]
-            if let writer = staged.max(by: { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) })?.key {
-                chosen = all.filter { $0.source == writer && $0.stage != .inBed }
-            } else {
-                chosen = all.filter { $0.stage == .asleep || $0.stage == .awake }
-            }
-            let inBed = all.filter { $0.stage == .inBed }
-            var stages: [SleepStage: TimeInterval] = [:]
-            if chosen.contains(where: \.stage.isStage) {
-                for stage in SleepStage.drawn {
-                    stages[stage] = covered(chosen.filter { $0.stage == stage }.map { ($0.start, $0.end) })
-                }
-            }
-            let drawn = (chosen + inBed).sorted { ($0.start, $0.stage) < ($1.start, $1.stage) }
-            return SleepNight(day: day, segments: drawn,
-                              asleep: covered(chosen.filter(\.stage.isAsleep).map { ($0.start, $0.end) }),
-                              inBed: covered(inBed.map { ($0.start, $0.end) }),
-                              stages: stages)
+        return byDay.keys.sorted().map { night($0, of: byDay[$0]!) }
+    }
+
+    /// One night from its segments, whatever set its day.
+    static func night(_ day: Date, of all: [SleepSegment]) -> SleepNight {
+        let staged = Dictionary(grouping: all.filter(\.stage.isStage), by: \.source)
+            .mapValues { covered($0.map { ($0.start, $0.end) }) }
+        let chosen: [SleepSegment]
+        if let writer = staged.max(by: { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) })?.key {
+            chosen = all.filter { $0.source == writer && $0.stage != .inBed }
+        } else {
+            chosen = all.filter { $0.stage == .asleep || $0.stage == .awake }
         }
+        let inBed = all.filter { $0.stage == .inBed }
+        var stages: [SleepStage: TimeInterval] = [:]
+        if chosen.contains(where: \.stage.isStage) {
+            for stage in SleepStage.drawn {
+                stages[stage] = covered(chosen.filter { $0.stage == stage }.map { ($0.start, $0.end) })
+            }
+        }
+        let drawn = (chosen + inBed).sorted { ($0.start, $0.stage) < ($1.start, $1.stage) }
+        return SleepNight(day: day, segments: drawn,
+                          asleep: covered(chosen.filter(\.stage.isAsleep).map { ($0.start, $0.end) }),
+                          inBed: covered(inBed.map { ($0.start, $0.end) }),
+                          stages: stages)
     }
 
     /// The nights' average time asleep (`\.asleep`) or in bed (`\.inBed`), of the nights

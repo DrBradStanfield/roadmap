@@ -1,16 +1,3 @@
-// Vitals (Weight, Waist, Blood Pressure) rendered through the SAME unified
-// column-grid layout as BloodTestTimeline: one shared card, one date-header
-// row, metrics as rows, dates as columns aligned across every row, a single
-// horizontal scroll, and a Trend column on the right. Brad's ask was that on
-// refresh the vitals table "match the layout of the blood test table" — so
-// this mirrors BloodTestTimeline's structure (`.bt-timeline-scroll` single
-// scroller + `--bt-col-count` pixel-width inner) rather than the old
-// per-metric independent strips.
-//
-// Columns are the UNION of every distinct date across weight / waist / BP
-// (sys+dia share a date) — sparse cells render an empty backfill input, just
-// like the blood-test matrix. A shared draft column on the right lets the user
-// add a new reading for any vital at one date.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue } from '@roadmap/health-core/units';
@@ -40,12 +27,8 @@ import { BpInputCell } from './BpInputCell';
 import { UnitChip } from './UnitChip';
 import { ROWS, type StartingInfoVitalsProps } from './StartingInfoVitalsProps';
 
-/** Inject a vitals value into the matrix from outside (e.g. the chatbot).
- *  `value` is in `fromUnit`, and the cell keeps it in that unit, as typed;
- *  it shows in the display unit and is saved exactly (US-03 AC3).
- *  `date` null = today's draft column. BP routes by metric (systolic_bp /
- *  diastolic_bp) into the shared sys/dia cell. Returns the cell key it filled
- *  so the parent can scroll/highlight it (or null for an unhandled metric). */
+// `value` is in `fromUnit`. A null date selects today's draft column.
+// Returns the cell key or null for an unhandled metric.
 export type VitalsPrefillFn = (
   metric: MetricType,
   value: number,
@@ -53,7 +36,6 @@ export type VitalsPrefillFn = (
   date: string | null,
 ) => string | null;
 
-// ── Component ───────────────────────────────────────────────────────────
 
 export function StartingInfoVitals({
   vitalsHistory, unitSystem, onSave, onCorrectValue,
@@ -65,11 +47,7 @@ export function StartingInfoVitals({
 
   const dateColumns = useMemo(() => buildColumns(vitalsHistory), [vitalsHistory]);
 
-  // Typed values, in the unit they were typed in: a draft, kept on the device
-  // as BloodTestTimeline keeps its own. A saved column's cell is on screen
-  // while its slot is empty; a BP cell while both halves are, since a column
-  // holding one half shows it (US-03 AC2). A blood pressure is one reading:
-  // its halves are one cell, which expects the rows under both.
+  // Blood pressure is one reading. Its cell expects the rows under both halves.
   const onScreen = (date: string, key: VitalsKey) => {
     const col = dateColumns.find(c => c.date === date);
     return !!col && (key === 'sys' || key === 'dia' ? col.sys == null && col.dia == null : col[key] == null);
@@ -84,25 +62,20 @@ export function StartingInfoVitals({
     draft, savable, backfills, type, setDate, unitOf, expected, clashes, taken, settle, refusal,
   } = useMatrixDraft<VitalsKey>(VITALS_DRAFT_KEY, { onScreen, rowsUnder, cellOf: key => (key === 'dia' ? 'sys' : key),
     legacyUnit: key => (key === 'weight' || key === 'waist' ? startUnitOf?.(FIELD_OF[key]) : undefined) });
-  // No weight typed here while its row is hidden (the weight shows beside the
-  // height): a restored or earlier draft goes, so nothing unseen is saved
-  // (US-62 AC13).
+  // Clear restored or earlier weight drafts so nothing unseen is saved.
   useEffect(() => {
     if (!withoutWeight) return;
     if (draft.values.weight) type([null, 'weight'], '', unitFor('weight'));
     for (const [day, typed] of Object.entries(backfills)) if (typed?.weight) type([day, 'weight'], '', unitFor('weight'));
   }, [withoutWeight]);
-  // On a phone the grid sits hidden under rows: tell the page it holds typed text (US-62 AC11).
+  // On a phone the grid sits hidden under rows. Tell the page it holds typed text.
   useEffect(() => { onHoldsText?.(holdsText); }, [holdsText]);
   const [activeCell, setActiveCell] = useState<string | null>(null);
-  // A cell leaving clears only its own mark: another may have taken it since.
+  // A cell leaving clears only its own mark. Another may have taken it since.
   const unmark = (cellId: string) => () => setActiveCell(prev => (prev === cellId ? null : prev));
   const [say, cellMessages] = useLiveRegion('bt-cell-messages');
 
-  // A typed weight or waist keeps the unit it was typed in. A unit switch
-  // shows it in the new unit, the same quantity, and the commit is the
-  // number typed, never the rounded display (84 kg through lb and back is
-  // 84; 80 kg shown as 176 lb is saved as 80 kg).
+  // Save the number in the unit it was typed in, never the rounded display.
   const unitFor = (metric: 'weight' | 'waist') => fieldUnit(metric === 'weight' ? 'weightKg' : 'waistCm');
   const typedUnit = (column: string | null, metric: 'weight' | 'waist') => unitOf([column, metric]) ?? unitFor(metric);
   const shownText = (column: string | null, metric: 'weight' | 'waist') => {
@@ -111,24 +84,20 @@ export function StartingInfoVitals({
     const n = readTypedValue(metric, typed, unit);
     return unit === unitFor(metric) || n === undefined ? typed : formatDisplayValue(metric, toCanonicalValue(metric, n, unit), unitFor(metric));
   };
-  // The cell's error is judged as the commit judges it: the typed text in the
-  // unit it was typed in, not the rounded display in the new unit. Otherwise
-  // near a range end the two disagree (19.9 kg shown as 44 lb, no error, not
-  // saved; 79 in shown as 201 cm, "Max 200 cm", saved) (US-05 AC2a). Null is
-  // valid, overriding the cell's own check of the shown text.
+  // Validate the typed text in its original unit. Rounding can change a range check.
+  // Null means valid and overrides the cell's check of the shown text.
   const typedError = (column: string | null, metric: 'weight' | 'waist'): string | null => {
     const typed = (column === null ? draft.values : backfills[column])?.[metric] ?? '';
     return typed ? validateTypedValue(metric, typed, typedUnit(column, metric)).error ?? null : null;
   };
 
-  // A saved column's empty cell.
   const setBackfill = (date: string, key: VitalsKey, typed: string) =>
     type([date, key], typed, key === 'weight' || key === 'waist' ? unitFor(key) : undefined);
 
-  // Trend series (SI, oldest → newest).
+  // Trend series in SI, oldest to newest.
   const trend = useMemo(() => {
     const weight: number[] = [], waist: number[] = [], sysSeries: number[] = [];
-    // Which trend points were printed as a limit: drawn hollow, off the line, as the phone rows draw them (US-12 AC20).
+    // Points printed as limits.
     const limits = { weight: [] as boolean[], waist: [] as boolean[], bp: [] as boolean[] };
     for (const c of dateColumns) {
       if (c.weight != null) { weight.push(c.weight); limits.weight.push(!!c.limits?.weight); }
@@ -138,46 +107,33 @@ export function StartingInfoVitals({
     return { weight, waist, sysSeries, limits };
   }, [dateColumns]);
 
-  // Columns = existing dates + always-on draft column.
   const columns = useMemo(
     () => [...dateColumns.map(c => ({ kind: 'data' as const, col: c })), { kind: 'draft' as const }],
     [dateColumns],
   );
   const colCount = columns.length;
-  const drawn = drawSaved ? columns : columns.slice(-1); // the New column alone until the table shows (US-62 AC57)
+  const drawn = drawSaved ? columns : columns.slice(-1); 
 
   const advanceToRest = useAutoAdvance(true);
   const setSimpleDraft = (metric: 'weight' | 'waist', typed: string) => {
     type([null, metric], typed, unitFor(metric));
     if (metric !== 'weight') return;
     onWeightAnswered?.();
-    // The weight at rest once complete, for the landing (US-62 AC25b); anything else cancels the wait.
     const valid = (text: string) => !validateTypedValue(metric, text, unitFor(metric)).error;
     if (rested) advanceToRest(/^\d{2,3}$/.test(typed) && valid(typed) ? { ambiguous: /^\d{2}$/.test(typed) && valid(`${typed}0`), advance: rested } : null);
   };
 
   const setBpDraft = (which: 'sys' | 'dia', typed: string) => type([null, which], typed);
 
-  // Inject an external value (from the chatbot) into the matrix and flash the
-  // cell: route to a same-date backfill slot if that slot is EMPTY, else the
-  // draft column, then set `activeCell` (the same brand-underline highlight a
-  // focused cell gets). The cell is typed with the chat's number in the unit
-  // it was stated (mmHg either way): it shows in the cell's own unit, and the
-  // commit saves that number exactly (US-03 AC3, AC5). BP routes by metric
-  // into its shared sys/dia cell. Returns the cell key so the parent can
-  // scroll to it.
   const prefillCell: VitalsPrefillFn = (metric, value, fromUnit, date) => {
     const column = date ? dateColumns.find(c => c.date === date) : undefined;
-    // Every branch flashes (highlights) the cell it filled and returns its key.
     const flash = (cellId: string) => { setActiveCell(cellId); return cellId; };
-    // As the cell holds it: a blood pressure half in whole mmHg, so the cell never shows a number it refuses (US-02 AC21).
+    // Each blood pressure half is in whole mmHg.
     const typed = typedText(metric, value);
 
     if (metric === 'systolic_bp' || metric === 'diastolic_bp') {
       const which = metric === 'systolic_bp' ? 'sys' : 'dia';
-      // Backfill only when an existing date column has NO BP recorded yet
-      // (both sys+dia absent). A partial/complete BP there is a correction,
-      // which goes through the dedicated path, not chat pre-fill.
+      // Even a partial BP is a correction. Never backfill over it.
       if (date && column && column.sys == null && column.dia == null) {
         setBackfill(date, which, typed);
         return flash(`${date}.bp`);
@@ -188,7 +144,7 @@ export function StartingInfoVitals({
     }
 
     if (metric !== 'weight' && metric !== 'waist') return null;
-    if (metric === 'weight' && withoutWeight) return null; // The weight asked beside the height has no row here: its edit goes to that field (US-62 AC13).
+    if (metric === 'weight' && withoutWeight) return null; 
     if (date && column && column[metric] == null) {
       type([date, metric], typed, fromUnit, false);
       return flash(`${date}.${metric}`);
@@ -200,13 +156,8 @@ export function StartingInfoVitals({
 
   usePrefillRef(prefillCell, prefillRef);
 
-  // Every typed cell, draft and backfills, with what it saves, in the unit
-  // it was typed in, or null while it cannot be saved: a value out of range,
-  // half a BP pair, or a second value for one slot (the draft dated onto a
-  // saved column, and that column's empty cell), which waits for the user to
-  // clear one (US-03 AC3). A cell that cannot be saved stays in the draft,
-  // with its error. A saved column's cell that is not on screen is not
-  // committed (useMatrixDraft).
+  // Null means the cell cannot be saved. Keep it in the draft with its error.
+  // Never commit a saved column's off-screen cell.
   const cells = [...Object.entries(backfills), [null, savable] as const].flatMap(([column, typed]) =>
     vitalsCellsOf(typed, metric => typedUnit(column, metric)).filter(c => column === null || onScreen(column, c.keys[0])).map(c => ({
       ...c,
@@ -215,25 +166,19 @@ export function StartingInfoVitals({
       values: (column ?? draft.date) === draft.date && c.keys.some(k => clashes(k)) ? null : c.values,
     })));
   const ready = cells.filter(c => c.values);
-  const refused = cells.some(c => refusal([c.column, c.keys[0]])); // on screen: one off it has nothing to fix
+  const refused = cells.some(c => refusal([c.column, c.keys[0]])); 
   const bpClashes = clashes('sys') || clashes('dia');
   const bpTaken = taken('sys') || taken('dia');
 
   const [saving, setSaving] = useState(false);
-  const claim = useRef(false); // seen by a second commit in the same render, as `saving` is not
+  const claim = useRef(false); // A second commit in the same render sees this before `saving`.
   const commit = () => withClaim(claim, async () => {
-    // Half a pair, on a day holding neither half, is refused at its cell, and stays (US-02 AC16, AC17).
     const lone = cells.filter(c => c.lone && !Object.values(rowsUnder(c.date, 'sys')).some(Boolean));
     if (lone.length > 0) settle(lone.map((c): [CellRef<VitalsKey>, string] => [[c.column, 'sys'], PRESSURE_NEEDS_BOTH]));
     if (ready.length === 0) return;
     setSaving(true);
     try {
-      // The cells that can be saved, each on its day with the rows it
-      // expects there, in the unit it was typed in (mmHg is mmHg in both);
-      // the parent routes each as it routes the blood-test matrix's
-      // (matrix-save.ts) and answers slot by slot. What landed leaves the
-      // draft; a cell refused, or half of a pair refused, stays, with why
-      // (US-03 AC4).
+      // Only saved cells leave the draft. If either half is refused, keep the pair.
       const refusedSlots = await onSave(ready.map(({ date, values, column, keys: [key] }) => ({
         date, values: values!, expected: expected([column, key]),
         unit: key === 'weight' || key === 'waist' ? typedUnit(column, key) : unitSystem,
@@ -243,16 +188,13 @@ export function StartingInfoVitals({
         return c.keys.map((key): [CellRef<VitalsKey>, string | undefined] => [[c.column, key], status && saveErrorText(status)]);
       }));
       if (refusedSlots.size === 0) setActiveCell(null);
-      // A New weight saved here is at rest: Enter lands now, a decimal too (US-62 AC25b, Codex R1).
       if (ready.some(c => c.column === null && c.keys[0] === 'weight' && !refusedSlots.get(slotOf(c.date, 'weight')))) rested?.();
     } finally {
       setSaving(false);
     }
   });
 
-  // Committed as the blood-test matrix commits: on leaving the matrix or on
-  // Enter; never while the user is still in it, and never because the page
-  // hides (US-03 AC5). A lab upload commits it too (flushRef).
+  // Never commit on page hide. A lab upload flushes the draft.
   const rootRef = useRef<HTMLDivElement>(null);
   useSaveOnLeave(rootRef, commit);
   usePrefillRef(commit, flushRef);
@@ -262,7 +204,6 @@ export function StartingInfoVitals({
       <div className="bt-timeline-body">
         <div className="bt-timeline-scroll">
           <div className="bt-timeline-scroll-inner" style={{ '--bt-col-count': colCount } as React.CSSProperties}>
-            {/* Header row — Metric | dates… | draft | Trend */}
             <div className="bt-row bt-header-row">
               <div className="bt-cell-name bt-cell-header">Metric</div>
               {drawn.map((c, i) => {
@@ -277,7 +218,6 @@ export function StartingInfoVitals({
               <div className="bt-cell-trend bt-cell-header">Trend</div>
             </div>
 
-            {/* Metric rows */}
             {rows.map((row, rowIdx) => {
               const last = rowIdx === rows.length - 1 ? ' bt-row-last' : '';
               const nameCell = (
@@ -327,9 +267,6 @@ export function StartingInfoVitals({
                       const isPinned = colIdx === columns.length - 2;
                       const cellId = `${c.col.date}.${row.metric}`;
                       if (v == null) {
-                        // Empty slot → click-to-input (mirrors the blood-test
-                        // matrix's BackfillCell). Commits a NEW measurement at
-                        // this past date via the validated save path.
                         return (
                           <BackfillCell
                             key={cellId} name={cellName(row.label, c.col.date)}
@@ -372,7 +309,6 @@ export function StartingInfoVitals({
                 );
               }
 
-              // BP row.
               const bpSpark = trend.sysSeries;
               return (
                 <div key="bp" className={`bt-row${last}`}>
@@ -395,11 +331,6 @@ export function StartingInfoVitals({
                     }
                     const isPinned = colIdx === columns.length - 2;
                     if (c.col.sys == null && c.col.dia == null) {
-                      // Empty BP slot → click-to-input, reusing the SAME guarded
-                      // dual sys/dia component as the draft column (one source of
-                      // truth for the 542e811 blur/half-pair guards). Commits a
-                      // paired systolic_bp + diastolic_bp at this past date via
-                      // the validated save path.
                       const { sys = '', dia = '' } = backfills[c.col.date] ?? {};
                       return (
                         <BpInputCell
@@ -416,9 +347,7 @@ export function StartingInfoVitals({
                         />
                       );
                     }
-                    // A saved reading, or the half of one a column holds, shown
-                    // as it is ("130/—"): a pair is never typed over a value
-                    // the user cannot see (US-03 AC2).
+                    // Never type a pair over a value the user cannot see.
                     const half = (v: number | undefined, comparator?: Comparator) => v == null ? '—' : comparator ? limitText(v, 0, comparator) : v;
                     return (
                       <div key={`${c.col.date}.bp`} className={`bt-cell-value${isPinned ? ' bt-cell-pinned' : ''}`}>

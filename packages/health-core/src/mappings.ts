@@ -1,12 +1,3 @@
-/**
- * Shared mappings between HealthInputs fields and measurement metric types.
- *
- * Used by the storefront widget to convert between API measurement
- * records and HealthInputs objects.
- *
- * Demographics (sex, birthYear, birthMonth, unitSystem) are stored on the
- * profiles table, not as measurements.
- */
 import type { AlcoholAnswer, HealthInputs } from './types';
 import { decodeSex, decodeUnitSystem, isAlcoholAnswer, isSex } from './profile-codes';
 import { CANONICAL_UNITS, PSA_THRESHOLDS, rangeFault, UNIT_DEFS, type MetricType, type ValidationRange } from './units';
@@ -14,14 +5,7 @@ import { birthKept } from './validation';
 import { comparatorOf, limitOf, limitRepresentative, withRowValue } from './lab-limits';
 import { CORE_BLOOD_UNITS } from './roadmap-file';
 
-/**
- * Maps HealthInputs field names to metric_type values for storage in the
- * record. Used when saving longitudinal measurements.
- *
- * NOTE: Excludes heightCm because height is stored on the profile,
- * not as a time-series measurement. For unit conversions (which include
- * height), use FIELD_METRIC_MAP instead.
- */
+// Height is stored on the profile. For unit conversions use FIELD_METRIC_MAP.
 const MEASURED_FIELD_METRIC: Record<string, MetricType> = {
   weightKg: 'weight',
   waistCm: 'waist',
@@ -40,7 +24,6 @@ const MEASURED_FIELD_METRIC: Record<string, MetricType> = {
 
 export const FIELD_TO_METRIC: Record<string, string> = MEASURED_FIELD_METRIC;
 
-/** Reverse mapping: metric_type → HealthInputs field name. */
 export const METRIC_TO_FIELD: Record<string, keyof HealthInputs> = {
   weight: 'weightKg',
   waist: 'waistCm',
@@ -57,21 +40,13 @@ export const METRIC_TO_FIELD: Record<string, keyof HealthInputs> = {
   lpa: 'lpa',
 };
 
-/**
- * Maps HealthInputs field names to MetricType for unit conversions.
- * Used by UI components to convert between SI and conventional units.
- *
- * NOTE: Includes heightCm (unlike FIELD_TO_METRIC) because height requires
- * unit conversion even though it's stored on profiles, not measurements.
- */
 export const FIELD_METRIC_MAP: Record<string, MetricType> = { heightCm: 'height', ...MEASURED_FIELD_METRIC };
 
-/** The SI unit each input field holds, keyed by field (US-32 AC35): `get_plan` and the chat context publish it. */
+// The SI unit each input field holds.
 export const FIELD_UNITS: Record<string, string> = Object.fromEntries(
   Object.entries(FIELD_METRIC_MAP).map(([field, metric]) => [field, CANONICAL_UNITS[metric]]),
 );
 
-/** Human-readable display names for metric types. */
 export const METRIC_LABELS: Record<string, string> = {
   weight: 'Weight',
   waist: 'Waist',
@@ -88,35 +63,21 @@ export const METRIC_LABELS: Record<string, string> = {
   lpa: 'Lp(a)',
 };
 
-/** Blood pressure's name as a row and a page show it, on the web and the iPhone alike (US-62 AC50): no record row carries it. */
+// No record row carries the combined blood pressure label.
 export const BLOOD_PRESSURE_LABEL = 'Blood pressure';
 
-/**
- * Fields that are always pre-filled from saved data (demographics + height,
- * and the alcohol answer, US-60).
- * These are mutable profile-level data or rarely-changing measurements.
- */
 export const PREFILL_FIELDS: ReadonlyArray<keyof HealthInputs> = [
   'heightCm', 'sex', 'birthYear', 'birthMonth', 'alcohol',
 ];
 
-/**
- * Fields that use longitudinal UX: empty input + "Previous: value (date)" label.
- * These are immutable time-series measurements that accumulate over time.
- */
+// These are immutable time-series measurements that accumulate over time.
 export const LONGITUDINAL_FIELDS: ReadonlyArray<keyof HealthInputs> = [
   'weightKg', 'waistCm', 'hba1c', 'creatinine', 'psa', 'apoB', 'ldlC', 'totalCholesterol', 'hdlC',
   'triglycerides', 'systolicBp', 'diastolicBp', 'lpa',
 ];
 
-/**
- * Fill the longitudinal fields a form left empty from the user's saved rows —
- * the "what am I actually being assessed on" step between stored measurements
- * and `calculateHealthResults`. A field the caller already holds always wins
- * (typing a new value must not be overridden by history), and `previous` is
- * expected to hold ONE row per metric — the newest active one, per US-07 AC4 —
- * so the first match for a metric is its current value.
- */
+// A typed value must not be overridden by history.
+// Pass one row per metric in previous, the newest active one.
 export function mergeLongitudinalInputs(
   inputs: Partial<HealthInputs>,
   previous: ReadonlyArray<Pick<ApiMeasurement, 'metricType' | 'value' | 'comparator'>>,
@@ -124,7 +85,6 @@ export function mergeLongitudinalInputs(
   let base = { ...inputs };
   for (const m of previous) {
     const field = METRIC_TO_FIELD[m.metricType];
-    // A saved limit is read by the plan's one rule (US-12 AC20); a value typed over it wins, as any typed value does.
     if (field && (LONGITUDINAL_FIELDS as readonly string[]).includes(field) && base[field] === undefined && !limitOf(base, field)) {
       base = withRowValue(base, field, m.value, m.comparator);
     }
@@ -132,53 +92,39 @@ export function mergeLongitudinalInputs(
   return base;
 }
 
-/**
- * Metric types for blood test results (as opposed to body measurements).
- * Used to determine which measurements should use the user-selected blood test date.
- * The core blood tests' keys, in their order: the matrix draws its rows in it.
- */
+// The matrix draws its rows in this order.
 export const BLOOD_TEST_METRICS: ReadonlyArray<string> = Object.keys(CORE_BLOOD_UNITS);
 
-/** Metric types for the vitals (the body measurements the vitals matrix shows). */
 export const VITAL_METRICS: ReadonlyArray<string> = ['weight', 'waist', 'systolic_bp', 'diastolic_bp'];
 
-/** API measurement record shape (camelCase, as returned by API endpoints). */
 export interface ApiMeasurement {
   id: string;
   metricType: string;
   value: number;
   recordedAt: string;
   createdAt: string;
-  // Optional fields used only by audit-mode UI; older API responses may omit.
+  // Older API responses may omit these audit fields.
   source?: import('./validation').MeasurementSource;
   externalId?: string | null;
   status?: import('./validation').MeasurementStatus;
   correctsId?: string | null;
-  /** A lab result printed as a limit: `value` is its bound (US-12 AC20). */
+  // For a lab result printed as a limit, value is its bound.
   comparator?: import('./lab-limits').Comparator;
 }
 
-/** API medication record shape (camelCase, as returned by API endpoints). FHIR-compatible. */
 export interface ApiMedication {
   id: string;
   medicationKey: string;
   drugName: string;           // e.g., 'atorvastatin', 'yes', 'not_yet'
-  doseValue: number | null;   // e.g., 40, null for non-drug fields
-  doseUnit: string | null;    // e.g., 'mg', null for non-drug fields
+  doseValue: number | null;   // null for non-drug fields
+  doseUnit: string | null;    // null for non-drug fields
   updatedAt: string;
 }
 
-/**
- * Convert API medication records into a MedicationInputs object.
- * Handles FHIR-compliant data (actual drug names) and converts to UI format.
- */
-/** A saved medication row as `medicationsToInputs` reads it. */
 export type SavedMedicationRow = Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'> & { doseUnit?: string | null };
-/** How a caller reads a saved row's dose in mg, which every caller states. The medicine layer passes chat-edit-dose.ts
- *  `savedDoseMg` (US-67 AC9); a caller that uses no dose number, or whose rows already hold mg, passes `rawDose`, so
- *  the record plan stays free of the dose tables (US-77 AC2). */
+// Read the saved dose in mg. Use rawDose only if rows already hold mg
+// or the caller uses no dose number.
 export type DoseReader = (row: SavedMedicationRow) => number | null;
-/** The saved number as it is. */
 export const rawDose: DoseReader = (m) => m.doseValue;
 
 export function medicationsToInputs(
@@ -186,19 +132,16 @@ export function medicationsToInputs(
 ): import('./types').MedicationInputs {
   const inputs: import('./types').MedicationInputs = {};
   for (const m of medications) {
-    // A name that is not a string (null, a number or an object in a
-    // hand-edited file) is unanswered, as if no row were recorded.
+    // A hand-edited file may have a non-string name. Treat it as unanswered.
     if (typeof m.drugName !== 'string') continue;
     switch (m.medicationKey) {
       case 'statin':
-        // The dose as `readDose` reads it (US-67 AC9).
         inputs.statin = {
           drug: m.drugName,
           dose: readDose(m),
         };
         break;
       case 'ezetimibe':
-        // FHIR-compliant: 'ezetimibe' with dose means taking it, convert to 'yes'
         if (m.drugName === 'ezetimibe' && m.doseValue !== null) {
           inputs.ezetimibe = 'yes';
         } else {
@@ -212,14 +155,12 @@ export function medicationsToInputs(
         inputs.bempedoicAcid = m.drugName as import('./types').BempedoicAcidValue;
         break;
       case 'pcsk9i':
-        // FHIR-compliant: 'pcsk9i' with dose means taking it, convert to 'yes'
         if (m.drugName === 'pcsk9i' && m.doseValue !== null) {
           inputs.pcsk9i = 'yes';
         } else {
           inputs.pcsk9i = m.drugName as 'not_yet' | 'yes' | 'no' | 'not_tolerated';
         }
         break;
-      // Weight & diabetes cascade
       case 'glp1':
         inputs.glp1 = { drug: m.drugName, dose: readDose(m) };
         break;
@@ -237,24 +178,10 @@ export function medicationsToInputs(
   return inputs;
 }
 
-// The screening read path lives in screening-inputs.ts (split for Change 2b); its importers keep this path.
 export { SCREENING_RANGES, screeningRange, screeningsToInputs, type ApiScreening } from './screening-inputs';
 
-/**
- * US-06 AC14: the PSA the plan's prostate cards and PSA reminder read. PSA is
- * a measurement now (no client writes `prostate_psa_value` or
- * `prostate_last_date` any more), so the saved PSA (`newestUsablePsa`, which
- * has checked its range and day) stands in for both, value and day together.
- * The newer by date wins over the old answers; in the same month the row
- * wins, since the answer gives no day. A PSA printed as a limit is graded
- * only when the limit decides against 4.0 (US-12 AC20): otherwise it has no
- * value, and its day still counts; `planPsa`'s `raisedBefore` becomes
- * `prostatePsaRaisedBefore` (US-06 AC21 item 6). An old answer whose value
- * is outside the PSA range keeps its date and loses its value
- * (`screeningNumber`, Brad 2026-11-13). A newer date-only answer does not show the PSA is below 4.0, so when the
- * row holds the 3-month rule, the rule holds from the answer's date (US-06
- * AC21, Brad 2026-11-13); only a value in range and below 4.0 ends it.
- */
+// Pass the newest PSA checked for range and day.
+// The row wins in the same month because the answer gives no day.
 export function withPsaMeasurement(
   screenings: import('./types').ScreeningInputs,
   psa: { value: number; recordedAt: string; comparator?: unknown; raisedBefore?: true } | undefined,
@@ -262,8 +189,11 @@ export function withPsaMeasurement(
   const day = psa?.recordedAt.slice(0, 10);
   if (!psa || !day) return screenings;
   const { comparator } = comparatorOf(psa);
+  // Grade a limit only when it decides against 4.0. Its day still counts.
   const graded = comparator ? limitRepresentative('psa', comparator, psa.value) : psa.value;
   const holds = graded === null ? psa.raisedBefore === true : graded >= PSA_THRESHOLDS.normal;
+  // A newer date-only answer carries the 3-month rule forward from that date.
+  // Only a value in range and below 4.0 ends it.
   if ((screenings.prostateLastDate ?? '') > day) {
     return holds && screenings.prostatePsaValue === undefined ? { ...screenings, prostatePsaRaisedBefore: true } : screenings;
   }
@@ -274,7 +204,6 @@ export function withPsaMeasurement(
   };
 }
 
-/** API profile shape (camelCase, as returned by API endpoints). */
 export interface ApiProfile {
   sex: number | null;
   birthYear: number | null;
@@ -283,14 +212,10 @@ export interface ApiProfile {
   firstName: string | null;
   lastName: string | null;
   height: number | null;
-  /** US-60: the alcohol answer; absent or null when not answered. */
+  // Absent or null when unanswered.
   alcohol?: AlcoholAnswer | null;
 }
 
-/**
- * Convert API measurement records + optional profile data into a partial HealthInputs object.
- * Profile demographics (sex, birthYear, birthMonth, unitSystem) come from the profile object.
- */
 export function measurementsToInputs(
   measurements: ApiMeasurement[],
   profile?: ApiProfile | null,
@@ -299,8 +224,6 @@ export function measurementsToInputs(
   for (const m of measurements) {
     const field = METRIC_TO_FIELD[m.metricType];
     if (!field) continue;
-    // A limit, or a value over one, goes through the plan's rule (US-12 AC20);
-    // every other row is assigned in place, so the mount path stays O(rows).
     if (m.comparator || limitOf(inputs, field)) inputs = withRowValue(inputs, field, m.value, m.comparator);
     else (inputs as Record<string, unknown>)[field] = m.value;
   }
@@ -321,7 +244,7 @@ export function measurementsToInputs(
     if (profile.height != null) {
       inputs.heightCm = profile.height;
     }
-    // The file may be hand-edited: only the two answers count (US-60).
+    // The file may be hand-edited. Only the two answers count.
     if (isAlcoholAnswer(profile.alcohol)) {
       inputs.alcohol = profile.alcohol;
     }
@@ -330,10 +253,6 @@ export function measurementsToInputs(
   return inputs;
 }
 
-/**
- * Determine which health measurement fields changed and return them as metric/value pairs
- * ready for the API. Only includes health metrics, never demographics.
- */
 export function diffInputsToMeasurements(
   current: Partial<HealthInputs>,
   previous: Partial<HealthInputs>,
@@ -352,28 +271,11 @@ export function diffInputsToMeasurements(
   return changes;
 }
 
-/** The onboarding step the form is on: 1–3, or 4 once it is done. */
+// 1 for height and weight, 2 for sex, 3 for birth date, 4 once done.
 export type FormStage = 1 | 2 | 3 | 4;
 
-/**
- * The form is the onboarding (US-01 AC1, US-62 AC13): the stage is the first
- * answer the record lacks. The widget shows it, and the chatbot embed unmutes
- * at 4, so both read this one rule (US-15 AC10).
- *
- * Stage 1: a plausible height and weight (the BMI tile)
- * Stage 2: sex (the healthy weight and the protein target)
- * Stage 3: the birth year, with its month when given (the age-based plan)
- * Stage 4: all four known: the rest of the form, the chat and the embed
- *
- * `saved` holds the newest saved row per metric; they fill the fields the
- * inputs leave empty (mergeLongitudinalInputs), so a typed value wins.
- * "Plausible" = inside the canonical SI validation range (UNIT_DEFS in
- * units.ts) — a half-typed "1" of "180" must NOT open the next stage; the
- * gate opens only once the value could be a real measurement. The birth date
- * counts once the plan would keep it: a year from 1900, alone (the plan reads
- * January, as the iPhone does) or with a month not in the future. The form
- * asks both. `now` is the clock that "future" reads; callers leave it out.
- */
+// Pass the newest saved row per metric. A typed value wins.
+// A half-typed "1" of "180" must not open the next stage.
 export function computeFormStage(
   inputs: Partial<HealthInputs>,
   saved: ReadonlyArray<Pick<ApiMeasurement, 'metricType' | 'value'>> = [],
@@ -387,14 +289,11 @@ export function computeFormStage(
 }
 const plausible = (v: number | undefined, r: ValidationRange) => v !== undefined && !rangeFault(r, v);
 
-/** The weight step is still open on the saved record: it holds no plausible
- *  weight, as computeFormStage reads it, typed and lent values aside. A chat
- *  weight is the onboarding's answer only then (US-62 AC31a). */
+// A chat weight is the onboarding answer only while the saved record lacks a plausible weight.
 export function weightStepOpen(saved: ReadonlyArray<Pick<ApiMeasurement, 'metricType' | 'value'>>): boolean {
   return !plausible(mergeLongitudinalInputs({}, saved).weightKg, UNIT_DEFS.weight.validationRange.si);
 }
 
-/** What a record holds beyond its profile, as `opensFullForm` reads it. */
 export interface RecordHoldings {
   saved: ReadonlyArray<Pick<ApiMeasurement, 'metricType'>>;
   medications?: ReadonlyArray<unknown>;
@@ -404,11 +303,6 @@ export interface RecordHoldings {
   labValues?: ReadonlyArray<unknown>;
 }
 
-/** The whole form shows once the onboarding is done, or at once for a record
- *  holding more than the onboarding's answers: any saved value but the
- *  weight (a blood test, a waist, a blood pressure), a medication,
- *  screening, supplement, lab test or document. The missing questions are
- *  pinned at the top (US-01 AC3). */
 export function opensFullForm(stage: FormStage, record: RecordHoldings): boolean {
   const { saved, ...lists } = record;
   return stage === 4 || saved.some(m => m.metricType !== 'weight') || Object.values(lists).some(list => (list?.length ?? 0) > 0);

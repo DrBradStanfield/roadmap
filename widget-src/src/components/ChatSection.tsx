@@ -20,11 +20,10 @@ interface ChatSectionProps {
   guestInputs?: ChatContextSource;
   prefetchedData?: ChatPrefetchData | null;
   onProposeEdit?: ChatEditTarget;
-  /** Before the onboarding is done: the general wording, as ChatEmbed's. */
+  // Muted means general wording before onboarding is done.
   muted?: boolean;
-  /** The store this chat speaks for (US-15 AC12); none is `doctor`. Only the site chat is given one. */
+  // Only the site chat is given a store. No store means `doctor`.
   surface?: ChatSurface;
-  /** US-50 AC14: the blog post the site chat is open on. */
   articleHandle?: string | null;
 }
 
@@ -36,14 +35,8 @@ function dismissesChat(e: React.KeyboardEvent, hasDraft: () => boolean) {
   return e.key === 'Escape' && !e.nativeEvent.isComposing && e.keyCode !== 229 && !hasDraft();
 }
 
-/**
- * US-15 AC12a: the pop-up chat as a dialog. Its title takes the focus on opening, not the message
- * box, so that opening does not call up a phone's keyboard. Escape inside it closes it unless there
- * is unsent message text, an unsaved key, or an IME composition (both forms of AC26a). Closing gives
- * focus to the "Open chat" button that comes back: both surfaces class it `chat-fab`, found on the next frame.
- * A panel drawn with no such button on the page was brought back by the page, not opened by a press
- * (the tool page, after a width change): it takes no focus, so a draft typed in a grid is not saved (US-03 AC5).
- */
+// Focus the title to avoid opening a phone's keyboard.
+// After a width change, taking focus without an Open chat button could save a grid draft.
 function useChatDialog(onClose: (() => void) | undefined, hasDraft: () => boolean) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [replacesButton] = useState(() => !!document.querySelector('.chat-fab'));
@@ -65,12 +58,11 @@ export function transition(state: ChatPanelMode, event: 'history' | 'back' | 'se
   return state.kind === kind ? state : { kind };
 }
 
-// Both bubbles mount the panel on open and unmount it on close.
 export function ChatSection({
   isLoggedIn, onClose, guestInputs, prefetchedData, onProposeEdit, muted, surface, articleHandle,
 }: ChatSectionProps) {
   const [mode, send] = useReducer(transition, { kind: 'conversation' });
-  // BYOK gate (standalone build only — null on the Shopify widget).
+  // The gate is null on the Shopify widget.
   const [, refreshGate] = useReducer((x: number) => x + 1, 0);
   const gate = getChatGate();
   const copy = chatCopy(surface);
@@ -91,7 +83,6 @@ export function ChatSection({
     actions.loadConversationsIfNeeded();
   }, [actions.loadConversationsIfNeeded]);
 
-  // Follow a new message or any pending-reply change while the reader is at the latest one
   const follow = useFollowLatest(messagesContainerRef, state.activeConversationId, state.messages, [state.pending]);
 
   const handleSelectConversation = useCallback((id: string) => {
@@ -99,7 +90,6 @@ export function ChatSection({
     send('select');
   }, [actions.selectConversation]);
 
-  // A new chat shows the empty chat and its input, as opening a thread does (US-15 AC46a).
   const handleStartNewChat = useCallback(() => {
     actions.startNewChat();
     send('new');

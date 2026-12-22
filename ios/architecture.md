@@ -1442,6 +1442,30 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   behind the chart with a legend; the card names the newest reading's band. The copy never calls
   them Apple's. Table and route: the bands note under D2.
 
+**US-81, built 2026-12-23: the days in the person's own cloud.** Off until one yes. `AppleHealthDays/`:
+- `AppleHealthDays` holds the switch as one `Phase` with a pure `transition`, and saves. The yes (`HealthDaysMemory`)
+  names the cloud account and the erase identity, so a change of either reads as off.
+- `HealthDays.read` reads the four measures off the main thread through `live.reader` (US-72 AC10), with an anchor of its
+  own per measure: a page's read has already used up `LiveHistory`'s anchors, and only a change list says a sample was
+  deleted. `HealthDaysChange` compares the days with `saved-days.json` (written by `LiveHistory`, removed with the
+  histories). Anchors and saved days move only after the save landed, so a failed save is made again.
+- **Travel:** the pages re-cut their history in the phone's zone of today; saved days must not, or each trip writes
+  shifted copies. `HealthZones` logs the zones the phone was in from the first yes on, noted when the app next runs; each
+  sample is dated in the zone then in force (time before the first entry takes the first zone). Each zone's stretch of
+  HealthKit statistics is its own query, by the samples' start, so a full recompute gives the same days.
+  HealthKit does not say whose days its interval steps by, so a stretch in another zone than the phone's is also cut
+  wherever either zone's clocks change (`HealthZones.cut`), each piece counted from its own zone's midnight.
+- One optional door, `appleHealthDaysJson` (`ios/engine/apple-health-days.ts`), takes a tagged request and answers whose
+  file it is. Requests run one at a time, so an erase waits for a save already on its way and a later save meets the erase.
+  The bridge id and the engine floor stay. No new route: the file uses the record's Dropbox and Drive calls.
+- Saves run when the record opens, when the app comes forward, and after a Health delivery (`AppleHealthSync.delivered`).
+  A background launch opens no cloud session, so it saves nothing: the current erase cannot be known.
+- **The erase is its own step (US-11 AC4c).** The phone's host does not supply `eraseAppleHealth`, because `cloudErase` names the
+  reminders to stop only once it answers. `CloudSync.emptyHealthDays` sends the cancel first (waiting at most 5 s), then
+  asks the door to empty the file, and joins its warning to the erase's (no answer is a warning too). On any phone
+  a held erase or a failed emptying leaves `HealthDaysMemory.owes`, an account and an epoch. `payHealthDaysErase`
+  settles it when that account's record syncs at that erase or a later one.
+
 ### D7 · Reminders: on-device notifications only (Brad, 2026-10-21)
 
 App users get local notifications computed from `reminder-schedule.ts`, with no server and
@@ -2212,6 +2236,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     `HealthSyncMemory` the anchors; `AppleHealthSection` the row in My data.
   - `AppleHealthMetrics/`: US-56's live heart, sleep and fitness metrics, read from HealthKit
     and never in the record; only the cards' last readings are kept, on the phone (D6, US-56 AC2).
+  - `AppleHealthDays/`: US-81's switch, card and saves to the person's own `apple-health.json` (D6).
   - `Plan/`: `Plan.swift` is the slice of the engine's JSON the app reads, evidence included.
     Health-core's `planSections` (packages/health-core/src/plan-sections.ts) sets the sections,
     card order and groups for both the phone and the web's results panel. One plan gives

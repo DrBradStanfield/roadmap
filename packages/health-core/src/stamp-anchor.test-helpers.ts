@@ -1,26 +1,12 @@
 /**
- * Lead TA-2: a written record whose last-write-wins stamp is later than its
- * own `meta.updatedAt` is clamped back to it by `migrateFile` (sanitizeStamp),
- * and can then lose a tie it should have won. Every writer's test reads the
- * RAW bytes it wrote (never the migrated copy, which hides the clamp) and asks
- * this for the stamps past the file's clock.
- *
- * Generic on purpose: every `updatedAt` at any depth outside `meta` counts, so
- * a field or row added later is covered without touching this. Immutable row
- * clocks (`createdAt`, `addedAt`) are not clamped, so they are not walked.
+ * Check the record parsed from the raw write, before migration clamps stamps to `meta.updatedAt`.
+ * A clamped stamp can lose a tie it should have won.
  */
 import { createCoreRow } from './blood-tests';
 import { stampInstant } from './merge';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-file';
 import { setReminderRow, setScreening, stampProfile, upsertMedication, upsertSupplement } from './state-edits';
 
-/**
- * A record built by the real writers at `at`, so every stamp equals
- * `meta.updatedAt`, the tightest case: profile and screening fields, a
- * medication, a supplement, the reminders opt-in, and one reminder preference
- * (no writer makes one today; it is set as an older app wrote it). Plus a
- * weight `w1` and a core LDL `l1`, both on 2026-08-20.
- */
 export function stampedRecord(at: string): RoadmapFile {
   let file = createEmptyFile({ deviceId: 'synthetic', now: at });
   file = stampProfile(file, { sex: 'male', birthYear: 1971, birthMonth: 4, heightCm: 178, unitSystem: 'si' }, at);
@@ -34,8 +20,7 @@ export function stampedRecord(at: string): RoadmapFile {
   return file;
 }
 
-/** The paths of every `updatedAt` later than `meta.updatedAt`, as instants. An
- *  unreadable `meta.updatedAt` is itself reported: no stamp can be checked. */
+// Only updatedAt is clamped. Immutable createdAt and addedAt clocks do not count.
 export function stampsAheadOfMeta(record: unknown): string[] {
   const meta = (record as { meta?: { updatedAt?: unknown } } | null)?.meta;
   const anchor = stampInstant(meta?.updatedAt);
@@ -55,8 +40,7 @@ export function stampsAheadOfMeta(record: unknown): string[] {
   return ahead;
 }
 
-/** How many `updatedAt` stamps the record holds outside `meta`: a test asserts
- *  it is not zero, so a writer that wrote no stamp cannot pass by holding none. */
+/** Tests should assert this is > 0 so a writer with no stamps cannot pass vacuously. */
 export function stampCount(record: unknown): number {
   let count = 0;
   const walk = (value: unknown, path: string): void => {

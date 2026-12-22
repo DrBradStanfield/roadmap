@@ -21,6 +21,9 @@ import { revealAndFocus, topMargin } from '../lib/reveal';
 import { trackProductEvent } from '../lib/server-api';
 import { observeVisibility } from '../lib/observe-visibility';
 import { MetricRows, TopicHeading, recordRows, type RowModel } from './MyDataRows';
+import { AppleCards, AppleHistory, useAppleHealth } from './AppleHealth';
+import type { PageSubject } from '../lib/value-view-machine';
+import type { AppleHealthCard } from '@roadmap/health-core/apple-health-view';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 import { PlanCardList, QuickStats } from './PlanCards';
 import { PlanEmptyPreview } from './PlanEmptyPreview';
@@ -46,7 +49,8 @@ export interface FormSlots {
   pageOpen: boolean;
   reading: { reader: ReactNode; back: () => void } | null;
   renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>, egfrPage?: { page: string; row: RowModel }) => ReactNode;
-  rows: { open: (s: ValueSubject, from?: Element) => void; withoutWeight: boolean };
+  applePage?: { key: AppleHealthCard['key']; close: () => void; drop: () => void } | null;
+  rows: { open: (s: PageSubject, from?: Element) => void; withoutWeight: boolean };
   vitalsCue: ReactNode;
   bloodCue: ReactNode;
   tableShown: boolean;
@@ -172,24 +176,33 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
   const rowsOf = useMemo(() => recordRows(screen, series, withoutWeight), [screen, series, withoutWeight]);
   const egfr = rowsOf.bloodTests?.find(row => row.key === 'egfr');
   const data = screen?.myData;
+  const hasContent = (id: TopicId) => rowsOf[id]?.length || plan.layout?.sections.some(s => s.topic === id);
+  const appleTopics = ['sleep', 'fitness'] as const;
+  const targets = appleTopics.filter(id => form.fullForm && hasContent(id))
+    .map(id => `[data-topic="${id}"]`).join(',') || (form.fullForm ? '.mh-sections > .mh-topics' : '.mh-topics');
+  const apple = useAppleHealth(form.panelRef, data && !isDeleting ? targets : null, data?.vo2Bands);
+  const appleCard = apple.find(c => c.key === form.applePage?.key);
+  useEffect(() => {
+    if (!isDeleting && !appleCard) form.applePage?.drop();
+  }, [isDeleting, appleCard, form.applePage]);
   const layout = data?.supplements.layout ?? supplementLayout(0);
   const questions = screen?.plan.questions;
-  const topics = TOPICS.filter(({ topic }) => rowsOf[topic]?.length || topic === 'supplements'
-    || (topic === 'screening' && (data?.screeningNote || data?.screenings.length))
-    || plan.layout?.sections.some(s => s.topic === topic));
+  const topics = TOPICS.filter(({ topic }) => apple.some(c => c.topic === topic) || hasContent(topic) || topic === 'supplements'
+    || (topic === 'screening' && (data?.screeningNote || data?.screenings.length)));
   const jump = (id: string) => revealAndFocus(document.getElementById(`mh-topic-${id}`), 'start');
   const topicSection = ({ topic: id, title }: typeof TOPICS[number]) => {
     const rows = rowsOf[id] ?? [];
     const section = plan.layout?.sections.find(s => s.topic === id);
     const cards = section?.cards ?? [];
     const placementOf = id === 'weight' || id === 'cholesterol' || id === 'bloodPressure' ? questions?.topics[id] : undefined;
+    const appleCards = apple.filter(c => c.topic === id);
     if (!form.fullForm) {
-      if (!placementOf) return null;
-      const ids = [...placementOf.underRows, ...placementOf.amongCards, ...placementOf.last];
-      if (!ids.length) return null;
+      const ids = placementOf ? [...placementOf.underRows, ...placementOf.amongCards, ...placementOf.last] : [];
+      if (!ids.length && !appleCards.length) return null;
       return (
         <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
           <TopicHeading title={title} icon={id} id={`mh-topic-${id}`}/>
+          <AppleCards cards={appleCards} open={form.rows.open}/>
           <Questions ids={ids} cards={questions?.cards} send={send}/>
         </section>
       );
@@ -213,6 +226,7 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
         <TopicHeading title={title} icon={id} id={`mh-topic-${id}`} action={upload}/>
+        <AppleCards cards={appleCards} open={form.rows.open}/>
         {id === 'bloodTests' ? (
           <div className="section-card section-card--bt mh-rows-card">
             {!form.tableShown && (
@@ -304,6 +318,7 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
       {/* Settings cover an open value page; it stays mounted, so its typing waits (US-62 AC10). */}
       <div className="mh-page-host" hidden={settingsOpen}>
         {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {}, egfrPage && egfr ? { page: egfrPage, row: egfr } : undefined)}
+        {form.applePage && appleCard && <AppleHistory card={appleCard} close={form.applePage.close}/>}
         {pageReader}
       </div>
       {form.messages}

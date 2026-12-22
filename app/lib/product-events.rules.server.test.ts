@@ -88,6 +88,7 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
         "chat_question_archived",
         "alcohol_question_answered",
         "onboarding_done",
+        "apple_health_history_opened",
         "plan_ready_shown",
         "plan_ready_dismissed",
         "waist_widget_viewed",
@@ -198,4 +199,12 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
       ],
     }
   `);
+});
+
+it('US-81 AC8 counts each Apple Health history open by name alone', () => {
+  const eventName = 'apple_health_history_opened';
+  expect(PER_ACTION_EVENT_NAMES).toContain(eventName);
+  expect(parseProductEvent({ visitorId, eventName })).toEqual({ visitorId, eventName });
+  expect(parseProductEvent({ visitorId, eventName, metadata: { measure: 'steps' } })).toBeNull();
+  expect(parseProductEvent({ visitorId, eventName, metadata: { value: 1 } })).toBeNull();
 });

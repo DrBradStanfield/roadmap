@@ -20,9 +20,7 @@ const shopify = shopifyApp({
     process.env.SESSION_DATABASE_URL!,
   ),
   distribution: AppDistribution.AppStore,
-  // The old `future` flags are gone in @shopify/shopify-app-react-router v1:
-  // the new embedded auth strategy is the default, and REST is removed by default
-  // (GraphQL-only). No flags needed.
+  // @shopify/shopify-app-react-router v1 defaults to embedded auth and a GraphQL-only Admin API client.
   ...(process.env.SHOP_CUSTOM_DOMAIN
     ? { customShopDomains: [process.env.SHOP_CUSTOM_DOMAIN] }
     : {}),
@@ -35,5 +33,4 @@ export const authenticate = shopify.authenticate;
 export const unauthenticated = shopify.unauthenticated;
 export const login = shopify.login;
 export const sessionStorage = shopify.sessionStorage;
-/** The Shopify Admin API client type (`admin` from authenticate.admin and friends). */
 export type { AdminApiContext } from "@shopify/shopify-app-react-router/server";

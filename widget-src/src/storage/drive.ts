@@ -24,8 +24,9 @@
  * check-to-upload gap of one PATCH round trip remains; verify-after-write
  * catches a writer who lands inside it.
  */
-import { answerOutcome, ConflictError, fetchOrFail, ROADMAP_FILE_NAME, StorageError, jsonBody, type ReadResult, type SignInAdapter, type WriteOptions, type WriteResult } from '@roadmap/health-core/adapter';
+import { APPLE_HEALTH_FILE_NAME, answerOutcome, ConflictError, fetchOrFail, ROADMAP_FILE_NAME, StorageError, jsonBody, type ReadResult, type SignInAdapter, type WriteOptions, type WriteResult } from '@roadmap/health-core/adapter';
 import { driveCreateFile, driveDownloadDocument, driveDownloadJson, driveFileIsLive, driveFileVersion, driveFindFileId, driveUpdateIfVersion, driveUploadDocument, readDriveRecord, writeDriveRecord } from '@roadmap/health-core/drive-rest';
+import { discoverCopies } from '@roadmap/health-core/drive-rest-record';
 import { splitDocumentRef } from '@roadmap/health-core/document-path';
 import { codeGrantReply, postRefreshGrant } from './drive-token-reply';
 import { heldGrant, refreshOnce } from './token-flight';
@@ -68,6 +69,11 @@ export class GoogleDriveAdapter implements SignInAdapter {
     // lag still finds the record, and never creates a second one (US-10 AC4a).
     const cached = this.cachedFileId(ROADMAP_FILE_NAME);
     if (cached) this.recordIds.add(cached);
+  }
+
+  sameAccount(): boolean {
+    const stored = getSignIn<DriveTokens>(TOKENS_KEY);
+    return !!this.tokens && !!stored && (this.tokens.refreshToken ?? this.tokens.accessToken) === (stored.refreshToken ?? stored.accessToken);
   }
 
   isConnected(): boolean {
@@ -250,6 +256,27 @@ export class GoogleDriveAdapter implements SignInAdapter {
 
   // --- file ops -------------------------------------------------------------
 
+  async appleHealthCopies() {
+    const cached = this.cachedFileId(APPLE_HEALTH_FILE_NAME);
+    const known = new Set(cached ? [cached] : []);
+    const copies = await discoverCopies(await this.getToken(), known, undefined, APPLE_HEALTH_FILE_NAME).catch(this.refused);
+    return copies.map(({ id }) => ({
+      id: this.id,
+      label: this.label,
+      readDocument: this.readDocument.bind(this),
+      writeDocument: this.writeDocument.bind(this),
+      read: async () => {
+        const token = await this.getToken();
+        const version = await driveFileVersion(token, id).catch(this.refused);
+        if (version === null) throw new ConflictError();
+        return { version, body: await driveDownloadJson(token, id).catch(this.refused) };
+      },
+      write: async (_name: string, body: object, expected: string | null) => ({
+        version: await driveUpdateIfVersion(await this.getToken(), id, JSON.stringify(body), expected).catch(this.refused),
+      }),
+    }));
+  }
+
   read(fileName: string, signal?: AbortSignal): Promise<ReadResult> {
     return this.readFile(fileName, signal).catch(this.refused);
   }
@@ -265,7 +292,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
     // and only while it still names a live file (SE-6).
     const fileId = (await this.findFileId(fileName)) ?? (await this.liveCachedFileId(fileName));
     if (!fileId) return { body: null, version: null };
-    this.rememberFileId(fileName, fileId);
+    if (fileName !== APPLE_HEALTH_FILE_NAME) this.rememberFileId(fileName, fileId);
     // Version BEFORE bytes: a writer landing mid-download then conflicts at
     // write time instead of handing us their version on our stale bytes.
     const token = await this.getToken();
@@ -372,7 +399,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
     const cached = this.cachedFileId(fileName);
     if (!cached) return undefined;
     if (await driveFileIsLive(await this.getToken(), cached, fileName)) return cached;
-    this.forgetFileId(fileName);
+    if (fileName !== APPLE_HEALTH_FILE_NAME) this.forgetFileId(fileName);
     return undefined;
   }
 

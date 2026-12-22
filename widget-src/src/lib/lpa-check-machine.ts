@@ -1,8 +1,7 @@
 import type { CorrectStatus } from '../storage/roadmap-store';
 import { saveErrorText } from './value-cell-state';
 
-// US-05 AC3. Once the first question appears, its live region stays mounted.
-// Each row can have one result. Keeping or saving replaces any refusal.
+// Once the first question appears, its live region stays mounted.
 type Result = 'answered' | { refusal: string };
 type Outcome =
   | { kind: 'answered' | 'changed'; focus: string | undefined; announcement: string }
@@ -45,7 +44,7 @@ export function transition(state: LpaCheckState, event: LpaCheckEvent): LpaCheck
     case 'settled': {
       if (state.phase !== 'saving' || state.rowId !== event.rowId) return state;
       if (event.status === 'changed') {
-        // The re-read removes the notice. Say why where the message outlives it.
+        // The announcement must outlive the notice removed by the re-read.
         return { phase: 'cooling', results, outcome: {
           kind: 'changed', focus: event.nextId, announcement: 'This result changed on another device. Nothing was saved.',
         } };

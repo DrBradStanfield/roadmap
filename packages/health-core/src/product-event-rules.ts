@@ -49,6 +49,7 @@ const rules: Partial<Record<ProductEventName, Rule>> = {
   tool_opened: { required: ['device'] },
   onboarding_step: { required: ['step'], words: { step: ONBOARDING_STEPS } },
   onboarding_done: nameOnly,
+  apple_health_history_opened: nameOnly,
   plan_ready_shown: nameOnly,
   plan_ready_dismissed: nameOnly,
   signin_opened: { required: ['placement'], words: { placement: SIGNIN_PLACEMENTS } },

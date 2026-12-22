@@ -1,4 +1,3 @@
-// The Lp(a) unit check under the blood-test matrix (US-05 AC3).
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
@@ -13,15 +12,6 @@ import { getShownErase } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { useLiveRegion } from './MatrixSavedCells';
 
-// US-05 AC3: one question per Lp(a) row typed while the US field was labelled
-// mg/L (lpaRowsToCheck), under the matrix's last row, Lp(a). The user answers
-// with a number and its unit, so a row stored right (a connector's 120 nmol/L)
-// has an honest answer that writes nothing. "My report says <typed> mg/dL",
-// "... nmol/L" or "... mg/L" is a correction at today's factor, as a
-// click-to-correct makes one (US-04), offered only when the record takes its
-// value. A report above 300 mg/dL saves the record's ceiling, 750 nmol/L.
-// "Neither", or any answer that would save what is stored, keeps the row and
-// is remembered on this device.
 type ReportUnit = 'mg/dL' | 'nmol/L' | 'mg/L';
 const LPA_MAX = UNIT_DEFS.lpa.validationRange.si.max;
 
@@ -35,9 +25,7 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
     const timer = window.setTimeout(() => setAnswering(transition(answering, { type: 'cooled' })), LPA_CHECK_COOL_MS);
     return () => window.clearTimeout(timer);
   }, [answering]);
-  // What the last answer did, said in a region that outlives its notice: on
-  // the page from the first question, so an answer is heard, and kept once
-  // the last notice goes.
+  // Keep the live region mounted after the last notice so the answer is heard.
   const [say, status] = useLiveRegion('lpa-check-status');
   const timeline = useRef<Element | null>(null);
   const checks = useMemo(
@@ -50,8 +38,6 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
     const root = timeline.current!;
     const notice = Array.from(root.querySelectorAll<HTMLElement>('.lpa-check'))
       .find(n => outcome.focus !== undefined && n.dataset.rowId === outcome.focus);
-    // Retry on the refused notice. Otherwise try the next notice, then
-    // the status for a replaced result or the latest value and heading.
     const cells = root.querySelectorAll<HTMLElement>('[data-metric="lpa"] .bt-cell-clickable');
     const fallback = outcome.kind === 'changed'
       ? root.querySelector<HTMLElement>('.lpa-check-status')
@@ -59,18 +45,16 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
     (notice ?? fallback)?.focus();
   }, [answering]);
 
-  // A report in nmol/L, clean of float noise (12 significant digits).
+  // Round to 12 significant digits to remove float noise in nmol/L.
   const nmolOf = (typed: number, unit: ReportUnit) => Number(reportedToCanonical('lpa', typed, unit)!.valueSI.toPrecision(12));
-  // What an answer writes, as its button says: mg/dL past the ceiling saves the ceiling.
   const saves = (typed: number, unit: ReportUnit) => unit === 'mg/dL' ? Math.min(nmolOf(typed, unit), LPA_MAX) : nmolOf(typed, unit);
 
   const answer = async (event: React.MouseEvent, { row, typed }: LpaCheck, index: number, unit: ReportUnit | 'keep') => {
-    if (event.detail > 1) return; // the second click of a double click
+    if (event.detail > 1) return;
     if (answering.phase !== 'idle' || waiting) return;
     timeline.current = event.currentTarget.closest('.bt-timeline');
     // Take the next row at the click. A re-read can reorder the notices.
     const answerData = { rowId: row.id, nextId: checks[index + 1]?.row.id, day: formatShortDate(row.recordedAt) };
-    // An answer that would save what is stored writes nothing: kept.
     const kept = unit === 'keep' || saves(typed, unit) === Number(row.value.toPrecision(12));
     let next: LpaCheckState;
     if (kept) {
@@ -79,7 +63,7 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
     } else {
       const saving = transition(answering, { type: 'correcting', rowId: row.id });
       setAnswering(saving);
-      // A throw is a failed save, never a check stuck saving (US-05 AC3a).
+      // A throw must never leave a check stuck saving.
       const status = await onCorrect(row.id, saves(typed, unit), getShownErase()).catch(() => 'error' as const);
       next = transition(saving, { type: 'settled', ...answerData, status });
     }
@@ -87,7 +71,7 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
     if (next.phase !== 'cooling' || next.outcome.kind === 'refused') return;
     say(next.outcome.announcement);
     if (next.outcome.kind === 'changed') return;
-    trackProductEvent('lpa_check_answered', { answer: kept ? 'keep' : unit }); // after the outcome; the label, never a value
+    trackProductEvent('lpa_check_answered', { answer: kept ? 'keep' : unit }); // The label, never a value.
   };
 
   const notices = checks.map((check, index) => {
@@ -117,7 +101,7 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
       {over && <p className="lpa-check-note">This tool records Lp(a) up to 300 mg/dL (750 nmol/L).
         If your report shows a higher number, that result is very high: please discuss it with your doctor.</p>}
       <p className="lpa-check-note">You can also correct any value by clicking it in the table.</p>
-      {/* A p, never a div: the storefront theme hides an empty div (div:empty). */}
+      {/* Use a p, never a div. The storefront theme hides an empty div (div:empty). */}
       <p className="alr-add-notice lpa-check-note" aria-live="polite">{(result && result !== 'answered' && result.refusal) || '\u00a0'}</p>
     </div>
     );

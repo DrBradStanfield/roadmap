@@ -1,20 +1,7 @@
 import crypto from 'node:crypto';
 import { sameBytes } from './crypto-compare.server';
 
-/**
- * Resend webhook signature verification (US-22 AC3).
- *
- * Resend signs with Svix. Verifying by hand rather than adding the `svix`
- * package: the algorithm is ~20 lines of node:crypto, and CLAUDE.md requires a
- * justification for every new dependency — "avoids 20 lines" isn't one on a
- * public, health-adjacent repo.
- *
- * signed content = `${svix-id}.${svix-timestamp}.${raw body}`
- * signature      = base64(HMAC-SHA256(secret, signed content))
- * header         = space-separated `v1,<sig>` entries (key rotation → several)
- */
-
-/** Reject anything older than this — a captured POST must not be replayable. */
+// Reject stale requests to limit replay of a captured POST.
 const MAX_SKEW_SECONDS = 5 * 60;
 
 export type VerifyOutcome =
@@ -35,14 +22,14 @@ export function verifyResendSignature(
   if (!Number.isFinite(ts)) return { ok: false, reason: 'bad timestamp' };
   if (Math.abs(nowSeconds - ts) > MAX_SKEW_SECONDS) return { ok: false, reason: 'timestamp outside tolerance' };
 
-  // `whsec_` prefix is cosmetic; the rest is the base64 key.
+  // The base64 key follows the optional `whsec_` prefix.
   const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
   const expected = crypto
     .createHmac('sha256', key)
     .update(`${id}.${timestamp}.${rawBody}`)
     .digest('base64');
 
-  // Header may carry several versioned signatures; any match is a pass.
+  // During key rotation the Svix header may carry several `v1,<sig>` entries.
   const candidates = signature
     .split(' ')
     .map((part) => part.split(','))
@@ -63,14 +50,8 @@ export interface ParsedResendEvent {
   emails: string[];
 }
 
-/**
- * Pull the actionable facts out of a Resend event.
- *
- * Only PERMANENT bounces suppress. A transient bounce (full mailbox, greylist,
- * a momentarily broken MX) says nothing about whether the address is real, and
- * treating it as dead would silently unenroll a legitimate user from health
- * reminders — the expensive direction to be wrong in.
- */
+// Only permanent bounces suppress. Treating a transient bounce as dead
+// would silently unenroll a legitimate user from health reminders.
 export function parseResendEvent(payload: unknown): ParsedResendEvent {
   const event = payload as {
     type?: unknown;

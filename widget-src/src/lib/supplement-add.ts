@@ -1,30 +1,17 @@
-/**
- * The supplement add row as one named state (US-62 AC30c, AC30e, AC30g),
- * changed only through the pure `transition`. SupplementsSection sends the
- * events and runs what the DOM needs (focus, flushSync).
- *
- * - closed: the row shows. Nothing typed survives it.
- * - open: the search shows in the row's place.
- *   `query`: what is typed.
- *   `list`: its list shows (focus or typing shows it; a press outside hides it).
- *   `held`: a press, by finger or pointer, came down on the list and nothing
- *   has released it yet (chosen, a pointercancel, a press outside). An iPhone
- *   blurs the search before the press's click, so a held press keeps an empty
- *   search open when the focus leaves (AC30g).
- */
+// `list` means visible. `held` tracks a list press until selection, cancellation or an outside press.
+// iPhone blurs before click, so keep an empty search open while held.
 export type SupplementAdd =
   | { phase: 'closed' }
   | { phase: 'open'; query: string; list: boolean; held: boolean };
 
 export type SupplementAddEvent =
-  /** The row tapped. */
   | { type: 'opened' }
   | { type: 'focused' }
   | { type: 'typed'; query: string }
   | { type: 'pressedList' }
   | { type: 'pressCancelled' }
   | { type: 'pressedOutside' }
-  /** Focus left the search and its list together (relatedTarget outside the add box, or null; #985). */
+  // Focus left the search and its list together (relatedTarget outside the add box, or null).
   | { type: 'focusLeft' }
   | { type: 'escaped' }
   | { type: 'added' };

@@ -1,20 +1,10 @@
-// The YouTube bot's platform context: its prompt (a chat doc, US-15 AC82), the
-// video's post and the topic masters' current views. tools/youtube-comment-dryrun.ts
-// builds the same context under tsx.
 import { loadBlogIndex, type BlogIndexEntry } from './blog-index.server';
 import { requireChatDocs } from './chat-system-prompt.server';
 import { loadBlogArticle, contentHeader } from './matched-content';
 import { parseFrontmatter, stripFrontmatter } from './frontmatter';
 import { safetyBlocks } from './master-safety';
 
-// ---------------------------------------------------------------------------
-// Platform-context construction — substitutes the video's blog post (looked up
-// via the shared blog-index/loader the on-site chatbot already uses).
-// ---------------------------------------------------------------------------
 
-/** Appended to the platform context on follow-up turns only. The bot has
- *  already answered once in this thread; the bar for speaking again is higher
- *  and disengaging from hostility is mandatory (agreed with Brad 2026-08-10). */
 const FOLLOWUP_POSTURE = `
 
 FOLLOW-UP TURN: You already replied once in this comment thread (see the conversation history). This is a follow-up directed at you.
@@ -30,47 +20,26 @@ export function buildYouTubePlatformContext(videoId: string, entry: BlogIndexEnt
     .replace('{{VIDEO_URL}}', `https://youtu.be/${videoId}`)
     .replace('{{VIDEO_PUBLISHED}}', entry.publishedAt?.slice(0, 10) || 'unknown')
     .replace('{{VIDEO_CONTENT}}', body);
-  // The template ends with the video's content, so the master views follow it.
   const withViews = views ? `${base}\n\n${views}` : base;
   return isFollowUp ? withViews + FOLLOWUP_POSTURE : withViews;
 }
 
-// ---------------------------------------------------------------------------
-// Topic masters (US-50 AC6, AC12): the current-view section of each master the
-// video's post names, then its key safety points, in their own labelled block. chat-youtube-prompt.md names
-// this heading and tells the model to ignore the block for reply-or-skip.
-// ---------------------------------------------------------------------------
 
-/** The router's handles whose content loaded: not skipped by the cap, and the
- *  load produced something. The master views de-duplicate against these. */
 export function loadedHandles(routerHandles: string[], matched: { skipped: string[] } | null): string[] {
   return matched ? routerHandles.filter(h => !matched.skipped.includes(h)) : [];
 }
 
+// The YouTube prompt names this heading and ignores the block for reply-or-skip.
 export const MASTER_VIEWS_HEADING = "## Your current view and safety notes on this video's topics (added automatically for this video; not router-matched content)";
 
-/**
- * What the master views add (US-50 AC6, AC12). Each named master adds its
- * current view and, when it has sound "Key safety points", those points with
- * the [n] markers stripped and no reference lines (estimated 2026-10-21: about
- * 3,000 characters per master, 14 masters about 42,000). A master without
- * them adds its whole safety sections instead. MAX_MASTER_VIEW_CHARS caps the
- * total. Views and key points count toward it but are never cut; only whole
- * safety sections of masters without key points are skipped when the total
- * would pass it, interactions first, then Safety and Side Effects, in topics
- * order; each skip is logged. A view over MAX_VIEW_CHARS, or key points over
- * MAX_KEY_POINTS_CHARS or with fewer than 3 bullets, are malformed: dropped
- * and logged, and the master falls back to its safety sections. The YouTube
- * context is uncached, so every character is paid on every comment.
- */
+// Views and key points count toward the cap but are never cut.
+// Only whole fallback safety sections can be skipped. Interactions take priority.
 export const MAX_MASTER_VIEW_CHARS = 80_000;
 export const MAX_VIEW_CHARS = 6_000;
-/** The writer contract's limit, kept equal to tools/knowledge-batch-check.ts. */
+// Keep the writer limit and bullet pattern identical to tools/knowledge-batch-check.ts.
 export const MAX_KEY_POINTS_CHARS = 1_500;
-/** A bullet line, kept identical to tools/knowledge-batch-check.ts. */
 export const BULLET_LINE = /^[ \t]*(?:[-*]|\d+\.)[ \t]+\S/;
 
-/** A body's `## ` section whose heading matches, to the next `## ` heading or `---` line. Null when absent. */
 function sectionOf(body: string, heading: RegExp): string | null {
   const m = body.match(heading);
   if (!m || m.index === undefined) return null;
@@ -79,8 +48,6 @@ function sectionOf(body: string, heading: RegExp): string | null {
   return `${m[0]}${next === -1 ? rest : rest.slice(0, next)}`.trim();
 }
 
-/** A master's "Current view" or "Current evidence position" section, demoted
- *  one level to sit under MASTER_VIEWS_HEADING. Null when the master has neither. */
 const VIEW_HEADING = /^## (?:Current view\b|Current evidence position\b).*$/m;
 export function currentViewSection(md: string): string | null {
   const section = sectionOf(stripFrontmatter(md), VIEW_HEADING);
@@ -91,16 +58,13 @@ const INTERACTIONS_HEADING = /^#+ .*\binteractions?\b/i;
 const KEY_POINTS_HEADING = /^## Key safety points[ \t]*$/m;
 const DOSING_HEADING = /^## (?:\d+\. )?Recommended Dosing\b.*$/m;
 
-/** A master's bibliography from its References section, marker number to
- *  line: "[n] text" and "n. text" lines both come back as "[n] text". */
 function bibliography(body: string): Map<number, string> {
   const refs = body.split(/^(?=## )/m).find(s => /^## .*\bReferences\b/.test(s)) ?? '';
   return new Map([...refs.matchAll(/^(?:\[(\d+)\]|(\d+)\.) +(.+)$/gm)]
     .map(m => [Number(m[1] ?? m[2]), `[${m[1] ?? m[2]}] ${m[3]}`]));
 }
 
-/** The marker numbers a section cites: [3], [3, 5] and [6–7]. A bracketed
- *  DOI ("[10.1000/x]") is not a marker. */
+// A bracketed DOI is not a citation marker.
 function citedNumbers(text: string): number[] {
   const cited = new Set<number>();
   for (const [, list] of text.matchAll(/\[(\d+(?:\s*[,–-]\s*\d+)*)\]/g)) {
@@ -112,35 +76,24 @@ function citedNumbers(text: string): number[] {
   return [...cited].sort((a, b) => a - b);
 }
 
-/** A section with every heading in it demoted one level. */
 const demote = (section: string): string => section.replace(/^(#+) /gm, '#$1 ').trim();
 
-/** A section demoted, followed by the bibliography lines its [n] markers cite. */
 function withCitations(section: string, refs: Map<number, string>): string {
   const demoted = demote(section);
   const cited = citedNumbers(demoted).flatMap(n => refs.get(n) ?? []);
   return cited.length > 0 ? `${demoted}\n\nReferences cited above:\n\n${cited.join('\n')}` : demoted;
 }
 
-/** Each safety block of a master (master-safety.ts, the connector's rule)
- *  except its key safety points, with the lines it cites. Interactions
- *  sections come first. Empty when the master has none. */
 export function safetySections(md: string): string[] {
   const body = stripFrontmatter(md);
   const refs = bibliography(body);
   return safetyBodies(body).map(s => withCitations(s, refs));
 }
 
-/** safetySections() before demotion and citations, less any block inside a part already `kept`. */
 const safetyBodies = (body: string, kept: (string | null)[] = []): string[] => safetyBlocks(body)
   .filter(s => !KEY_POINTS_HEADING.test(s) && !kept.some(p => p?.includes(s)))
   .sort((a, b) => Number(INTERACTIONS_HEADING.test(b)) - Number(INTERACTIONS_HEADING.test(a)));
 
-/** A master's "Key safety points" section (US-50 AC12), demoted, with its [n]
- *  markers stripped and no reference lines (a marker with no line is noise in
- *  a comment reply). Null text when it has none, or `dropped` says why it is
- *  malformed: over MAX_KEY_POINTS_CHARS (heading and body), or under 3 bullet
- *  lines ("- ", "* " or "1. "). */
 function keySafetyPoints(md: string): { text: string | null; dropped?: string } {
   const section = sectionOf(stripFrontmatter(md), KEY_POINTS_HEADING);
   if (!section) return { text: null };
@@ -149,20 +102,10 @@ function keySafetyPoints(md: string): { text: string | null; dropped?: string } 
   return { text: demote(section).replace(/ ?\[\d+(?:\s*[,–-]\s*\d+)*\]/g, '') };
 }
 
-/**
- * A master cut to what must reach the answer model when the whole page would
- * pass the chat's content cap (US-50 AC13): its current view (unless over
- * MAX_VIEW_CHARS), key safety points (unless malformed as in AC12), every
- * safety block (master-safety.ts, AC13a) and, with `dosing`, its Recommended Dosing section (where the
- * upper limits live), demoted, then the reference line of every [n] they cite.
- * reducedDrops() names what a malformed view or key points cost, for the
- * caller to log, as masterViews does. The markers stay, unlike YouTube's key points: each has its line
- * here. Null when it has none of them.
- */
+// Pass `dosing` true to include Recommended Dosing, where upper limits live.
 export function reducedMaster(md: string, dosing = false): string | null {
   const body = stripFrontmatter(md);
   const view = sectionOf(body, VIEW_HEADING);
-  // A safety block inside the view or the dosing section goes in with it, once.
   const kept = [view && view.length < MAX_VIEW_CHARS ? view : null, dosing ? sectionOf(body, DOSING_HEADING) : null];
   const parts = [
     kept[0],
@@ -173,8 +116,6 @@ export function reducedMaster(md: string, dosing = false): string | null {
   return parts.length > 0 ? withCitations(parts.join('\n\n'), bibliography(body)) : null;
 }
 
-/** What reducedMaster() leaves out as malformed: a view of MAX_VIEW_CHARS or
- *  more, key safety points failing AC12's checks. Empty when nothing. */
 export function reducedDrops(md: string): string[] {
   const view = sectionOf(stripFrontmatter(md), VIEW_HEADING);
   const points = keySafetyPoints(md);
@@ -184,12 +125,7 @@ export function reducedDrops(md: string): string[] {
   ];
 }
 
-/**
- * The master views for a comment: each reference named in the post's `topics`,
- * once, skipping masters already loaded as router-matched content (pass the
- * loaded handles, from loadedHandles(), never the router's raw picks). What
- * each master adds: see MAX_MASTER_VIEW_CHARS. Null when nothing is added.
- */
+// Pass the loaded handles from `loadedHandles()`, never the router's raw picks.
 export function masterViews(topics: string[] | undefined, loaded: string[]): string | null {
   const masters: { handle: string; view: string; safety: string[] }[] = [];
   for (const handle of new Set(topics ?? [])) {
@@ -209,13 +145,10 @@ export function masterViews(topics: string[] | undefined, loaded: string[]): str
     masters.push({ handle, view, safety: points.text ? [] : safetySections(md) });
   }
   if (masters.length === 0) return null;
-  // The length of the joined parts below: views, separators, then each safety
-  // section with its "\n\n" join.
   const SEPARATOR = '\n\n---\n\n';
   let total = masters.reduce((n, m) => n + m.view.length, SEPARATOR.length * (masters.length - 1));
-  // Two passes in topics order: every master's interactions sections, then the
-  // other safety sections of each master whose interactions all went in.
-  // Kept sections by identity, so two masters' identical texts count apart.
+  // Keep other safety sections only if all the master's interactions fit.
+  // Identical texts from different masters count separately.
   const kept = new Set<string>();
   const blocked = new Set<string>();
   for (const pass of [true, false]) {

@@ -19,6 +19,7 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineAnswers.swift': answerFile('answers'),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
+    'HealthRoadmap/Engine/Generated/EngineAppleHealthDays.swift': answerFile('appleHealthDays'),
     'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading') + libraryDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
     'HealthRoadmap/Engine/Generated/EngineSupplements.swift': answerFile('supplements'),
@@ -99,7 +100,7 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'libraryReading' | 'supplements';
+export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'appleHealthDays' | 'libraryReading' | 'supplements';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
@@ -107,6 +108,7 @@ export function typeGroup(schema: Schema) {
   const screen = reached(['ScreenAnswer'], schema.types);
   const optional = optionalOnly(schema);
   const move = reached(['MoveTestAnswer'], schema.types);
+  const days = reached(['AppleHealthDaysAnswer'], schema.types);
   // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
   const library = reached(['LibraryReading'], schema.types);
   // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
@@ -115,7 +117,7 @@ export function typeGroup(schema: Schema) {
   const supplements = reached(['SupplementDoseSave', 'SupplementSearch'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
-    if (optional.has(name)) return move.has(name) ? 'moveTest' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : 'optional';
+    if (optional.has(name)) return move.has(name) ? 'moveTest' : days.has(name) ? 'appleHealthDays' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : 'optional';
     if (screen.has(name)) return documents.has(name) ? 'documents' : 'screen';
     return 'answers';
   };

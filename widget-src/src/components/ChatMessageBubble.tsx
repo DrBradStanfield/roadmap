@@ -5,13 +5,13 @@ import { renderMarkdown } from '../lib/markdown';
 import { getAssistantName } from '../lib/assistant-config';
 import { REPLY_LEFT_NOT_SAVED, REPLY_NOT_SAVED } from '@roadmap/health-core/chat-turn';
 
-/** Memoized message bubble — avoids re-parsing markdown on every render */
-/** `approach`: the articles read and the model's summary for this answer, this session only (US-15 AC17/AC22), folded above it. */
+/** `approach` holds articles read and the model's summary for this answer, this session only. */
 export const ChatMessageBubble = React.memo(function ChatMessageBubble({ msg, approach }: { msg: ChatMessage; approach?: ChatApproach }) {
   const html = useMemo(
     () => msg.role === 'assistant' ? renderMarkdown(msg.content) : null,
     [msg.content, msg.role],
   );
+  // Count one opening per answer, however often it is reopened.
   const openedRef = useRef(false);
   return (
     <div className={`chat-message chat-message--${msg.role}`}>
@@ -20,7 +20,6 @@ export const ChatMessageBubble = React.memo(function ChatMessageBubble({ msg, ap
         <details
           className="chat-thinking-toggle"
           onToggle={(e) => {
-            // Usage signal (US-15 AC17): once per answer, however often it is reopened.
             if (!e.currentTarget.open || openedRef.current) return;
             openedRef.current = true;
             trackProductEvent('chat_thinking_opened');

@@ -7,7 +7,10 @@
 // Back ignores a hidden tab and closes Settings first. Reload clears the current marker.
 // All views carry the table toggle and the last reveal seen. A new grid reveal shows the table.
 import type { LibraryPageId } from '@roadmap/health-core/library/types';
+import type { AppleHealthCard } from '@roadmap/health-core/apple-health-view';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
+
+export type PageSubject = ValueSubject | { kind: 'appleHealth'; key: AppleHealthCard['key'] };
 
 /** The field a chat edit filled, for My health to show (US-16 AC2). */
 export type RevealCell = { field: string; grid: boolean } | null;
@@ -17,7 +20,7 @@ export type CameFrom = { el: Element | null; y: number; fallback?: HTMLElement |
 /** The return stack is bounded: a page returns to rows, a reading retains that whole frame. */
 type Parent =
   | { kind: 'rows' }
-  | { kind: 'page'; subject: ValueSubject; from: CameFrom };
+  | { kind: 'page'; subject: PageSubject; from: CameFrom };
 
 export type ValueView = { table: boolean; seen: RevealCell } & (
   | Parent
@@ -25,7 +28,7 @@ export type ValueView = { table: boolean; seen: RevealCell } & (
 );
 
 export type ValueViewEvent =
-  | { type: 'open'; subject: ValueSubject; from: CameFrom; reveal: RevealCell }
+  | { type: 'open'; subject: PageSubject; from: CameFrom; reveal: RevealCell }
   | { type: 'reading'; id: LibraryPageId; from: CameFrom; reveal: RevealCell }
   | { type: 'drop' }
   | { type: 'close' }

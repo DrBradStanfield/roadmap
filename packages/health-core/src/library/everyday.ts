@@ -1,8 +1,3 @@
-/**
- * Library pages: weight and waist, protein. Published (Brad, 2026-12-10).
- * Facts from the three clinical files and docs/guideline; library.test.ts pins
- * each threshold to its engine constant.
- */
 import { bullets, note, p, steps, view, type LibraryPage } from './types';
 
 export const WEIGHT_PAGE: LibraryPage = {

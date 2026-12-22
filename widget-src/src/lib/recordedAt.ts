@@ -1,9 +1,7 @@
 import { ISO_DATE } from '@roadmap/health-core/measurement-history';
 
-// Widen a `yyyy-mm-dd` to UTC midnight ISO datetime, the form a measurement's
-// `recordedAt` is stored in. A picked date (HealthTool) and the no-date
-// default (roadmap-store addMeasurement) both pass through here, so the two
-// land on the same (metric, day) slot.
+// Pass both picked and default dates as yyyy-mm-dd so they share
+// the same (metric, day) slot at UTC midnight.
 export function ensureIsoDatetime(value: string): string;
 export function ensureIsoDatetime(value: string | undefined): string | undefined;
 export function ensureIsoDatetime(value: string | undefined): string | undefined {
