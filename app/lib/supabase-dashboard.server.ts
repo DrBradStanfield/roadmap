@@ -1,69 +1,43 @@
-/**
- * Admin dashboard stats: chat, reminders, Klaviyo captures, A/B headline.
- * Split out of supabase.server.ts (issue #429).
- */
 import * as Sentry from '@sentry/react-router';
 import { getCachedKlaviyoCaptureStats, type KlaviyoCaptureStats } from './klaviyo.server';
 import { supabaseAdmin } from './supabase-client.server';
 import { getActiveABTests, type ABCountRow } from './supabase-ab.server';
 import { safeErrorFields } from './safe-error-fields.server';
 
-// ---------------------------------------------------------------------------
-// Dashboard analytics — aggregate stats for the Shopify admin dashboard.
-//
-// v2 (local-first) reality: Brad's server stores NO per-user health data. The
-// old health-data metrics (measurements, medications, profile demographics,
-// welcome emails) are gone — those tables are empty/purged and their write
-// paths were deleted at the 2026-06-12 cutover. This dashboard now reports
-// ONLY the server touchpoints that still exist in v2:
-//   - Chatbot usage (chat_match_events / chat_conversations — every surface)
-//   - v2 email reminders (reminder_optin_v2 — opt-ins, providers, sends)
-//   - Klaviyo email captures (live from the Klaviyo "Health Roadmap Guests" list)
-//   - A/B testing headline (ab_events)
-//
-// All windows are explicit (e.g. "30d") so a number is never silently capped.
-// Uses supabaseAdmin (service role) because these are cross-user aggregates.
-// No health values are read or surfaced — counts only.
-// ---------------------------------------------------------------------------
+// Use the service role for cross-user aggregates. Never read or surface health values.
 
 export const DASHBOARD_WINDOW_DAYS = 30;
 
 export interface ChatStats {
-  totalConversations: number;
+  totalConversations: number; // Includes YouTube threads.
   shopifyConversations: number;
   discordConversations: number;
-  userMessages30d: number;   // answered turns in the last 30 days
-  fallbacks30d: number;      // is_fallback turns in the last 30 days (LLM failures)
-  fallbackRate30d: number;   // fallbacks / turns, 0..1
+  userMessages30d: number; // Answered turns across all surfaces.
+  fallbacks30d: number; // Answered turns marked is_fallback after LLM failures.
+  fallbackRate30d: number;   // 0..1
 }
 
 export interface ReminderStats {
   activeOptins: number;
   byProvider: { provider: string; count: number }[];
-  withSends: number;   // opt-ins that have received ≥1 reminder email
-  dueSoon: number;     // opt-ins with a schedule item due within 7 days
+  withSends: number; // Opt-ins with at least one recorded send.
+  dueSoon: number;     // Opt-ins with an item due by seven days from today, including overdue items.
 }
 
 export interface DashboardStats {
-  // Headline KPIs
   chatMessages30d: number;
-  activeChatters30d: number;
+  activeChatters30d: number; // Zero if any page of user IDs failed.
   reminderOptins: number;
-  klaviyoCaptures30d: number; // last-30d, from Klaviyo (null if Klaviyo unavailable)
+  klaviyoCaptures30d: number; // Zero when Klaviyo is unavailable.
   abImpressions: number;
-  // Sections
   chat: ChatStats;
   reminders: ReminderStats;
-  // Live Klaviyo guest-list stats; null when the Klaviyo API is unavailable so
-  // the dashboard can render the card as "unavailable" instead of crashing.
+  // Null when the Klaviyo API is unavailable.
   klaviyo: KlaviyoCaptureStats | null;
   ab: { activeTestName: string | null; impressions: number; conversions: number };
   recentChats: { platform: string; createdAt: string }[];
 }
 
-// --- Pure aggregation helpers (unit-tested; DB rows in, plain numbers out) ---
-
-/** Turn counts from chat_match_events (one row per answered turn, every surface). */
 export function chatTurnStats(
   turnCount: number | null,
   rows: { user_id: string }[] | null,
@@ -79,15 +53,10 @@ export function chatTurnStats(
   };
 }
 
-/** Rows asked for per page of readTurnUserIds; PostgREST answers at most 1000 (Supabase's default max rows). */
+// Supabase defaults to 1000 rows per PostgREST response.
 const TURN_PAGE = 1000;
 
-/** user_id of every chat turn since `windowStart`, read in pages by id until a
- *  page comes back empty (US-15 AC52b). One select with `.limit(10000)` got at
- *  most the server's max rows, so past 1000 turns a person seen only in later
- *  turns was not counted. An empty page, not a short one, ends the read, so a
- *  cap below the page size still reads all. A refused page gives null, so the
- *  figure reads 0. The nil uuid sorts below every other uuid. */
+// Only an empty page ends the read. PostgREST can cap a page below TURN_PAGE.
 async function readTurnUserIds(
   db: NonNullable<typeof supabaseAdmin>,
   windowStart: string,
@@ -163,8 +132,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     activeTests,
     klaviyoSettled,
   ] = await Promise.all([
-    // Chat conversations: the total, then Discord and the website (`shopify`)
-    // each by its own platform value. YouTube bot threads are in the total only.
     supabaseAdmin.from('chat_conversations').select('*', { count: 'exact', head: true }),
     supabaseAdmin
       .from('chat_conversations')
@@ -174,9 +141,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       .from('chat_conversations')
       .select('*', { count: 'exact', head: true })
       .eq('platform', 'shopify'),
-    // Chat turns in the window: one chat_match_events row per answered turn on
-    // every surface (the widget stores no chat_messages, US-15 AC7). The count
-    // is exact; the distinct chatters come from every row, read in pages.
     supabaseAdmin
       .from('chat_match_events')
       .select('*', { count: 'exact', head: true })
@@ -187,26 +151,19 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       .select('*', { count: 'exact', head: true })
       .eq('is_fallback', true)
       .gte('created_at', windowStart),
-    // v2 reminder opt-ins (provider, last_sent, schedule aggregated in JS).
-    // Live rows only: a tombstone (schedule [], kept 90 days, US-17 AC1b) is
-    // not an opt-in. The exact count is the headline; the rows feeding the
-    // breakdown stop at PostgREST's 1000-row page.
+    // An empty schedule is a tombstone. The exact count covers all live rows.
+    // The breakdown covers only the first PostgREST page.
     supabaseAdmin
       .from('reminder_optin_v2')
       .select('provider, last_sent, schedule', { count: 'exact' })
       .neq('schedule', '[]'),
-    // Recent chat activity — platform + timestamp only, NO content (PHI-safe).
+    // Platform and timestamp only; never read chat content.
     supabaseAdmin
       .from('chat_conversations')
       .select('platform, created_at')
       .order('created_at', { ascending: false })
       .limit(8),
-    // A/B headline: the currently-active test, if any (only one is ever active). The read throws on a
-    // database failure (the A/B admin page needs that); here the card only goes empty, as Klaviyo's does.
     getActiveABTests().catch(() => []),
-    // Klaviyo guest-list capture stats — live from the Klaviyo API, fetched in
-    // parallel and isolated via allSettled so a Klaviyo outage/timeout never
-    // rejects the whole dashboard (the card just renders "unavailable").
     getCachedKlaviyoCaptureStats().then(
       (value) => ({ ok: true as const, value }),
       (error) => {
@@ -226,7 +183,6 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   );
   const activeOptins = optinRes.count ?? optinRes.data?.length ?? 0;
 
-  // A/B headline numbers for the active test (or zeros if none).
   let abImpressions = 0;
   let abConversions = 0;
   let activeTestName: string | null = null;

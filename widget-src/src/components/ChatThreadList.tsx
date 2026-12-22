@@ -3,12 +3,10 @@ import type { ChatConversation } from '../lib/chat-api';
 import type { List } from '@roadmap/health-core/chat-turn';
 import { opensRow } from '../lib/opens-row';
 
-/** History after the list could not be read (US-15 AC84): said instead of the old titles. */
 export const HISTORY_UNAVAILABLE = 'Chat history unavailable';
 
 interface ChatThreadListProps {
   conversations: ChatConversation[];
-  /** The list read's state (chat-turn.ts List): 'failed' shows HISTORY_UNAVAILABLE. */
   list: List['phase'];
   activeConversationId: string | null;
   className: string;
@@ -18,7 +16,7 @@ interface ChatThreadListProps {
 }
 
 export function ChatThreadList({ conversations, list, activeConversationId, className, onSelect, onNew, onDelete }: ChatThreadListProps) {
-  // A thread's title is the person's text: shown, and named from, never copied into an attribute (US-09 AC7l).
+  // A thread's title is the person's text. Never copy it into an attribute.
   const id = useId();
   return (
     <div className={className}>

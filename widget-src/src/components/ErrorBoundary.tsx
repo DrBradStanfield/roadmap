@@ -3,10 +3,9 @@ import { Sentry } from '../lib/sentry';
 
 interface Props {
   children: React.ReactNode;
-  /** Shown instead of the whole-tool message, for one part of the page. */
   fallback?: React.ReactNode;
-  /** With `fallback`: the Sentry tag naming that part. Only the error goes,
-   *  through the scrubbed path, never the component stack or props. */
+  // Give each local fallback a nonempty feature tag to keep the component stack out of Sentry.
+  // Send only the error and tag through the scrubbed path, never the component stack or props.
   feature?: string;
 }
 

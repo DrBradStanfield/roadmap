@@ -1,13 +1,3 @@
-// The screen's copy of the record (untangle W1-4): the plan's latest values,
-// every measurement, the lab rows, the documents and the three lists. The
-// store is authoritative. This copy changes only four ways:
-//   a re-read replaces it (applyLists, and the setters the first load,
-//     reloadValues and the lab-row refresh use);
-//   an erase empties it (clearForErase);
-//   a list change patches one row ahead of its save (patchMedication,
-//     patchScreening, patchSupplement, stopSupplement), which the next re-read
-//     confirms or replaces;
-//   a deleted document leaves the list (dropDocument).
 import { useCallback, useMemo, useState } from 'react';
 import { BLOOD_TEST_METRICS, VITAL_METRICS, type ApiMeasurement, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import type { DocumentView } from '@roadmap/health-core/document-save';
@@ -17,7 +7,6 @@ import { loadLabValuesSync } from '../lib/roadmap-data';
 const sameRows = (a: ApiMeasurement[], b: ApiMeasurement[]) =>
   a.length === b.length && a.every((r, i) => r.id === b[i].id && r.value === b[i].value && r.recordedAt === b[i].recordedAt);
 
-/** What a re-read hands back for the lists. */
 interface RecordLists {
   medications: ApiMedication[];
   screenings: ApiScreening[];
@@ -25,19 +14,17 @@ interface RecordLists {
   documents: DocumentView[];
 }
 
-/** The row under `key`, rebuilt from the one it replaces (if any), or added at the end. */
 function upsert<T>(rows: T[], match: (r: T) => boolean, build: (old: T | undefined) => T): T[] {
   const i = rows.findIndex(match);
   return i >= 0 ? [...rows.slice(0, i), build(rows[i]), ...rows.slice(i + 1)] : [...rows, build(undefined)];
 }
 
+// The store is authoritative. List patches precede the save and the next read confirms or replaces them.
 export function useRecordState(initial: LatestMeasurementsResult | null | undefined) {
   const [previousMeasurements, setPreviousMeasurementsRaw] = useState<ApiMeasurement[]>(() => initial?.previousMeasurements ?? []);
   const setPreviousMeasurements = useCallback((next: ApiMeasurement[]) => setPreviousMeasurementsRaw(prev => (sameRows(prev, next) ? prev : next)), []);
-  // Every active measurement, re-read after each save. The blood-test matrix
-  // and the vitals matrix (StartingInfoVitals) each read their own metrics.
-  // Read at mount too, with the record, so the phone's rows never show Add
-  // for a saved value while the first load runs (US-62 AC8).
+  // Read all active measurements at mount so saved values don't show Add during load.
+  // Reread after each save.
   const [history, setHistory] = useState<ApiMeasurement[]>(() => initial?.history ?? []);
   const bloodTestHistory = useMemo(() => history.filter(r => BLOOD_TEST_METRICS.includes(r.metricType)), [history]);
   const vitalsHistory = useMemo(() => history.filter(r => VITAL_METRICS.includes(r.metricType)), [history]);

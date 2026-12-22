@@ -1,11 +1,5 @@
-/**
- * A save's claim, taken synchronously (US-03 AC2a). React state set by one
- * call is not seen by a second call in the same render, so two commits (Enter
- * and a tap outside, two presses of Add) would both start a save. A ref is
- * seen at once: `withClaim` runs `run` only while no other run holds the
- * claim, and frees it when the run ends, a throw too (which it rethrows).
- * A call made while the claim is held does nothing.
- */
+// Share one ref across commits. React state changes may be invisible in the same render.
+// Calls made while the claim is held do nothing.
 export async function withClaim(claim: { current: boolean }, run: () => Promise<unknown>): Promise<void> {
   if (claim.current) return;
   claim.current = true;

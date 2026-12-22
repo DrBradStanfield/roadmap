@@ -1,9 +1,7 @@
 import { getAssistantName } from '../lib/assistant-config';
 import type { ChatSurface } from '../lib/host-page';
 
-// US-15 AC12: the brand store has no plan, so its chat names products. The
-// brand words read the metafield-set assistant name at render, not import.
-// `heading` is the inline panel's column heading; the pop-up has none.
+// `heading` is the inline panel's column heading. The pop-up has none.
 const SURFACE_COPY = {
   doctor: {
     label: 'Health by Dr Brad Chat',
@@ -12,6 +10,8 @@ const SURFACE_COPY = {
     subtitle: 'Answers use your record & the guidelines above',
     empty: 'Ask about your saved record, what a test measures, or what the guidelines and the research say. For your own results, talk to your doctor.',
   },
+  // The brand store has no plan, so its chat names products.
+  // Read the metafield-set assistant name at render, not import.
   brand: {
     get label() { return `${getAssistantName()} chat`; },
     get title() { return `Ask ${getAssistantName()}`; },
@@ -21,8 +21,7 @@ const SURFACE_COPY = {
   },
 };
 
-/** The chat's words for this store, the pop-up's and the inline panel's alike (US-15 AC77): one rule, the
- *  chat surface its mount was given (the `data-surface` its Liquid block emits); none is `doctor`. */
+// Both panels use the `data-surface` their Liquid block emits.
 export function chatCopy(surface: ChatSurface = 'doctor') {
   return SURFACE_COPY[surface];
 }

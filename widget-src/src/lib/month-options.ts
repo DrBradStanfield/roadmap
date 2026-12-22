@@ -4,12 +4,8 @@ import { monthLabel } from '@roadmap/health-core/month-label';
 export interface MonthOption { value: string; label: string }
 export interface MonthGroup { year: string; options: MonthOption[] }
 
-/**
- * A screening date's whole-month choices, grouped by year (US-06 AC16): the months health-core
- * allows (the iPhone's list too). A past date lists the newest first, a
- * future one the earliest. `min` (YYYY-MM, the form field's) drops every month before it (US-07 AC1j).
- * `extra`: a stored value outside them, exactly as stored.
- */
+// `min` is the earliest month (YYYY-MM).
+// `extra.value` keeps a month outside the choices exactly as stored.
 export function monthOptions({ when, today, stored, min }: {
   when: 'past' | 'future'; today: string; stored?: string; min?: string;
 }): { extra?: MonthOption; groups: MonthGroup[] } {

@@ -2,13 +2,8 @@ import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { sendFeedback } from '../lib/server-api';
 import { focusDropped } from '../lib/dropped-focus';
 
-/**
- * The form's mode (US-19 AC3): closed (the "Send feedback" link), open, sending, failed (open,
- * saying so) or sent (the thank-you, which closes itself after 3 s). Sending names its send, and
- * an answer counts only for the send it names, so one that ends after Cancel, or while a newer
- * send runs, changes nothing. Closed after the thank-you says so, so the link takes back the focus
- * the thank-you held (AC4).
- */
+// Only the current send's answer counts. Ignore replies after Cancel or a newer send.
+// afterThanks lets the link take back dropped focus without stealing it from elsewhere.
 export type FeedbackMode =
   | { kind: 'closed'; afterThanks?: true } | { kind: 'open' } | { kind: 'sending'; sendId: symbol } | { kind: 'failed' } | { kind: 'sent' };
 export type FeedbackEvent =
@@ -29,22 +24,18 @@ export function feedbackTransition(state: FeedbackMode, event: FeedbackEvent): F
 
 const THANKS = 'Thank you for your feedback!';
 
-/** US-19 AC3a/AC4: the thank-you, then the link, take a dropped focus (on the page or a container of theirs), never focus held elsewhere, and never scroll. */
 function takeDroppedFocus(el: HTMLElement) {
   if (focusDropped(el)) el.focus({ preventScroll: true });
 }
 
-/** US-19 AC3a: one status region, there before any send, filled only when one succeeds. A nbsp holds it: a theme may hide p:empty. */
+// Mount the status region before sending. A host theme may hide p:empty.
 function SentRegion({ sent }: { sent: boolean }) {
   return <p className="hr-sr-only" role="status">{sent ? THANKS : '\u00a0'}</p>;
 }
 
 interface FeedbackFormProps {
-  /** Start with the form expanded (no toggle button shown). */
   initialExpanded?: boolean;
-  /** Called when the form is closed/cancelled. */
   onClose?: () => void;
-  /** Show the "View source code" link. Default true. */
   showSourceLink?: boolean;
 }
 
@@ -57,7 +48,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
   const formShown = mode.kind === 'open' || mode.kind === 'sending' || mode.kind === 'failed';
   const filled = email.trim() !== '' && message.trim() !== '';
   const canSubmit = filled && mode.kind !== 'sending';
-  // The latest onClose, so a parent's new callback each render does not restart the thank-you.
+  // A new onClose each render must not restart the thank-you timer.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const thanksRef = useRef<HTMLParagraphElement>(null);
@@ -71,7 +62,6 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
     }
   }, [formShown]);
 
-  // A sent message empties the form; the thank-you closes it after 3 s and, gone with the form, never fires.
   useEffect(() => {
     if (mode.kind !== 'sent') return;
     takeDroppedFocus(thanksRef.current!);
@@ -156,7 +146,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
               type="submit"
               className="btn-primary feedback-submit"
               disabled={!filled}
-              // US-19 AC3a: while sending, unavailable but not disabled, so a focus on Send stays (a disabled one drops it)
+              // Use aria-disabled while sending so focus stays on Send (disabled drops focus).
               aria-disabled={mode.kind === 'sending'}
             >
               {mode.kind === 'sending' ? 'Sending...' : 'Send'}

@@ -1,8 +1,5 @@
 import { UNIT_OVERRIDES_KEY } from './browser-keys';
 import { needsLpaCheck } from '@roadmap/health-core/lpa-check';
-// The unit Lp(a)'s field shows and reads typed numbers in (US-05 AC2): one of
-// nmol/L, mg/dL and mg/L, as the user last chose it. The record keeps the
-// choice (`profile.lpaUnit`), so it follows the user across devices.
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { isLpaUnit, recordLpaUnit } from '@roadmap/health-core/cell-unit';
@@ -14,19 +11,13 @@ import { chosenRecord, DRAFTS_CLEARED_EVENT, getJson, LPA_CHECK_KEPT_KEY, pageOn
 import { answerId } from './stamped-storage';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 
-/**
- * The field's unit. `saved` is the record's choice, unchecked (a hand edit
- * can hold anything). With none, `legacy` is the old build's two-way toggle
- * on this device, read but never rewritten: there 'conventional' was mg/L.
- * With neither, US units give mg/dL and any other nmol/L.
- */
+// A hand edit can leave anything in saved. The legacy 'conventional' toggle meant mg/L.
 export function effectiveLpaUnit(saved: unknown, legacy: unknown, unitSystem: UnitSystem): LpaUnit {
   if (!isLpaUnit(saved) && legacy === 'conventional') return 'mg/L';
   if (!isLpaUnit(saved) && legacy === 'si') return 'nmol/L';
   return recordLpaUnit(saved, unitSystem);
 }
 
-/** The old build's toggle for the Lp(a) field, in the per-field overrides (hooks/useUnits.ts, the same key). */
 function legacyToggle(): unknown {
   try {
     return JSON.parse(safeGetItem(UNIT_OVERRIDES_KEY) ?? '{}')?.lpa;
@@ -38,21 +29,19 @@ function legacyToggle(): unknown {
 const listeners = new Set<() => void>();
 function subscribe(onChange: () => void): () => void {
   listeners.add(onChange);
-  window.addEventListener(REMOTE_CHANGED_EVENT, onChange); // another device's choice, merged in
+  window.addEventListener(REMOTE_CHANGED_EVENT, onChange);
   return () => {
     listeners.delete(onChange);
     window.removeEventListener(REMOTE_CHANGED_EVENT, onChange);
   };
 }
 
-/** Write a choice to the record and show it in every Lp(a) field on the page. */
 function chooseLpaUnit(unit: LpaUnit, from: LpaUnit): void {
   if (unit !== from) trackProductEvent('lpa_unit_selected', { unit, from }); // the labels, never a value
-  setLpaUnit(unit, getShownErase()); // the erase shown at the choice (US-16 AC2a)
+  setLpaUnit(unit, getShownErase()); // Use the erase shown at the choice.
   for (const onChange of listeners) onChange();
 }
 
-/** Lp(a)'s field unit, and how to choose another. */
 export function useLpaUnit(unitSystem: UnitSystem): [LpaUnit, (unit: LpaUnit) => void] {
   const saved = useSyncExternalStore(subscribe, getLpaUnit);
   // HealthTool clears the old toggles when the unit system changes, and only then.
@@ -61,32 +50,23 @@ export function useLpaUnit(unitSystem: UnitSystem): [LpaUnit, (unit: LpaUnit) =>
   return [unit, useCallback((next: LpaUnit) => chooseLpaUnit(next, unit), [unit])];
 }
 
-// --- The Lp(a) check (US-05 AC3) ---
 const OLD_NMOL_PER_MG_L = 0.24;
 
-// Kept on this page when the browser refuses the store: that must not leave the move
-// panel waiting on a question that is no longer shown (US-04 AC5).
+// If the browser refuses storage, keep answers here so Move never waits on a hidden question.
 const keptHere = new Set<string>();
 
-// Read on every page, ungated: kept ids are row ids, which only the record holding those rows carries (a
-// transfer of that record carries its answers too, US-11 AC6); gating the read would only make a page off the
-// chosen record ask again.
+// Read ungated: only the record holding those rows carries their ids, and transfers carry answers.
 const stored = (): unknown[] => {
   const kept = getJson<unknown>(LPA_CHECK_KEPT_KEY);
   return Array.isArray(kept) ? kept : [];
 };
 const keptIds = (): unknown[] => [...stored().map(answerId), ...keptHere];
 
-/** The row asked about, and the number the user would have typed into the
- *  mg/L field: the stored value over 0.24, to 2 places, float noise gone
- *  (37.44 stored was 156; 10.92 was 45.5). */
+// typed is the number entered in the mg/L field, rounded to two places.
 export interface LpaCheck { row: ApiMeasurement; typed: number }
 
-/** The active Lp(a) rows written by a typed path while the field was labelled
- *  mg/L, on a device in US units, where mg/L was the default. Not a device
- *  whose old toggle chose mg/L ('conventional'): that user typed real mg/L.
- *  One toggled to SI is asked: it may have typed into the default mg/L field
- *  first. Less any kept as saved on this device. */
+// An explicit 'conventional' choice meant real mg/L.
+// A user who switched to SI may have typed into the default mg/L field first.
 export function lpaRowsToCheck(rows: ApiMeasurement[], unitSystem: UnitSystem): LpaCheck[] {
   if (unitSystem !== 'conventional' || legacyToggle() === 'conventional') return [];
   const kept = keptIds();
@@ -95,15 +75,11 @@ export function lpaRowsToCheck(rows: ApiMeasurement[], unitSystem: UnitSystem): 
     .map(row => ({ row, typed: Number((row.value / OLD_NMOL_PER_MG_L).toFixed(2)) }));
 }
 
-/** The report matches neither number, or its correction would save what is stored: keep the row as saved, and never ask about it again on this device. */
 export function keepLpaAsIs(id: string): void {
-  // The kept ids are off-file health data that log-off clears (US-09 AC2d),
-  // written only by a page on the chosen record (US-11 AC6): any other keeps
-  // them on this page only, as when the browser refuses the store, so the
-  // answer still frees Move (AC2e).
-  // Each answer is stored with its record and the erase the page shows, so an erase clears only earlier
-  // ones (US-11 AC6). Those kept on this page only are written with it, then held here no longer.
+  // Kept ids are off-file health data cleared at log-off.
+  // Only a page on the chosen record may write them.
   if (pageOnChosenRecord()) {
+    // Store the record and erase shown so an erase clears only earlier answers.
     setJson(LPA_CHECK_KEPT_KEY, [...stored(), ...[...keptHere, id].map((kept) => ({ id: kept, erase: getShownErase(), record: chosenRecord() }))]);
   }
   if (!stored().map(answerId).includes(id)) keptHere.add(id);
@@ -111,8 +87,7 @@ export function keepLpaAsIs(id: string): void {
   for (const onChange of listeners) onChange();
 }
 
-// An erase this page takes in, or a log-off, drops what the page holds: an answer kept here before it is
-// never written after it (US-11 AC6).
+// An erase or log-off must clear pending answers so they can never be written later.
 if (typeof window !== 'undefined') {
   window.addEventListener(DRAFTS_CLEARED_EVENT, () => {
     keptHere.clear();
@@ -120,8 +95,7 @@ if (typeof window !== 'undefined') {
   });
 }
 
-/** Re-renders the caller when a row is kept as saved: the move panel waits on
- *  the check, so it reads the answer as soon as it is given (US-04 AC5, Codex R1). */
+// The move panel waits on the check and must see the answer as soon as it is given.
 export function useLpaKept(): void {
   useSyncExternalStore(subscribe, () => `${keptHere.size}:${safeGetItem(LPA_CHECK_KEPT_KEY)}`);
 }

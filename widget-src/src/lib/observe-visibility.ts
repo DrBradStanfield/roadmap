@@ -1,14 +1,5 @@
-/**
- * Watch an element's viewport visibility, degrading gracefully where
- * IntersectionObserver is unavailable — iOS/macOS Lockdown Mode removes the
- * API entirely, and a bare `new IntersectionObserver(...)` crashed the whole
- * site-chat React tree ("Can't find variable: IntersectionObserver",
- * Sentry 7625508570). Without the API the element is reported as immediately
- * visible, so lazy-loaded content still loads and scroll-driven behaviour
- * stays permanently active instead of crashing.
- *
- * Returns a cleanup function.
- */
+// iOS/macOS Lockdown Mode can remove IntersectionObserver.
+// Report visible so lazy content loads and scroll-driven behaviour stays active.
 export function observeVisibility(
   el: Element,
   onChange: (visible: boolean) => void,

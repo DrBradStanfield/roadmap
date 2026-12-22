@@ -1,6 +1,4 @@
-// V2 timeline-matrix UI for the blood-test section.
-// Rows = metrics; columns = older batches → 2 most recent → draft column.
-// Values stored in SI canonical throughout; inputs converted on commit.
+// Saved values use canonical SI. Drafts keep the text and unit typed.
 
 import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
 import { memo, useEffect, useMemo, useRef, useState, type MouseEvent, type MutableRefObject } from 'react';
@@ -35,8 +33,6 @@ import { UnitChip } from './UnitChip';
 import { BatchDateCell, Sparkline, ValueCell, useLiveRegion, SAVE_FAILED, saveErrorText } from './MatrixSavedCells';
 export { BatchDateCell, headerDay, useLiveRegion, SAVE_FAILED, SAVE_ERRORS, saveErrorText, ValueCell } from './MatrixSavedCells';
 
-// PSA is omitted from the matrix — rendered separately in the men's section
-// elsewhere in the widget.
 interface RowConfig {
   field: keyof HealthInputs;
   metric: MetricType;
@@ -54,13 +50,11 @@ const ROWS: RowConfig[] = BLOOD_TEST_METRICS
 interface Batch {
   date: string; // ISO yyyy-mm-dd
   values: Partial<Record<MetricType, number>>;
-  // Last-write-wins if two rows ever share a (date, metric) — the Map upsert
-  // below keeps the most recent.
   ids: Partial<Record<MetricType, string>>;
-  /** The values printed as a limit (US-12 AC20). */
   comparators: Partial<Record<MetricType, Comparator>>;
 }
 
+// For duplicate dates and metrics, the last row in input order wins.
 function groupByBatch(measurements: ApiMeasurement[]): Batch[] {
   const byDate = new Map<string, Batch>();
   for (const m of measurements) {
@@ -80,46 +74,31 @@ function groupByBatch(measurements: ApiMeasurement[]): Batch[] {
 }
 
 export interface BloodTestTimelineProps {
-  /** Told whether the grid keeps any typed text, valid or not (US-62 AC11). */
+  // Includes invalid text and drafts displaced by saved values.
   onHoldsText?: (holds: boolean) => void;
   bloodTestHistory: ApiMeasurement[]; // full history, blood-test metrics only
   unitSystem: UnitSystem;
   unitOverrides: Record<string, UnitSystem>;
   onToggleFieldUnit: FieldUnitToggle;
-  /** This device's unit for a field as the page started, before the
-   *  record's applied (useUnits): a draft cell kept with no unit was typed in it. */
+  /** Device unit as the page started, before the record's units apply. */
   startUnitOf?: (field: string) => UnitSystem;
-  onUnitSwitch?: UnitSwitchSource; // this tab's switch of the unit system (useUnits' `onSwitch`); a page with none leaves it out
-  /** Save the typed values, one task per day. Resolves with what was
-   *  refused, slot by slot; those cells are kept for a retry. */
+  onUnitSwitch?: UnitSwitchSource;
+  /** Resolves with refused slots; those cells stay in the draft for retry. */
   onSaveBatch: (tasks: SaveTask[]) => Promise<Refused>;
-  // ValueCell calls this when the user corrects a saved value. A failure
-  // leaves the editor open so the user can retry.
+  // A failed correction must leave the editor open for retry.
   onCorrectValue?: CorrectFn;
-  /** The page's move of a saved column's test to another day (US-04 AC5); without it the headers stay plain. */
   move?: MoveHeaders;
-  isSaving: boolean; // any save running, on any surface (useLongitudinalSave's savesRunning > 0): the matrix waits for it
-  /** The click names its button, the upload window's opener (US-12 AC4a). */
+  isSaving: boolean; // any save running on any surface; the matrix waits for it
   onUploadClick?: (e: MouseEvent<HTMLButtonElement>) => void;
-  // Set true once Phase 2 (cloud) data has arrived. Save is disabled until
-  // then to avoid committing a draft over partially-loaded state.
+  // Pass false until the record loads to avoid saving over partially loaded data.
   hasApiResponse?: boolean;
-  // When provided, the matrix assigns its `handleSave` (commits draft +
-  // backfills) to `flushRef.current` so the parent can flush in-flight
-  // typed values before kicking off other save flows (e.g. lab upload).
   flushRef?: MutableRefObject<(() => Promise<void>) | null>;
-  // When provided, the matrix exposes an imperative `prefill(metric, value,
-  // fromUnit, date)` so the chatbot can inject a value into the draft/backfill
-  // (highlighted, for the user to Save). Mirrors the flushRef seam.
   prefillRef?: MutableRefObject<BloodTestPrefillFn | null>;
-  /** False until the table first shows: only the New column is drawn, the saved days wait (US-62 AC57). */
+  /** False until the table first shows; only the New column is drawn. */
   drawSaved?: boolean;
 }
 
-/** Inject a value into the matrix from outside (e.g. the chatbot). `value` is
- *  in `fromUnit`; the matrix converts to its own display unit. `date` null =
- *  today's draft column. Returns the cell key it filled so the parent can
- *  scroll/highlight it. */
+/** `value` is in `fromUnit`; `date` null targets the draft column. Returns the filled cell key. */
 export type BloodTestPrefillFn = (
   metric: MetricType,
   value: number,
@@ -127,15 +106,12 @@ export type BloodTestPrefillFn = (
   date: string | null,
 ) => string | null;
 
-/** Memoised: its props hold still while a profile field is typed, so a keystroke leaves the grid as drawn. */
 export const BloodTestTimeline = memo(function BloodTestTimeline({
   bloodTestHistory, unitSystem, unitOverrides, onToggleFieldUnit, startUnitOf, onUnitSwitch,
   onSaveBatch, onCorrectValue, move, isSaving, onUploadClick,
   hasApiResponse, flushRef, prefillRef, onHoldsText, drawSaved = true,
 }: BloodTestTimelineProps) {
   const batches = useMemo(() => groupByBatch(bloodTestHistory), [bloodTestHistory]);
-  // Typed values, in the unit they were typed in: a draft, kept on the device.
-  // A saved column's cell is on screen while its slot is empty.
   const onScreen = (date: string, metric: MetricType) => {
     const batch = batches.find(b => b.date === date);
     return !!batch && batch.values[metric] == null;
@@ -144,21 +120,13 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
   const {
     holdsText, draft, savable, backfills, type, setDate: setDraftDate, unitOf, lpaUnitOf, restamp, expected, clashes, taken, settle, refusal,
   } = useMatrixDraft<MetricType>(BT_TIMELINE_DRAFT_KEY, { onScreen, rowsUnder, legacyUnit: m => (m === 'lpa' ? undefined : startUnitOf?.(METRIC_TO_FIELD[m])) });
-  // On a phone the grid sits hidden under rows: tell the page it holds typed text (US-62 AC11).
   useEffect(() => { onHoldsText?.(holdsText); }, [holdsText]);
   const [activeCell, setActiveCell] = useState<string | null>(null);
-  // A cell leaving clears only its own mark: another may have taken it since
-  // (an editor opened from it, the chat's flash).
   const unmark = (cellId: string) => () => setActiveCell(prev => (prev === cellId ? null : prev));
   const [say, cellMessages] = useLiveRegion('bt-cell-messages');
-  // The Lp(a) values whose editor is open. The Lp(a) check waits while any
-  // is, so the two never correct one row at once (US-05 AC3). Counted from
-  // the editors' own open and close, never from the highlight, which another
-  // cell takes while an editor is still open, and a refused save leaves behind.
+  // The highlight can move while an editor stays open. LpaChecks must wait for all Lp(a) editors.
   const [lpaEditors, setLpaEditors] = useState(0);
-  // A saved column's move waits while the column holds typed text, the draft
-  // dated onto it included, or an open editor (US-04 AC5): the page is told
-  // each typed day here, and each editor as it opens and closes.
+  // A move must wait for open editors and typed text, including a draft dated onto that day.
   const typedDays = useMemo(() => {
     const days = Object.keys(backfills).filter(day => Object.values(backfills[day] ?? {}).some(Boolean));
     return Object.values(draft.values).some(Boolean) ? [...days, draft.date] : days;
@@ -170,14 +138,10 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     return () => { for (const day of typedDays) onHeld(day, false); };
   }, [typedDays, onHeld]);
 
-  // The units typed cells are read and shown in, Lp(a)'s own included (lib/useBloodDraftUnits).
   const { lpaUnit, pickLpaUnit, toggleUnit, fieldUnit, typedUnit, unreadable, shownText, checkOf } = useBloodDraftUnits({
     rows: ROWS, unitSystem, unitOverrides, onToggleFieldUnit, onUnitSwitch, unitOf, lpaUnitOf, restamp,
   });
 
-  // Per-metric SI series (oldest → newest) for trend column.
-  // One pass through batches for all rows; downstream lookups are O(1).
-  // Hide trend column when no metric has at least two datapoints.
   const trendData = useMemo(() => {
     const series: Partial<Record<MetricType, number[]>> = {};
     const limits: Partial<Record<MetricType, boolean[]>> = {};
@@ -199,8 +163,6 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
   }, [batches]);
   const { series, limits, showTrend } = trendData;
 
-  // Columns: existing batches in chronological order, then the always-on draft column.
-  // Discriminated on `kind` so `c.ids` only narrows when c.kind === 'batch'.
   const columns = useMemo<Array<
     | { kind: 'batch'; date: string; values: Partial<Record<MetricType, number>>; ids: Partial<Record<MetricType, string>>; comparators: Partial<Record<MetricType, Comparator>> }
     | { kind: 'draft'; date: string; values: Partial<Record<MetricType, string>> }
@@ -211,15 +173,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     ],
     [batches, draft],
   );
-  const drawn = drawSaved ? columns : columns.slice(-1); // the New column alone until the table shows (US-62 AC57)
+  const drawn = drawSaved ? columns : columns.slice(-1);
 
-  // Every typed cell with the SI value it saves, in the unit it is read in,
-  // or null while it cannot be saved: a number the test does not take, or a
-  // second value for one test on one day (the draft dated onto a saved
-  // column, and that column's empty cell), which waits for the user to clear
-  // one (US-03 AC3). A cell that cannot be saved stays in the draft, with its
-  // error; it blocks no other. A saved column's cell that is not on screen is
-  // not committed (useMatrixDraft); what was typed into it stays.
+  // Two values for one slot must both wait until one is cleared. Other slots can still save.
   const cellsOf = (column: string | null, typedMap: Partial<Record<MetricType, string>>) =>
     ROWS.flatMap(({ metric, field }) => {
       const typed = typedMap[metric];
@@ -230,34 +186,22 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     });
   const cells = [...Object.entries(backfills).flatMap(([date, typed]) => cellsOf(date, typed)), ...cellsOf(null, savable)];
   const ready = cells.filter(c => c.si !== null);
-  // A refused cell counts only on screen (one off it has nothing left to fix).
   const line = matrixSaveLine(isSaving, ready.length > 0, ready.length < cells.length,
     cells.some(c => refusal([c.column, c.metric])));
 
-  // Each cell is stamped with the unit it is typed in (US-04 AC1, US-05 AC2).
   const unitStamp = (metric: MetricType) => fieldUnit(METRIC_TO_FIELD[metric]);
   const setDraftValue = (metric: MetricType, typed: string) => type([null, metric], typed, unitStamp(metric));
   const setBackfillValue = (batchDate: string, metric: MetricType, typed: string) => type([batchDate, metric], typed, unitStamp(metric));
 
-  // Inject an external value (from the chatbot) into the matrix, routed to
-  // the matching existing batch (backfill) or the draft column. Returns the
-  // cell key so the parent can scroll/highlight it.
   const prefillCell: BloodTestPrefillFn = (metric, value, fromUnit, date) => {
     const row = ROWS.find(r => r.metric === metric);
-    if (!row) return null; // e.g. PSA — not in this matrix
-    // An Lp(a) cell takes the number as stated, stamped with the unit it was
-    // stated in (its system's label; mg/L arrives as mg/dL), and shows it in
-    // the field's unit: rounded into that unit first, 49.6 mg/dL (124 nmol/L)
-    // read "50" and saved 125 (US-05 AC2). Other cells are re-expressed in
-    // the field's unit, rounded, and stamped with it.
+    if (!row) return null;
+    // Keep Lp(a) in its stated unit without pre-rounding into the display unit, which would shift the saved value.
     const stated = metric === 'lpa' ? cellLabel(metric, fromUnit) as LpaUnit : fieldUnit(row.field);
-    // toPrecision strips the float noise of a rescale (498 mg/L × 0.1 is 49.800000000000004).
+    // mg/L arrives rescaled to mg/dL, sometimes with floating-point noise.
     const typed = metric === 'lpa' ? String(Number(value.toPrecision(12))) : cellText(metric, toCanonicalValue(metric, value, fromUnit), stated);
 
-    // Use the backfill column only when an existing batch on that date has an
-    // EMPTY cell for this metric. If a value already exists there, route to the
-    // draft column instead (the user reviews + Saves; a real correction goes
-    // through the click-to-edit ValueCell path, not chat pre-fill).
+    // Chat may fill an empty slot. Corrections to saved values go through ValueCell.
     const existingBatch = date ? batches.find(b => b.date === date) : undefined;
     if (date && existingBatch && existingBatch.values[metric] == null) {
       type([date, metric], typed, stated, false);
@@ -274,13 +218,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
 
   usePrefillRef(prefillCell, prefillRef);
 
-  const claim = useRef(false); // the same render, before `isSaving` shows this save (US-03 AC2a)
+  const claim = useRef(false); // Guards against double-save before isSaving updates.
   const handleSave = () => withClaim(claim, async () => {
     if (ready.length === 0 || isSaving || hasApiResponse === false) return;
-    // The cells that can be saved, each on its day with the row it expects
-    // there; the parent routes each value (matrix-save.ts) and answers slot
-    // by slot. What landed leaves the draft; what was refused stays, with why
-    // (US-03 AC4).
     const refusedSlots = await onSaveBatch(ready.map(c => ({
       date: c.date, values: { [c.metric]: c.si! }, expected: expected([c.column, c.metric]), unit: c.unit,
     })));
@@ -291,13 +231,10 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     if (refusedSlots.size === 0) setActiveCell(null);
   });
 
-  // The upload flow commits the draft before its own save (flushRef).
   usePrefillRef(handleSave, flushRef);
 
-  // The draft is committed when the user leaves the matrix, presses Enter or
-  // the tick; never while the user is still in it, and never because the page
-  // hides (US-03 AC5).
   const rootRef = useRef<HTMLDivElement>(null);
+  // Hiding the page must never commit a matrix draft.
   useSaveOnLeave(rootRef, handleSave);
   const saveNow = () => { void handleSave(); };
 
@@ -327,14 +264,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
       <div className="bt-timeline-divider"/>
 
       <div className="bt-timeline-body">
-        {/* Single scroll container for the whole matrix. Native horizontal scroll moves all rows in lockstep;
-            sticky name + trend cells stay in place. The table places it as it shows (useValuePage). */}
         <div className="bt-timeline-scroll">
-          {/* Pixel-width wrapper so rows can use `width: 100%` instead of
-              `width: max-content` — the latter breaks `position: sticky`
-              on iOS WebKit. CSS calc consumes `--bt-col-count`. */}
+          {/* Rows need width: 100% rather than max-content, which breaks position: sticky on iOS WebKit. */}
           <div className="bt-timeline-scroll-inner" style={{ '--bt-col-count': columns.length } as React.CSSProperties}>
-          {/* Header row */}
           <div className="bt-row bt-header-row">
             <div className="bt-cell-name bt-cell-header">Test</div>
             {drawn.map((c, i) => {
@@ -348,13 +280,9 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
             {showTrend && <div className="bt-cell-trend bt-cell-header">Trend</div>}
           </div>
 
-          {/* Body — metric rows */}
           {ROWS.map((row, rowIdx) => {
             const display = fieldUnit(row.field);
 
-            // Sparkline points in display units. Series is precomputed in SI;
-            // converting to display unit here keeps the y-axis monotonic when
-            // the user toggles SI ↔ conventional.
             const sparkPoints = (series[row.metric] ?? [])
               .map(siVal => cellFromSI(row.metric, siVal, display));
 
@@ -408,7 +336,6 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                       />
                     );
                   }
-                  // c.kind === 'batch' here — the 'draft' branch returned above
                   const comparator = c.comparators[row.metric];
                   const isPinned = colIdx === columns.length - 2;
                   const cellId = `${c.date}.${row.metric}`;

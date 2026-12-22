@@ -1,24 +1,9 @@
-/**
- * Apple App Attest for the iPhone app's chat and lab upload (US-52,
- * ios/architecture.md D8). The app has no Shopify signature and no account, so
- * each request proves instead that it came from a genuine copy of the app:
- * a key attested once by Apple, then an assertion per request.
- *
- * Pure verification lives here; storage is a `KeyStore` (Supabase in
- * production, `supabaseKeyStore` in app-gate.server.ts). Every refusal is a closed reason
- * word: no key id, IP or request content reaches a log.
- */
+// Use fixed refusal reasons so no key id, IP or request content reaches a log.
 import crypto from 'node:crypto';
 
-// ---------------------------------------------------------------------------
-// Config
-// ---------------------------------------------------------------------------
 
-/**
- * Apple App Attestation Root CA, pinned. Its SHA-256 fingerprint is
- * 1C:B9:82:3B:A2:8B:A6:AD:2D:33:A0:06:94:1D:E2:AE:4F:51:3E:F1:D4:E8:31:B9:F7:E0:FA:7B:62:42:C9:32
- * (self-signature checked 2026-10-21).
- */
+// Pinned Apple App Attestation Root CA SHA-256 fingerprint
+// 1C:B9:82:3B:A2:8B:A6:AD:2D:33:A0:06:94:1D:E2:AE:4F:51:3E:F1:D4:E8:31:B9:F7:E0:FA:7B:62:42:C9:32
 export const APPLE_APP_ATTEST_ROOT_PEM = `-----BEGIN CERTIFICATE-----
 MIICITCCAaegAwIBAgIQC/O+DvHN0uD7jG5yH2IXmDAKBggqhkjOPQQDAzBSMSYw
 JAYDVQQDDB1BcHBsZSBBcHAgQXR0ZXN0YXRpb24gUm9vdCBDQTETMBEGA1UECgwK
@@ -36,21 +21,20 @@ oyFraWVIyd/dganmrduC1bmTBGwD
 
 export type AttestEnvironment = 'production' | 'development';
 
-/** AAGUIDs Apple writes into authData: 16 bytes each. */
+// Apple writes 16-byte AAGUIDs into authData.
 const AAGUID: Record<AttestEnvironment, Buffer> = {
   production: Buffer.concat([Buffer.from('appattest'), Buffer.alloc(7)]),
   development: Buffer.from('appattestdevelop'),
 };
 
 export interface AttestConfig {
-  /** TEAMID.bundleid. */
+  // TEAMID.bundleid.
   appId: string;
-  /** Environments whose keys are accepted. Production always; development only by flag. */
   environments: AttestEnvironment[];
   rootPem: string;
 }
 
-/** Read at each use, never captured. Null when the team id is unset: the routes then answer 503 (AC2). */
+// Read at each use, never captured.
 export function attestConfig(env: NodeJS.ProcessEnv = process.env): AttestConfig | null {
   const team = env.APP_ATTEST_TEAM_ID?.trim();
   if (!team) return null;
@@ -62,11 +46,8 @@ export function attestConfig(env: NodeJS.ProcessEnv = process.env): AttestConfig
   };
 }
 
-/**
- * The simulator bypass (AC3): the flag AND a development or test NODE_ENV, an
- * allow-list, so an unset NODE_ENV (a laptop `npm start`) never opens it.
- * Read through a computed key so no bundler can inline it at build time.
- */
+// An unset NODE_ENV must never open the simulator bypass.
+// Use a computed key so bundlers cannot inline it.
 export function devBypassAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
   const nodeEnvKey = ['NODE', 'ENV'].join('_');
   const nodeEnv = env[nodeEnvKey];
@@ -86,9 +67,7 @@ const sha256 = (...parts: Uint8Array[]) => {
   return h.digest();
 };
 
-// ---------------------------------------------------------------------------
-// Challenges: HMAC'd, 5 minutes, spent on first use (`appLimits.challenges`)
-// ---------------------------------------------------------------------------
+// Spend each challenge on first use in appLimits.challenges.
 
 export const CHALLENGE_TTL_MS = 5 * 60_000;
 
@@ -98,7 +77,6 @@ function challengeKey(env: NodeJS.ProcessEnv = process.env): Buffer {
   return Buffer.from(crypto.hkdfSync('sha256', secret, Buffer.alloc(0), 'app-attest-challenge/v1', 32));
 }
 
-/** base64url(expiry ms as 8 bytes || 16 random bytes || HMAC of both). */
 export function newChallenge(now = Date.now(), env: NodeJS.ProcessEnv = process.env): string {
   const head = Buffer.alloc(24);
   head.writeBigUInt64BE(BigInt(now + CHALLENGE_TTL_MS), 0);
@@ -110,7 +88,8 @@ export function newChallenge(now = Date.now(), env: NodeJS.ProcessEnv = process.
 export function challengeValid(challenge: unknown, now = Date.now(), env: NodeJS.ProcessEnv = process.env): challenge is string {
   if (typeof challenge !== 'string' || challenge.length > 100) return false;
   const raw = Buffer.from(challenge, 'base64url');
-  // One spelling per challenge: the decoder skips padding and stray characters, and the spent set is keyed on the string (US-52 AC1a).
+  // The decoder skips padding and stray characters. Require one spelling
+  // because the spent set is keyed on the string.
   if (raw.length !== 56 || raw.toString('base64url') !== challenge) return false;
   const head = raw.subarray(0, 24);
   const mac = crypto.createHmac('sha256', challengeKey(env)).update(head).digest();
@@ -118,9 +97,6 @@ export function challengeValid(challenge: unknown, now = Date.now(), env: NodeJS
   return Number(head.readBigUInt64BE(0)) >= now;
 }
 
-// ---------------------------------------------------------------------------
-// CBOR: the subset Apple's objects use (uint, bytes, text, array, map)
-// ---------------------------------------------------------------------------
 
 export function decodeCbor(bytes: Uint8Array): unknown {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -157,9 +133,6 @@ export function decodeCbor(bytes: Uint8Array): unknown {
   return value;
 }
 
-// ---------------------------------------------------------------------------
-// authData
-// ---------------------------------------------------------------------------
 
 interface AuthData { rpIdHash: Buffer; counter: number; aaguid?: Buffer; credentialId?: Buffer }
 
@@ -173,9 +146,8 @@ function parseAuthData(data: Buffer, attested: boolean): AuthData {
   return { ...out, aaguid: data.subarray(37, 53), credentialId: data.subarray(55, 55 + credLen) };
 }
 
-// ---------------------------------------------------------------------------
-// The nonce extension: OID 1.2.840.113635.100.8.2 → OCTET STRING { SEQUENCE { [1] { OCTET STRING nonce } } }
-// ---------------------------------------------------------------------------
+// Nonce extension OID 1.2.840.113635.100.8.2
+// OCTET STRING { SEQUENCE { [1] { OCTET STRING nonce } } }
 
 const NONCE_OID = Buffer.from([0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x63, 0x64, 0x08, 0x02]);
 
@@ -210,9 +182,6 @@ export function nonceFromCertificate(der: Buffer): Buffer {
   return der.subarray(octets.start, octets.end);
 }
 
-// ---------------------------------------------------------------------------
-// Attestation (registration)
-// ---------------------------------------------------------------------------
 
 export interface AttestedKey {
   keyId: string;
@@ -230,11 +199,7 @@ function withinValidity(cert: crypto.X509Certificate, now: number): boolean {
   return Date.parse(cert.validFrom) <= now && now <= Date.parse(cert.validTo);
 }
 
-/**
- * Apple's server-side attestation check, steps 1 to 9. `keyId` is the app's
- * base64 key id; `challenge` the server challenge whose UTF-8 bytes the app
- * hashed into `clientDataHash`. Throws `AttestError` on any mismatch.
- */
+// The app hashes the UTF-8 bytes of the challenge into clientDataHash.
 export function verifyAttestation(opts: {
   keyId: string; attestation: Buffer; challenge: string; config: AttestConfig; now?: number;
 }): AttestedKey {
@@ -247,7 +212,6 @@ export function verifyAttestation(opts: {
   const x5c = attStmt.get('x5c');
   if (!Array.isArray(x5c) || x5c.length < 2 || !x5c.every(Buffer.isBuffer)) throw new AttestError('bad_format');
 
-  // 1. The chain: leaf ← intermediate ← the pinned root, each in date.
   let leaf: crypto.X509Certificate, intermediate: crypto.X509Certificate;
   const root = new crypto.X509Certificate(opts.config.rootPem);
   try {
@@ -259,17 +223,14 @@ export function verifyAttestation(opts: {
     || !intermediate.ca || leaf.ca) throw new AttestError('bad_chain');
   if (![leaf, intermediate, root].every((c) => withinValidity(c, now))) throw new AttestError('certificate_expired');
 
-  // 2–4. nonce = SHA256(authData || SHA256(challenge)) must be the leaf's extension.
   const clientDataHash = sha256(Buffer.from(opts.challenge, 'utf8'));
   const nonce = sha256(authDataRaw, clientDataHash);
   if (!crypto.timingSafeEqual(nonce, nonceFromCertificate(Buffer.from(leaf.raw)))) throw new AttestError('nonce_mismatch');
 
-  // 5. The key id is the hash of the certified public key.
   const point = uncompressedPoint(leaf.publicKey);
   const keyId = sha256(point).toString('base64');
   if (keyId !== opts.keyId) throw new AttestError('key_id_mismatch');
 
-  // 6–9. authData: this app, a fresh counter, a known environment, this key.
   const auth = parseAuthData(authDataRaw, true);
   if (!auth.rpIdHash.equals(sha256(Buffer.from(opts.config.appId, 'utf8')))) throw new AttestError('app_id_mismatch');
   if (auth.counter !== 0) throw new AttestError('counter_not_zero');
@@ -280,18 +241,13 @@ export function verifyAttestation(opts: {
   return { keyId, publicKeyPem: leaf.publicKey.export({ type: 'spki', format: 'pem' }).toString(), environment };
 }
 
-// ---------------------------------------------------------------------------
-// Assertions (every request)
-// ---------------------------------------------------------------------------
 
-/** What the app signs for one request: method, path and the body's hash (D8). */
 export function requestClientData(method: string, path: string, body: Uint8Array): Buffer {
   return Buffer.from(`${method.toUpperCase()}\n${path}\n${sha256(body).toString('hex')}`, 'utf8');
 }
 
 export interface ParsedAssertion { signature: Buffer; authenticatorData: Buffer; counter: number }
 
-/** The cheap part, before the body is read (D8: header shape, CBOR, this app's rpIdHash). */
 export function parseAssertion(header: string, appId: string): ParsedAssertion {
   if (header.length > 4096) throw new AttestError('bad_assertion');
   const obj = decodeCbor(Buffer.from(header, 'base64'));
@@ -304,7 +260,7 @@ export function parseAssertion(header: string, appId: string): ParsedAssertion {
   return { signature, authenticatorData, counter: auth.counter };
 }
 
-/** ECDSA P-256 over nonce = SHA256(authenticatorData || SHA256(clientData)); `verify('sha256')` hashes the nonce once more, as Apple's key signs it. */
+// `verify('sha256')` hashes the nonce once more, as Apple's key signs it.
 export function assertionSignatureValid(a: ParsedAssertion, clientData: Buffer, publicKeyPem: string): boolean {
   const nonce = sha256(a.authenticatorData, sha256(clientData));
   try {
@@ -314,7 +270,7 @@ export function assertionSignatureValid(a: ParsedAssertion, clientData: Buffer, 
   }
 }
 
-/** A base64 key id: the 32-byte SHA-256 the app reports. */
+// The app reports a 32-byte SHA-256 key id in base64.
 export function validKeyId(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(value);
 }

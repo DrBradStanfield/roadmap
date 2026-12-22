@@ -1,10 +1,9 @@
 import type { ReadingPiece, ReadingSection } from '@roadmap/health-core/library/reading';
 
-// What a list tied to a drawing needs: the marked step, the tapped one, and a tap. The reader works them out;
-// this file stays free of playback code so paper does not load it.
+// `shown` is the tapped step.
+// Keep playback code out of this file so paper does not load it.
 export type StepControls = { marked?: number; shown?: number; tap: (step: number) => void };
 
-// One block for the screen and for paper. Paper leaves out the decorative marks and has no controls.
 export function Block({ piece, controls, print }: { piece: ReadingPiece; controls?: StepControls; print?: boolean }) {
   switch (piece.kind) {
     case 'paragraph': return <p>{piece.text}</p>;
@@ -17,7 +16,6 @@ export function Block({ piece, controls, print }: { piece: ReadingPiece; control
       const rows = piece.layout === 'rows';
       return <>
         {piece.lead && <p className="hr-lead">{piece.lead}</p>}
-        {/* Builds hr-bullets, hr-rows (with hr-columns) or hr-steps. */}
         <List className={'hr-' + piece.layout + (piece.labelColumn ? ' hr-columns' : '')}>
           {piece.items.map(({ label, text, whole }, i) => rows
             ? <li key={i} aria-label={whole}><strong>{label}</strong> <span>{text}</span></li>
@@ -33,7 +31,6 @@ export function Block({ piece, controls, print }: { piece: ReadingPiece; control
   }
 }
 
-// The words of a guide for paper: no drawings, no controls.
 export function ReadingText({ sections }: { sections: readonly ReadingSection[] }) {
   return <>{sections.map(section => <section key={section.heading} className={section.urgent ? 'hr-urgent' : undefined}>
     <h4>{section.heading}</h4>

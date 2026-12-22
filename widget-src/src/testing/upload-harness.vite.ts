@@ -1,10 +1,8 @@
-// Serves the upload modal harness (upload-modal-harness.html) as dev:shopify serves the widget, with
-// testing/upload-stub.ts standing in for lib/upload-bundle.ts, so the harness's synthetic readers run. Not shipped.
-// From widget-src: `npx vite --config src/testing/upload-harness.vite.ts`, then open /src/testing/upload-modal-harness.html.
 import { resolve } from 'path';
 import { defineConfig, type Plugin } from 'vite';
 import shopifyDev from '../../vite.config.shopify-dev';
 
+// The harness's synthetic readers must stay out of shipped builds.
 const STUB = resolve(__dirname, 'upload-stub.ts');
 
 function standIn(): Plugin {

@@ -1,8 +1,3 @@
-/**
- * YouTube comment auto-replier: OAuth token refresh and the YouTube Data API
- * calls (list threads and replies, resolve handles, post a reply). Split out
- * of youtube-bot.server.ts (issue #429), which re-exports its public names.
- */
 import * as Sentry from '@sentry/react-router';
 import {
   CHANNEL_ID,
@@ -17,12 +12,8 @@ import { classifyPost, type PostResult } from './youtube-bot-post-result';
 let cachedAccessToken: string | null = null;
 let cachedAccessTokenExpiresAt = 0;
 
-// ---------------------------------------------------------------------------
-// OAuth — refresh the access token using the long-lived refresh token
-// ---------------------------------------------------------------------------
-
 export async function getAccessToken(): Promise<string> {
-  // 60s buffer to avoid mid-request expiry
+  // 60s buffer to avoid mid-request expiry.
   if (cachedAccessToken && Date.now() < cachedAccessTokenExpiresAt - 60_000) {
     return cachedAccessToken;
   }
@@ -47,10 +38,6 @@ export async function getAccessToken(): Promise<string> {
   return cachedAccessToken;
 }
 
-// ---------------------------------------------------------------------------
-// YouTube Data API — list recent threads (channel-wide), post reply
-// ---------------------------------------------------------------------------
-
 export interface YouTubeThread {
   topLevelCommentId: string;
   videoId: string;
@@ -58,7 +45,7 @@ export interface YouTubeThread {
   authorChannelId: string | null;
   text: string;
   publishedAt: string;
-  /** commentThreads snippet.canReply; absent on follow-up pseudo-threads. */
+  // Absent on follow-up pseudo-threads.
   canReply?: boolean;
 }
 
@@ -107,21 +94,17 @@ export async function listRecentThreads(token: string): Promise<YouTubeThread[]>
   });
 }
 
-/** A failed read, with Google's answer classified as a post's is, so a caller can tell a refusal of the whole
- *  account (isAccountWide) from any other failure. */
 export class YouTubeReadError extends Error {
   constructor(message: string, readonly result: PostResult) { super(message); }
 }
 
 async function readFailure(what: string, res: Response, withBody: boolean): Promise<YouTubeReadError> {
-  // A 401 drops the cached token, as a refused post's does, so the next tick fetches a new one.
   if (res.status === 401) cachedAccessToken = null;
   const body = await res.text().catch(() => '');
   return new YouTubeReadError(`YouTube ${what} failed: ${res.status}${withBody ? ` ${body.slice(0, 200)}` : ''}`, classifyPost({ status: res.status, body }));
 }
 
-/** Whether a thread still takes replies (US-27 AC6): `gone` when its top-level comment was deleted or hidden,
- *  `closed` when it no longer takes replies. Throws a YouTubeReadError when unreadable. */
+// gone means the top-level comment was deleted or hidden.
 export async function readThreadState(token: string, threadId: string): Promise<'open' | 'closed' | 'gone'> {
   const url = new URL('https://www.googleapis.com/youtube/v3/commentThreads');
   url.searchParams.set('id', threadId);
@@ -141,15 +124,13 @@ export interface YouTubeReply {
   publishedAt: string;
 }
 
-/** List all replies under a top-level comment (YouTube threads are 2-level:
- *  every reply's parentId is the top-level comment, and reply IDs are
- *  `<threadId>.<suffix>`). Sorted oldest-first. */
+// First page only. Every YouTube reply has the top-level comment as parentId.
+// Reply IDs are <threadId>.<suffix>.
 export async function listReplies(token: string, topLevelCommentId: string): Promise<YouTubeReply[]> {
   return (await readReplies(token, topLevelCommentId)).replies;
 }
 
-/** The first page of replies, and whether Google has more (`more`: the list is not the whole thread).
- *  Throws a YouTubeReadError when unreadable. */
+// more means this is not the whole thread.
 export async function readReplies(token: string, topLevelCommentId: string): Promise<{ replies: YouTubeReply[]; more: boolean }> {
   const url = new URL('https://www.googleapis.com/youtube/v3/comments');
   url.searchParams.set('parentId', topLevelCommentId);
@@ -183,13 +164,10 @@ export async function readReplies(token: string, topLevelCommentId: string): Pro
   return { replies, more: Boolean(data.nextPageToken) };
 }
 
-/** channelId → "@handle" (null = YouTube answered with no handle). Process-lifetime cache;
- *  a failed lookup is not stored (US-15 AC56a). */
+// A cached null means YouTube answered with no handle. Failed lookups are never cached.
 const handleCache = new Map<string, string | null>();
 
-/** Resolve a channel's @handle via channels.list → snippet.customUrl. 1 quota unit,
- *  cached per channel once YouTube answers. Returns null on any failure, not cached, so
- *  the next call asks again (US-15 AC56a); callers must degrade silently. */
+// Callers must degrade silently on lookup failure.
 export async function resolveHandle(token: string, channelId: string): Promise<string | null> {
   const cached = handleCache.get(channelId);
   if (cached !== undefined) return cached;
@@ -210,34 +188,22 @@ export async function resolveHandle(token: string, channelId: string): Promise<s
   return handle;
 }
 
-/** The channel's @handle (e.g. "@drbradstanfield") — YouTube auto-prefixes it
- *  when a viewer taps Reply on one of our replies, which is the deterministic
- *  "addressed to the bot" signal. Cached as `resolveHandle` caches; null when
- *  the lookup fails (the addressee gate then falls back to original-author-only). */
+// YouTube prefixes our handle when a viewer replies to us.
+// If lookup fails, only the original author passes the addressee check.
 export async function getChannelHandle(token: string): Promise<string | null> {
   return resolveHandle(token, CHANNEL_ID!);
 }
 
-/**
- * Address a follow-up reply to the person who asked.
- *
- * Top-level replies are NOT tagged: YouTube nests them directly under the
- * comment and notifies its author, so an @mention is pure clutter. Follow-ups
- * ARE tagged: YouTube threads are flat (every reply hangs off the top-level
- * comment), so our reply lands at the bottom of the list rather than beside
- * theirs — the @handle is how YouTube's own UI addresses someone in a thread,
- * and it's what reliably notifies a replier who isn't the thread author.
- * Degrades to no prefix when the handle can't be resolved.
- */
+// YouTube notifies the top-level author directly. Threads are flat,
+// so tag follow-ups to notify a replier who isn't the author.
 export function addressReply(replyText: string, handle: string | null): string {
   if (!handle) return replyText;
   const at = handle.startsWith('@') ? handle : `@${handle}`;
-  if (replyText.toLowerCase().startsWith(at.toLowerCase())) return replyText; // already addressed
+  if (replyText.toLowerCase().startsWith(at.toLowerCase())) return replyText;
   return `${at} ${replyText}`;
 }
 
-/** Posts a reply. Never throws: the answer is classified (US-27 AC5), and a
- *  timeout or a network error is `unknown`, since Google may have taken it. */
+// A timeout or network error is unknown because Google may have taken the reply.
 export async function postReply(token: string, parentCommentId: string, text: string): Promise<PostResult> {
   try {
     const res = await fetch('https://www.googleapis.com/youtube/v3/comments?part=snippet', {
@@ -254,11 +220,10 @@ export async function postReply(token: string, parentCommentId: string, text: st
       }),
       signal: AbortSignal.timeout(YOUTUBE_TIMEOUT_MS),
     });
-    // The status is known once res is here: a body that cannot be read keeps it, classified as empty. Other
-    // 4xx stay refused, a 2xx or 5xx unknown; a 400 is unknown, since it may be processingFailure (Q4, N3).
+    // Keep the status if the body is unreadable. A 400 may be processingFailure
+    // so its outcome is unknown.
     const body = await res.text().catch(() => '');
     const result = classifyPost({ status: res.status, body });
-    // A 401 means the cached token is bad: the next tick must fetch a fresh one (C15 R3).
     if (result.kind === 'refused' && result.status === 401) cachedAccessToken = null;
     return result;
   } catch (error) {

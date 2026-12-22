@@ -6,10 +6,7 @@ import { authenticateOwnerAdmin } from "../lib/admin-shop.server";
 import { runAdminTrigger } from "../lib/admin-trigger.server";
 import { computeAndWriteTrending } from "../lib/trending-cron.server";
 
-/**
- * Manual trigger for the trending cron — it rewrites live trending rows, so
- * the run is a POST, not a page view.
- */
+// The trending cron rewrites live rows. Run it only on POST.
 export async function loader({ request }: LoaderFunctionArgs) {
   await authenticateOwnerAdmin(request);
   return null;

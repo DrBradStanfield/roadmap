@@ -1,13 +1,4 @@
-/**
- * A/B tests: CRUD and per-variant counts of the events recorded before the
- * event endpoint was retired (2026-11-26, US-09 AC62).
- * Split out of supabase.server.ts (issue #429).
- */
 import { supabaseAdmin } from './supabase-client.server';
-
-// ---------------------------------------------------------------------------
-// A/B Testing
-// ---------------------------------------------------------------------------
 
 export type ABTestStatus = 'draft' | 'active' | 'paused' | 'completed';
 export type ABTestTarget = 'heading' | 'subheading' | 'email-guest-helper';
@@ -114,8 +105,7 @@ export function aggregateABCounts(
 export async function getABTestResults(test: ABTest): Promise<ABTestResults | null> {
   if (!supabaseAdmin) return null;
 
-  // Aggregate server-side — client-side reduction over .select() silently
-  // truncates at PostgREST's 1000-row default once a test has enough events.
+  // Aggregate server-side. Supabase's default 1000-row limit can silently truncate .select() results.
   const { data: rows, error } = await supabaseAdmin
     .rpc('get_ab_test_counts', { p_test_id: test.id });
   if (error) {

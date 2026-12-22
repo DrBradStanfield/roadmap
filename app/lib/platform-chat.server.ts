@@ -1,12 +1,5 @@
-/**
- * Platform-agnostic chat wrapper (Discord today, other platforms tomorrow).
- *
- * Reuses the Shopify chat pipeline (`chat.server.ts` + `chat-router.server.ts`)
- * but skips Shopify-specific features (personalized health data, orders, account
- * page redirects). The cached system prompt is kept identical to the Shopify
- * chatbot so Anthropic prompt cache hits are shared across platforms — the
- * platform-specific overrides live in the uncached user context block.
- */
+// Keep the cached system prompt identical to the Shopify chatbot so Anthropic prompt cache hits are shared across platforms.
+// Put platform-specific overrides in the uncached context block.
 import {
   buildSystemBlocks,
   buildConversationMessages,
@@ -23,23 +16,22 @@ import { Classification, type RefusalCategory } from '../../packages/health-core
 export interface PlatformCompletionResult {
   content: string;
   usage: AnthropicUsage;
-  /** True when the main-LLM call failed/empty and a fallback message was substituted.
-   *  Callers must propagate to their persistence layer (chat_messages.is_fallback) AND
-   *  to reportChatFallback() for the Sentry alert. */
+  // A failed or empty call used fallback text. Callers must set chat_messages.is_fallback
+  // and call reportChatFallback() for the Sentry alert.
   isFallback: boolean;
-  /** US-15 AC48: the classifier said SPAM, so content is empty and the caller sends nothing. */
+  // For SPAM, content is empty and the caller must send nothing.
   silent?: boolean;
-  /** The model declined: content is the refusal line, which the caller posts as is. */
+  // Post the refusal line as is.
   isRefusal?: boolean;
   refusalCategory?: RefusalCategory;
   stopReason?: string;
   failureMode?: ChatFailureMode;
   errorDetail?: string;
-  /** What the classifier and router read (US-15 AC75), for the stored match row. */
+  // What the classifier and router read, for the stored match row.
   turn: RouterTurn;
-  /** Router-call result. null when the classifier said SKIP (router never ran). */
+  // Null when the router did not run, including SPAM and SKIP.
   routerResult: RouterResult | null;
-  /** US-50 AC14: router picks replaced by their masters, and masters loaded reduced. */
+  // replaced lists picks replaced by their masters. reduced lists masters loaded in reduced form.
   replaced: string[];
   reduced?: string[];
   classifier: {
@@ -73,13 +65,12 @@ Override the following default system prompt behaviours:
 export async function platformChatCompletion(params: {
   message: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
-  /** What the classifier and router read, when it differs from the answer's: a thread's opener and asker turns (US-15 AC91). */
+  // Thread opener and asker turns when the classifier and router need different history from the answer.
   routerHistory?: Array<{ role: 'user' | 'assistant'; content: string }>;
   purpose: ChatPurpose;
 }): Promise<PlatformCompletionResult> {
   const { message, history, routerHistory = history, purpose } = params;
 
-  // Stage 1: classifier (Discord has no per-user data fetch to parallelize with).
   const { turn, classifier: classifierResult } = await classifyTurn(message, routerHistory, purpose);
   const classifier = {
     classification: classifierResult.classification,
@@ -88,19 +79,16 @@ export async function platformChatCompletion(params: {
     error: classifierResult.error,
   };
 
-  // US-15 AC48: spam gets no reply on Discord, so no router or answer call either.
   if (classifierResult.classification === Classification.SPAM) {
     return { silent: true, content: '', usage: classifierResult.usage, isFallback: false, turn, routerResult: null, replaced: [], classifier };
   }
 
-  // Stage 2: the shared router stage (US-15 AC83): router, masters, content.
   const { routerResult, replaced, matched } = await routeTurn(turn, classifierResult, message, purpose, (r) => reportRouterFailure(r, 'discord'));
   const blogArticles = matched?.content ?? null;
 
-  // Discord is a doctor-family surface (Brad's community) → strict doctor posture.
   const systemBlocks = buildSystemBlocks(DISCORD_PLATFORM_CONTEXT, { surfaceContext: surfacePosture('doctor'), savedChat: savedChatBlock(DISCORD_SAVED_CHAT), blogArticles });
   const conversationMessages = buildConversationMessages(history, message);
-  // No form here to apply an edit to, so no tools (US-15 AC19).
+  // Discord has no form to apply edits to. Keep tools off.
   const completion = await getChatCompletion(systemBlocks, conversationMessages, false, undefined, { purpose });
 
   return {
