@@ -101,19 +101,20 @@ export function printedNote(v: Pick<ExtractedValue, 'metric' | 'valueSI' | 'disp
  * no number (the text stays in its row, explained, and blocks Save); `same` when it is the row's shown text again (a printed
  * limit's "< 0.6" too), the shown number, or the exact value, and that value is in range, so nothing changes (US-03 AC3);
  * else `edit`, a core value in SI, a lab in its own unit.
+ * `finer`: the text a conflict row shows one decimal finer (US-13 AC3b, `upload-choices.ts`), read as the shown text too.
  * Retyping the rounded display of an out-of-range value corrects it to the typed number (AC5: LDL 12.94 shown "12.9").
  * The typed number is never rounded: "3.12" over a shown "3.1" is an edit. `unit`: the one typed in (a core value's; null for
  * a lab); null, no change, when the unit does not fit the value (a system unit for a core value, an Lp(a) unit for Lp(a)
  * alone), or for a core metric the units table lacks. `editUnit`: the unit `edit` was typed in, as `shownValue` takes it.
  */
-export function typedCommit(text: string, at: OfferedValue, edit: number | undefined, unit: CellUnit | null, editUnit?: CellUnit): { kind: 'hold' } | { kind: 'same' } | { kind: 'edit'; value: number } | null {
+export function typedCommit(text: string, at: OfferedValue, edit: number | undefined, unit: CellUnit | null, editUnit?: CellUnit, finer?: string): { kind: 'hold' } | { kind: 'same' } | { kind: 'edit'; value: number } | null {
   if ((at.kind === 'core') !== (unit !== null)) return null;
   const metric = at.kind === 'core' ? at.value.metric : null;
   if (metric !== null && (!isCellMetric(metric) || !unitFits(metric, unit!))) return null;
   const t = text.trim();
   const shown = shownValue(at, edit, unit ?? 'si', editUnit);
   const valid = !metric || rangeFault(cellRange(metric, 'si'), shown.current) === null;
-  if (valid && t === shown.text) return { kind: 'same' };
+  if (valid && (t === shown.text || t === finer)) return { kind: 'same' };
   const typed = metric && unit ? readTypedValue(metric, t, unit) : readNumericCell(t);
   if (typed === undefined) return { kind: 'hold' };
   const candidate = metric && unit ? cellToSI(metric, typed, unit) : typed;

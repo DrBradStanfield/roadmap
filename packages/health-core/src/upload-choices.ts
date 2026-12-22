@@ -6,7 +6,8 @@
  */
 import { UNDATED_PREVIOUS, type UnifiedExtractionResult } from './lab-extraction';
 import { offeredValues, valueAt } from './import-review';
-import { typedCommit } from './cell-input';
+import { shownValue, typedCommit } from './cell-input';
+import { finerSides, shownSide, type ConflictSide } from './conflict-text';
 import { isCellMetric, type CellUnit } from './cell-unit';
 import { validDay } from './record-edits';
 
@@ -48,7 +49,7 @@ export type ChoiceChange =
   | { document: DocumentFix }
   | { columnDay: string; day: string | null }
   /** Text typed into a row and committed (web only; `cell-input.ts` `typedCommit`). */
-  | { typed: string; text: string; unit: CellUnit | null };
+  | { typed: string; text: string; unit: CellUnit | null; saved?: ConflictSide | null };
 
 export const NO_CHOICES: FileChoices = { ticks: {}, testDay: null, previousDay: null, replace: {}, edits: {}, document: {} };
 
@@ -131,7 +132,9 @@ export function choose(c: FileChoices, change: ChoiceChange, now: string, extrac
     if (extraction.classification !== 'lab_report') return null;
     if (!change.text.trim()) return unheld(untick(c, change.typed), change.typed);
     const at = valueAt(extraction, change.typed);
-    const commit = at && typedCommit(change.text, at, c.edits[change.typed], change.unit, c.editUnits?.[change.typed]);
+    // US-13 AC3b: the finer text a conflict row shows (`saved`, `ListRow.saved`), as upload-list.ts computes it, reads as shown, held text or not.
+    const finer = at && change.saved ? finerSides(shownSide(shownValue(at, c.edits[change.typed], change.unit ?? 'si', c.editUnits?.[change.typed]), at, c.edits[change.typed]), change.saved) : null;
+    const commit = at && typedCommit(change.text, at, c.edits[change.typed], change.unit, c.editUnits?.[change.typed], finer?.text);
     if (!commit) return null;
     // Anything typed into a cleared row ticks it again (owner ruling 2026-11-21): a number to save, or held text, which
     // then blocks Save at that row until it is fixed or cleared.
