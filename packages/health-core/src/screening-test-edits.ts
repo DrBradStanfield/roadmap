@@ -1,13 +1,11 @@
-// The checks one screening test edit passes before it writes (screening-history.ts): record, correct and retract,
-// each a test the screening offers, in a month the form offers, against a row the file holds. Any client sends these
-// three edits (the iPhone through its engine, ios/engine/my-data.ts) and gets the same refusals.
 import { localDay } from './merge';
 import { screeningMonths } from './input-form';
 import { SCREENING_TEST_IDS, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
 import { correctScreeningTest, isScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory, type ScreeningTest } from './screening-history';
 
 type TestFields = { screening: string; method: string; date: string; result: string | null };
-/** The three edits: `date` YYYY-MM; `result` null when none; a null id names the derived entry (the answers no row holds). */
+/** `date` is YYYY-MM. An absent result is null.
+ *  A null id names the entry derived from answers with no history row. */
 export type ScreeningTestEdit =
   | ({ kind: 'screeningTest' } & TestFields)
   | ({ kind: 'screeningTestCorrect'; id: string | null } & TestFields)
@@ -20,16 +18,13 @@ const isId = (s: string): s is ScreeningTestId => (SCREENING_TEST_IDS as readonl
 const NOT_A_TEST: ScreeningTestEditOutcome = { ok: false, reason: 'invalid-value', message: 'That is not a test this screening offers.' };
 const NO_SUCH_TEST: ScreeningTestEditOutcome = { ok: false, reason: 'not-found', message: 'There is no such test to change.' };
 
-/** A test the screening offers, in a month the form offers (this month or up to ten years back), or a refusal. */
 function checked(edit: TestFields, now: string): ScreeningTest | null {
   if (!isId(edit.screening)) return null;
   const test: ScreeningTest = { screening: edit.screening, method: edit.method, date: edit.date, result: edit.result };
   return isScreeningTest(test, now) && screeningMonths('past', localDay(new Date(now))).includes(edit.date) ? test : null;
 }
 
-/** An id that names an active row of this screening. A null id names the derived entry (the scalars' test no row
- *  holds): it passes only when the reader shows one that the write can take into the history (a test the screening
- *  offers, as the write adopts it), so no record without one answers a null id as saved. */
+/** Accept a null id only if the reader shows a derived test the write can adopt. */
 function known(file: RoadmapFile, screening: ScreeningTestId, id: string | null, now: string): boolean {
   if (id !== null) return file.screeningHistory.some((r) => r.id === id && r.status === 'active' && r.screening === screening);
   const shown = screeningHistory(file, screening).find((e) => e.derived);

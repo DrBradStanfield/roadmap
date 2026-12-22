@@ -1,9 +1,3 @@
-/**
- * The record profile's medicine form (US-77): a plain form over the drug keys, both
- * sections always shown, with the full form's labels, options and dose lists and none
- * of its cascade, step hints or escalation questions. An answer's rows go through
- * record-writes.ts saveRecordMedication, which applies the full form's own reset.
- */
 import type { FormField, FormSection } from './input-form';
 import { doseOptions, MEDICATION_TEXT as T, optionsShowing } from './medication-fields';
 import type { RecordDrugKey } from './record-writes';
@@ -16,7 +10,6 @@ import {
 
 const group = (id: string, fields: FormField[]) => ({ id, title: '', notes: [], fields });
 
-/** A drug question and, while the drug has a dose list, its dose question. */
 function drugFields(key: string, names: ReadonlyArray<{ value: string; label: string }>, label: string,
   drugs: Record<string, { doses: number[] }>, held: { drug: string; dose: number | null } | undefined): FormField[] {
   const drug = held?.drug ?? 'none';
@@ -32,12 +25,9 @@ function drugFields(key: string, names: ReadonlyArray<{ value: string; label: st
 const answer = (options: ReadonlyArray<{ value: string; label: string }>, key: string, label: string, value: string): FormField =>
   ({ kind: 'choice', key, label, options: optionsShowing(options, value), value });
 
-/** The weight section's own title in the record profile (Brad 2026-12-09): no "Your", so it fits one line. */
 const RECORD_WEIGHT_MEDS_TITLE = 'Weight & blood sugar medications';
 
-/** The two medicine sections, with the full form's ids, every adult the same: plain recording fields, no intro
- *  banner and no hint (Brad 2026-12-09). The weight section asks GLP-1 and SGLT2 inhibitor only; recorded Metformin
- *  belongs to the separate medicine sheet (US-06 AC38). */
+// Recorded Metformin belongs to the separate medicine sheet.
 export function recordMedicationForm(meds: MedicationInputs): FormSection[] {
   return [
     { id: 'lipid-medications', title: T.lipidTitle, intro: '', groups: [
@@ -55,12 +45,8 @@ export function recordMedicationForm(meds: MedicationInputs): FormSection[] {
 
 export type RecordMedicationSave = MedicationSave & { medicationKey: RecordDrugKey };
 
-/**
- * The row one answer writes, less the
- * escalation resets, which saveRecordMedication applies. A drug on the dose table
- * picks its first dose; "yes" to ezetimibe records the 10mg its question states;
- * bempedoic acid records its 180mg. `field` is a key of `recordMedicationForm`'s fields.
- */
+/** Use a field key from recordMedicationForm. Picking a drug on the dose table selects its first dose.
+ *  Save through saveRecordMedication to apply the escalation resets. */
 export function recordMedicationWrite(meds: MedicationInputs, field: string, value: string): RecordMedicationSave | null {
   const save = (medicationKey: RecordDrugKey, drugName: string, doseValue: number | null = null, doseUnit: string | null = null): RecordMedicationSave =>
     ({ medicationKey, drugName, doseValue, doseUnit });

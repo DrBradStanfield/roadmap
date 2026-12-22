@@ -14,12 +14,9 @@ import { clearedEraseFor } from './cleared-erase';
 import { randomId } from './random-id';
 import { adoptEntry, clearEntry, restampEntry, type EntryKind } from './stamped-storage';
 
-/** The mirror: HealthTool's copy of the saved record, which the chatbot embed
- *  and the blog bubble read (US-15 AC10). It holds what is saved, never a
- *  value typed into the form and not yet saved. */
+// The mirror holds only the saved record. Never include unsaved form values.
 export { MIRROR_KEY } from './browser-keys';
-/** Fired on this page by every write to the mirror. Another tab's write
- *  arrives as a `storage` event for MIRROR_KEY instead. */
+// Another tab's write arrives as a storage event for MIRROR_KEY instead.
 export const MIRROR_CHANGED_EVENT = 'hr:inputs-changed';
 export { AUTH_KEY } from './browser-keys';
 export { UNIT_PREF_KEY } from './browser-keys';
@@ -41,21 +38,17 @@ export const dispatchHealthWrites = (event: HealthWritesEvent) => {
 export function stopLocalHealthWrites(): void {
   dispatchHealthWrites({ type: 'stop' });
 }
-/** The record of `storeId`, a cloud, has opened on this page (the web host's mirror.opened()). */
 export function noteCloudPage(storeId: string): void {
   dispatchHealthWrites({ type: 'cloudOpened', storeId });
 }
-/** This page runs on the device tier: a guest, or a cloud load's fallback while a cloud is chosen. */
+// The device tier includes a guest or a cloud load's fallback.
 export function noteDevicePage(): void {
   dispatchHealthWrites({ type: 'deviceOpened', sameSignIn: logOffId() === logOffIdAtLoad, chosen: chosenStore() });
 }
-/** Another tab's log-off signal reached this page. */
 export function noteLogOffHeard(): void {
   dispatchHealthWrites({ type: 'logOffHeard' });
 }
-/** Calls `onChange` when healthWritesAllowed() may have changed: this page's writes stop, another tab
- *  changes the log-off id, or the page comes back from the back-forward cache, where no storage event
- *  reaches it (useSyncExternalStore's subscribe). */
+// No storage event reaches a page in the back-forward cache.
 export function onHealthWritesChange(onChange: () => void): () => void {
   const idChanged = (event: StorageEvent) => { if (event.key === LOG_OFF_ID_KEY) onChange(); };
   const restored = (event: PageTransitionEvent) => { if (event.persisted) onChange(); };
@@ -64,34 +57,25 @@ export function onHealthWritesChange(onChange: () => void): () => void {
   window.addEventListener('pageshow', restored);
   return () => { stopListeners.delete(onChange); window.removeEventListener('storage', idChanged); window.removeEventListener('pageshow', restored); };
 }
-/** The one check every on-device health writer makes.
- *  The single rule for on-device health writes; callers import it, never copy it. */
+// Every on-device health writer must check this rule live.
 export function healthWritesAllowed(): boolean {
   return healthWrites.mode !== 'stopped' && logOffId() === logOffIdAtLoad;
 }
-/** The backend this browser uses, as the standalone picker remembers it
- *  (standalone/connect.ts); absent on the device tier. */
 export { BACKEND_KEY } from './browser-keys';
-/** The store this browser has chosen: a cloud's id, or 'local' (none: the device record). */
+// 'local' is the device record.
 function chosenStore(): string {
   return safeGetItem(BACKEND_KEY) ?? 'local';
 }
-/** The one owner rule for this browser's off-file health data (the drafts, stored originals, the Lp(a) kept
- *  answer): the record `storeId` ('local' is the device record) is the one this browser has chosen, and
- *  no log-off came on this device since the page loaded, a device page's included. Only the store that owns
- *  it erases or clears that data (US-11 AC6): a fallback page's store is the device, so it clears nothing while
- *  a cloud is chosen. Read live; callers import it, never copy it. */
+// Only the chosen store may erase or clear off-file health data; read live.
+// A fallback page uses store 'local', so it clears nothing while a cloud is chosen.
 export function ownsOffFileData(storeId: string): boolean {
   return healthWritesAllowed() && chosenStore() === storeId;
 }
-/** Which record this browser has chosen, as an off-file entry names it: the store and the log-off id of its sign-in
- *  (US-11 AC6). A switch of store, or a log-off, names another record. */
+// A switch of store or a log-off names another record.
 export function chosenRecord(store = chosenStore()): string {
   return JSON.stringify([store, logOffId()]);
 }
-/** The same rule for the record this page is on: the device record for a guest, the cloud it fell back from for a
- *  fallback page, the cloud whose record opened last on a cloud. A page still loading is on no record yet and owns
- *  nothing. useMatrixDraft reads and writes its draft key, and keepLpaAsIs writes its answer, only while it holds. */
+// A fallback page is on the cloud it fell back from. A loading page owns nothing.
 export function pageOnChosenRecord(): boolean {
   const record = pageRecord();
   return record !== null && ownsOffFileData(record);
@@ -116,21 +100,21 @@ type MirrorPsa = ApiMeasurement & { raisedBefore?: true };
 type Snapshot = LoadedData & { provider: string; generation: LogOffId; erase: string };
 let tabSnapshot: Snapshot | null = null;
 
-/** A held read and a partial save use this tab's saved copy (US-34 AC10). */
+// A held read and a partial save use this tab's saved copy.
 export function tabMirror(erase: string): LoadedData | null {
   return tabSnapshot?.provider === pageRecord() && tabSnapshot.erase === erase ? tabSnapshot : null;
 }
 
-/** Only the chosen record publishes its copy to the storefront (US-15 AC10). */
+// Only the chosen record may publish its copy to the storefront.
 export function saveToLocalStorage(erase: string, saved: LoadedData): void {
   const provider = pageRecord();
-  // After log-off the mirror stays gone: a cloud tab's later saves end here (US-09 AC2e).
+  // After log-off a cloud tab's later saves must not restore the mirror.
   if (!provider || !erase || !healthWritesAllowed()) return;
   try {
     tabSnapshot = { ...saved, provider, generation: logOffIdAtLoad, erase };
     const kept = clearedEraseFor(provider);
     if (kept !== erase) {
-      // A later erase than the one kept as cleared: the shared copy is an earlier record's, so it goes.
+      // After a later erase the shared copy belongs to an earlier record.
       if (kept !== null && eraseLater(erase, kept)) {
         safeRemoveItem(MIRROR_KEY);
         window.dispatchEvent(new Event(MIRROR_CHANGED_EVENT));
@@ -138,7 +122,7 @@ export function saveToLocalStorage(erase: string, saved: LoadedData): void {
       return;
     }
     const { labEgfr } = saved;
-    // A printed limit keeps only its day and bound (US-12 AC20).
+    // A printed limit keeps only its day, comparator and bound.
     const data = {
       ...tabSnapshot,
       labEgfr: labEgfr?.labEgfrLimit ? { labEgfrDate: labEgfr.labEgfrDate, labEgfrLimit: labEgfr.labEgfrLimit } : labEgfr,
@@ -151,9 +135,6 @@ export function saveToLocalStorage(erase: string, saved: LoadedData): void {
   }
 }
 
-/**
- * Load health inputs and previousMeasurements from localStorage.
- */
 export function loadFromLocalStorage(): LoadedData | null {
   try {
     const stored = localStorage.getItem(MIRROR_KEY);
@@ -163,31 +144,23 @@ export function loadFromLocalStorage(): LoadedData | null {
     if (data.generation !== logOffIdAtLoad || typeof data.provider !== 'string'
       || typeof data.erase !== 'string' || clearedEraseFor(data.provider) !== data.erase) return null;
 
-    // Validate ALL input fields against the Zod schema (single source of truth).
-    // localStorage is an untrusted boundary — extensions, corrupted writes, or
-    // stale data can inject NaN, Infinity, or out-of-range values that crash
-    // the widget. Invalid fields are stripped.
+    // localStorage is untrusted. Extensions or corrupted writes can inject values that crash the widget.
     const sanitizedInputs = sanitizeInputs(data.inputs ?? {});
-    // `inputs` is the saved profile. Any other field there is a stale form
-    // value an older bundle wrote, which must not outrank a saved value
-    // (US-15 AC10), so only the profile and the unit system are kept.
+    // Stale form values must never outrank saved values.
     const inputs: Partial<HealthInputs> = {};
     for (const field of [...PREFILL_FIELDS, 'unitSystem'] as const) {
       if (sanitizedInputs[field] !== undefined) (inputs as Record<string, unknown>)[field] = sanitizedInputs[field];
     }
     const lab = sanitizeInputs({ labEgfr: data.labEgfr?.labEgfr, labEgfrDate: data.labEgfr?.labEgfrDate });
-    // A lab eGFR printed as a limit (US-12 AC20): its code and bound, graded again by the plan's rule.
     const sentLimit = data.labEgfr?.labEgfrLimit;
     const limit = sentLimit && isComparator(sentLimit.comparator) && Number.isFinite(sentLimit.bound) ? sentLimit : null;
 
     return {
       inputs,
-      // Coerce measurement values to numbers and filter out non-finite values.
-      // Stale localStorage may contain PostgREST NUMERIC strings (e.g. "5.2")
-      // or corrupted NaN/Infinity values.
+      // Stale localStorage may contain PostgREST NUMERIC strings.
       previousMeasurements: (data.previousMeasurements ?? [])
         .filter(m => m.value != null && (m.value as unknown) !== '' && Number.isFinite(Number(m.value)))
-        // A comparator this build cannot read makes the row unreadable, as in the record (US-12 AC20, US-65).
+        // An unreadable comparator makes the whole row unreadable.
         .filter(m => m.comparator === undefined || isComparator(m.comparator))
         .map(m => ({ ...m, value: Number(m.value) })),
       medications: data.medications ?? [],
@@ -195,9 +168,8 @@ export function loadFromLocalStorage(): LoadedData | null {
       labEgfr: lab.labEgfrDate === undefined ? null
         : limit ? labEgfrFrom(limit.bound, lab.labEgfrDate, limit.comparator)
         : lab.labEgfr !== undefined ? labEgfrFrom(lab.labEgfr, lab.labEgfrDate) : null,
-      // An untrusted copy: a PSA row only with a number (this field was only ever
-      // written as one, so null, "" or text is no PSA, never a 0), a real day and
-      // a readable comparator. Its `raisedBefore` counts only as `true` (US-06 AC21 item 6).
+      // In this untrusted copy, null, empty strings and text mean no PSA, never zero.
+      // Only literal true counts for raisedBefore.
       psa: data.psa && typeof data.psa.value === 'number' && Number.isFinite(data.psa.value) && isClinicalDay(data.psa.recordedAt)
         && (data.psa.comparator === undefined || isComparator(data.psa.comparator))
         ? (({ raisedBefore, ...row }) => ({ ...row, metricType: 'psa', ...(raisedBefore === true && { raisedBefore }) }))(data.psa) : null,
@@ -208,37 +180,29 @@ export function loadFromLocalStorage(): LoadedData | null {
   }
 }
 
-/**
- * Clear stored health data from localStorage
- */
 export function clearLocalStorage(): void {
   tabSnapshot = null;
   try {
     localStorage.removeItem(MIRROR_KEY);
     localStorage.removeItem(AUTH_KEY);
-    // An embed on this page mutes after an erase (US-11).
+    // An embed on this page must mute after an erase.
     window.dispatchEvent(new Event(MIRROR_CHANGED_EVENT));
   } catch (error) {
     console.warn('Failed to clear localStorage:', error);
   }
 }
 
-// Health data that lives OUTSIDE the roadmap file, one key each. An erase has
-// to name them: a prefix wipe of `health_roadmap_*` would take the cloud
-// tokens, the remembered backend, the device id and the consent flags with it,
-// logging the user out and resetting decisions they already made.
-/** Uploaded document blobs (LocalStorageAdapter writes them under this). */
+// Name each key on erase. Wiping health_roadmap_* also removes cloud tokens,
+// the remembered backend, device id and consent flags, logging the user out.
 export { DOC_KEY_PREFIX } from './browser-keys';
-/** The blood-test matrix's typed-but-unsaved values (BloodTestTimeline). */
 export { BT_TIMELINE_DRAFT_KEY } from './browser-keys';
-/** The vitals matrix's typed-but-unsaved values (StartingInfoVitals). */
 export { VITALS_DRAFT_KEY } from './browser-keys';
-/** The Lp(a) rows the user kept as saved when asked (US-05 AC3, lpa-unit.ts). */
+// The Lp(a) rows the user kept as saved.
 export { LPA_CHECK_KEPT_KEY } from './browser-keys';
-/** US-09 AC67: followed by the provider; holds the UTC day of the last cloud id count. Log-off removes them. */
+// Followed by the provider. Holds the UTC day of the last cloud id count; log-off removes it.
 export { IDENTITY_DAY_KEY } from './browser-keys';
 
-/** Visit both drafts, kept answers and all originals. A failed read or listing fails the clear (US-11 AC6). */
+// A failed read or listing fails the clear.
 function visitEntries(visit: (key: string, kind: EntryKind) => boolean): boolean {
   const run = (key: string, kind: EntryKind) => { try { return visit(key, kind); } catch { return false; } };
   let clean = [run(BT_TIMELINE_DRAFT_KEY, 'draft'), run(VITALS_DRAFT_KEY, 'draft'), run(LPA_CHECK_KEPT_KEY, 'answers')].every(Boolean);
@@ -248,44 +212,37 @@ function visitEntries(visit: (key: string, kind: EntryKind) => boolean): boolean
   return clean;
 }
 
-/** At a session's open, each entry written before entries carried their erase takes `erase` and the chosen record (US-11 AC6). */
+// At session open, entries without an erase take the chosen record and its erase.
 export function adoptLegacyEntries(erase: string): void {
   visitEntries((key, kind) => { adoptEntry(key, kind, erase, chosenRecord()); return true; });
 }
 
-/** A transfer that carried the record from store `from` to store `to` carries this browser's entries too (US-11 AC6). */
+// A record transfer must carry this browser's entries too.
 export function carryEntries(from: string, to: string): void {
   visitEntries((key) => { restampEntry(key, chosenRecord(from), chosenRecord(to)); return true; });
 }
 
-/** Log-off drops all entries and screen drafts. Otherwise clear foreign and older entries, sparing live originals.
- *  Plain entries take `legacy`. Check that each removal reads back as gone (US-11 AC6). */
+// Log-off must drop all entries and screen drafts. Otherwise spare live originals.
+// Plain entries take legacy. Check that each removal reads back as gone.
 export function clearOffFileHealthData(keepOriginals: ReadonlySet<string> = new Set(), erase?: string, legacy: string | null = null): boolean {
   if (erase === undefined) dropDraftsOnScreen();
   const record = chosenRecord();
   return visitEntries((key, kind) => (kind === 'document' && keepOriginals.has(key.slice(DOC_KEY_PREFIX.length))) || clearEntry(key, kind, erase, legacy, record));
 }
 
-/** Fired by `dropDraftsOnScreen`: a matrix on screen drops its own copy of
- *  the draft too (useMatrixDraft), or its next keystroke writes it back. */
+// Every page must drop its on-screen draft, or the next keystroke writes it back.
 export const DRAFTS_CLEARED_EVENT = 'hr:drafts-cleared';
 
-/** An erase reached this page: what its screen holds of the drafts goes, on
- *  every page, the owner of the stored drafts or not (US-11 AC6). */
 export function dropDraftsOnScreen(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(DRAFTS_CLEARED_EVENT));
 }
 
-/** Remove every stored key under `prefix` (document blobs, named record files); none when storage is unavailable. */
 export function removeByPrefix(prefix: string): void {
   try {
     for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) safeRemoveItem(key);
-  } catch { /* storage unavailable */ }
+  } catch { }
 }
 
-/**
- * Save the user's preferred unit system to localStorage.
- */
 export function saveUnitPreference(system: UnitSystem): void {
   try {
     localStorage.setItem(UNIT_PREF_KEY, system);
@@ -294,10 +251,6 @@ export function saveUnitPreference(system: UnitSystem): void {
   }
 }
 
-/**
- * Load the user's preferred unit system from localStorage.
- * Returns null if no preference has been saved.
- */
 export function loadUnitPreference(): UnitSystem | null {
   try {
     const stored = localStorage.getItem(UNIT_PREF_KEY);
@@ -308,16 +261,12 @@ export function loadUnitPreference(): UnitSystem | null {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Generic safe accessors — for modules that manage their own localStorage keys.
 // In sandboxed iframes (about:srcdoc), property access throws SecurityError.
-// ---------------------------------------------------------------------------
 
 export function safeGetItem(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
-/** True when the write was taken; callers that need no answer ignore it. */
 export function safeSetItem(key: string, value: string): boolean {
   try { localStorage.setItem(key, value); return true; } catch { return false; }
 }
@@ -326,7 +275,6 @@ export function safeRemoveItem(key: string): void {
   try { localStorage.removeItem(key); } catch {}
 }
 
-/** Read + JSON-parse a localStorage value; null if absent or corrupt. */
 export function getJson<T>(key: string): T | null {
   const raw = safeGetItem(key);
   if (!raw) return null;
@@ -337,29 +285,22 @@ export function getJson<T>(key: string): T | null {
   }
 }
 
-/** JSON-stringify + write a localStorage value. */
 export function setJson(key: string, value: unknown): void {
   safeSetItem(key, JSON.stringify(value));
 }
 
-// health_roadmap_log_off_id: a random id, new at every log-off on this device,
-// never an account or email. A cloud sign-in carries the id it began under and
-// counts only while that id is current (US-09 AC45). It sits outside every
-// prefix a log-off or an erase wipes, so neither can set it back to an old id.
+// Use a new random id at every log-off, never an account or email.
+// Keep it outside every prefix a log-off or erase wipes so neither restores an old id.
 export { LOG_OFF_ID_KEY } from './browser-keys';
-/** The id a sign-in began under: null before this device's first log-off. */
+// Null before this device's first log-off.
 export type LogOffId = string | null;
 export function logOffId(): LogOffId {
   return safeGetItem(LOG_OFF_ID_KEY);
 }
-/** Read once at load; a page restored from the back-forward cache keeps it and is refused. Do not re-read it on pageshow (US-09 AC2c). */
+// Do not re-read on pageshow. A restored page must keep its original id.
 export const logOffIdAtLoad: LogOffId = logOffId();
-/** A synchronous claim, not a mode: set before log-off's first await and never
- *  cleared (the page reloads), so a sign-in finishing during log-off's awaits
- *  is refused even when a full localStorage dropped the new id. It is not
- *  'stopped': a log-off heard from another tab stops health writes but leaves
- *  a sign-in begun under the new id free to save. Only this page may remove
- *  the shared draft keys (useMatrixDraft). */
+// Never clear before reload so a late sign-in is refused even if full storage dropped the new id.
+// Unlike 'stopped', another tab's log-off does not set this; only this page clears shared drafts.
 let ownLogOffBegun = false;
 export function ownLogOffHasBegun(): boolean {
   return ownLogOffBegun;
@@ -367,22 +308,18 @@ export function ownLogOffHasBegun(): boolean {
 export function loggedOffSinceLoad(): boolean {
   return ownLogOffHasBegun() || logOffId() !== logOffIdAtLoad;
 }
-/** At log-off, before any await. */
+// Call before log-off's first await.
 export function newLogOffId(): boolean {
   ownLogOffBegun = true;
   const id = randomId();
   return safeSetItem(LOG_OFF_ID_KEY, id) && logOffId() === id;
 }
 
-/** Save a cloud sign-in entry with `gen` inside it, in one write, or the
- *  chosen provider as plain text, only while `gen` is this device's current
- *  log-off id (US-09 AC45). True when it was written. */
+// A sign-in counts only while the log-off id it began under is current.
 export function setSignIn(key: string, value: object | string, gen: LogOffId): boolean {
   return writeSignIn(key, value, gen) === 'saved';
 }
-/** How a sign-in write ended; `storage-full` when the browser refused it as full (US-09 AC71). */
 export type SignInWrite = 'saved' | 'refused' | 'storage-full';
-/** As setSignIn, naming a write the browser refused as full (US-09 AC71, AC72). */
 export function writeSignIn(key: string, value: object | string, gen: LogOffId): SignInWrite {
   if (ownLogOffBegun || gen !== logOffId()) return 'refused';
   try {
@@ -392,16 +329,13 @@ export function writeSignIn(key: string, value: object | string, gen: LogOffId):
     return storageFull(error) ? 'storage-full' : 'refused';
   }
 }
-/** The browser named a refused write a full store; any other refusal, blocked storage among them, did not. */
 export function storageFull(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'QuotaExceededError';
 }
 const signInText = (value: object | string, gen: LogOffId): string =>
   (typeof value === 'string' ? value : JSON.stringify({ ...value, gen }));
 
-/** Save a sign-in kept in several entries, in order. When one is not saved,
- *  those this call saved are removed, each only while it still holds what this
- *  call wrote, so no partial sign-in is left. 'saved' when all were saved. */
+// On failure remove only entries that still hold what this call wrote.
 export function setSignIns(entries: Record<string, object>, gen: LogOffId): SignInWrite {
   const saved: string[] = [];
   for (const [key, value] of Object.entries(entries)) {
@@ -413,10 +347,9 @@ export function setSignIns(entries: Record<string, object>, gen: LogOffId): Sign
   return 'saved';
 }
 
-/** The id an entry was saved under; one with none was saved before the first log-off. */
+// An entry without a generation predates the first log-off.
 const genOf = (entry: object): LogOffId => (entry as { gen?: LogOffId }).gen ?? null;
 
-/** A sign-in entry saved under the current log-off id, without that id; null otherwise. */
 export function getSignIn<T>(key: string): T | null {
   const entry = getJson<object>(key);
   if (!entry || typeof entry !== 'object' || genOf(entry) !== logOffId()) return null;
@@ -424,7 +357,6 @@ export function getSignIn<T>(key: string): T | null {
   return rest as T;
 }
 
-/** At page load: remove the entries under `keys` saved under another log-off id. */
 export function sweepStaleSignIns(keys: readonly string[]): void {
   for (const key of keys) {
     const entry = getJson<object>(key);
@@ -433,19 +365,11 @@ export function sweepStaleSignIns(keys: readonly string[]): void {
 }
 
 
-/**
- * The chat context for the bundles outside the widget (blog bubble, chatbot
- * embed), built as the widget builds its own (chatContextOf): the saved
- * profile, the latest saved values and their dates, the medications and
- * screenings on record, the saved lab eGFR when the plan reads it (US-07 AC7),
- * and the unit system the widget shows (US-15 AC10). Null if there is no data.
- */
 export function loadGuestInputs(): ChatContextPayload | null {
   const cached = loadFromLocalStorage();
   if (!cached) return null;
-  // The newest usable PSA stands in for the newest PSA row, in the snapshot
-  // and the history alike, so the chat reads what the widget's cards read (US-06 AC14). Its flag is the full
-  // record's (mirrorRecord), true or false, never worked out again from this one-row copy (US-06 AC21 item 6).
+  // Use the newest usable PSA so chat reads what the widget reads.
+  // Never recompute the full record's raisedBefore flag from this one-row copy.
   const psa = cached.psa ?? cached.previousMeasurements.find(m => m.metricType === 'psa');
   const rows = psa ? [...cached.previousMeasurements.filter(m => m.metricType !== 'psa'), { ...psa, raisedBefore: cached.psa?.raisedBefore === true }] : cached.previousMeasurements;
   const merged = mergeLongitudinalInputs(cached.inputs, rows);
@@ -455,8 +379,6 @@ export function loadGuestInputs(): ChatContextPayload | null {
   return chatContextOf(inputs, chatUnitSystem(cached.inputs.unitSystem), cached.medications, cached.screenings, rows);
 }
 
-/** The unit system a chat sends, as HealthTool picks it: the saved
- *  preference, else the record's, else the locale's (US-15 AC10). */
 function chatUnitSystem(recorded: UnitSystem | undefined): UnitSystem {
   return loadUnitPreference() ?? recorded ?? detectUnitSystem();
 }

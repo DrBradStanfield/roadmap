@@ -1,12 +1,5 @@
-/**
- * The erase machine's effects and the page's one copy of its state. The pure
- * state and `transition`, and every rule they keep, live in health-core
- * (packages/health-core/src/erase-machine.ts); this file runs what it returns.
- */
-
 import { initialEraseState, transition, type EraseEffect, type EraseEvent, type EraseIdentity, type EraseState } from '@roadmap/health-core/erase-machine';
 
-/** What the page does for each effect; the hook supplies them. */
 export interface EraseDoors {
   clearDrafts: () => void;
   forget: () => void;
@@ -17,7 +10,6 @@ export interface EraseDoors {
   sayOutcome: (message: string) => void;
 }
 
-/** The one place effects run, in the order the transition lists them. */
 export function runEraseEffects(effects: readonly EraseEffect[], doors: EraseDoors): void {
   for (const effect of effects) {
     switch (effect.type) {
@@ -32,11 +24,12 @@ export function runEraseEffects(effects: readonly EraseEffect[], doors: EraseDoo
   }
 }
 
-/** The erase state's only copy, synchronous; the page's tree reads it through its listener (hooks/useErase.ts). */
+// Keep one synchronous erase state per page.
 export interface EraseStore {
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => EraseState;
-  /** Step the state, tell subscribers, then run the effects; answers them. */
+  // Notify subscribers of state changes before running effects in transition order.
+  // The returned effects have already run.
   dispatch: (event: EraseEvent) => readonly EraseEffect[];
 }
 
@@ -61,9 +54,8 @@ export function createEraseStore(shown: EraseIdentity, doors: EraseDoors): Erase
   };
 }
 
-/** A save the store refused: `news`, said once per erase (the alertRefused
- *  door said it), and `reads`: the machine re-read a heard erase itself (Q3),
- *  so the caller does not read again. */
+// `news` means alertRefused ran, once per erase.
+// `reads` means the machine requested a read. The caller must not read again.
 export function refusal(store: EraseStore, askedUnder: EraseIdentity): { news: boolean; reads: boolean } {
   const effects = store.dispatch({ type: 'refused', askedUnder });
   return { news: effects.some(effect => effect.type === 'alert-refused'), reads: effects.some(effect => effect.type === 'read') };

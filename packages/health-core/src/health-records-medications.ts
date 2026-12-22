@@ -61,7 +61,7 @@ export function importHealthRecordMedications(file: RoadmapFile, batch: unknown,
     if (row.providerStatus === 'entered-in-error') counts.withdrawn++;
     else counts.added++;
   }
-  // A renewal is a new order for the same medicine: count medicines as the list groups them.
+  // Count renewals as the same medicine, as the list does.
   counts.medicines = new Set(rows.filter((r) => fresh.has(r.externalId) && r.providerStatus !== 'entered-in-error').map(groupKey)).size;
   const errors = new Set<string>();
   const links = new Map<string, string>();
@@ -81,7 +81,8 @@ export function importHealthRecordMedications(file: RoadmapFile, batch: unknown,
     changed = true;
     return { ...r, status, correctsId };
   });
-  // The caller retains this gate until a complete reread. The file has no durable read/anchor state.
+  // The caller must retain `incomplete` until a complete reread.
+  // The file has no durable read/anchor state.
   return {
     file: changed ? stampUpdatedAt({ ...file, medicationRecords }, now) : file,
     counts: { ...counts, ...(skippedDetail ? { skippedDetail } : {}) }, incomplete: counts.notRead > 0 || skippedDetail > 0,

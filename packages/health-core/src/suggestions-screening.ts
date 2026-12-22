@@ -1,5 +1,3 @@
-// The plan's cancer screening and bone density (DEXA) cards (untangle lead A2-2), moved verbatim from
-// generateSuggestions (suggestions.ts), which places them after the lipid medicine cascade.
 import type { Suggestion } from './types';
 import { getScreeningNextDueDate } from './types';
 import { endometrialBleedingCard } from './screening-bleeding';
@@ -9,25 +7,20 @@ import { screeningFollowupCard } from './screening-followups';
 import { psaNextDue, psaRaised, psaRuleHolds, raisedPsaCards } from './psa-schedule';
 import type { SuggestionContext } from './suggestions-context';
 
-/** The screening and DEXA cards, in the plan's order: none without screening answers or a known age. */
 export function buildScreeningSuggestions({ inputs, results, screenings, now }: SuggestionContext): Suggestion[] {
   const suggestions: Suggestion[] = [];
 
-  // === Cancer screening suggestions ===
-  // Ages, "not started" answers, follow-up triggers and card text are the table's (screening-rules.ts).
   if (screenings && results.age !== undefined) {
-    const age = screeningAge(inputs, now, results.age); // the reminders' age (US-23 AC6c)
+    const age = screeningAge(inputs, now, results.age);
     const sex = inputs.sex;
     const [COLORECTAL, BREAST, CERVICAL, LUNG, PROSTATE, ENDOMETRIAL, DEXA] =
       (['colorectal', 'breast', 'cervical', 'lung', 'prostate', 'endometrial', 'dexa'] as const).map(ruleOf);
-    /** A row's card text, with `{due}` and lung's `{packYears}` filled in. */
     const fill = (t: CardText, due = '') => ({
       title: t.title,
       description: t.description.replace('{due}', () => due).replace('{packYears}', () => `${screenings.lungPackYears}`),
     });
     const notStarted = (r: ScreeningRule, choice: string | undefined) => !choice || choice === r.notStarted;
 
-    /** Check if a screening is overdue given its last date and method's interval. */
     function screeningStatus(lastDate: string | undefined, method: string | undefined): 'overdue' | 'upcoming' | 'unknown' {
       const nextDue = getScreeningNextDueDate(lastDate, method);
       if (!nextDue) return 'unknown';
@@ -39,13 +32,11 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
       return d ? monthLabel(d) : '';
     }
 
-    /** Push a row's start card. */
     function pushStart(r: ScreeningRule, priority: Suggestion['priority']): void {
       const start = 'ref' in r.cards.start ? SCREENING_REFS[r.cards.start.ref](age, sex) : r.cards.start;
       suggestions.push({ id: `screening-${r.id}`, category: 'screening', priority, ...fill(start) });
     }
 
-    /** Push a row's overdue or up-to-date card; colorectal's reads the method for its FIT line from 55. */
     function pushScreeningStatus(r: ScreeningRule, status: 'overdue' | 'upcoming' | 'unknown', due: string, method?: string): void {
       const card = status === 'overdue' ? r.cards.overdue : status === 'upcoming' ? r.cards.upToDate : undefined;
       if (card) suggestions.push({ id: `screening-${r.id}-${status}`, category: 'screening', priority: status === 'overdue' ? 'attention' : 'info',
@@ -55,11 +46,9 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
     const pushDue = (r: ScreeningRule, lastDate: string, intervalKey: string) =>
       pushScreeningStatus(r, screeningStatus(lastDate, intervalKey), nextDueStr(lastDate, intervalKey), intervalKey);
 
-    /** The follow-up card for a result that opens the row's follow-up, or null for the routine card (screening-followups.ts). */
     const screeningFollowup = (r: ScreeningRule, method: string, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined) =>
       screeningFollowupCard(r, method, result, followupStatus, followupDate, screenings, now);
 
-    /** A started screening with a date: its follow-up card, else overdue or up to date. */
     function pushStarted(r: ScreeningRule, method: string, lastDate: string, result: string | undefined,
       followupStatus: string | undefined, followupDate: string | undefined): void {
       const followup = screeningFollowup(r, method, result, followupStatus, followupDate);
@@ -85,8 +74,8 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
         screenings.cervicalResult, screenings.cervicalFollowupStatus, screenings.cervicalFollowupDate);
     }
 
-    // Lung (age 50-80, smokers with 20+ pack-years — ACS 2023). Below 20 or past 80, an abnormal CT
-    // keeps its follow-up card until the follow-up is completed (US-07 AC1f, AC1g; Brad 2026-11-03).
+    // ACS 2023 covers current and former smokers aged 50-80 with 20+ pack-years.
+    // Below 20 or past 80, keep abnormal CT follow-up until completed.
     const lungSmoker = inAges(LUNG.cardAges, age, sex, LUNG.followupIgnoresUpperAge) && SCREENING_REFS.lungSmoker(screenings);
     if (lungSmoker && (!inAges(LUNG.cardAges, age, sex) || !SCREENING_REFS.lungPackYears(screenings))) {
       const followup = screenings.lungScreening && !notStarted(LUNG, screenings.lungScreening) && screenings.lungLastDate
@@ -99,33 +88,27 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
         screenings.lungResult, screenings.lungFollowupStatus, screenings.lungFollowupDate);
     }
 
-    // Prostate — shared decision. While the PSA is raised (4.0 or above), "Elevated PSA" shows alone (Change 3, D19).
-    // The next PSA by level, and "Repeat PSA test" for a man who does not screen (Change 4, US-06 AC21): psa-schedule.ts.
     if (ruleTakes(PROSTATE, PROSTATE.cardAges, age, sex)) {
       const [raised, holds, due] = [psaRaised(screenings), psaRuleHolds(screenings), psaNextDue(screenings)];
       if (notStarted(PROSTATE, screenings.prostateDiscussion)) {
         if (!raised) pushStart(PROSTATE, 'info');
       } else if (screenings.prostateDiscussion === 'will_screen' && due) {
         const status = now > due ? 'overdue' : 'upcoming';
-        // US-06 AC17 (Brad 2026-11-03): beside "Elevated PSA", or while the rule holds through a vague newer PSA (AC21 item 6, F3), "up to date" reads as all clear. Overdue still shows.
+        // While the rule holds, even through a vague newer PSA, "up to date" reads as all clear.
         if (!(holds && status === 'upcoming')) pushScreeningStatus(PROSTATE, status, monthLabel(due));
       }
       if (holds) suggestions.push(...raisedPsaCards(screenings, now));
     }
 
     if (ruleTakes(ENDOMETRIAL, ENDOMETRIAL.cardAges, age, sex)) {
-      // Endometrial — abnormal bleeding (urgent)
       if (screenings.endometrialAbnormalBleeding === 'yes_need_to_report') suggestions.push(endometrialBleedingCard());
-      // Endometrial — discussion reminder
       if (notStarted(ENDOMETRIAL, screenings.endometrialDiscussion)) pushStart(ENDOMETRIAL, 'info');
     }
 
-    // === Bone density (DEXA) screening === Separate section from cancer screening.
     if (ruleTakes(DEXA, DEXA.cardAges, age, sex)) {
       if (notStarted(DEXA, screenings.dexaScreening)) {
         pushStart(DEXA, 'attention');
       } else if (opensFollowup(DEXA, screenings.dexaResult)) {
-        // Osteoporosis — use follow-up pattern
         const followup = screeningFollowup(DEXA, 'dexa_scan', screenings.dexaResult, screenings.dexaFollowupStatus, screenings.dexaFollowupDate);
         if (followup) {
           suggestions.push(followup);
@@ -133,9 +116,8 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
           pushDue(DEXA, screenings.dexaLastDate, 'dexa_scan');
         }
       } else if (screenings.dexaResult === 'awaiting') {
-        // Awaiting results — no action needed
+        // Awaiting results: do not show a due card.
       } else if (screenings.dexaLastDate) {
-        // Normal or osteopenia — result-based interval
         pushDue(DEXA, screenings.dexaLastDate, screenings.dexaResult === 'osteopenia' ? 'dexa_osteopenia' : 'dexa_normal');
       }
     }
