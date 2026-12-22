@@ -270,3 +270,10 @@ it('US-81 AC3 a deletion from a copy that is writes behind still removes the rea
   expect(kept.days[date].steps).toBeUndefined();
   expect(kept.days[date].n).toBe(newer.days[date].n + 1);
 });
+
+it('US-81 AC2 a day emptied by deletions can be filled and grow again after a take-over', () => {
+  const b = takeOver(saved, 'B', date);
+  const steps = (file: AppleHealthFile, n: number) => writeDays(file, 'B', { days: { [date]: { steps: n } } }, later)!;
+  const emptyDay = writeDays(b, 'B', deletion, at)!;
+  expect(steps(steps(emptyDay, 5), 9).days[date].steps).toBe(9);
+});

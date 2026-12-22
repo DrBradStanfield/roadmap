@@ -177,7 +177,7 @@ export function writeDays(file: AppleHealthFile, device: string, readings: Readi
 
   const protectedDay = (key: string) => {
     const saved = file.days[key];
-    return from && key < from && saved && (saved.g !== generation || saved.w !== writer || saved.inherited);
+    return from && key < from && saved && hasValue(saved) && (saved.g !== generation || saved.w !== writer || saved.inherited);
   };
   const changes = new Map<string, Values>();
   for (const [key, values] of Object.entries(readings.days ?? {})) {
@@ -202,6 +202,7 @@ export function writeDays(file: AppleHealthFile, device: string, readings: Readi
     const saved = file.days[key];
     const next: Day = { ...saved, ...patch, g: generation, w: device, n: (saved?.n ?? 0) + 1, at: now };
     if (protectedDay(key)) next.inherited = true;
+    else delete next.inherited;
     if (!Number.isSafeInteger(next.n)) continue;
     for (const k of keys) if (next[k] === undefined) delete next[k];
     if (saved && keys.every(k => stableStringify(saved[k]) === stableStringify(next[k]))) continue;
