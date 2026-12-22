@@ -727,6 +727,11 @@ describe('loop-push: line caps (US-64 AC48)', () => {
     expect(at('ios/CLAUDE.md', 101)).toEqual(['ios/CLAUDE.md: 101 lines (cap 100)']);
   });
 
+  it('widget-src/CLAUDE.md: 100 lines pass, 101 are over', () => {
+    expect(at('widget-src/CLAUDE.md', 100)).toEqual([]);
+    expect(at('widget-src/CLAUDE.md', 101)).toEqual(['widget-src/CLAUDE.md: 101 lines (cap 100)']);
+  });
+
   it('every other cap passes at the cap and names one over; an unterminated last line counts, a CR does not', () => {
     const caps: [string, number][] = [
       ['.claude/skills/a/SKILL.md', 500], ['docs/reference.md', 500], ['docs/deploy-runbook.md', 500],

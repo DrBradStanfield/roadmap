@@ -175,7 +175,7 @@ export function parseRaw(out) {
  */
 export const DOC_CAPS = [
   { re: /^CLAUDE\.md$/, lines: 270 },
-  { re: /^ios\/CLAUDE\.md$/, lines: 100 },
+  { re: /^(ios|widget-src)\/CLAUDE\.md$/, lines: 100 },
   { re: /^(\.claude\/.+\.md|docs\/reference\.md|docs\/deploy-runbook\.md)$/, lines: 500 },
   { re: /^docs\/loops\/(LOOP\.md|[^/]+\/(LOOP|LEARNINGS|RULES)\.md)$/, lines: 200, bytes: 25 * 1024 },
   { re: /^docs\/loops\/[^/]+\/notes\/[^/]+\.md$/, lines: 500 },

@@ -34,7 +34,9 @@ needs, then fix the design so most of them go.
 - Small Lane A PRs, one per fix. Each cites a US-xx AC and lands a test that
   failed first (CLAUDE.md, Development Pathway).
 - Order: bugs first, then scripted moves of the busy files, then quiet sections.
-- No bulk comment deletion.
+- Comments follow the root CLAUDE.md rule (Brad 2026-12-23): keep the why, traps and units; cut history and
+  retelling. A comment-only PR proves the code is unchanged,
+  and one reader checks the deleted lines (docs/review-format.md).
 - A test is removed only from a list Brad approved.
 - Brad's yes first on clinical items and on workflow changes.
 - Announce a section lock in the agent channel (docs/agent-channel.md) before

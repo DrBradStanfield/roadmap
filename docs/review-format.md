@@ -132,8 +132,9 @@ instruction only; no tool enforces it (US-40 AC21).
 
 Where the class needs Neon (§ Author's response, One round), the fresh `adversary` and Neon (local sessions only) review the same change independently, so start them in
 the same message, both in the background, never one after the other. Astra, the further review, runs only when
-needed: a disputed blocking finding, a fix-scoped re-check that still refutes the fix, or a design note or
-high-risk change the owner session judges needs a third reader (US-40 AC22). Several cross-model runs may go at once (Brad,
+needed: a disputed blocking finding, a fix-scoped re-check that still refutes the fix, or a
+high-risk change the owner session judges needs a third reader (US-40 AC22). It also reads every plan for a new
+feature, record shape or privacy change before the build (US-40 AC26). Several cross-model runs may go at once (Brad,
 2026-11-10), but never more than two on this Mac: start each through the machine-wide queue,
 `sh tools/mac-slot.sh codex -- <command>`, and heavy local test runs through
 `tools/mac-slot.sh tests -- npx vitest …` (at most three). It waits for a slot, then while the 1-minute load is
@@ -156,7 +157,11 @@ a verified fix lands, Brad resolves it, or the owner session rules it "noted, no
 further round. **One round, by class** (Brad 2026-11-13; the class table: docs/git-workflow.md § Reviews):
 clinical, record save/merge/FHIR, security, privacy and agent-contract changes get a fresh adversary and Neon
 together, once (their one re-check: below); visible UI adds a design review from real-WebKit screenshots; tooling gets one adversary (hooks, guards and merge or ship tooling count as agent contract: docs/git-workflow.md § Reviews);
-byte-pure splits and docs get none, a byte-identity proof instead. Neon runs only beside the adversary on the
+byte-pure splits and docs get none, a byte-identity proof instead. A comment-only change also gets one reader of the
+deleted lines (Neon, Astra or a fresh `adversary`, never the author), who hunts for a lost source, warning or reason: a proof that the code is unchanged cannot see that. **Neon
+and Astra never review what they built** (US-40 AC26): when Neon built the change, Astra takes its place in the round, the
+re-check and the final-head read, and when either built it, `helper` is the further reader; when Neon built part of a checkpoint's batch, Astra
+reads that part. The `adversary` is always a fresh Opus, whoever built the change. Neon runs only beside the adversary on the
 classes above that name it, and at checkpoints (US-40 AC23); loops and cloud sessions use the fresh `adversary` alone. Only findings
 that risk data loss, security, privacy or clinical correctness are fixed before merge, and so is code the PR
 orphans (it dies in the same PR, CLAUDE.md); the rest become leads in the untangle
@@ -195,8 +200,7 @@ CI reviewer posts after the PR opens has no session left to file it; it stays in
 ## Lessons on review rounds (2026-11-27)
 
 Guidance from the 27 Nov reviews (PRs 2218, 2222, 2226 and the R9 design note). It works inside the cap above
-and never extends it. CLAUDE.md's rule stands as written: "Review rounds capped: one round by class + one
-fix-scoped re-check, then `helper`, then Brad".
+and never extends it. CLAUDE.md's rule stands: one round by class, one fix-scoped re-check, then `helper`, then Brad.
 
 1. **Call Astra where the stakes are.** A design note, a plan before code or a high-risk change that needs a third
    reader gets Codex gpt-6.3-astra as the further review (`.claude/skills/codex-review/SKILL.md`, US-40 AC22).
