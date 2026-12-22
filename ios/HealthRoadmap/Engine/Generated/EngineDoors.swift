@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 6f5a16c497378f8d
+// contractHash: 8eaab763ce00aa10
 
 import Foundation
 import JavaScriptCore
@@ -256,6 +256,21 @@ extension HealthEngine {
     /// `moveTestJson`'s answer read as MoveTestAnswer: a field this build does not know is ignored, an optional one left out is nil.
     static func readMoveTestJson(_ text: String) throws -> MoveTestAnswer {
         try JSONDecoder().decode(MoveTestAnswer.self, from: Data(text.utf8))
+    }
+
+    /// `appleHealthDaysJson`: answers a Promise; nil from an engine without it.
+    func doorAppleHealthDaysJson(request: String) async throws -> String? {
+        try await optionalCall("appleHealthDaysJson", [request], read: HealthEngine.text)
+    }
+
+    /// `appleHealthDaysJson`, its settled value read by `read` on the engine's queue.
+    func doorAppleHealthDaysJson<T: Sendable>(request: String, read: @escaping (JSValue) throws -> T) async throws -> T? {
+        try await optionalCall("appleHealthDaysJson", [request], read: read)
+    }
+
+    /// `appleHealthDaysJson`'s answer read as AppleHealthDaysAnswer: a field this build does not know is ignored, an optional one left out is nil.
+    static func readAppleHealthDaysJson(_ text: String) throws -> AppleHealthDaysAnswer {
+        try JSONDecoder().decode(AppleHealthDaysAnswer.self, from: Data(text.utf8))
     }
 
     /// `labSearchJson`: answers at once; nil from an engine without it.
