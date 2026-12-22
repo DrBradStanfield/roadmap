@@ -24,9 +24,9 @@ const day = { vo2Max: 30, restingHeartRate: 60, at, g: 1, w: 'A', n: 1, steps: 1
 const file = turnOn(emptied('[0,null]'), 'A', '[0,null]');
 file.days = { '2026-01-01': day, '2026-01-02': { ...day, steps: 4321, sleep: { asleep: 420, start: at, end: at } } };
 
-async function open(body: object | null, { fallback = false, fails = false, noHeight = false, lab = false, idle = false } = {}) {
+async function open(body: object | null, { fallback = false, fails = false, noHeight = false, unfinished = false, lab = false, idle = false } = {}) {
   trackLiveRefresh();
-  await seedGuest({ sex: 'female', heightCm: noHeight ? undefined : 165, birthYear: 1970, birthMonth: 1 }, lab ? [['weight', 70], ['ldl', 3.1]] : [['weight', 70]]);
+  await seedGuest({ sex: 'female', heightCm: noHeight ? undefined : 165, birthYear: unfinished ? undefined : 1970, birthMonth: 1 }, lab ? [['weight', 70], ['ldl', 3.1]] : [['weight', 70]]);
   const adapter = new MemoryAdapter();  Object.defineProperty(adapter, 'id', { value: 'dropbox' });
   Object.assign(adapter, { sameAccount: () => true });
   await adapter.write(ROADMAP_FILE_NAME, recordFileSync()!, null);
@@ -42,7 +42,7 @@ async function open(body: object | null, { fallback = false, fails = false, noHe
     constructor(private notify: IntersectionObserverCallback, private options?: IntersectionObserverInit) {}
     observe(target: Element) {
       if (this.options?.rootMargin === '200px 0px' &&
-          target.matches(noHeight ? '.mh-topics' : '[data-topic="fitness"],[data-topic="sleep"]')) {
+          target.matches(noHeight || unfinished ? '.mh-topics' : '[data-topic="fitness"],[data-topic="sleep"]')) {
         seen.push(() => this.notify([{ target, isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
       }
     }
@@ -105,6 +105,12 @@ it.each([true, false])('US-81 AC8 reads near the topics without height, lab pres
 it('US-81 AC8 watches a nearby empty topics container without IntersectionObserver', async () => {
   await open(file, { noHeight: true, fallback: true });
   expect(screen.getAllByText('From Apple Health')).toHaveLength(2);
+});
+
+it('US-81 AC8 an unfinished profile sees its days and no plan advice yet', async () => {
+  await open(file, { unfinished: true });
+  expect(screen.getAllByText('From Apple Health')).toHaveLength(2);
+  expect(screen.queryByText('Keep a steady sleep schedule')).toBeNull();
 });
 
 it('US-81 AC8 keeps idle observers on rerender', async () => {

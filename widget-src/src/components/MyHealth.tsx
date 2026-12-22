@@ -195,13 +195,14 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
     const section = plan.layout?.sections.find(s => s.topic === id);
     const cards = section?.cards ?? [];
     const placementOf = id === 'weight' || id === 'cholesterol' || id === 'bloodPressure' ? questions?.topics[id] : undefined;
-    if (!form.fullForm && !apple.some(c => c.topic === id)) {
-      if (!placementOf) return null;
-      const ids = [...placementOf.underRows, ...placementOf.amongCards, ...placementOf.last];
-      if (!ids.length) return null;
+    const appleCards = apple.filter(c => c.topic === id);
+    if (!form.fullForm) {
+      const ids = placementOf ? [...placementOf.underRows, ...placementOf.amongCards, ...placementOf.last] : [];
+      if (!ids.length && !appleCards.length) return null;
       return (
         <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
           <TopicHeading title={title} icon={id} id={`mh-topic-${id}`}/>
+          <AppleCards cards={appleCards} open={form.rows.open}/>
           <Questions ids={ids} cards={questions?.cards} send={send}/>
         </section>
       );
@@ -225,7 +226,7 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
         <TopicHeading title={title} icon={id} id={`mh-topic-${id}`} action={upload}/>
-        <AppleCards cards={apple.filter(c => c.topic === id)} open={form.rows.open}/>
+        <AppleCards cards={appleCards} open={form.rows.open}/>
         {id === 'bloodTests' ? (
           <div className="section-card section-card--bt mh-rows-card">
             {!form.tableShown && (
