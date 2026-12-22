@@ -157,6 +157,7 @@ export function turnOff(file: AppleHealthFile): AppleHealthFile {
 
 export interface Readings {
   days?: Record<string, Values>;
+  /** Only for a day with no sample left; a day whose total fell goes in `days`. */
   deleted?: readonly { day: string; measure: Measure }[];
 }
 
@@ -236,7 +237,14 @@ export const appleHealthSpec: DocumentSpec<AppleHealthFile> = {
   fileName: 'apple-health.json', verify: true, migrate, merge, lostWrite,
 };
 
-export const turnOffSpec: DocumentSpec<AppleHealthFile> = {
-  ...appleHealthSpec,
-  merge: (local, base, ctx) => turnOff(merge(local, base, ctx)),
-};
+/** Every change goes through one of these, so each save attempt applies it to what the cloud holds now. */
+function stepSpec(step: (file: AppleHealthFile) => AppleHealthFile): DocumentSpec<AppleHealthFile> {
+  return { ...appleHealthSpec, merge: (local, base, ctx) => step(merge(local, base, ctx)) };
+}
+
+/** Never queue a turn-off for later: it would undo a newer yes. */
+export const turnOffSpec = stepSpec(turnOff);
+
+export function writeDaysSpec(device: string, readings: Readings, now: string): DocumentSpec<AppleHealthFile> {
+  return stepSpec(file => writeDays(file, device, readings, now) ?? file);
+}

@@ -2,7 +2,7 @@ import './apple-health-file.test-helpers';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import {
-  turnOffSpec, appleHealthSpec, emptied, merge, migrate, readable, takeOver, turnOff, turnOn, writeDays,
+  turnOffSpec, appleHealthSpec, emptied, merge, migrate, readable, takeOver, turnOff, turnOn, writeDays, writeDaysSpec,
   type AppleHealthFile, type Readings,
 } from './apple-health-file';
 import { MemoryAdapter } from './memory-adapter';
@@ -259,4 +259,14 @@ it('US-81 AC2 fills and grows gaps but protects inherited measures even after de
   expect(next.days[gap]).toMatchObject({ steps: 3, n: 2 });
   expect(next.days[date].steps).toBeUndefined();
   expect(next.days[date].vo2Max).toBe(4);
+});
+
+it('US-81 AC3 a deletion from a copy that is writes behind still removes the reading', async () => {
+  const newer = [3, 4].reduce((file, steps) => writeDays(file, 'A', { days: { [date]: { steps } } }, at)!, saved);
+  const store = new MemoryAdapter();
+  await new SyncManager(store, 'A', appleHealthSpec).save(newer);
+  await new SyncManager(store, 'A', writeDaysSpec('A', deletion, later)).save(saved);
+  const kept = await new SyncManager(store, 'A', appleHealthSpec).load();
+  expect(kept.days[date].steps).toBeUndefined();
+  expect(kept.days[date].n).toBe(newer.days[date].n + 1);
 });
