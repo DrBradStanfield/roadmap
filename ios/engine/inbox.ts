@@ -1,5 +1,5 @@
 // Never log an Inbox answer. It holds file names and read values.
-import { createInbox, downloadInbox, listInbox } from '../../packages/health-core/src/dropbox-inbox';
+import { dropboxInbox } from '../../packages/health-core/src/dropbox-inbox';
 import { eraseLater } from '../../packages/health-core/src/erase-identity';
 import { InboxController } from '../../packages/health-core/src/inbox-controller';
 import { inboxRead } from '../../packages/health-core/src/inbox-read';
@@ -9,7 +9,8 @@ import { initialUpload, transition } from '../../packages/health-core/src/upload
 import { requestFlags } from '../../packages/health-core/src/upload-rules';
 import { UPLOAD_TEXT } from '../../packages/health-core/src/upload-text';
 import * as z from '../../packages/health-core/src/zod';
-import { hides, open } from './cloud';
+import { stampProfile } from '../../packages/health-core/src/state-edits';
+import { cloudTarget, hides, open, showRecord } from './cloud';
 import { accessToken } from './cloud-adapters';
 import { checkArgs } from './contract';
 import { INBOX_ASK, INBOX_VIEW, type InboxAnswer } from './contract-inbox';
@@ -38,11 +39,6 @@ const live = () => {
   try { account = connected() ? inboxAccount() : null; } catch { /* Not known right now, as while a cloud opens. */ }
   return account ? { account, record: open!.session.file } : null;
 };
-const token = async (account: string) => {
-  const value = await accessToken('dropbox', false);
-  if (live()?.account !== account) throw Error('The Dropbox account changed.');
-  return value;
-};
 
 let reads = 0;
 /** The check under way, and whether it has named a read yet: once a check, so nobody can count files. */
@@ -52,6 +48,13 @@ let review: { erase: string; state: string | null } | null = null;
 
 const ports: InboxPorts = {
   platform: 'phone', live, now: () => new Date().toISOString(),
+  write(inbox, erase) {
+    const now = new Date().toISOString(), target = cloudTarget(erase, now);
+    if (target.stale() || target.commit(stampProfile(target.file, { inbox }, now))) return false;
+    showRecord(open!);
+    return true;
+  },
+  agreed: () => ask({ kind: 'agreed' }, z.strictObject({ agreed: z.boolean() })).agreed,
   usage(name) {
     if (name === 'inbox_read') {
       if (!check || check.readNamed) return;
@@ -59,9 +62,7 @@ const ports: InboxPorts = {
     }
     try { ask({ kind: 'usage', name }); } catch { /* A label that fails must not undo the step it names. */ }
   },
-  create: async account => createInbox(await token(account)),
-  list: async (account, cursor) => listInbox(await token(account), cursor),
-  download: async (account, id, rev) => downloadInbox(await token(account), id, rev),
+  ...dropboxInbox(live, () => accessToken('dropbox', false)),
   hash: async bytes => ask({ kind: 'hash' }, z.strictObject({ hash: z.string() }), bytes).hash,
   async read(account, file, original, { current, timeoutMs }) {
     if (live()?.account !== account || !current()) return { failure: 'dropped' };
@@ -104,18 +105,19 @@ const ports: InboxPorts = {
 };
 
 const controller = new InboxController(ports, {
-  connected, identify: async () => inboxAccount(), refresh: () => open!.session.refreshSaved(),
-}, async () => loadList() !== null);
+  connected, setting: () => open?.session.file.profile.inbox, identify: async () => inboxAccount(), refresh: () => open!.session.refreshSaved(),
+});
 
 function answer(): InboxAnswer {
-  const { settings, message, consent, line } = controller.view;
-  return { view: connected() ? { settings, message, consent, line } : null, busy: controller.pending };
+  const { settings, message, storageError, consent, line, ask, picker } = controller.view;
+  return { view: connected() ? { settings, message: storageError ?? message, consent, line, ask, picker } : null, busy: controller.pending };
 }
 
 controller.subscribe(() => {
   try { ask({ kind: 'view', answer: answer() }); } catch { /* The next answer carries the same view. */ }
 });
 onInboxEnd({
+  changed: controller.refreshed,
   reviewBefore(erase) {
     if (review && eraseLater(erase, review.erase)) void controller.end('erase');
   },
@@ -143,6 +145,8 @@ export async function inboxRunJson(request: string): Promise<string> {
   if (data.kind === 'reviewed') {
     review = null;
     await controller.run(ending(data));
+  } else if (data.kind === 'off' && !connected()) {
+    clearList(null);
   } else if (connected()) {
     if (data.kind === 'auto') await controller.auto();
     else if (data.kind === 'off') await controller.end('off');

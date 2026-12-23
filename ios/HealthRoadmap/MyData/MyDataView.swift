@@ -132,6 +132,10 @@ struct MyDataView: View {
         editing(settingsList(store.myData))
             .navigationTitle("Settings")
             .doneToolbar(dismiss)
+            .task(id: inboxQuestion) {
+                guard let inboxQuestion, await InboxLineHold.still(while: { inbox?.busy == true || !presented.idle }) else { return }
+                send(.show(.inboxQuestion(inboxQuestion)))
+            }
     }
 
     @ViewBuilder
@@ -149,6 +153,11 @@ struct MyDataView: View {
                 sheet(for: entry)
                     .partSheetDetents([.medium, .large])
             }
+            .sheet(item: inboxQuestionShown, onDismiss: { gone(asksOffer: true) }) { consent in
+                if let inbox { InboxCard(inbox: inbox, consent: consent) { send(.closed(.inboxQuestion)) } }
+            }
+            // Withdrawn without an answer, as when the cloud closes.
+            .onChange(of: inboxQuestion) { if inboxQuestion == nil { send(.closed(.inboxQuestion)) } }
             .refusalAlert(refusalShown)
             .sensoryFeedback(.success, trigger: saves)
     }
@@ -231,7 +240,7 @@ struct MyDataView: View {
             self.page = HealthPage(store)
             pageBuiltFor = key
         }
-        .modifier(InboxLineHold(inbox: inbox, shown: $inboxLine))
+        .modifier(InboxLineHold(inbox: inbox, shown: $inboxLine, question: inboxQuestion, presenting: { !presented.idle }) { send(.show(.inboxQuestion($0))) })
         // The window gives no change notification when a sheet closes.
         .tourList(proxy: proxy, targets: Self.tourTargets(page), covered: presented.sheetUp) { send(.show(.sheet(.labs))) }
     }

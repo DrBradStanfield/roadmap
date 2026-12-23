@@ -67,6 +67,7 @@ const PROFILE: Record<string, (v: unknown) => boolean> = {
   unitSystem: oneOf(UNIT_SYSTEMS),
   unitOverrides: opt(isObject),
   lpaUnit: oneOf(LPA_UNITS),
+  inbox: opt((v) => typeof v === 'boolean'),
   reportEmailCaptured: opt((v) => typeof v === 'boolean'),
   alcohol: oneOf(ALCOHOL_ANSWERS),
 };

@@ -40,17 +40,25 @@ final class InboxUITests: XCTestCase {
     @MainActor
     private func press(_ row: XCUIElement) { row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap() }
 
+    /// The question opens by itself. Its buttons and nothing else answer it here.
     @MainActor
-    private func turnOn(_ app: XCUIApplication) {
-        openSettings(app)
-        press(inboxSwitch(app))
+    private func answer(_ app: XCUIApplication, _ identifier: String) {
         let accept = app.buttons["inbox.accept"]
-        XCTAssertTrue(accept.waitForExistence(timeout: 5), "the card comes first")
+        XCTAssertTrue(accept.waitForExistence(timeout: 20), "the question opens by itself")
         XCTAssertTrue(app.buttons["inbox.cancel"].exists)
-        accept.tap()
+        XCTAssertFalse(app.navigationBars["Settings"].exists)
+        app.buttons[identifier].tap()
         XCTAssertTrue(accept.waitForNonExistence(timeout: 5))
-        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: app.switches["settings.inbox"].firstMatch)
+    }
+
+    @MainActor
+    private func expectSwitch(_ app: XCUIApplication, on: Bool) {
+        expectation(for: NSPredicate(format: "value == %@", on ? "1" : "0"), evaluatedWith: app.switches["settings.inbox"].firstMatch)
         waitForExpectations(timeout: 10)
+    }
+
+    @MainActor
+    private func closeSettings(_ app: XCUIApplication) {
         app.navigationBars["Settings"].buttons["Done"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForNonExistence(timeout: 5))
     }
@@ -62,7 +70,7 @@ final class InboxUITests: XCTestCase {
     @MainActor
     private func assertNothingIsOffered(_ app: XCUIApplication) {
         sleep(6)
-        for label in ["Read them", "Read it", "Review", "OK"] { XCTAssertFalse(button(app, label).exists, label) }
+        for label in ["Agree", "Review", "OK"] { XCTAssertFalse(button(app, label).exists, label) }
     }
 
     /// The app's own container, found beside this runner's: simulators keep them all in one folder.
@@ -74,14 +82,9 @@ final class InboxUITests: XCTestCase {
     }
 
     @MainActor
-    func testTheInboxFromTheSwitchToTheLogOff_US82_AC13() throws {
+    func testTheInboxFromTheQuestionToTheLogOff_US82_AC13() throws {
         var app = launch(reports: 2)
-        turnOn(app)
-        let read = button(app, "Read them")
-        XCTAssertTrue(read.waitForExistence(timeout: 10), "a backlog of two waits for the press")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Blood test 1.pdf, Blood test 2.pdf'")).firstMatch.exists)
-        XCTAssertGreaterThanOrEqual(read.frame.height, 44)
-        read.tap()
+        answer(app, "inbox.accept")
         let review = button(app, "Review")
         XCTAssertTrue(review.waitForExistence(timeout: 20), "both were read")
         review.tap()
@@ -128,6 +131,66 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(inboxLists(), [], "the list went with the cloud")
     }
 
+    @MainActor
+    func testOffInSettingsStaysOffAndTheSwitchAsksAgain_US82_AC13() throws {
+        var app = launch(reports: 1)
+        answer(app, "inbox.accept")
+        XCTAssertTrue(button(app, "Review").waitForExistence(timeout: 20))
+        openSettings(app)
+        press(inboxSwitch(app))
+        expectSwitch(app, on: false)
+        closeSettings(app)
+        XCTAssertTrue(button(app, "Review").waitForNonExistence(timeout: 5))
+
+        app.terminate()
+        app = launch(reports: 2)
+        assertNothingIsOffered(app)
+        openSettings(app)
+        let row = inboxSwitch(app)
+        expectSwitch(app, on: false)
+        press(row)
+        XCTAssertTrue(app.buttons["inbox.accept"].waitForExistence(timeout: 10), "the switch asks in Settings")
+        app.buttons["inbox.cancel"].tap()
+        XCTAssertTrue(app.buttons["inbox.accept"].waitForNonExistence(timeout: 5))
+        expectSwitch(app, on: false)
+        press(row)
+        XCTAssertTrue(app.buttons["inbox.accept"].waitForExistence(timeout: 10))
+        app.buttons["inbox.accept"].tap()
+        expectSwitch(app, on: true)
+    }
+
+    @MainActor
+    func testTheQuestionWaitsForSettingsAndASwipeIsANo_US82_AC10() throws {
+        let app = launch(reports: 1, ["--demo-inbox-slow"])
+        openSettings(app)
+        _ = inboxSwitch(app)
+        expectSwitch(app, on: true)
+        sleep(6)
+        XCTAssertFalse(app.buttons["inbox.accept"].exists, "Settings is up")
+        closeSettings(app)
+        let accept = app.buttons["inbox.accept"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 5), "it opens when Settings closes")
+        app.staticTexts["Read files from your Inbox?"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(accept.waitForNonExistence(timeout: 5))
+        openSettings(app)
+        _ = inboxSwitch(app)
+        expectSwitch(app, on: false)
+    }
+
+    @MainActor
+    func testTheQuestionNeverOpensOffMyHealth_US82_AC10() throws {
+        let app = launch(reports: 1, ["--demo-inbox-slow"])
+        let accept = app.buttons["inbox.accept"]
+        app.tabBars.buttons["Chat"].firstMatch.tap()
+        sleep(12)
+        XCTAssertFalse(accept.exists, "Chat is the tab on screen")
+        XCTAssertTrue(app.tabBars.buttons["Chat"].firstMatch.isHittable, "nothing covers Chat")
+        app.tabBars.buttons["My health"].firstMatch.tap()
+        XCTAssertTrue(accept.waitForExistence(timeout: 5), "it opens on My health")
+        XCTAssertTrue(accept.isHittable)
+    }
+
     /// Opt-in: TEST_RUNNER_INBOX_SHOTS=<folder> writes every Inbox screen, light and at the largest text size.
     /// `InboxShots` draws them dark.
     @MainActor
@@ -146,50 +209,36 @@ final class InboxUITests: XCTestCase {
             }
         }
         try each(2) { app, shoot in
-            openSettings(app)
-            let row = inboxSwitch(app)
-            try shoot("1-switch-off")
-            press(row)
-            XCTAssertTrue(app.buttons["inbox.accept"].waitForExistence(timeout: 5))
-            try shoot("2-card")
+            XCTAssertTrue(app.buttons["inbox.accept"].waitForExistence(timeout: 20))
+            try shoot("1-question")
             app.swipeUp()
             app.swipeUp()
-            try shoot("2-card-end")
-            app.buttons["inbox.cancel"].tap()
-            app.navigationBars["Settings"].buttons["Done"].tap()
-            XCTAssertTrue(app.navigationBars["Settings"].waitForNonExistence(timeout: 5))
-            XCTAssertTrue(scrollTo(button(app, "Upload labs"), in: app))
-            button(app, "Upload labs").tap()
-            XCTAssertTrue(scrollTo(app.buttons["labSource.inbox"], in: app))
-            bringUp(app.buttons["labSource.inbox"], in: app)
-            try shoot("3-chooser")
-        }
-        let app = launch(reports: 2)
-        turnOn(app)
-        XCTAssertTrue(button(app, "Read them").waitForExistence(timeout: 10))
-        app.terminate()
-        try each(2) { app, shoot in
-            XCTAssertTrue(button(app, "Read them").waitForExistence(timeout: 20))
-            try shoot("4-line-backlog")
-            openSettings(app)
-            _ = inboxSwitch(app)
-            try shoot("5-switch-on")
+            try shoot("1-question-end")
         }
         let reading = launch(reports: 2)
-        XCTAssertTrue(button(reading, "Read them").waitForExistence(timeout: 20))
-        button(reading, "Read them").tap()
+        answer(reading, "inbox.accept")
         usleep(900_000)
-        try reading.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appending(path: "6-line-reading-light.png"))
+        try reading.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appending(path: "4-line-reading-light.png"))
         XCTAssertTrue(button(reading, "Review").waitForExistence(timeout: 20))
         reading.terminate()
         try each(2) { app, shoot in
             XCTAssertTrue(button(app, "Review").waitForExistence(timeout: 20))
-            try shoot("7-line-review")
+            try shoot("5-line-review")
             button(app, "Review").tap()
             XCTAssertTrue(button(app, "Don't add these").waitForExistence(timeout: 10))
-            try shoot("8-review")
+            try shoot("6-review")
             app.navigationBars.buttons["Close"].firstMatch.tap()
             XCTAssertTrue(button(app, "Review").waitForExistence(timeout: 10))
+            openSettings(app)
+            _ = inboxSwitch(app)
+            try shoot("2-switch-on")
+            closeSettings(app)
+            XCTAssertTrue(scrollTo(button(app, "Upload labs"), in: app))
+            button(app, "Upload labs").tap()
+            let line = app.staticTexts["labSource.inbox"].firstMatch
+            XCTAssertTrue(scrollTo(line, in: app))
+            bringUp(line, in: app)
+            try shoot("3-chooser")
         }
     }
 }

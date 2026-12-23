@@ -13,6 +13,7 @@ final class MyHealthPresentedTests: XCTestCase {
     private static let creatine = SupplementsView.Row(key: "creatine", name: "Creatine", dose: nil, unit: nil, startedDay: "2026-12-01")
     private static let statin = MyData.MedicineRow(key: "statin", topic: "cholesterol", label: "Statin", status: nil, summary: nil,
                                                    drug: nil, dose: nil, choices: [], typedDose: false)
+    private static let consent = InboxConsent(title: "A question?", paragraphs: [], accept: "Agree", cancel: "Not now")
     private static let card = QuestionCard(id: "weight-sugar", label: "A question", lead: "A lead.", sections: [], sources: [])
 
     private func name(_ state: P) -> String {
@@ -30,6 +31,7 @@ final class MyHealthPresentedTests: XCTestCase {
         case .questionCard(let card): "card.\(card.id)"
         case .addingTest(let pick): "addingTest" + (pick.map { ".\(test($0))" } ?? "")
         case .inboxReview: "inboxReview"
+        case .inboxQuestion: "question"
         case .handingOff(let pick): "handingOff.\(test(pick))"
         case .refusal(let words): "refusal:\(words)"
         }
@@ -41,14 +43,14 @@ final class MyHealthPresentedTests: XCTestCase {
 
     private static let ups: [U] = [.none, .sheet(.sync), .sheet(.settings), .sheet(.labs), .entry(height),
                                    .screening("colorectal"), .supplement(creatine), .sheet(.addSupplement), .medicine(statin),
-                                   .questionCard(card), .addingTest(nil), .addingTest(ferritin), .handingOff(ferritin), .refusal("Up")]
+                                   .questionCard(card), .inboxQuestion(consent), .addingTest(nil), .addingTest(ferritin), .handingOff(ferritin), .refusal("Up")]
     private static let states: [P] = ups.flatMap { [P(up: $0), P(up: $0, held: "Held")] }
     private static let events: [(String, E)] = [
         ("show.sync", .show(.sheet(.sync))), ("show.settings", .show(.sheet(.settings))), ("show.labs", .show(.sheet(.labs))),
         ("show.entry", .show(.entry(height))), ("show.screening", .show(.screening("colorectal"))),
         ("show.supplement", .show(.supplement(creatine))), ("show.addSupplement", .show(.sheet(.addSupplement))),
         ("show.medicine", .show(.medicine(statin))), ("show.card", .show(.questionCard(card))),
-        ("show.addingTest", .show(.addingTest(nil))),
+        ("show.addingTest", .show(.addingTest(nil))), ("show.question", .show(.inboxQuestion(consent))), ("closed.question", .closed(.inboxQuestion)),
         ("refused", .refused("New")), ("picked.Iron", .picked(iron)),
         ("closed.sync", .closed(.sheet(.sync))), ("closed.settings", .closed(.sheet(.settings))), ("closed.labs", .closed(.sheet(.labs))),
         ("closed.entry", .closed(.entry)), ("closed.screening", .closed(.screening)),
@@ -90,6 +92,9 @@ final class MyHealthPresentedTests: XCTestCase {
         "medicine.statin+held:Held x refused": "medicine.statin+held:New", "medicine.statin+held:Held x closed.medicine": "none+held:Held",
         "card.weight-sugar x refused": "card.weight-sugar+held:New", "card.weight-sugar x closed.card": "none",
         "card.weight-sugar+held:Held x refused": "card.weight-sugar+held:New", "card.weight-sugar+held:Held x closed.card": "none+held:Held",
+        "none x show.question": "question", "none+held:Held x show.question": "question+held:Held",
+        "question x refused": "question+held:New", "question x closed.question": "none",
+        "question+held:Held x refused": "question+held:New", "question+held:Held x closed.question": "none+held:Held",
         "addingTest x refused": "addingTest+held:New", "addingTest x picked.Iron": "addingTest.Iron",
         "addingTest x closed.addingTest": "none",
         "addingTest+held:Held x refused": "addingTest+held:New", "addingTest+held:Held x picked.Iron": "addingTest.Iron+held:Held",
@@ -194,6 +199,8 @@ final class MyHealthPresentedTests: XCTestCase {
         for up in Self.ups {
             let drawn: Bool = if case .none = up { false } else if case .handingOff = up { false } else { true }
             XCTAssertEqual(P(up: up).sheetUp, drawn, name(up))
+            XCTAssertEqual(P(up: up).idle, name(up) == "none", "\(name(up)): the Inbox question waits (US-82 AC10)")
+            XCTAssertFalse(P(up: up, held: "Held").idle)
             XCTAssertTrue(P(up: up, held: "Held").sheetUp, "\(name(up)) with a refusal held")
         }
     }

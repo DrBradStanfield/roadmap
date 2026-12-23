@@ -201,9 +201,9 @@ describe('US-07 AC1j: the colonoscopy date picker stays on or after the last scr
     expect(run.writes).toEqual([]);
   });
 
-  it('other date pickers keep their plain ranges: the last-screening picker still offers ten years back', () => {
+  it('other date pickers keep their plain ranges: the last-screening picker still offers twenty years back', () => {
     live(STORED);
-    expect(offered('colorectal_last_date')).toContain('2016-01');
+    expect(offered('colorectal_last_date')).toContain('2006-01');
     expect(offered('colorectal_followup_date').some(m => m.startsWith('2024'))).toBe(false);
   });
 

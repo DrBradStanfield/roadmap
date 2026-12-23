@@ -163,7 +163,7 @@ async function sendPages(...args: Parameters<typeof labImport>) {
 
 type Read = InboxPorts['read'];
 export async function readInbox(units: UnitSystem, info: Parameters<Read>[1], original: Parameters<Read>[2],
-  { inbox, current, timeoutMs }: Parameters<Read>[3]): ReturnType<Read> {
+  { inbox, current, timeoutMs, permitted }: Parameters<Read>[3]): ReturnType<Read> {
   const abort = new AbortController();
   let hidden = document.hidden;
   const { answer, drop } = inboxRead({ current, timeoutMs, hidden: () => hidden }, async wanted => {
@@ -171,9 +171,9 @@ export async function readInbox(units: UnitSystem, info: Parameters<Read>[1], or
     const file = originalFile(info.name, original);
     if (upload.isPdf(file)) await upload.loadPdfReader();
     if (isDocx(file)) await upload.loadZipReader();
-    if (!wanted()) return { failure: 'dropped' };
+    if (!await permitted() || !wanted()) return { failure: 'dropped' };
     const read = await readPages(upload, info.name, file);
-    if (!wanted()) return { failure: 'dropped' };
+    if (!await permitted() || !wanted()) return { failure: 'dropped' };
     if (!read.pages.length) return { failure: read.failed ?? 'unreadable' };
     const sent = await sendPages(read.pages, units, { signal: abort.signal, inbox });
     return { ...sent, pages: { count: read.pages.length, truncated: read.truncated } };

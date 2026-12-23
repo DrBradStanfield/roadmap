@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Consent to send data through Dr Brad's server to Anthropic (App Review 5.1.2(i)).
-/// Change the on-device key version when the wording changes to ask again.
+/// Change the on-device key version when the wording changes to ask again. labUpload stayed v1 when its words
+/// gained the Inbox (Brad 2026-12-24): an earlier yes covers it.
 enum AIConsent: String {
     case chat = "consent.chat.v2"
     case labUpload = "consent.labUpload.v1"
@@ -29,7 +30,7 @@ struct AIConsentView: View {
                     Text(EducationNote.chatConsent)
                     Text(Self.chatSharing)
                 } else {
-                    Text("When you upload a lab report, the app sends the report's text, or a picture of each page that has no text, to read the values on it.")
+                    Text("When you upload a lab report, or put one in your Inbox folder, the app sends the report's text, or a picture of each page that has no text, to read the values on it.")
                     Text("They go through Dr Brad's server to **Anthropic**, the company that makes the Claude AI, which writes the answer. Dr Brad's server keeps none of it.")
                     Text("Anthropic handles it under its terms for business customers: it does not train its AI on it, and it may keep it for a limited time for safety checks.")
                     Text("The values you confirm are saved in your record. If your record syncs with Dropbox or Google Drive, a report you pick from Files is also saved there.")

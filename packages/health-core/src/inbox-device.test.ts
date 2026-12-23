@@ -69,26 +69,6 @@ it.each(['results','acknowledge'])('US-82 AC8 recovers a failed write after %s',
   expect(d.sent).toHaveLength(step === 'results' ? 2 : 1);
 });
 
-it.each([1, 2])('US-82 AC1, AC2 renews consent with a backlog of %i', async count => {
-  const d = device();
-  const s = d.session();
-  await s.run('open');
-  await s.run('enable');
-  if (count === 1) await s.end();
-  else d.account = 'two';
-  const view = inboxView(s.snapshot);
-  expect(view.settings).toEqual({ label: 'Read new files from your Inbox', checked: false });
-  expect(view.consent?.accept).toBe('Turn on');
-  d.count = count;
-  const next = d.session();
-  await next.run('open');
-  await next.run('enable');
-  expect(inboxView(next.snapshot).backlog).toMatchObject(count === 1
-    ? { text: '1 file was already in your Inbox.', label: 'Read it' }
-    : { text: '2 files were already in your Inbox.', label: 'Read them' });
-  expect(d.sent).toEqual([]);
-});
-
 it('US-82 AC6 acknowledges a notice while it is being stored and continues once', async () => {
   const d = device();
   const s = d.session();
@@ -113,18 +93,17 @@ it('US-82 AC6 acknowledges a notice while it is being stored and continues once'
   expect(d.ledger).toEqual(book(s.snapshot));
 });
 
-it.each(['saved', 'declined', 'acknowledge', 'press'] as const)('US-82 AC5 preserves concurrent edits on %s', async action => {
+it.each(['saved', 'declined', 'acknowledge'] as const)('US-82 AC5 preserves concurrent edits on %s', async action => {
   for (let n = 1; n <= 8; n++) {
     const d = device(), s = d.session();
     await s.run('open');
-    if (action === 'press') d.count = 1;
     await s.run('enable');
     d.count = 1;
     if (action === 'acknowledge') d.failure = 'unreadable';
     await s.run('open');
     await s.run('show');
     const store = d.io.store;
-    const additions = Array.from({ length: n }, (_, i) => ({ status: 'backlog' as const, file: file(i + 2) }));
+    const additions = Array.from({ length: n }, (_, i) => ({ status: 'retry' as const, failures: 1, file: file(i + 2) }));
     let conflicts = 0;
     d.io.store = async (next, revision) => {
       if (conflicts < Math.min(n, 2)) {
@@ -136,7 +115,7 @@ it.each(['saved', 'declined', 'acknowledge', 'press'] as const)('US-82 AC5 prese
     };
     await s.run(action === 'saved' ? { type: action, outcome: { values: 1, documents: 0, archived: 0 } } : action);
     expect((d.ledger as ReturnType<typeof book>).entries).toEqual(expect.arrayContaining([
-      ...additions, expect.objectContaining({ file: expect.objectContaining({ id: '1' }), status: action === 'press' ? 'waiting' : 'done' }),
+      ...additions, expect.objectContaining({ file: expect.objectContaining({ id: '1' }), status: 'done' }),
     ]));
   }
 });
@@ -181,17 +160,20 @@ const waitingDevice = async () => {
   return { d, s };
 };
 
-it.each(['erase', 'account', 'damaged'])('US-82 AC1, AC8 clears a stored list after %s while closed, then allows a new Turn on', async how => {
+it.each(['erase', 'account', 'damaged'])('US-82 AC1, AC8 clears a stored list after %s while closed, then follows the record', async how => {
   const { d } = await waitingDevice();
   if (how === 'erase') d.record = { ...d.record, meta: { ...d.record.meta, eraseEpoch: 1 } };
   if (how === 'account') d.account = 'two';
+  if (how !== 'damaged') d.record = { ...d.record, profile: { updatedAt: d.now } };
   if (how === 'damaged') d.ledger = { junk: 1 };
   const s = d.session();
   await s.run('open');
-  expect(d.ledger).toBeNull();
-  expect(inboxView(s.snapshot).consent).toBeTruthy();
-  await s.run('enable');
-  expect(s.snapshot.phase).toBe('idle');
+  if (how !== 'damaged') {
+    expect(d.ledger).toBeNull();
+    expect(inboxView(s.snapshot).ask).toBe(true);
+    await s.run('enable');
+  }
+  expect(s.snapshot.phase).toBe('waiting');
 });
 
 it.each(['unsynced', 'load failed', 'connection lost'])('US-82 AC1, AC8 clears the list on log off when %s', async how => {
@@ -237,4 +219,128 @@ it.each(['server_error', 'invalid answer'])('US-82 AC6 a file that always ends i
   await s.run('open');
   expect(s.snapshot).toMatchObject({ phase: 'notice', reason: 'unreadable' });
   expect(bad).toBe(3);
+});
+
+it.each([true,false])('US-82 AC1 checks Upload labs agreement %s only before any erase', async agreed => {
+  const d = device();
+  let calls = 0;
+  d.io.agreed = () => { calls++; return agreed; };
+  d.count = 1;
+  const first = d.session();
+  await first.run('open');
+  expect(first.snapshot.phase).toBe(agreed ? 'waiting' : 'asking');
+  expect(calls).toBe(1);
+  d.record = { ...d.record, meta: { ...d.record.meta, eraseEpoch: 1 } };
+  for (const stored of [d.ledger, null]) {
+    d.record = { ...d.record, profile: { updatedAt: d.now } };
+    d.ledger = stored;
+    const cold = d.session();
+    await cold.run('open');
+    expect(cold.snapshot.phase).toBe('asking');
+    expect(calls).toBe(1);
+    await cold.run('enable');
+    expect(cold.snapshot.phase).toBe('waiting');
+  }
+});
+
+it('US-82 AC8 off survives relaunch but belongs to one account', async () => {
+  const d = device();
+  d.count = 1;
+  await d.session().end('off');
+  d.io.agreed = () => true;
+  for (const eraseEpoch of [0,1]) {
+    d.record = { ...d.record, meta: { ...d.record.meta, eraseEpoch } };
+    const cold = d.session();
+    await cold.run('open');
+    expect(cold.snapshot.phase).toBe('off');
+    expect(d.trace).not.toContain('list');
+  }
+  d.record = { ...d.record, profile: { updatedAt: d.now } };
+  d.account = 'two';
+  const other = d.session();
+  await other.run('open');
+  expect(other.snapshot.phase).toBe('asking');
+  expect(d.ledger).toBeNull();
+});
+
+it.each(['empty','missing','denied'])('US-82 AC2 folder is %s', async how => {
+  const d = device(), s = d.session();
+  d.io.list = async () => {
+    if (how === 'denied') throw Error();
+    return { files: [], missing: how === 'missing' ? true : undefined };
+  };
+  await s.run('open');
+  expect(s.snapshot.phase).toBe('quiet');
+  expect(d.trace.filter(x => x === 'create')).toHaveLength(how === 'missing' ? 1 : 0);
+  expect(d.sent).toEqual([]);
+});
+
+it.each([0,1])('US-82 AC14 no command bypasses unanswered permission with %i files', async count => {
+  const d = device(), s = d.session();
+  d.count = count;
+  await s.run('open');
+  for (const action of ['open','show','switch','closed','declined','acknowledge',
+    { type: 'saved', outcome: { values: 0, documents: 0, archived: 0 } }, 'enable'] as const) {
+    d.io.write = () => false;
+    await s.run(action);
+    expect(d.sent).toEqual([]);
+    expect(d.trace).not.toContain('download');
+    expect(d.review).toBeNull();
+  }
+  expect(s.snapshot.phase).toBe('storageError');
+});
+
+it('US-82 AC14 another tab switches off during conversion', async () => {
+  const d = device(), s = d.session();
+  d.count = 1;
+  d.io.agreed = () => true;
+  d.io.read = async (_account, _file, _original, options) => {
+    await d.session().end('off');
+    expect(await options.permitted()).toBe(false);
+    return { failure: 'dropped' };
+  };
+  await s.run('open');
+  expect(d.trace).toContain('hash');
+  expect(d.ledger).toBeNull();
+  expect(d.sent).toEqual([]);
+});
+
+it.each([false, undefined])('US-82 AC14 refreshed permission %s closes review', async inbox => {
+  const { d, s } = await waitingDevice();
+  await s.run('show');
+  expect(d.review).toBeTruthy();
+  d.record = { ...d.record, profile: { ...d.record.profile, inbox } };
+  expect(s.snapshot.phase).toBe(inbox === false ? 'off' : 'quiet');
+  expect(d.review).toBeNull();
+  expect(d.ledger).toBeNull();
+});
+
+it('US-82 AC14 a failed off write stops the session and reports the error', async () => {
+  const { d, s } = await waitingDevice();
+  d.io.write = () => false;
+  await s.end('off');
+  d.count++;
+  await s.run('open');
+  expect(inboxView(s.snapshot).storageError).toBeTruthy();
+  expect(d.sent).toHaveLength(1);
+  expect(d.ledger).toBeNull();
+});
+
+it('US-82 AC8 the first list must land before downloading', async () => {
+  const d = device(), s = d.session();
+  d.count = 1;
+  d.io.store = async () => { throw Error(); };
+  await s.run('open');
+  await s.run('enable');
+  expect(s.snapshot.phase).toBe('storageError');
+  expect(d.trace).not.toContain('download');
+});
+
+it.each(['phone', 'web'] as const)('US-82 AC2 unsupported listings do not prompt on %s', async platform => {
+  const d = device(), s = d.session();
+  d.io.platform = platform;
+  d.io.list = async () => ({ files: [{ ...file(1), name: platform === 'phone' ? 'a.exe' : 'a.zip' }, { ...file(2), size: 1e9 }] });
+  await s.run('open');
+  expect(s.snapshot.phase).toBe('quiet');
+  expect(d.trace).not.toContain('download');
 });
