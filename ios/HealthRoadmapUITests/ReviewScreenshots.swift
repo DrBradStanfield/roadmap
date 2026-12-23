@@ -13,6 +13,7 @@ final class ReviewScreenshots: XCTestCase {
             throw XCTSkip("Run by ios/scripts/review-shots.sh, which seeds the record.")
         }
         continueAfterFailure = true
+        // Set it as TEST_RUNNER_REVIEW_SUPPLEMENTS: xcodebuild passes on only that prefix.
         if ProcessInfo.processInfo.environment["REVIEW_SUPPLEMENTS"] == "1" { return supplements() }
         launch()
         guard app.tabBars.buttons["My health"].waitForExistence(timeout: 20) else {

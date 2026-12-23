@@ -1,5 +1,6 @@
 import Foundation
 
+/// Never retry or limit here: the server retries, and the engine limits what runs at once.
 struct LabReadSender: Sendable {
     static let path = "/api/app/v1/lab-read"
 

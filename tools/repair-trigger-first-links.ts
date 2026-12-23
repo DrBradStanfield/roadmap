@@ -1,4 +1,5 @@
 #!/usr/bin/env tsx
+// Dry run by default, --execute writes: npx tsx --env-file=.env tools/repair-trigger-first-links.ts
 import { pathToFileURL } from 'url';
 import { createClient } from '@supabase/supabase-js';
 import { requireMergedCode } from './write-gate.mjs';

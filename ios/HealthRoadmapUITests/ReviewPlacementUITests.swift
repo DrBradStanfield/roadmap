@@ -63,6 +63,7 @@ final class ReviewPlacementUITests: XCTestCase {
         }
         let app = XCUIApplication()
         app.launchArguments = ["--demo-record", "--ui-testing"]
+        // Set it as TEST_RUNNER_REVIEW_TEXT_SIZE, e.g. UICTContentSizeCategoryAccessibilityXXXL.
         let textSize = ProcessInfo.processInfo.environment["REVIEW_TEXT_SIZE"]
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()

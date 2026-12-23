@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Usage: node tools/md-artifact.mjs <file.md>. Publish the page it writes in .artifacts/ to the `artifact:` URL in
+// the file's front matter; on a first publish, add that line afterwards.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -210,7 +212,7 @@ window.__LINKS__ = JSON.parse(${linksJson});</script>
     doc.appendChild(pre);
     return;
   }
-  // Relative links: the build mapped each target path to a URL (see header).
+  // Relative links: the build mapped each target path to a URL.
   // Only Markdown link tokens change, so code, code spans, images and raw HTML
   // (including <a href>) keep exactly what the .md says.
   // linkHook: tools/md-artifact-links.mjs, inlined as source.

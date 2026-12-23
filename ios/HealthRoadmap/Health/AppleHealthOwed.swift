@@ -18,6 +18,7 @@ final class OwedPay {
                    settled: @escaping @MainActor () -> Void) async -> Bool {
         await drain(deadline)
         do {
+            // First by the sync ids owed, so each id leaves only when its own sample went; then by source, for any never listed.
             let paid = await pay(erasing: deadline, drain: drain, settled: settled)
             let asked = try await client.deleteOwnSamples()
             // Clear unreadable owed data only after asking Health to delete every kind the app writes.
