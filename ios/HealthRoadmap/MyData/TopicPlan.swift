@@ -26,14 +26,8 @@ enum HealthTopic: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The Apple Health cards in this topic (US-56 AC6): sleep under Sleep; VO2 max, resting
-    /// heart rate and steps under Fitness (no heart rate card, Brad round 4).
     var liveMetrics: [LiveMetric] {
-        switch self {
-        case .sleep: [.sleep]
-        case .fitness: [.vo2Max, .restingHeartRate, .steps]
-        default: []
-        }
+        AppleHealthDisplay.order.filter { $0.display.topic == self }
     }
 
     /// The heading's symbol and tint. Its words are the engine's (`HealthPage.title`, US-73 AC23).

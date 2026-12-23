@@ -1,6 +1,3 @@
-// The plan's weight, HbA1c and blood pressure cards (untangle lead A2-2), moved verbatim from
-// generateSuggestions (suggestions.ts), with the weight medicine trigger the form also reads. The lipid lab
-// cards sit between the HbA1c and blood pressure cards in the plan, so the builder returns the two groups apart.
 import type { HealthInputs, HealthResults, Suggestion } from './types';
 import { MAX_GLP1_DRUG } from './types';
 import { BP_TIER_LABEL, bpTier, isBpRaised } from './bp-tier';
@@ -23,25 +20,18 @@ const LIPID_RISK_ENHANCING: Record<LipidMarker['kind'], { line: number; reason: 
   ldl: { line: LDL_THRESHOLDS.high, reason: 'elevated LDL cholesterol' },
 };
 
-/** Whether the weight and diabetes medication cascade is on, and why. */
 export interface WeightMedicationTrigger {
   on: boolean;
-  /** The raised markers beside the BMI, in the plan's words. Empty when off. */
+  /** Raised markers beside the BMI, in the plan's words. Empty when off. */
   reasons: string[];
 }
 
-/**
- * The cascade's trigger (US-06 AC6): BMI 25 or more with a raised marker, or
- * an elevated BMI category with a BMI over 28. A healthy waist does not block
- * a raised marker. The plan and the input form both read it, so the form never
- * recommends what the plan does not (US-06 AC5). Pass the validated inputs
- * and the results the plan was computed from.
- */
+/** Pass validated inputs and the results computed from them in both the plan and the form.
+ *  A healthy waist does not block a raised marker at BMI 25 or more. */
 export function weightMedicationTrigger(inputs: HealthInputs, results: HealthResults): WeightMedicationTrigger {
   const { bmi, waistToHeightRatio: whr } = results;
   if (bmi === undefined || bmi < BMI_THRESHOLDS.overweight) return { on: false, reasons: [] };
   const reasons: string[] = [];
-  // A diabetic-range HbA1c is named as such, matching its urgent card (Brad 2026-11-06, US-06 AC6).
   if (inputs.hba1c !== undefined && inputs.hba1c >= HBA1C_THRESHOLDS.prediabetes) {
     reasons.push(inputs.hba1c >= HBA1C_THRESHOLDS.diabetes ? HBA1C_DIABETES_REASON : HBA1C_PREDIABETES_REASON);
   }
@@ -53,10 +43,9 @@ export function weightMedicationTrigger(inputs: HealthInputs, results: HealthRes
   return { on: reasons.length > 0 || (isBmiElevated(results.bmiCategory) && bmi > BMI_WEIGHT_MEDICINE_ALONE), reasons };
 }
 
-/** "a BMI of {bmi}{ and {reasons}}": the GLP-1 card names the trigger's reasons. */
 const weightWho = (bmi: number, reasons: string[]) => `a BMI of ${bmi}${reasons.length > 0 ? ` and ${joinWithAnd(reasons)}` : ''}`;
 
-/** The metabolic cards, in two groups: `weightAndHba1c` stand after the lifestyle cards, `bloodPressure` after the lipid lab cards. */
+/** In the plan, lipid lab cards go between these groups. */
 export interface MetabolicSuggestions {
   weightAndHba1c: Suggestion[];
   bloodPressure: Suggestion[];
@@ -66,19 +55,14 @@ export function buildMetabolicSuggestions(ctx: SuggestionContext): MetabolicSugg
   return { weightAndHba1c: weightAndHba1cCards(ctx), bloodPressure: bloodPressureCards(ctx) };
 }
 
-/** The weight medicine cards (the cascade, or one card without tracked medicines), then the HbA1c cards. */
 function weightAndHba1cCards({ inputs, results, medications, weightMeds, shown }: SuggestionContext): Suggestion[] {
   const suggestions: Suggestion[] = [];
 
-  // GLP-1 weight management: the cascade when medications are tracked,
-  // one standalone suggestion when they are not. Both read one trigger.
   if (weightMeds.on) {
-    // One text for the cascade's first step and the standalone card.
     const glp1Text = glp1CardText(results.bmi!, weightMeds.reasons, weightWho(results.bmi!, weightMeds.reasons));
     if (!medications) {
       suggestions.push({ id: 'weight-glp1', category: 'medication', priority: 'attention', title: 'Consider discussing a weight management medication with your doctor', description: glp1Text });
     } else {
-      // Weight & diabetes medication cascade (GLP-1 → its dose if not recorded → escalate → SGLT2i)
       const stepCards: Record<WeightStep, [priority: Suggestion['priority'], title: string, text: string]> = {
         glp1: ['attention', 'Consider discussing a GLP-1 medication with your doctor', glp1Text],
         'glp1-dose': ['attention', 'Add your GLP-1 dose', doseCardText('GLP-1', medications.glp1?.drug === MAX_GLP1_DRUG ? null : 'Tirzepatide')],
@@ -93,8 +77,7 @@ function weightAndHba1cCards({ inputs, results, medications, weightMeds, shown }
     }
   }
 
-  // HbA1c suggestions (thresholds in mmol/mol IFCC). A normal HbA1c gets no
-  // card: its result row says so (Brad 2026-11-23, US-07 AC18).
+  // Thresholds in mmol/mol IFCC.
   if (inputs.hba1c !== undefined) {
     if (inputs.hba1c >= HBA1C_THRESHOLDS.diabetes) {
       suggestions.push({
@@ -118,22 +101,20 @@ function weightAndHba1cCards({ inputs, results, medications, weightMeds, shown }
   return suggestions;
 }
 
-/** The blood pressure tier cards. */
 function bloodPressureCards({ inputs, results, potassiumSafe, weightMeds, bare }: SuggestionContext): Suggestion[] {
   const suggestions: Suggestion[] = [];
 
-  // Blood pressure (mmHg — same in both systems)
+  // Units: mmHg.
   if (inputs.systolicBp !== undefined && inputs.diastolicBp !== undefined) {
     const sys = inputs.systolicBp;
     const dia = inputs.diastolicBp;
 
-    // Build conditional lifestyle paragraphs for stage 1 & 2
     const bpExtraParagraphs: string[] = [];
     if (potassiumSafe) {
       bpExtraParagraphs.push('Increase potassium-rich foods (3,500–5,000mg/day).');
     }
     if (weightMeds.on) {
-      // The GLP-1 sentence names medicines, so it needs a known adult age (US-07 AC6).
+      // The GLP-1 sentence names medicines, so it needs a known adult age.
       bpExtraParagraphs.push(`Weight loss is one of the most effective ways to lower blood pressure. Even a 5% reduction can make a meaningful difference.${medicinesShown(results) ? ' GLP-1 medications (Tirzepatide, Semaglutide) can assist with both weight loss and blood pressure reduction.' : ''}`);
     }
     const bpExtra = bpExtraParagraphs.length > 0 ? '\n\n' + bpExtraParagraphs.join('\n\n') : '';

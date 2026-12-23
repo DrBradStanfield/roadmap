@@ -1,11 +1,4 @@
-// Mobile-only commit affordance. iOS numeric keypads have no Enter/Done key
-// and tapping outside an input on a phone is awkward, so blur-based auto-save
-// is unreliable on touch. Two variants share styling via the CSS in styles.css:
-//   - `matrix`  → matrix header (.bt-commit-tick), one per dirty matrix.
-//   - `inline`  → next to a longitudinal input (.commit-tick-inline), one per
-//                 dirty field (weight, BP, PSA).
-// `onMouseDown.preventDefault()` keeps focus on the input so the soft keypad
-// stays up after the user taps the tick.
+// iOS numeric keypads have no Enter/Done key, so blur-based auto-save is unreliable on touch.
 
 import type React from 'react';
 
@@ -17,6 +10,7 @@ interface CommitTickButtonProps {
 
 export function CommitTickButton({ ariaLabel, onClick, variant = 'inline' }: CommitTickButtonProps) {
   const className = variant === 'matrix' ? 'bt-commit-tick' : 'commit-tick-inline';
+  // Keep focus on the input so the soft keypad stays up after tapping the tick.
   const handleMouseDown = (e: React.MouseEvent) => e.preventDefault();
   return (
     <button

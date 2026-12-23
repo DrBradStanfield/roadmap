@@ -1,10 +1,7 @@
-// Test support: what a cloud save does after it fails with `error`, read through RecordSession's public behaviour.
-// 'other' when a retry is owed (`retryDue`); 'auth' when only a new sign-in mends it, so none is. Imported by tests only.
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { RecordSession } from '@roadmap/health-core/record-session';
 import type { RecordHost } from '@roadmap/health-core/record-host';
 
-/** A cloud whose record writes fail with `error` once armed. */
 class FailingCloud extends MemoryAdapter {
   armed = false;
   constructor(private readonly error: unknown) { super(new MemoryCloud()); }
@@ -14,6 +11,7 @@ class FailingCloud extends MemoryAdapter {
   }
 }
 
+// 'other' means a retry is owed. 'auth' means no retry until a new sign-in.
 export async function saveCauseOf(error: unknown): Promise<'auth' | 'other'> {
   const store = new FailingCloud(error);
   const host: RecordHost = {

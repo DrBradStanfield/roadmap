@@ -1,7 +1,4 @@
-/**
- * Human-readable follow-up information for abnormal screening results.
- * Keyed by "{screeningType}_{method}".
- */
+/** Keyed by "{screeningType}_{method}". */
 export const SCREENING_FOLLOWUP_INFO: Record<string, { followupName: string; abnormalMeans: string; opening?: string }> = {
   colorectal_fit_annual: { followupName: 'colonoscopy', abnormalMeans: 'positive FIT test' },
   colorectal_colonoscopy_10yr: { followupName: 'repeat colonoscopy', abnormalMeans: 'polyps found on colonoscopy' },

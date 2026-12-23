@@ -1,12 +1,9 @@
-// The synthetic records My data's characterisation tests feed both clients (US-62 AC45, AC48): ten
-// years of values, corrections, limits, a half-pair blood pressure, a day after today, both sexes,
-// no sex, a minor, no height, both unit systems. Built through the iPhone engine's own edits.
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { applyEdit, newRecord } from '../../../ios/engine/my-data';
 
-// The same calendar day, 15 Nov, in UTC, America/Los_Angeles and Pacific/Auckland (CI's zones),
-// so the weight dated 16 Nov is after today in all three.
+// Keep the same calendar day in UTC, America/Los_Angeles and Pacific/Auckland
+// so tomorrow's weight is after today in all three.
 export const NOW = '2026-11-15T09:00:00.000Z';
 export const at = (ago: number) => new Date(Date.parse(NOW) - ago * 86_400_000).toISOString().slice(0, 10);
 
@@ -18,7 +15,6 @@ export function apply(file: RoadmapFile, edit: EditIn): RoadmapFile {
 }
 const idOf = (file: RoadmapFile, metric: string, day: string) =>
   [...file.measurements, ...file.labValues].find((r) => ('metricType' in r ? r.metricType : r.metricName) === metric && r.recordedAt.startsWith(day) && (r.status ?? 'active') === 'active')!.id;
-/** A row printed as a limit, pushed as an import would leave it (the app's adds take no comparator). */
 function limit(file: RoadmapFile, metric: string, value: number, comparator: Comparator, day: string): RoadmapFile {
   const like = [...file.measurements, ...file.labValues].find((r) => ('metricType' in r ? r.metricType : r.metricName) === metric);
   if (!like) throw new Error(`no ${metric} row to copy`);
@@ -26,9 +22,7 @@ function limit(file: RoadmapFile, metric: string, value: number, comparator: Com
   return 'metricType' in row ? { ...file, measurements: [...file.measurements, row] } : { ...file, labValues: [...file.labValues, row] };
 }
 
-/** A man, metric, 180 cm: ten years of monthly weight and blood pressure, quarterly LDL and HbA1c,
- *  a recent month of weights, the newest weight corrected, an LDL limit, a half-pair newest
- *  pressure, a weight dated after today, and an extra lab test with a limit. */
+// Metric, height in cm.
 export function decade(): RoadmapFile {
   let file = apply(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1965, height: 180 } as EditIn);
   for (let m = 120; m >= 2; m--) {
@@ -55,7 +49,7 @@ export function decade(): RoadmapFile {
   return file;
 }
 
-/** A woman in US units, a few values each, a pressure whose bottom half is a limit. */
+// US units.
 export function sparseWoman(): RoadmapFile {
   let file = apply(newRecord(NOW, 'phone', 'en-US', 'America/New_York'), { kind: 'profile', sex: 'female', birthYear: 1980, height: 65 } as EditIn);
   for (const [metric, a, b] of [['weight', 70, 68], ['ldl', 3.1, 2.8], ['hdl', 1.4, 1.5], ['triglycerides', 1.2, 1.0], ['lpa', 40, 45]] as const) {
@@ -68,14 +62,12 @@ export function sparseWoman(): RoadmapFile {
   return { ...file, measurements: file.measurements.map((r) => (r.metricType === 'diastolic_bp' && r.recordedAt.startsWith(at(1)) ? { ...r, comparator: '<' as const } : r)) };
 }
 
-/** No sex and no height: no plan, nothing to grade a weight by. */
 function noSexNoHeight(): RoadmapFile {
   let file = apply(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', birthYear: 1970 } as EditIn);
   for (const [metric, v, ago] of [['weight', 82, 50], ['weight', 81, 7], ['ldl', 4.2, 30], ['apob', 1.1, 30]] as const) file = apply(file, { kind: 'add', metric, value: v, day: at(ago) });
   return file;
 }
 
-/** A known minor: no adult lines. */
 function minor(): RoadmapFile {
   let file = apply(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 2013, height: 160 } as EditIn);
   for (const [metric, v, ago] of [['weight', 55, 40], ['weight', 57, 6], ['ldl', 2.4, 6]] as const) file = apply(file, { kind: 'add', metric, value: v, day: at(ago) });

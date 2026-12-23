@@ -2,27 +2,26 @@ import type { FileMedicationRecord as Row } from './medication-record';
 import { recordMedicineRows } from './record-medicine-rows';
 import type { RecordDrugKey } from './record-writes';
 
-// Ordered combinations consume their components, including a repeated generic beside a brand.
 export const HEALTH_RECORDS_MEDICATIONS = [
-  ['bempedoic_acid', 'bempedoic_acid_ezetimibe', 'bempedoic acid + ezetimibe', 'Nexlizet'], // approved 2026-12-14
-  ['ezetimibe', 'ezetimibe', 'ezetimibe + simvastatin', 'Vytorin'], // approved 2026-12-14
-  ['statin', 'atorvastatin', 'atorvastatin', 'Lipitor'], // approved 2026-12-14
-  ['statin', 'pitavastatin', 'pitavastatin', 'Livalo', 'Zypitamag'], // approved 2026-12-14
-  ['statin', 'pravastatin', 'pravastatin', 'Pravachol'], // approved 2026-12-14
-  ['statin', 'rosuvastatin', 'rosuvastatin', 'Crestor', 'Ezallor Sprinkle'], // approved 2026-12-14
-  ['statin', 'simvastatin', 'simvastatin', 'Zocor', 'FloLipid'], // approved 2026-12-14
-  ['ezetimibe', 'ezetimibe', 'ezetimibe', 'Zetia'], // approved 2026-12-14
-  ['bempedoic_acid', 'bempedoic_acid', 'bempedoic acid', 'Nexletol'], // approved 2026-12-14
-  ['pcsk9i', 'yes', 'evolocumab', 'Repatha'], // approved 2026-12-14
-  ['pcsk9i', 'yes', 'alirocumab', 'Praluent'], // approved 2026-12-14
-  ['pcsk9i', 'yes', 'inclisiran', 'Leqvio'], // approved 2026-12-14
-  ['glp1', 'tirzepatide', 'tirzepatide', 'Mounjaro', 'Zepbound'], // approved 2026-12-14
-  ['glp1', 'semaglutide_injection', 'semaglutide', 'Ozempic', 'Wegovy'], // approved 2026-12-14
-  ['glp1', 'semaglutide_oral', 'semaglutide', 'Rybelsus'], // approved 2026-12-14
-  ['glp1', 'dulaglutide', 'dulaglutide', 'Trulicity'], // approved 2026-12-14
-  ['sglt2i', 'empagliflozin', 'empagliflozin', 'Jardiance'], // approved 2026-12-14
-  ['sglt2i', 'dapagliflozin', 'dapagliflozin', 'Farxiga'], // approved 2026-12-14
-  ['sglt2i', 'canagliflozin', 'canagliflozin', 'Invokana'], // approved 2026-12-14
+  ['bempedoic_acid', 'bempedoic_acid_ezetimibe', 'bempedoic acid + ezetimibe', 'Nexlizet'],
+  ['ezetimibe', 'ezetimibe', 'ezetimibe + simvastatin', 'Vytorin'],
+  ['statin', 'atorvastatin', 'atorvastatin', 'Lipitor'],
+  ['statin', 'pitavastatin', 'pitavastatin', 'Livalo', 'Zypitamag'],
+  ['statin', 'pravastatin', 'pravastatin', 'Pravachol'],
+  ['statin', 'rosuvastatin', 'rosuvastatin', 'Crestor', 'Ezallor Sprinkle'],
+  ['statin', 'simvastatin', 'simvastatin', 'Zocor', 'FloLipid'],
+  ['ezetimibe', 'ezetimibe', 'ezetimibe', 'Zetia'],
+  ['bempedoic_acid', 'bempedoic_acid', 'bempedoic acid', 'Nexletol'],
+  ['pcsk9i', 'yes', 'evolocumab', 'Repatha'],
+  ['pcsk9i', 'yes', 'alirocumab', 'Praluent'],
+  ['pcsk9i', 'yes', 'inclisiran', 'Leqvio'],
+  ['glp1', 'tirzepatide', 'tirzepatide', 'Mounjaro', 'Zepbound'],
+  ['glp1', 'semaglutide_injection', 'semaglutide', 'Ozempic', 'Wegovy'],
+  ['glp1', 'semaglutide_oral', 'semaglutide', 'Rybelsus'],
+  ['glp1', 'dulaglutide', 'dulaglutide', 'Trulicity'],
+  ['sglt2i', 'empagliflozin', 'empagliflozin', 'Jardiance'],
+  ['sglt2i', 'dapagliflozin', 'dapagliflozin', 'Farxiga'],
+  ['sglt2i', 'canagliflozin', 'canagliflozin', 'Invokana'],
 ] as const;
 
 export const word = (pattern: string) => new RegExp('(?:^|[^\\p{L}\\p{M}])(?:' + pattern + ')(?![\\p{L}\\p{M}])', 'iu');
@@ -63,7 +62,7 @@ function recognizedIngredients(r: Row) {
   return ingredients;
 }
 
-// Only a unique generic identifies a drug without a form. Semaglutide needs a resolved form.
+// Semaglutide needs a resolved form to identify a single drug.
 const uniqueGenerics = table.filter(t => !table.some(other => other !== t && other.generic === t.generic));
 
 export function stopBlockers(r: Row) {
@@ -114,7 +113,7 @@ function strength(r: Row, name: string, key: RecordDrugKey, drugs: string[], com
   const clear = !/\b(?:pens?|vials?|ml|litres?|liters?|per|dose|injection|solution|suspension)\b|\d\s*(?:mg\s*)?(?:[-–—]|to)\s*\d|mg\s*\/\s*(?:\d*\.?\d*\s*)?(?:ml|dose|l)\b/i.test(name);
   const mg = strengths[0];
   const embedded = word('half|twice|two|every\\s+other\\s+day|weekly|alternate\\s+days|thrice').test(name);
-  // Compare decimal strings before converting so even sub-ulp deviations cannot round onto a listed dose.
+  // Compare decimal strings before converting so small deviations cannot round onto a listed dose.
   const dose = clear && !embedded && !combination && key !== 'glp1' && key !== 'pcsk9i' && strengths.length === 1
     && !/[/%<>≤≥\d]/.test(name.replace(/\d+(?:\.\d+)?\s*mg/i, ''))
     && listed.some((n) => String(n) === mg.replace(/\.0+$/, '')) && consistent(r, Number(mg)) ? Number(mg) : null;
@@ -122,7 +121,7 @@ function strength(r: Row, name: string, key: RecordDrugKey, drugs: string[], com
   return { key, drugs, dose, information, label: dose ? 'Strength from your record: confirm your dose' : null };
 }
 
-// Accept only an affirmative single daily instruction. A contradictory structured field vetoes free text.
+// A contradictory structured field vetoes free text.
 function consistent(r: Row, mg: number) {
   if (r.codes.some(({ display }) => display && mgStrengths(display).some(s => s.replace(/\.0+$/, '') !== String(mg)))) return false;
   const fields = new Map(r.directions.map((d) => [d.path, d.value]));

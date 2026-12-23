@@ -30,6 +30,8 @@ export const IPHONE_INPUTS = {
     'chat-edit-dose.ts', 'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
     'chat-payload.ts', 'chat-save.ts', 'chat-session.ts', 'escalation-options.ts',
   ],
+  /** The person's own apple-health.json (US-81): its rules and its erase, read by ios/engine/apple-health-days.ts. */
+  appleHealth: ['apple-health-erase.ts', 'apple-health-file.ts'],
   /** Cloud sync and the phone's record session: adapters, merge-on-write, erase. */
   cloud: [
     'adapter.ts', 'drive-rest-files.ts', 'drive-rest-record.ts', 'drive-rest.ts',

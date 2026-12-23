@@ -1,8 +1,5 @@
-/**
- * The confirm card for one subscription change (US-59). Nothing changes
- * until the customer presses Confirm; the card then shows the outcome in
- * plain words. Text only (no HTML from the server is rendered).
- */
+// Nothing changes until the customer presses Confirm.
+// Text only. Never render HTML from the server.
 import { cardLines, cardTitle, resultText } from '../lib/subscription-card';
 import type { SubscriptionCardState } from '../hooks/useChatState';
 

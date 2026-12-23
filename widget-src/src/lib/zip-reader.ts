@@ -1,12 +1,7 @@
-/**
- * JSZip, which reads a ZIP and a .docx, is a lazy chunk of the upload code: a photo or PDF upload never fetches it
- * (US-12 AC33). The upload fetches it before a run reads anything, for a pick with a ZIP or a .docx (useUploadFlow
- * `begin`), so one that will not load refuses the run as the PDF reader does. After a failed fetch, the chunk by its
- * fixed name under a new URL beside this chunk (retrying-import.ts).
- */
+// Load only for a ZIP or .docx, before the run reads anything; refuse the run if it fails.
 import { retryingImport, retryUrl } from './retrying-import';
 
-/** The chunk's built file (chunkFileNames in vite.config.shopify-prod.ts; Pages hashes it, vite.shared.ts lazyChunkNames). */
+// Must match Shopify's chunk filename; lazyChunkNames rewrites this literal for Pages' hashed build.
 const ZIP_CHUNK = 'health-plan-v2-jszip.js';
 
 export const zipReader = retryingImport<typeof import('./jszip')>(

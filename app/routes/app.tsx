@@ -15,8 +15,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export default function App() {
   const { apiKey } = useLoaderData<typeof loader>();
 
-  // The @shopify/shopify-app-react-router AppProvider initializes App Bridge, which registers the
-  // Polaris web components (`s-*`) the admin routes render. No Polaris React context is needed.
+  // Admin routes rely on Shopify's AppProvider for Polaris web components (`s-*`).
   return (
     <AppProvider apiKey={apiKey}>
       <NavMenu>
@@ -30,7 +29,7 @@ export default function App() {
   );
 }
 
-// Shopify needs Remix to catch some thrown responses, so that their headers are included in the response.
+// Shopify needs React Router to catch some thrown responses so their headers are included.
 export function ErrorBoundary() {
   return boundary.error(useRouteError());
 }

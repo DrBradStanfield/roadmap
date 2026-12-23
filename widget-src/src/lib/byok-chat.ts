@@ -1,22 +1,5 @@
-/**
- * BYOK chat — the standalone (GitHub Pages / self-host) replacement for
- * chat-api.ts, swapped in by the vite resolveId redirect (same mechanism as
- * upload-api.ts → byok-upload.ts). Identical export surface, different transport:
- *
- *   Shopify widget:  browser → app proxy → Fly → Claude (Brad pays, capped)
- *   Standalone:      browser → api.anthropic.com DIRECT with the USER's key
- *
- * Local-first to the bone: the API key lives in localStorage on THIS device
- * only (never written to the user's cloud file — secrets don't belong in
- * Drive), conversations live in localStorage too, and no server of Brad's
- * ever sees a message. Costs land on the user's own Anthropic account.
- *
- * Deliberate difference from the website chat: no knowledge-base routing and
- * a compact system prompt. The server chat's prompt + Brad's algorithm doc
- * are server-held IP — bundling them into a public JS file would publish
- * them. The BYOK chat is a "your plan" assistant grounded in the user's own
- * data; for the full cited experience the copy points at drstanfield.com.
- */
+// Keep the API key on this device. Never write it to the user's cloud file.
+// Bundling the server prompt and algorithm would publish them.
 import { buildChatContextJson, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE, LIMIT_CHAT_RULE } from '@roadmap/health-core/chat-context';
 import { CHAT_TOOLS } from '@roadmap/health-core/chat-tools';
 import { withRoadmapRound, type ChatTurnMessage } from '@roadmap/health-core/run-roadmap';
@@ -30,13 +13,8 @@ import { chatAskedUnder } from './chat-erase';
 import { askReplyMark, saveExchange } from './chat-history-save';
 import { recordFailure } from './error-diagnostics';
 import { ByokAnthropicError, callAnthropicDirectRaw } from './byok-anthropic';
-// Types come from chat-api.ts, the one home callers compile against. `import
-// type` is erased, so the Shopify transport never enters the Pages bundle.
 import type { ChatDelta, ChatGate, ChatListResult, ChatMessage, ChatSent, ReplyMark, SendMessageResult } from './chat-api';
 
-// ---------------------------------------------------------------------------
-// API key (this device only)
-// ---------------------------------------------------------------------------
 
 import { BYOK_KEY as KEY_STORAGE } from './browser-keys';
 
@@ -44,7 +22,6 @@ export function getAnthropicKey(): string | null {
   return safeGetItem(KEY_STORAGE);
 }
 
-/** Chat gate — see chat-api.ts for the contract. Always present on standalone. */
 export function getChatGate(): ChatGate | null {
   return {
     needsKey: !getAnthropicKey(),
@@ -54,7 +31,7 @@ export function getChatGate(): ChatGate | null {
         return 'That doesn’t look like an Anthropic API key (they start with "sk-ant-").';
       }
       safeSetItem(KEY_STORAGE, trimmed);
-      // safeSetItem swallows quota/sandbox errors — verify the write stuck.
+      // `safeSetItem` swallows quota and sandbox errors. Verify the write stuck.
       return getAnthropicKey() === trimmed ? null : 'Could not save the key on this device.';
     },
     clearKey(): void {
@@ -63,27 +40,19 @@ export function getChatGate(): ChatGate | null {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Conversation store — the user's own cloud (chat-history.json, Phase 6)
-// ---------------------------------------------------------------------------
-// History persists through the shared ChatHistoryStore over whichever backend
-// the user connected; the device-only tier syncs the same file through the
-// localStorage adapter. getChatHistory() never rejects (best-effort by
-// construction — see chat-history-access.ts): if the store isn't available,
-// chat still answers, it just doesn't remember.
 
-/** No store is a failed read, never an empty list, so the next open reads again (US-15 AC64a, AC69). */
+// No store is a failed read, never an empty list. The next open must read again.
 export async function listConversations(): Promise<ChatListResult | null> {
   const store = await getChatHistory();
   return store ? { conversations: store.listConversations(), isGuest: false } : null;
 }
 
-/** chat-api's union (N2): no store, or a read that throws, is 'failed', never an empty thread a send could go out from. */
+// A failed read must never look like an empty thread a send could go out from.
 export async function loadConversation(conversationId: string): Promise<ChatMessage[] | 'failed'> {
   try {
     return (await getChatHistory())?.getMessages(conversationId) ?? 'failed';
   } catch {
-    return 'failed'; // nothing logged: the error can quote chat text (Codex R1)
+    return 'failed'; // Never log the error. It can quote chat text.
   }
 }
 
@@ -94,22 +63,12 @@ export async function deleteConversation(conversationId: string): Promise<boolea
     await store.deleteConversation(conversationId);
     return true;
   } catch {
-    return false; // cloud write failed — the list will still show it
+    return false; // A failed cloud write leaves the conversation in the list.
   }
 }
 
-// ---------------------------------------------------------------------------
-// Direct Anthropic call
-// ---------------------------------------------------------------------------
 
-// Deliberately NOT the website chat's model (health-core models.ts CHAT_MODEL,
-// a Sonnet): here the user pays with their own key, and Haiku keeps a typical
-// chat under a cent. Haiku 5.5 since 2026-10-16, thinking off as on Haiku 4.5;
-// modelParams gives its body shape (US-15 AC34).
 const CHAT_MODEL = 'claude-haiku-5-5';
-// Haiku 5.5 counts about 30% more tokens, and a reply with several edits and
-// prose must fit; unused tokens are not billed. A cut-off reply is kept, as on
-// the website chat.
 const CHAT_MAX_TOKENS = 2048;
 
 const SYSTEM_PROMPT = `You are the chat assistant inside "Health Plan by Dr Brad", a preventative-health planning app by Dr Brad Stanfield (GP, drstanfield.com). The user runs this app on their own infrastructure with their own AI key.
@@ -140,38 +99,26 @@ export async function sendMessage(
   message: string,
   conversationId?: string | null,
   guestInputs?: Record<string, unknown> | null,
-  // The shared hook's history, delta callback and edit flag: this transport
-  // reads its history from the store, and the hook's copy (the conversation on
-  // screen) only when no store could be opened (US-15 AC47a); it does not
-  // stream (US-15 AC16 is the Shopify widget's), and always sends its tools,
-  // since it runs only inside the app.
   shownHistory: ChatMessage[] = [],
   _onDelta?: (delta: ChatDelta) => void,
   _canApplyEdits?: boolean,
-  // The reply's name: the screen's, so the history file names it alike (US-15 AC89).
+  // Use the screen's reply ID in the history file too.
   replyId = `a-${Date.now()}`,
-  markReply: ReplyMark = () => undefined, // asked as the reply lands, before it is saved (US-15 AC92)
+  markReply: ReplyMark = () => undefined, // Mark the reply before saving it.
 ): Promise<ChatSent> {
   const apiKey = getAnthropicKey();
   if (!apiKey) {
     return { result: null, error: { error: 'Connect your Anthropic API key to use chat.' } };
   }
 
-  const asked = chatAskedUnder(); // the erase the question is asked under (US-11 AC2h)
-  // Don't stall the answer on the store: only conversation FOLLOW-UPS need it
-  // (for history); new conversations use it solely for the fire-and-forget
-  // persist below.
-  // Saved only under the erase marks taken now (US-11 AC2h).
+  const asked = chatAskedUnder(); // Save only under the erase marks taken when the question was asked.
   const opened = askChatHistory();
   const storePromise = opened.then(({ store }) => store);
   const history = (conversationId ? (await storePromise)?.getMessages(conversationId) ?? shownHistory : []).slice(
     -MAX_HISTORY_MESSAGES,
   );
 
-  // The widget supplies its current context (the form's typed values over
-  // the record, never a grid's draft), as it does to the website chat
-  // (US-15 AC10), and the same builder as the website chat sanitizes it, so
-  // both chats plan from the same rows (US-15 AC11).
+  // Use the form's typed values over the record, never a grid's draft.
   const contextJson = buildChatContextJson(guestInputs);
   const system = contextJson
     ? `${SYSTEM_PROMPT}\n\nUser data:\n${contextJson}`
@@ -180,7 +127,6 @@ export async function sendMessage(
   let content: string;
   let proposedEdits: ProposedEdit[] = [];
   try {
-    // US-15 AC33: the same one-round run_roadmap loop as the website chat, computed here in the browser.
     const messages: ChatTurnMessage[] = [
       ...history.map((m) => ({ role: m.role, content: m.content })),
       { role: 'user', content: message },
@@ -190,30 +136,25 @@ export async function sendMessage(
         const { text, blocks } = await callAnthropicDirectRaw(apiKey, { ...modelParams(CHAT_MODEL, CHAT_MAX_TOKENS), system, tools: CHAT_TOOLS, ...fields });
         return { text, contentBlocks: blocks };
       } catch (error) {
-        // An empty second reply is no answer, not a failure: the tool-only line below covers it (US-16 AC3).
         if (fields.tool_choice && error instanceof ByokAnthropicError && error.code === 'empty') return { text: '', contentBlocks: [] };
         throw error;
       }
     }, guestInputs);
     content = turn.final.text;
     proposedEdits = turn.proposedEdits;
-    // Tool-only response (the model proposed an edit with no prose): give the
-    // conversation something to show. The confirmation card carries the detail.
     if (!content && (proposedEdits.length > 0 || turn.refused > 0)) {
       content = toolOnlyAck(proposedEdits, false, turn.refused);
     }
-    // A reply cut off before any text: an error, never a blank answer saved to
-    // history (the transport lets an empty max_tokens stop through for uploads).
+    // The transport allows an empty `max_tokens` reply for uploads. Never save a blank answer.
     if (!content) return { result: null, error: { error: 'Empty response from Anthropic. Try again.' } };
   } catch (error) {
     if (error instanceof ByokAnthropicError) return { result: null, error: { error: error.message } };
-    // Fixed words only: the error can quote the chat (US-15 AC47).
+    // Use fixed words for unexpected errors. The error can quote the chat.
     console.warn('Chat send failed');
     Sentry.captureException(recordFailure(error, 'Chat send failed'), { tags: { feature: 'chat', kind: 'send' } });
     return { result: null, error: { error: 'Network error reaching Anthropic. Check your connection.' } };
   }
 
-  // Persist to the user's cloud (best-effort, never awaited here).
   const convId = conversationId ?? `conv-${Date.now()}`;
   const result: SendMessageResult = {
     conversationId: convId,

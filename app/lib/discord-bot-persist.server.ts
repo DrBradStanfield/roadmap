@@ -1,7 +1,3 @@
-/**
- * Discord bot: persistence of each turn to the shared chat tables. Split out
- * of discord-bot.server.ts (issue #429), which re-exports persistConversation.
- */
 import * as Sentry from '@sentry/react-router';
 import { generateTitle } from './chat.server';
 import type { RouterResult } from './chat-router.server';
@@ -9,29 +5,22 @@ import { matchEventRow, matchEventText, answerRow } from './chat-persist.server'
 import { supabaseAdmin } from './supabase-client.server';
 import { DISCORD_BOT_PROFILE_ID, PLATFORM_DISCORD } from './discord-bot-config.server';
 
-// ---------------------------------------------------------------------------
-// Persistence — writes the user message, assistant response, and router event
-// to the same tables the Shopify chat uses, tagged with platform='discord' and
-// external_id=<Discord user ID>. Uses the shared Discord bot profile for user_id.
-// ---------------------------------------------------------------------------
-
 interface PersistParams {
   conversationId: string | null;
   authorId: string;
   userMessage: string;
   userDiscordMessageId: string;
   assistantContent: string;
-  /** US-15 AC48: a SPAM turn. Only its match event is stored, so it never enters history or continuity. */
+  /** Only the match event is stored for SPAM, so it never enters history or continuity. */
   silent: boolean;
   assistantDiscordMessageIds: string[];
   usage: { inputTokens: number; outputTokens: number; cacheCreationTokens: number; cacheReadTokens: number };
   isFallback: boolean;
-  /** Fallback cause + raw error, mirrored to chat_messages for the audit email. */
   failureMode?: string;
   errorDetail?: string;
-  /** Router-call result. null when classifier said SKIP — router never ran. */
+  /** Null on SKIP when the router never ran. */
   routerResult: RouterResult | null;
-  /** US-50 AC14: router picks replaced by their masters, and masters loaded reduced. */
+  /** Router picks replaced by their masters, and masters loaded reduced. */
   replaced?: string[];
   reduced?: string[];
   classifier: {
@@ -42,11 +31,7 @@ interface PersistParams {
   contextRecent: string[];
 }
 
-// Model tag comes from chat.server.ts (through answerRow) — the single source of truth for which
-// model actually answers. This was a hard-coded 'claude-haiku-4-5-20251001'
-// until 2026-08-07 and did not follow the Sonnet 5 cutover, so every Discord
-// row persisted since then is labelled with the wrong model. Rows created
-// before this fix cannot be trusted on the `model` column. Exported for tests.
+// Older Discord rows may have the wrong model. Do not trust their `model` column.
 export async function persistConversation(p: PersistParams): Promise<void> {
   if (!supabaseAdmin || !DISCORD_BOT_PROFILE_ID) return;
 
@@ -74,7 +59,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
     conversationId = conv.id;
   }
 
-  // User message first (keeps chronological order when reading the thread back)
+  // Save the user message first to keep the thread in chronological order.
   const { error: userErr } = p.silent ? { error: null } : await supabaseAdmin
     .from('chat_messages')
     .insert({
@@ -89,13 +74,9 @@ export async function persistConversation(p: PersistParams): Promise<void> {
       tags: { platform: PLATFORM_DISCORD },
       extra: { dbError: userErr.message, conversationId },
     });
-    // Continue — assistant message + match event are still useful for analytics
   }
 
-  // Save the assistant message. We reuse the first Discord-sent message ID so
-  // replies to that message can find this conversation via discord_message_id.
-  // A silent turn (SPAM, US-15 AC48) stores no message rows: its match event
-  // carries a null message_id, as YouTube's skips do.
+  // Replies to the first Discord message find this conversation via discord_message_id.
   const firstSentId = p.assistantDiscordMessageIds[0] ?? null;
   const assistantMessageId = p.silent ? null : crypto.randomUUID();
   const { error: asstErr } = !assistantMessageId ? { error: null } : await supabaseAdmin
@@ -116,8 +97,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
     return;
   }
 
-  // Router event (analytics / QA). Written only after the assistant row it points to.
-  // All router_* metric columns are null on SKIP turns (router never ran).
+  // When the match event points to an assistant row, save that row first.
   const { error: evtErr } = await supabaseAdmin
     .from('chat_match_events')
     .insert(matchEventRow({
@@ -145,8 +125,7 @@ export async function persistConversation(p: PersistParams): Promise<void> {
     });
   }
 
-  // Touch the conversation timestamp so the list is ordered by recency. Not for
-  // a silent turn, which must not extend the 30-min continuity window.
+  // A silent turn must not extend the 30-minute continuity window.
   if (!p.silent) await supabaseAdmin
     .from('chat_conversations')
     .update({ updated_at: new Date().toISOString() })

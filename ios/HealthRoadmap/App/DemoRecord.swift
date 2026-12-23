@@ -209,6 +209,7 @@ struct NoLiveHealth: LiveHealthStore {
     let isAvailable = false
     func needsRequest() async throws -> Bool { false }
     func points(_ metric: LiveMetric, from start: Date, to end: Date, every component: Calendar.Component) async throws -> [LivePoint] { [] }
+    func days(_ metric: LiveMetric, from start: Date, to end: Date, anchor: Date) async throws -> [LivePoint] { [] }
     func latest(_ metric: LiveMetric) async throws -> (value: Double?, date: Date)? { nil }
     func sleep(from start: Date, to end: Date) async throws -> [SleepSegment] { [] }
     func earliest(_ metric: LiveMetric) async throws -> Date? { nil }

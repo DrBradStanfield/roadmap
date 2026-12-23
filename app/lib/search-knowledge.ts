@@ -1,17 +1,7 @@
-/**
- * The knowledge search core (US-41): tokens, the BM25 ranker and the best
- * section of a body. Pure: no file read, no network, no model. The hosted
- * connector (`mcp-knowledge.server.ts`) and the shell CLI
- * (`tools/search-knowledge.ts`) both rank with it.
- */
 import ABBREVIATIONS from './search-knowledge-abbreviations.json';
 
 export const DEFAULT_K = 3;
 export const MAX_K = 8;
-
-// ---------------------------------------------------------------------------
-// Tokens
-// ---------------------------------------------------------------------------
 
 const STOPWORDS = new Set((
   'a about am an and any are as at be been being but by can could did do does for from get got had has have how i ' +
@@ -19,14 +9,8 @@ const STOPWORDS = new Set((
   'this those to too was we were what when where which who why will with would you your'
 ).split(' '));
 
-/** Units and the numbers they carry say nothing about the topic ("ldl 4.2 mmol/L", "150/95 mm Hg"). */
 const UNITS = new Set('mmol mmhg mm hg mg mcg iu ml dl kg cm mol nmol pmol umol'.split(' '));
 
-/**
- * A light stemmer: plurals, -ing and -ed, and British "ae"/"oe" folded to the
- * American spelling (anaemia, oedema). Rough on purpose: query and entries go
- * through the same function, so a crude stem still meets itself.
- */
 function stem(word: string): string {
   let w = word.replace(/ae|oe/g, 'e');
   if (w.length > 4 && w.endsWith('ies')) w = `${w.slice(0, -3)}y`;
@@ -36,28 +20,16 @@ function stem(word: string): string {
   return w;
 }
 
-/**
- * Clinical abbreviations the index spells out (HTN, T2DM, TSH). The chat
- * matcher's synonym sets were deleted with it in de4455b; this is the minimal
- * set the router fixtures use, keyed on the lower-case word before stemming.
- */
+// Keys are lower-case words before stemming.
 const abbreviations: Record<string, string> = ABBREVIATIONS;
 
 export function tokenize(text: string): string[] {
-  // Single letters are dropped, so "vitamin c" also yields "vitaminc" to keep C apart from D.
   return (text.toLowerCase().replace(/\b(vitamin|hepatitis)\s+([a-z])\b/g, '$1 $1$2').match(/[a-z0-9']+/g) ?? [])
-    // "4.2mmol" arrives as "2mmol": a number glued to its unit loses the number,
-    // and the unit then drops. Letters first ("hba1c", "t2dm", "b12") are kept whole.
     .map((t) => t.replace(/^'+|'+$/g, '').replace(/^\d+(?=[a-z]+$)/, ''))
     .filter((t) => t.length > 1 && !/^\d+$/.test(t) && !STOPWORDS.has(t) && !UNITS.has(t))
     .map(stem);
 }
 
-// ---------------------------------------------------------------------------
-// Ranking
-// ---------------------------------------------------------------------------
-
-/** The part of an index entry the ranker reads. */
 export interface Entry {
   handle: string;
   title: string;
@@ -66,10 +38,9 @@ export interface Entry {
   type?: 'reference' | 'article' | 'guideline';
 }
 
-/** How much one occurrence in each field counts; a missing field is not read. */
+/** Weight per occurrence in each field. Missing fields are not read. */
 export type Weights = Partial<Record<'summary' | 'keywords' | 'title' | 'handle', number>>;
 
-/** The variants measured by search-knowledge-eval.ts; BEST is the one the CLI uses. */
 export const VARIANTS = {
   summary: { summary: 1 },
   'summary+keywords': { summary: 1, keywords: 1 },
@@ -121,7 +92,6 @@ export function buildIndex(entries: Entry[], weights: Weights = BEST): Index {
   return { docs, df, avgLength };
 }
 
-/** The query's stems, each known abbreviation followed by its spelled-out form. */
 function queryTerms(query: string): string[] {
   const words = query.toLowerCase().match(/[a-z0-9']+/g) ?? [];
   return [...new Set(tokenize(words.map((w) => Object.hasOwn(abbreviations, w) ? `${w} ${abbreviations[w]}` : w).join(' ')))];
@@ -130,7 +100,6 @@ function queryTerms(query: string): string[] {
 const K1 = 1.2;
 const B = 0.75;
 
-/** BM25 over the weighted fields; only entries sharing a term with the query come back. `max` is the CLI's cap; the hosted tool reads a wider pool. */
 export function search(index: Index, query: string, k = DEFAULT_K, max = MAX_K): Hit[] {
   const terms = queryTerms(query);
   const n = index.docs.length;
@@ -158,10 +127,6 @@ export function search(index: Index, query: string, k = DEFAULT_K, max = MAX_K):
     }));
 }
 
-/**
- * The section (a heading and the text under it) sharing the most distinct
- * query terms with the query, or the body's start when none shares one.
- */
 export function bestSection(text: string, query: string, maxChars: number): string {
   const terms = queryTerms(query);
   let best = text;

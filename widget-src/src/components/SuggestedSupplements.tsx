@@ -1,6 +1,3 @@
-// US-80: the Supplements topic's suggested list, drawn as health-core gives it (supplement-list.ts shownSupplements,
-// over the US overlay's menu on the Shopify build). A row is a tick and a card: the tick saves or stops a supplement
-// row keyed by the row's key; the card opens the row's explainer, or a product's card. The web decides nothing.
 import { useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { tickStep, type ShownSupplementRow, type ShownSupplements, type SupplementProductCard } from '@roadmap/health-core/supplement-list';
@@ -11,29 +8,23 @@ import { trackProductEvent } from '../lib/server-api';
 import { onHeaderChange, scrollToTop, stickyTop } from '../lib/reveal';
 import { eventProduct, productLinkAllowed } from '@roadmap/health-core/us-products';
 
-/** A product link's click, for a product that sends events: the drink sends none (US-80 AC26). */
+// The drink sends no product events.
 function trackClicked(product: string) {
   const word = eventProduct(product);
   if (word) trackProductEvent('us_product_link_clicked', { product: word });
 }
 
-/** A photo's address: a plain file name the Shopify build serves beside this bundle (extensions/health-tool-widget/assets),
- *  never a path or another site. The Pages build shows no product, so it ships no photo. */
+/** Plain asset filename only (no path or external URL), served beside the bundle on Shopify. */
 export function productPhotoUrl(name: string | null): string | null {
   return name && /^[a-z0-9-]+\.(png|jpg)$/.test(name) ? new URL(name, import.meta.url).href : null;
 }
 
-/** A product's card body (US-80 AC8, AC19, AC22; owner 2026-12-21 on the screenshots: the photo in line with the
- *  text): the photo on the left with the headline and sub-line beside it (with no headline, the safety text), then the
- *  safety text, the control that adds a row that confirms in its card (AC24), the cited points, lines, its link (only to
- *  a listed host, AC21), then what is inside. Never printed. */
+// Show product links only for listed hosts. Keep safety text before the points.
 function ProductBody({ product, words, confirm }: { product: SupplementProductCard; words: ShownSupplements['words']; confirm: (() => void) | null }) {
   const photo = productPhotoUrl(product.image);
   const link = product.link && productLinkAllowed(product.link.url, 'web') ? product.link : null;
   const safetyId = useId();
   const safety = product.safety.map((line, i) => <p key={line} id={`${safetyId}${i}`} className="supplement-safety">{line}</p>);
-  // What sits beside the photo: the headline and sub-line; with none, the card's short lines (the drink's nutrients,
-  // under its warning); with neither, the safety text (Omega-3). The safety text still comes before the points.
   const beside = product.headline || product.subline ? 'head' : product.lines.length ? 'lines' : 'safety';
   const lines = product.lines.map(line => <p key={line} className="supplement-product-line">{line}</p>);
   const top = beside === 'head' ? <>
@@ -72,7 +63,6 @@ function ProductBody({ product, words, confirm }: { product: SupplementProductCa
             ? <SuggestionCard key={row.title} level={6} suggestion={{ ...row.card, title: row.title }} openKey={`${product.product}:${i}`}>
               {row.note && <p className="supplement-inside-note">{row.note}</p>}
             </SuggestionCard>
-            // A label-only row: nothing to open, so no button and no chevron.
             : <div key={row.title} className="suggestion-subsection">
               <h6 className="suggestion-title supplement-inside-plain">{row.title}</h6>
               {row.note && <p className="supplement-inside-note">{row.note}</p>}
@@ -83,17 +73,15 @@ function ProductBody({ product, words, confirm }: { product: SupplementProductCa
   );
 }
 
-/** A ticked generic row's "Which one?" box: a brand typed here becomes the row's saved name; cleared, the row's own
- *  name comes back. Its text is set on the box itself, never written into an attribute. */
+// Set the typed brand on the input itself, never in an HTML attribute.
 function WhichOne({ row, words, onName }: { row: ShownSupplementRow; words: ShownSupplements['words']; onName: (name: string) => void }) {
   const id = useId();
   const typed = row.savedName && row.savedName !== row.name ? row.savedName : '';
-  // The last name sent, so Return then a blur saves once.
+  // Last name sent, so Enter followed by blur saves once.
   const sent = useRef(row.savedName ?? row.name);
   const show = (el: HTMLInputElement | null) => {
     if (el && document.activeElement !== el) el.value = typed;
   };
-  // Saved when the box is left or Return is pressed, as on the iPhone.
   const save = (text: string) => {
     const name = typedSupplementName(text) || row.name;
     if (name === (row.savedName ?? row.name) || name === sent.current) return;
@@ -110,7 +98,7 @@ function WhichOne({ row, words, onName }: { row: ShownSupplementRow; words: Show
   );
 }
 
-/** A tick: a 22px box in a 44px target, named by the row's title (`labelledBy`), beside the row's open button, never in it. */
+// Keep the checkbox beside the open button, never inside it.
 export function SupplementTick({ checked, labelledBy, onChange }: { checked: boolean; labelledBy: string; onChange: (checked: boolean, box: HTMLInputElement) => void }) {
   return <label className="supplement-tick-target">
     <input type="checkbox" className="supplement-tick" checked={checked} aria-labelledby={labelledBy} onChange={e => onChange(e.currentTarget.checked, e.currentTarget)}/>
@@ -118,12 +106,11 @@ export function SupplementTick({ checked, labelledBy, onChange }: { checked: boo
 }
 
 export interface SuggestedRowActions {
-  /** Saves a ticked row: its key, name and the dose a new generic row starts with. */
+  /** Save by row key with the name and starting dose for a new generic row. */
   tick: (row: ShownSupplementRow) => void;
-  /** Stops the record row that ticks it (`savedKey`). */
+  /** Stop the record row identified by savedKey. */
   untick: (row: ShownSupplementRow) => void;
   rename: (row: ShownSupplementRow, name: string) => void;
-  /** A ticked generic row's dose controls, today's (SupplementsSection). */
   dose: (row: ShownSupplementRow) => ReactNode;
 }
 
@@ -133,8 +120,7 @@ function SuggestedRow({ row, words, actions, level }: { row: ShownSupplementRow;
   const openKey = `list:${row.key}`;
   const shared = useContext(OpenEvidenceContext);
   const isOpen = shared ? shared.opened.has(openKey) : true;
-  /** Opens the row's card as its title button would (a tick on a row that confirms in its card, US-80 AC24), then puts
-   *  the focus on the card's add control, which names the warning it follows. */
+  // For in-card confirmation, focus the add control that names the warning.
   const openCard = () => {
     const head = ref.current?.querySelector<HTMLButtonElement>(':scope > .suggestion-subsection > .suggestion-title .suggestion-head');
     if (head?.getAttribute('aria-expanded') !== 'true') flushSync(() => head?.click());
@@ -147,17 +133,13 @@ function SuggestedRow({ row, words, actions, level }: { row: ShownSupplementRow;
     else actions.untick(row);
   };
   const tick = <SupplementTick checked={row.ticked} labelledBy={titleId} onChange={step}/>;
-  // A product opens its card; a generic row opens its explainer. The row's own title is the table's. This list's closed
-  // rows carry no "Read before starting": the safety line is read in the open card (owner's ruling 2026-12-21).
   const card: Suggestion = row.card
     ? { ...row.card, title: row.title }
     : { id: `product-${row.key}`, category: 'supplements', priority: 'info', title: row.title, description: '' };
   const product = row.product;
   const stick = () => ref.current?.style.setProperty('--supplement-stick', `${stickyTop()}px`);
-  // While open, its title row follows the theme's header, which Dawn hides on the way down and brings back on the way up.
+  // Tracks Shopify Dawn's header, which hides on scroll down and returns on scroll up.
   useEffect(() => (isOpen ? onHeaderChange(stick) : undefined), [isOpen]);
-  // An open row's title row sticks under the theme's header, measured as it opens (supplements.css). Closed from
-  // there, the row comes back to the top of the screen, not left far above it as its card folds away.
   const toggled = (opening: boolean) => {
     const el = ref.current;
     const word = opening && product && eventProduct(product.product);
@@ -179,7 +161,6 @@ function SuggestedRow({ row, words, actions, level }: { row: ShownSupplementRow;
   );
 }
 
-/** The list's rows, then, in the same card, the "Not in the capsules" group under its label while it shows. */
 export function SuggestedSupplements({ list, actions }: { list: ShownSupplements; actions: SuggestedRowActions }) {
   if (!list.rows.length && !list.group) return null;
   return (

@@ -1,7 +1,3 @@
-// Cancer screening's questions, one section of the form, drawn from its health-core descriptor (recordScreeningForms'
-// screeningForm, which the iPhone engine draws too): its intro, each group's title and notes, and its questions in
-// the order, words and options the descriptor holds, which also decides which show (US-30 AC17). This file adds only
-// how each is drawn, and the PSA row, which it draws by hand.
 import { screeningNumberError } from '@roadmap/health-core/screening-inputs';
 import { Fragment, useState } from 'react';
 import { CommitTickButton } from './CommitTickButton';
@@ -24,15 +20,13 @@ interface ScreeningQuestionsProps extends ScreeningDraw {
   onPsaDateChange: (day: string) => void;
   onPsaCommit: (now: boolean) => void;
   bloodTestHistory: ApiMeasurement[];
-  /** The section from HealthTool's forms (health-core recordScreeningForms). */
   section: FormSection;
 }
 
 const PSA_ROW = 'psa-inline-row';
-/** Whether `el` is in the PSA row, whose blur commits the PSA: a closing tab moves the focus out first (HealthTool, US-06 AC15). */
+// Closing the tab can move focus out of the PSA row and trigger a save.
 export const inPsaRow = (el: Element) => el.closest(`.${PSA_ROW}`) !== null;
 
-/** Selects whose id is not their key with hyphens. */
 const IDS: Record<string, string> = { colorectal_followup_interval_years: 'colorectal-followup-interval', endometrial_abnormal_bleeding: 'endometrial-bleeding' };
 
 function ScreeningNumber({ field, form, onScreeningChange }: Pick<ScreeningQuestionsProps, 'form' | 'onScreeningChange'> & {
@@ -71,30 +65,25 @@ function ScreeningNumber({ field, form, onScreeningChange }: Pick<ScreeningQuest
   );
 }
 
-// Drawn by My health only when the forms hold the section, so it draws no empty Screening topic (US-62 AC17).
 export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   const { form, screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit, bloodTestHistory, section } = props;
   const { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, blurOnWheel, settleOnEnter, autoSaveGate, rangeWait } = form;
 
   const scr = screeningsToInputs(screenings);
 
-  /** A group's note: in place of its questions; the colorectal early-start notice; else a by-age note, which a
-   *  suggestion saying it hides. */
   const note = (group: FormGroup, text: string) => !group.fields.length ? <p key={text} className="screening-age-message">{text}</p>
     : text === SCREENING_TEXT.colorectalEarly ? <div key={text} className="screening-notice">{text}</div>
     : <p key={text} className="screening-age-message">{text}</p>;
 
-  /** The PSA row: its value with an inline date picker, drawn by hand. */
   const psaField = () => {
     const today = localDay(new Date());
     const value = rawInputs.psa ?? (inputs.psa !== undefined ? String(inputs.psa) : '');
     const psaDay = psaDate ?? today;
     const psaDayError = !psaDay || psaDay > today ? 'Choose a day up to today.' : null;
-    // One PSA per day: a value typed for a day that holds one corrects it, so say so,
-    // while a value is typed (US-06 AC15).
+    // One PSA per day. A new value for the same day corrects the saved row.
     const psaHeld = inputs.psa === undefined ? undefined
       : bloodTestHistory.find(m => m.metricType === 'psa' && dayOf(m.recordedAt) === psaDay);
-    const psaMeasurement = newestUsablePsa(bloodTestHistory, new Date()); // the PSA the plan reads (US-06 AC14)
+    const psaMeasurement = newestUsablePsa(bloodTestHistory, new Date());
     const psaPreviousLabel = psaHeld
       ? `Replaces ${formatGradedOrLimit('psa', psaHeld.value, 'si', psaHeld.comparator)} ng/mL`
       : psaMeasurement
@@ -104,7 +93,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
     return (
       <div className="health-field">
         <label htmlFor="psa-input">{SCREENING_TEXT.psaLabel}</label>
-        {/* Saves once focus leaves the row, so a date picked after the value counts (US-06 AC15). */}
+        {/* Save on row blur so a date picked after the value counts. */}
         <div className={PSA_ROW} onBlur={(e) => {
           if (autoSaveGate && !unreadable.psa && !e.currentTarget.contains(e.relatedTarget as Node | null)) onPsaCommit(false);
         }}>

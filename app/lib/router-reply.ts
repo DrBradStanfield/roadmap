@@ -1,26 +1,8 @@
-/**
- * Parse the router model's reply (US-15 AC28). Pure, Sentry-free and free of
- * the Remix import chain, so the router harness (tools/test-chatbot-matching.ts)
- * runs this same code.
- *
- * The reply is parsed from its first `{` to its last `}`, as before. When that
- * fails, the model may have corrected itself: on 2026-10-07 the router sent
- * JSON, then "Wait — correction", then a second object, and the turn got no
- * handles. So the reply is scanned for its top-level `{…}` objects, braces
- * inside JSON strings not counted, and the last one that parses AND holds a
- * `handles` list wins (a trailing note or example object never overrides it). If none
- * parses, the first error is thrown, so router_error is unchanged.
- */
+// Keep pure and free of Sentry and Remix imports so tools/test-chatbot-matching.ts can run this.
 import { extractJsonObject } from '../../packages/health-core/src/lab-extraction';
 import { modelParams, type Effort } from '../../packages/health-core/src/models';
 
-/**
- * The router reply's shape, sent as a structured-output schema (US-15 AC102,
- * issue 2600): the model can only write this object, so it can no longer spend
- * its token cap on prose before the JSON. A count limit and a handle pattern are
- * not schema features here; sanitizeRawHandles and RouterOutput still apply them.
- * One constant: the format is part of the request, so it stays byte-stable.
- */
+// The schema cannot enforce a count limit or handle pattern. Keep the request format byte-stable.
 const ROUTER_REPLY_FORMAT = {
   type: 'json_schema',
   schema: {
@@ -31,12 +13,12 @@ const ROUTER_REPLY_FORMAT = {
   },
 } as const;
 
-/** The router request's model fields (cap 200, modelParams' shape) with the reply format; production and the harness both send it. */
 export function routerParams(model: string, thinking: 'off' | Effort = 'off'): Record<string, unknown> {
   const params = modelParams(model, 200, thinking);
   return { ...params, output_config: { ...(params.output_config as object | undefined), format: ROUTER_REPLY_FORMAT } };
 }
 
+// The model may correct itself with a second JSON object. Use the last one with a handles list.
 export function parseRouterReply(text: string): unknown {
   try {
     return JSON.parse(extractJsonObject(text));
@@ -57,7 +39,7 @@ export function parseRouterReply(text: string): unknown {
       try {
         const parsed = JSON.parse(candidate) as { handles?: unknown } | null;
         if (Array.isArray(parsed?.handles)) return parsed;
-      } catch { /* try the one before */ }
+      } catch { }
     }
     throw err;
   }

@@ -1,11 +1,7 @@
 import type { ReactNode } from "react";
 import { useFormAction, useNavigation, useSubmit } from "react-router";
 
-/**
- * The chrome every manual-trigger admin page shares: a sentence saying what
- * the button will do, and a button that POSTs once and disables itself while
- * the job runs. Rendering the page does nothing — see admin-trigger.server.ts.
- */
+// Only a POST may start the job. Rendering the page must do nothing.
 export function AdminTrigger({ heading, blurb, idleLabel, busyLabel, children }: {
   heading: string;
   blurb: ReactNode;
@@ -37,7 +33,6 @@ export function AdminTrigger({ heading, blurb, idleLabel, busyLabel, children }:
   );
 }
 
-/** The outcome, for the pages whose result is simply that the job ran. */
 export function TriggerOutcome({ result, successHeading, errorHeading }: {
   result: { ok: boolean; startedAt: string; completedAt: string; errorMessage?: unknown } | undefined;
   successHeading: string;

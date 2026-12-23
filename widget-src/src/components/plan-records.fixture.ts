@@ -1,8 +1,3 @@
-// The synthetic records the plan characterisation feeds the web and the iPhone engine (US-30 AC9).
-// The shared builders (NOW, at, apply, decade, sparseWoman) are my-data-records.fixture.ts's; the
-// rest add what the plan turns on: sex, age bounds, height, each lipid marker, glucose
-// ranges, a raised PSA, each screening's ages, the medicine steps, both unit systems, stored values the
-// plan refuses. Built through the iPhone engine's own edits; rows an import would leave are pushed raw.
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import type { FileScreenings, RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { newRecord } from '../../../ios/engine/my-data';
@@ -12,7 +7,7 @@ import { NOW, apply, at, decade, sparseWoman, type EditIn } from './my-data-reco
 
 export { NOW, at };
 
-/** A row as an import would leave it: a limit, or a value the app's adds refuse. */
+/** An imported limit or a value the app refuses to add. */
 function raw(file: RoadmapFile, metric: string, value: number, day: string, comparator?: Comparator): RoadmapFile {
   const like = [...file.measurements, ...file.labValues].find((r) => ('metricType' in r ? r.metricType : r.metricName) === metric);
   if (!like) throw new Error(`no ${metric} row to copy`);
@@ -21,7 +16,7 @@ function raw(file: RoadmapFile, metric: string, value: number, day: string, comp
 }
 
 type Profile = { sex?: 'male' | 'female'; birthYear?: number; birthMonth?: number; height?: number };
-/** A record with this profile and these values, each [metric, value, days ago]. */
+/** Each entry is [metric, value, days ago]. */
 function person(profile: Profile, values: ReadonlyArray<readonly [string, number, number]>, locale = 'en-NZ'): RoadmapFile {
   let file = newRecord(NOW, 'phone', locale, locale === 'en-US' ? 'America/New_York' : 'Pacific/Auckland');
   if (Object.keys(profile).length) file = apply(file, { kind: 'profile', ...profile } as EditIn);
@@ -30,8 +25,6 @@ function person(profile: Profile, values: ReadonlyArray<readonly [string, number
 }
 const pressure = (file: RoadmapFile, systolic: number, diastolic: number, ago: number) =>
   apply(file, { kind: 'bloodPressure', systolic, diastolic, day: at(ago), replace: false } as EditIn);
-// A step-up answer is the web's own question: the iPhone's record form does not ask it (US-77), so it is written
-// with the web's shared write.
 const meds = (file: RoadmapFile, rows: ReadonlyArray<readonly [string, string, number | null]>) =>
   rows.reduce((f, [medicationKey, drugName, doseValue]) => (isEscalationKey(medicationKey)
     ? upsertMedication(f, { medicationKey, drugName, doseValue, doseUnit: doseValue === null ? null : 'mg' }, NOW).file
@@ -75,7 +68,6 @@ export const RECORDS: Record<string, () => RoadmapFile> = {
   weightNoMeds: () => woman(1970, [...obese]),
   weightGlp1: () => meds(woman(1970, [...obese]), [['glp1', 'semaglutide', 1], ['glp1_escalation', 'not_yet', null]]),
   weightSglt2: () => meds(woman(1970, [...obese]), [['glp1', 'no', null], ['sglt2i', 'not_tolerated', null], ['metformin', 'none', null]]),
-  // Listed drugs with doses, so the dose questions show while the weight trigger is on (SH-PLAN-3).
   weightGlp1Sglt2Doses: () => meds(woman(1970, [...obese]), [['glp1', 'semaglutide_injection', 2.4], ['glp1_escalation', 'not_tolerated', null], ['sglt2i', 'empagliflozin', 10]]),
   outOfRange: () => raw(raw(man(1970, [['weight', 80, 30], ['ldl', 3.0, 30]]), 'weight', 400, at(2)), 'ldl', 40, at(2)),
   handEditedSex: () => { const file = man(1966, [...highLdl]); return { ...file, profile: { ...file.profile, sex: 'Male' as unknown as 'male' } }; },

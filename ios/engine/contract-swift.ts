@@ -3,6 +3,8 @@
 // built: a clean clone builds with no generation step, and a review sees the Swift diff.
 // contract-drift.test.ts fails when a checked-in file differs from what this writes.
 import { createHash } from 'node:crypto';
+import { measures, sleepWords } from '../../packages/health-core/src/apple-health-display';
+import { TREND_DAYS, TREND_FALLBACK, TREND_MINIMUM } from '../../packages/health-core/src/recent-trend';
 import { EDIT, EVENTS, FAILURE, NATIVES, VALUES } from './contract';
 import { eventPayloads } from './contract-reader-answers';
 import { doors as contractDoors, groupedJson, bridgeContractJson, bridgeOptionalJson, caseName, doorWire, metaOf, wireType, type Named, type WireField, type WireType } from './contract-json';
@@ -13,12 +15,14 @@ export function generatedFiles(): Record<string, string> {
     'engine/bridge-contract.json': bridgeContractJson(),
     'engine/bridge-optional.json': bridgeOptionalJson(),
     'engine/contract.schema.json': contractSchemaJson(),
+    'HealthRoadmap/Engine/Generated/AppleHealthDisplay.swift': appleHealthDisplaySwift(),
     'HealthRoadmap/Engine/Generated/EngineContract.swift': engineContractSwift(),
     'HealthRoadmap/Engine/Generated/EngineScreen.swift': answerFile('screen'),
     'HealthRoadmap/Engine/Generated/EngineDocuments.swift': answerFile('documents'),
     'HealthRoadmap/Engine/Generated/EngineAnswers.swift': answerFile('answers'),
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
+    'HealthRoadmap/Engine/Generated/EngineAppleHealthDays.swift': answerFile('appleHealthDays'),
     'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading') + libraryDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
     'HealthRoadmap/Engine/Generated/EngineSupplements.swift': answerFile('supplements'),
@@ -68,6 +72,43 @@ function swiftType(type: WireType): string {
 const fieldType = (field: WireField) => swiftType(field) + (field.optional || field.nullable ? '?' : '');
 const quote = (text: string) => JSON.stringify(text);
 
+function appleHealthDisplaySwift(): string {
+  const cases = measures.map(m => {
+    const unit = 'phoneUnit' in m ? m.phoneUnit : m.unit;
+    return `        case .${m.key}:
+            AppleHealthDisplay(topic: .${m.topic}, title: ${quote(m.title)}, unit: ${quote(unit)},
+                               spokenUnit: ${quote(m.spokenUnit)}, decimals: ${m.decimals}, grouped: ${m.grouped})`;
+  });
+  return `// Generated from health-core by npx tsx ios/scripts/gen-contract.ts
+// contractHash: ${contractHash()}
+
+struct AppleHealthDisplay {
+    let topic: HealthTopic
+    let title: String
+    let unit: String
+    let spokenUnit: String
+    let decimals: Int
+    let grouped: Bool
+
+    static let order: [LiveMetric] = [${measures.map(m => '.' + m.key).join(', ')}]
+    static let hour = ${quote(sleepWords.hour)}
+    static let minute = ${quote(sleepWords.minute)}
+    static let inBed = ${quote(sleepWords.inBed)}
+    static let trendDays = ${TREND_DAYS}
+    static let trendMinimum = ${TREND_MINIMUM}
+    static let trendFallback = ${TREND_FALLBACK}
+}
+
+extension LiveMetric {
+    var display: AppleHealthDisplay {
+        switch self {
+${cases.join('\n')}
+        }
+    }
+}
+`;
+}
+
 /** EngineContract.swift: the bridge's facts and its wire types, Foundation only. */
 export function engineContractSwift(): string {
   const schema = contractSchema();
@@ -99,7 +140,7 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'libraryReading' | 'supplements';
+export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'appleHealthDays' | 'libraryReading' | 'supplements';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
@@ -107,6 +148,7 @@ export function typeGroup(schema: Schema) {
   const screen = reached(['ScreenAnswer'], schema.types);
   const optional = optionalOnly(schema);
   const move = reached(['MoveTestAnswer'], schema.types);
+  const days = reached(['AppleHealthDaysAnswer'], schema.types);
   // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
   const library = reached(['LibraryReading'], schema.types);
   // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
@@ -115,7 +157,7 @@ export function typeGroup(schema: Schema) {
   const supplements = reached(['SupplementDoseSave', 'SupplementSearch'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
-    if (optional.has(name)) return move.has(name) ? 'moveTest' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : 'optional';
+    if (optional.has(name)) return move.has(name) ? 'moveTest' : days.has(name) ? 'appleHealthDays' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : 'optional';
     if (screen.has(name)) return documents.has(name) ? 'documents' : 'screen';
     return 'answers';
   };

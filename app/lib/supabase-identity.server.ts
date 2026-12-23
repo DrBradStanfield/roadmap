@@ -1,14 +1,6 @@
-/**
- * Shopify customer to Supabase user mapping (US-09 AC27 link proof), its
- * in-memory cache, and audit logging. Split out of supabase.server.ts (issue #429).
- */
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
 import { safeErrorFields } from './safe-error-fields.server';
-
-// ---------------------------------------------------------------------------
-// User ID cache — avoids repeated profile lookups for the same customer.
-// ---------------------------------------------------------------------------
 
 const USER_CACHE_TTL = 15 * 60 * 1000; // 15 minutes
 const USER_CACHE_MAX = 10_000;
@@ -35,12 +27,6 @@ function cacheUserId(shopifyCustomerId: string, userId: string): void {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Audit logging — fire-and-forget, never blocks or fails the request.
-// Uses supabaseAdmin (service role) because audit writes happen server-side
-// after the user is already authenticated via HMAC.
-// ---------------------------------------------------------------------------
-
 export function logAudit(
   userId: string | null,
   action: string,
@@ -63,16 +49,8 @@ export function logAudit(
     });
 }
 
-// ---------------------------------------------------------------------------
-// getOrCreateSupabaseUser — maps a Shopify customer to a Supabase Auth user.
-// Both params are required; throws if either is missing.
-//
-// US-09 AC27: a link counts only when the auth user's admin-written
-// app_metadata names this customer. Email, user_metadata (editable by anyone
-// holding a session for that user) and a bare profile column are never proof.
-// An unproven link returns null, so the caller answers as a guest: never a
-// 500, never that principal, never cached.
-// ---------------------------------------------------------------------------
+// Only admin-written app_metadata proves the link. Session holders can edit user_metadata.
+// Never trust email or a profile column alone. Never cache an unproven link.
 
 export async function getOrCreateSupabaseUser(
   shopifyCustomerId: string,
@@ -90,7 +68,6 @@ export async function getOrCreateSupabaseUser(
   const cached = getCachedUserId(shopifyCustomerId);
   if (cached) return cached;
 
-  // Check if profile already exists
   const { data: profile, error: profileError } = await supabaseAdmin
     .from('profiles')
     .select('id, first_name, last_name')
@@ -101,7 +78,6 @@ export async function getOrCreateSupabaseUser(
   if (profile) {
     // Never create a second account beside an unproven link.
     if (!(await hasLinkProof(profile.id, shopifyCustomerId))) return refuseUnprovenLink(profile.id);
-    // Sync first/last name from Shopify only if changed
     const nameUpdates: Record<string, string> = {};
     if (firstName != null && firstName !== profile.first_name) nameUpdates.first_name = firstName;
     if (lastName != null && lastName !== profile.last_name) nameUpdates.last_name = lastName;
@@ -115,7 +91,6 @@ export async function getOrCreateSupabaseUser(
     return profile.id;
   }
 
-  // Create Supabase Auth user
   const { data: authUser, error } = await supabaseAdmin.auth.admin.createUser({
     email,
     email_confirm: true,
@@ -138,8 +113,7 @@ export async function getOrCreateSupabaseUser(
       return retryProfile.id;
     }
 
-    // Otherwise another account holds this email (or creation failed). Email
-    // is never proof, so that account is never adopted: guest, never a 500.
+    // Another account may hold this email. Never adopt it. Treat the caller as a guest.
     return refuseUnprovenLink(null);
   }
   if (!authUser?.user) throw new Error('Failed to create Supabase user');
@@ -150,9 +124,8 @@ export async function getOrCreateSupabaseUser(
     .from('profiles').select('id, shopify_customer_id').eq('id', userId).maybeSingle();
   if (candidateError) throw new Error('Profile identity lookup failed');
   if (candidateProfile && candidateProfile.shopify_customer_id !== shopifyCustomerId) {
-    // Supabase Auth inserts the user before it writes app_metadata, so the auth
-    // trigger files this new profile with no customer id (issue #309). Claim
-    // only that empty slot, and only on the admin-written proof.
+    // Supabase Auth inserts the user before writing app_metadata, leaving the profile's customer id empty.
+    // Claim only that empty slot, and only on the admin-written proof.
     if (candidateProfile.shopify_customer_id !== null || !(await hasLinkProof(userId, shopifyCustomerId))) {
       return refuseUnprovenLink(userId);
     }
@@ -162,8 +135,6 @@ export async function getOrCreateSupabaseUser(
     if (claimError) return refuseUnprovenLink(userId);
   }
 
-  // Explicitly create profile row — this is the primary mechanism.
-  // The DB trigger on auth.users is defense-in-depth only.
   const { error: upsertError } = await supabaseAdmin
     .from('profiles')
     .upsert(
@@ -176,7 +147,7 @@ export async function getOrCreateSupabaseUser(
     throw new Error('Failed to create profile');
   }
 
-  // Verify the row carries this link — catches silent failures and a competing insert
+  // A competing insert or silent failure can leave the row without this link.
   const { data: verifiedProfile, error: verifyError } = await supabaseAdmin
     .from('profiles')
     .select('id')
@@ -187,8 +158,7 @@ export async function getOrCreateSupabaseUser(
   if (verifyError) throw new Error('Profile identity link verification failed');
   if (!verifiedProfile) return refuseUnprovenLink(userId);
 
-  // The auth trigger may have won the insert. Sync names without changing its
-  // identity columns, and scope the update to the verified Shopify mapping.
+  // The auth trigger may have won the insert. Never change its identity columns when syncing names.
   const names: Record<string, string> = {};
   if (firstName != null) names.first_name = firstName;
   if (lastName != null) names.last_name = lastName;
@@ -203,14 +173,13 @@ export async function getOrCreateSupabaseUser(
   return userId;
 }
 
-/** True when the auth user's admin-written app_metadata names this customer (US-09 AC27). */
 async function hasLinkProof(userId: string, shopifyCustomerId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin!.auth.admin.getUserById(userId);
   if (error || !data?.user) throw new Error('Auth user lookup failed');
   return data.user.app_metadata?.shopify_customer_id === shopifyCustomerId;
 }
 
-/** An unproven link: warn without the customer id, audit the profile, answer null. */
+// Warn without the customer id.
 function refuseUnprovenLink(userId: string | null): null {
   console.warn('Shopify link without admin-written proof; treated as guest');
   Sentry.captureMessage('Shopify link without admin-written proof', { level: 'warning', tags: { feature: 'identity_link' } });

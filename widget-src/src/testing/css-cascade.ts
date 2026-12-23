@@ -1,32 +1,14 @@
-/**
- * A small CSS cascade for tests. jsdom ignores media queries and computes no cascade, so
- * this resolves a property from styles.css itself (its @import inlined, as the build does): the rules whose media apply on the given
- * screen and whose selector matches the element, ranked by !important, specificity, then
- * source order (the last declaration in a rule wins inside it). Lifted from
- * StartingInfoVitals.phone-font-size.test.tsx (US-20 AC8).
- *
- * What it models: top-level rules and rules in top-level @media (width, hover, pointer,
- * print, screen, prefers-reduced-motion); the declared value as written, with no inheritance,
- * no var() resolution and no computed values; `padding`/`margin` shorthands for their four
- * physical sides. Other shorthand/longhand pairs are not modelled. For these families a
- * matching rule that declares the other member beside the asked property throws, so a test
- * fails loudly instead of passing wrongly: the logical padding/margin sides (-block, -inline,
- * -start, -end); inset vs top/right/bottom/left; background vs background-color/-image;
- * text-decoration vs its -line/-style/-color; font vs font-size; grid and grid-template beside
- * grid-template-columns; border-radius vs its four corner longhands. Pairs outside this list
- * are not checked.
- * Pseudo-classes jsdom cannot hold are given to named elements through `states`.
- */
+// Only top-level rules and top-level @media. No inheritance, var() resolution or computed values.
+// Only physical padding and margin sides expand. Other conflicts outside `unmodelled` go unchecked.
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 export interface Rule { selectors: string[]; media: string | null; body: string; order: number }
 
-/** Top-level rules and the rules inside top-level @media blocks; other at-rules are skipped. */
 export function parseRules(source: string): Rule[] {
   const css = source.replace(/\/\*[\s\S]*?\*\//g, '');
   const rules: Rule[] = [];
-  const block = (from: number): number => { // index just past the brace that closes the one at `from`
+  const block = (from: number): number => {
     let depth = 0;
     let quote: string | null = null;
     for (let i = from; i < css.length; i++) {
@@ -58,23 +40,15 @@ export function parseRules(source: string): Rule[] {
   return rules;
 }
 
-/**
- * The screen a cascade runs on. A bare width is a touch screen (hover: none, pointer: coarse).
- * `hover: true` is a mouse. `states` names which element holds which pseudo-class (say
- * [[row, [':focus-within']]]): jsdom cannot hold them, so a whole pseudo-class in a selector
- * matches only on the element given it. Specificity counts it as written. `print: true` is
- * the printed page: `print` media applies and `screen` does not.
- */
+/** Defaults to a touch screen (hover: none, pointer: coarse). `states` supplies pseudo-classes jsdom cannot hold. */
 export interface Screen { width: number; hover?: boolean; print?: boolean; states?: Array<[Element, string[]]> }
 
-/** Keyboard focus on `el`: it holds :focus, :focus-visible and :focus-within; its ancestors :focus-within. */
 export function focusOn(el: Element): Array<[Element, string[]]> {
   const states: Array<[Element, string[]]> = [[el, [':focus', ':focus-visible', ':focus-within']]];
   for (let up = el.parentElement; up; up = up.parentElement) states.push([up, [':focus-within']]);
   return states;
 }
 
-/** Width features by number; hover and pointer from the screen; print only when printing. */
 export function mediaApplies(query: string, width: number, hover = false, print = false): boolean {
   return query.split(',').some(alternative => alternative.trim().split(/\s+and\s+/).every(part => {
     const feature = /^\(\s*([\w-]+)\s*:\s*([^)]+?)\s*\)$/.exec(part.trim());
@@ -93,7 +67,7 @@ export function mediaApplies(query: string, width: number, hover = false, print 
   }));
 }
 
-/** [ids, classes + attributes + pseudo-classes, types]; :is/:not/:has take their argument's, :where none. */
+// [ids, classes + attributes + pseudo-classes, types]
 export function specificity(selector: string): [number, number, number] {
   let s = selector.replace(/\[[^\]]*\]/g, '[]');
   const total: [number, number, number] = [0, 0, 0];
@@ -115,7 +89,6 @@ export function compare(a: [number, number, number], b: [number, number, number]
   return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
 
-/** Splits on `sep` outside parentheses and quotes. */
 function splitTop(text: string, sep: RegExp): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -133,7 +106,6 @@ function splitTop(text: string, sep: RegExp): string[] {
   return parts.map(p => p.trim()).filter(Boolean);
 }
 
-/** padding-top and the like also take their value from the `padding` shorthand. */
 const BOX = /^(padding|margin)-(top|right|bottom|left)$/;
 type Side = 'top' | 'right' | 'bottom' | 'left';
 function sideOf(shorthand: string, side: Side): string {
@@ -144,7 +116,6 @@ function sideOf(shorthand: string, side: Side): string {
 
 interface Decl { name: string; value: string; important: boolean }
 
-/** A rule body's declarations, in order, values whitespace-collapsed and without !important. */
 function parseBody(body: string): Decl[] {
   const out: Decl[] = [];
   for (const decl of splitTop(body, /;/)) {
@@ -158,7 +129,6 @@ function parseBody(body: string): Decl[] {
   return out;
 }
 
-/** Properties that also set `property` but that this resolver does not model. */
 function unmodelled(property: string): string[] {
   const box = BOX.exec(property);
   if (box) {
@@ -186,28 +156,20 @@ function unmodelled(property: string): string[] {
   return [];
 }
 
-/** `selector` with each whole `pseudo` (not followed by a name character) replaced by `replacement`. */
 function replacePseudo(selector: string, pseudo: string, replacement: string): string {
   const escaped = pseudo.replace(/[^\w-]/g, ch => `\\${ch}`);
   return selector.replace(new RegExp(`${escaped}(?![\\w-])`, 'g'), replacement);
 }
 
-/** A sheet with each `@import './x.css';` replaced by that file, in its place, as the build inlines it
- *  (styles.css imports components/fields.css first). */
 export function withImports(path: string): string {
   return readFileSync(path, 'utf8').replace(/@import\s+['"]([^'"]+)['"]\s*;/g, (_, file: string) => withImports(resolve(dirname(path), file)));
 }
 
 export const STYLES = parseRules(withImports(resolve(__dirname, '../styles.css')));
 
-/**
- * The cascaded value of `property` on `el`, as declared (whitespace collapsed), or undefined if no rule sets it.
- * Source order is the rule's place in `rules`, so a list joined after STYLES comes later in the cascade.
- */
+// Source order is the position in `rules`, regardless of Rule.order.
 export function cascaded(el: Element, property: string, screen: number | Screen, rules: Rule[] = STYLES): string | undefined {
   const { width, hover = false, print = false, states = [] } = typeof screen === 'number' ? { width: screen } : screen;
-  // Each state becomes an attribute on the element that holds it, and the same pseudo-class
-  // in a selector becomes that attribute, so it matches only where the state is held.
   const marker = (pseudo: string) => `data-css-state-${pseudo.slice(1)}`;
   const pseudos = [...new Set(states.flatMap(([, list]) => list))];
   const asMatched = (sel: string) => pseudos.reduce((s, pseudo) => replacePseudo(s, pseudo, `[${marker(pseudo)}]`), sel);
@@ -240,7 +202,7 @@ export function cascaded(el: Element, property: string, screen: number | Screen,
   return best?.value;
 }
 
-/** Builds elements nested in the order given ("a b" is a div with those classes, "tag|a b" another tag), on the body; returns the innermost. */
+// Use "a b" for a div or "tag|a b" for another tag. The last element is innermost.
 export function nest(...classLists: string[]): HTMLElement {
   let parent: HTMLElement = document.body;
   classLists.forEach(cls => {

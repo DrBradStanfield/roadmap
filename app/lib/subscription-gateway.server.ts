@@ -1,37 +1,17 @@
-/**
- * Subscription changes in the website chat (US-59): the chatbot's thin door
- * to the private customer-service gateway, which holds the Appstle key, every
- * eligibility rule, the write, its read-back and the decision log. Nothing here
- * changes a subscription: this file reads the customer's summary, offers the
- * model one tool to PROPOSE a change, turns a proposal into a confirm card,
- * and forwards the customer's own confirm.
- *
- * Commerce only. `subscriptionActionsEnabled()` needs CHAT_SUBSCRIPTION_ACTIONS=on,
- * CHAT_SURFACE=brand (microvitamin.com, health-tool-app), the gateway URL and
- * the shared secret. The education app (health-tool-edu, drstanfield.com)
- * never has them, so it never shows or proposes anything. The gateway has its
- * own switch too (CHAT_SUBSCRIPTION_MODE off | pilot | live, default off).
- *
- * Identity: the gateway trusts no customer id from here. Every call forwards
- * the app-proxy query Shopify signed on the customer's own request, and the
- * gateway checks that signature itself; this server also signs each call
- * (HMAC over method, path, timestamp, one-time value and body) with
- * CHAT_GATEWAY_SECRET. Tokens on cards are minted by the gateway, bound to the
- * customer, contract, action and the contract's state, single use, 10 minutes.
- *
- * Privacy: no address, price or payment detail is read; tokens never enter the
- * model's context or any log; failures are logged as fixed strings.
- */
+// The gateway verifies Shopify's signed query. Never trust or send a bare customer id.
+// Never read address, price or payment details. Keep gateway tokens out of model context and logs.
 import crypto from 'crypto';
 import * as Sentry from '@sentry/react-router';
 import { boundedMap, isLive, sweepExpired } from './rate-limiter';
 
 export const SUBSCRIPTION_ACTIONS = ['pause', 'skip', 'cancel'] as const;
 export type SubscriptionActionName = (typeof SUBSCRIPTION_ACTIONS)[number];
-/** Why a customer cancels or pauses, as a code only; the gateway keeps the same list. */
+/** Must match the gateway's reason codes. */
 export const SUBSCRIPTION_REASONS = ['too_expensive', 'have_enough', 'side_effects', 'no_difference', 'switching', 'taking_a_break', 'other'] as const;
 export type SubscriptionReason = (typeof SUBSCRIPTION_REASONS)[number];
 
+// Gateway tokens are single use and last 10 minutes.
+// Each binds the customer, contract, action and contract state.
 export interface SubscriptionActionState { ok: boolean; code?: string; token?: string; newDate?: string }
 export interface SubscriptionEntry {
   ref: string;
@@ -44,7 +24,6 @@ export interface SubscriptionEntry {
 }
 export interface SubscriptionSummary { enabled: boolean; subscriptions?: SubscriptionEntry[]; note?: string; error?: string }
 
-/** What the widget shows and posts back: the gateway's token and plain facts. */
 export interface SubscriptionCard {
   token: string;
   action: SubscriptionActionName;
@@ -53,15 +32,14 @@ export interface SubscriptionCard {
   nextDate: string | null;
   newDate: string | null;
   reason: SubscriptionReason | null;
-  /** 'paused': the card shows "Paused" and no pause hint (live pilot, 18 Oct). */
   status: 'active' | 'paused';
 }
 export interface SubscriptionProposal { ref: string; action: SubscriptionActionName; reason: SubscriptionReason | null }
 
-/** The line every "can't do it here" ends with (plan section 7, "When it can't"). */
 export const SUBSCRIPTION_HELP_LINE =
   'You can change it in your account at https://account.microvitamin.com/, or email brad@microvitamin.com and we\'ll sort it out.';
 
+// Never show or propose subscription changes on the education surface.
 export function subscriptionActionsEnabled(): boolean {
   return process.env.CHAT_SUBSCRIPTION_ACTIONS === 'on'
     && process.env.CHAT_SURFACE === 'brand'
@@ -69,7 +47,7 @@ export function subscriptionActionsEnabled(): boolean {
     && (process.env.CHAT_GATEWAY_SECRET ?? '').length >= 32;
 }
 
-/** The app-proxy query exactly as Shopify signed it (repeated keys kept). */
+/** Preserves repeated query keys so the gateway can verify Shopify's app-proxy signature. */
 export function proxyParams(request: Request): Record<string, string[]> {
   const params = new URL(request.url).searchParams;
   const out: Record<string, string[]> = {};
@@ -77,7 +55,7 @@ export function proxyParams(request: Request): Record<string, string[]> {
   return out;
 }
 
-/** The gateway's canonical string (customer-service-gateway src/chat/auth.js canonical). */
+/** Must match customer-service-gateway's canonical signing format (src/chat/auth.js). */
 export function signGatewayRequest(
   { method, path, body, secret, now = Date.now(), nonce = crypto.randomBytes(16).toString('hex') }:
   { method: string; path: string; body: string; secret: string; now?: number; nonce?: string },
@@ -88,7 +66,7 @@ export function signGatewayRequest(
   return { 'x-gateway-timestamp': ts, 'x-gateway-nonce': nonce, 'x-gateway-signature': signature };
 }
 
-/** The summary reply's fields getCachedSubscriptions reads. It describes them; nothing checks the entries. */
+// The array check does not validate individual subscription entries.
 interface GatewaySummaryReply { ok?: unknown; enabled?: unknown; subscriptions?: SubscriptionEntry[]; note?: unknown; error?: unknown }
 
 async function callGateway(path: string, payload: object, timeoutMs: number): Promise<GatewaySummaryReply | null> {
@@ -103,7 +81,7 @@ async function callGateway(path: string, payload: object, timeoutMs: number): Pr
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) {
-      // A 403 is a signed-out customer or an unsigned request: expected, not an error.
+      // Signed-out customers and unsigned requests can return 403.
       if (res.status !== 403) reportGatewayError(`Subscription gateway: HTTP ${res.status}`);
       return null;
     }
@@ -115,25 +93,22 @@ async function callGateway(path: string, payload: object, timeoutMs: number): Pr
   }
 }
 
-// Fixed strings only: nothing the customer typed or the gateway answered.
+// Log only fixed messages and HTTP status codes. Never log customer input or response bodies.
 function reportGatewayError(message: string): void {
   console.error(message);
   Sentry.captureMessage(message, { level: 'warning', tags: { feature: 'chat_subscriptions' } });
 }
 
-// The summary, per customer, for 1 minute (tokens last 10). Invalidated after any confirm. The cache
-// is per machine: with several health-tool-app machines a customer may see a summary up to a minute old
-// on another one; the gateway's own checks (live Appstle read, token bound to the state) catch any change.
+// TTL in milliseconds. Another machine can serve a stale summary for up to a minute.
+// The gateway checks live contract state on confirm.
 const SUMMARY_TTL = 60_000;
-// Customers held (S-19): WEB_CHAT_DAILY_CAP's default, since a summary is read only inside a web chat
-// turn, which a machine allows 10,000 a day. When full the oldest goes and is fetched again.
 const SUMMARY_CACHE_MAX_KEYS = 10_000;
 const summaryCache = new Map<string, { summary: SubscriptionSummary; expiresAt: number }>();
 const expiresAtOf = (entry: { expiresAt: number }) => entry.expiresAt;
 sweepExpired(summaryCache, expiresAtOf, 5 * 60_000);
 const summaryRoom = boundedMap(summaryCache, expiresAtOf, { name: 'subscription summaries', maxKeys: SUMMARY_CACHE_MAX_KEYS });
 
-/** The signed-in customer's subscription summary, or null (off, signed out, or the gateway failed). Never throws. */
+// Use the signed-in customer's id. Cache hits bypass the gateway check.
 export async function getCachedSubscriptions(request: Request, customerId: string): Promise<SubscriptionSummary | null> {
   if (!subscriptionActionsEnabled()) return null;
   const cached = summaryCache.get(customerId);
@@ -151,6 +126,7 @@ export async function getCachedSubscriptions(request: Request, customerId: strin
   return summary;
 }
 
+// Invalidate after every confirm.
 export function invalidateSubscriptions(customerId: string): void { summaryCache.delete(customerId); }
 
 const ACTION_LINE: Record<SubscriptionActionName, string> = { pause: 'pause', skip: 'skip the next order', cancel: 'cancel' };
@@ -170,11 +146,7 @@ const NO_REASON: Record<string, string> = {
   unavailable: 'unavailable right now',
 };
 
-/**
- * The model's view of the summary: facts and which changes it may propose.
- * Never the tokens. It is a per-request block, after the cached base, so it
- * changes no cached prefix, and it carries the rules for this surface only.
- */
+// Keep this per-request block after the cached prefix.
 export function formatSubscriptionBlock(summary: SubscriptionSummary): string {
   const subs = summary.subscriptions ?? [];
   const head = '## Your Subscriptions\n\nThe signed-in customer\'s subscriptions, read live from the store. Use only these facts.\n\n';
@@ -204,7 +176,7 @@ export function formatSubscriptionBlock(summary: SubscriptionSummary): string {
 - If they say why they want to cancel or pause, pass the closest reason code. Never ask them why.`;
 }
 
-/** Tool: propose ONE change. Sent on every brand-surface turn while enabled, so the cached prefix stays one shape. */
+/** Send on every brand-surface turn while enabled so the cached prompt prefix stays stable. */
 export const PROPOSE_SUBSCRIPTION_CHANGE_TOOL = {
   name: 'propose_subscription_change',
   description:
@@ -227,7 +199,6 @@ export const PROPOSE_SUBSCRIPTION_CHANGE_TOOL = {
   },
 } as const;
 
-/** The first valid proposal among the model's tool calls, or null. */
 export function parseSubscriptionProposal(blocks: Array<{ type: string; name?: string; input?: unknown }>): SubscriptionProposal | null {
   for (const b of blocks) {
     if (b.type !== 'tool_use' || b.name !== PROPOSE_SUBSCRIPTION_CHANGE_TOOL.name) continue;
@@ -241,7 +212,6 @@ export function parseSubscriptionProposal(blocks: Array<{ type: string; name?: s
   return null;
 }
 
-/** A card for the proposal, only when the summary lists that subscription and that action with a token. */
 export function subscriptionCard(summary: SubscriptionSummary | null, proposal: SubscriptionProposal | null): SubscriptionCard | null {
   if (!summary || !proposal) return null;
   const s = (summary.subscriptions ?? []).find((x) => x.ref === proposal.ref);
@@ -259,12 +229,8 @@ export function subscriptionCard(summary: SubscriptionSummary | null, proposal: 
   };
 }
 
-/**
- * The customer's confirm, forwarded: the gateway's { status, code?, newDate? }.
- * A gateway that refused the request itself (4xx: an unsigned request, a signed-out customer) is a
- * refusal, nothing written. A timeout, a network error or a 5xx is
- * `unconfirmed`: the gateway may have made the change and lost the answer.
- */
+// Forward only the customer’s own confirmation. A 4xx refusal means nothing was written.
+// With `unconfirmed`, the change may have happened.
 export async function postSubscriptionAction(
   request: Request,
   token: string,

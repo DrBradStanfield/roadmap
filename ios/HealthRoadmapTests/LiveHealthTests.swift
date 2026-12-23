@@ -621,6 +621,20 @@ final class LiveHealthTests: XCTestCase {
         XCTAssertEqual(store.queries.last?.start, utc.startOfDay(for: now).addingTimeInterval(-400 * 86_400), "nothing kept: 400 days read now")
     }
 
+    func testAnUnchangedSleepReadLeavesTheKeptFileAlone_AC7a() async throws {
+        let store = FakeLiveStore(due: false)
+        store.fill(now: now)
+        let folder = try folder()
+        let history = LiveHistory(folder: folder)
+        let first = try await history.refreshNights(store, now: now, calendar: utc)
+        let file = folder.appending(path: "history-sleep.json")
+        try FileManager.default.removeItem(at: file)
+        let second = try await history.refreshNights(store, now: now, calendar: utc)
+        XCTAssertFalse(first.isEmpty)
+        XCTAssertEqual(second, first)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "nothing changed, so nothing is written")
+    }
+
     /// AC7a, adversary R2: a later read asks HealthKit only what changed. A late sync re-reads
     /// just its day; a sample deleted in Health is gone from the kept days (read in full again,
     /// since HealthKit does not say which day it was on) and from the kept sleep (by id).
@@ -1280,6 +1294,7 @@ final class FakeLiveStore: LiveHealthStore, @unchecked Sendable {
         var version = 0
         var versions: [Int: (days: [LiveMetric: [LivePoint]], segments: [SleepSegment])] = [0: ([:], [])]
         var changeLimit = Int.max
+        var dayStep: Calendar?
         init(due: Bool = true) { self.due = due }
     }
 
@@ -1328,6 +1343,8 @@ final class FakeLiveStore: LiveHealthStore, @unchecked Sendable {
     /// More changes than this since an anchor reports `more`, as HealthKit's limit does.
     var changeLimit: Int { get { with { $0.changeLimit } } set { with { $0.changeLimit = newValue } } }
 
+    var dayStep: Calendar? { get { with { $0.dayStep } } set { with { $0.dayStep = newValue } } }
+
     private static func record(_ state: inout State) {
         state.version += 1
         state.versions[state.version] = (state.days, state.segments)
@@ -1363,6 +1380,27 @@ final class FakeLiveStore: LiveHealthStore, @unchecked Sendable {
             if state.locked { throw HealthStoreError.locked }
             try count(metric, &state)
             return state.empty.contains(metric) ? [] : (state.days[metric] ?? []).filter { $0.start >= start.addingTimeInterval(-86_400) && $0.start <= end }
+        }
+    }
+
+    /// Each kept point is one sample at its start. Days step by 24 hours from the anchor, or by `dayStep`'s days: the
+    /// phone's own zone, as HealthKit may.
+    func days(_ metric: LiveMetric, from start: Date, to end: Date, anchor: Date) async throws -> [LivePoint] {
+        try await wait()
+        return try with { state in
+            state.reads += 1
+            if state.locked { throw HealthStoreError.locked }
+            try count(metric, &state)
+            let samples = state.empty.contains(metric) ? [] : (state.days[metric] ?? []).filter { $0.start >= start && $0.start < end }
+            func bucket(_ start: Date) -> Date {
+                let days = Int(((start.timeIntervalSince1970 - anchor.timeIntervalSince1970) / 86_400).rounded(.down))
+                guard let calendar = state.dayStep else { return anchor.addingTimeInterval(Double(days) * 86_400) }
+                return (days - 1...days + 1).map { calendar.date(byAdding: .day, value: $0, to: anchor)! }.last { $0 <= start }!
+            }
+            return Dictionary(grouping: samples) { bucket($0.start) }.sorted { $0.key < $1.key }.map { day, points in
+                let total = points.compactMap(\.value).reduce(0, +)
+                return LivePoint(start: day, value: metric.aggregation == .sum ? total : total / Double(points.count))
+            }
         }
     }
 

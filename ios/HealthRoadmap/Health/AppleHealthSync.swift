@@ -76,6 +76,7 @@ final class AppleHealthSync {
     @ObservationIgnored var requests: [Set<ClinicalKind>?: Task<Void, Error>] = [:]
     /// Where the two Health Records events go (US-72 AC13); RootView sets it.
     @ObservationIgnored var analytics: Analytics?
+    @ObservationIgnored var afterDelivery: @MainActor () async -> Void = {}
 
     /// Reads the record again (cloud sync's re-read) after an import was refused: in
     /// the cloud a refusal means the record moved on (an erase or units taken in).
@@ -191,7 +192,7 @@ final class AppleHealthSync {
     static func observeAtLaunch(client: HealthStoreClient, memory: HealthSyncMemory = HealthSyncMemory(),
                                 sync: @escaping @MainActor () async -> AppleHealthSync?) {
         guard memory.connected, client.isAvailable else { return }
-        client.observe(HealthKind.allCases) { await sync()?.refresh() }
+        client.observe(HealthKind.allCases) { await sync()?.delivered() }
     }
 
     /// At launch and on connect: refresh when Health has new data (in the background
@@ -201,7 +202,7 @@ final class AppleHealthSync {
     /// so the client keeps those. The unlock and record watchers once per launch.
     func start() {
         guard memory.connected, client.isAvailable else { return }
-        client.observe(HealthKind.allCases) { [weak self] in await self?.refresh() }
+        client.observe(HealthKind.allCases) { [weak self] in await self?.delivered() }
         guard !started else { return }
         started = true
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in

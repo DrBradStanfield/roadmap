@@ -1,10 +1,5 @@
-/**
- * Google Identity Services, loaded only when Drive's popup fallback runs
- * (US-09 AC30). Moved out of drive.ts unchanged (lead A3 step 2).
- */
+// Loaded only when Drive's popup fallback runs.
 import { StorageError } from '@roadmap/health-core/adapter';
-
-// --- GIS (Google Identity Services) popup fallback ---------------------------
 
 interface TokenResponse {
   access_token?: string;
@@ -32,7 +27,6 @@ export function gis(): Gis | undefined {
   return (window as unknown as { google?: Gis }).google;
 }
 
-/** True once the GIS script has loaded, so a popup can open inside the click. */
 export function gisReady(): boolean {
   return !!gis()?.accounts?.oauth2;
 }
@@ -55,7 +49,7 @@ export function gisTransition(state: GisState, event: GisEvent): GisState {
   }
 }
 
-// US-09 AC79: the bar and panel share one request and its deadline.
+// The bar and panel share one request and its deadline.
 let state: GisState = { kind: 'idle' };
 const listeners = new Set<() => void>();
 export const currentGis = () => state;
@@ -68,7 +62,7 @@ function publish(event: GisEvent) {
   listeners.forEach(listener => listener());
 }
 
-/** US-09 AC30: only the click can open the popup. */
+/** Only the click can open the popup. */
 export function preloadGis(tapped = false): void {
   loadGis().catch(() => undefined);
   if (tapped) publish({ type: 'tap' });
@@ -103,7 +97,7 @@ export function loadGis(): Promise<void> {
     }
     function fail() {
       stop();
-      script.remove(); // US-09 AC30a: the next tap fetches a fresh script.
+      script.remove(); // The next tap fetches a fresh script.
       publish({ type: 'fail' });
       reject(new StorageError(GIS_FAILED, undefined, undefined, undefined, undefined, 'no-answer'));
     }

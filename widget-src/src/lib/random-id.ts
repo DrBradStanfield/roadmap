@@ -1,8 +1,5 @@
-/**
- * A random id in UUID form, never derived from an account. crypto.randomUUID
- * is missing before Safari 15.4 and outside a secure context; then a v4 UUID
- * is built from crypto.getRandomValues. With neither, a counter and the clock.
- */
+// Never derive the ID from an account.
+// crypto.randomUUID is missing before Safari 15.4 and outside a secure context.
 let fallbackCount = 0;
 
 export function randomId(): string {

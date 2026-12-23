@@ -1,6 +1,3 @@
-// The plan's missing-measurement and lifestyle cards (untangle lead A2-2), moved verbatim from
-// generateSuggestions (suggestions.ts), where they open the plan: waist and blood pressure prompts, protein,
-// sodium, fiber, potassium, the lipid diet, triglyceride diet, alcohol, exercise and sleep.
 import type { Suggestion } from './types';
 import { isBpAboveGoal } from './bp-tier';
 import { TRIGLYCERIDES_THRESHOLDS } from './units';
@@ -10,19 +7,14 @@ import { HIGH_POTASSIUM_TEXT, LIPID_DIET_ADVICE, LOW_SALT_TEXT, REDUCE_ALCOHOL_I
 export { REDUCE_ALCOHOL_ID };
 
 
-/** The missing-measurement prompts, then the lifestyle cards, in the plan's order. The always-shown ones are
- *  suggestions-lifestyle-always.ts's. */
 export function buildLifestyleSuggestions(ctx: SuggestionContext): Suggestion[] {
   const { inputs, results, potassiumSafe, lipidMarker } = ctx;
   const suggestions: Suggestion[] = [];
 
   suggestions.push(...measurementPrompts(ctx));
 
-  // === Always-show lifestyle suggestions ===
-
   suggestions.push(...proteinTargetCards(ctx));
 
-  // Low salt — above the age-dependent BP goal (US-07 AC28); the salt substitute line only when potassiumSafe.
   if (isBpAboveGoal(inputs.systolicBp, inputs.diastolicBp, results.age)) {
     suggestions.push({
       id: 'low-salt',
@@ -36,8 +28,7 @@ export function buildLifestyleSuggestions(ctx: SuggestionContext): Suggestion[] 
 
   suggestions.push(fiberCard());
 
-  // High-potassium diet — only when eGFR ≥ 45 (safe kidney function), from an eGFR no newer
-  // creatinine has outdated (US-07 AC8): potassium advice errs on the cautious side.
+  // Both potassium advice and the salt substitute require eGFR ≥ 45 with no newer creatinine.
   if (potassiumSafe) {
     suggestions.push({
       id: 'high-potassium',
@@ -48,7 +39,6 @@ export function buildLifestyleSuggestions(ctx: SuggestionContext): Suggestion[] 
     });
   }
 
-  // Lipid-lowering diet — specific foods when the plan's lipid marker is at or above its target
   if (lipidMarker?.elevated) {
     suggestions.push({
       id: 'lipid-diet',
@@ -59,20 +49,16 @@ export function buildLifestyleSuggestions(ctx: SuggestionContext): Suggestion[] 
     });
   }
 
-  // Triglycerides nutrition advice — diet is first-line treatment for elevated trigs
   if (inputs.triglycerides !== undefined && inputs.triglycerides >= TRIGLYCERIDES_THRESHOLDS.borderline) {
     suggestions.push({
       id: 'trig-nutrition',
       category: 'nutrition',
       priority: 'attention',
       title: 'Reduce triglycerides with diet',
-      // US-60: no "limit alcohol" for someone who has said they don't drink.
       description: `Blood triglycerides are very diet-sensitive—improvements can be seen within 2-3 weeks. Key measures: ${inputs.alcohol === 'none' ? '' : 'limit alcohol, '}reduce sugar intake, and reduce total fat and calorie intake.`,
     });
   }
 
-  // Reduce alcohol — when weight is a concern (US-07 AC28) or triglycerides are elevated,
-  // unless the person has said they don't drink (US-60)
   if (inputs.alcohol !== 'none' && (
     isBmiElevated(results.bmiCategory) ||
     (inputs.triglycerides !== undefined && inputs.triglycerides >= TRIGLYCERIDES_THRESHOLDS.borderline)
