@@ -103,8 +103,8 @@ describe('US-06 AC16: the screening month picker', () => {
     const vs = values(s);
     expect(vs.every(v => v <= '2026-11')).toBe(true);
     expect(vs.slice(0, 3)).toEqual(['2026-11', '2026-10', '2026-09']);
-    expect(vs.at(-1)).toBe('2016-01');
-    expect(groups(s)).toEqual(['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017', '2016']);
+    expect(vs.at(-1)).toBe('2006-01');
+    expect(groups(s)).toEqual(['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017', '2016', '2015', '2014', '2013', '2012', '2011', '2010', '2009', '2008', '2007', '2006']);
     expect(s.options[1].textContent).toBe('November 2026');
   });
 
@@ -118,8 +118,8 @@ describe('US-06 AC16: the screening month picker', () => {
   });
 
   it('a stored month outside the list shows as stored, and drawing the form writes nothing', () => {
-    const { date, onScreeningChange } = panel({ ...PAST, colorectal_last_date: '2010-03', dexa_followup_date: '2025-01' });
-    for (const [key, stored, label] of [['colorectal_last_date', '2010-03', 'March 2010'], ['dexa_followup_date', '2025-01', 'January 2025']]) {
+    const { date, onScreeningChange } = panel({ ...PAST, colorectal_last_date: '2003-03', dexa_followup_date: '2025-01' });
+    for (const [key, stored, label] of [['colorectal_last_date', '2003-03', 'March 2003'], ['dexa_followup_date', '2025-01', 'January 2025']]) {
       const s = date(key)!;
       expect(s.value, key).toBe(stored);
       expect(s.selectedOptions[0].textContent, key).toBe(label);

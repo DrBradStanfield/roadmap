@@ -6,23 +6,20 @@
     "US-82 AC12. The upload flow reviews the files prepared by the Inbox."
   ],
   "checks": [
-    {"name":"turn on","initial":2,"files":2,"reads":0,"waiting":0,"backlog":2},
-    {"name":"empty","initial":0,"files":0,"reads":0,"waiting":0,"backlog":0},
-    {"name":"one new","initial":0,"files":1,"reads":1,"waiting":1,"backlog":0},
-    {"name":"already known","initial":0,"files":1,"known":true,"reads":0,"waiting":0,"backlog":0},
-    {"name":"ten per check","initial":0,"files":12,"reads":10,"waiting":10,"backlog":0},
-    {"name":"backlog","initial":12,"files":12,"press":true,"reads":10,"waiting":10,"backlog":0},
-    {"name":"two runs","initial":0,"files":1,"parallel":true,"reads":1,"waiting":1,"backlog":0},
-    {"name":"results write fails","initial":0,"files":2,"failWrite":true,"reads":1,"waiting":0,"backlog":0}
+    {"name":"empty","files":0,"reads":0,"waiting":0},
+    {"name":"one new","files":1,"reads":1,"waiting":1},
+    {"name":"already known","files":1,"known":true,"reads":0,"waiting":0},
+    {"name":"ten per check","files":12,"reads":10,"waiting":10},
+    {"name":"two runs","files":1,"parallel":true,"reads":1,"waiting":1},
+    {"name":"results write fails","files":2,"failWrite":true,"reads":1,"waiting":0}
   ],
   "refused": ["daily_limit","inbox_limit","rate_limit","busy","offline","network","dropped","unreachable","app_refused","attest_failed","cannot_attest","key_refused","key_rate_limit","no_credit"],
   "notices": ["unreadable","changed"],
   "interruptions": ["reopen","account","erase","off"],
   "steps": [
-    {"step": "enable", "phase": "off", "reads": 0},
-    {"step": "firstPage", "phase": "idle", "reads": 0},
-    {"step": "nextPage", "phase": "idle", "reads": 0},
-    {"step": "listed", "phase": "idle", "reads": 0},
+    {"step": "firstPage", "phase": "waiting", "reads": 1},
+    {"step": "nextPage", "phase": "waiting", "reads": 1},
+    {"step": "listed", "phase": "waiting", "reads": 1},
     {"step": "restore", "phase": "waiting", "reads": 1},
     {"step": "list", "phase": "waiting", "reads": 1},
     {"step": "download", "phase": "waiting", "reads": 1},

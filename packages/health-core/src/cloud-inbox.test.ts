@@ -1,16 +1,11 @@
 import { expect, it } from 'vitest';
 import { transition } from './cloud-inbox';
-import { live, hash, file, first, bytes, known, stored, result, step, list, book, restore, initial, idle, listing, checking, sending, waiting, reviewing, preparing, loading, notice, stopped } from './cloud-inbox.test-helpers';
+import { live, hash, file, first, bytes, known, stored, result, step, list, book, restore, idle, listing, checking, sending, waiting, reviewing, preparing, loading, notice, stopped } from './cloud-inbox.test-helpers';
 
-it('US-82 AC2 holds every initial page until a press and waits for the final ordinary page', () => {
-  const partial = list(initial, [first], true);
-  expect(partial.phase).toBe('initial');
-  const held = list(partial, [file(2)]);
-  expect(book(held).entries.map(e => e.file)).toEqual([first, file(2)]);
-  const more = list(step(restore(book(held)), 'open'), [first, file(2), file(3)], true);
-  expect(more.phase).toBe('listing');
-  expect(list(more, [])).toMatchObject({ phase: 'checking', file: file(3), queue: [] });
-  expect(step(held, 'press')).toMatchObject({ phase: 'checking', file: first, queue: [file(2)] });
+it('US-82 AC2 waits for every page before reading even the first files', () => {
+  const partial = list(listing, [first], true);
+  expect(partial.phase).toBe('listing');
+  expect(list(partial, [file(2)])).toMatchObject({ phase: 'checking', file: first, queue: [file(2)] });
 });
 
 it('US-82 AC2 excludes ZIPs and nested paths', () => {
@@ -27,7 +22,7 @@ it('US-82 AC3 skips the same revision and declined copies but checks changed byt
 });
 
 it('US-82 AC4 excludes known files before counting ten sends', () => {
-  let state = list(step(list(initial, []), 'open'), Array.from({ length: 12 }, (_, i) => file(i + 1)));
+  let state = list(listing, Array.from({ length: 12 }, (_, i) => file(i + 1)));
   state = step(state, 'downloaded', { ...live, record: known });
   expect(book(state).entries).toEqual([{ status: 'done', file: { id: first.id, rev: first.rev, contentHash: first.contentHash } }]);
   for (let i = 2; i <= 11; i++) {
@@ -84,9 +79,9 @@ it('US-82 AC8 rejects the entire damaged list', () => {
 });
 
 it('US-82 AC2 discards partial listings and starts again with the full folder', () => {
-  const restart = step(list(initial, [first], true), 'failed');
-  expect(restart.phase).toBe('paused');
-  expect(list(step(restart, 'open'), [file(2)])).toEqual(list(initial, [file(2)]));
+  const restart = step(list(listing, [first], true), 'failed');
+  expect(restart.phase).toBe('idle');
+  expect(list(step(restart, 'open'), [file(2)])).toEqual(list(listing, [file(2)]));
   for (const prior of [idle, waiting]) {
     const back = step(list(step(prior, 'open'), [file(2)], true), 'failed');
     expect(back).toEqual(prior);
@@ -108,24 +103,14 @@ it('US-82 AC7 names a changed file once, drops the old review and checks the rep
   });
 });
 
-it('US-82 AC2 restores unlisted consent separately from a completed empty folder', () => {
-  const partial = list(initial, [first], true);
-  if (partial.phase !== 'initial') throw Error(partial.phase);
-  expect(partial.book).toEqual({ kind: 'unlisted', revision: 'initial', account: live.account, erase: stored.erase });
-  expect(restore(partial.book)).toEqual(initial);
-  expect(restore({ ...partial.book, entries: [] })).toEqual(stopped);
-  expect(restore({ ...partial.book, account: 'two' })).toEqual(stopped);
-  expect(restore({ ...partial.book, erase: '[1,null]' })).toEqual(stopped);
-  expect(restore(stored)).toEqual(list(initial, []));
+it('US-82 AC2 rejects obsolete lists', () => {
+  expect(restore({ ...stored, kind: 'unlisted' })).toEqual(stopped);
+  expect(restore({ ...stored, entries: [{ status: 'backlog', file: first }] })).toEqual(stopped);
 });
 
-it('US-82 AC2 one press covers the full backlog across opens and changed content qualifies immediately', () => {
+it('US-82 AC2 reads the rest next open', () => {
   const files = Array.from({ length: 11 }, (_, i) => file(i + 1));
-  const held = list(initial, files);
-  expect(book(held).entries.filter(e => e.status === 'backlog')).toHaveLength(11);
-  const changed = { ...first, rev: 'b', contentHash: hash(99) };
-  expect(list(step(held, 'open'), [changed])).toMatchObject({ phase: 'checking', file: changed });
-  let state = step(held, 'press');
+  let state = list(listing, files);
   for (let i = 1; i <= 10; i++) {
     const pending = transition(state, { ...live, from: state, type: 'downloaded', ...bytes(i) });
     state = step(pending, 'results');
@@ -137,8 +122,8 @@ it('US-82 AC2 one press covers the full backlog across opens and changed content
 it('US-82 AC3 compares versions and copies independently within a listing and across opens', () => {
   const sameVersion = { ...first, contentHash: hash(9) };
   const copy = { ...first, id: 'copy', rev: 'b' };
-  expect(list(listing, [sameVersion])).toEqual(idle);
-  expect(book(list(initial, [first, sameVersion, copy])).entries).toEqual([{ status: 'backlog', file: first }]);
+  expect(list(step(step(reviewing, 'declined'), 'open'), [sameVersion]).phase).toBe('idle');
+  expect(list(listing, [first, sameVersion, copy])).toEqual(checking);
 });
 
 it('US-82 AC4 checks SHA-256 format and compares bytes across distinct Dropbox entries', () => {

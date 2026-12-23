@@ -235,6 +235,7 @@ final class RecordStore {
                 let drawnErase = self.land(.phoneWritten, record: result.record, drawn: shown) == .show
                 // Clear unit choices only once the erase is on disk.
                 self.publish(UnitChoices())
+                Inbox.owesOff = false
                 if self.erasures == counted { self.erasures += 1 }
                 if drawnErase { self.screenErasures = self.erasures }
                 self.onEdit?()

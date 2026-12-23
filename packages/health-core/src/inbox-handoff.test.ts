@@ -61,7 +61,7 @@ it('US-82 AC2 ends progress when the first listing fails', async () => {
   expect(inboxView(s.snapshot).progress).toBeNull();
 });
 
-it('US-82 AC6 holds the backlog without an action at the limit', async () => {
+it('US-82 AC6 shows no read action at the limit', async () => {
   const d = device(), s = d.session();
   await s.run('open');
   d.count = 1;
@@ -69,7 +69,7 @@ it('US-82 AC6 holds the backlog without an action at the limit', async () => {
   d.count++;
   d.failure = 'daily_limit';
   await s.run('open');
-  expect(inboxView(s.snapshot).backlog).toMatchObject({ count: 1, label: null });
+  expect(inboxView(s.snapshot).limit).toBeTruthy();
 });
 
 it('US-82 AC2 names unsupported and large files once before download', async () => {
@@ -212,12 +212,12 @@ it('US-82 AC5 switching off also stops a waiting review in another session', asy
   expect(other.snapshot.phase).toBe('stopped');
 });
 
-it('US-82 AC1 loading and load failure have no switch position', async () => {
+it('US-82 AC1 loading and load failure default to on', async () => {
   const d = device(), s = d.session();
-  expect(inboxView(s.snapshot).settings.checked).toBeNull();
+  expect(inboxView(s.snapshot).settings.checked).toBe(true);
   d.io.load = async () => { throw Error(); };
   await s.run('open');
-  expect(inboxView(s.snapshot).settings.checked).toBeNull();
+  expect(inboxView(s.snapshot).settings.checked).toBe(true);
 });
 
 it('US-82 AC7 changes are named once while the other files reach review', async () => {

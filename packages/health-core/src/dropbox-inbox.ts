@@ -1,3 +1,4 @@
+import type { InboxPorts } from './inbox-session';
 import { TRANSFER_DEADLINE_MS } from './transfer-deadline';
 import { DOWNLOAD_URL, LIST_URL, LIST_CONTINUE_URL, request, parseApiResult, dropboxApiArg, errorSummary, expectNotFound } from './dropbox-request';
 import * as z from './zod';
@@ -18,6 +19,19 @@ function inboxPage(data: unknown) {
   };
 }
 
+export function dropboxInbox(live: InboxPorts['live'], access: () => Promise<string>): Pick<InboxPorts, 'list' | 'create' | 'download'> {
+  async function token(account: string, download = false) {
+    const value = await access(), current = live();
+    if (current?.account !== account || download && current.record.profile.inbox !== true) throw Error('Inbox unavailable');
+    return value;
+  }
+  return {
+    create: async account => createInbox(await token(account)),
+    list: async (account, cursor) => listInbox(await token(account), cursor),
+    download: async (account, id, rev) => downloadInbox(await token(account, true), id, rev),
+  };
+}
+
 export async function createInbox(token: string) {
   const res = await inboxRpc(token, 'https://api.dropboxapi.com/2/files/create_folder_v2', { path: '/Inbox' });
   if (res.status === 409 && /^path\/conflict\/folder\b/.test(errorSummary(await res.text()) ?? '')) return;
@@ -34,7 +48,7 @@ export async function listInbox(token: string, cursor?: string) {
     : inboxRpc(token, LIST_URL, { path: '/Inbox', recursive: false }));
   if (res.status === 409 && !cursor) {
     await expectNotFound(res, 'list');
-    return { files: [] };
+    return { files: [], missing: true as const };
   }
   if (!res.ok) throw new Error('Dropbox listing unavailable');
   return inboxPage(await res.json());
