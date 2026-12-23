@@ -6,8 +6,8 @@ import { InboxSession, type InboxPorts } from './inbox-session';
 
 type Failure = 'network' | 'server_error' | 'dropped' | 'timeout' | 'unreachable' | 'app_refused' | 'cannot_attest' | 'attest_failed' | 'key_refused' | 'key_rate_limit' | 'no_credit' | 'daily_limit' | 'inbox_limit' | 'rate_limit' | 'busy' | 'offline' | 'failed-download';
 export const cases: {
-  checks: Array<{ name: string; initial: number; files: number; reads: number; waiting: number;
-    backlog: number; known?: boolean; press?: boolean; failWrite?: boolean; parallel?: boolean }>;
+  checks: Array<{ name: string; files: number; reads: number; waiting: number;
+    known?: boolean; failWrite?: boolean; parallel?: boolean }>;
   refused: Failure[];
   notices: string[];
   interruptions: string[];
@@ -16,7 +16,7 @@ export const cases: {
 
 export function device() {
   const d = {
-    ...live, now, review: null as Parameters<InboxPorts['openReview']>[0] | null, count: 0, ledger: null as unknown, trace: [] as string[], sent: [] as string[],
+    ...live, record: { ...live.record, profile: { updatedAt: now } as typeof live.record.profile }, now, review: null as Parameters<InboxPorts['openReview']>[0] | null, count: 0, ledger: null as unknown, trace: [] as string[], sent: [] as string[],
     failure: null as Failure | 'unreadable' | 'network' | null, changed: false, missing: false,
     failWrite: false, hook: (_step: string) => {}, pages: false,
   };
@@ -25,6 +25,9 @@ export function device() {
   const verifying = new WeakSet<Uint8Array>();
   let locked = false;
   const io: InboxPorts = {
+    async create() { hit('create'); },
+    agreed: () => false,
+    write(inbox) { d.record = { ...d.record, profile: { ...d.record.profile, inbox } }; return true; },
     openReview(event) { d.review = event; return true; },
     discardReview() { d.review = null; },
     async exclusive(work) {
@@ -37,7 +40,7 @@ export function device() {
     async load() { const book = d.ledger; hit('restore'); return book; },
     async store(book, previous) {
       const last = book.kind === 'listed' ? book.entries[book.entries.length - 1]?.status : null;
-      hit(book.kind === 'unlisted' ? 'enable' : last === 'waiting' ? 'results'
+      hit(last === 'waiting' ? 'results'
         : last === 'done' ? 'done' : 'listed');
       if (d.failWrite && last === 'waiting') throw Error();
       if (((d.ledger as { revision: string } | null)?.revision ?? null) !== previous) return false;

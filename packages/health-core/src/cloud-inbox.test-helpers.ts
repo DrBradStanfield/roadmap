@@ -3,6 +3,7 @@ import { createEmptyFile } from './roadmap-file';
 
 const now = '2026-12-23T00:00:00Z';
 const record = createEmptyFile({ deviceId: 'test', now });
+record.profile.inbox = true;
 const live = { account: 'one', record };
 const hash = (i: number) => i.toString(16).padStart(64, '0');
 const file = (i: number) => ({ id: String(i), rev: 'a', size: 2, contentHash: hash(i), name: i + '.pdf' });
@@ -16,12 +17,12 @@ const known: typeof record = { ...record, documents: [{
 const page = (files = [first], more = false) => ({ type: 'page', files, more } as const);
 type Phase = InboxState['phase'];
 type Kind = InboxEvent['type'];
-const off: InboxState = { phase: 'off' };
+const off: InboxState = { phase: 'off', account: 'one', erase: '[0,null]' };
 const stored = { kind: 'listed', revision: 'initial', account: live.account, erase: '[0,null]', entries: [] };
 const result = { extraction: { classification: 'lab_report', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null },
   at: now, bytes: 1, pages: { count: 1, truncated: false } };
 const actions = {
-  storeFailed: {}, refused: {}, closed: {}, enable: {}, restore: { stored }, open: {}, page: page(), press: {}, downloaded: bytes(1),
+  storeFailed: {}, refused: {}, closed: {}, restore: { stored }, open: {}, page: page(), switch: {}, downloaded: bytes(1),
   uploading: {}, failed: {}, unreadable: {}, acknowledge: {}, results: { result },
   show: {}, declined: {}, saved: { outcome: { values: 1, documents: 0, archived: 0 } },
   prepared: { originals: { [bytes(1).sha256]: false }, changed: [] }, off: {}, logout: {}, erase: {},
@@ -32,23 +33,25 @@ function step(from: InboxState, type: Kind, current = live): InboxState {
 const list = (from: InboxState, files = [first], more = false) =>
   transition(from, { ...live, from, ...page(files, more) });
 function book(state: InboxState) {
-  if (!('book' in state) || state.phase === 'initial' || state.phase === 'paused') throw Error(state.phase);
+  if (!('book' in state)) throw Error(state.phase);
   return state.book;
 }
 const loading: InboxState = { phase: 'loading' };
 const restore = (stored: unknown) => transition(loading, { ...live, from: loading, type: 'restore', stored });
-const initial = step(off, 'enable');
-const idle = list(initial);
+const quiet = { ...off, phase: 'quiet' as const };
+const looking = step(quiet, 'open');
+const asking = list(looking);
+const idle = restore(stored);
 const listing = step(idle, 'open');
-const checking = step(idle, 'press');
+const checking = list(listing);
 const sending = step(checking, 'downloaded');
 const waiting = step(sending, 'results');
 const preparing = step(waiting, 'show');
 const reviewing = step(preparing, 'prepared');
 const notice = step(checking, 'unreadable');
 const stopped = step(waiting, 'off');
-const states = { off, initial, idle, listing, checking, sending, waiting,
-  reviewing, preparing, notice, stopped, loading, paused: step(initial, 'failed'),
+const states = { off, quiet, looking, asking, idle, listing, checking, sending, waiting,
+  reviewing, preparing, notice, stopped, loading,
   loadFailed: { phase: 'loadFailed' }, clearFailed: { phase: 'clearFailed', consent: null }, storageError: step(idle, 'storeFailed') } satisfies Record<Phase, InboxState>;
 
-export { now, record, live, hash, file, first, bytes, known, type Phase, type Kind, off, stored, result, actions, step, list, book, restore, initial, idle, listing, checking, sending, waiting, reviewing, preparing, loading, notice, stopped, states };
+export { now, record, live, hash, file, first, bytes, known, type Phase, type Kind, off, stored, result, actions, step, list, book, restore, idle, listing, checking, sending, waiting, reviewing, preparing, loading, notice, stopped, states };

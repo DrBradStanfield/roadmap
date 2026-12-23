@@ -125,7 +125,7 @@ function representativeFile(): RoadmapFile {
     unitSystem: 'si',
     unitOverrides: { weight: 'conventional' },
     lpaUnit: 'mg/L',
-    reportEmailCaptured: true,
+    reportEmailCaptured: true, inbox: false,
     lamport: 3,
     updatedAt: '2026-05-02T00:00:00Z',
   };

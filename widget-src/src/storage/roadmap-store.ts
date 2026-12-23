@@ -295,6 +295,10 @@ export class RoadmapStore {
     return out;
   }
 
+  setInbox(inbox: boolean, erase: string): boolean {
+    return this.session.edit(file => stampProfile(file, { inbox }, new Date().toISOString()), erase);
+  }
+
   getReportEmailCaptured(): boolean {
     return this.view.profile.reportEmailCaptured ?? false;
   }

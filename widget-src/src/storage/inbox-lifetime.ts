@@ -26,7 +26,7 @@ export async function eraseInbox(erase: string, moved: boolean) {
 
 let source: { store: RoadmapStore; adapter: DropboxAdapter } | null = null;
 export function setInboxSource(store: RoadmapStore | null, adapter?: StorageAdapter) {
-  source = store && adapter?.id === 'dropbox' && 'connected' in adapter
+  source = SHOPIFY_SURFACE && store && adapter?.id === 'dropbox' && 'connected' in adapter
     ? { store, adapter: adapter as DropboxAdapter } : null;
 }
 

@@ -4,7 +4,7 @@ import UIKit
 
 /// DEBUG only: with `--demo-record --demo-inbox <count>`, the demo record syncs with a pretend Dropbox kept on disk, whose
 /// Inbox holds that many synthetic reports, and a pretend server reads them. Nothing leaves the simulator. The pretend
-/// Dropbox outlives a relaunch, so a UI test can turn the Inbox on, save, and see that nothing is offered again.
+/// Dropbox outlives a relaunch, so a UI test can agree, save, and see that nothing is asked or offered again.
 enum DemoInbox {
     static let argument = "--demo-inbox"
     static let folder = "Demo Inbox"
@@ -63,8 +63,12 @@ enum DemoInbox {
 
         override func startLoading() {
             let (status, headers, body) = answer()
-            // Long enough to see the line while a report is read.
-            let wait = request.url?.path == LabReadSender.path ? 1.0 : 0.05
+            // Long enough to see the line while a report is read. A slow listing lets a UI test open Settings before the question.
+            let wait = switch request.url?.path {
+            case LabReadSender.path: 1.0
+            case "/2/files/list_folder": ProcessInfo.processInfo.arguments.contains("--demo-inbox-slow") ? 8 : 0.05
+            default: 0.05
+            }
             let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!
             DispatchQueue.global().asyncAfter(deadline: .now() + wait) { [self] in
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

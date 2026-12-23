@@ -11,8 +11,8 @@ const deferred = () => {
 
 async function waitingReview() {
   const d = device();
-  const source = { connected: () => true, identify: async () => d.account as string | null, refresh: vi.fn(async () => true) };
-  const c = new InboxController(d.io, source, async () => d.ledger != null);
+  const source = { connected: () => true, setting: () => d.io.live()?.record.profile.inbox, identify: async () => d.account as string | null, refresh: vi.fn(async () => true) };
+  const c = new InboxController(d.io, source);
   await c.run('enable');
   d.count = 1;
   await c.run('open');
@@ -53,15 +53,15 @@ it('US-82 AC12 never checks by itself while a review is open, and checks again a
   expect(d.trace).toContain('list');
 });
 
-it('US-82 AC11 checks by itself only for someone who turned the Inbox on', async () => {
+it('US-82 AC11 checks by itself unless the record says off', async () => {
   const d = device();
   const refresh = vi.fn(async () => true);
-  const c = new InboxController(d.io, { connected: () => true, identify: async () => 'one', refresh }, async () => d.ledger != null);
-  await c.auto();
+  const c = new InboxController(d.io, { connected: () => true, setting: () => d.io.live()?.record.profile.inbox, identify: async () => 'one', refresh });
+  await c.end('off');
   await c.auto();
   expect(c.view.settings.checked).toBe(false);
-  expect(refresh).not.toHaveBeenCalled();
-  expect(d.trace).toEqual([]);
+  expect(refresh).toHaveBeenCalled();
+  expect(d.trace).not.toContain('list');
 });
 
 it('US-82 AC11 keeps the results on screen when a later check is offline', async () => {
@@ -92,4 +92,38 @@ it('US-82 AC1 forgets an open review with its connection, keeps the list and ign
   gate.release();
   await old;
   expect(d.sent).toHaveLength(sent);
+});
+
+it('US-82 AC14 another device answers while the question is open', async () => {
+  const d = device();
+  d.count = 1;
+  const c = new InboxController(d.io, { connected: () => true, setting: () => d.io.live()?.record.profile.inbox, identify: async () => d.account, refresh: async () => true });
+  await c.auto();
+  expect(c.view.ask).toBe(true);
+  const other = d.session();
+  await other.run('open');
+  await other.run('enable');
+  const list = d.ledger;
+  c.refreshed();
+  expect(c.view.ask).toBe(false);
+  expect(d.ledger).toBe(list);
+  await c.auto();
+  expect(d.sent).toHaveLength(1);
+  expect(c.view.results?.count).toBe(1);
+});
+
+it('US-82 AC14 Agree pressed while a check runs waits its turn', async () => {
+  const d = device(), held = deferred();
+  d.count = 1;
+  let slow = false;
+  const c = new InboxController(d.io, { connected: () => true, setting: () => d.io.live()?.record.profile.inbox, identify: async () => d.account,
+    refresh: async () => { if (slow) await held.wait; return true; } });
+  await c.auto();
+  expect(c.view.ask).toBe(true);
+  slow = true;
+  const check = c.auto(), agree = c.run('enable');
+  held.release();
+  await Promise.all([check, agree]);
+  expect(d.io.live()!.record.profile.inbox).toBe(true);
+  expect(c.view.ask).toBe(false);
 });

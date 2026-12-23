@@ -30,7 +30,7 @@ export function redactRecord(file: RoadmapFile) {
     meta: _meta, reminderOptIn: _optIn, reminderPreferences: _prefs, recommendationSnapshots: _snapshots, erasedRows: _erased,
     profile, screenings, screeningHistory, measurements, labValues, medications, medicationHistory, supplements, supplementHistory, documents, ...rest
   } = file;
-  const { reportEmailCaptured: _emailFlag, ...shownProfile } = plain(profile);
+  const { reportEmailCaptured: _emailFlag, inbox: _inbox, ...shownProfile } = plain(profile);
   // Mark the rows the plan counts by position. A reused id must never make a second row current.
   // Blood pressure needs the newest complete pair. A null status is inactive.
   const currentMeasurements = new Set(planCurrentRows(measurements.flatMap((m, at) => (isActive(m) ? [{ ...m, at }] : []))).map((r) => r.at));
