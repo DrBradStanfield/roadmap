@@ -12,20 +12,26 @@ const consent = {
 };
 
 export function inboxView(s: InboxState) {
-  const enabled = 'book' in s;
+  const enabled = 'book' in s || s.phase === 'storageError';
   const backlog = s.phase === 'idle' ? s.book.entries.filter(e => e.status === 'backlog').map(e => e.file.name) : [];
   const count = s.phase === 'waiting' ? waiting(s.book).reduce((sum, { result: { extraction } }) =>
     sum + (extraction.classification === 'lab_report' ? Math.max(1, offeredValues(extraction).length) : 1), 0) : 0;
   return {
-    consent: s.phase === 'off' ? consent : null,
-    settings: { label: 'Dropbox Inbox', action: enabled ? 'Turn off' : consent.accept },
+    consent: enabled ? null : consent,
+    settings: { label: consent.title, checked: enabled },
+    storageError: s.phase !== 'storageError' ? null : s.landed
+      ? "Your results were saved, but we couldn't update your Inbox on this device. Reopen your health plan."
+      : "We couldn't save your Inbox changes on this device. Reopen your health plan.",
+    limit: 'book' in s && s.book.kind === 'listed' && s.book.limitedDay
+      ? "Your Inbox has reached today's limit. We'll read the rest when you open this tomorrow." : null,
     progress: s.phase === 'initial' || s.phase === 'listing' ? 'Checking your Inbox…'
-      : s.phase === 'checking' || s.phase === 'claiming' || s.phase === 'sending' ? 'Reading files from your Inbox…'
-      : s.phase === 'saving' || s.phase === 'keeping' ? 'Saving results…' : null,
-    results: count ? { count, label: count === 1 ? '1 new result' : count + ' new results' } : null,
+      : s.phase === 'checking' || s.phase === 'claiming' || s.phase === 'sending' ? 'Reading your new files…'
+      : s.phase === 'saving' || s.phase === 'keeping' ? 'Saving…' : null,
+    results: count ? { count, label: count === 1 ? '1 new result from your Inbox' : count + ' new results from your Inbox' } : null,
     backlog: backlog.length ? { files: backlog, count: backlog.length,
-      label: backlog.length === 1 ? 'Read 1 file' : 'Read all ' + backlog.length + ' files' } : null,
+      text: backlog.length === 1 ? '1 file was already in your Inbox.' : backlog.length + ' files were already in your Inbox.',
+      label: backlog.length === 1 ? 'Read it' : 'Read them' } : null,
     notice: s.phase === 'notice' ? { action: 'OK', text: s.reason === 'changed'
-      ? s.name + ' has changed. No results were saved.' : "We couldn't read " + s.name + '.' } : null,
+      ? s.name + " changed after we read it, so nothing was saved from it. We'll read it again." : "We couldn't read " + s.name + '.' } : null,
   };
 }

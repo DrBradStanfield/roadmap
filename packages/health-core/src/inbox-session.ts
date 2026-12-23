@@ -29,7 +29,7 @@ type Command = 'enable' | 'open' | 'press' | 'show' | 'close' | 'decline' | 'sav
 
 export class InboxSession {
   private state: InboxState = { phase: 'off' };
-  private running = false;
+  private pending?: Promise<void>;
   constructor(private readonly io: InboxPorts) {}
 
   end(type: 'off' | 'logout' | 'erase' = 'off') {
@@ -38,7 +38,7 @@ export class InboxSession {
   }
 
   get snapshot(): InboxState {
-    if ('book' in this.state && !consentMatches(this.state, this.io.live())) this.end();
+    if (('book' in this.state || this.state.phase === 'storageError') && !consentMatches(this.state, this.io.live())) this.end();
     return this.state;
   }
 
@@ -51,55 +51,71 @@ export class InboxSession {
     this.state = transition(this.state, { ...action, from: this.state, ...this.io.live(), day: localDay(this.io.now()) });
   }
 
-  private async step(action: Action) {
-    const before = this.state;
-    this.move(action);
-    const next = this.state;
-    if (!('book' in next) || ('book' in before && before.book === next.book)) return;
+  private async store(before: InboxState, next: InboxState, action: Action) {
+    if (!this.current() || !('book' in next) || ('book' in before && before.book === next.book)) return;
     try {
       await this.io.store(next.book, this.current);
-    } catch (error) {
+    } catch {
       if (!this.current()) return;
-      if (next.phase !== 'claiming') throw error;
-      this.move({ type: 'failed' });
+      this.move(next.phase === 'claiming' ? { type: 'failed' } : { type: 'storeFailed', landed: action.type === 'landed' });
     }
+  }
+
+  private step(action: Action) {
+    const before = this.state;
+    this.move(action);
+    return this.store(before, this.state, action);
   }
 
   private current = () => 'book' in this.snapshot;
 
+  private async restore(before: InboxState, { account, record }: Live) {
+    if (this.snapshot !== before) return;
+    const erase = eraseIdentityOf(record);
+    const stored = await this.io.load();
+    if (this.snapshot !== before) return;
+    const live = this.io.live();
+    if (account !== live.account || erase !== eraseIdentityOf(live.record)) return this.end();
+    if (stored == null) return;
+    const write = this.step({ type: 'restore', stored });
+    const restored = this.state;
+    await write;
+    if (this.state !== restored) return;
+    if (this.state.phase === 'stopped') return this.end();
+    if (this.current()) await this.step({ type: 'open' });
+  }
+
   async run(command: Command) {
-    if (this.running) return;
-    this.running = true;
+    const before = this.snapshot;
+    if (before.phase === 'stopped' || before.phase === 'storageError') return;
+    const check = command === 'open' || command === 'enable' || command === 'press';
+    if (check && this.pending && (before.phase === 'off' || before.phase === 'initial')) return;
+    const restore = command === 'open' && before.phase === 'off' ? this.io.live() : null;
+    let action: Action;
+    if (typeof command === 'object') action = { type: 'chose', ...command, now: this.io.now() };
+    else if (command === 'save') {
+      const shown = this.review;
+      if (!shown) return;
+      action = { type: 'save', reviewed: reviewedWrites(shown.review) };
+    } else action = command === 'decline' ? { type: command, all: true } : { type: command };
+    if (!restore) this.move(action);
+    const next = this.state;
+    if (next === before && !restore && !(check && before.phase === 'initial')) return;
+    const task: Promise<void> = (this.pending ?? Promise.resolve()).then(async () => {
+      if (restore) await this.restore(before, restore);
+      else await this.store(before, next, action);
+      await this.drive(task);
+    });
+    this.pending = task;
     try {
-      const before = this.snapshot;
-      if (before.phase === 'stopped') return;
-      if (command === 'open' && before.phase === 'off') {
-        const { account, record } = this.io.live();
-        const erase = eraseIdentityOf(record);
-        const stored = await this.io.load();
-        if (this.snapshot !== before) return;
-        const live = this.io.live();
-        if (account !== live.account || erase !== eraseIdentityOf(live.record)) return this.end();
-        if (stored == null) return;
-        await this.step({ type: 'restore', stored });
-        if (this.state.phase === 'stopped') return this.end();
-        if (!this.current()) return;
-        await this.step({ type: 'open' });
-      } else if (typeof command === 'object') {
-        await this.step({ type: 'chose', ...command, now: this.io.now() });
-      } else if (command === 'save') {
-        const shown = this.review;
-        if (shown) await this.step({ type: 'save', reviewed: reviewedWrites(shown.review) });
-      } else if (command === 'decline') await this.step({ type: 'decline', all: true });
-      else await this.step({ type: command });
-      if (this.state !== before || before.phase === 'initial') await this.drive();
+      await task;
     } finally {
-      this.running = false;
+      if (this.pending === task) this.pending = undefined;
     }
   }
 
-  private async drive() {
-    while (this.current()) {
+  private async drive(owner: Promise<void>) {
+    while (this.pending === owner && this.current()) {
       const s = this.state;
       switch (s.phase) {
         case 'initial': case 'listing': {
@@ -129,10 +145,10 @@ export class InboxSession {
   private async check(file: File) {
     const original = await this.io.download(file.id, file.rev).catch(() => 'failed-download' as const);
     if (!this.current()) return;
-    if (typeof original === 'string') return this.step({ type: original === 'uploading' ? 'uploading' : 'refused' });
+    if (typeof original === 'string') return this.step({ type: original === 'offline' ? 'refused' : original === 'uploading' ? 'uploading' : 'failed' });
     const sha256 = await this.io.hash(original.bytes).catch(() => null);
     if (!this.current()) return;
-    if (!sha256) return this.step({ type: 'refused' });
+    if (!sha256) return this.step({ type: 'failed' });
     await this.step({ type: 'downloaded', id: original.id, rev: original.rev, sha256 });
     if (this.snapshot.phase !== 'claiming') return;
     await this.step({ type: 'claimed' });

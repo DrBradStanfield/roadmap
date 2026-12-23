@@ -44,6 +44,7 @@ export type Live = { day?: string; account: string; record: RoadmapFile };
 export type InboxState =
   | { phase: 'off' }
   | { phase: 'stopped' }
+  | { phase: 'storageError'; account: string; erase: string; landed: boolean }
   | { phase: 'initial'; book: z.infer<typeof unlisted>; cursor?: string; files: readonly File[] }
   | { phase: 'listing'; book: Ledger; cursor?: string; files: readonly File[] }
   | { phase: 'idle'; book: Ledger }
@@ -55,6 +56,7 @@ export type InboxState =
   | ({ phase: 'keeping'; original?: false } & Save);
 
 export type Action =
+  | { type: 'storeFailed'; landed: boolean }
   | { type: 'save'; reviewed?: ReviewedValue[] }
   | { type: 'decline'; all?: true }
   | { type: 'chose'; id: string; change: ChoiceChange; now: string }
@@ -131,7 +133,8 @@ export function waiting(book: Ledger) {
 }
 
 export function consentMatches(state: InboxState, { account, record }: Live) {
-  return !!account && 'book' in state && state.book.account === account && state.book.erase === eraseIdentityOf(record);
+  const consent = 'book' in state ? state.book : state.phase === 'storageError' ? state : null;
+  return !!account && consent?.account === account && consent.erase === eraseIdentityOf(record);
 }
 
 export function transition(state: InboxState, event: InboxEvent): InboxState {
@@ -141,7 +144,8 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
   const erase = eraseIdentityOf(record);
   if (!account) return stopped;
   if (state.phase !== 'off' && !consentMatches(state, event)) return stopped;
-  if (event.from !== state) return state;
+  if (event.from !== state || state.phase === 'storageError') return state;
+  if (type === 'storeFailed' && state.phase !== 'off') return { phase: 'storageError', account, erase, landed: event.landed };
 
   if (state.phase === 'off') {
     if (type === 'enable') return { phase: 'initial', book: { kind: 'unlisted', account, erase }, files: [] };
@@ -167,9 +171,13 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
     return advance({ book: state.book, queue: candidates(files, state.book), sent: 0 });
   }
 
-  const { book } = state;
-  if ((state.phase === 'idle' || state.phase === 'waiting' || state.phase === 'reviewing') && book.limitedDay && (!event.day || event.day <= book.limitedDay)
-    && (type === 'open' || type === 'press' || type === 'save')) return ready(reconcile(book, record));
+  let { book } = state;
+  if (book.limitedDay && ((type === 'open' && (state.phase === 'idle' || state.phase === 'waiting'))
+    || (type === 'press' && state.phase === 'idle'))) {
+    if (!event.day || event.day <= book.limitedDay) return ready(reconcile(book, record));
+    const { limitedDay, ...rest } = book;
+    book = rest;
+  }
   if ((state.phase === 'idle' || state.phase === 'waiting') && type === 'open') {
     return { phase: 'listing', book: reconcile(book, record), files: [] };
   }

@@ -22,7 +22,7 @@ const stored = { kind: 'listed', account: live.account, erase: '[0,null]', entri
 const result = { extraction: { classification: 'lab_report', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null },
   at: now, bytes: 1, pages: { count: 1, truncated: false }, choices: NO_CHOICES };
 const actions = {
-  refused: {}, close: {}, enable: {}, restore: { stored }, open: {}, page: page(), press: {}, downloaded: bytes(1),
+  storeFailed: { landed: false }, refused: {}, close: {}, enable: {}, restore: { stored }, open: {}, page: page(), press: {}, downloaded: bytes(1),
   uploading: {}, failed: {}, unreadable: {}, acknowledge: {}, claimed: {}, results: { result }, chose: { id: bytes(1).sha256, change: { testDay: null }, now },
   show: {}, decline: {}, save: {}, missing: {}, verified: bytes(1), landed: {}, off: {}, logout: {}, erase: {},
 } satisfies Record<Kind, object>;
@@ -49,6 +49,6 @@ const keeping = step(saving, 'verified');
 const notice = step(checking, 'unreadable');
 const stopped = step(waiting, 'off');
 const states = { off, initial, idle, listing, checking, claiming, sending, waiting,
-  reviewing, saving, keeping, notice, stopped } satisfies Record<Phase, InboxState>;
+  reviewing, saving, keeping, notice, stopped, storageError: step(idle, 'storeFailed') } satisfies Record<Phase, InboxState>;
 
 export { now, record, live, hash, file, first, bytes, known, type Phase, type Kind, off, stored, result, actions, step, list, book, restore, initial, idle, listing, checking, claiming, sending, waiting, reviewing, saving, keeping, notice, stopped, states };

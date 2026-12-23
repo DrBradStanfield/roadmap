@@ -16,7 +16,7 @@ describe('US-82 AC1 to AC8', () => {
     reviewing: { close: 'waiting', decline: 'idle', save: 'saving' },
     saving: { verified: 'keeping', missing: 'keeping', failed: 'waiting' },
     keeping: { landed: 'idle', failed: 'waiting' },
-    stopped: {},
+    stopped: {}, storageError: {},
   };
   for (const phase of Object.keys(states) as Phase[]) {
     it(phase + ' against every event', () => {
@@ -24,7 +24,8 @@ describe('US-82 AC1 to AC8', () => {
       expect(state.phase).toBe(phase);
       for (const kind of Object.keys(actions) as Kind[]) {
         const next = step(state, kind);
-        const expected = ['off', 'logout', 'erase'].includes(kind) ? 'stopped' : moves[phase][kind];
+        const expected = ['off', 'logout', 'erase'].includes(kind) ? 'stopped' :
+          kind === 'storeFailed' && 'book' in state ? 'storageError' : moves[phase][kind];
         if (expected) expect(next.phase, kind).toBe(expected);
         else expect(next, kind).toEqual(state);
       }
@@ -60,7 +61,7 @@ it.each(['open', 'press', 'save'] as const)('US-82 AC6 holds %s through the loca
   expect(book(end)).toEqual({ ...book(checking), limitedDay: day });
   const from = type === 'save' ? step(restore({ ...book(waiting), limitedDay: day }), 'show')
     : restore({ ...book(idle), limitedDay: day });
-  expect(transition(from, { ...live, from, type, day }).phase).toBe(type === 'save' ? 'waiting' : 'idle');
+  expect(transition(from, { ...live, from, type, day }).phase).toBe(type === 'save' ? 'saving' : 'idle');
   expect(transition(from, { ...live, from, type, day: '2026-12-24' }).phase)
     .toBe(type === 'save' ? 'saving' : type === 'press' ? 'checking' : 'listing');
 });

@@ -28,7 +28,7 @@ it.each(cases.checks)('US-82 AC2–5, AC11–12 $name', async c => {
   if (c.press) {
     const next = d.session();
     await next.run('open');
-    expect(inboxView(next.snapshot).results?.label).toBe('12 new results');
+    expect(inboxView(next.snapshot).results?.label).toBe('12 new results from your Inbox');
   }
 });
 
@@ -74,10 +74,17 @@ it.each(cases.notices)('US-82 AC6–7 %s survives until acknowledgement', async 
   const again = d.session();
   await again.run('open');
   expect(again.snapshot).toMatchObject({ phase: 'notice', reason });
-  expect(inboxView(again.snapshot).notice?.text).toContain('1.pdf');
+  expect(inboxView(again.snapshot).notice).toEqual({ action: 'OK', text: reason === 'changed'
+    ? "1.pdf changed after we read it, so nothing was saved from it. We'll read it again."
+    : "We couldn't read 1.pdf." });
   await again.run('acknowledge');
   await again.run('open');
   expect(again.snapshot.phase).toBe('idle');
+  if (reason === 'changed') {
+    d.io.list = async () => ({ files: [{ ...file(99), id: '1', rev: 'b' }] });
+    await again.run('open');
+    expect(d.sent).toEqual([bytes(1).sha256, bytes(99).sha256]);
+  }
 });
 
 it('US-82 AC5 awaits the claim before a read', async () => {
@@ -186,8 +193,11 @@ it('US-82 AC10–12 shows the approved card, progress and settings action', asyn
   d.count = 1;
   await s.run('open');
   expect(progress).toContain('Checking your Inbox…');
-  expect(progress).toContain('Reading files from your Inbox…');
-  expect(inboxView(s.snapshot)).toMatchObject({ consent: null, settings: { action: 'Turn off' }, results: { label: '1 new result' } });
+  expect(progress).toContain('Reading your new files…');
+  expect(inboxView(s.snapshot)).toMatchObject({ consent: null, settings: { label: card.title, checked: true }, results: { label: '1 new result from your Inbox' } });
+  await s.run('show');
+  await s.run('save');
+  expect(progress).toContain('Saving…');
 });
 
 it('US-82 AC1 a load started on another account cannot resume a check', async () => {
@@ -227,5 +237,5 @@ it('US-82 AC12 counts results across a report with more than one test', async ()
   await s.run('enable');
   d.count = 1;
   await s.run('open');
-  expect(inboxView(s.snapshot).results?.label).toBe('2 new results');
+  expect(inboxView(s.snapshot).results?.label).toBe('2 new results from your Inbox');
 });

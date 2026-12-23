@@ -2,7 +2,7 @@
   "acceptance": [
     "US-82 AC1 and AC11. Recheck consent after every device or network step. End consent immediately even during another command.",
     "US-82 AC5. Only one check runs at once. Send only after the device confirms the claim.",
-    "US-82 AC6. A failed-download refusal ends the check without an attempt. Either daily limit prevents further downloads and sends through the local day, even across opens.",
+    "US-82 AC6. Skip files that fail to download or hash. A daily limit pauses new checks through the local day. Saving can still verify originals.",
     "US-82 AC12. One review holds all waiting files and one save applies their choices."
   ],
   "checks": [
@@ -15,7 +15,7 @@
     {"name":"two runs","initial":0,"files":1,"parallel":true,"reads":1,"waiting":1,"backlog":0},
     {"name":"claim fails","initial":0,"files":2,"failWrite":true,"reads":0,"waiting":0,"backlog":0}
   ],
-  "refused": ["daily_limit","inbox_limit","rate_limit","busy","offline","failed-download"],
+  "refused": ["daily_limit","inbox_limit","rate_limit","busy","offline"],
   "notices": ["unreadable","changed"],
   "interruptions": ["reopen","account","erase","off"],
   "steps": [
