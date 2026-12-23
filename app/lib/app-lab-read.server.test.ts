@@ -86,7 +86,7 @@ let counter: number;
 let slots: ReturnType<typeof createReadSlots>;
 
 function reset() {
-  for (const c of [appLimits.failures, appLimits.keyFailures, appLimits.register, appLimits.registered, appLimits.challenges, appLimits.ip.chat, appLimits.ip.lab, appLimits.machine.chat, appLimits.machine.lab, appLimits.dev.chat, appLimits.dev.lab, machineFiles]) c.reset();
+  for (const c of [appLimits.inbox, appLimits.failures, appLimits.keyFailures, appLimits.register, appLimits.registered, appLimits.challenges, appLimits.ip.chat, appLimits.ip.lab, appLimits.machine.chat, appLimits.machine.lab, appLimits.dev.chat, appLimits.dev.lab, machineFiles]) c.reset();
   log = [];
   store = memoryStore(log);
   counter = 0;
@@ -453,5 +453,37 @@ describe('US-52 AC7e: an unexpected throw reaches Sentry', () => {
     expect(got.at(-1)).toEqual({ status: 500, body: { success: false, error: 'Failed to process request' } });
     expect(Sentry.captureException).toHaveBeenCalledWith(boom);
     expect(vi.mocked(Sentry.captureException).mock.calls.find((c) => c[0] === boom)).toHaveLength(1);
+  });
+});
+
+describe('US-82 AC9 signed Inbox reads', () => {
+  it.each(['key', 'IP', 'app machine', 'shared files'])('keeps the last %s read for hand upload', async limit => {
+    await registered();
+    const row = store.rows.get(device.keyId)!;
+    const ip = ipBucket('203.0.113.9');
+    if (limit === 'key') row.uses.lab = 29;
+    if (limit === 'IP') appLimits.ip.lab.take(ip, 199);
+    if (limit === 'app machine') appLimits.machine.lab.take('machine', appLimits.machine.lab.remaining('machine') - 1);
+    if (limit === 'shared files') machineFiles.take('machine', machineFiles.remaining('machine') - 1);
+    const before = () => [
+      row.uses.lab, appLimits.inbox.remaining(device.keyId), appLimits.ip.lab.remaining(ip),
+      appLimits.machine.lab.remaining('machine'), machineFiles.remaining('machine'),
+    ];
+    const left = before();
+    const res = await appLabRead(signed(NEW, { ...body, inbox: true }), store);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ code: 'inbox_limit' });
+    expect(row.count).toBe(1);
+    expect(before()).toEqual(left);
+    expect(mocks.extract).not.toHaveBeenCalled();
+    expect(await lines(await appLabRead(signed(NEW, body), store))).toContainEqual(expect.objectContaining({ status: 200 }));
+  });
+
+  it('limits the verified key to ten automatic reads', async () => {
+    await registered();
+    const read = () => appLabRead(signed(NEW, { ...body, inbox: true }), store);
+    for (let i = 0; i < 10; i++) expect((await lines(await read())).length).toBe(2);
+    expect(await (await read()).json()).toMatchObject({ code: 'inbox_limit' });
+    expect(store.rows.get(device.keyId)!.uses.lab).toBe(10);
   });
 });

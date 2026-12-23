@@ -1,8 +1,9 @@
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
+import { INBOX_LIMIT } from '../../packages/health-core/src/upload-failure';
 import { labImportRequestSchema } from '../../packages/health-core/src/validation';
 import { extractOneFile, reportLabImportError } from '../lib/lab-extract-one.server';
 import { IMPORT_LIMITS } from '../../packages/health-core/src/import-hints';
-import { createQuotaCounter, DAY_MS, machineFiles } from '../lib/rate-limiter';
+import { createQuotaCounter, DAY_MS, INBOX_DAILY_LIMIT, machineFiles } from '../lib/rate-limiter';
 import { BODY_TOO_LARGE, parseSimpleRequestJson, verifyAppProxySignature } from '../lib/local-first-route.server';
 import { clientKey, type IpKey } from '../lib/ip-key.server';
 import { SMALL_BODY_CAP } from '../lib/capped-body.server';
@@ -14,19 +15,20 @@ const PER_IP_DAILY_LIMIT = IMPORT_LIMITS.websiteFiles;
 
 const ipQuota = createQuotaCounter<IpKey>(PER_IP_DAILY_LIMIT, DAY_MS, 30 * 60_000, { name: 'lab upload files per IP' });
 
-// The hard daily machine cap is shared with the connector's import.
+const inboxQuota = createQuotaCounter<IpKey>(INBOX_DAILY_LIMIT, DAY_MS, 30 * 60_000, { name: 'Inbox files per IP' });
 
 // Keep both checks synchronous. A file the machine refuses must never start the IP's clock.
 // A refund would hand back the count but not the clock.
-function consumeQuota(ip: IpKey): boolean {
+function consumeQuota(ip: IpKey, inbox: boolean): boolean {
+  if (inbox && (ipQuota.remaining(ip) < 2 || machineFiles.remaining('machine') < 2 || !inboxQuota.take(ip, 1))) return false;
   if (ipQuota.remaining(ip) < 1) return false;
   if (!machineFiles.take('machine', 1)) return false;
   return ipQuota.take(ip, 1);
 }
 
 // The 429 code distinguishes the daily limit from a busy server.
-const dailyLimit = () => Response.json(
-  { success: false, error: 'Daily upload limit reached. You can upload more tomorrow.', code: 'daily_limit' },
+const dailyLimit = (inbox = false) => Response.json(
+  { success: false, error: 'Daily upload limit reached. You can upload more tomorrow.', code: inbox ? INBOX_LIMIT : 'daily_limit' },
   { status: 429 },
 );
 
@@ -60,7 +62,8 @@ export async function action({ request }: ActionFunctionArgs) {
     if (!validation.success) {
       return Response.json({ success: false, error: 'Invalid request' }, { status: 400 });
     }
-    if (!consumeQuota(ip)) return dailyLimit();
+    const inbox = validation.data.inbox === true;
+    if (!consumeQuota(ip, inbox)) return dailyLimit(inbox);
 
     return extractOneFile(validation.data, () => ({ remaining: ipQuota.remaining(ip) }));
   } catch (error) {

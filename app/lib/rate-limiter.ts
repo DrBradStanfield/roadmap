@@ -109,6 +109,8 @@ export function createQuotaCounter<K extends string = never>(limit: number, wind
   };
 }
 
+// One full Inbox check per day, within each surface's ordinary allowance.
+export const INBOX_DAILY_LIMIT = 10;
 const DEFAULT_DAILY_FILE_CAP = 2000;
 
 // The cap is per machine and per app. It resets on deploy.

@@ -90,18 +90,21 @@ export async function labGate(request: Request, store?: KeyStore, admit?: GateOp
   if (appRoutesOff()) return unavailable();
   // Include the gate's upload read in the reported duration.
   const start = Date.now();
-  const gate = await appGate(request, { kind: 'lab', bodyCap: APP_LAB_BODY_CAP, store, admit });
-  if (gate instanceof Response) return gate;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(gate.body.toString('utf8'));
-  } catch {
-    gate.release?.();
-    return json(400, { success: false, error: 'Invalid request' });
+  // The gate needs the marker after verification, before charging the signed read.
+  let parsed: LabImportRequest | null | undefined;
+  function parse(body: Buffer) {
+    if (parsed === undefined) {
+      try { parsed = labImportRequestSchema.safeParse(JSON.parse(body.toString('utf8'))).data ?? null; }
+      catch { parsed = null; }
+    }
+    return parsed;
   }
-  const validation = labImportRequestSchema.safeParse(parsed);
-  if (!validation.success) { gate.release?.(); return json(400, { success: false, error: 'Invalid request' }); }
-  return { data: validation.data, start, release: gate.release };
+  const gate = await appGate(request, { kind: 'lab', bodyCap: APP_LAB_BODY_CAP, store, admit,
+    isInbox: body => parse(body)?.inbox === true });
+  if (gate instanceof Response) return gate;
+  const data = parse(gate.body);
+  if (!data) { gate.release?.(); return json(400, { success: false, error: 'Invalid request' }); }
+  return { data, start, release: gate.release };
 }
 
 export async function labRead({ data, start }: AcceptedLab): Promise<Response> {

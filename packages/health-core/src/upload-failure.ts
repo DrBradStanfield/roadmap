@@ -10,7 +10,8 @@ export const UPLOAD_FAILURES = [...WEB_FAILURES,
 export type UploadFailure = (typeof UPLOAD_FAILURES)[number];
 export const isUploadFailure = (code: string | undefined): code is WebUploadFailure => (WEB_FAILURES as readonly string[]).includes(code ?? '');
 
-const tooManyAnswer = z.object({ code: z.enum(['daily_limit', 'busy']) });
+export const INBOX_LIMIT = 'inbox_limit' as const;
+export const tooManyAnswer = z.object({ code: z.enum(['daily_limit', INBOX_LIMIT, 'busy']) });
 const stopAnswer = z.object({ errorCode: z.enum(EXTRACTION_STOP_CODES) });
 
 /** Only for failed reads. A thrown fetch gives a null status.
