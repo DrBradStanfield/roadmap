@@ -550,6 +550,8 @@ jobs:
         # deploy's. It stays open while its run has not ended (one being re-run waits in the deploy queue),
         # and when this deploy covered fewer surfaces. Production is verified by now, so a failure here warns.
         if: needs.gate.outputs.notify_issue != ''
+        timeout-minutes: 5
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ needs.gate.outputs.notify_issue }}

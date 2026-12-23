@@ -8,7 +8,7 @@ import yaml from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 const wf = yaml.load(readFileSync(join(__dirname, "..", ".github", "workflows", "deploy.yml"), "utf8")) as {
-  jobs: Record<string, { permissions: Record<string, string>; steps: { name?: string; if?: string; run?: string; env?: Record<string, string> }[] }>;
+  jobs: Record<string, { permissions: Record<string, string>; steps: { name?: string; if?: string; run?: string; "timeout-minutes"?: number; "continue-on-error"?: boolean; env?: Record<string, string> }[] }>;
 };
 const steps = wf.jobs["verify-live"].steps;
 const step = steps.find((s) => s.name?.startsWith("Close older Deploying notices"));
@@ -29,8 +29,8 @@ const notice = (number: number, run: number, over: object = {}, surfaces = "all"
 
 function close(issues: object[], runs: Record<string, string>, env: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), "older-notices-"));
-  writeFileSync(join(dir, "gh"), FAKE_GH);
-  chmodSync(join(dir, "gh"), 0o755);
+  // Some Macs have no `timeout`.
+  for (const [f, text] of [["gh", FAKE_GH], ["timeout", "#!/bin/sh\nshift\nexec \"$@\"\n"]]) { writeFileSync(join(dir, f), text); chmodSync(join(dir, f), 0o755); }
   for (const [f, v] of Object.entries({ issues, runs })) writeFileSync(join(dir, f), JSON.stringify(v));
   writeFileSync(join(dir, "log"), "");
   writeFileSync(join(dir, "step.sh"), step!.run!);
@@ -86,6 +86,7 @@ describe("a verified deploy closes the older Deploying notices (US-46 AC23)", ()
   it("runs last, after this deploy's own notice is closed, with the gate's issue number", () => {
     expect(steps.at(-1)).toBe(step);
     expect(steps.at(-2)!.name).toMatch(/^Close veto-window issue/);
+    expect([step!["timeout-minutes"], step!["continue-on-error"]]).toEqual([5, true]); // a hang cannot turn the deploy red
     expect(step!.if).toBe("needs.gate.outputs.notify_issue != ''");
     expect(step!.env).toMatchObject({ ISSUE: "${{ needs.gate.outputs.notify_issue }}", SURFACES: "${{ inputs.surfaces }}" });
     expect(wf.jobs["verify-live"].permissions).toEqual({ contents: "read", issues: "write", actions: "read" });

@@ -27,6 +27,11 @@ permissions:
   issues: write
   pull-requests: read
 
+# A manual run and the daily run take turns, so they cannot open two issues.
+concurrency:
+  group: stranded-branch-watch
+  cancel-in-progress: false
+
 jobs:
   watch:
     runs-on: ubuntu-latest

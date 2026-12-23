@@ -1,5 +1,5 @@
 // US-46 AC24: the stranded-branch watch reads every branch in batches and keeps one issue. Runs the real
-// step from stranded-branch-watch.yml under a fake `gh` (real jq), `sleep` stubbed.
+// step from stranded-branch-watch.yml under a fake `gh` (real jq), `sleep` stubbed, `timeout` faked (some Macs have none).
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import yaml from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 const wf = yaml.load(readFileSync(join(__dirname, "..", ".github", "workflows", "stranded-branch-watch.yml"), "utf8")) as {
-  permissions: Record<string, string>; jobs: { watch: { "timeout-minutes": number; steps: { run?: string }[] } };
+  permissions: Record<string, string>; concurrency?: { group: string; "cancel-in-progress"?: boolean }; jobs: { watch: { "timeout-minutes": number; steps: { run?: string }[] } };
 };
 const script = wf.jobs.watch.steps.find((s) => s.run)?.run ?? "";
 
@@ -36,7 +36,7 @@ const report = (names: string[], over: object = {}) => ({ number: 7, state: "ope
 
 function watch(branches: object[], issues: object[] = [], env: Record<string, string> = {}) {
   const D = mkdtempSync(join(tmpdir(), "stranded-"));
-  for (const [f, text] of [["gh", FAKE_GH], ["sleep", "#!/bin/sh\n"]]) { writeFileSync(join(D, f), text); chmodSync(join(D, f), 0o755); }
+  for (const [f, text] of [["gh", FAKE_GH], ["sleep", "#!/bin/sh\n"], ["timeout", "#!/bin/sh\nshift\nexec \"$@\"\n"]]) { writeFileSync(join(D, f), text); chmodSync(join(D, f), 0o755); }
   writeFileSync(join(D, "branches"), JSON.stringify(branches));
   writeFileSync(join(D, "issues"), JSON.stringify(issues));
   writeFileSync(join(D, "step.sh"), script);
@@ -105,7 +105,8 @@ describe("stranded-branch watch: one issue for every branch (US-46 AC24)", () =>
     expect([r.code, r.body]).toEqual([1, ""]);
   });
 
-  it("keeps its 5-minute limit and its permissions", () => {
+  it("keeps its 5-minute limit and its permissions, and two runs take turns", () => {
+    expect(wf.concurrency).toEqual({ group: "stranded-branch-watch", "cancel-in-progress": false });
     expect(wf.jobs.watch["timeout-minutes"]).toBe(5);
     expect(wf.permissions).toEqual({ contents: "read", issues: "write", "pull-requests": "read" });
     expect(script).toContain("first: 50");
