@@ -22,7 +22,7 @@ vi.mock('./youtube-bot-config.server', async original => ({
 }));
 vi.mock('./youtube-bot-api.server', async original => ({
   ...await original<typeof import('./youtube-bot-api.server')>(),
-  getAccessToken: async () => 'tok', listRecentThreads: vi.fn(), listReplies: vi.fn(), getChannelHandle: async () => null,
+  getAccessToken: async () => 'tok', listRecentThreads: vi.fn(), readReplies: vi.fn(), getChannelHandle: async () => null,
   resolveHandle: vi.fn(async (_t: string, ch: string) => { w.rec('resolveHandle', `handle ${ch}`, [ch]); return '@viewer'; }),
   postReply: vi.fn(),
 }));
@@ -41,7 +41,7 @@ vi.mock('./youtube-bot-owed.server', async () => ({
 }));
 
 import { startYouTubeBot, stopYouTubeBot } from './youtube-bot.server';
-import { listRecentThreads, listReplies, postReply, type YouTubeThread } from './youtube-bot-api.server';
+import { listRecentThreads, readReplies, postReply, type YouTubeThread } from './youtube-bot-api.server';
 import { loadVideoBody, runPipeline, type PipelineOutcome } from './youtube-bot-pipeline.server';
 import { DAILY_REPLY_CAP, PER_VIDEO_REPLY_CAP } from './youtube-bot-config.server';
 import type { PostResult } from './youtube-bot-post-result';
@@ -80,7 +80,7 @@ function setUp(s: Scenario): void {
       text: s.scan === 'top' ? QUESTION : s.text ?? 'Does it cause blindness too', publishedAt: at(1000) },
   ];
   vi.mocked(listRecentThreads).mockResolvedValue(s.scan === 'follow' ? [] : [top]);
-  vi.mocked(listReplies).mockResolvedValue(replies);
+  vi.mocked(readReplies).mockResolvedValue({ replies, more: false });
   vi.mocked(fetchRecentPostedThreads).mockResolvedValue(s.scan === 'top'
     ? { threadIds: [], botPostedIds: new Set(), threadMeta: new Map() }
     : { threadIds: ['parent'], botPostedIds: new Set(['bot']),
