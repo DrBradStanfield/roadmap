@@ -73,6 +73,8 @@ final class Inbox {
         await settle()
         // An Agree the engine could not save asks again.
         if command == .enable { (Self.owesOff, asked) = (false, false) }
+        // Upload labs agreed to again since: the newer yes covers the Inbox.
+        if AIConsent.labUpload.given { Self.owesOff = false }
         if Self.owesOff {
             await ask(["kind": Command.off.kind])
             if view?.settings.checked == false { Self.owesOff = false }

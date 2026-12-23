@@ -133,7 +133,7 @@ struct MyDataView: View {
             .navigationTitle("Settings")
             .doneToolbar(dismiss)
             .task(id: inboxQuestion) {
-                guard let inboxQuestion, await InboxLineHold.still(while: { inbox?.busy == true }) else { return }
+                guard let inboxQuestion, await InboxLineHold.still(while: { inbox?.busy == true || !presented.idle }) else { return }
                 send(.show(.inboxQuestion(inboxQuestion)))
             }
     }

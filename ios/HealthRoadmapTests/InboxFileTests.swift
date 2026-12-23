@@ -51,6 +51,15 @@ final class InboxFileTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(Inbox.owesOff, "a no still owed goes first when a cloud connects again")
     }
 
+    func testAnEraseInTheCloudEndsAnOwedOff_US82_AC13() async throws {
+        let (_, sync, _) = try kit.launch()
+        await sync.start()
+        Inbox.owesOff = true
+        let result = try await sync.erase(chatHistory: nil, keepChat: { _ in true })
+        XCTAssertEqual(result?.erased, true)
+        XCTAssertFalse(Inbox.owesOff)
+    }
+
     func testASwitchDeletesTheListBeforeAnotherCloudConnects() async throws {
         let (_, sync, _) = try kit.launch()
         await sync.start()

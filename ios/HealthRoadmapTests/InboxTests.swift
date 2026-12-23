@@ -257,6 +257,20 @@ final class InboxTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(inbox.view?.settings.checked, true)
     }
 
+    func testUploadLabsAgreedToAgainEndsAnOwedOff_US82_AC13() async throws {
+        kit.add(1)
+        let (_, sync, inbox) = try kit.launch()
+        await inbox.stopSharing().value
+        XCTAssertTrue(Inbox.owesOff)
+        AIConsent.labUpload.give()
+        await sync.start()
+        await inbox.run(.auto)
+        XCTAssertFalse(Inbox.owesOff)
+        XCTAssertEqual(inbox.view?.settings.checked, true)
+        await sync.background()
+        XCTAssertEqual(kit.setting, true)
+    }
+
     func testADisconnectHidesTheInboxClosesItsReviewAndDeletesTheList() async throws {
         let (_, sync, inbox) = try await kit.waiting(1)
         _ = try await kit.review(inbox)

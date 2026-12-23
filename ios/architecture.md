@@ -939,7 +939,7 @@ answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.
   `MyDataView.Presented`, so nothing opens over it.
 - *Stop sharing* withdraws the Upload labs consent and turns the Inbox off. The app keeps `inbox.owesOff` in its settings (a
   flag, no health data) until the view shows the switch off. While it is owed, `off` goes before any other command, and
-  nothing is listed or read. Agreeing to the question and Delete all my data clear it. Disconnect keeps it, so a no still
+  nothing is listed or read. Agreeing to the question or to Upload labs again, and Delete all my data, clear it. Disconnect keeps it, so a no still
   owed goes first when a cloud connects again.
 - The rules, the order of steps and the end of a read are health-core's, shared with the website. Swift decides nothing.
 - `clearOffFileData` deletes a list kept under an earlier erase, local or remote, and throws until it is gone, so the
