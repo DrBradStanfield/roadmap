@@ -1,105 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { transition, type InboxEvent, type InboxState } from './cloud-inbox';
-import { createEmptyFile } from './roadmap-file';
-
-const now = '2026-12-23T00:00:00Z';
-const record = createEmptyFile({ deviceId: 'test', now });
-const live = { account: 'one', record };
-const hash = (i: number) => i.toString(16).padStart(64, '0');
-const file = (i: number) => ({ id: String(i), rev: 'a', contentHash: hash(i), name: i + '.pdf' });
-const first = file(1);
-const bytes = (i: number) => ({ id: String(i), rev: 'a', sha256: hash(i + 100) });
-const known: typeof record = { ...record, documents: [{
-  id: 'doc', title: 'Letter', type: 'clinic_letter', date: '2026-12-23', fileRef: 'a.pdf',
-  contentHash: bytes(1).sha256, mimeType: 'application/pdf', extractedText: '', addedAt: now,
-  metadata: {}, sourceFileName: first.name,
-}] };
-const page = (files = [first], more = false) => ({ type: 'page', files, more } as const);
-type Phase = InboxState['phase'];
-type Kind = InboxEvent['type'];
-const off: InboxState = { phase: 'off' };
-const stored = { kind: 'listed', account: live.account, erase: '[0,null]', entries: [] };
-const actions = {
-  refused: {}, close: {}, enable: {}, restore: { stored }, open: {}, page: page(), press: {}, downloaded: bytes(1),
-  uploading: {}, failed: {}, unreadable: {}, acknowledge: {}, claimed: {}, results: {},
-  show: {}, decline: {}, save: {}, missing: {}, verified: bytes(1), landed: {}, off: {}, logout: {}, erase: {},
-} satisfies Record<Kind, object>;
-function step(from: InboxState, type: Kind, current = live): InboxState {
-  return transition(from, { ...current, from, ...actions[type], type } as InboxEvent);
-}
-const list = (from: InboxState, files = [first], more = false) =>
-  transition(from, { ...live, from, ...page(files, more) });
-function book(state: InboxState) {
-  if (!('book' in state) || state.phase === 'initial') throw Error(state.phase);
-  return state.book;
-}
-const restore = (stored: unknown) => transition(off, { ...live, from: off, type: 'restore', stored });
-const initial = step(off, 'enable');
-const idle = list(initial);
-const listing = step(idle, 'open');
-const checking = step(idle, 'press');
-const claiming = step(checking, 'downloaded');
-const sending = step(claiming, 'claimed');
-const waiting = step(sending, 'results');
-const reviewing = step(waiting, 'show');
-const saving = step(reviewing, 'save');
-const keeping = step(saving, 'verified');
-const notice = step(checking, 'unreadable');
-const stopped = step(waiting, 'off');
-const states = { off, initial, idle, listing, checking, claiming, sending, waiting,
-  reviewing, saving, keeping, notice, stopped } satisfies Record<Phase, InboxState>;
-
-describe('US-82 AC1 to AC8', () => {
-  const moves: Record<Phase, Partial<Record<Kind, Phase>>> = {
-    off: { enable: 'initial', restore: 'idle' },
-    initial: { page: 'idle', failed: 'initial' },
-    idle: { open: 'listing', press: 'checking' },
-    listing: { page: 'idle', failed: 'idle' },
-    checking: { refused: 'idle', downloaded: 'claiming', uploading: 'idle', failed: 'idle', unreadable: 'notice' },
-    claiming: { refused: 'idle', claimed: 'sending', failed: 'idle' },
-    sending: { refused: 'idle', results: 'waiting', failed: 'idle', unreadable: 'notice' },
-    notice: { acknowledge: 'idle' },
-    waiting: { open: 'listing', show: 'reviewing' },
-    reviewing: { close: 'waiting', decline: 'idle', save: 'saving' },
-    saving: { verified: 'keeping', missing: 'keeping', failed: 'waiting' },
-    keeping: { landed: 'idle', failed: 'waiting' },
-    stopped: {},
-  };
-  for (const phase of Object.keys(states) as Phase[]) {
-    it(phase + ' against every event', () => {
-      const state = states[phase];
-      expect(state.phase).toBe(phase);
-      for (const kind of Object.keys(actions) as Kind[]) {
-        const next = step(state, kind);
-        const expected = ['off', 'logout', 'erase'].includes(kind) ? 'stopped' : moves[phase][kind];
-        if (expected) expect(next.phase, kind).toBe(expected);
-        else expect(next, kind).toEqual(state);
-      }
-    });
-  }
-});
-
-it('US-82 AC1 checks live consent at every step and discards all work', () => {
-  expect(step(off, 'enable', { ...live, account: '' })).toEqual(stopped);
-  for (const current of [
-    { ...live, account: 'two' },
-    ...[{ eraseEpoch: 1 }, { erasedAt: now }].map(meta => ({
-      ...live, record: { ...record, meta: { ...record.meta, ...meta } },
-    })),
-  ]) {
-    for (const state of Object.values(states).slice(1)) {
-      for (const kind of Object.keys(actions) as Kind[]) {
-        expect(step(state, kind, current)).toEqual({ phase: 'stopped' });
-      }
-    }
-    expect(transition(off, { ...current, from: off, type: 'restore', stored: book(waiting) })).toEqual(stopped);
-  }
-  for (const type of ['erase', 'logout', 'off'] as const) {
-    const end = transition(waiting, { type });
-    expect(end).toEqual({ phase: 'stopped' });
-    expect(transition(end, { ...live, from: sending, type: 'results' })).toEqual(end);
-  }
-});
+import { expect, it } from 'vitest';
+import { transition, type InboxState } from './cloud-inbox';
+import { live, hash, file, first, bytes, known, off, stored, result, step, list, book, restore, initial, idle, listing, checking, claiming, sending, waiting, reviewing, saving, keeping, notice, stopped } from './cloud-inbox.test-helpers';
 
 it('US-82 AC2 holds every initial page until a press and waits for the final ordinary page', () => {
   const partial = list(initial, [first], true);
@@ -149,7 +50,7 @@ it('US-82 AC5 requires the claim, ignores late replies and restores reviews by h
   const retry = step(step(sending, 'failed'), 'open');
   const fresh = step(step(list(retry), 'downloaded'), 'claimed');
   expect(fresh.phase).toBe('sending');
-  expect(transition(fresh, { ...live, from: sending, type: 'results' })).toBe(fresh);
+  expect(transition(fresh, { ...live, from: sending, type: 'results', result })).toBe(fresh);
 });
 
 it('US-82 AC6 leaves uploads for next open without charging a failure', () => {
@@ -300,7 +201,7 @@ it('US-82 AC4 checks SHA-256 format and compares bytes across distinct Dropbox e
 });
 
 it.each(['restore', 'open', 'show', 'save'] as const)('US-82 AC5 checks every review on %s', type => {
-  const other = { status: 'waiting', file: file(2), sha256: bytes(2).sha256 };
+  const other = { result, status: 'waiting', file: file(2), sha256: bytes(2).sha256 };
   const match = book(waiting).entries[0];
   for (const entries of [[match, other], [other, match], [match]]) {
     const stored = { ...book(waiting), entries };

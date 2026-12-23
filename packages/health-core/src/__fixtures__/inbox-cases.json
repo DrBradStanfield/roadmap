@@ -1,0 +1,39 @@
+{
+  "acceptance": [
+    "US-82 AC1 and AC11. Recheck consent after every device or network step. End consent immediately even during another command.",
+    "US-82 AC5. Only one check runs at once. Send only after the device confirms the claim.",
+    "US-82 AC6. A failed-download refusal ends the check without an attempt. Either daily limit prevents further downloads and sends through the local day, even across opens.",
+    "US-82 AC12. One review holds all waiting files and one save applies their choices."
+  ],
+  "checks": [
+    {"name":"turn on","initial":2,"files":2,"reads":0,"waiting":0,"backlog":2},
+    {"name":"empty","initial":0,"files":0,"reads":0,"waiting":0,"backlog":0},
+    {"name":"one new","initial":0,"files":1,"reads":1,"waiting":1,"backlog":0},
+    {"name":"already known","initial":0,"files":1,"known":true,"reads":0,"waiting":0,"backlog":0},
+    {"name":"ten per check","initial":0,"files":12,"reads":10,"waiting":10,"backlog":0},
+    {"name":"backlog","initial":12,"files":12,"press":true,"reads":10,"waiting":10,"backlog":0},
+    {"name":"two runs","initial":0,"files":1,"parallel":true,"reads":1,"waiting":1,"backlog":0},
+    {"name":"claim fails","initial":0,"files":2,"failWrite":true,"reads":0,"waiting":0,"backlog":0}
+  ],
+  "refused": ["daily_limit","inbox_limit","rate_limit","busy","offline","failed-download"],
+  "notices": ["unreadable","changed"],
+  "interruptions": ["reopen","account","erase","off"],
+  "steps": [
+    {"step": "enable", "phase": "off", "reads": 0},
+    {"step": "firstPage", "phase": "idle", "reads": 0},
+    {"step": "nextPage", "phase": "idle", "reads": 0},
+    {"step": "listed", "phase": "idle", "reads": 0},
+    {"step": "restore", "phase": "waiting", "reads": 1},
+    {"step": "list", "phase": "waiting", "reads": 1},
+    {"step": "download", "phase": "waiting", "reads": 1},
+    {"step": "hash", "phase": "waiting", "reads": 1},
+    {"step": "claim", "phase": "waiting", "reads": 1},
+    {"step": "read", "phase": "waiting", "reads": 2},
+    {"step": "results", "phase": "waiting", "reads": 2},
+    {"step": "verify", "phase": "waiting", "reads": 1},
+    {"step": "rehash", "phase": "waiting", "reads": 1},
+    {"step": "original", "phase": "waiting", "reads": 1},
+    {"step": "commit", "phase": "waiting", "reads": 1},
+    {"step": "landed", "phase": "idle", "reads": 1}
+  ]
+}
