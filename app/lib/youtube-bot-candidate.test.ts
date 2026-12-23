@@ -11,7 +11,7 @@ vi.mock('./youtube-bot-config.server', async (original) => ({
 vi.mock('./youtube-bot-api.server', async (original) => ({
   ...await original<typeof import('./youtube-bot-api.server')>(),
   getAccessToken: async () => 'test', listRecentThreads: async () => [top],
-  listReplies: async () => replies, getChannelHandle: async () => null,
+  readReplies: async () => ({ replies, more: false }), getChannelHandle: async () => null,
   resolveHandle: vi.fn(async () => '@viewer'), postReply: vi.fn(),
 }));
 vi.mock('./youtube-bot-pipeline.server', async (original) => ({
