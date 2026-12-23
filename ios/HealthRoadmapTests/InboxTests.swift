@@ -59,6 +59,7 @@ final class InboxTests: XCTestCase, CloudFixtures {
         inbox.finish(review, .closed)
         XCTAssertNil(inbox.review)
         try await until("nothing is offered") { inbox.view?.line == nil && !inbox.busy }
+        try await until("the save is named") { sdk.events.count >= 3 }
         XCTAssertEqual(sdk.events, ["Inbox turned on", "Inbox file read", "Inbox results saved"])
         await sync.background()
         XCTAssertEqual(ldl.sorted(), [3.1, 3.2])
