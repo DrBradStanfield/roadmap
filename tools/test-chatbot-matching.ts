@@ -2,6 +2,9 @@
 // Live runs spend Anthropic credits. Give the owner the --estimate figures first.
 // Never run live without approval of the “up to” price if the cache never hits.
 
+// Usage: npx tsx tools/test-chatbot-matching.ts [--runs 3 --verbose] [--category a,b] [--answer-check | --fixed-handles-only]
+//   --model <router id> [--thinking-off | --effort-low] --answer-model <answer id>   (add --estimate to price it, no API call)
+
 // Validate fixtures before any paid API call.
 import { summaryLine } from '../packages/health-core/src/models';
 import { apiErrorCount, routeQuery, runAll } from './test-chatbot-matching-calls';

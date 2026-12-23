@@ -124,7 +124,7 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
     try {
       await liftDeviceCopy(host);
     } catch {
-      // RecordSession.open merges a phone copy marked pending after a refused lift.
+      // The session opened below merges the phone copy, still marked pending.
     }
     if (superseded()) throw new Error('superseded');
   }
