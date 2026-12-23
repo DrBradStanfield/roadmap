@@ -1,0 +1,63 @@
+.inbox-switch.inbox-switch {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.mh-account .inbox-switch.inbox-switch { padding: 8px 16px; }
+.inbox-switch.inbox-switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 28px;
+  margin: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #c4ccd0;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.inbox-switch.inbox-switch input::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transform: none;
+  clip-path: none;
+  transition: left 0.15s;
+}
+.inbox-switch.inbox-switch input::after { content: none; }
+.inbox-switch.inbox-switch input:checked { background: var(--color-brand-text); }
+.inbox-switch.inbox-switch input:checked::before { left: 21px; }
+.inbox-switch.inbox-switch input:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .inbox-switch.inbox-switch input, .inbox-switch.inbox-switch input::before { transition: none; }
+}
+.hr-sync.inbox-consent { display: block; margin-top: 12px; }
+.upload-modal .hr-sync.inbox-consent { margin: 16px 0 0; padding: 16px; }
+.inbox-consent.inbox-consent h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+.inbox-consent.inbox-consent p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+.inbox-consent-actions { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+.inbox-consent-actions .hr-sync-link { margin: 0; min-height: 44px; }
+.inbox-notice.inbox-notice { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.inbox-notice-text { min-width: 0; overflow-wrap: anywhere; }
+.inbox-notice-files { display: block; margin-top: 2px; font-size: 13px; color: #5a6b73; }
+.inbox-notice .hr-sync-btn { flex: none; }
+.inbox-notice .hr-sync-link { margin: 0; text-align: left; }
+@media (max-width: 768px) { .inbox-notice .hr-sync-btn { min-height: 44px; } }

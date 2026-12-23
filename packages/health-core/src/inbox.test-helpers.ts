@@ -48,12 +48,12 @@ export function device() {
       const current = d.ledger as { account: string; erase: string } | null;
       if (!consent || (current?.account === consent.account && current.erase === consent.erase)) d.ledger = null;
     },
-    async list(account, cursor) {
+    async list(_account, cursor) {
       hit(d.pages ? cursor ? 'nextPage' : 'firstPage' : 'list');
       return d.pages && !cursor ? { files: [], cursor: 'next' }
         : { files: Array.from({ length: d.count }, (_, i) => file(i + 1)) };
     },
-    async download(account, id, rev) {
+    async download(_account, id, rev) {
       hit(rev ? 'download' : 'verify');
       if (d.failure === 'failed-download') return d.failure;
       if (!rev && d.missing) return 'missing';
@@ -62,7 +62,7 @@ export function device() {
       return { id, rev: rev ?? 'b', bytes: data, mimeType: 'application/pdf' };
     },
     async hash(data) { hit(verifying.has(data) ? 'rehash' : 'hash'); return bytes(data[0]).sha256.slice(7); },
-    async read(account, f, original, options) {
+    async read(_account, f, original, options) {
       if (!options.inbox || !options.current()) throw Error();
       d.sent.push(bytes(original.bytes[0]).sha256);
       hit('read');

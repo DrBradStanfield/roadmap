@@ -15,6 +15,9 @@ type Read = (LabAnswer & { pages?: { count: number; truncated: boolean } })
 export const READ_TIMEOUT_MS = 180_000;
 export interface InboxPorts {
   platform: UploadPlatform;
+  changed?(): void;
+  usage?(name: 'inbox_enabled' | 'inbox_saved' | 'inbox_read', metadata?: { count: number }): void;
+  create?(account: string): Promise<void>;
   live(): Live | null;
   now(): string;
   list(account: string, cursor?: string): Promise<{ files: File[]; cursor?: string }>;
@@ -24,7 +27,7 @@ export interface InboxPorts {
   read(account: string, file: File, original: Original, options: { inbox: true; timeoutMs: number; current: () => boolean }): Promise<Read>;
   // Return false immediately when another check holds the device lock.
   exclusive(work: () => Promise<void>): Promise<boolean>;
-  openReview(event: ReturnType<typeof inboxReview>): boolean;
+  openReview(event: ReturnType<typeof inboxReview>, originals: Originals): boolean;
   discardReview(): void;
   load(): Promise<unknown>;
   revision(): string; // Fresh across sessions, including after clear.
@@ -116,7 +119,13 @@ export class InboxSession {
         const book = { ...next.book, revision: this.io.revision() };
         this.state = { ...next, book } as InboxState;
         this.writing = Promise.resolve().then(() => this.io.store(book, prior?.revision ?? null));
-        if (await this.writing || !this.current()) return;
+        if (await this.writing) {
+          if (action.type === 'enable') this.io.usage?.('inbox_enabled');
+          if (action.type === 'results') this.io.usage?.('inbox_read', { count: 1 });
+          if (action.type === 'saved') this.io.usage?.('inbox_saved', { count: action.outcome.values + action.outcome.documents });
+          return;
+        }
+        if (!this.current()) return;
       }
     } catch { /* Report a failed device read or write below. */ }
     finally { this.writing = undefined; }
@@ -133,7 +142,7 @@ export class InboxSession {
         || (command === 'show' && s.phase === 'waiting')) await this.load();
       await this.step(typeof command === 'string' ? { type: command } : command);
       const next = this.snapshot;
-      if (next.phase === 'preparing') await this.prepare(next);
+      if (next.phase === 'preparing') { this.io.changed?.(); await this.prepare(next); }
       if (next.phase === 'initial' || next.phase === 'listing' || next.phase === 'checking') {
         if (!await this.io.exclusive(() => this.check())) {
           if (next.phase === 'checking') await this.load();
@@ -141,7 +150,7 @@ export class InboxSession {
         }
       }
       const review = this.snapshot;
-      if (review.phase === 'reviewing' && s.phase !== 'reviewing' && !this.io.openReview(inboxReview(review)))
+      if (review.phase === 'reviewing' && s.phase !== 'reviewing' && !this.io.openReview(inboxReview(review), review.originals))
         await this.step({ type: 'closed' });
     });
     this.pending = task;
@@ -156,9 +165,14 @@ export class InboxSession {
 
   private async check() {
     while (this.current()) {
+      this.io.changed?.();
       const s = this.state;
       if (s.phase === 'checking') await this.send(s.book.account, s.file);
       else if (s.phase === 'initial' || s.phase === 'listing') {
+        if (s.phase === 'initial' && !s.cursor && this.io.create) {
+          try { await this.io.create(s.book.account); } catch { return this.step({ type: 'failed' }); }
+          if (!this.current()) return;
+        }
         const page = await this.io.list(s.book.account, s.cursor).catch(() => null);
         if (!page) return this.step({ type: 'failed' });
         await this.step({ type: 'page', files: page.files, more: !!page.cursor, cursor: page.cursor });
@@ -200,6 +214,7 @@ export class InboxSession {
     await this.step({ type: 'downloaded', id: original.id, rev: original.rev, sha256 });
     if (this.snapshot.phase !== 'sending') return;
     let answer: Read;
+    this.io.changed?.();
     try { answer = await this.io.read(account, file, original, { inbox: true, current: this.current, timeoutMs: READ_TIMEOUT_MS }); }
     catch { return this.step({ type: 'refused' }); }
     if (!this.current()) return;

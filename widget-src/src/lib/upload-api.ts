@@ -36,12 +36,12 @@ export async function checkLabImportQuota(): Promise<QuotaCheck> {
 export async function labImport(
   pages: PageContent[],
   unitSystem: 'si' | 'conventional',
-  { signal, flags = requestFlags('web') }: { signal?: AbortSignal; flags?: RequestFlags } = {},
+  { signal, inbox, flags = requestFlags('web') }: { signal?: AbortSignal; inbox?: true; flags?: RequestFlags } = {},
 ): Promise<{ result: LabImportResult | null; remaining?: number; error?: string; errorCode?: UploadErrorCode }> {
   try {
     const response = await fetch(LAB_IMPORT_V2_URL, {
       method: 'POST',
-      body: JSON.stringify({ pages, unitSystem, ...flags }),
+      body: JSON.stringify({ pages, unitSystem, ...flags, inbox }),
       signal,
     });
     // A rejected JSON read becomes undefined, which uploadFailure treats as a network error.

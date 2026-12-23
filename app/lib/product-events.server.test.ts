@@ -35,8 +35,8 @@ describe('parseProductEvent', () => {
       if (SERVER_ONLY.has(eventName)) continue;
       // US-62 AC1: these three need their key, tested with it below; US-73 AC14's in its own file.
       if (['tool_opened', 'onboarding_step', 'signin_opened', 'upload_labs_opened'].includes(eventName)) continue;
-      // US-61 AC8: the two US product events need their product; US-07 AC11: measurement_added its measure.
       const metadata = eventName.startsWith('us_product_') ? { metadata: { product: 'sleep' } }
+        : eventName === 'inbox_read' || eventName === 'inbox_saved' ? { metadata: { count: 1 } }
         : eventName === 'measurement_added' ? { metadata: { measure: 'waist' } }
         : eventName === 'save_retry' ? { metadata: { trigger: 'online', outcome: 'landed' } } // US-09 AC30: needs its trigger
         : eventName === 'upload_review' ? { metadata: { saved: 1 } } // US-13 AC13: needs how it ended

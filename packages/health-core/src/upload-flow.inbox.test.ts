@@ -15,3 +15,14 @@ it.each(['choosing','consent','open'])('US-82 AC7 opens read files from %s only 
     effects: [],
   });
 });
+
+it('US-82 AC1 drops the held review when consent ends during save', () => {
+  const files = [{ id: 'b', name: 'b.pdf', bytes: 1, hash: bytes(1).sha256, pages: null,
+    status: { s: 'read' as const, extraction: result.extraction, choices: NO_CHOICES } }];
+  const open = transition(initialUpload('web'), { type: 'alreadyRead', account: 'one', erase: '[0,null]', files, now }).state;
+  const saving = transition(open, { type: 'saveStarted' }).state;
+  expect(saving.phase).toBe('saving');
+  const ended = transition(saving, { type: 'discard' });
+  expect(ended.state.phase).toBe('choosing');
+  expect(ended.effects).toContainEqual({ type: 'forget', run: 1, ids: ['b'] });
+});
