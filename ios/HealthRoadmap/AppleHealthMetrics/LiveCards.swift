@@ -162,7 +162,7 @@ struct LiveCardView: View {
         CardShell(label: metric.label, when: when, trend: card.trend, tint: metric.tint) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 LiveValue(metric: metric, value: card.value)
-                if card.inBed { Text("in bed").font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
+                if card.inBed { Text(AppleHealthDisplay.inBed).font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
                 if let band { Text(band.label).font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
             }
         }
@@ -172,7 +172,7 @@ struct LiveCardView: View {
 
     /// "Resting Heart Rate, 58 beats per minute, Today."
     static func spoken(_ metric: LiveMetric, card: LiveCard, when: String, band: Vo2MaxBand? = nil) -> String {
-        let reading = metric == .sleep ? "\(metric.text(card.value)) \(card.inBed ? "in bed" : "asleep")" : "\(metric.text(card.value)) \(metric.spokenUnit)"
+        let reading = metric == .sleep ? "\(metric.text(card.value)) \(card.inBed ? AppleHealthDisplay.inBed : "asleep")" : "\(metric.text(card.value)) \(metric.spokenUnit)"
         return "\(metric.label), \(reading), \(when)\(band.map { ", \($0.label)" } ?? "")"
     }
 }

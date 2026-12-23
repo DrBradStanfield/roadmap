@@ -21,35 +21,9 @@ enum LiveMetric: String, CaseIterable, Identifiable, Codable, CodingKeyRepresent
         }
     }
 
-    /// Apple Health's names, VO2 max as the story names it.
-    var label: String {
-        switch self {
-        case .restingHeartRate: "Resting Heart Rate"
-        case .sleep: "Sleep"
-        case .vo2Max: "VO2 max"
-        case .steps: "Steps"
-        }
-    }
-
-    /// One unit each (AC6): the unit switch never changes them.
-    var unit: String {
-        switch self {
-        case .restingHeartRate: "bpm"
-        case .sleep: ""
-        case .vo2Max: "mL/kg/min"
-        case .steps: "steps"
-        }
-    }
-
-    /// What VoiceOver says for the unit (AC12).
-    var spokenUnit: String {
-        switch self {
-        case .restingHeartRate: "beats per minute"
-        case .sleep: ""
-        case .vo2Max: "millilitres per kilogram per minute"
-        case .steps: "steps"
-        }
-    }
+    var label: String { display.title }
+    var unit: String { display.unit }
+    var spokenUnit: String { display.spokenUnit }
 
     /// The key of its graph colour in `MetricChart.palette`.
     var paletteKey: String {
@@ -74,14 +48,15 @@ enum LiveMetric: String, CaseIterable, Identifiable, Codable, CodingKeyRepresent
     /// A page with nothing to draw for the time in view.
     var empty: String { "No \(label) data in Apple Health for this time." }
 
-    /// The value as Apple Health writes it: whole beats and steps (steps grouped), VO2 max to one place.
     func text(_ value: Double) -> String {
-        switch self {
-        case .restingHeartRate: String(Int(value.rounded()))
-        case .steps: Int(value.rounded()).formatted(.number.grouping(.automatic))
-        case .vo2Max: Vo2MaxBands.shown(value).formatted(.number.precision(.fractionLength(1)))
-        case .sleep: LiveMaths.duration(value).map { "\($0.number) \($0.unit)" }.joined(separator: " ")
+        if self == .sleep {
+            return LiveMaths.duration(value).map { "\($0.number) \($0.unit)" }.joined(separator: " ")
         }
+        if display.decimals > 0 {
+            return Vo2MaxBands.shown(value).formatted(.number.precision(.fractionLength(display.decimals)))
+        }
+        let whole = Int(value.rounded())
+        return display.grouped ? whole.formatted(.number.grouping(.automatic)) : String(whole)
     }
 }
 
@@ -218,11 +193,11 @@ struct SleepNight: Equatable, Identifiable {
 /// the daily sums and ranges; this buckets them into weeks and months, works out each
 /// range's headline, the cards' latest and trend, and sleep's nights.
 enum LiveMaths {
-    /// Hours and minutes, as Apple Health writes sleep: "7 hr 32 min", "45 min", "8 hr".
     static func duration(_ seconds: TimeInterval) -> [Headline.Part] {
         let minutes = Int((seconds / 60).rounded())
         let (hours, rest) = (minutes / 60, minutes % 60)
-        let (h, m) = (Headline.Part(number: String(hours), unit: "hr"), Headline.Part(number: String(rest), unit: "min"))
+        let h = Headline.Part(number: String(hours), unit: AppleHealthDisplay.hour)
+        let m = Headline.Part(number: String(rest), unit: AppleHealthDisplay.minute)
         if hours == 0 { return [m] }
         return rest == 0 ? [h] : [h, m]
     }
@@ -260,23 +235,19 @@ enum LiveMaths {
 
     // MARK: Cards
 
-    /// A card's trend, as Apple Health (AC14; the record cards match, US-25 AC17f): the
-    /// readings of the last 30 days, today and the 29 before, or the last seven however old
-    /// when those 30 hold fewer than two. `held` is oldest first, each a day and its value.
+    /// Oldest first.
     static func trend(_ held: [(day: Date, value: Double)], today: Date, calendar: Calendar) -> [Double] {
         let recent = held.filter { $0.day >= trendStart(today: today, calendar: calendar) }
-        return (recent.count >= 2 ? recent : Array(held.suffix(7))).map(\.value)
+        return (recent.count >= AppleHealthDisplay.trendMinimum ? recent : Array(held.suffix(AppleHealthDisplay.trendFallback))).map(\.value)
     }
 
-    /// Whether a card's trend may need readings older than the days read (AC14): fewer than
-    /// two in its 30 days and fewer than seven in all.
     static func readsBack(_ days: [Date], today: Date, calendar: Calendar) -> Bool {
-        days.count < 7 && days.filter { $0 >= trendStart(today: today, calendar: calendar) }.count < 2
+        days.count < AppleHealthDisplay.trendFallback &&
+            days.filter { $0 >= trendStart(today: today, calendar: calendar) }.count < AppleHealthDisplay.trendMinimum
     }
 
-    /// The first day of a card's trend: 29 days before today.
     private static func trendStart(today: Date, calendar: Calendar) -> Date {
-        calendar.date(byAdding: .day, value: -29, to: calendar.startOfDay(for: today)) ?? today
+        calendar.date(byAdding: .day, value: 1 - AppleHealthDisplay.trendDays, to: calendar.startOfDay(for: today)) ?? today
     }
 
     /// A card from the recent days: the newest day with a value, and its `trend`.

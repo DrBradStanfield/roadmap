@@ -621,6 +621,20 @@ final class LiveHealthTests: XCTestCase {
         XCTAssertEqual(store.queries.last?.start, utc.startOfDay(for: now).addingTimeInterval(-400 * 86_400), "nothing kept: 400 days read now")
     }
 
+    func testAnUnchangedSleepReadLeavesTheKeptFileAlone_AC7a() async throws {
+        let store = FakeLiveStore(due: false)
+        store.fill(now: now)
+        let folder = try folder()
+        let history = LiveHistory(folder: folder)
+        let first = try await history.refreshNights(store, now: now, calendar: utc)
+        let file = folder.appending(path: "history-sleep.json")
+        try FileManager.default.removeItem(at: file)
+        let second = try await history.refreshNights(store, now: now, calendar: utc)
+        XCTAssertFalse(first.isEmpty)
+        XCTAssertEqual(second, first)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "nothing changed, so nothing is written")
+    }
+
     /// AC7a, adversary R2: a later read asks HealthKit only what changed. A late sync re-reads
     /// just its day; a sample deleted in Health is gone from the kept days (read in full again,
     /// since HealthKit does not say which day it was on) and from the kept sleep (by id).
