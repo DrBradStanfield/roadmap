@@ -228,6 +228,7 @@ final class RecordStore {
             } catch { return error as? PhoneErase ?? .unreadable }
             let chatErased = await self.engine.perform { _ in keepChat(result.chatHistory) }
             do {
+                try InboxFile(folder: file.deletingLastPathComponent()).remove()
                 // Mark the erase pending so a connection in flight merges it over the old copy.
                 let shown = try await self.engine.drawAndWrite(result.record, units: UnitChoices().json, to: self.file, marking: self.source.link?.pending, deviceId: self.deviceId)
                 let counted = self.erasures

@@ -29,6 +29,7 @@ final class MyHealthPresentedTests: XCTestCase {
         case .medicine(let row): "medicine.\(row.id)"
         case .questionCard(let card): "card.\(card.id)"
         case .addingTest(let pick): "addingTest" + (pick.map { ".\(test($0))" } ?? "")
+        case .inboxReview: "inboxReview"
         case .handingOff(let pick): "handingOff.\(test(pick))"
         case .refusal(let words): "refusal:\(words)"
         }

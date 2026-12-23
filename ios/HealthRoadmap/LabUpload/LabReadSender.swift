@@ -62,17 +62,18 @@ struct LabReadSender: Sendable {
     var readDeadline: Duration = .seconds(120)
 
     /// The server's schema takes each flag as literal true or absent.
-    static func body(pages: [LabFileReader.Page], unitSystem: String, flags: Flags) throws -> Data {
+    static func body(pages: [LabFileReader.Page], unitSystem: String, flags: Flags, inbox: Bool = false) throws -> Data {
         struct Body: Encodable {
             let pages: [LabFileReader.Page]
             let unitSystem: String
             let ownDates: Bool?
             let undatedPrev: Bool?
             let refusedRows: Bool?
+            let inbox: Bool?
         }
         let on = { (flag: Bool) in flag ? true : nil }
         return try JSONEncoder().encode(Body(pages: pages, unitSystem: unitSystem, ownDates: on(flags.ownDates),
-                                             undatedPrev: on(flags.undatedPrev), refusedRows: on(flags.refusedRows)))
+                                             undatedPrev: on(flags.undatedPrev), refusedRows: on(flags.refusedRows), inbox: on(inbox)))
     }
 
     /// Throws only CancellationError. An abort cancels the request and answers nothing.

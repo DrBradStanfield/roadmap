@@ -490,8 +490,8 @@ A signature means "the key holder approved this bundle", nothing more.
 - **Swift holds the tokens; the network is fenced (R3, R4).** The engine's `accessToken`
   native answers the sentinel `native-token:<provider>`, never the token. Native `http`
   (`EngineHTTP`) sends only the allow-listed calls, method, host and path, of the provider
-  the sentinel names: Dropbox `files/download` and `files/upload` (`files/list_folder`
-  went 2026-10-25 with the lab list, US-52 AC11); Drive `files` list, create, get (metadata and media) and the upload
+  the sentinel names: Dropbox `files/download` and `files/upload` (and, for the
+  Inbox folder alone, its listing, next pages and creation, US-82 AC13); Drive `files` list, create, get (metadata and media) and the upload
   create and update. Each route also lists its query parameters (Dropbox none; Drive
   only what drive-rest.ts sends on it: `q`, `spaces`, `fields`, `pageSize`, `pageToken`,
   `alt`, `uploadType`), and every call may carry only the adapters' headers
@@ -926,13 +926,23 @@ password, not the app. The connect screens now show how sync works (`Sync/SyncDi
 US-25 AC11i): the person's cloud above this iPhone and the website, silver data flowing both ways,
 no line to Dr Brad's server; still under Reduce Motion, capped at 30 frames a second.
 
-**US-82, engine side built 2026-12-23: the Dropbox Inbox.** Two optional doors, so the bridge id stays. `inboxStart` hands the
+**US-82, built 2026-12-23: the Dropbox Inbox.** Two optional doors, so the bridge id stays. `inboxStart` hands the
 engine one port (the list file, hashing, sending a file, the account, the review's files); `inboxRunJson` runs a step and
 answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.ts`).
 - The rules, the order of steps and the end of a read are health-core's, shared with the website. Swift decides nothing.
 - `clearOffFileData` deletes a list kept under an earlier erase, local or remote, and throws until it is gone, so the
   session tries again. An app without the port keeps no list and runs as before.
 - Closing the cloud closes an open review and keeps the list for the next open.
+- *The app's side* (`HealthRoadmap/Inbox/`). `InboxPort` answers the engine on its queue: a file's raw outcome goes back, never
+  a verdict. `Inbox` holds what the screens draw. Answers carry the engine's stamp, so a late one never replaces a newer one.
+- *Folder listing, Inbox only* (`Engine/InboxFence.swift`; this reverses the 2026-10-25 decision below for one folder). The fence
+  allows `list_folder`, `list_folder/continue` and `create_folder_v2`, and Swift sends a body it built itself: `/Inbox`, or a
+  cursor from a listing it allowed, for the same account and cloud session, held in memory.
+- *The list* is `Record/inbox.json`, protected and kept out of backups as the record is. Disconnect and a switch delete it, checked,
+  before the provider file, and stop if they cannot. Connect, a launch with no cloud and Delete all my data delete it too.
+- *A review ends once*: the sheet's state is read before teardown, sent, and sent again before the next command if that failed. A
+  swipe down is Close, which keeps the results.
+- *The line above the plan* changes only when no sheet, alert, tour or typing is up, so nothing moves under a finger.
 
 ### D6 · Apple Health (Brad, 2026-10-21, import deletions ignored)
 
@@ -1780,7 +1790,7 @@ and that Anthropic handles it under its API terms, which do not let it train on 
 and may keep it for a limited time (R7: the screen must not read as "kept by nobody";
 Brad to confirm the retention wording against his contract). It sends nothing until the
 user agrees. The agreement is kept on the phone with a version, so changed wording asks
-again, and the chat and upload screens have a "Stop sharing" control that withdraws it.
+again, and the chat and upload screens have a "Stop sharing" control that withdraws it. On the upload screen it also turns the Inbox off (US-82).
 Before submission Brad updates the privacy policy and the App Store privacy label
 (forwarding to a third party that keeps data may count as "collected").
 Since 2026-11-15 (App Review 1.4.1, US-52 AC6h) the chat screen's first paragraph says the app
@@ -1829,8 +1839,8 @@ phones only). Brad decided the order on 2026-10-25.
   token store; the hosted connector still imports from the App folder (US-35 AC2).
 - *Orphans removed (orchestrator, 2026-10-25).* health-core's `dropboxListTree` went with
   its only caller, and the fence no longer allows Dropbox `files/list_folder` or its
-  `/continue`: nothing on the app's path lists a folder (EngineFenceTests
-  `testADropboxFolderListingIsRefused`). The hosted connector's `dropboxListFolder` stays.
+  `/continue`. Since US-82 it allows both for the Inbox folder alone (`InboxFenceTests`); every other folder is still
+  refused. The hosted connector's `dropboxListFolder` stays.
 - *Consent moved to the send.* The AI consent now comes after a file is picked and read on
   the phone, before anything goes to the server. Choosing a source and signing in to
   Dropbox are not AI steps, so asking first got in the way.

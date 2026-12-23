@@ -26,6 +26,9 @@ final class PhoneFiles: Sendable {
         self.pending = pending
     }
 
+    /// The connected account's id.
+    var account: String? { sync.flatMap { $0.read($0.account) } }
+
     /// `nil` means no record. An unreadable record throws.
     func read() throws -> String? {
         guard let record else { return memory.withLock { $0.record } }

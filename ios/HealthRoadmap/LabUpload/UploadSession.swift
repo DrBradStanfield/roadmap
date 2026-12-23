@@ -31,14 +31,13 @@ final class UploadSession {
     enum Started: Equatable { case running, refused(String), fallback }
 
     init(engine: HealthEngine, store: RecordStore, analytics: Analytics? = nil, sender: LabReadSender = LabReadSender(),
-         frame: Duration = .milliseconds(16), save: (@Sendable (String, Int, Int) async -> String)? = nil) {
+         held: LabFileReader.Held = LabFileReader.Held(), frame: Duration = .milliseconds(16), save: (@Sendable (String, Int, Int) async -> String)? = nil) {
         self.engine = engine
         self.store = store
         self.analytics = analytics
         store.pinScreen()
         // Every Save checks against this record, regardless of later pin changes.
         let opened = store.pinned ?? store.screen
-        let held = LabFileReader.Held()
         // Use the last readable record for review, or empty text before the first read.
         let lastRead = LastRecord()
         let setup = UploadRunner.Setup(

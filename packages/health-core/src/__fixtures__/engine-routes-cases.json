@@ -4,6 +4,40 @@
     {
       "provider": "dropbox",
       "method": "POST",
+      "host": "api.dropboxapi.com",
+      "path": [
+        "2",
+        "files",
+        "create_folder_v2"
+      ],
+      "query": []
+    },
+    {
+      "provider": "dropbox",
+      "method": "POST",
+      "host": "api.dropboxapi.com",
+      "path": [
+        "2",
+        "files",
+        "list_folder"
+      ],
+      "query": []
+    },
+    {
+      "provider": "dropbox",
+      "method": "POST",
+      "host": "api.dropboxapi.com",
+      "path": [
+        "2",
+        "files",
+        "list_folder",
+        "continue"
+      ],
+      "query": []
+    },
+    {
+      "provider": "dropbox",
+      "method": "POST",
       "host": "content.dropboxapi.com",
       "path": [
         "2",
@@ -338,6 +372,16 @@
         "GET www.googleapis.com/drive/v3/files?fields&pageSize&q",
         "POST www.googleapis.com/drive/v3/files?fields",
         "POST www.googleapis.com/upload/drive/v3/files?fields&uploadType"
+      ]
+    },
+    {
+      "name": "Inbox folder made, listed over two pages, and a file in it read",
+      "provider": "dropbox",
+      "routes": [
+        "POST api.dropboxapi.com/2/files/create_folder_v2",
+        "POST api.dropboxapi.com/2/files/list_folder",
+        "POST api.dropboxapi.com/2/files/list_folder/continue",
+        "POST content.dropboxapi.com/2/files/download"
       ]
     }
   ]

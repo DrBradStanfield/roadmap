@@ -129,6 +129,7 @@ final class CloudSync: CloudPort {
         guard !DemoRecord.isOn else { throw OAuthClient.Failure.refused("A demo record never syncs.") }
         #endif
         guard !eraseRunning() else { throw Self.waitForErase }
+        guard self.provider != nil || files.removeInbox() else { throw OAuthClient.Failure.refused(SyncStatusText.connectFailed(provider)) }
         // Before the sign-in shows, so nobody goes through a consent only to be refused (review of PR 1329).
         try verdict(send(.signInStarted(provider)))
         let key = connection.signInKey
@@ -264,7 +265,7 @@ final class CloudSync: CloudPort {
             await stayConnected(closing.attempt)
             return .unreachable
         }
-        guard removeProviderFile() else {
+        guard files.removeInbox(), removeProviderFile() else {
             await stayConnected(closing.attempt)
             return .failed
         }
@@ -422,6 +423,7 @@ final class CloudSync: CloudPort {
         files.remove(files.email)
         files.remove(files.pending)
         files.remove(files.remindersPaused)
+        files.removeInbox()
     }
 
     /// Deletes every cloud's tokens, not only the one disconnected: one cloud is connected at a

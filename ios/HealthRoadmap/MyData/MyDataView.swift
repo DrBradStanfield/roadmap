@@ -39,6 +39,10 @@ struct MyDataView: View {
     /// Pickers wait for the save so a quick change back is never lost.
     @State var picking = false
     @Environment(LiveHealth.self) private var live: LiveHealth?
+    @Environment(Inbox.self) var inbox: Inbox?
+    @Environment(TourGuide.self) var tour: TourGuide?
+    /// The Inbox line on screen, which can lag the engine's.
+    @State private var inboxLine: InboxLine?
     @State var liveDetail: LiveMetric?
     @State var libraryPage: LibraryLink?
     @Environment(\.scenePhase) private var scenePhase
@@ -117,6 +121,10 @@ struct MyDataView: View {
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
+            .sheet(item: shown(.inboxReview) { if case .inboxReview(let review) = $0 { review } else { nil } }, onDismiss: { gone(asksOffer: true) }) {
+                LabUploadSheet(engine: engine, store: store, review: $0)
+            }
+            .onChange(of: inbox?.review?.id) { inboxReviewChanged() }
             .animation(.spring(duration: 0.35, bounce: 0.2), value: store.myData?.profile.alcohol?.value)
     }
 
@@ -157,6 +165,7 @@ struct MyDataView: View {
         let page = currentPage
         return List {
             top(page, proxy: proxy)
+            if let inbox, let inboxLine { InboxNotice(line: inboxLine, busy: inbox.busy) { command in Task { await inbox.run(command) } } }
             planNotice
             topicSection(.weight, page, rows: { weightRows(page) }, after: {
                 MedicationsSection(rows: data.medicineRows("weight")) { send(.show(.medicine($0))) }
@@ -222,6 +231,7 @@ struct MyDataView: View {
             self.page = HealthPage(store)
             pageBuiltFor = key
         }
+        .modifier(InboxLineHold(inbox: inbox, shown: $inboxLine))
         // The window gives no change notification when a sheet closes.
         .tourList(proxy: proxy, targets: Self.tourTargets(page), covered: presented.sheetUp) { send(.show(.sheet(.labs))) }
     }

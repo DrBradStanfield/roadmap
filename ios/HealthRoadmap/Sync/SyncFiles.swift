@@ -17,6 +17,7 @@ struct SyncFiles {
     /// Present while reminders wait for a cloud record this app can read.
     /// Remove any leftover with the other sync files when no cloud is connected.
     let remindersPaused: URL
+    private let inbox: InboxFile
 
     init(folder: URL) {
         provider = folder.appending(path: "sync-provider")
@@ -25,6 +26,7 @@ struct SyncFiles {
         history = folder.appending(path: "sync-history")
         pending = folder.appending(path: "sync-pending")
         remindersPaused = folder.appending(path: "reminders-paused")
+        inbox = InboxFile(folder: folder)
     }
 
     /// Nil if the provider file is missing, unreadable, empty or holds an unknown id.
@@ -37,6 +39,10 @@ struct SyncFiles {
     func write(_ text: String, to file: URL) throws {
         try Data(text.utf8).write(to: file, options: .atomic)
     }
+
+    /// False when the Inbox's list is still here.
+    @discardableResult
+    func removeInbox() -> Bool { (try? inbox.remove()) != nil }
 
     func remove(_ file: URL) {
         try? FileManager.default.removeItem(at: file)

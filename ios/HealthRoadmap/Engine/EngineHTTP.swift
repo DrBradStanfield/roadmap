@@ -14,10 +14,12 @@ enum EngineHTTP {
         var query: Set<String> = []
     }
 
-    /// Intentionally excludes Dropbox delete_v2/list_folder/get_metadata/longpoll and Drive DELETE/permissions.
+    /// Intentionally excludes Dropbox delete_v2/get_metadata/longpoll and Drive DELETE/permissions.
+    /// The api.dropboxapi.com calls go no further than the Inbox folder (`InboxCall`).
     static let routes: [Route] = [
         Route(provider: "dropbox", method: "POST", host: "content.dropboxapi.com", path: ["2", "files", "download"]),
         Route(provider: "dropbox", method: "POST", host: "content.dropboxapi.com", path: ["2", "files", "upload"]),
+    ] + InboxCall.allCases.map { Route(provider: "dropbox", method: "POST", host: "api.dropboxapi.com", path: $0.path) } + [
         Route(provider: "google-drive", method: "GET", host: "www.googleapis.com", path: ["drive", "v3", "files"],
               query: ["q", "spaces", "fields", "pageSize", "pageToken"]),
         Route(provider: "google-drive", method: "POST", host: "www.googleapis.com", path: ["drive", "v3", "files"], query: ["fields"]),
@@ -37,7 +39,15 @@ enum EngineHTTP {
         case credentialHeader
     }
 
-    static func check(method: String, url: URL, headers: [String: String]) -> Result<(provider: String, headers: [String: String]), Refusal> {
+    /// What goes out, less the token.
+    struct Allowed {
+        let provider: String
+        let headers: [String: String]
+        let body: Data?
+        var inbox: InboxCall?
+    }
+
+    static func check(method: String, url: URL, headers: [String: String], body: Data? = nil, cursors: Set<String> = []) -> Result<Allowed, Refusal> {
         guard url.scheme == "https", url.user == nil, url.password == nil, url.port == nil || url.port == 443,
               let host = url.host()?.lowercased()
         else { return .failure(.notAllowed) }
@@ -61,7 +71,9 @@ enum EngineHTTP {
             }
         }
         guard authorization == "Bearer \(sentinelPrefix)\(route.provider)" else { return .failure(.credentialHeader) }
-        return .success((route.provider, rest))
+        guard let call = InboxCall(path: route.path) else { return .success(Allowed(provider: route.provider, headers: rest, body: body)) }
+        guard let built = call.body(body, cursors: cursors) else { return .failure(.notAllowed) }
+        return .success(Allowed(provider: route.provider, headers: InboxCall.headers, body: built, inbox: call))
     }
 
     private static func matches(_ pattern: [String], _ segments: [String]) -> Bool {
@@ -87,6 +99,9 @@ enum EngineHTTP {
         configuration.urlCredentialStorage = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.httpAdditionalHeaders = ["User-Agent": "HealthRoadmap"]
+        #if DEBUG
+        if DemoInbox.isOn { configuration.protocolClasses = [DemoInbox.Net.self] }
+        #endif
         return configuration
     }
 }

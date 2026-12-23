@@ -141,16 +141,6 @@ final class EngineFenceTests: XCTestCase {
         XCTAssertEqual(download, "200")
     }
 
-    // The app needs no Dropbox folder listings, including continuation requests.
-    func testADropboxFolderListingIsRefused() async throws {
-        let headers = "{ Authorization: 'Bearer native-token:dropbox', 'Content-Type': 'application/json' }"
-        for url in ["https://api.dropboxapi.com/2/files/list_folder", "https://api.dropboxapi.com/2/files/list_folder/continue"] {
-            let answer = try await fetch(url, headers: headers)
-            XCTAssertEqual(answer, "refused", url)
-        }
-        XCTAssertTrue(seen.isEmpty)
-    }
-
     func testACookieOrNoAuthorizationIsRefused() async throws {
         let cookie = try await fetch("https://content.dropboxapi.com/2/files/download",
                                      headers: "{ Authorization: 'Bearer native-token:dropbox', Cookie: 'a=b' }")

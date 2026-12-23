@@ -42,7 +42,7 @@ enum DemoRecord {
 
     /// Application Support/Demo in demo mode, else the record's own folder.
     nonisolated static func recordFolder(in base: URL = .applicationSupportDirectory) throws -> URL {
-        try RecordStore.appFolder(in: base, named: isOn ? (unreadable ? "Demo Unreadable" : "Demo") : "Record")
+        try RecordStore.appFolder(in: base, named: isOn ? (unreadable ? "Demo Unreadable" : DemoInbox.isOn ? DemoInbox.folder : "Demo") : "Record")
     }
 
     /// With `--unreadable-record` too, the record is a newer app's file, written at each launch in its

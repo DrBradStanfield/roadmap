@@ -6,6 +6,7 @@ import { inboxRead } from '../../packages/health-core/src/inbox-read';
 import type { InboxPorts } from '../../packages/health-core/src/inbox-session';
 import { labStreamAnswer } from '../../packages/health-core/src/upload-answer';
 import { initialUpload, transition } from '../../packages/health-core/src/upload-flow';
+import { requestFlags } from '../../packages/health-core/src/upload-rules';
 import { UPLOAD_TEXT } from '../../packages/health-core/src/upload-text';
 import * as z from '../../packages/health-core/src/zod';
 import { hides, open } from './cloud';
@@ -59,7 +60,7 @@ const ports: InboxPorts = {
     const id = String(++reads), started = hides;
     const hidden = () => hides !== started || !open?.visible;
     return inboxRead({ current, timeoutMs, hidden }, () => new Promise((resolve, reject) => {
-      ask({ kind: 'read', id, name: file.name, timeoutMs }, undefined, original.bytes, text => {
+      ask({ kind: 'read', id, name: file.name, timeoutMs, flags: requestFlags('phone') }, undefined, original.bytes, text => {
         try { resolve(readAnswer(text, hidden)); } catch (error) { reject(error); }
       });
     }), () => {

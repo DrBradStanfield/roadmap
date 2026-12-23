@@ -23,6 +23,9 @@ enum TokenCause: String, Sendable {
 final class EngineNatives {
     weak var cloud: CloudPort?
     var phone: PhoneFiles?
+    /// Nil until the engine takes the Inbox's port.
+    var inbox: InboxPort?
+    var inboxCursors = InboxCursors()
     private let session: URLSession
     private let queue: DispatchSerialQueue
     /// A self-test context for a downloaded engine. Refuse every request.
@@ -75,22 +78,25 @@ final class EngineNatives {
         let refuse = { (why: String) in
             self.queue.async { answer.value.call(withArguments: [0, "", "{}", NSNull(), why, Self.json(["kind": "refused"])]) }
         }
+        let scope = inboxCursors.scope(for: phone?.account)
         let fields = (try? JSONDecoder().decode([String: String].self, from: Data(headers.utf8))) ?? [:]
         guard !quarantined, let address = URL(string: url),
-              case .success(let allowed) = EngineHTTP.check(method: method, url: address, headers: fields)
+              case .success(let allowed) = EngineHTTP.check(method: method, url: address, headers: fields, body: body,
+                                                             cursors: scope.map(inboxCursors.known) ?? []),
+              allowed.inbox == nil || scope != nil
         else {
             refuse("This app does not send that request.")
             return id
         }
         var request = URLRequest(url: address)
         request.httpMethod = method
-        request.httpBody = body
+        request.httpBody = allowed.body
         for (name, value) in allowed.headers { request.setValue(value, forHTTPHeaderField: name) }
         // The real token goes only on an allowed call for its own provider.
         let owner = EngineQueueOnly(self)
         let port = cloud
         let wanted = EngineQueueOnly(request)
-        let provider = allowed.provider
+        let (provider, inbox) = (allowed.provider, allowed.inbox)
         token(from: port, provider: provider, force: false) { token in
             let natives = owner.value
             if natives.cancelled.remove(id) != nil { return }
@@ -101,9 +107,14 @@ final class EngineNatives {
                 answer.value.call(withArguments: [0, "", "{}", NSNull(), "Not signed in.", Self.json(["kind": "no-token", "cause": cause.rawValue])])
                 return
             }
+            // The account or the cloud session can change while the token is fetched.
+            guard inbox == nil || natives.inboxCursors.scope(for: natives.phone?.account) == scope else {
+                answer.value.call(withArguments: [0, "", "{}", NSNull(), "This app does not send that request.", Self.json(["kind": "refused"])])
+                return
+            }
             var request = wanted.value
             request.setValue("Bearer \(value)", forHTTPHeaderField: "Authorization")
-            natives.send(request, id: id, answer: answer)
+            natives.send(request, id: id, answer: answer, listing: inbox == .list || inbox == .next ? scope : nil)
         }
         return id
     }
@@ -116,7 +127,7 @@ final class EngineNatives {
         }
     }
 
-    private func send(_ request: URLRequest, id: Int, answer: EngineQueueOnly<JSValue>) {
+    private func send(_ request: URLRequest, id: Int, answer: EngineQueueOnly<JSValue>, listing: InboxCursors.Scope?) {
         let owner = EngineQueueOnly(self)
         let queue = queue
         let task = session.dataTask(with: request) { data, response, error in
@@ -134,6 +145,7 @@ final class EngineNatives {
                 }
                 let http = response as? HTTPURLResponse
                 let status = http?.statusCode ?? 0
+                if let listing, status == 200, let data { owner.value.inboxCursors.keep(from: data, in: listing) }
                 var fields: [String: String] = [:]
                 for (name, value) in http?.allHeaderFields ?? [:] {
                     fields[String(describing: name).lowercased()] = String(describing: value)
