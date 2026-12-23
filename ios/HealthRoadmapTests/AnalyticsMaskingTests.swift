@@ -51,6 +51,7 @@ final class AnalyticsMaskingTests: XCTestCase {
             "Lab review show all", "Lab review not saved opened", "Lab review untick", // Never a value, name or count.
             "Lab upload known skipped", "Lab upload first read under 30 s", // Never a count, name or hash.
             "Upload labs weight", "Upload labs cholesterol", "Upload labs blood tests", // The heading, never a value.
+            "Inbox turned on", "Inbox file read", "Inbox results saved", // Never a count, a file name or a value.
         ])
         let sdk = FakeSDK()
         let analytics = Analytics(sdk: sdk, projectId: "abc", testing: false)

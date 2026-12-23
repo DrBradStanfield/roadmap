@@ -136,6 +136,7 @@ describe('US-82 AC12 on the iPhone: the review', () => {
     const done = step(saving, { type: 'saved', run, attempt, outcome: saved.outcome });
     expect((await p.ask('reviewed', { state: done, answer: 'closed' })).view!.line).toBeNull();
     expect(p.entries()).toMatchObject([{ status: 'done' }]);
+    expect(p.port.usage.at(-1)).toBe('{"kind":"usage","name":"inbox_saved"}');
   });
 
   it.each([['closed', word(1), 'waiting'], ['declined', null, 'done']] as const)('%s', async (answer, line, status) => {
@@ -164,6 +165,24 @@ describe('US-82 AC12 on the iPhone: the review', () => {
     expect(await p.ask('auto')).toEqual({ view: null, busy: false });
     await p.engine.cloudOpen('dropbox', 'phone', false, false);
     expect((await p.ask('auto')).view!.line!.text).toBe(word(1));
+  });
+});
+
+describe('US-82 AC13: the usage labels', () => {
+  it('name what happened, a read once a check however many files, and carry nothing else', async () => {
+    const p = await inboxPhone();
+    await p.waiting(2);
+    expect(p.port.usage).toEqual(['{"kind":"usage","name":"inbox_enabled"}', '{"kind":"usage","name":"inbox_read"}']);
+    p.dropbox.add(3);
+    await p.ask('open');
+    expect(p.port.reads).toHaveLength(3);
+    expect(p.port.usage.slice(2)).toEqual(['{"kind":"usage","name":"inbox_read"}']);
+  });
+
+  it('that fail change nothing', async () => {
+    const p = await inboxPhone();
+    p.port.failing = 'usage';
+    expect((await p.waiting()).view!.line!.text).toBe(word(1));
   });
 });
 
