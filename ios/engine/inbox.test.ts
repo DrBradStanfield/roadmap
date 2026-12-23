@@ -3,7 +3,7 @@ import { cases } from '../../packages/health-core/src/inbox.test-helpers';
 import { NOW, phone, recordWith } from './cloud.test-helpers';
 import { InboxDropbox, inboxPhone, sha, stateOf, swiftPort, type InboxEngine } from './inbox.test-helpers';
 
-const word = (n: number) => (n === 1 ? '1 new result from your Inbox' : `${n} new results from your Inbox`);
+const word = (n: number) => (n === 1 ? '1 new file from your Inbox' : `${n} new files from your Inbox`);
 
 describe('US-82 AC13: the Inbox on the iPhone runs the shared rules', () => {
   it.each(cases.checks.filter(c => !c.known && !c.failWrite && !c.parallel))('AC2 to AC5, AC11 $name', async c => {
