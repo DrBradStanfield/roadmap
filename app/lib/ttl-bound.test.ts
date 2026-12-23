@@ -161,7 +161,8 @@ describe('US-52 AC4f: one policy, and a named list of unbounded maps', () => {
         sites.push(`${name}${/maxKeys: Infinity/.test(site) ? ': unbounded' : ''}${/oneUse: true/.test(site) ? ': one-use' : ''}`);
       }
     }
-    expect(sites).toHaveLength(35);
+    expect(sites).toHaveLength(37);
+    expect(sites).toEqual(expect.arrayContaining(['Inbox files per IP', 'Inbox files per key']));
     expect(sites).toContain('guest sessions per IP'); // US-15 AC67: bounded, at the default
     expect(sites.filter((s) => s.startsWith('UNNAMED'))).toEqual([]);
     expect(sites.filter((s) => s.includes(': unbounded'))).toEqual([]);
