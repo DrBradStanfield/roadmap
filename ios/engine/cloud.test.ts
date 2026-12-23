@@ -1114,6 +1114,13 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
     expect(dropbox.record.documents.map((d) => d.fileRef).sort()).toEqual(['first', 'second'].map((text) => `Clinic letters/2026-09-14 Heart clinic ${mark(text)}.pdf`).sort());
   });
 
+  it('R1: the same file saved twice at once is one row', async () => {
+    const { dropbox, engine, erase } = await opened();
+    await Promise.all([1, 2].map(() => engine.documentSave('', letter, choice({ documentDate: '2026-09-14' }), bytes('%PDF letter'), erase, NOW, 'ios-1')));
+    await engine.cloudFlush();
+    expect(dropbox.record.documents).toHaveLength(1);
+  });
+
   it('in the cloud: a lab report\'s original is kept as the web\'s hidden lab-archive row', async () => {
     const { dropbox, engine, erase } = await opened();
     const archive = JSON.stringify({ kind: 'labArchive', sourceFileName: 'Bloods.pdf', reportDay: '2026-10-01', mimeType: 'application/pdf', contentHash: hashOf('%PDF labs') });

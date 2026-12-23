@@ -19,7 +19,7 @@ PDF text/image extraction is client-side (the upload window's lazy chunk with JS
 
 - **Storefront** — [/api/lab-import-v2](../../app/routes/api.lab-import-v2.ts), behind the app-proxy HMAC, per-IP + hard per-machine daily caps, nothing stored. The path: `UploadModal.tsx` runs pdf.js in the browser → the text goes to lab-import-v2 → `ReviewTable.tsx` shows every value against the record (conflicts held, not overwritten) → one bulk save into the file.
 - **Pages** — [byok-upload.ts](../../widget-src/src/lib/byok-upload.ts), browser → Anthropic with the user's key, a client-side queue (concurrency 2) in place of the Batch API.
-- **The files themselves** are kept and organised in the user's own cloud (v1 discarded them): AI classifies each into Lab results / Scans / Clinic letters / Other documents, named `YYYY-MM-DD Title.ext` so alphabetical sort is chronological. Content-hash dedup; nothing overwritten. A file the connector already imported metadata-only (hash, no `fileRef`) is recognised on re-upload, and Save archives the original behind that existing row (`archive-payloads.ts`, US-13 AC1).
+- **The files themselves** are kept and organised in the user's own cloud (v1 discarded them): AI classifies each into Lab results / Scans / Clinic letters / Other documents, named `YYYY-MM-DD Title 3f9a1c2b.ext` (8 characters of the file's hash, US-14 AC6c) so alphabetical sort is chronological. Content-hash dedup; nothing overwritten. A file the connector already imported metadata-only (hash, no `fileRef`) is recognised on re-upload, and Save archives the original behind that existing row (`archive-payloads.ts`, US-13 AC1).
 
 <a id="reminders"></a>
 ## Reminders v2
